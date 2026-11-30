@@ -20,7 +20,7 @@
   "dependencies": {
     "@loonext/shared": "workspace:*",
     "@supabase/supabase-js": "2.119.2",
-    "hono": "^4.13.19",
+    "hono": "^4.13.23",
     "jose": "6.2.18",
     "parse5": "8.1.1",
     "posthog-node": "5.73.1",
