@@ -1,10 +1,10 @@
 [versions]
-agp = "9.5.1"
+agp = "9.5.3"
 kotlin = "2.4.21"
-composeBom = "2026.09.00"
+composeBom = "2026.11.01"
 # 1.5.0 alphas: MaterialExpressiveTheme/MotionScheme are public (experimental);
 # in 1.4.0 stable they are internal.
-material3 = "1.5.0-alpha24"
+material3 = "1.6.0-alpha01"
 activityCompose = "1.13.0"
 lifecycle = "2.11.0"
 workManager = "2.12.0"
@@ -26,7 +26,7 @@ credentials = "1.6.0"
 # Version 1.1 adds the registration option used on Android 14 and 15.
 coreTelecom = "1.1.0"
 okhttp = "5.5.1"
-kotlinxSerialization = "1.12.0"
+kotlinxSerialization = "1.13.0"
 kotlinxCoroutines = "1.11.0"
 coil = "3.6.3"
 firebaseMessaging = "25.1.1"
@@ -40,7 +40,7 @@ telnyx = "3.5.0"
 # card, a condition at the call site and a guard inside the click handler, which
 # is why three of those shipped past a green suite. A press has one answer for
 # all of them, including the ones nobody has written down.
-robolectric = "4.17"
+robolectric = "4.18.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -90,7 +90,7 @@ telnyx-webrtc = { group = "com.github.team-telnyx", name = "telnyx-webrtc-androi
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-google-services = { id = "com.google.gms.google-services", version = "4.5.0" }
+google-services = { id = "com.google.gms.google-services", version = "4.6.0" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
