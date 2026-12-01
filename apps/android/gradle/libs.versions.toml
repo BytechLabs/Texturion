@@ -31,7 +31,7 @@ kotlinxCoroutines = "1.11.0"
 coil = "3.6.3"
 firebaseMessaging = "25.1.1"
 # D146: error tracking. Uncaught JVM exceptions through the SDK's own handler.
-posthog = "3.75.3"
+posthog = "4.1.0"
 telnyx = "3.5.0"
 # #524: the Android framework on the JVM, so a Compose test can PRESS a control
 # and assert what happened. Every guard on the cancel button before this read the
