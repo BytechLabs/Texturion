@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deliverPush } from "../notifications/deliver";
 import type { CalendarCredentialRefreshUnavailableError } from "./authorization";
@@ -15,6 +15,7 @@ import type { Env } from "../env";
 
 const APP_ORIGIN = "https://app.example.test";
 const KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+const FIXED_NOW = new Date("2026-08-25T12:00:00.000Z");
 
 vi.mock("../notifications/deliver", () => ({ deliverPush: vi.fn() }));
 
@@ -237,7 +238,13 @@ function store(overrides: Partial<CalendarSyncStore> = {}): CalendarSyncStore {
   };
 }
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FIXED_NOW);
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
