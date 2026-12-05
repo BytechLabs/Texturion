@@ -4,7 +4,7 @@
  * PostHog's error tracking, dashboards and alerts do the rest.
  *
  * Scrubbed before the SDK sees anything (D8): the error is rebuilt from its
- * scrubbed text, and a `before_send` hook scrubs the finished event again.
+ * scrubbed text, and a `beforeSend` hook scrubs the finished event again.
  * Best effort by design: a failed capture is logged and never thrown, because
  * it runs inside the request, cron or call event whose own failure is being
  * reported.
@@ -25,6 +25,9 @@ const POSTHOG_HOST = "https://us.i.posthog.com";
 
 /** Identity for anything that is about the system rather than a workspace. */
 export const SYSTEM_DISTINCT_ID = "loonext-api";
+
+/** About the code or a workspace, never a visitor. */
+const PERSONLESS_OPTIONS = { process_person_profile: false };
 
 /** A slow PostHog must not keep a Worker invocation alive for long. */
 const REQUEST_TIMEOUT_MS = 3000;
@@ -89,7 +92,7 @@ function client(env: Env): PostHog | null {
     disableGeoip: true,
     // A few hundred bytes each; plain JSON keeps Workers Logs readable.
     disableCompression: true,
-    before_send: (event) =>
+    beforeSend: (event) =>
       event.event === "$exception"
         ? {
             ...event,
@@ -116,8 +119,6 @@ function baseProperties(env: Env): Record<string, unknown> {
   return {
     environment: environmentOf(env),
     release: env.GIT_SHA,
-    // About the code or a workspace, never a visitor.
-    $process_person_profile: false,
   };
 }
 
@@ -178,12 +179,16 @@ export function captureException(
   return send(
     "exception capture",
     () =>
-      posthog.captureExceptionImmediate(scrubbedError(error), SYSTEM_DISTINCT_ID, {
-        ...baseProperties(env),
-        ...where,
-        ...(extra === undefined ? {} : { extra }),
-        ...(operation === undefined ? {} : { operation, $exception_fingerprint: `handled:${operation}` }),
-        $exception_level: level,
+      posthog.captureExceptionImmediate(scrubbedError(error), {
+        distinctId: SYSTEM_DISTINCT_ID,
+        level,
+        options: PERSONLESS_OPTIONS,
+        properties: {
+          ...baseProperties(env),
+          ...where,
+          ...(extra === undefined ? {} : { extra }),
+          ...(operation === undefined ? {} : { operation, $exception_fingerprint: `handled:${operation}` }),
+        },
       }),
     waitUntil,
   );
@@ -226,13 +231,17 @@ export function opsNotice(
   return send(
     `ops notice ${key}`,
     () =>
-      posthog.captureExceptionImmediate(error, SYSTEM_DISTINCT_ID, {
-        ...baseProperties(env),
-        $exception_fingerprint: `ops:${key}`,
-        $exception_level: level,
-        ops_key: key,
-        ...(detail === undefined ? {} : { detail: scrubText(detail) }),
-        ...(action === undefined ? {} : { action: scrubText(action) }),
+      posthog.captureExceptionImmediate(error, {
+        distinctId: SYSTEM_DISTINCT_ID,
+        level,
+        options: PERSONLESS_OPTIONS,
+        properties: {
+          ...baseProperties(env),
+          $exception_fingerprint: `ops:${key}`,
+          ops_key: key,
+          ...(detail === undefined ? {} : { detail: scrubText(detail) }),
+          ...(action === undefined ? {} : { action: scrubText(action) }),
+        },
       }),
     waitUntil,
   );
@@ -268,6 +277,7 @@ export function captureEvent(
       posthog.captureImmediate({
         distinctId,
         event,
+        options: PERSONLESS_OPTIONS,
         properties: { ...baseProperties(env), ...safe },
       }),
     waitUntil,

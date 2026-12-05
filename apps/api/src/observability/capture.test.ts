@@ -11,7 +11,12 @@ const COMPANY = "550e8400-e29b-41d4-a716-446655440000";
 interface Sent {
   url: string;
   body: string;
-  event: { event: string; distinct_id: string; properties: Record<string, unknown> };
+  event: {
+    event: string;
+    distinct_id: string;
+    options: Record<string, unknown>;
+    properties: Record<string, unknown>;
+  };
 }
 
 let sent: Sent[];
@@ -43,7 +48,7 @@ beforeEach(() => {
   fetchMock = vi.fn(async (url: string, init: { body: string }) => {
     const payload = JSON.parse(init.body) as { batch: Sent["event"][] };
     for (const event of payload.batch) sent.push({ url, body: init.body, event });
-    return new Response("{}", { status: 200 });
+    return new Response('{"results":{}}', { status: 200 });
   });
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -65,7 +70,7 @@ describe(captureException, () => {
     expect(pending).toHaveLength(1);
     expect(sent).toHaveLength(1);
     const [{ body, event, url }] = sent;
-    expect(url).toBe("https://us.i.posthog.com/batch/");
+    expect(url).toBe("https://us.i.posthog.com/i/v1/analytics/events");
     expect(event.event).toBe("$exception");
     const [entry] = event.properties.$exception_list as { type: string; value: string }[];
     expect(entry.type).toBe("Error");
@@ -85,10 +90,10 @@ describe(captureException, () => {
 
     const [{ event }] = sent;
     expect(event.distinct_id).toBe("loonext-api");
+    expect(event.options).toMatchObject({ process_person_profile: false });
     expect(event.properties).toMatchObject({
       environment: "production",
       release: "abc1234",
-      $process_person_profile: false,
       $exception_level: "error",
       source: "cron",
       cron: "0 * * * *",
@@ -260,10 +265,10 @@ describe(captureEvent, () => {
     expect(event).toMatchObject({
       event: "email_bounced",
       distinct_id: "loonext-api",
+      options: { process_person_profile: false },
       properties: {
         kind: "bounce",
         environment: "production",
-        $process_person_profile: false,
       },
     });
   });

@@ -6,6 +6,7 @@ const EMAIL = "a@b.co";
 interface SentEvent {
   event: string;
   distinct_id: string;
+  options: Record<string, unknown>;
   properties: Record<string, unknown>;
 }
 
@@ -31,7 +32,7 @@ beforeEach(() => {
     vi.fn(async (_url: string, init: { body: string }) => {
       const payload = JSON.parse(init.body) as { batch: SentEvent[] };
       for (const event of payload.batch) sent.push({ body: init.body, event });
-      return new Response("{}", { status: 200 });
+      return new Response('{"results":{}}', { status: 200 });
     }),
   );
 });
@@ -62,6 +63,7 @@ describe("captureServerError (onRequestError → posthog-node)", () => {
     await captureServerError(error, "POST", CONTEXT);
 
     const [{ event }] = sent;
+    expect(event.options).toMatchObject({ process_person_profile: false });
     expect(event.properties).toMatchObject({
       environment: "production",
       source: "web-server",
@@ -69,7 +71,6 @@ describe("captureServerError (onRequestError → posthog-node)", () => {
       route_type: "render",
       method: "POST",
       digest: "d1g3st",
-      $process_person_profile: false,
     });
   });
 
