@@ -65,7 +65,7 @@ export async function captureServerError(
     fetchRetryCount: 1,
     disableGeoip: true,
     disableCompression: true,
-    before_send: (event) =>
+    beforeSend: (event) =>
       event.event === "$exception"
         ? {
             ...event,
@@ -74,16 +74,19 @@ export async function captureServerError(
         : event,
   });
   try {
-    await posthog.captureExceptionImmediate(scrubbedError(error), WEB_DISTINCT_ID, {
-      environment: clientEnv.NEXT_PUBLIC_DEPLOY_ENV ?? "local",
-      release: process.env.NEXT_PUBLIC_APP_VERSION,
-      source: "web-server",
-      route: context.routePath,
-      route_type: context.routeType,
-      router: context.routerKind,
-      method,
-      $process_person_profile: false,
-      ...(digest === undefined ? {} : { digest }),
+    await posthog.captureExceptionImmediate(scrubbedError(error), {
+      distinctId: WEB_DISTINCT_ID,
+      options: { process_person_profile: false },
+      properties: {
+        environment: clientEnv.NEXT_PUBLIC_DEPLOY_ENV ?? "local",
+        release: process.env.NEXT_PUBLIC_APP_VERSION,
+        source: "web-server",
+        route: context.routePath,
+        route_type: context.routeType,
+        router: context.routerKind,
+        method,
+        ...(digest === undefined ? {} : { digest }),
+      },
     });
   } catch (error_) {
     console.error(
