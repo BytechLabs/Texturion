@@ -45,14 +45,15 @@ targets:
       - package: PostHog
         product: PostHog
     info:
-      # Merged with the keys GENERATE_INFOPLIST_FILE writes; these two are not
-      # ones it knows. Telemetry.swift reads them.
+      # Merged with the keys GENERATE_INFOPLIST_FILE writes; Telemetry.swift
+      # and App Store Connect read them.
       path: Loonext/Info.plist
       properties:
         PostHogProjectKey: $(POSTHOG_PROJECT_KEY)
         LoonextTelemetryEnvironment: $(LOONEXT_TELEMETRY_ENVIRONMENT)
         CFBundleLocalizations: [en, fr]
         UIBackgroundModes: [audio, voip, remote-notification]
+        ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Loonext/Loonext.entitlements
       properties:
