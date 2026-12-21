@@ -16,7 +16,7 @@ import { getDb } from "../db";
 import type { Env } from "../env";
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
-import { noticesCaptured, resetCaptures } from "../test/capture-mock";
+import { exceptionsCaptured, noticesCaptured, resetCaptures } from "../test/capture-mock";
 
 vi.mock("../observability/capture", async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -904,7 +904,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
       await handle10dlcEvent(env, FAILED_EVENT);
       expect(emails).toHaveLength(1);
 
-      // Full §4.4 retry cycle: the cron clears `failed`, re-assigns (ledger →
+      // Full §4.4 retry cycle: the cron re-assigns the `failed` number (ledger →
       // pending), the carrier FAILs it again. The persistent stamp — not the
       // cycling ledger — gates the email.
       await retryCampaignAssignments(env);
@@ -1066,6 +1066,32 @@ describe("pollRegistrations — §11 daily fallback", () => {
     }).numberAssignments;
     expect(ledger["+12125550123"]).toBe("pending");
     expect(telnyx.callsTo("POST", /phoneNumberCampaign/)).toHaveLength(1);
+  });
+
+  it("reports an assignment Telnyx keeps refusing once, and keeps retrying it", async () => {
+    resetCaptures();
+    const { env, rest, telnyx } = setup();
+    seedRows(
+      rest,
+      { status: "approved", telnyx_id: "brand-1" },
+      { status: "approved", telnyx_id: "camp-1", data: { ...CAMPAIGN_DATA } },
+    );
+    rest.insert("phone_numbers", {
+      company_id: COMPANY_ID,
+      status: "active",
+      provisioning_key: "cs_1",
+      country: "US",
+      number_e164: "+12125550123",
+    });
+    telnyx.on("POST", /^\/v2\/10dlc\/phoneNumberCampaign$/, () =>
+      telnyxError(404, "10005", "Resource not found"),
+    );
+
+    await retryCampaignAssignments(env);
+    await retryCampaignAssignments(env);
+
+    expect(telnyx.callsTo("POST", /phoneNumberCampaign/)).toHaveLength(2);
+    expect(exceptionsCaptured()).toHaveLength(1);
   });
 });
 

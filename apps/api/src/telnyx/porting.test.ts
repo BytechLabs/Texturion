@@ -104,7 +104,7 @@ function setup(portOverrides: Record<string, unknown> = {}) {
 /** Wire up the P2→P5 happy-path Telnyx handlers (create, patch, confirm). */
 function sagaTelnyx(telnyx: TelnyxMock, orderId = ORDER_ID) {
   telnyx.on("POST", /^\/v2\/porting_orders$/, () => ({
-    data: { id: orderId, status: { value: "draft" } },
+    data: [{ id: orderId, status: { value: "draft" } }],
   }));
   telnyx.on("PATCH", new RegExp(`^/v2/porting_orders/${orderId}$`), () => ({
     data: { id: orderId, status: { value: "draft" } },
@@ -245,7 +245,7 @@ describe("startPortSaga — §4 P1–P4 (create draft, do NOT confirm)", () => {
     const { env, rest, telnyx } = setup();
     // Create succeeds (id persisted), PATCH fails.
     telnyx.on("POST", /^\/v2\/porting_orders$/, () => ({
-      data: { id: ORDER_ID, status: { value: "draft" } },
+      data: [{ id: ORDER_ID, status: { value: "draft" } }],
     }));
     // No PATCH handler → TelnyxMock returns a 500.
 
@@ -803,6 +803,24 @@ describe("pollPortRequests — §5.2 reconcile", () => {
     expect(portRow(rest).telnyx_porting_order_id).toBe(ORDER_ID);
     expect(telnyx.callsTo("POST", /actions\/confirm/)).toHaveLength(0);
   });
+
+  it.each(["incomplete", "past_due", "canceled"])(
+    "creates no Telnyx order while the subscription is %s",
+    async (subscriptionStatus) => {
+      const { env, rest, telnyx } = setup({
+        status: "draft",
+        telnyx_porting_order_id: null,
+        updated_at: new Date(Date.now() - 3_600_000).toISOString(),
+      });
+      rest.rows("companies")[0].subscription_status = subscriptionStatus;
+      sagaTelnyx(telnyx);
+
+      const summary = await pollPortRequests(env);
+      expect(summary.resumed).toBe(0);
+      expect(telnyx.callsTo("POST", /^\/v2\/porting_orders$/)).toHaveLength(0);
+      expect(portRow(rest).rejection_reason).toBeNull();
+    },
+  );
 
   it("leaves a draft-without-documents at rest (valid resting state — no confirm)", async () => {
     const { env, rest, telnyx } = setup({
