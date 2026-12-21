@@ -403,7 +403,8 @@ async function createPortingOrder(
   e164: string,
   idempotencyKey: string,
 ): Promise<string> {
-  const response = await telnyxRequest<PortingOrderResponse>(env, {
+  // Create answers a list of orders; one number makes one order.
+  const response = await telnyxRequest<{ data?: { id?: string }[] }>(env, {
     method: "POST",
     path: "/v2/porting_orders",
     body: { phone_numbers: [e164] },
@@ -414,7 +415,7 @@ async function createPortingOrder(
     // creating an orphan or a second rejected order that wedges the row forever.
     idempotencyKey,
   });
-  const id = response.data?.id;
+  const id = response.data?.[0]?.id;
   if (!id) throw new Error("Telnyx porting order create returned no id");
   return id;
 }
@@ -1381,6 +1382,9 @@ export async function pollPortRequests(
         row.status === "draft" &&
         resumeDue(row, now)
       ) {
+        // A signup that has not paid waits for the checkout webhook to start it.
+        const company = await fetchProvisioningCompany(db, row.company_id);
+        if (company.subscription_status !== "active") continue;
         await startPortSaga(env, {
           companyId: row.company_id,
           portRequestId: row.id,

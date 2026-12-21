@@ -309,7 +309,7 @@ describe("POST /v1/port-requests", () => {
   it("creates the port_requests + phone_numbers rows and starts the saga (active sub)", async () => {
     const harness = buildHarness();
     harness.telnyx.on("POST", /^\/v2\/porting_orders$/, () => ({
-      data: { id: "po-1", status: { value: "draft" } },
+      data: [{ id: "po-1", status: { value: "draft" } }],
     }));
     harness.telnyx.on("PATCH", /^\/v2\/porting_orders\/po-1$/, () => ({
       data: { id: "po-1" },
@@ -360,7 +360,7 @@ describe("POST /v1/port-requests", () => {
         phone_number_type: "mobile",
       };
       harness.telnyx.on("POST", /^\/v2\/porting_orders$/, () => ({
-        data: { id: "po-w", status: { value: "draft" } },
+        data: [{ id: "po-w", status: { value: "draft" } }],
       }));
       harness.telnyx.on("PATCH", /^\/v2\/porting_orders\/po-w$/, () => ({
         data: { id: "po-w" },
@@ -555,7 +555,7 @@ describe("POST /v1/port-requests", () => {
       country: "US",
     });
     harness.telnyx.on("POST", /^\/v2\/porting_orders$/, () => ({
-      data: { id: "po-3", status: { value: "draft" } },
+      data: [{ id: "po-3", status: { value: "draft" } }],
     }));
     harness.telnyx.on("PATCH", /^\/v2\/porting_orders\/po-3$/, () => ({
       data: { id: "po-3" },
@@ -582,7 +582,7 @@ describe("POST /v1/port-requests", () => {
       country: "US",
     });
     harness.telnyx.on("POST", /^\/v2\/porting_orders$/, () => ({
-      data: { id: "po-2", status: { value: "draft" } },
+      data: [{ id: "po-2", status: { value: "draft" } }],
     }));
     harness.telnyx.on("PATCH", /^\/v2\/porting_orders\/po-2$/, () => ({
       data: { id: "po-2" },

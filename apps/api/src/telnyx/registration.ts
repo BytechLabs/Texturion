@@ -1440,7 +1440,10 @@ export async function assignNumbersToCampaign(
       status = "pending";
     } catch (error_) {
       status = "failed";
-      void captureException(env, error_, { source: "api" });
+      // Retried every 15 minutes, so only the first failure is reported.
+      if (ledger[e164] !== "failed") {
+        void captureException(env, error_, { source: "api", company_id: campaign.company_id });
+      }
     }
     // Per-key atomic merge (not a whole-object write) so a concurrent
     // phone_number.update webhook's ledger entry isn't clobbered here.
@@ -1480,16 +1483,6 @@ export async function retryCampaignAssignments(env: Env): Promise<number> {
 
   let retried = 0;
   for (const campaign of (data ?? []) as unknown as RegistrationRow[]) {
-    const ledger = assignmentLedger(campaign);
-    const hasFailure = Object.values(ledger).includes("failed");
-    // Reset failures to unassigned so assignNumbersToCampaign re-attempts;
-    // it also picks up any active number missing from the ledger entirely.
-    if (hasFailure) {
-      const numberAssignments = Object.fromEntries(
-        Object.entries(ledger).filter(([, state]) => state !== "failed"),
-      );
-      campaign.data = { ...campaign.data, numberAssignments };
-    }
     const before = JSON.stringify(assignmentLedger(campaign));
     const updated = await assignNumbersToCampaign(env, db, campaign);
     if (JSON.stringify(assignmentLedger(updated)) !== before) retried += 1;
