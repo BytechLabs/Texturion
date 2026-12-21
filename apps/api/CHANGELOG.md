@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.2](https://github.com/BytechLabs/Texturion/compare/api-v0.32.1...api-v0.32.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **api:** number transfers get their Telnyx order, and only once paid ([#1290](https://github.com/BytechLabs/Texturion/issues/1290)) ([7837eed](https://github.com/BytechLabs/Texturion/commit/7837eedbfdfb164f01e95b28bd025e189881bc3d))
+
 ## [0.32.1](https://github.com/BytechLabs/Texturion/compare/api-v0.32.0...api-v0.32.1) (2026-11-25)
 
 
