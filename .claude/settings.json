@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/check-local-secrets.mjs\"",
+            "timeout": 90,
+            "statusMessage": "Checking committable files for live production keys"
+          }
+        ]
+      }
+    ]
+  }
+}
