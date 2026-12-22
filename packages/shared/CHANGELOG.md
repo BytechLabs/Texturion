@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.25.2](https://github.com/BytechLabs/Texturion/compare/shared-v0.25.1...shared-v0.25.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* call the inbox inbox and a task a task on every screen ([#1303](https://github.com/BytechLabs/Texturion/issues/1303)) ([08a9502](https://github.com/BytechLabs/Texturion/commit/08a9502ec00287966bce85775ec532ae01143883))
+* **clients:** drop field names from errors and spell Français right ([#1300](https://github.com/BytechLabs/Texturion/issues/1300)) ([af34551](https://github.com/BytechLabs/Texturion/commit/af345519b29cedcf9d53d30e2874d71cf131cce3))
+
 ## [0.25.1](https://github.com/BytechLabs/Texturion/compare/shared-v0.25.0...shared-v0.25.1) (2026-11-27)
 
 
