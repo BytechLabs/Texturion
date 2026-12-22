@@ -1,6 +1,6 @@
 import { API_KEY_PREFIX, API_KEY_REQUESTS_PER_MINUTE, apiKeyAllows, PUBLIC_API_VERSION, PUBLIC_API_VERSION_HEADER } from '@loonext/shared';
 import type { ApiKeyScope, MemberRole } from '@loonext/shared';
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -82,7 +82,7 @@ function presentedToken(header: string | undefined): string | null {
 }
 
 export function apiKeyAuth() {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  return defineMiddleware<AppEnv>(async (c, next) => {
     // Said on every response, including the refusals. A client that pins
     // nothing still gets told which version answered, which is what turns "our
     // integration broke" into a report with a fact in it.
@@ -186,7 +186,7 @@ export function apiKeyAuth() {
  * work.
  */
 export function requireScope(scope: ApiKeyScope) {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  return defineMiddleware<AppEnv>(async (c, next) => {
     const granted = c.get("apiKeyScopes") ?? [];
     if (!apiKeyAllows(granted, scope)) {
       return errorResponse(
