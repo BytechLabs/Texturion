@@ -367,7 +367,7 @@ async function checkJourney(page, web, api, telnyx) {
 
     await inbox.setViewportSize({ width: 320, height: 640 });
     await inbox.getByRole("button", { name: "Add to message", exact: true }).click();
-    await inbox.getByRole("menuitem", { name: "Quote this task", exact: true }).click();
+    await inbox.getByRole("menuitem", { name: "New quote", exact: true }).click();
     const quote = `Replace the kitchen sink ${marker}`;
     await inbox.getByRole("textbox", { name: "Amount", exact: true }).fill("129.95");
     await inbox.getByRole("textbox", { name: "What the work is", exact: true }).fill(quote);
