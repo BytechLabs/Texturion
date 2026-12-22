@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.34.3](https://github.com/BytechLabs/Texturion/compare/web-v0.34.2...web-v0.34.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** take in security fixes for the api ([#1286](https://github.com/BytechLabs/Texturion/issues/1286)) ([491e5ff](https://github.com/BytechLabs/Texturion/commit/491e5ff60e1beea45cb8cfc7b8e8da99f7368263))
+* **deps:** take in security fixes for the build tools ([#1289](https://github.com/BytechLabs/Texturion/issues/1289)) ([20ab120](https://github.com/BytechLabs/Texturion/commit/20ab120c2f6d93994373efba9e8ab815ba5d976f))
+* **web:** take in eight published security fixes ([#1287](https://github.com/BytechLabs/Texturion/issues/1287)) ([e6d812d](https://github.com/BytechLabs/Texturion/commit/e6d812d241da7858d3b7a494c527ccd55c94b50d))
+
 ## [0.34.2](https://github.com/BytechLabs/Texturion/compare/web-v0.34.1...web-v0.34.2) (2026-12-22)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.3](https://github.com/BytechLabs/Texturion/compare/shared-v0.25.2...shared-v0.25.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** take in security fixes for the build tools ([#1289](https://github.com/BytechLabs/Texturion/issues/1289)) ([20ab120](https://github.com/BytechLabs/Texturion/commit/20ab120c2f6d93994373efba9e8ab815ba5d976f))
+
 ## [0.25.2](https://github.com/BytechLabs/Texturion/compare/shared-v0.25.1...shared-v0.25.2) (2026-12-22)
 
 
