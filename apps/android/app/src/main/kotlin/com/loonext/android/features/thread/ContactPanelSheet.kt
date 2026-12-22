@@ -24,6 +24,8 @@ import com.loonext.android.ui.common.RecordOpenLink
 import com.loonext.android.ui.common.RecordSection
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.choicesBesideDefault
+import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,6 +129,8 @@ internal fun ContactPanelSheet(
     val locale = LocalAppLocale.current
     var leadSources by remember { mutableStateOf<List<LeadSource>>(emptyList()) }
     LaunchedEffect(detail.id) {
+        // A list that will not load hides the picker rather than showing a
+        // prompt with no answers on offer.
         leadSources = runCatching { controller.leadSources() }.getOrDefault(emptyList())
     }
     // #301: an unanswered source stays out in the open as the one-tap ask;
@@ -284,6 +288,7 @@ internal fun ContactPanelSheet(
                     LeadSourcePicker(
                         controller = controller,
                         detail = detail,
+                        sources = leadSources,
                         onAddSource = onAddLeadSource,
                     )
                 }
@@ -443,6 +448,7 @@ private fun PreferencesSection(
                         LeadSourcePicker(
                             controller = controller,
                             detail = detail,
+                            sources = leadSources,
                             onAddSource = onAddLeadSource,
                         )
                     }
@@ -474,23 +480,19 @@ private fun PreferencesSection(
 private fun LeadSourcePicker(
     controller: ThreadController,
     detail: ConversationDetail,
+    sources: List<LeadSource>,
     /** #726: where lead sources are managed; null for someone who cannot add one. */
     onAddSource: (() -> Unit)?,
 ) {
     val scope = rememberCoroutineScope()
-    var sources by remember { mutableStateOf<List<LeadSource>>(emptyList()) }
     var pending by remember { mutableStateOf(false) }
+    var saveError by remember(detail.id) { mutableStateOf<String?>(null) }
+    val locale = LocalAppLocale.current
     // #726: held per conversation, so a thread never starts from the last
     // thread's choice.
     val choice = remember(detail.id) { LeadSourceChoice.of(detail) }
     val current = choice.sourceId
     val origin = choice.origin
-
-    LaunchedEffect(detail.id) {
-        // A list that will not load hides the picker rather than showing a
-        // prompt with no answers on offer.
-        sources = runCatching { controller.leadSources() }.getOrDefault(emptyList())
-    }
 
     val options = sources.filter { it.archived_at == null }
     if (options.isEmpty()) return
@@ -501,11 +503,16 @@ private fun LeadSourcePicker(
 
     fun choose(id: String?) {
         pending = true
+        saveError = null
         scope.launch {
             try {
                 val next = controller.setLeadSource(detail.id, id)
                 choice.sourceId = next.lead_source_id
                 choice.origin = next.lead_source_origin
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                saveError = cause.userMessage(locale)
             } finally {
                 pending = false
             }
@@ -554,6 +561,13 @@ private fun LeadSourcePicker(
             if (onAddSource != null) {
                 TextButton(onClick = onAddSource) { Text(t("thread.addLeadSource")) }
             }
+        }
+        saveError?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }

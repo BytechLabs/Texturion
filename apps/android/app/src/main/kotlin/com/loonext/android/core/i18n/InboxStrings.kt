@@ -269,6 +269,8 @@ object InboxStrings : AppStrings.Section {
         "inbox.startedProgress" to "{done} of {total} done",
         "inbox.startedProgressAria" to "{done} of {total} steps done",
         "inbox.startedDismissAria" to "Dismiss {title}",
+        "inbox.startedShowAll" to "Show all steps",
+        "inbox.startedShowLess" to "Show only the next step",
         "inbox.startedStepDone" to ", done",
         "inbox.startedStepNotDone" to ", not done yet",
 
@@ -693,6 +695,8 @@ object InboxStrings : AppStrings.Section {
         "inbox.startedProgress" to "{done} sur {total} de fait",
         "inbox.startedProgressAria" to "{done} étapes sur {total} de faites",
         "inbox.startedDismissAria" to "Masquer {title}",
+        "inbox.startedShowAll" to "Afficher toutes les étapes",
+        "inbox.startedShowLess" to "Afficher seulement la prochaine étape",
         "inbox.startedStepDone" to ", fait",
         "inbox.startedStepNotDone" to ", pas encore fait",
 

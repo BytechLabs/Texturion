@@ -54,6 +54,14 @@ class TimestampFormatTest {
     }
 
     @Test
+    fun `a clock never counts minutes, and is otherwise the long label`() {
+        fun clock(iso: String) = TimestampFormat.label(iso, TimestampFormat.Style.CLOCK, "en", now, zone)
+        assertEquals("2:59 PM", clock("2026-11-10T19:59:40Z"))
+        assertEquals("2:48 PM", clock("2026-11-10T19:48:00Z"))
+        assertEquals("Yesterday 3:42 PM", clock("2026-11-09T20:42:00Z"))
+    }
+
+    @Test
     fun `french words and day-month order`() {
         assertEquals("maintenant", short("2026-11-10T19:59:40Z", "fr-CA"))
         assertEquals("Hier", short("2026-11-09T20:42:00Z", "fr-CA"))

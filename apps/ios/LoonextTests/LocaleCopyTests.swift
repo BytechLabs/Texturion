@@ -48,12 +48,9 @@ final class LocaleCopyTests: XCTestCase {
 
     // MARK: labels
 
-    func testEachLanguageNamesItselfAndFrenchCarriesNoCedilla() {
+    func testEachLanguageNamesItself() {
         XCTAssertEqual(MessageLocale.label(MessageLocale.en), "English")
-        // Not "Français". The shared table is written inside GSM-7 because
-        // everything beside it is a message body billed by the segment, and the
-        // clients must not disagree with it about the spelling.
-        XCTAssertEqual(MessageLocale.label(MessageLocale.frCA), "Francais (Canada)")
+        XCTAssertEqual(MessageLocale.label(MessageLocale.frCA), "Français (Canada)")
     }
 
     func testThePickerOffersExactlyTheTwoLanguagesTheServerAccepts() {
@@ -69,7 +66,7 @@ final class LocaleCopyTests: XCTestCase {
         )
         XCTAssertEqual(
             inheritedLocaleLabel(companyLocale: MessageLocale.frCA),
-            "Workspace default (Francais (Canada))"
+            "Workspace default (Français (Canada))"
         )
     }
 

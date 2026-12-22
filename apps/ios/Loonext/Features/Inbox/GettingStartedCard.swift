@@ -177,6 +177,11 @@ func stepsComplete(_ steps: [StartedStep]) -> Bool {
     !steps.isEmpty && steps.allSatisfy { $0.done }
 }
 
+/// The next step alone, or the whole list once somebody asks for it.
+func shownSteps(_ steps: [StartedStep], showAll: Bool) -> [StartedStep] {
+    showAll ? steps : Array(steps.filter { !$0.done }.prefix(1))
+}
+
 // MARK: - Dismissal
 
 /// Dismissal is per company AND per card kind: dismissing one must not hide the
@@ -215,6 +220,7 @@ struct GettingStartedCard: View {
 
     @State private var steps: [StartedStep] = []
     @State private var dismissed = false
+    @State private var showAll = false
 
     @Environment(\.appLocale) private var appLocale
 
@@ -246,7 +252,7 @@ struct GettingStartedCard: View {
                     VStack(alignment: .leading, spacing: 0) {
                         header
                         progressBar
-                        ForEach(steps) { step in
+                        ForEach(shownSteps(steps, showAll: showAll)) { step in
                             row(step)
                         }
                         if audience == .doingTheJob {
@@ -259,9 +265,10 @@ struct GettingStartedCard: View {
                             .foregroundStyle(BrandColor.muted500)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 15)
-                            .padding(.bottom, 13)
+                            .padding(.top, 10)
                         }
                     }
+                    .padding(.bottom, 13)
                 }
                 .padding(.top, 6)
                 .padding(.bottom, 10)
@@ -276,7 +283,7 @@ struct GettingStartedCard: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.golos(13.5, weight: .semibold))
@@ -296,16 +303,16 @@ struct GettingStartedCard: View {
                     .foregroundStyle(BrandColor.muted500)
             }
             Spacer(minLength: 8)
-            Button {
+            iconButton(showAll ? "chevron.up" : "chevron.down") { showAll.toggle() }
+                .accessibilityLabel(
+                    showAll
+                        ? AppStrings.translate(appLocale, "inbox.startedShowLess")
+                        : AppStrings.translate(appLocale, "inbox.startedShowAll")
+                )
+            iconButton("xmark") {
                 StartedDismissals().dismiss(companyId, audience)
                 dismissed = true
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.scaled(IconSize.small, weight: .medium))
-                    .foregroundStyle(BrandColor.muted500)
-                    .frame(width: 30, height: 30)
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(
                 AppStrings.translate(
                     appLocale,
@@ -319,6 +326,16 @@ struct GettingStartedCard: View {
         }
         .padding(.horizontal, 15)
         .padding(.top, 13)
+    }
+
+    private func iconButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.scaled(IconSize.small, weight: .medium))
+                .foregroundStyle(BrandColor.muted500)
+                .frame(width: 30, height: 30)
+        }
+        .buttonStyle(.plain)
     }
 
     /// Progress you can see, not only count. The bar is the momentum; the
@@ -369,7 +386,6 @@ struct GettingStartedCard: View {
         }
         .padding(.horizontal, 15)
         .padding(.top, 10)
-        .padding(.bottom, step.key == steps.last?.key && audience == .setup ? 13 : 0)
     }
 
     /// Returns an empty list for every "say nothing" case — not this audience,

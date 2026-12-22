@@ -131,10 +131,10 @@ export function InboxPane({
     <div className="flex h-full min-h-0 flex-col bg-app-ground">
       <ConversationsNavigation />
       <PageHeader
-        className="px-3.5 pb-1 pt-3.5"
+        className="flex-nowrap px-3.5 pb-1 pt-3.5"
         title={t("inbox.title")}
         secondary={
-          <>
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="ghost"
@@ -151,7 +151,7 @@ export function InboxPane({
               <Search className="size-4" strokeWidth={1.75} aria-hidden />
             </Button>
             {displayMenu}
-          </>
+          </div>
         }
         primary={
           <Button asChild size="icon-sm">

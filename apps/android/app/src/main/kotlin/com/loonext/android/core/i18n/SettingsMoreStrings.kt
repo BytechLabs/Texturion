@@ -912,7 +912,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.savedThem" to "I've saved them",
         "settingsMore.twoFactorOn" to "Two-factor authentication is on.",
         "settingsMore.recoveryCodesClipLabel" to "Recovery codes",
-        "settingsMore.copiedToast" to "Copied.",
         "settingsMore.copied" to "Copied",
         "settingsMore.copyAllCodes" to "Copy all codes",
         "settingsMore.turnOffTwoFactorTitle" to "Turn off two-factor authentication?",
@@ -2233,7 +2232,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.savedThem" to "Je les ai enregistrés",
         "settingsMore.twoFactorOn" to "L'authentification à deux facteurs est active.",
         "settingsMore.recoveryCodesClipLabel" to "Codes de récupération",
-        "settingsMore.copiedToast" to "Copié.",
         "settingsMore.copied" to "Copié",
         "settingsMore.copyAllCodes" to "Copier tous les codes",
         "settingsMore.turnOffTwoFactorTitle" to

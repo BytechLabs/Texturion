@@ -269,13 +269,13 @@ class ApiClientTest {
     @Test
     fun `only the server refusing the token counts as a dead session`() {
         // The rule both clients share: a 4xx is a rejection, everything else
-        // is weather (iOS Core/ApiClient.swift).
-        assertTrue(ApiException(ApiErrorCode.NETWORK, "offline", 0).isTransientRefreshFailure())
-        assertTrue(ApiException(ApiErrorCode.RATE_LIMITED, "slow down", 429).isTransientRefreshFailure())
-        assertTrue(ApiException(ApiErrorCode.INTERNAL_ERROR, "boom", 500).isTransientRefreshFailure())
-        assertTrue(ApiException(ApiErrorCode.INTERNAL_ERROR, "gateway", 503).isTransientRefreshFailure())
-        assertFalse(ApiException(ApiErrorCode.UNAUTHORIZED, "gone", 400).isTransientRefreshFailure())
-        assertFalse(ApiException(ApiErrorCode.UNAUTHORIZED, "gone", 401).isTransientRefreshFailure())
-        assertFalse(ApiException(ApiErrorCode.FORBIDDEN, "no", 403).isTransientRefreshFailure())
+        // is weather (iOS Core/ApiError.swift).
+        assertTrue(ApiException(ApiErrorCode.NETWORK, "offline", 0).isTransient())
+        assertTrue(ApiException(ApiErrorCode.RATE_LIMITED, "slow down", 429).isTransient())
+        assertTrue(ApiException(ApiErrorCode.INTERNAL_ERROR, "boom", 500).isTransient())
+        assertTrue(ApiException(ApiErrorCode.INTERNAL_ERROR, "gateway", 503).isTransient())
+        assertFalse(ApiException(ApiErrorCode.UNAUTHORIZED, "gone", 400).isTransient())
+        assertFalse(ApiException(ApiErrorCode.UNAUTHORIZED, "gone", 401).isTransient())
+        assertFalse(ApiException(ApiErrorCode.FORBIDDEN, "no", 403).isTransient())
     }
 }

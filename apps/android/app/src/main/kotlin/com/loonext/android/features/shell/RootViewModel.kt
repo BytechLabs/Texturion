@@ -13,6 +13,7 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.net.isTransient
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.core.realtime.RealtimeLifecycle
 import kotlinx.coroutines.CancellationException
@@ -80,6 +81,9 @@ internal suspend fun retryNumberList(attempt: suspend () -> Boolean): Boolean {
     return false
 }
 
+/** How long a workspace the server failed to refresh waits before it is asked for again. */
+private const val STALE_RETRY_DELAY_MS = 30_000L
+
 class RootViewModel(private val graph: AppGraph) : ViewModel() {
     private val _state = MutableStateFlow<RootState>(RootState.Loading)
     val state: StateFlow<RootState> = _state
@@ -87,6 +91,8 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
 
     /** #483: the in-flight [retryNumberList], so bootstraps cannot stack them. */
     private var numberListRetry: Job? = null
+
+    private var staleRetry: Job? = null
 
     /**
      * #289: the pending background drop, so a quick app-switch cancels it
@@ -323,6 +329,16 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
+    /** A lost connection says when it is back. A failing server does not, so it is asked again. */
+    private fun retryStaleWorkspace() {
+        staleRetry?.cancel()
+        staleRetry = viewModelScope.launch {
+            delay(STALE_RETRY_DELAY_MS)
+            // On its own, so another failure can replace this job without cancelling itself.
+            viewModelScope.launch { bootstrap(staleOnly = true) }
+        }
+    }
+
     private suspend fun refreshWorkspace() {
         try {
             val me = graph.meRepo.me()
@@ -474,15 +490,20 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
                 null
             }
         } catch (cause: ApiException) {
-            if (cause.code == ApiErrorCode.NETWORK) {
+            if (cause.isTransient()) {
                 val companyId = graph.prefs.currentCompanyId()
-                val cached = companyId?.let { graph.sessionStore.cachedWorkspace(it) }
-                if (companyId != null && cached != null && graph.sessionStore.current()?.userId == cached.user_id) {
-                    _state.value = RootState.Ready(cached, companyId, stale = true)
+                val known = companyId?.let {
+                    (_state.value as? RootState.Ready)?.takeIf { shown -> shown.companyId == it }?.me
+                        ?: graph.sessionStore.cachedWorkspace(it)
+                }
+                if (companyId != null && known != null && graph.sessionStore.current()?.userId == known.user_id) {
+                    _state.value = RootState.Ready(known, companyId, stale = true)
+                    if (cause.code != ApiErrorCode.NETWORK) retryStaleWorkspace()
                     return
                 }
+            } else {
+                graph.sessionStore.forgetReadyWorkspace()
             }
-            if (cause.code != ApiErrorCode.NETWORK) graph.sessionStore.forgetReadyWorkspace()
             _state.value = when (cause.code) {
                 ApiErrorCode.UNAUTHORIZED -> RootState.SignedOut
                 ApiErrorCode.MFA_CHALLENGE_REQUIRED -> RootState.NeedsMfa(enrolmentRequired = false)

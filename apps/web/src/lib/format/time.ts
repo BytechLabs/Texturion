@@ -212,9 +212,10 @@ export function formatAbsoluteDateTime(
 /**
  * #720: how wide a timestamp may be. `short` fits a list column ("Sat",
  * "Sep 9"); `long` adds the time wherever the row has room ("Sat 3:42 PM",
- * "Sep 9, 3:42 PM").
+ * "Sep 9, 3:42 PM"). `clock` is `long` that never says an age, for a record
+ * whose times are read against each other ("Started 3:42 PM, Ended 3:51 PM").
  */
-export type TimestampStyle = "short" | "long";
+export type TimestampStyle = "short" | "long" | "clock";
 
 /**
  * #720: the label a date is shown with, from the shared rule
@@ -242,15 +243,15 @@ export function formatTimestamp(
   const draw = (options: Intl.DateTimeFormatOptions) =>
     getFormatter(t.locale, zone, options).format(at);
   const clock = () => draw({ hour: "numeric", minute: "2-digit" });
-  const long = style === "long";
+  const long = style !== "short";
 
   const shape = timestampShape(at.getTime(), now.getTime(), zone);
   switch (shape.bucket) {
     case "now": {
-      return t("misc.timeNow");
+      return style === "clock" ? clock() : t("misc.timeNow");
     }
     case "minutesAgo": {
-      return `${shape.minutes}m`;
+      return style === "clock" ? clock() : `${shape.minutes}m`;
     }
     case "today": {
       return clock();

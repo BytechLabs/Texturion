@@ -186,10 +186,8 @@ export const shellEn = {
   mfaSetupAction: "Set up two-factor",
   mfaRequiredBody:
     "The owner turned it on, and the grace period has ended. Set it up once " +
-    "and you're back in — it takes about a minute and needs an authenticator " +
-    "app on your phone.",
-  mfaSetUp: "Set up two-factor",
-  mfaDone: "I've done it",
+    "and you're back in. It takes about a minute.",
+  mfaDone: "I set it up on another device",
 
   // ── The update notice, and the floor ─────────────────────────────────────
   updateReadyTitle: "A newer version of Loonext is ready",
@@ -596,11 +594,9 @@ export const shellFr: Translated<typeof shellEn> = {
     "Cet espace de travail exige l'authentification à deux facteurs",
   mfaRequiredBody:
     "Le propriétaire l'a activée et la période de grâce est terminée. " +
-    "Configurez-la une seule fois et vous reprenez le travail — cela prend " +
-    "environ une minute et demande une application d'authentification sur " +
-    "votre téléphone.",
-  mfaSetUp: "Configurer l'authentification à deux facteurs",
-  mfaDone: "C'est fait",
+    "Configurez-la une seule fois et vous reprenez le travail. Cela prend " +
+    "environ une minute.",
+  mfaDone: "Je l'ai configurée sur un autre appareil",
 
   updateReadyTitle: "Une nouvelle version de Loonext est prête",
   updateReadyBody: "Rechargez pour obtenir les derniers correctifs.",

@@ -158,11 +158,6 @@ enum Capability {
 /// Hand-ported from packages/shared/src/locale.ts, which two of the four
 /// clients import and this one cannot. The values and the labels have to be
 /// edited in step with it.
-///
-/// "Francais (Canada)" carries no cedilla, and that is deliberate rather than
-/// sloppy: the shared table is written inside the GSM-7 alphabet, because
-/// everything beside it in that file is a message body billed by the segment
-/// and one character outside GSM-7 halves how much fits in one.
 enum MessageLocale {
     static let en = "en"
     static let frCA = "fr-CA"
@@ -176,7 +171,7 @@ enum MessageLocale {
     /// workspace", so an overload that accepted one would answer "English" for
     /// a customer whose texts are about to go out in French.
     static func label(_ locale: String) -> String {
-        locale == frCA ? "Francais (Canada)" : "English"
+        locale == frCA ? "Français (Canada)" : "English"
     }
 
     /// The language THIS customer's automated texts go out in.

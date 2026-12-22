@@ -6,7 +6,7 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NewContactAction } from "./contacts-actions";
+import { ContactsActions, NewContactAction } from "./contacts-actions";
 
 afterEach(cleanup);
 
@@ -52,5 +52,28 @@ describe(NewContactAction, () => {
     expect(replace).toHaveBeenCalledWith(null, "", "/contacts?q=smith");
     expect(window.location.search).toBe("?q=smith");
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe(ContactsActions, () => {
+  function openPhoneMenu(canImport: boolean) {
+    render(
+      <ContactsActions
+        canImport={canImport}
+        query=""
+        importSource={null}
+        onImportSourceChange={vi.fn()}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    return screen.getAllByRole("menuitem").map((item) => item.textContent);
+  }
+
+  it("puts every action an owner has in the phone menu", () => {
+    expect(openPhoneMenu(true)).toEqual(["Export", "CSV file", "vCard file (.vcf)", "Blocked numbers"]);
+  });
+
+  it("offers a member only the export", () => {
+    expect(openPhoneMenu(false)).toEqual(["Export"]);
   });
 });

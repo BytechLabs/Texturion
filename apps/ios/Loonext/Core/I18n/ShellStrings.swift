@@ -45,6 +45,7 @@ enum ShellStrings {
             "shell.meteredHint": "You're on mobile data. Tap to load the full-size photo.",
             "shell.wifiOnlyLabel": "Full-size photos on Wi-Fi only",
             "shell.offline": "You’re offline.",
+            "shell.serverUnreachable": "Can’t reach Loonext right now. Trying again.",
             "shell.wifiOnlyDescription": "Conversations and galleries always load. Only full-size photos and downloads wait for Wi-Fi — tap one to load it anyway.",
             // ── The front door (#166) ─────────────────────────────────────────
             "shell.authLoginTitle": "The whole crew,\none business number.",
@@ -149,7 +150,7 @@ enum ShellStrings {
             "shell.mfaContinue": "Continue",
             "shell.mfaHaveItAfterAll": "I have my authenticator after all",
             "shell.mfaNoAuthenticator": "I don't have my authenticator",
-            "shell.mfaSetupFailed": "Couldn't start setup. Try again.",
+            "shell.mfaSetupFailed": "Couldn't start setup.",
             "shell.mfaCodeInvalid": "That code is not valid.",
             "shell.mfaNoFactorFound":
                 "We couldn't find an authenticator on this account. Sign out and back in.",
@@ -531,6 +532,7 @@ enum ShellStrings {
             "shell.meteredHint": "Vous êtes sur les données mobiles. Touchez pour charger la photo en pleine résolution.",
             "shell.wifiOnlyLabel": "Photos en pleine résolution sur Wi-Fi seulement",
             "shell.offline": "Vous êtes hors ligne.",
+            "shell.serverUnreachable": "Impossible de joindre Loonext pour l’instant. Nouvel essai en cours.",
             "shell.wifiOnlyDescription": "Les conversations et les galeries se chargent toujours. Seules les photos en pleine résolution et les téléchargements attendent le Wi-Fi — touchez-en une pour la charger quand même.",
             "shell.authLoginTitle": "Toute l'équipe,\nun seul numéro d'entreprise.",
             "shell.authLoginSub":
@@ -627,7 +629,7 @@ enum ShellStrings {
             "shell.mfaContinue": "Continuer",
             "shell.mfaHaveItAfterAll": "J'ai finalement mon application d'authentification",
             "shell.mfaNoAuthenticator": "Je n'ai pas mon application d'authentification",
-            "shell.mfaSetupFailed": "Impossible de démarrer la configuration. Réessayez.",
+            "shell.mfaSetupFailed": "Impossible de démarrer la configuration.",
             "shell.mfaCodeInvalid": "Ce code n'est pas valide.",
             "shell.mfaNoFactorFound":
                 "Nous n'avons trouvé aucune application d'authentification sur ce "

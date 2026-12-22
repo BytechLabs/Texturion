@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Ban,
   ChevronDown,
   Download,
   FileText,
@@ -8,6 +9,7 @@ import {
   Upload,
   UserPlus,
 } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -16,8 +18,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { HeaderMoreMenu } from "@/components/ui/header-more-menu";
 import { useT } from "@/i18n/provider";
 import { useExportContacts } from "@/lib/api/contacts-export-hook";
 import { ApiError } from "@/lib/api/error";
@@ -41,9 +46,8 @@ export type ImportSource = "csv" | "vcard" | "phone" | null;
  *     Contacts Picker is supported (Chrome for Android), never as a fake button.
  *
  * The open import dialog is controlled by the page so the empty-state "Import
- * CSV" button can open the same CSV wizard. The primary petrol element in this
- * region stays the Import button (the one obvious action, §5); Export is a
- * quiet outline beside it.
+ * CSV" button can open the same CSV wizard. On a phone the actions, and the link
+ * to blocked numbers, sit in one menu beside New contact.
  */
 export function ContactsActions({
   canImport,
@@ -85,9 +89,36 @@ export function ContactsActions({
     });
   }
 
+  const importItems = (
+    <>
+      <DropdownMenuItem onSelect={() => setImportSource("csv")}>
+        <FileText strokeWidth={1.75} aria-hidden />
+        {t("contacts.importCsv")}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => setImportSource("vcard")}>
+        <FileText strokeWidth={1.75} aria-hidden />
+        {t("contacts.importVcard")}
+      </DropdownMenuItem>
+      {pickerSupported && (
+        <DropdownMenuItem onSelect={() => setImportSource("phone")}>
+          <Smartphone strokeWidth={1.75} aria-hidden />
+          {t("contacts.importFromPhone")}
+        </DropdownMenuItem>
+      )}
+    </>
+  );
+  const exportLabel = exportContacts.isPending
+    ? t("contacts.exporting")
+    : t("contacts.exportAction");
+
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-2">
+      <div className="hidden items-center gap-2 md:flex">
+        {canImport && (
+          <Button asChild size="sm" variant="ghost">
+            <Link href="/settings/blocked-numbers">{t("blockedNumbers.title")}</Link>
+          </Button>
+        )}
         <Button
           variant="outline"
           size="sm"
@@ -95,9 +126,7 @@ export function ContactsActions({
           disabled={exportContacts.isPending}
         >
           <Download strokeWidth={1.75} aria-hidden />
-          {exportContacts.isPending
-            ? t("contacts.exporting")
-            : t("contacts.exportAction")}
+          {exportLabel}
         </Button>
 
         {canImport && (
@@ -110,25 +139,32 @@ export function ContactsActions({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onSelect={() => setImportSource("csv")}>
-                <FileText strokeWidth={1.75} aria-hidden />
-                {t("contacts.importCsv")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setImportSource("vcard")}>
-                <FileText strokeWidth={1.75} aria-hidden />
-                {t("contacts.importVcard")}
-              </DropdownMenuItem>
-              {pickerSupported && (
-                <DropdownMenuItem onSelect={() => setImportSource("phone")}>
-                  <Smartphone strokeWidth={1.75} aria-hidden />
-                  {t("contacts.importFromPhone")}
-                </DropdownMenuItem>
-              )}
+              {importItems}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-
       </div>
+
+      <HeaderMoreMenu>
+        <DropdownMenuItem onSelect={runExport} disabled={exportContacts.isPending}>
+          <Download strokeWidth={1.75} aria-hidden />
+          {exportLabel}
+        </DropdownMenuItem>
+        {canImport && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>{t("contacts.importAction")}</DropdownMenuLabel>
+            {importItems}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/settings/blocked-numbers">
+                <Ban strokeWidth={1.75} aria-hidden />
+                {t("blockedNumbers.title")}
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
+      </HeaderMoreMenu>
 
       {exportError && (
         <p role="alert" className="text-sm text-destructive">

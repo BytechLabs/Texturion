@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import com.loonext.android.core.model.MessageLocale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,6 +33,7 @@ class DevicesLogicTest {
         // the row somebody SHOULD look twice at, so it must not read as a bug.
         assertEquals("Unrecognised device", deviceClientLabel(SessionClient.UNKNOWN))
         assertEquals("Unrecognised device", deviceClientLabel("something-new"))
+        assertEquals("Navigateur web", deviceClientLabel(SessionClient.WEB, MessageLocale.FR_CA))
     }
 
     @Test

@@ -442,6 +442,7 @@ export const settingsEn = {
 
   /* One signed-in device (#236). */
   deviceWeb: "Web browser",
+  deviceBrowserOn: "{browser} on {system}",
   deviceAndroid: "Android app",
   deviceIos: "iPhone or iPad",
   deviceUnknown: "Unrecognised device",
@@ -1209,6 +1210,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   deliveryModesSaveFailed: "Impossible d'enregistrer.",
 
   deviceWeb: "Navigateur web",
+  deviceBrowserOn: "{browser} sur {system}",
   deviceAndroid: "Application Android",
   deviceIos: "iPhone ou iPad",
   deviceUnknown: "Appareil non reconnu",

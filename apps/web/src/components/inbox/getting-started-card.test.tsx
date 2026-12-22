@@ -15,7 +15,7 @@
  * read-only member four requests on every inbox visit. The same holds for a
  * card somebody dismissed, and for the usage read once a first reply is known.
  */
-import { cleanup, render as mount } from "@testing-library/react";
+import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemberRole } from "@loonext/shared";
@@ -169,11 +169,12 @@ describe("GettingStartedCard reads only what it still needs", () => {
     window.localStorage.setItem("loonext:getting-started-replied:c-1", "1");
     setUpOwnerData(0);
 
-    const html = render("owner");
+    render("owner");
+    fireEvent.click(screen.getByRole("button", { name: "Show all steps" }));
 
     expect(useUsage).not.toHaveBeenCalledWith({ enabled: true });
     expect(useUsage).toHaveBeenCalledWith({ enabled: false });
-    expect(html).toContain("Send your first reply<span class=\"sr-only\">, done");
+    expect(document.body.innerHTML).toContain("Send your first reply<span class=\"sr-only\">, done");
   });
 
   it("GS-5: with no reply yet, usage is read and the step stays open", () => {
@@ -186,5 +187,22 @@ describe("GettingStartedCard reads only what it still needs", () => {
     expect(
       window.localStorage.getItem("loonext:getting-started-replied:c-1"),
     ).toBeNull();
+  });
+});
+
+describe("GettingStartedCard takes one step's room", () => {
+  it("shows only the next step, and the whole list when asked", () => {
+    setUpOwnerData(0);
+    render("owner");
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Send your first reply")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("3 of 5 done")).toBeInstanceOf(HTMLElement);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all steps" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show only the next step" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 });

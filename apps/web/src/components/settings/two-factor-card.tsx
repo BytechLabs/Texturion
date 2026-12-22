@@ -56,12 +56,32 @@ type SdkCredentialResponse = Parameters<
     : never
   : never;
 
+/**
+ * GoTrue keeps a setup that was started and closed, and refuses a second one
+ * with the same name.
+ */
+async function removeUnfinishedFactors() {
+  const { mfa } = getSupabaseBrowser().auth;
+  const { data, error } = await mfa.listFactors();
+  if (error) throw error;
+  for (const factor of data.all) {
+    if (factor.status === "verified") continue;
+    const { error: removeError } = await mfa.unenroll({ factorId: factor.id });
+    if (removeError) throw removeError;
+  }
+}
+
 type Step =
   | { kind: "idle" }
   | { kind: "scan"; factorId: string; qr: string; secret: string }
   | { kind: "codes"; codes: string[] };
 
-export function TwoFactorCard() {
+export function TwoFactorCard({
+  onCodesOpenChange,
+}: {
+  /** Tells a screen that would replace this card to wait until the codes are saved. */
+  onCodesOpenChange?: (open: boolean) => void;
+}) {
   const t = useT();
   const mfa = useMfa();
   const issueCodes = useIssueRecoveryCodes();
@@ -72,10 +92,16 @@ export function TwoFactorCard() {
   const [copied, setCopied] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
 
+  function showCodes(codes: string[]) {
+    onCodesOpenChange?.(true);
+    setStep({ kind: "codes", codes });
+  }
+
   async function beginEnrolment() {
     setBusy(true);
     setError(null);
     try {
+      await removeUnfinishedFactors();
       const { data, error: enrolError } = await getSupabaseBrowser().auth.mfa.enroll({
         factorType: "totp",
         friendlyName: t("settingsMore.tfaAuthenticatorFactorName", {
@@ -125,6 +151,7 @@ export function TwoFactorCard() {
     setBusy(true);
     setError(null);
     try {
+      await removeUnfinishedFactors();
       const supabase = getSupabaseBrowser();
       const { data: factor, error: enrolError } = await supabase.auth.mfa.enroll({
         factorType: "webauthn",
@@ -196,7 +223,7 @@ export function TwoFactorCard() {
       // A passkey armed with no spare key is a lock on a business phone line
       // whose only key is inside a phone.
       const { codes } = await issueCodes.mutateAsync();
-      setStep({ kind: "codes", codes });
+      showCodes(codes);
     } catch (error_) {
       setError(
         error_ instanceof Error
@@ -227,7 +254,7 @@ export function TwoFactorCard() {
       // was never fitted.
       const { codes } = await issueCodes.mutateAsync();
       setCode("");
-      setStep({ kind: "codes", codes });
+      showCodes(codes);
     } catch (error_) {
       setError(
         error_ instanceof ApiError
@@ -266,7 +293,7 @@ export function TwoFactorCard() {
   async function regenerate() {
     try {
       const { codes } = await issueCodes.mutateAsync();
-      setStep({ kind: "codes", codes });
+      showCodes(codes);
     } catch (error_) {
       toast.error(
         error_ instanceof ApiError
@@ -543,9 +570,14 @@ export function TwoFactorCard() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    void navigator.clipboard.writeText(step.codes.join("\n"));
-                    setCopied(true);
-                    toast.success(t("settingsMore.tfaCopied"));
+                    // Only a copy that landed lets them past the codes.
+                    void navigator.clipboard
+                      .writeText(step.codes.join("\n"))
+                      .then(() => {
+                        setCopied(true);
+                        toast.success(t("settingsMore.tfaCopied"));
+                      })
+                      .catch(() => toast.error(t("thread.copyFailed")));
                   }}
                 >
                   {copied ? (
@@ -591,6 +623,7 @@ export function TwoFactorCard() {
                   onClick={() => {
                     setStep({ kind: "idle" });
                     setCopied(false);
+                    onCodesOpenChange?.(false);
                     void mfa.refetch();
                     toast.success(t("settingsMore.tfaOn"));
                   }}

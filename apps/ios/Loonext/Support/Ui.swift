@@ -71,6 +71,22 @@ extension Error {
     }
 }
 
+private extension String {
+    /// Drops the internal field name in front of a sentence we wrote:
+    /// "requested_area_code: 613 is…". The schema library's own wording
+    /// ("Invalid input: expected string") keeps its field name, which is the
+    /// only part of it that says what to fix. The same rule as
+    /// `apps/web/src/lib/api/error.ts`.
+    var withoutFieldNames: String {
+        replacingOccurrences(
+            of: #"(?<=^|; )[a-z_][\w.]*: (?=[A-Z\d])(?!Invalid |Too |Unrecognized |Expected |Required)"#,
+            with: "",
+            options: .regularExpression
+        )
+        .replacingOccurrences(of: ".; ", with: ". ")
+    }
+}
+
 extension ApiError {
     /// The sentence itself, before any reference is added.
     ///
@@ -82,7 +98,7 @@ extension ApiError {
             let translated = AppStrings.translate(locale, key, messageVars)
             if translated != key { return translated }
         }
-        if locale == MessageLocale.en { return message }
+        if locale == MessageLocale.en { return message.withoutFieldNames }
         let key = "apiErrors.\(code)"
         let translated = AppStrings.translate(locale, key)
         // `translate` fails OPEN — a missing key resolves to its own name — so

@@ -519,10 +519,6 @@ enum DomainStrings {
             "domain.followUpPresetThreeDays": "In 3 days",
             "domain.followUpPresetTwoWeeks": "In 2 weeks",
             "domain.snoozeFallback": "Snoozed",
-            "domain.snoozeBackAt": "Back at {time}",
-            "domain.snoozeBackTomorrow": "Back tomorrow, {time}",
-            "domain.snoozeBackWeekday": "Back {day}, {time}",
-            "domain.snoozeBackDate": "Back {date}",
             // ── How long before an appointment to remind — AppointmentReminders.swift ───
             "domain.reminderOffsetDayBefore": "The day before",
             "domain.reminderOffsetDays": "{count} days before",
@@ -1051,10 +1047,6 @@ enum DomainStrings {
             "domain.followUpPresetThreeDays": "Dans 3 jours",
             "domain.followUpPresetTwoWeeks": "Dans 2 semaines",
             "domain.snoozeFallback": "Reportée",
-            "domain.snoozeBackAt": "De retour à {time}",
-            "domain.snoozeBackTomorrow": "De retour demain, {time}",
-            "domain.snoozeBackWeekday": "De retour {day}, {time}",
-            "domain.snoozeBackDate": "De retour le {date}",
             // ── How long before an appointment to remind — AppointmentReminders.swift ───
             "domain.reminderOffsetDayBefore": "La veille",
             "domain.reminderOffsetDays": "{count} jours avant",

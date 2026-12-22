@@ -39,6 +39,31 @@ describe("an English reader keeps every word the server wrote", () => {
     expect(error.message).toBe("This company already has a subscription.");
   });
 
+  it("drops the internal field name in front of a sentence", () => {
+    const shown = (message: string) => parseErrorBody(422, body("validation_failed", message)).message;
+    expect(shown("requested_area_code: 613 is not an assigned geographic US area code.")).toBe(
+      "613 is not an assigned geographic US area code.",
+    );
+    expect(shown("body: Provide at least one field to update.")).toBe(
+      "Provide at least one field to update.",
+    );
+    expect(shown("quiet.start: Quiet hours need both a start and an end; email: That does not look like an email address")).toBe(
+      "Quiet hours need both a start and an end; That does not look like an email address",
+    );
+  });
+
+  it("keeps the field name where it is the only clue", () => {
+    const shown = (message: string) => parseErrorBody(422, body("validation_failed", message)).message;
+    for (const message of [
+      "name: Too big: expected string to have <=80 characters",
+      "mention_user_ids: not a teammate with access to this conversation.",
+      "url: webhooks.urlPrivate",
+      "Two things: One and two.",
+    ]) {
+      expect(shown(message)).toBe(message);
+    }
+  });
+
   it("keeps the server's sentence for a code it does not recognise", () => {
     const error = parseErrorBody(418, body("teapot_error", "Short and stout."));
     expect(error.code).toBe("internal_error");
