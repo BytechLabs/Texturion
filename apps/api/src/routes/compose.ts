@@ -87,7 +87,7 @@ const composeSchema = z
     contact_phone_e164: z.string().trim().min(1).max(32).optional(),
     phone_number_id: z.uuid(),
     body: z.string().max(4096).refine((value) => value.trim().length > 0, {
-      message: "body must not be empty.",
+      error: "body must not be empty.",
     }),
     // D4: consent is now attested implicitly on compose (the visible "asked us
     // to text them" checkbox was removed as friction). The attestation is still
@@ -116,10 +116,10 @@ const composeSchema = z
   })
   .refine(
     (value) => (value.contact_id === undefined) !== (value.phone_e164 === undefined),
-    { message: "Provide exactly one of contact_id or phone_e164." },
+    { error: "Provide exactly one of contact_id or phone_e164." },
   )
   .refine((value) => value.contact_phone_e164 === undefined || value.contact_id !== undefined,
-    { message: "Selecting a number requires contact_id." });
+    { error: "Selecting a number requires contact_id." });
 
 const CONVERSATION_COLUMNS =
   "id,company_id,contact_id,phone_number_id,status,is_spam,assigned_user_id," +

@@ -85,7 +85,7 @@ function refuseRemote(where, entries) {
 /**
  * The rig's copy of a Worker config.
  *
- * @param {object} config the ref's parsed wrangler config
+ * @param {object} config - the ref's parsed wrangler config
  * @param {{ port: number, aiShim?: boolean }} options
  */
 export function deriveRigConfig(config, { port, aiShim = false }) {

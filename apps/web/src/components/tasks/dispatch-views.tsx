@@ -430,7 +430,8 @@ export function DispatchRoutesView({ plan, blocks, route, busy, editable, person
     const next = movable.map((item) => item.id);
     const from = next.indexOf(block.id);
     const to = from + move;
-    [next[from], next[to]] = [next[to], next[from]];
+    next[from] = next[to];
+    next[to] = block.id;
     onOptimize?.(next);
   }
 

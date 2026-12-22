@@ -1,5 +1,5 @@
 import { trimTrailingCharacters } from "@loonext/shared";
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
 import type { AppEnv, AssuranceLevel } from "../context";
@@ -153,7 +153,7 @@ const SESSION_ID_RE =
  * signature, wrong iss/aud/alg, expired — is a uniform 401 `unauthorized`.
  */
 export function jwtAuth() {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  return defineMiddleware<AppEnv>(async (c, next) => {
     const env = getEnv(c.env);
     const authorization = c.req.header("Authorization");
     const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];

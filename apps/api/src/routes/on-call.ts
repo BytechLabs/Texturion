@@ -37,7 +37,7 @@ const shiftSchema = z
     ends_at: z.iso.datetime(),
   })
   .refine((value) => new Date(value.ends_at) > new Date(value.starts_at), {
-    message: "A shift has to end after it starts",
+    error: "A shift has to end after it starts",
   })
   .refine(
     (value) =>
@@ -47,7 +47,7 @@ const shiftSchema = z
       // Not arbitrary. The failure this feature exists to prevent is one person
       // silently holding the phone forever, and a shift with no practical end
       // is that state wearing an interval's clothes.
-      message: `A shift cannot run longer than ${MAX_SHIFT_DAYS} days`,
+      error: `A shift cannot run longer than ${MAX_SHIFT_DAYS} days`,
     },
   );
 

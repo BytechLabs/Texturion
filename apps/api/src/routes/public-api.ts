@@ -137,10 +137,10 @@ const sendMessageSchema = z.object({
   body: z.string().trim().min(1).max(1600),
 }).refine(
   (body) => (body.conversation_id === undefined) !== (body.to === undefined),
-  { message: "Provide exactly one of conversation_id or to." },
+  { error: "Provide exactly one of conversation_id or to." },
 ).refine(
   (body) => !body.to || body.consent_attested === true,
-  { message: "consent_attested must be true when sending to a phone number." },
+  { error: "consent_attested must be true when sending to a phone number." },
 );
 
 const subscribeSchema = z.object({
@@ -169,7 +169,7 @@ const createTaskSchema = z
     repeat: repeatSchema.optional(),
   })
   .refine((body) => body.message_id !== undefined || body.title !== undefined, {
-    message: "title is required when the task has no message_id.",
+    error: "title is required when the task has no message_id.",
     path: ["title"],
   })
   .refine(
@@ -177,7 +177,7 @@ const createTaskSchema = z
       body.message_id === undefined ||
       (body.contact_id === undefined && body.conversation_id === undefined),
     {
-      message: "contact_id and conversation_id link a task that has no message_id.",
+      error: "contact_id and conversation_id link a task that has no message_id.",
       path: ["contact_id"],
     },
   );

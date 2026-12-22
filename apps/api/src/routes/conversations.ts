@@ -259,7 +259,7 @@ const patchSchema = z
       body.spam_reviewed === true ||
       body.spam_suspected === false ||
       "lead_source_id" in body,
-    { message: "Provide at least one field to update." },
+    { error: "Provide at least one field to update." },
   );
 
 // An attachment-only note is valid: its files upload separately (POST
@@ -299,7 +299,7 @@ const attachTagSchema = z
     name: z.string().trim().min(1).max(80).optional(),
   })
   .refine((body) => (body.tag_id === undefined) !== (body.name === undefined), {
-    message: "Provide exactly one of tag_id or name.",
+    error: "Provide exactly one of tag_id or name.",
   });
 
 type Db = ReturnType<typeof getDb>;
@@ -498,7 +498,7 @@ const bulkSchema = z
   .refine((body) => body.ids !== undefined || body.filter !== undefined, {
     // Neither means "every conversation in the company", which no UI should be
     // able to ask for by omitting a field.
-    message: "Provide ids or filter.",
+    error: "Provide ids or filter.",
   });
 
 conversationsRoutes.post(

@@ -668,7 +668,7 @@ export function localHourInZone(timezone: string, atUtc: Date): number | null {
  */
 export function destinationLocalHour(e164: string, atUtc: Date): number | null {
   const entry = lookupAreaCode(e164);
-  if (!entry || !entry.geographic) return null;
+  if (!entry?.geographic) return null;
   return localHourInZone(entry.timezone, atUtc);
 }
 

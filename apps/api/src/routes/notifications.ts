@@ -134,7 +134,7 @@ const deliverySchema = z
       Object.keys(value).every((key) =>
         (NOTIFICATION_CATEGORIES as readonly string[]).includes(key),
       ),
-    { message: "Unknown notification category" },
+    { error: "Unknown notification category" },
   );
 
 const prefsSchema = z.object({
@@ -164,7 +164,7 @@ const prefsSchema = z.object({
   (value) =>
     (value.quiet_from ?? null) === null ? (value.quiet_to ?? null) === null
       : (value.quiet_to ?? null) !== null,
-  { message: "Quiet hours need both a start and an end" },
+  { error: "Quiet hours need both a start and an end" },
 );
 
 /**
@@ -193,7 +193,7 @@ const subscriptionSchema = z.object({
      * table; refusing here is the courtesy, refusing there is the protection.
      */
     .refine(isAllowedPushEndpoint, {
-      message:
+      error:
         "push endpoints must be https URLs at a known push service " +
         "(FCM, Apple, Mozilla or WNS).",
     }),

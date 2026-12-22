@@ -88,7 +88,7 @@ export function setTomlKey(text, header, key, value) {
 }
 
 /**
- * @param {string} text the ref's supabase/config.toml
+ * @param {string} text - the ref's supabase/config.toml
  * @param {{ supabaseUrl?: string, appOrigin?: string, totp?: boolean }} options
  *   supabaseUrl: the origin the API and clients use, when it is not the CLI's
  *   own 127.0.0.1 address. Tokens must carry `<supabaseUrl>/auth/v1` as their

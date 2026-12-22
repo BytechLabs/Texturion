@@ -1,4 +1,4 @@
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 
 import type { AppEnv } from "../context";
 
@@ -84,7 +84,7 @@ export const DEFAULT_CACHE_CONTROL = "private, no-store";
  * kind of regression a default introduces and nobody attributes.
  */
 export function securityHeaders() {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  return defineMiddleware<AppEnv>(async (c, next) => {
     await next();
     for (const [key, value] of Object.entries(API_SECURITY_HEADERS)) {
       if (!c.res.headers.has(key)) c.res.headers.set(key, value);

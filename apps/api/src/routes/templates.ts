@@ -84,7 +84,7 @@ const patchSchema = z
       value.name !== undefined ||
       value.body !== undefined ||
       "category" in value,
-    { message: "Provide at least one field to update." },
+    { error: "Provide at least one field to update." },
   );
 
 const NAME_CONFLICT = "A saved reply with this name already exists.";

@@ -78,7 +78,7 @@ export function isMemberDeliveryLeg(event: TelnyxEvent): boolean {
  *  outbound oc sessions). */
 export function isSessionFamilyCallEvent(event: TelnyxEvent): boolean {
   const eventType = event.data?.event_type;
-  if (!eventType || !eventType.startsWith("call.")) return false;
+  if (!eventType?.startsWith("call.")) return false;
   const payload = (event.data?.payload ?? {}) as { client_state?: string | null; direction?: string };
   // #211: a 4-part oc_customer leg (part-4 = a well-formed UUID = S) is DO-owned
   // for ALL THREE lifecycle events (initiated/answered/hangup), keyed on part-4.

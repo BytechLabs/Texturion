@@ -122,6 +122,7 @@ export function PanelResizeHandle({
       aria-valuemin={PANEL_MIN_WIDTH}
       aria-valuemax={PANEL_MAX_WIDTH}
       aria-valuetext={t("thread.panelWidthAria", { pixels: Math.round(width) })}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A separator that arrow keys move has to take focus.
       tabIndex={0}
       onPointerDown={startResize}
       onDoubleClick={() => onCommit(PANEL_DEFAULT_WIDTH)}

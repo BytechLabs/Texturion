@@ -259,7 +259,7 @@ export function activityHref(
 }
 
 /**
- * @param nameOf resolves a member's user id to a display name, or null when
+ * @param nameOf - resolves a member's user id to a display name, or null when
  *               the member has left or is not loaded.
  */
 export function activityLine(

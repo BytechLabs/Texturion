@@ -175,7 +175,7 @@ const emailField = z
   .min(3)
   .max(254)
   .refine((value) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value), {
-    message: "That does not look like an email address",
+    error: "That does not look like an email address",
   });
 
 const createSchema = z.object({
@@ -212,7 +212,7 @@ const patchSchema = z
       .min(1)
       .max(64)
       .refine(isValidIanaTimezone, {
-        message: "Must be an IANA timezone name, e.g. America/Edmonton.",
+        error: "Must be an IANA timezone name, e.g. America/Edmonton.",
       })
       .nullable()
       .optional(),
@@ -240,7 +240,7 @@ const patchSchema = z
       "locale" in body ||
       "custom_fields" in body ||
       body.consent_attested === true,
-    { message: "Provide at least one field to update." },
+    { error: "Provide at least one field to update." },
   );
 
 /**
@@ -3499,7 +3499,7 @@ const attachContactTagSchema = z
     name: z.string().trim().min(1).max(80).optional(),
   })
   .refine((body) => (body.tag_id === undefined) !== (body.name === undefined), {
-    message: "Provide exactly one of tag_id or name.",
+    error: "Provide exactly one of tag_id or name.",
   });
 
 /**
@@ -3638,7 +3638,7 @@ const bulkContactsSchema = z
     tag_id: z.uuid().optional(),
   })
   .refine((body) => body.action === "delete" || body.tag_id !== undefined, {
-    message: "tag_id: needed to tag or untag.",
+    error: "tag_id: needed to tag or untag.",
   });
 
 /**

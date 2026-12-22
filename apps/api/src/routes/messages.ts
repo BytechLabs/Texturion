@@ -148,7 +148,7 @@ const sendSchema = z
   })
   .refine(
     (value) => value.body.trim().length > 0 || (value.media?.length ?? 0) > 0,
-    { message: "Provide a body, media, or both." },
+    { error: "Provide a body, media, or both." },
   );
 
 /**
@@ -163,7 +163,7 @@ const messagePatchSchema = z
     pinned: z.boolean().optional(),
   })
   .refine((v) => (v.done !== undefined) !== (v.pinned !== undefined), {
-    message: "Set exactly one of `done` or `pinned`.",
+    error: "Set exactly one of `done` or `pinned`.",
   });
 
 type Db = ReturnType<typeof getDb>;

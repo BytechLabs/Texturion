@@ -181,7 +181,7 @@ textEnablementRoutes.post("/", requireCapability("numbers.manage"), async (c) =>
   const company = await fetchCompany(db, companyId);
 
   const entry = lookupAreaCode(body.phone_e164);
-  if (!entry || !entry.geographic) {
+  if (!entry?.geographic) {
     return errorResponse(
       c,
       "validation_failed",

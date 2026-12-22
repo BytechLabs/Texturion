@@ -227,7 +227,7 @@ const provisionBodySchema = z
       .optional(),
   })
   .refine((b) => Boolean(b.chosen_number_e164 || b.requested_area_code), {
-    message: "a chosen number or an area code is required",
+    error: "a chosen number or an area code is required",
   });
 
 const idempotencyKeySchema = z.uuid();
@@ -309,7 +309,7 @@ numbersRoutes.post("/provision", requireCapability("numbers.manage"), async (c) 
   if (body.chosen_number_e164) {
     const ndc = areaCodeOf(body.chosen_number_e164);
     const entry = ndc ? NANP_AREA_CODES[ndc] : undefined;
-    if (!ndc || !entry || !entry.geographic) {
+    if (!ndc || !entry?.geographic) {
       throw new ApiError(
         "validation_failed",
         "chosen_number_e164 is not an assigned US/CA geographic number.",
@@ -328,7 +328,7 @@ numbersRoutes.post("/provision", requireCapability("numbers.manage"), async (c) 
   } else {
     const code = body.requested_area_code!;
     const entry = NANP_AREA_CODES[code];
-    if (!entry || !entry.geographic) {
+    if (!entry?.geographic) {
       throw new ApiError(
         "validation_failed",
         "requested_area_code is not an assigned US/CA geographic area code.",
@@ -828,7 +828,7 @@ export const identityBodySchema = z
     lead_source_id: z.uuid().nullable().optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
-    message: "give at least one field to change",
+    error: "give at least one field to change",
   });
 
 /** Blank is CLEAR, never an empty override — the resolver's rule, at the door. */
@@ -1483,7 +1483,7 @@ numbersRoutes.post("/:id/remediate", requireCapability("numbers.manage"), async 
   if (body.chosen_number_e164) {
     const ndc = areaCodeOf(body.chosen_number_e164);
     const entry = ndc ? NANP_AREA_CODES[ndc] : undefined;
-    if (!ndc || !entry || !entry.geographic || entry.country !== country) {
+    if (!ndc || !entry?.geographic || entry.country !== country) {
       return errorResponse(
         c,
         "validation_failed",

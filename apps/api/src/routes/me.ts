@@ -53,7 +53,7 @@ const updateMeSchema = z
   })
   .refine(
     (value) => value.display_name !== undefined || value.locale !== undefined,
-    { message: "Provide a display_name, a locale, or both." },
+    { error: "Provide a display_name, a locale, or both." },
   );
 
 interface MembershipRow {

@@ -137,7 +137,7 @@ const patchSchema = z
     archived: z.boolean().optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
-    message: "Provide at least one field to update.",
+    error: "Provide at least one field to update.",
   });
 
 /** PATCH /v1/lead-sources/:id — rename, archive, or bring back (O/A). */

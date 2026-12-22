@@ -36,7 +36,7 @@ const CLOCK_SOURCES = {
  */
 export function TheirTime({ clock }: { clock: DestinationClock | null }) {
   const t = useT();
-  if (!clock || !clock.quiet) return null;
+  if (!clock?.quiet) return null;
 
   return (
     <div className="shrink-0 px-4 pb-1.5 md:px-6">

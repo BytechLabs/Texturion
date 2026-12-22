@@ -106,7 +106,7 @@ const patchSchema = z
       body.events !== undefined ||
       body.description !== undefined ||
       body.active !== undefined,
-    { message: "Provide at least one field to update." },
+    { error: "Provide at least one field to update." },
   );
 
 /**

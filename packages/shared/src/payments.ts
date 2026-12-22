@@ -209,7 +209,7 @@ export interface PayoutAccountFacts {
  * business moves through them.
  */
 export function payoutReadiness(account: PayoutAccountFacts | null): PayoutReadiness {
-  if (!account || !account.connected) return "not_connected";
+  if (!account?.connected) return "not_connected";
   if (account.charges_enabled) return "ready";
   if (!account.details_submitted && account.disabled_reason === "requirements.past_due") {
     return "onboarding_incomplete";

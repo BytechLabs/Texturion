@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 import { z } from "zod";
 
 import { roleHasCapability, roleSatisfiesRank } from '@loonext/shared';
@@ -138,7 +138,7 @@ export const COMPANY_EXEMPT_ROUTES = new Set([
  * round trip per request, which is what makes a per-request check affordable.
  */
 export function companyContext() {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  return defineMiddleware<AppEnv>(async (c, next) => {
     const exempt = COMPANY_EXEMPT_ROUTES.has(`${c.req.method} ${c.req.path}`);
 
     let companyId: string | null = null;
@@ -357,7 +357,7 @@ export async function resolveMfaStepUp(
  * admits any active member. Must be mounted behind `companyContext()`.
  */
 export function requireRole(minimum: MemberRole) {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  return defineMiddleware<AppEnv>(async (c, next) => {
     const role: MemberRole | undefined = c.get("role");
     // #315: the rank lives in @loonext/shared beside the capability table that
     // is replacing it, so the two cannot disagree while the gates are converted
@@ -389,7 +389,7 @@ export function requireRole(minimum: MemberRole) {
  * preset is introduced.
  */
 export function requireCapability(capability: Capability) {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  return defineMiddleware<AppEnv>(async (c, next) => {
     const role: MemberRole | undefined = c.get("role");
     if (role === undefined || !roleHasCapability(role, capability)) {
       return errorResponse(c, "forbidden", "Insufficient role for this action.");
@@ -419,7 +419,7 @@ export function requireCapability(capability: Capability) {
  * has to make that distinction itself, because a gate cannot.
  */
 export function requireAnyCapability(...capabilities: Capability[]) {
-  return createMiddleware<AppEnv>(async (c, next) => {
+  return defineMiddleware<AppEnv>(async (c, next) => {
     const role: MemberRole | undefined = c.get("role");
     const permitted =
       role !== undefined &&
