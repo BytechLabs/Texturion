@@ -47,7 +47,7 @@ describe("typing an area code", () => {
     expect(search).toHaveBeenLastCalledWith("415");
     expect(screen.getByRole("status").textContent).toBe("(415) · California");
     expect(screen.queryByText("San Francisco")).not.toBeNull();
-    expect((screen.getByLabelText("Area code (optional)") as HTMLInputElement).value).toBe("415");
+    expect(screen.getByDisplayValue("415")).toBe(screen.getByLabelText("Area code (optional)"));
   });
 
   it("searches everywhere again once the field is cleared", () => {
