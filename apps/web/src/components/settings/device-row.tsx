@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import type { SessionClient } from "@/lib/api/sessions";
+import { browserAndSystem } from "@/lib/format/browser-name";
 import { formatTimestamp } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
@@ -18,9 +19,9 @@ import { cn } from "@/lib/utils";
  * recognisable — which app, and roughly where — are the headline, and
  * everything else (the exact sign-in time, the user agent) is subordinate.
  *
- * The user agent is deliberately not in the primary line even though we have
- * it. "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)…" tells a plumber
- * nothing and pushes the fact that DOES ("Toronto") off the end of the row.
+ * A browser is named from its user agent ("Chrome on Windows"), so two browsers
+ * can be told apart. The string itself tells a plumber nothing, so it shows only
+ * when no name could be read from it.
  */
 
 const CLIENT_ICON: Record<SessionClient, LucideIcon> = {
@@ -39,7 +40,7 @@ const CLIENT_LABEL = {
   unknown: "deviceUnknown",
 } as const satisfies Record<SessionClient, string>;
 
-export function deviceLabel(client: SessionClient, t: Translate): string {
+function deviceLabel(client: SessionClient, t: Translate): string {
   return t(`settings.${CLIENT_LABEL[client] ?? CLIENT_LABEL.unknown}`);
 }
 
@@ -65,6 +66,7 @@ export function DeviceRow({
 }) {
   const t = useT();
   const Icon = CLIENT_ICON[client] ?? CLIENT_ICON.unknown;
+  const browser = client === "web" && userAgent ? browserAndSystem(userAgent) : null;
   return (
     <div className="flex items-start gap-3 py-3.5 first:pt-0 last:pb-0">
       <Icon
@@ -77,7 +79,9 @@ export function DeviceRow({
       />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-medium">{deviceLabel(client, t)}</span>
+          <span className="text-sm font-medium">
+            {browser ? t("settings.deviceBrowserOn", browser) : deviceLabel(client, t)}
+          </span>
           {current && (
             // The one row nobody should worry about, said before they read
             // any further.
@@ -98,9 +102,7 @@ export function DeviceRow({
             when: formatTimestamp(signedInAt, { style: "long", t }),
           })}
         </p>
-        {userAgent && (
-          // Kept, but at the bottom of the visual hierarchy: it is the thing
-          // that settles an argument, not the thing that starts one.
+        {userAgent && !browser && (
           <p className="mt-1 truncate text-xs text-muted-foreground">
             {userAgent}
           </p>
