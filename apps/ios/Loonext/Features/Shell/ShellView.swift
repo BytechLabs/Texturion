@@ -1035,8 +1035,9 @@ struct ShellView: View {
         let locale = appLocale
         let filters = taskListArms(tab: .open, assigneeUserId: nil, unassigned: false, due: nil, q: nil)
             .first ?? TaskListFilters()
-        async let rows = try? await inbox.conversations(companyId: workspace, status: "open", pinned: "exclude")
-        async let pins = try? await inbox.conversations(companyId: workspace, status: "open", pinned: "only", limit: 100)
+        let openOnly = ConversationFilter(status: ConversationStatus.open)
+        async let rows = try? await inbox.conversations(companyId: workspace, filter: openOnly, pinned: "exclude")
+        async let pins = try? await inbox.conversations(companyId: workspace, filter: openOnly, pinned: "only", limit: 100)
         async let openTasks = try? await tasks.list(companyId: workspace, filters: filters)
         async let contactList = try? await contacts.contacts(companyId: workspace, limit: 50, sort: ContactsApi.defaultSort)
         async let callLog = try? await calls.calls(companyId: workspace)

@@ -140,7 +140,7 @@ final class NewTaskHost: TaskDraftHost {
 
 func findBookingConversation(graph: AppGraph, companyId: String, contact: Contact) async -> String? {
     let threads = try? await InboxApi(api: graph.api).conversations(
-        companyId: companyId, snoozed: "all", q: contact.phone_e164
+        companyId: companyId, filter: ConversationFilter(snoozed: "all"), q: contact.phone_e164
     )
     return threads?.data.first { $0.contact_id == contact.id && !$0.is_spam }?.id
 }
