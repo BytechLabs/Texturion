@@ -88,6 +88,19 @@ fun Throwable.userMessage(locale: String): String = when (this) {
 }
 
 /**
+ * A field name in front of a sentence we wrote: "requested_area_code: 613 is…".
+ * The schema library's own wording ("Invalid input: expected string") keeps its
+ * field name, which is the only part of it that says what to fix. The same rule
+ * as `apps/web/src/lib/api/error.ts`.
+ */
+private val FIELD_NAME_BEFORE_SENTENCE = Regex(
+    """(?<=^|; )[a-z_][\w.]*: (?=[A-Z\d])(?!Invalid |Too |Unrecognized |Expected |Required)""",
+)
+
+private fun String.withoutFieldNames(): String =
+    replace(FIELD_NAME_BEFORE_SENTENCE, "").replace(".; ", ". ")
+
+/**
  * The sentence itself, before any reference is added.
  *
  * Order matters: a key WE set names copy we wrote and always wins, in every
@@ -99,7 +112,7 @@ private fun ApiException.readerFacing(locale: String): String {
         val translated = AppStrings.translate(locale, key, messageVars)
         if (translated != key) return translated
     }
-    if (locale == MessageLocale.EN) return message
+    if (locale == MessageLocale.EN) return message.withoutFieldNames()
     val key = "apiErrors.$code"
     val translated = AppStrings.translate(locale, key)
     /*

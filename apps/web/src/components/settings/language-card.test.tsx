@@ -34,13 +34,13 @@ describe("#228 workspace language", () => {
     render(<LanguageCard company={company({ locale: "fr-CA" })} canEdit />);
     expect(screen.getAllByRole("radio")).toHaveLength(2);
     expect(screen.getByRole("radio", { checked: true }).textContent).toBe(
-      "Francais (Canada)",
+      "Français (Canada)",
     );
   });
 
   it("LC-2: choosing sends exactly the one field", () => {
     render(<LanguageCard company={company()} canEdit />);
-    fireEvent.click(screen.getByRole("radio", { name: "Francais (Canada)" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Français (Canada)" }));
     expect(updateMutate).toHaveBeenCalledWith(
       { locale: "fr-CA" },
       expect.anything(),
@@ -78,13 +78,13 @@ describe("#228 workspace language", () => {
     const labels = screen
       .getAllByRole("radio")
       .map((radio) => radio.textContent);
-    expect(labels).toEqual(["English", "Francais (Canada)"]);
+    expect(labels).toEqual(["English", "Français (Canada)"]);
   });
 
   it("LC-5: a member sees the language, not the controls", () => {
     render(<LanguageCard company={company({ locale: "fr-CA" })} canEdit={false} />);
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
-    expect(screen.getByText("Francais (Canada)")).toBeInstanceOf(Element);
+    expect(screen.getByText("Français (Canada)")).toBeInstanceOf(Element);
     expect(screen.getByText(/only owners and admins/i)).toBeInstanceOf(Element);
   });
 
@@ -98,7 +98,7 @@ describe("#228 workspace language", () => {
       },
     );
     render(<LanguageCard company={company()} canEdit />);
-    fireEvent.click(screen.getByRole("radio", { name: "Francais (Canada)" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Français (Canada)" }));
     expect(screen.getByRole("alert").textContent).toMatch(/couldn't save/i);
     expect(screen.getByRole("radio", { checked: true }).textContent).toBe(
       "English",

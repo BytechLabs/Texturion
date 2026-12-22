@@ -85,7 +85,7 @@ export function resolveLocale(
 /** How each language names itself, for a picker. Never translated. */
 export const LOCALE_LABELS: Record<Locale, string> = {
   en: "English",
-  "fr-CA": "Francais (Canada)",
+  "fr-CA": "Français (Canada)",
 };
 
 /**

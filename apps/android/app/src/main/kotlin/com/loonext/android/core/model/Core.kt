@@ -417,14 +417,13 @@ object MessageLocale {
     /**
      * How each language names itself, never translated.
      *
-     * Character-for-character equal to LOCALE_LABELS in packages/shared,
-     * unaccented "Francais" included: three clients each prettifying the label
-     * on their own is three pickers that no longer name the same thing.
+     * Character-for-character equal to LOCALE_LABELS in packages/shared, so the
+     * three pickers name the same thing.
      * An unrecognised value renders as its own code, which is at least true.
      */
     fun label(value: String): String = when (value) {
         EN -> "English"
-        FR_CA -> "Francais (Canada)"
+        FR_CA -> "Français (Canada)"
         else -> value
     }
 

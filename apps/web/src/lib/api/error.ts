@@ -52,13 +52,27 @@ export class ApiError extends Error {
 const KNOWN_CODES = new Set<string>([...ERROR_CODES, INTERNAL_ERROR_CODE]);
 
 /**
+ * A field name in front of a sentence we wrote: "requested_area_code: 613 is…".
+ * The schema library's own wording ("Invalid input: expected string") keeps its
+ * field name, which is the only part of it that says what to fix.
+ */
+const FIELD_NAME_BEFORE_SENTENCE =
+  /(^|; )[a-z_][\w.]*: (?=[A-Z\d])(?!Invalid |Too |Unrecognized |Expected |Required)/g;
+
+/** Drops internal field names from the server's English, for display. */
+function withoutFieldNames(message: string): string {
+  return message.replaceAll(FIELD_NAME_BEFORE_SENTENCE, "$1").replaceAll(".; ", ". ");
+}
+
+/**
  * Parse a failed response body into an ApiError. Tolerates non-envelope
  * bodies (proxies, panics): anything unparseable becomes `internal_error`
  * with a calm generic sentence.
  *
- * #228: the SERVER's `message` reaches an English reader untouched, and only
- * an English reader. See `readerFacing` below — the server composes in one
- * language, and a sentence the reader cannot use is not a message.
+ * #228: the SERVER's `message` reaches an English reader without its internal
+ * field names, and only an English reader. See `readerFacing` below — the
+ * server composes in one language, and a sentence the reader cannot use is not
+ * a message.
  *
  * `t` is resolved at CALL time rather than at module load: this file is
  * imported by modules a server component may pull in, and `makeTranslate` is a
@@ -100,7 +114,7 @@ function readerFacing(
   const sentence = keyed && keyed !== messageKey
     ? keyed
     : (t.locale === DEFAULT_LOCALE
-      ? serverMessage
+      ? withoutFieldNames(serverMessage)
       : t(`apiErrors.${code}`));
   // Only on a 5xx, which is the only body that carries one. Appending a
   // reference to a 422 that already names the wrong field would be noise on

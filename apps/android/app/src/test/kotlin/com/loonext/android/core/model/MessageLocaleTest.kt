@@ -63,12 +63,10 @@ class MessageLocaleTest {
 
     @Test
     fun `labels are the ones packages_shared publishes`() {
-        // Pinned on purpose. These are a cross-client contract, not this
-        // client's wording: LOCALE_LABELS in packages/shared spells it
-        // "Francais" without the cedilla, and a phone that quietly improved the
-        // spelling would name a different thing from the same setting on the web.
+        // A contract across the clients, not this client's wording: the same
+        // setting has the same names on the web.
         assertEquals("English", MessageLocale.label(MessageLocale.EN))
-        assertEquals("Francais (Canada)", MessageLocale.label(MessageLocale.FR_CA))
+        assertEquals("Français (Canada)", MessageLocale.label(MessageLocale.FR_CA))
     }
 
     @Test
@@ -88,7 +86,7 @@ class MessageLocaleTest {
             MessageLocale.inheritLabel(MessageLocale.EN),
         )
         assertEquals(
-            "Workspace default (Francais (Canada))",
+            "Workspace default (Français (Canada))",
             MessageLocale.inheritLabel(MessageLocale.FR_CA),
         )
     }
