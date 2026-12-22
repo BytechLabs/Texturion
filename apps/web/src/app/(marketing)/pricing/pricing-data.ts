@@ -11,7 +11,6 @@
  * EXTRA_NUMBER_MONTHLY_CENTS), never a retyped number. Numbers inside prose
  * keep the deck's exact wording; pricing-facts.test.ts pins each of those to
  * the same constants so prose can't silently drift either.
-
  */
 
 import type { MarketingLocale } from "@/i18n/marketing/footer";

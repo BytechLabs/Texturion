@@ -344,8 +344,8 @@ export const miscEn = {
   /** #720: the same instant on somebody else's clock, under the full time. */
   timeElsewhere: "{time} for {whose}",
   /** A call row's outcome. Outbound speaks from the crew's side: a customer
-      who did not pick up is "No answer", never "Missed" — nothing was missed
-      by the crew. */
+   * who did not pick up is "No answer", never "Missed" — nothing was missed
+   * by the crew. */
   callNoAnswer: "No answer",
   callMissed: "Missed",
   callVoicemail: "Voicemail",

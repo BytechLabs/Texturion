@@ -97,7 +97,7 @@ const patchSchema = z
       body.name !== undefined ||
       body.filters !== undefined ||
       body.shared !== undefined,
-    { message: "Provide at least one field to update." },
+    { error: "Provide at least one field to update." },
   );
 
 const reorderSchema = z.object({

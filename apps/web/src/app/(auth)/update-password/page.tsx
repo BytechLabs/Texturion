@@ -38,7 +38,7 @@ function makeSchema(t: Translate) {
     })
     .refine((values) => values.password === values.confirm, {
       path: ["confirm"],
-      message: t("onboarding.passwordMismatch"),
+      error: t("onboarding.passwordMismatch"),
     });
 }
 

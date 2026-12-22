@@ -53,7 +53,7 @@ export interface PrepaidConversionCopy {
 }
 
 /**
- * @param credit The amount coming back, already formatted for this reader
+ * @param credit - The amount coming back, already formatted for this reader
  *   (`formatMoney`), or null when the server did not send a figure — an older row
  *   with no conversion recorded. Null means the sentences state that the year ends
  *   and promise no number, which is the only honest thing to say without one.

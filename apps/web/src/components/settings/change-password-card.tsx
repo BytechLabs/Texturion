@@ -43,7 +43,7 @@ function makeSchema(t: Translate) {
     })
     .refine((values) => values.password === values.confirm, {
       path: ["confirm"],
-      message: t("settings.passwordMismatch"),
+      error: t("settings.passwordMismatch"),
     });
 }
 type Values = z.infer<ReturnType<typeof makeSchema>>;

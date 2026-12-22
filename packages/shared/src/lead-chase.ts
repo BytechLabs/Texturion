@@ -21,6 +21,7 @@ import type { Locale } from "./locale";
  * The reasoning for two minutes was not wrong on its own terms (a reminder
  * arriving at the deadline is a post-mortem); it was wrong about the cost,
  * which is paid in every alert the crew stops reading.
+ */
 
 /**
  * When an unanswered ASSIGNED lead widens to everyone who can see the thread.

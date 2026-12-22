@@ -47,7 +47,7 @@ const patchSchema = z
   .refine(
     (body) =>
       body.name !== undefined || "color" in body || "description" in body,
-    { message: "Provide at least one field to update." },
+    { error: "Provide at least one field to update." },
   );
 
 const mergeSchema = z.object({ into_tag_id: z.uuid() });

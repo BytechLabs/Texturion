@@ -352,7 +352,7 @@ export const patchSchema = z
       .string()
       .trim()
       .regex(/^[A-Za-z0-9 ]{1,15}$/, {
-        message:
+        error:
           "cnam_display_name must be 1-15 letters, digits, or spaces (carrier rule).",
       })
       .nullable()
@@ -444,7 +444,7 @@ export const patchSchema = z
       body.quiet_hours_confirm_enabled !== undefined ||
       body.response_stats_per_member !== undefined ||
       body.tags_locked !== undefined,
-    { message: "Provide at least one field to update." },
+    { error: "Provide at least one field to update." },
   );
 
 /**

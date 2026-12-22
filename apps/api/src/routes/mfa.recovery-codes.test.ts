@@ -43,7 +43,7 @@ beforeAll(async () => {
 });
 
 /**
- * @param enrolled Does this account hold a verified authenticator? Drives both
+ * @param enrolled - Does this account hold a verified authenticator? Drives both
  *   `user_has_verified_mfa` (what the step-up gate reads) and the GoTrue factor
  *   list (what the handler reads), because in reality they cannot disagree.
  */

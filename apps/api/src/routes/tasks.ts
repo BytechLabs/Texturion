@@ -681,24 +681,24 @@ const createSchema = z
 })
   .refine((body) => !body.independent_source ||
     (body.title !== undefined && (body.message_id !== undefined || body.source_call_id !== undefined)), {
-    message: "Provide a title and a source for a linked task.",
+    error: "Provide a title and a source for a linked task.",
   })
   .refine((body) => body.message_id === undefined || body.source_call_id === undefined, {
-    message: "Provide at most one of message_id or source_call_id.",
+    error: "Provide at most one of message_id or source_call_id.",
   })
   .refine(
     (body) =>
       body.message_id !== undefined ||
       body.source_call_id !== undefined ||
       body.title !== undefined,
-    { message: "title is required when the task has no source.", path: ["title"] },
+    { error: "title is required when the task has no source.", path: ["title"] },
   )
   .refine(
     (body) =>
       (body.message_id === undefined && body.source_call_id === undefined) ||
       (body.contact_id === undefined && body.conversation_id === undefined),
     {
-      message: "contact_id and conversation_id link a task that has no source.",
+      error: "contact_id and conversation_id link a task that has no source.",
       path: ["contact_id"],
     },
   );
@@ -743,7 +743,7 @@ const patchSchema = z
       "due_at" in body ||
       "due_on" in body ||
       "address" in body,
-    { message: "Provide at least one field to update." },
+    { error: "Provide at least one field to update." },
   );
 
 const STATUS_VALUES = ["open", "done"] as const;
@@ -1401,7 +1401,7 @@ const taskSelectionSchema = z.strictObject({
   has_references: z.boolean().optional(),
 }).refine(
   (filters) => !filters.has_location || (!filters.has_attachments && !filters.has_references),
-  { message: "The map cannot be narrowed by files or references." },
+  { error: "The map cannot be narrowed by files or references." },
 );
 
 function parseTaskListQuery(c: Context<AppEnv>, userId: string) {
@@ -1893,18 +1893,18 @@ const taskBulkSchema = z
     tag_id: z.uuid().optional(),
   })
   .refine((body) => body.action !== "set_priority" || body.priority !== undefined, {
-    message: "priority: needed to set a priority.",
+    error: "priority: needed to set a priority.",
   })
   .refine(
     (body) =>
       (body.action !== "add_label" && body.action !== "remove_label") ||
       body.tag_id !== undefined,
-    { message: "tag_id: needed to add or remove a label." },
+    { error: "tag_id: needed to add or remove a label." },
   )
   .refine((body) => body.ids !== undefined || body.filter !== undefined, {
     // Neither means "every task in the company", which no UI should be able to
     // ask for by omitting a field.
-    message: "Provide ids or filter.",
+    error: "Provide ids or filter.",
   })
   .refine(
     (body) =>
@@ -1916,7 +1916,7 @@ const taskBulkSchema = z
       // An assign with no target means UNASSIGN, which is legitimate — but
       // unassigning everything matching a filter is not something a UI should
       // be able to fire by omitting a field. Say it with explicit ids.
-      message: "assign with no target requires explicit ids.",
+      error: "assign with no target requires explicit ids.",
     },
   );
 
@@ -3036,7 +3036,7 @@ const taskTagBodySchema = z
     scope: scopeSchema.optional(),
   })
   .refine((body) => (body.tag_id === undefined) !== (body.name === undefined), {
-    message: "Provide exactly one of tag_id or name.",
+    error: "Provide exactly one of tag_id or name.",
   });
 
 /**

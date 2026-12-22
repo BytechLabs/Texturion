@@ -33,8 +33,8 @@ export const MIN_FOCUS_CONTRAST = 3;
 /**
  * Decide whether one tab stop is a fault.
  *
- * @param info  what `FOCUS_WALK` measured on the rendered page
- * @param stop  how many Tab presses in we are, for the loop message
+ * @param info - what `FOCUS_WALK` measured on the rendered page
+ * @param stop - how many Tab presses in we are, for the loop message
  * @returns a fault, or null when the stop is fine
  *
  * The ORDER is load-bearing and not alphabetical:

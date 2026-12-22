@@ -85,6 +85,8 @@
     "vitest/prefer-called-times": "off", // contradicts vitest/prefer-called-once
     "vitest/prefer-to-have-been-called-times": "off", // contradicts vitest/prefer-called-once
     "vitest/no-importing-vitest-globals": "off", // no vitest config enables globals, so describe and expect must be imported
+    "typescript/no-meaningless-void-operator": "off", // void x; marks a value read only for its type, such as the never of an exhaustive switch
+    "typescript/no-unsafe-class-instance-assignment": "off", // reports what a constructor returned, such as new URL(), where Node and the DOM both declare the class
     "oxc/no-async-await": "off", // a restriction for pre-ES2017 targets; every tsconfig targets ES2022 or later
     "oxc/no-optional-chaining": "off", // a restriction for pre-ES2020 targets
     "oxc/no-rest-spread-properties": "off", // a restriction for pre-ES2018 targets
@@ -169,6 +171,14 @@
     "vitest/require-test-timeout": "off", // every test runs at vitest's 5s default; a raised timeout once hid two slow tests
     "vitest/require-mock-type-parameters": "off", // an untyped vi.fn() is a looser type, not a wrong test; typing 1,162 is its own pass
     "vitest/no-conditional-in-test": "off", // tests branch on the tzdata era deliberately; vitest/no-conditional-expect still applies
+    "vitest/padding-around-all": "off", // blank lines only; tests keep a step and its check together
+    "vitest/padding-around-expect-groups": "off", // same as padding-around-all
+    "vitest/padding-around-before-all-blocks": "off", // same as padding-around-all
+    "vitest/padding-around-before-each-blocks": "off", // same as padding-around-all
+    "vitest/padding-around-after-all-blocks": "off", // same as padding-around-all
+    "vitest/padding-around-after-each-blocks": "off", // same as padding-around-all
+    "vitest/padding-around-describe-blocks": "off", // same as padding-around-all
+    "vitest/padding-around-test-blocks": "off", // same as padding-around-all
     "vitest/prefer-called-with": "off", // toHaveBeenCalled() is used where only the call matters; arguments are checked via mock.calls
 
     // Documentation lives in TypeScript types; JSDoc here explains why.
@@ -198,6 +208,8 @@
     "react/jsx-max-depth": "off", // a threshold, not a defect
     "react/jsx-no-literals": "off", // check-hardcoded-strings.mjs is the ledger for literals (D68, D132)
     // D141: the React Compiler rules are adopted as their own piece of work, as in apps/web/eslint.config.mjs before.
+    "react/exhaustive-effect-dependencies": "off", // D141
+    "react/memo-dependencies": "off", // D141
     "react/set-state-in-effect": "off", // D141
     "react/refs": "off", // D141
     "react/purity": "off", // D141

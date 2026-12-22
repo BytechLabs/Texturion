@@ -48,7 +48,7 @@ export function destinationLocalClock(
   locale = "en-US",
 ): { label: string; hour: number; quiet: boolean } | null {
   const entry = lookupAreaCode(e164);
-  if (!entry || !entry.geographic) return null;
+  if (!entry?.geographic) return null;
   try {
     const label = new Intl.DateTimeFormat(locale, {
       hour: "numeric",

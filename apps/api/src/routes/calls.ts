@@ -647,10 +647,10 @@ const outboundBodySchema = z
     phone_number_id: z.uuid().optional(),
   })
   .refine((b) => Boolean(b.conversation_id ?? b.contact_id ?? b.to), {
-    message: "Provide a conversation, a contact, or a number to call.",
+    error: "Provide a conversation, a contact, or a number to call.",
   })
   .refine((b) => b.contact_phone_e164 === undefined || (b.contact_id !== undefined && !b.conversation_id && !b.to), {
-    message: "Selecting a number requires a contact without a conversation or dialed number.",
+    error: "Selecting a number requires a contact without a conversation or dialed number.",
   });
 type OutboundBody = z.infer<typeof outboundBodySchema>;
 

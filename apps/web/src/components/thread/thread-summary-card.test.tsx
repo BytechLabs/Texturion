@@ -429,7 +429,7 @@ describe("the catch-up card — never bury an opt-out", () => {
     ask(
       result({
         reason: "over_cap",
-        opt_out: { source: "stop_keyword" as never, at: "2026-08-01T00:00:00.000Z" },
+        opt_out: { source: "stop_keyword", at: "2026-08-01T00:00:00.000Z" },
       }),
     );
     expect(standingNode()).toBe(cardSection().firstElementChild);

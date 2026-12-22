@@ -398,7 +398,7 @@ export async function sendWebPush(
   const response = await fetchWithDeadline(route.url, {
     method: "POST",
     headers,
-    body: body as BodyInit,
+    body,
     ...(route.bearer ? { redirect: "manual" } : {}),
   }, 10_000);
   // On success there's no body we need — drain to release the socket. On a

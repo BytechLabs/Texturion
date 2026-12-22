@@ -125,7 +125,7 @@ const wizardBodySchema = z
     campaign: campaignDraftSchema.optional(),
   })
   .refine((body) => body.brand !== undefined || body.campaign !== undefined, {
-    message: "Provide brand and/or campaign wizard data.",
+    error: "Provide brand and/or campaign wizard data.",
   });
 
 /**

@@ -33,8 +33,8 @@
  * all three clients can only agree — and `packages/shared/vectors` pins it.
  * ---------------------------------------------------------------------------
  *
- * @param year  the calendar year the caller is currently in
- * @param month the calendar month the caller is currently in, 1-12
+ * @param year - the calendar year the caller is currently in
+ * @param month - the calendar month the caller is currently in, 1-12
  */
 export function lastCompleteMonth(
   year: number,

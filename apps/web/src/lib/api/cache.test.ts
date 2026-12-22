@@ -7,7 +7,6 @@ import { keys } from "./keys";
 import type {
   ConversationListItem,
   Message,
-  MessageStatus,
 } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -200,7 +199,7 @@ describe("threadPatchMessage / threadApplyStatus", () => {
   });
 
   it("returns the same reference when a receipt repeats the cached status", () => {
-    const existing = thread([[message("m1", T1, { status: "delivered" as MessageStatus })]]);
+    const existing = thread([[message("m1", T1, { status: "delivered" })]]);
     expect(threadPatchMessage(existing, "m1", { status: "delivered" })).toBe(existing);
   });
 });
