@@ -4,6 +4,7 @@ import { CalendarClock, Lock, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { MemberAvatar } from "@/components/inbox/member-avatar";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/simple-select";
@@ -167,19 +168,19 @@ export function DispatchEditor({ plan, task, day, block, initialAssignee, initia
             <Input type="number" min={5} max={720} value={estimate} onChange={(event) => setEstimate(event.target.value)} />
           </label>
         </div>
-        <div className={bottom}>
+        <div className="flex flex-wrap items-center gap-x-6">
           <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={visit} onChange={(event) => setVisit(event.target.checked)} />
+            <Checkbox checked={visit} onCheckedChange={(checked) => setVisit(checked === true)} />
             {t("tasks.dispatchOnsite")}
           </label>
           <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={locked} onChange={(event) => setLocked(event.target.checked)} />
+            <Checkbox checked={locked} onCheckedChange={(checked) => setLocked(checked === true)} />
             {t("tasks.dispatchLock")}
           </label>
         </div>
         {visit && (task.address ? (
           <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" required checked={address} onChange={(event) => setAddress(event.target.checked)} />
+            <Checkbox required checked={address} onCheckedChange={(checked) => setAddress(checked === true)} />
             <span>{t("tasks.dispatchConfirmAddress")} <span className="block text-app-muted">{task.address}</span></span>
           </label>
         ) : <p className="text-sm text-app-muted">{t("tasks.dispatchNoAddress")}</p>)}

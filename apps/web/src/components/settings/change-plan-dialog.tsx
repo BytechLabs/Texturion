@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import {
@@ -279,11 +280,10 @@ function PrepaidYearNotice({
       </dl>
       <p className="text-sm text-muted-foreground">{copy.explanation}</p>
       <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={acknowledged}
-          onChange={(event) => onAcknowledgedChange(event.target.checked)}
-          className="mt-0.5 size-4 shrink-0 rounded border-control accent-primary"
+          onCheckedChange={(checked) => onAcknowledgedChange(checked === true)}
+          className="mt-0.5"
         />
         <span>{copy.acknowledgement}</span>
       </label>

@@ -20,7 +20,7 @@ import { ChoiceCards } from "./choice-cards";
 const OPEN_EXCEPTIONS: Record<string, string> = {
   "app/onboarding/plan/page.tsx": "radio cards with a price and a feature list: the plan choice",
   "components/contacts/duplicate-contacts-card.tsx":
-    "which record survives a merge: a radio per row of a table, not a stack of options",
+    "which record survives a merge: each row also has a button that copies its number",
   "components/numbers/number-picker.tsx":
     "rows of live numbers and area codes: results to pick from, not options with consequences",
 };
@@ -95,8 +95,12 @@ describe("#746 one ChoiceCards", () => {
     );
   });
 
-  it("the plan cards and the number picker use the shared mark and tint", () => {
-    const pickers = ["app/onboarding/plan/page.tsx", "components/numbers/number-picker.tsx"];
+  it("the choices it cannot draw use the shared mark and tint", () => {
+    const pickers = [
+      "app/onboarding/plan/page.tsx",
+      "components/contacts/duplicate-contacts-card.tsx",
+      "components/numbers/number-picker.tsx",
+    ];
     for (const path of pickers) {
       const file = files.find((f) => f.path === path);
       expect(file?.text, path).toContain("<SelectDot on=");

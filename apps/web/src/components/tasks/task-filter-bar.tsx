@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/command";
 import { SavedViewsMenu } from "@/components/saved-views/saved-views-menu";
 import { usePhoneLine } from "@/components/shell/phone-line";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FilterButton } from "@/components/ui/filter-button";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/simple-select";
@@ -97,11 +98,10 @@ export function TaskFilterBar({
               {TASK_COLUMNS.map((column) => {
                 const selectedColumns = state.columns ?? TASK_COLUMNS;
                 return <label key={column} className="flex min-h-10 items-center gap-2 text-sm">
-                  <input type="checkbox" checked={selectedColumns.includes(column)} onChange={(event) => {
-                    const { checked } = event.target;
+                  <Checkbox checked={selectedColumns.includes(column)} onCheckedChange={(checked) =>
                     onChange({ ...state, columns: TASK_COLUMNS.filter((value) =>
-                      value === column ? checked : selectedColumns.includes(value)) });
-                  }} />{t(COLUMN_LABELS[column])}
+                      value === column ? checked === true : selectedColumns.includes(value)) })
+                  } />{t(COLUMN_LABELS[column])}
                 </label>;
               })}
             </PopoverContent>

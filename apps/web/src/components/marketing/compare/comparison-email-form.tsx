@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { clientEnv } from "@/public-env";
 import { compareUiCopy } from "@/i18n/marketing/compare-ui";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
@@ -183,15 +184,14 @@ export function ComparisonEmailForm({
       </div>
 
       <label className="flex items-start gap-2.5 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={consented}
-          onChange={(event) => {
-            setConsented(event.target.checked);
+          onCheckedChange={(checked) => {
+            setConsented(checked === true);
             if (error) setError(null);
           }}
           disabled={submitting}
-          className="mt-0.5 size-4 shrink-0 accent-[color:var(--fr-olive)]"
+          className="mt-0.5"
         />
         <span>{locale === "fr-CA" ? CONSENT_LABEL_FR : CONSENT_LABEL}</span>
       </label>

@@ -77,7 +77,7 @@ describe("#711 SavedViewsMenu", () => {
       checkbox,
     );
     fireEvent.click(checkbox);
-    expect(checkbox).toHaveProperty("checked", true);
+    expect(checkbox.getAttribute("aria-checked")).toBe("true");
   });
 
   it("SV-2: filters that are already a view are not saved twice", () => {

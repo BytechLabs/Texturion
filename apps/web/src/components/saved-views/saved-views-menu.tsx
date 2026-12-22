@@ -6,6 +6,7 @@ import { Bookmark, Check, Pencil, Star, Trash2, Users } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
@@ -249,14 +250,13 @@ function SaveViewDialog({
               aria-labelledby={shareLabelId}
               className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3"
             >
-              <input
+              <Checkbox
                 id={shareId}
-                type="checkbox"
                 aria-labelledby={shareLabelId}
                 aria-describedby={shareNoteId}
                 className="mt-0.5"
                 checked={shared}
-                onChange={(e) => setShared(e.target.checked)}
+                onCheckedChange={(checked) => setShared(checked === true)}
               />
               <span className="text-sm">
                 <span id={shareLabelId} className="font-medium">
