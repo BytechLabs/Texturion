@@ -1453,9 +1453,9 @@ private let settingsBillingEn: [String: String] = [
     "settings.offRampSaveFailed": "Couldn't save that. Try again.",
 
     "settings.cancelTitle": "Cancel",
-    "settings.cancelWhyAsk": "If you want to say why, it helps us fix it.",
+    "settings.cancelWhyAsk": "Tell us why (optional)",
     "settings.cancelWhyAskOptional":
-        "Optional, and it changes nothing about cancelling.",
+        "It helps us fix things, and it changes nothing about cancelling.",
     "settings.cancelDetailLabel": "Anything you want to tell us (optional)",
     "settings.cancelExportIntro":
         "Every contact in this workspace as a CSV: names, numbers, tags and when "
@@ -1463,8 +1463,8 @@ private let settingsBillingEn: [String: String] = [
     "settings.cancelExportAction": "Export contacts",
     "settings.cancelExporting": "Exporting…",
     "settings.cancelHandoffNote":
-        "Nothing above has to be filled in. This takes you to the secure Stripe "
-        + "portal either way, where you finish cancelling. It opens in your browser.",
+        "This takes you to the secure Stripe portal, where you finish cancelling. "
+        + "It opens in your browser.",
 ]
 
 private let settingsBillingFr: [String: String] = [
@@ -1634,10 +1634,9 @@ private let settingsBillingFr: [String: String] = [
     "settings.offRampSaveFailed": "Impossible d'enregistrer. Réessayez.",
 
     "settings.cancelTitle": "Annuler",
-    "settings.cancelWhyAsk":
-        "Si vous voulez nous dire pourquoi, cela nous aide à corriger le tir.",
+    "settings.cancelWhyAsk": "Dites-nous pourquoi (facultatif)",
     "settings.cancelWhyAskOptional":
-        "Facultatif, et cela ne change rien à l'annulation.",
+        "Cela nous aide à nous améliorer et ne change rien à l'annulation.",
     "settings.cancelDetailLabel": "Ce que vous voulez nous dire (facultatif)",
     "settings.cancelExportIntro":
         "Tous les clients de cet espace de travail dans un fichier CSV : noms, "
@@ -1646,9 +1645,8 @@ private let settingsBillingFr: [String: String] = [
     "settings.cancelExportAction": "Exporter les clients",
     "settings.cancelExporting": "Exportation…",
     "settings.cancelHandoffNote":
-        "Rien de ce qui précède n'est obligatoire. Ceci vous amène de toute façon au "
-        + "portail sécurisé de Stripe, où vous terminez l'annulation. Il s'ouvre dans "
-        + "votre navigateur.",
+        "Ceci vous amène au portail sécurisé de Stripe, où vous terminez "
+        + "l'annulation. Il s'ouvre dans votre navigateur.",
 ]
 
 // ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@ import {
   cancellationOffer,
   DEFAULT_LOCALE,
 } from "@loonext/shared";
-import { Download, ExternalLink } from "lucide-react";
+import { ChevronDown, Download, ExternalLink } from "lucide-react";
 import { useState } from "react";
 
 import { CancellationAnswer } from "@/components/settings/cancellation-answer";
@@ -177,22 +177,22 @@ export const CANCEL_ADMIN_NOTE = EN("settings.cancelAdminNote");
  * enforce is the one applied here: cancelling may never take more steps or more
  * time than subscribing did.
  *
- * NOTHING IS COLLAPSED, AND THIS IS THE POINT. The card renders open: no
- * trigger, no sheet, no expand. A control that reveals the screen holding the
- * cancel button is a step, and it makes leaving cost two actions where the
- * neighbouring "Manage payment & invoices" button costs one. Deliberate
- * friction belongs on deleting an account, which cannot be undone; a
- * subscription can be restarted in a minute, and the friction there is a
- * regulatory problem rather than a kindness. Do not copy the collapse from
- * DeleteAccountCard into this file: they are opposite cases.
+ * THE WAY OUT IS NEVER COLLAPSED, AND THIS IS THE POINT. A control that reveals
+ * the cancel button is a step, and it makes leaving cost two actions where the
+ * neighbouring "Manage payment & invoices" button costs one. Only the optional
+ * question folds, which brings the exit closer. Deliberate friction belongs on
+ * deleting an account, which cannot be undone; a subscription can be restarted
+ * in a minute, and the friction there is a regulatory problem rather than a
+ * kindness. Do not copy the collapse from DeleteAccountCard into this file:
+ * they are opposite cases.
  *
  * THE WAY THROUGH IS ALWAYS ONE CLICK. From landing on the billing screen,
  * somebody who answers nothing reaches Stripe with a single press.
  * `Continue to cancel` is never disabled by an unanswered question, never
  * waits for the answer to be recorded, and is the loudest control on the card.
- * There is deliberately no "Never mind" beside it: with nothing expanded there
- * is nothing to back out of, and a second button there invites the styling
- * asymmetry (a loud stay, a quiet leave) this card exists to avoid.
+ * There is deliberately no "Never mind" beside it: there is nothing to back
+ * out of, and a second button there invites the styling asymmetry (a loud stay,
+ * a quiet leave) this card exists to avoid.
  *
  * THE QUESTION IS SUBORDINATE. It sits under the consequence copy in the same
  * muted voice as the rest of the supporting text, because a billing screen
@@ -226,10 +226,9 @@ export const CANCEL_ADMIN_NOTE = EN("settings.cancelAdminNote");
  * than taste. Picking a reason can produce a true and useful thing to say back
  * (see `cancellation-offers.ts`), but the answer is four or five lines plus a
  * control — around 160px. Measured on a 375px phone, the consequence copy, the
- * six reasons, the note box and the export offer already put `Continue to
- * cancel` roughly two screens below the top of this page; putting the answer
- * between the reasons and the button would add a third of a screen of scrolling
- * to leaving, in direct response to the person having answered an OPTIONAL
+ * question and the export offer already put `Continue to cancel` well below the
+ * top of this page; putting the answer between the reasons and the button would
+ * add a third of a screen of scrolling to leaving, in direct response to the person having answered an OPTIONAL
  * question. Answering must never cost more than skipping. So the offer renders
  * last, the exit does not move, and nothing about it is conditional on the
  * offer being there.
@@ -417,53 +416,59 @@ export function CancelSubscriptionCard({
           {t("settings.cancelConsequence", { days: CANCELLATION_GRACE_DAYS })}
         </p>
 
-        <div className="space-y-3">
-          {/* One muted line, the same voice as the sentence above it. The ask
-              and the reassurance are read together, so they are one paragraph
-              rather than a heading with a caption under it. */}
-          <p className="text-sm text-muted-foreground">
-            {t("settings.cancelQuestion")} {t("settings.cancelQuestionNote")}
-          </p>
-
-          <ChoiceCards
-            // Controlled, with no initial value: nothing is selected until
-            // somebody selects it.
-            value={selectedReason}
-            onChange={setSelectedReason}
-            ariaLabel={t("settings.cancelReasonGroupAria")}
-            options={CANCELLATION_REASONS.map(({ code, labelKey }) => ({
-              value: code,
-              label: t(labelKey),
-            }))}
-          />
-
-          {selectedReason !== null && (
-            // A radio cannot be un-picked, and an answer given by accident
-            // would otherwise be recorded as a considered one.
-            <Button variant="ghost" size="sm" onClick={() => setSelectedReason(null)}>
-              {t("settings.clearAction")}
-            </Button>
-          )}
-
-          <div className="space-y-1">
-            <Textarea
-              value={detail}
-              onChange={(event) =>
-                setDetail(event.target.value.slice(0, DETAIL_MAX))
-              }
-              rows={3}
-              placeholder={t("settings.cancelDetailPlaceholder")}
-              aria-label={t("settings.cancelDetailAria")}
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted-foreground">
+            <ChevronDown
+              className="size-4 shrink-0 transition-transform group-open:rotate-180"
+              aria-hidden
             />
-            {detail.length > DETAIL_MAX - DETAIL_COUNTDOWN_FROM && (
-              <p className="text-xs text-muted-foreground">
-                {t("settings.cancelCharactersLeft", {
-                  count: DETAIL_MAX - detail.length,
-                })}
-              </p>
+            {t("settings.cancelQuestion")}
+          </summary>
+          <div className="space-y-3 pt-2">
+            <p className="text-sm text-muted-foreground">
+              {t("settings.cancelQuestionNote")}
+            </p>
+
+            <ChoiceCards
+              // Controlled, with no initial value: nothing is selected until
+              // somebody selects it.
+              value={selectedReason}
+              onChange={setSelectedReason}
+              ariaLabel={t("settings.cancelReasonGroupAria")}
+              options={CANCELLATION_REASONS.map(({ code, labelKey }) => ({
+                value: code,
+                label: t(labelKey),
+              }))}
+            />
+
+            {selectedReason !== null && (
+              // A radio cannot be un-picked, and an answer given by accident
+              // would otherwise be recorded as a considered one.
+              <Button variant="ghost" size="sm" onClick={() => setSelectedReason(null)}>
+                {t("settings.clearAction")}
+              </Button>
             )}
+
+            <div className="space-y-1">
+              <Textarea
+                value={detail}
+                onChange={(event) =>
+                  setDetail(event.target.value.slice(0, DETAIL_MAX))
+                }
+                rows={3}
+                placeholder={t("settings.cancelDetailPlaceholder")}
+                aria-label={t("settings.cancelDetailAria")}
+              />
+              {detail.length > DETAIL_MAX - DETAIL_COUNTDOWN_FROM && (
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.cancelCharactersLeft", {
+                    count: DETAIL_MAX - detail.length,
+                  })}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        </details>
 
         <div className="space-y-2">
           <p className="text-sm font-medium">

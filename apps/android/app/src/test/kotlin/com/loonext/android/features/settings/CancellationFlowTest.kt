@@ -587,10 +587,10 @@ class CancellationFlowTest {
      */
     @Test
     fun `the note truncates a long paste rather than refusing it`() {
-        val body = cancelCard()
+        val body = reasonQuestion()
         assertTrue(
             "house shape is `.take(MAX)`, the same as the contact and address fields",
-            body.contains("detail = it.take(CANCELLATION_DETAIL_MAX)"),
+            body.contains("onDetail(it.take(CANCELLATION_DETAIL_MAX))"),
         )
         assertFalse(
             "a length guard that assigns nothing throws away everything somebody " +
@@ -607,7 +607,7 @@ class CancellationFlowTest {
      */
     @Test
     fun `the six rows are announced as one group of radio buttons`() {
-        val body = cancelCard()
+        val body = reasonQuestion()
         assertTrue(
             "without selectableGroup the rows are not a group to TalkBack",
             body.contains("Modifier.selectableGroup()"),
@@ -672,7 +672,7 @@ class CancellationFlowTest {
     fun `the rows come from the shared list rather than a second copy`() {
         assertTrue(
             "a hardcoded list here would drift from the codes the API stores",
-            cancelCard().contains("CANCELLATION_REASONS.forEach"),
+            reasonQuestion().contains("CANCELLATION_REASONS.forEach"),
         )
     }
 
@@ -692,15 +692,26 @@ class CancellationFlowTest {
         assertTrue(fn.contains("\"/v1/billing/cancellation-reason\""))
     }
 
+    @Test
+    fun `only the question folds, never the export or the way out`() {
+        val question = reasonQuestion()
+        assertFalse(question.contains("exportLauncher"))
+        assertFalse(question.contains(ExitPath.EXIT_KEY))
+    }
+
     // -- helpers -------------------------------------------------------------
 
-    /** The CancelCard composable's source, from its signature to its brace. */
-    private fun cancelCard(): String {
+    private fun cancelCard(): String = composable("CancelCard")
+
+    private fun reasonQuestion(): String = composable("ReasonQuestion")
+
+    /** One composable's source, from its signature to its brace. */
+    private fun composable(name: String): String {
         val src = readMainSource(billingSection)
-        val start = src.indexOf("private fun CancelCard(")
-        if (start < 0) fail("CancelCard not found in $billingSection")
+        val start = src.indexOf("private fun $name(")
+        if (start < 0) fail("$name not found in $billingSection")
         val end = src.indexOf("\n}\n", start)
-        if (end < 0) fail("CancelCard has no closing brace at column 0")
+        if (end < 0) fail("$name has no closing brace at column 0")
         return src.substring(start, end)
     }
 

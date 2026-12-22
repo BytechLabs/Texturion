@@ -31,7 +31,6 @@ const surfaceCopy = new Set([
   "inbox.forYouRecentCalls",
   "inbox.forYouWorkMany",
   "inbox.forYouWorkOne",
-  "settings.cancelWhyAsk",
   "settings.enableUsStartedPaused",
   "settings.pauseOfferBody",
   "settings.winbackDismissFailed",
