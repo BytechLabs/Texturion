@@ -239,13 +239,13 @@ private fun CallDetailBody(
                     }
                     add(
                         t("shell.startedLabel") to {
-                            Timestamp(call.started_at, style = TimestampFormat.Style.LONG, fontSize = 14.sp)
+                            Timestamp(call.started_at, style = TimestampFormat.Style.CLOCK, fontSize = 14.sp)
                         },
                     )
                     call.ended_at?.let { endedAt ->
                         add(
                             t("shell.endedLabel") to {
-                                Timestamp(endedAt, style = TimestampFormat.Style.LONG, fontSize = 14.sp)
+                                Timestamp(endedAt, style = TimestampFormat.Style.CLOCK, fontSize = 14.sp)
                             },
                         )
                     }

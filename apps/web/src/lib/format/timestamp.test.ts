@@ -6,11 +6,12 @@ import { describe, expect, it } from "vitest";
 import { makeTranslate } from "@/i18n/translate";
 
 import { formatAbsoluteDateTime, formatTimestamp } from "./time";
+import type { TimestampStyle } from "./time";
 
 const NOW = new Date("2026-11-10T20:00:00Z"); // 3:00 PM in Toronto
 const en = makeTranslate("en");
 const fr = makeTranslate("fr-CA");
-const label = (iso: string, style: "short" | "long" = "short", t = en) =>
+const label = (iso: string, style: TimestampStyle = "short", t = en) =>
   formatTimestamp(iso, { style, now: NOW, t, timeZone: "America/Toronto" });
 
 describe("#720 formatTimestamp", () => {
@@ -18,6 +19,12 @@ describe("#720 formatTimestamp", () => {
     expect(label("2026-11-10T19:59:40Z")).toBe("now");
     expect(label("2026-11-10T19:48:00Z")).toBe("12m");
     expect(label("2026-11-10T13:42:00Z")).toBe("8:42 AM");
+  });
+
+  it("TS-1b: a clock never counts minutes, and is otherwise the long label", () => {
+    expect(label("2026-11-10T19:59:40Z", "clock")).toBe("2:59 PM");
+    expect(label("2026-11-10T19:48:00Z", "clock")).toBe("2:48 PM");
+    expect(label("2026-11-09T20:42:00Z", "clock")).toBe("Yesterday 3:42 PM");
   });
 
   it("TS-2: yesterday and tomorrow say so, with the time when there is room", () => {
