@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,7 +32,10 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ReminderRule
 import com.loonext.android.core.reminders.AppointmentReminders
+import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -68,22 +72,27 @@ fun ReminderRulesCard(scope: SettingsScope) {
     val locale = LocalAppLocale.current
 
     var loaded by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     var saved by remember { mutableStateOf<List<ReminderRule>>(emptyList()) }
     var draft by remember { mutableStateOf<List<ReminderRule>>(emptyList()) }
     var suggested by remember { mutableStateOf<List<ReminderRule>>(emptyList()) }
     var cap by remember { mutableStateOf(AppointmentReminders.RULES_CAP) }
     var saving by remember { mutableStateOf(false) }
 
-    LaunchedEffect(scope.companyId) {
-        runCatching { scope.repo.reminderRules(scope.companyId) }
-            .onSuccess { response ->
-                saved = response.rules
-                draft = response.rules
-                suggested = response.suggested
-                cap = response.cap
-                loaded = true
-            }
-            .onFailure { loaded = true }
+    LaunchedEffect(scope.companyId, attempt) {
+        try {
+            val response = scope.repo.reminderRules(scope.companyId)
+            saved = response.rules
+            draft = response.rules
+            suggested = response.suggested
+            cap = response.cap
+            loaded = true
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            loadError = cause.userMessage(locale)
+        }
     }
 
     val dirty = draft != saved
@@ -119,6 +128,17 @@ fun ReminderRulesCard(scope: SettingsScope) {
         title = t("settingsMore.remindersTitle"),
         description = t("settingsMore.remindersDesc"),
     ) {
+        loadError?.let { message ->
+            LoadError(
+                message,
+                onRetry = {
+                    loadError = null
+                    attempt += 1
+                },
+                variant = LoadErrorVariant.Inline,
+            )
+            return@SettingsCard
+        }
         if (!loaded) {
             Text(
                 t("settingsMore.loading"),
@@ -131,17 +151,18 @@ fun ReminderRulesCard(scope: SettingsScope) {
         if (draft.isEmpty()) {
             // The honest empty state: off is a state, not a gap.
             Text(
-                t("settingsMore.remindersOffBody"),
+                t(
+                    if (dirty) "settingsMore.remindersRemovedUnsaved" else "settingsMore.remindersOffBody",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (canEdit && suggested.isNotEmpty()) {
+            if (canEdit && !dirty && suggested.isNotEmpty()) {
                 Button(
                     onClick = { draft = suggested.map { it.copy(enabled = true) } },
                     modifier = Modifier.padding(top = 10.dp),
                 ) { Text(t("settingsMore.remindersSetUpUsual")) }
             }
-            return@SettingsCard
         }
 
         draft.forEachIndexed { index, rule ->
@@ -158,7 +179,7 @@ fun ReminderRulesCard(scope: SettingsScope) {
             )
         }
 
-        if (canEdit && draft.size < cap) {
+        if (canEdit && draft.isNotEmpty() && draft.size < cap) {
             OutlinedButton(
                 onClick = {
                     val free = AppointmentReminders.OFFSET_CHOICES
@@ -185,7 +206,8 @@ fun ReminderRulesCard(scope: SettingsScope) {
             )
         }
 
-        if (canEdit) {
+        // Removing the last reminder is a change to save too: it turns them off.
+        if (canEdit && (draft.isNotEmpty() || dirty)) {
             Row(
                 Modifier.padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

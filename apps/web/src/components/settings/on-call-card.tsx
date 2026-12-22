@@ -9,6 +9,7 @@ import type { OnCallPreset } from '@loonext/shared';
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { LoadError } from "@/components/ui/load-error";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sayWith, useT } from '@/i18n/provider';
@@ -111,33 +112,40 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
     }
   }
 
+  let onCallNow;
+  if (shifts.isPending) {
+    onCallNow = <Skeleton className="h-5 w-64" />;
+  } else if (shifts.isLoadingError) {
+    onCallNow = <LoadError variant="inline" onRetry={() => void shifts.refetch()} />;
+  } else if (live) {
+    onCallNow = (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[14px] text-app-ink">
+          {onCallLine(nameOf(live.user_id), formatUntil(live.ends_at, t), say)}
+        </p>
+        {canEdit ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={end.isPending}
+            onClick={() => end.mutate(live.id)}
+          >
+            {t("settingsMore.onCallEndShift")}
+          </Button>
+        ) : null}
+      </div>
+    );
+  } else {
+    // Not "no shifts". The sentence says what the current state costs.
+    onCallNow = <p className="text-[14px] text-app-muted-2">{say(ON_CALL_COPY.nobody)}</p>;
+  }
+
   return (
     <SettingsCard id="on-call"
       title={say(ON_CALL_COPY.heading)}
       description={say(ON_CALL_COPY.escalation)}
     >
-      {shifts.isPending ? (
-        <Skeleton className="h-5 w-64" />
-      ) : (live ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[14px] text-app-ink">
-            {onCallLine(nameOf(live.user_id), formatUntil(live.ends_at, t), say)}
-          </p>
-          {canEdit ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={end.isPending}
-              onClick={() => end.mutate(live.id)}
-            >
-              {t("settingsMore.onCallEndShift")}
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        // Not "no shifts". The sentence says what the current state costs.
-        <p className="text-[14px] text-app-muted-2">{say(ON_CALL_COPY.nobody)}</p>
-      ))}
+      {onCallNow}
 
       {upcoming.length > 0 ? (
         <ul className="mt-3 space-y-1 border-t border-app-line pt-3">

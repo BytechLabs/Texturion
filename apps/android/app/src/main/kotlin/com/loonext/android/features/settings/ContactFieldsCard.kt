@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,7 +30,10 @@ import com.loonext.android.core.contacts.ContactFields
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ContactFieldDef
+import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -67,6 +71,8 @@ fun ContactFieldsCard(scope: SettingsScope) {
     val locale = LocalAppLocale.current
 
     var loaded by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     var saved by remember { mutableStateOf<List<ContactFieldDef>>(emptyList()) }
     var draft by remember { mutableStateOf<List<ContactFieldDef>>(emptyList()) }
     var freshKeys by remember { mutableStateOf(setOf<Int>()) }
@@ -79,15 +85,18 @@ fun ContactFieldsCard(scope: SettingsScope) {
     val savedBackToStandard = t("settings.contactFieldsSavedEmpty")
     val savedOnEveryCustomer = t("settings.contactFieldsSaved")
 
-    LaunchedEffect(scope.companyId) {
-        runCatching { scope.repo.contactFields(scope.companyId) }
-            .onSuccess { response ->
-                saved = response.data
-                draft = response.data
-                cap = response.cap
-                loaded = true
-            }
-            .onFailure { loaded = true }
+    LaunchedEffect(scope.companyId, attempt) {
+        try {
+            val response = scope.repo.contactFields(scope.companyId)
+            saved = response.data
+            draft = response.data
+            cap = response.cap
+            loaded = true
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            loadError = cause.userMessage(locale)
+        }
     }
 
     fun commit() {
@@ -119,6 +128,17 @@ fun ContactFieldsCard(scope: SettingsScope) {
         title = t(ContactFields.Copy.HEADING),
         description = t(ContactFields.Copy.INTRO),
     ) {
+        loadError?.let { message ->
+            LoadError(
+                message,
+                onRetry = {
+                    loadError = null
+                    attempt += 1
+                },
+                variant = LoadErrorVariant.Inline,
+            )
+            return@SettingsCard
+        }
         if (!loaded) {
             Text(
                 t("settings.contactFieldsLoading"),
