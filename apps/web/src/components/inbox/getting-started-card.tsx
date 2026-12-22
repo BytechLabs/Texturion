@@ -1,7 +1,7 @@
 "use client";
 
 import { roleHasCapability } from "@loonext/shared";
-import { Check, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -299,7 +299,9 @@ function OwnerChecklist({
 }
 
 /**
- * The shared chrome: a heading, a progress bar, and the ticked list.
+ * The shared chrome: a heading, a progress bar, and the next step. The whole
+ * ticked list opens from the chevron: it sits above the inbox, so by default it
+ * takes one step's room rather than a third of the screen.
  *
  * Extracted when the member variant arrived (#405) rather than duplicated,
  * because two checklists that drift apart visually read as two different
@@ -320,15 +322,18 @@ function ChecklistCard({
   footer?: React.ReactNode;
 }) {
   const t = useT();
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? items : items.filter((item) => !item.done).slice(0, 1);
+  const toggleLabel = showAll ? t("inbox.startedShowLess") : t("inbox.startedShowAll");
   const doneCount = items.filter((i) => i.done).length;
   const pct = Math.round((doneCount / items.length) * 100);
   return (
     <section
       aria-label={title}
-      className="rounded-lg border border-border bg-card p-4"
+      className="rounded-lg border border-border bg-card p-3"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
+      <div className="flex items-center gap-1">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
           <h2 className="text-sm font-medium">{title}</h2>
           <p className="text-[13px] text-muted-foreground tabular-nums">
             {t("inbox.startedProgress", {
@@ -337,6 +342,19 @@ function ChecklistCard({
             })}
           </p>
         </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => setShowAll(!showAll)}
+        >
+          <ChevronDown
+            className={cn("size-4 transition-transform", showAll && "rotate-180")}
+            strokeWidth={1.75}
+            aria-hidden
+          />
+        </Button>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -351,7 +369,7 @@ function ChecklistCard({
       {/* Progress you can see, not only count. The bar is the momentum; the
           numbers above are the detail. */}
       <div
-        className="mt-3 h-1 w-full overflow-hidden rounded-full bg-app-line-soft"
+        className="mt-2 h-1 w-full overflow-hidden rounded-full bg-app-line-soft"
         role="img"
         aria-label={t("inbox.startedProgressAria", {
           done: doneCount,
@@ -364,14 +382,14 @@ function ChecklistCard({
         />
       </div>
       <ul className="mt-3 space-y-2.5">
-        {items.map((item) => (
+        {shown.map((item) => (
           <li key={item.key} className="flex items-start gap-2.5">
             <span
               className={cn(
                 "mt-0.5 flex size-4 items-center justify-center rounded-full border",
                 item.done
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border",
+                  : "border-muted-foreground",
               )}
               aria-hidden
             >

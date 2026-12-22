@@ -226,6 +226,8 @@ export const inboxEn = {
   startedProgress: "{done} of {total} done",
   startedProgressAria: "{done} of {total} steps done",
   startedDismissAria: "Dismiss {title}",
+  startedShowAll: "Show all steps",
+  startedShowLess: "Show only the next step",
   startedStepDone: ", done",
   startedStepNotDone: ", not done yet",
 
@@ -742,6 +744,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   startedProgress: "{done} sur {total} de fait",
   startedProgressAria: "{done} étapes sur {total} de faites",
   startedDismissAria: "Masquer {title}",
+  startedShowAll: "Afficher toutes les étapes",
+  startedShowLess: "Afficher seulement la prochaine étape",
   startedStepDone: ", fait",
   startedStepNotDone: ", pas encore fait",
 

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
@@ -262,6 +263,10 @@ class TalkBackFlowsSemanticsTest {
         compose.onNode(hasText("Getting started")).assert(isHeading)
         compose.onNode(hasClickAction() and hasContentDescription("Dismiss", substring = true))
             .assert(hasRole(Role.Button))
+        compose.onNode(hasContentDescription("Set your workspace up", substring = true)).assertDoesNotExist()
+        compose.onNode(hasContentDescription("Show all steps")).assert(hasRole(Role.Button)).performClick()
+        compose.onNode(hasContentDescription("Set your workspace up, done")).assertExists()
+        compose.onNode(hasContentDescription("Show only the next step")).assertExists()
         // The "1 of 2 done" line says it; the bar must not say it again.
         val bar = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
             .fetchSemanticsNode().config

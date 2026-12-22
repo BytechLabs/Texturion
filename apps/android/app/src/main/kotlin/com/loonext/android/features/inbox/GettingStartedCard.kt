@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -23,11 +25,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -163,6 +167,7 @@ fun GettingStartedCard(
     var dismissed by remember(companyId, kind) {
         mutableStateOf(readDismissed(context, companyId, kind))
     }
+    var showAll by rememberSaveable(companyId, kind) { mutableStateOf(false) }
 
     if (dismissed || steps.isEmpty() || stepsComplete(steps)) return
 
@@ -175,7 +180,7 @@ fun GettingStartedCard(
 
     PaperCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         title,
@@ -192,25 +197,17 @@ fun GettingStartedCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Surface(
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .asButton()
-                        .semantics { contentDescription = dismissLabel },
-                    onClick = {
-                        haptics.tap()
-                        markDismissed(context, companyId, kind)
-                        dismissed = true
-                    },
-                    shape = CircleShape,
+                CardIconButton(
+                    if (showAll) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    label = if (showAll) t("inbox.startedShowLess") else t("inbox.startedShowAll"),
                 ) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = null,
-                        modifier = Modifier.padding(8.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    haptics.tap()
+                    showAll = !showAll
+                }
+                CardIconButton(Icons.Outlined.Close, label = dismissLabel) {
+                    haptics.tap()
+                    markDismissed(context, companyId, kind)
+                    dismissed = true
                 }
             }
 
@@ -227,7 +224,7 @@ fun GettingStartedCard(
                     .semantics { hideFromAccessibility() },
             )
 
-            steps.forEach { step ->
+            shownSteps(steps, showAll).forEach { step ->
                 Spacer(Modifier.height(10.dp))
                 Row(
                     Modifier.fillMaxWidth(),
@@ -240,7 +237,7 @@ fun GettingStartedCard(
                         border = if (step.done) null
                         else androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            MaterialTheme.colorScheme.outlineVariant,
+                            MaterialTheme.colorScheme.outline,
                         ),
                         shape = CircleShape,
                         modifier = Modifier.size(16.dp),
@@ -286,5 +283,25 @@ fun GettingStartedCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CardIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        color = Color.Transparent,
+        modifier = Modifier
+            .size(32.dp)
+            .asButton()
+            .semantics { contentDescription = label },
+        onClick = onClick,
+        shape = CircleShape,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.padding(8.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
