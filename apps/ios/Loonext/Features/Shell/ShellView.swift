@@ -179,7 +179,10 @@ struct ShellView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if ConnectionWatch.shared.offline || root.usingCachedWorkspace {
-                Text(AppStrings.translate(appLocale, "shell.offline"))
+                Text(AppStrings.translate(
+                    appLocale,
+                    ConnectionWatch.shared.offline ? "shell.offline" : "shell.serverUnreachable"
+                ))
                     .font(.footnote)
                     .foregroundStyle(BrandColor.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)

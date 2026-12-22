@@ -925,7 +925,13 @@ private fun ReadyShell(
         }
     }
     CompositionLocalProvider(LocalOpenTrash provides { openTrash() }) {
-    ReadyShellFrame(offline || staleWorkspace) {
+    ReadyShellFrame(
+        when {
+            offline -> t("shell.offline")
+            staleWorkspace -> t("shell.serverUnreachable")
+            else -> null
+        },
+    ) {
         if (hasInbox) {
             MainShell(
                 counts = counts,
@@ -1330,13 +1336,13 @@ private fun ReadyShell(
 }
 
 @Composable
-private fun ReadyShellFrame(offline: Boolean, content: @Composable BoxScope.() -> Unit) {
-    val insets = if (offline) Modifier.statusBarsPadding() else Modifier
+private fun ReadyShellFrame(connectionNotice: String?, content: @Composable BoxScope.() -> Unit) {
+    val insets = if (connectionNotice != null) Modifier.statusBarsPadding() else Modifier
     Column(Modifier.fillMaxSize().then(insets)) {
-        if (offline) {
+        if (connectionNotice != null) {
             Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
                 Text(
-                    t("shell.offline"),
+                    connectionNotice,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodySmall,

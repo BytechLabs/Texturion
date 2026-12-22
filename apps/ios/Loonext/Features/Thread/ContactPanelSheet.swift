@@ -221,6 +221,7 @@ struct ContactPanelSheet: View {
                         LeadSourcePicker(
                             controller: controller,
                             detail: detail,
+                            sources: leadSources,
                             onAddSource: onAddLeadSource
                         )
                     }
@@ -267,6 +268,8 @@ struct ContactPanelSheet: View {
         }
         .background(BrandColor.canvas.ignoresSafeArea())
         .task(id: detail.id) {
+            // A list that will not load hides the picker rather than showing a
+            // prompt with no answers on offer.
             leadSources = (try? await controller.leadSources()) ?? []
         }
     }
@@ -381,6 +384,7 @@ private struct PreferencesSection: View {
                             LeadSourcePicker(
                                 controller: controller,
                                 detail: detail,
+                                sources: leadSources,
                                 onAddSource: onAddLeadSource
                             )
                         }

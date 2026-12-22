@@ -61,6 +61,9 @@ func retryNumberList(
     return false
 }
 
+/// How long a workspace the server failed to refresh waits before it is asked for again.
+private let cachedWorkspaceRetryDelay: Duration = .seconds(30)
+
 @MainActor
 @Observable
 final class RootViewModel {
@@ -77,6 +80,8 @@ final class RootViewModel {
 
     /// #483: the in-flight `retryNumberList`, so bootstraps cannot stack them.
     private var numberListRetry: Task<Void, Never>?
+
+    private var cachedWorkspaceRetry: Task<Void, Never>?
 
     /**
      #289: the pending background drop, so a quick app-switch cancels it rather
@@ -288,6 +293,22 @@ final class RootViewModel {
         Task { await bootstrap() }
     }
 
+    /// A lost connection says when it is back. A failing server does not, so it
+    /// is asked again.
+    private func retryCachedWorkspace() {
+        cachedWorkspaceRetry?.cancel()
+        cachedWorkspaceRetry = Task { [weak self] in
+            try? await Task.sleep(for: cachedWorkspaceRetryDelay)
+            if Task.isCancelled { return }
+            self?.reconnectCachedWorkspace()
+        }
+    }
+
+    private func workspaceOnScreen(_ companyId: String) -> Me? {
+        guard case .ready(let me, let shown) = state, shown == companyId else { return nil }
+        return me
+    }
+
     private func bootstrap() async {
         if refreshingWorkspace {
             refreshAgain = true
@@ -442,15 +463,17 @@ final class RootViewModel {
                 }
             }
         } catch let error as ApiError {
-            if error.code == ApiErrorCode.network,
+            if error.isTransient,
                let companyId = graph.prefs.activeCompanyId,
-               let cached = graph.sessionStore.cachedWorkspace(companyId: companyId) {
+               let known = workspaceOnScreen(companyId)
+                ?? graph.sessionStore.cachedWorkspace(companyId: companyId) {
                 usingCachedWorkspace = true
-                state = .ready(cached, companyId: companyId)
+                state = .ready(known, companyId: companyId)
+                if error.code != ApiErrorCode.network { retryCachedWorkspace() }
                 return
             }
             usingCachedWorkspace = false
-            if error.code != ApiErrorCode.network { graph.sessionStore.forgetReadyWorkspace() }
+            if !error.isTransient { graph.sessionStore.forgetReadyWorkspace() }
             // #314/#496: both are walls with a route out, not failures.
             // Rendering them as "Couldn't load your workspace." — which is what
             // happened before, on both phones — is a lockout with no
