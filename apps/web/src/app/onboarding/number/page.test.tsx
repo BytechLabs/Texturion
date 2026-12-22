@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { formatMoney, US_REGISTRATION_FEE_CENTS } from "@loonext/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -54,9 +55,10 @@ it.each([
 it("puts the registration fee on the answer that costs it", () => {
   renderStep("en");
 
+  const fee = formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd");
   const yes = screen.getByRole("radio", { name: /some of our customers are in the US/ });
   const no = screen.getByRole("radio", { name: /Canadian customers only/ });
-  expect(yes.textContent).toContain("US$29");
-  expect(no.textContent).not.toContain("US$29");
+  expect(yes.textContent).toContain(fee);
+  expect(no.textContent).not.toContain(fee);
   expect(no.textContent).toContain("later in Settings");
 });
