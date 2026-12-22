@@ -232,7 +232,7 @@ it("shows schedule decisions on For You with the reported actions", () => {
   const html = render();
   expect(html).toContain('id="schedule-decisions"');
   expect(html).toContain("Fit the new pump");
-  expect(html).toContain("The job was moved");
+  expect(html).toContain("The task was moved");
 });
 
 describe("ForYouView while the queue loads", () => {

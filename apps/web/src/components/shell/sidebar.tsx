@@ -84,14 +84,14 @@ interface NavRow {
 
 const FOR_YOU: NavRow = { labelKey: "shell.navForYou", href: "/for-you", icon: Zap, needs: "conversations.read" };
 const LOU: NavRow = { labelKey: "shell.navLou", href: "/lou", icon: Sparkles, needs: "conversations.read" };
-const MESSAGES: NavRow = { labelKey: "shell.navMessages", href: "/inbox", icon: InboxIcon, needs: "conversations.read" };
+const INBOX: NavRow = { labelKey: "shell.navInbox", href: "/inbox", icon: InboxIcon, needs: "conversations.read" };
 const SCHEDULED: NavRow = { labelKey: "shell.navScheduled", href: "/inbox/scheduled", icon: CalendarClock, needs: "conversations.read" };
 const CALLS: NavRow = { labelKey: "shell.navCalls", href: "/calls", icon: PhoneIncoming, needs: "conversations.read" };
 const TASKS: NavRow = { labelKey: "shell.navTasks", href: "/tasks", icon: CheckSquare, needs: "conversations.read" };
 const PLANNER: NavRow = { labelKey: "shell.navPlanner", href: "/tasks/planner", icon: CalendarDays, needs: "conversations.read" };
 const CONTACTS: NavRow = { labelKey: "shell.navContacts", href: "/contacts", icon: Users, needs: "conversations.read" };
 const TRASH: NavRow = { labelKey: "shell.navTrash", href: "/trash", icon: Trash2, needs: "records.delete" };
-const FOCUS = [FOR_YOU, LOU, MESSAGES, CALLS, TASKS, CONTACTS, TRASH];
+const FOCUS = [FOR_YOU, LOU, INBOX, CALLS, TASKS, CONTACTS, TRASH];
 
 /**
  * #315: what a role with no inbox gets instead of an empty nav.
@@ -252,7 +252,7 @@ export function Sidebar({
     const inTaskShortcut = pathname.startsWith("/tasks/planner") || pathname.startsWith("/tasks/views/");
     const active = isNavActive(pathname, row.href)
       && (row !== TASKS || !inTaskShortcut)
-      && (row !== MESSAGES || pathname !== SCHEDULED.href);
+      && (row !== INBOX || pathname !== SCHEDULED.href);
     return <NavItem key={row.href} row={row} active={active} count={navCounts[row.href]} collapsed={collapsed} t={t} />;
   }
 
@@ -449,7 +449,7 @@ export function Sidebar({
                 <PhoneLineNavigation rail={collapsed}>
                   <ul className={cn("space-y-px", !collapsed && "ml-4")}>
                     <li>
-                      {renderRow(MESSAGES)}
+                      {renderRow(INBOX)}
                       <ul className={cn(!collapsed && "ml-4")}>
                         <li>{renderRow(SCHEDULED)}</li>
                       </ul>

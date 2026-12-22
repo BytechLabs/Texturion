@@ -316,8 +316,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.dispatchAssignee" to "Choose an active teammate who can open this task.",
         "apiRefusals.bookingSourceCustomer" to "A task created from a text or call keeps its customer.",
         "apiRefusals.bookingCustomerUnavailable" to "Choose an available customer or conversation.",
-        "apiRefusals.bookingConfirmationNeedsDate" to "Set a date for this open job before confirming it.",
-        "apiRefusals.bookingDuePrecision" to "Provide a time or a date for this job.",
+        "apiRefusals.bookingConfirmationNeedsDate" to "Set a date for this open task before confirming it.",
+        "apiRefusals.bookingDuePrecision" to "Provide a time or a date for this task.",
         "apiRefusals.remindersWorkspaceNotFound" to "No such workspace.",
         "apiRefusals.scheduledTextHorizon" to "We can hold a message for up to {days} days.",
         "apiRefusals.scheduledTextQuietHours" to

@@ -102,7 +102,7 @@ describe("activityLine (#714)", () => {
     ).toBe("Opted out by a teammate");
   });
 
-  it("links a text to its message in its thread, and a job to the job", () => {
+  it("links a text to its message in its thread, and a task to the task", () => {
     const text = activityLine(
       item({
         kind: "text_in",
@@ -121,10 +121,10 @@ describe("activityLine (#714)", () => {
       ctx,
     );
     expect(task.href).toBe("/tasks?task=t1");
-    expect(task.text).toBe("Job created: Fix tap");
+    expect(task.text).toBe("Task created: Fix tap");
   });
 
-  it("does not link a job's own events back to the job", () => {
+  it("does not link a task's own events back to the task", () => {
     const line = activityLine(
       item({ kind: "created", source: { type: "task", id: "t1", conversation_id: null } }),
       { ...ctx, recordType: "task", recordId: "t1" },

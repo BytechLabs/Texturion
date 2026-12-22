@@ -324,7 +324,7 @@ export const settingsEn = {
   closeWorkspaceUndoLead: "Until then,",
   closeWorkspaceEmailUs: "email us",
   closeWorkspaceUndoTail:
-    "and we can put the workspace back — every message, contact and job " +
+    "and we can put the workspace back — every message, contact and task " +
     "exactly as you left it. Not the number, though: that one is already gone. " +
     "After 30 days nobody can undo any of it.",
   closeWorkspaceStopKept:
@@ -414,7 +414,7 @@ export const settingsEn = {
     ", and anything you are still working on goes back to the crew so nothing " +
     "is lost.",
   deleteAccountRecordStays:
-    "Texts you sent to customers, jobs you logged and notes you wrote stay " +
+    "Texts you sent to customers, tasks you logged and notes you wrote stay " +
     "with the business. They have to — that record is theirs, and some of it " +
     "we are required by law to keep. They will no longer carry your name.",
   deleteAccountEmailNote:

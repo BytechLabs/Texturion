@@ -23,7 +23,7 @@ enum ApiKeysStrings {
             "apiKeys.title": "API keys",
             "apiKeys.intro":
                 "A key lets another app work with this workspace on your behalf — read your "
-                + "customers, add jobs, or send a text. You choose what each key can do, and "
+                + "customers, add tasks, or send a text. You choose what each key can do, and "
                 + "you can switch one off at any time.",
             "apiKeys.developerNote": "Your developer will know what to do with this.",
             "apiKeys.empty": "No keys yet.",
@@ -77,8 +77,8 @@ enum ApiKeysStrings {
             "apiKeys.scope.messagesSend": "Send texts to your customers",
             "apiKeys.scope.contactsRead": "See your customer list",
             "apiKeys.scope.contactsWrite": "Add and update customers",
-            "apiKeys.scope.tasksRead": "See jobs",
-            "apiKeys.scope.tasksWrite": "Add and update jobs",
+            "apiKeys.scope.tasksRead": "See tasks",
+            "apiKeys.scope.tasksWrite": "Add and update tasks",
         ],
         frCA: [
             "apiKeys.navApiKeys": "Clés API",

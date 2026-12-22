@@ -319,8 +319,8 @@ enum DomainStrings {
             "domain.deliverySummaryDetail": "Held for your daily summary, not discarded.",
             "domain.deliverySummaryAt": "Daily summary at",
             "domain.deliverySummaryDisable": "Turn off daily summary",
-            "domain.categoryMessagesMine": "Texts on my jobs",
-            "domain.categoryMessagesAll": "Texts on anyone's jobs",
+            "domain.categoryMessagesMine": "Texts on my tasks",
+            "domain.categoryMessagesAll": "Texts on anyone's tasks",
             "domain.categoryMentions": "When somebody @s me",
             "domain.categoryAssignments": "Work handed to me",
             "domain.categoryTasks": "Changes to tasks I follow",
@@ -346,8 +346,8 @@ enum DomainStrings {
             "domain.autoTextsHoldOff": "Off: it goes out anyway.",
             "domain.autoTextsDefault": "Default: {value}",
             "domain.autoTextsOn": "on",
-            "domain.autoTextsRatingTitle": "Rating question after a job",
-            "domain.autoTextsRatingEnabled": "Ask how the job went",
+            "domain.autoTextsRatingTitle": "Rating question after a task",
+            "domain.autoTextsRatingEnabled": "Ask how it went",
             "domain.autoTextsRatingDelay": "Wait before asking",
             "domain.autoTextsRatingExpiry": "Stop trying after",
             "domain.autoTextsRatingCooldown": "Ask the same customer again after",
@@ -408,7 +408,7 @@ enum DomainStrings {
             "domain.scheduledHoldWorkspaceClosed":
                 "The workspace was closed before this was due to send.",
             "domain.scheduledHoldJobUnscheduled":
-                "That job is no longer booked, so this reminder was not sent.",
+                "That task is no longer booked, so this reminder was not sent.",
             "domain.scheduledPickerReassurance":
                 "You can change or cancel it any time before it goes.",
             "domain.scheduledQuietHoursChoice":
@@ -854,8 +854,8 @@ enum DomainStrings {
             "domain.autoTextsHoldOff": "Désactivé : il part quand même.",
             "domain.autoTextsDefault": "Par défaut : {value}",
             "domain.autoTextsOn": "activé",
-            "domain.autoTextsRatingTitle": "Question de satisfaction après un travail",
-            "domain.autoTextsRatingEnabled": "Demander comment le travail s'est passé",
+            "domain.autoTextsRatingTitle": "Question de satisfaction après une tâche",
+            "domain.autoTextsRatingEnabled": "Demander comment ça s'est passé",
             "domain.autoTextsRatingDelay": "Attendre avant de demander",
             "domain.autoTextsRatingExpiry": "Cesser d'essayer après",
             "domain.autoTextsRatingCooldown": "Redemander au même client après",

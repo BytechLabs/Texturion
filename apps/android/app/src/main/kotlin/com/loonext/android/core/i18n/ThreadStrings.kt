@@ -56,7 +56,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.chaseNote" to
             "Chase the {amount} quote — {description}",
         "quotes.newQuote" to
-            "Quote this job",
+            "New quote",
         "quotes.sendFor" to
             "Send for {amount}",
         "quotes.sending" to
@@ -195,7 +195,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.deleteConversation" to "Delete conversation",
         "thread.deleteConversationTitle" to "Delete this conversation?",
         "thread.deleteConversationBody" to
-            "Messages, calls, voicemails and jobs with {name} move to the Trash. " +
+            "Messages, calls, voicemails and tasks with {name} move to the Trash. " +
             "Scheduled texts and reminders stop while the conversation is there. " +
             "Their opt-out status is kept. Texts you already sent stay on their phone.",
         "thread.conversationDeleted" to "Conversation deleted",
@@ -770,7 +770,7 @@ object ThreadStrings : AppStrings.Section {
         // two carry no name — crediting the crew with the customer's answer is
         // the defect they were written to avoid.
         "thread.sysAppointmentConfirmed" to "They confirmed the appointment",
-        "thread.sysJobRated" to "They rated the job {score} out of 5",
+        "thread.sysJobRated" to "They rated the work {score} out of 5",
         "thread.sysSpamMarked" to "{by} marked this as spam",
         "thread.sysSpamUnmarked" to "{by} marked this as not spam",
         "thread.sysMessageDone" to "{by} marked a message done",

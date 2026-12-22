@@ -79,7 +79,7 @@ class BookkeeperSettingsNavigationTest {
                     compose.onNodeWithContentDescription("Back").performClick()
                     awaitHeading("Settings")
                     compose.onAllNodesWithContentDescription("Back").assertCountEquals(0)
-                    compose.onAllNodesWithText("Conversations").assertCountEquals(0)
+                    compose.onAllNodesWithText("Inbox").assertCountEquals(0)
 
                     scenario.recreate()
                     awaitHeading("Settings")

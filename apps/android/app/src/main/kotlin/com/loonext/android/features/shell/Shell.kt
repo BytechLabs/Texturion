@@ -402,7 +402,7 @@ fun MainShell(
                         },
                     ) { selectTab(ShellTab.ForYou) }
                     NavSlot(
-                        Icons.Outlined.Inbox, t("shell.navConversations"), highlightedTab == ShellTab.Inbox,
+                        Icons.Outlined.Inbox, t(ShellTab.Inbox.labelKey), highlightedTab == ShellTab.Inbox,
                         modifier = Modifier.onGloballyPositioned {
                             slotCenters[ShellTab.Inbox] =
                                 it.positionInParent().x + it.size.width / 2f

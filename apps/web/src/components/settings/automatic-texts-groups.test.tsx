@@ -19,7 +19,7 @@ describe(AutomaticTextsGroups, () => {
   it("shows three groups with every default stated", () => {
     const html = render({});
     expect(html).toContain("If the customer replies first");
-    expect(html).toContain("Rating question after a job");
+    expect(html).toContain("Rating question after a task");
     expect(html).toContain("How long things wait");
     expect(html).toContain("Default: 4 hours");
     expect(html).toContain("Default: 1 day");

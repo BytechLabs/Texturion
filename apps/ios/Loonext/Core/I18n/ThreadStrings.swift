@@ -73,7 +73,7 @@ enum ThreadStrings {
             "quotes.chaseNote":
                 "Chase the {amount} quote — {description}",
             "quotes.newQuote":
-                "Quote this job",
+                "New quote",
             "quotes.sendFor":
                 "Send for {amount}",
             "quotes.sending":
@@ -535,7 +535,7 @@ enum ThreadStrings {
                 + "and it can't be unsent. You can restore it from the Trash for 30 days.",
             "thread.deleteConversationTitle": "Delete the conversation with {name}?",
             "thread.deleteConversationBody":
-                "Its messages, notes, calls and jobs leave your inbox. Scheduled texts and reminders stop. "
+                "Its messages, notes, calls and tasks leave your inbox. Scheduled texts and reminders stop. "
                 + "You can restore it from the Trash for 30 days. Opt-outs are kept, and texts the customer "
                 + "already received stay with them.",
             "thread.messageDeleted": "Message deleted",
@@ -713,7 +713,7 @@ enum ThreadStrings {
             "thread.sysConsentAttested": "{by} attested consent to text {name}",
             "thread.sysQuietHours": "{by} sent during this customer's quiet hours",
             "thread.sysAppointmentConfirmed": "They confirmed the appointment",
-            "thread.sysJobRated": "They rated the job {score} out of 5",
+            "thread.sysJobRated": "They rated the work {score} out of 5",
             "thread.sysSpamMarked": "{by} marked this as spam",
             "thread.sysSpamUnmarked": "{by} marked this as not spam",
             "thread.sysMessageDone": "{by} marked a message done",

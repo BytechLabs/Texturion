@@ -606,13 +606,13 @@ export const settingsMoreEn = {
   discard: "Discard",
   saveFailedGenericRetry: "That could not be saved. Try again.",
   remindersTitle: "Appointment reminders",
-  remindersDescription: "A text before the job, so fewer people forget",
+  remindersDescription: "A text before the appointment, so fewer people forget",
   remindersOffBody:
     "Reminders are off. Nothing goes out automatically until you set one up — " +
-    "a job booked for tomorrow gets no text from us today.",
+    "a task booked for tomorrow gets no text from us today.",
   remindersRemovedUnsaved: "You removed every reminder. They still go out until you save.",
   remindersSetUpUsual: "Set up the usual two",
-  remindersOffsetLabel: "How long before the job",
+  remindersOffsetLabel: "How long before the appointment",
   remindersToggleAria: "{when} reminder",
   remindersRemoveAria: "Remove the {when} reminder",
   remindersBodyAria: "What the {when} reminder says",
@@ -620,9 +620,9 @@ export const settingsMoreEn = {
   remindersCap: "Two is the most we send. Past that, customers stop reading them.",
   remindersSaveAction: "Save reminders",
   remindersAllOff: "Reminders are off. Nothing will go out automatically.",
-  remindersSaved: "Saved. New jobs will carry these reminders.",
-  remindersUpdatingOne: "Saved. Reminders for one booked job are being updated.",
-  remindersUpdatingMany: "Saved. Reminders for {count} booked jobs are being updated.",
+  remindersSaved: "Saved. New tasks will carry these reminders.",
+  remindersUpdatingOne: "Saved. Reminders for one booked task are being updated.",
+  remindersUpdatingMany: "Saved. Reminders for {count} booked tasks are being updated.",
 
   /* Require two-factor for everyone (#314) */
   mfaTitle: "Require two-factor for everyone",
@@ -710,8 +710,8 @@ export const settingsMoreEn = {
   autoTextsHoldCalendarNote: "A reminder repeats a time from your calendar, so it waits until that calendar was checked recently.",
   autoTextsHeldOn: "On: it waits for you.",
   autoTextsHeldOff: "Off: it goes out anyway.",
-  autoTextsGroupRating: "Rating question after a job",
-  autoTextsRatingEnabled: "Ask how the job went",
+  autoTextsGroupRating: "Rating question after a task",
+  autoTextsRatingEnabled: "Ask how it went",
   autoTextsRatingDelay: "Wait before asking",
   autoTextsRatingExpiry: "Stop trying after",
   autoTextsRatingCooldown: "Ask the same customer again after",
@@ -1854,14 +1854,14 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   saveFailedGenericRetry: "L'enregistrement a échoué. Réessayez.",
   remindersTitle: "Rappels de rendez-vous",
   remindersDescription:
-    "Un texto avant la tâche, pour que moins de gens oublient",
+    "Un texto avant le rendez-vous, pour que moins de gens oublient",
   remindersOffBody:
     "Les rappels sont désactivés. Rien ne part automatiquement tant que vous " +
     "n'en configurez pas un — une tâche prévue pour demain ne reçoit aucun " +
     "texto de notre part aujourd'hui.",
   remindersRemovedUnsaved: "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
   remindersSetUpUsual: "Configurer les deux habituels",
-  remindersOffsetLabel: "Combien de temps avant la tâche",
+  remindersOffsetLabel: "Combien de temps avant le rendez-vous",
   remindersToggleAria: "Rappel {when}",
   remindersRemoveAria: "Retirer le rappel {when}",
   remindersBodyAria: "Ce que dit le rappel {when}",
@@ -1970,8 +1970,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   autoTextsHoldCalendarNote: "Un rappel répète une heure de votre calendrier : il attend que ce calendrier ait été vérifié récemment.",
   autoTextsHeldOn: "Activé : il attend votre décision.",
   autoTextsHeldOff: "Désactivé : il part quand même.",
-  autoTextsGroupRating: "Question de satisfaction après un travail",
-  autoTextsRatingEnabled: "Demander comment le travail s'est passé",
+  autoTextsGroupRating: "Question de satisfaction après une tâche",
+  autoTextsRatingEnabled: "Demander comment ça s'est passé",
   autoTextsRatingDelay: "Attendre avant de demander",
   autoTextsRatingExpiry: "Cesser d'essayer après",
   autoTextsRatingCooldown: "Redemander au même client après",

@@ -544,7 +544,7 @@ publicApiRoutes.post(
   async (c) => {
     const body = await parseJsonBody(c, createTaskSchema);
     if (body.due_on && body.due_at) {
-      return errorResponse(c, "validation_failed", "Provide a time or a date for this job.", {
+      return errorResponse(c, "validation_failed", "Provide a time or a date for this task.", {
         key: "apiRefusals.bookingDuePrecision",
       });
     }

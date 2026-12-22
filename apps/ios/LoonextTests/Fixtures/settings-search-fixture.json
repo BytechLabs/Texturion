@@ -680,7 +680,8 @@
    "anchor": "auto-text-rating",
    "page": "automatic-texts",
    "en": [
-    "Rating question after a job",
+    "Rating question after a task",
+    "after a job",
     "review request",
     "rating",
     "feedback",
@@ -689,7 +690,8 @@
     "survey"
    ],
    "fr": [
-    "Question de notation après un travail",
+    "Question de notation après une tâche",
+    "après un travail",
     "demande d'avis",
     "note",
     "évaluation",

@@ -95,7 +95,7 @@ internal fun ConversationsHeader(
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
         PhoneLineMenu(numbers, selected, allowAll = false, onSelect = onSelectLine)
         SegmentedControl(
-            segments = listOf(Segment(ShellTab.Inbox, t("shell.navMessages")), Segment(ShellTab.Calls, t("shell.navCalls"))),
+            segments = listOf(Segment(ShellTab.Inbox, t("shell.navInbox")), Segment(ShellTab.Calls, t("shell.navCalls"))),
             selected = tab,
             onSelect = onSelectTab,
             size = SegmentedSize.Sm,

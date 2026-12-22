@@ -122,6 +122,52 @@ describe("English says tag, not label", () => {
   });
 });
 
+const JOB_WORD = /\bjobs?\b/i;
+
+/** `section.key` to why "job" is the right word there: the work itself, not the record. */
+const JOB_OTHER_MEANINGS: Record<string, string> = {
+  "appShell.aiAddressBody": "the place the work happens",
+  "appShell.usageCapReachedHeadline": "an idiom",
+  "domain.rejectRegAddressFix": "a job-site address",
+  "misc.photosPageTitle": "a page the customer reads",
+  "misc.photosNone": "a page the customer reads",
+  "misc.photosIntro": "a page the customer reads",
+  "misc.photosTruncated": "a page the customer reads",
+  "onboarding.textingDefaultSample2": "a sample text to a customer",
+  "settings.afterHoursGreetingNote": "a greeting a caller hears",
+  "settingsMore.pushContentBody": "out on the job",
+  "settingsMore.mfaConfirmBody": "between jobs",
+  "settingsMore.tagLockHint": "mid-job",
+};
+
+describe("English says task, not job", () => {
+  const all = entries();
+
+  it("no value calls a task a job", () => {
+    const offenders = all
+      .filter(([key, value]) => JOB_WORD.test(readable(value)) && !(key in JOB_OTHER_MEANINGS))
+      .map(([key, value]) => `${key}: ${value}`);
+    expect(offenders).toEqual([]);
+  });
+
+  it("every named exception still says job", () => {
+    const byKey = new Map(all);
+    const stale = Object.keys(JOB_OTHER_MEANINGS).filter((key) => {
+      const value = byKey.get(key);
+      return value === undefined || !JOB_WORD.test(readable(value));
+    });
+    expect(stale).toEqual([]);
+  });
+});
+
+describe("the menus call the inbox Inbox", () => {
+  it("no menu row says Messages or Conversations", () => {
+    const rows = [...entries(EN), ...entries(FR_CA)].filter(([key]) => key.startsWith("shell.nav"));
+    expect(rows.length, "no menu rows were found").toBeGreaterThan(0);
+    expect(rows.filter(([, value]) => value === "Messages" || value === "Conversations")).toEqual([]);
+  });
+});
+
 // #755: the record of every change is the audit log. "History" was its nav name
 // and "Activity log" its search name; Activity is the timeline on a record (#714).
 const AUDIT_LOG_OLD_NAMES = /^\s*history\s*$|\bactivity log\b/i;

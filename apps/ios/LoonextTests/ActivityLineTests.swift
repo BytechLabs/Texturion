@@ -185,7 +185,7 @@ final class ActivityLineTests: XCTestCase {
             recordType: .contact, recordId: "c1", nameOf: nameOf
         )
         XCTAssertEqual(task.open, .task(taskId: "t1"))
-        XCTAssertEqual(task.text, "Job created: Fix tap")
+        XCTAssertEqual(task.text, "Task created: Fix tap")
     }
 
     func testDoesNotLinkAJobsOwnEventsBackToTheJob() {

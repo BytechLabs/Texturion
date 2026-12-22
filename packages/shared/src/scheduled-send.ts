@@ -134,7 +134,7 @@ export const SCHEDULED_HOLD_REASONS = {
    * that did not run, and a net that stays quiet is a net doing its job.
    */
   job_no_longer_scheduled:
-    "That job is no longer booked, so this reminder was not sent.",
+    "That task is no longer booked, so this reminder was not sent.",
 } as const;
 
 export type ScheduledHoldReason = keyof typeof SCHEDULED_HOLD_REASONS;

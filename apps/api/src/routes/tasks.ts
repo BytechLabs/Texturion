@@ -829,7 +829,7 @@ export const tasksRoutes = new Hono<AppEnv>();
 tasksRoutes.post("/tasks", requireCapability("conversations.note"), async (c) => {
   const body = await parseJsonBody(c, createSchema);
   if (body.due_on && body.due_at) {
-    return errorResponse(c, "validation_failed", "Provide a time or a date for this job.", {
+    return errorResponse(c, "validation_failed", "Provide a time or a date for this task.", {
       key: "apiRefusals.bookingDuePrecision",
     });
   }
@@ -2660,7 +2660,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
   const id = pathUuid(c, "id");
   const body = await parseJsonBody(c, patchSchema);
   if ("due_on" in body && "due_at" in body) {
-    return errorResponse(c, "validation_failed", "Provide a time or a date for this job.", {
+    return errorResponse(c, "validation_failed", "Provide a time or a date for this task.", {
       key: "apiRefusals.bookingDuePrecision",
     });
   }
@@ -3167,7 +3167,7 @@ tasksRoutes.put("/tasks/:id/confirmation", requireCapability("conversations.note
     return errorResponse(c, "not_found", "No such task.", { key: "apiRefusals.bookingNotFound" });
   }
   if (result.outcome === "unscheduled") {
-    return errorResponse(c, "validation_failed", "Set a date for this open job before confirming it.", {
+    return errorResponse(c, "validation_failed", "Set a date for this open task before confirming it.", {
       key: "apiRefusals.bookingConfirmationNeedsDate",
     });
   }

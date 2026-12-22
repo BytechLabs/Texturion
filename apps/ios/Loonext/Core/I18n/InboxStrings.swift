@@ -437,8 +437,8 @@ enum InboxStrings {
             "inbox.satisfactionTitle": "Satisfaction",
             "inbox.satisfactionLoading": "Reading your ratings…",
             "inbox.satisfactionGapNoneAsked":
-                "No finished jobs have been asked about in this window. The question "
-                + "goes out a few hours after a job is marked done.",
+                "No finished tasks have been asked about in this window. The question "
+                + "goes out a few hours after a task is marked done.",
             "inbox.satisfactionGapNoneAnswered":
                 "Nobody has answered yet. Most people do not, which is why one answer "
                 + "is worth reading rather than counting.",
@@ -460,9 +460,9 @@ enum InboxStrings {
                 + "noise, so this stays a coaching signal rather than a "
                 + "scoreboard — turn it on in Settings.",
             "inbox.satisfactionMemberFallback": "Member",
-            "inbox.satisfactionPoorOne": "1 job needed a call back",
-            "inbox.satisfactionPoorMany": "{count} jobs needed a call back",
-            "inbox.satisfactionOpenJob": "Open job",
+            "inbox.satisfactionPoorOne": "1 task needed a call back",
+            "inbox.satisfactionPoorMany": "{count} tasks needed a call back",
+            "inbox.satisfactionOpenJob": "Open task",
             "inbox.satisfactionByMember": "{name} · {count} answered",
             "inbox.satisfactionMemberTooFew": "Too few answers to average yet",
             "inbox.satisfactionPoorHint":
@@ -898,9 +898,8 @@ enum InboxStrings {
             "inbox.satisfactionTitle": "Satisfaction",
             "inbox.satisfactionLoading": "Lecture de vos évaluations…",
             "inbox.satisfactionGapNoneAsked":
-                "Aucun travail terminé n'a fait l'objet d'une question durant cette "
-                + "période. La question part quelques heures après qu'un travail est "
-                + "marqué comme fait.",
+                "Aucune tâche terminée n'a fait l'objet d'une question durant cette "
+                + "période. La question part quelques heures après qu'une tâche est marquée comme faite.",
             "inbox.satisfactionGapNoneAnswered":
                 "Personne n'a répondu encore. La plupart des gens ne répondent pas, "
                 + "c'est pourquoi une seule réponse vaut la peine d'être lue plutôt "
@@ -924,9 +923,9 @@ enum InboxStrings {
                 + "d'accompagnement plutôt qu'un tableau de classement — activez-les "
                 + "dans les paramètres.",
             "inbox.satisfactionMemberFallback": "Membre",
-            "inbox.satisfactionPoorOne": "1 travail a nécessité un rappel",
-            "inbox.satisfactionPoorMany": "{count} travaux ont nécessité un rappel",
-            "inbox.satisfactionOpenJob": "Ouvrir le travail",
+            "inbox.satisfactionPoorOne": "1 tâche a nécessité un rappel",
+            "inbox.satisfactionPoorMany": "{count} tâches ont nécessité un rappel",
+            "inbox.satisfactionOpenJob": "Ouvrir la tâche",
             "inbox.satisfactionByMember": "{name} · {count} avec réponse",
             "inbox.satisfactionMemberTooFew":
                 "Trop peu de réponses pour faire une moyenne",

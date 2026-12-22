@@ -190,7 +190,7 @@ class ActivityLineTest {
             ActivityRecordType.CONTACT, "c1", nameOf,
         )
         assertEquals(ActivityOpen.Task("t1"), task.open)
-        assertEquals("Job created: Fix tap", task.text)
+        assertEquals("Task created: Fix tap", task.text)
     }
 
     @Test

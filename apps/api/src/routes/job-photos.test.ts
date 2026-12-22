@@ -386,7 +386,7 @@ describe("who may share a job's photos (#294)", () => {
 
       expect(res.status).toBe(404);
       await expect(res.json()).resolves.toMatchObject({
-        error: { code: "not_found", message: "No such job." },
+        error: { code: "not_found", message: "No such task." },
       });
       expect(linksTouched(sb)).toBe(0);
     },

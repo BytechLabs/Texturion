@@ -63,7 +63,7 @@ export function MobileTabBar() {
                 // reversed, so the tab's text reads "For you 3" in the order its
                 // aria-label says it (WCAG 2.5.3) while the icon still sits on top.
                 className={cn(
-                  "flex min-h-12 flex-col-reverse items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-colors duration-150 ease-out",
+                  "flex min-h-12 flex-col-reverse items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors duration-150 ease-out",
                   active
                     ? "text-app-olive-deep"
                     : "text-app-muted has-data-pending:text-app-olive-deep",

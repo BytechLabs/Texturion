@@ -184,7 +184,7 @@ private let settingsAiEn: [String: String] = [
     "settings.aiTranscribeHelp":
         "Show what a voicemail says next to the recording, so you can read it "
         + "when playing it isn't an option. The recording is always kept either way.",
-    "settings.aiVoicemailIntake": "Pull the job out of a voicemail",
+    "settings.aiVoicemailIntake": "Pull the request out of a voicemail",
     "settings.aiVoicemailIntakeHelp":
         "Lou reads the transcript and shows what the caller wanted and where, "
         + "above the recording. Your greeting is untouched — if you want callers to "
@@ -249,7 +249,7 @@ private let settingsAiFr: [String: String] = [
         "Affiche le contenu d'un message vocal à côté de l'enregistrement, pour "
         + "que vous puissiez le lire quand l'écouter n'est pas possible. "
         + "L'enregistrement est conservé dans tous les cas.",
-    "settings.aiVoicemailIntake": "Dégager le travail demandé d'un message vocal",
+    "settings.aiVoicemailIntake": "Dégager la demande d'un message vocal",
     "settings.aiVoicemailIntakeHelp":
         "Lou lit la transcription et affiche ce que l'appelant voulait et où, "
         + "au-dessus de l'enregistrement. Votre message d'accueil reste intact — si "
@@ -568,7 +568,7 @@ private let settingsDeleteAccountEn: [String: String] = [
         "You leave all {count} of your workspaces, and anything you are still "
         + "working on goes back to the crew so nothing is lost.",
     "settings.deleteRecordStays":
-        "Texts you sent to customers, jobs you logged and notes you wrote stay with "
+        "Texts you sent to customers, tasks you logged and notes you wrote stay with "
         + "the business. They have to — that record is theirs, and some of it we are "
         + "required by law to keep. They will no longer carry your name.",
     "settings.deleteConfirmationEmail":
@@ -613,7 +613,7 @@ private let settingsDeleteAccountFr: [String: String] = [
         "Vous quittez vos {count} espaces de travail, et tout ce sur quoi vous "
         + "travaillez encore retourne à l'équipe pour que rien ne se perde.",
     "settings.deleteRecordStays":
-        "Les textos envoyés aux clients, les travaux consignés et les notes que vous "
+        "Les textos envoyés aux clients, les tâches consignées et les notes que vous "
         + "avez écrites restent à l'entreprise. C'est obligatoire : ce dossier lui "
         + "appartient, et la loi nous oblige à en conserver une partie. Votre nom n'y "
         + "figurera plus.",
@@ -1978,7 +1978,7 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.automatedLanguageDesc":
         "The language we write in when we text a customer for you: the "
             + "after-hours away reply, the missed-call text-back, the emergency "
-            + "acknowledgment, and the rating ask after a job.",
+            + "acknowledgment, and the rating ask after a task.",
     "settingsMore.automatedLanguageNotApp":
         "This does not change the app itself, and it never rewrites words "
             + "somebody typed. An away message you wrote is sent exactly as you "
@@ -2530,8 +2530,7 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.automatedLanguageDesc":
         "La langue dans laquelle nous écrivons quand nous textons un "
             + "client pour vous : la réponse hors des heures, le texto d'appel "
-            + "manqué, l'accusé de réception d'urgence et la demande "
-            + "d'évaluation après un travail.",
+            + "manqué, l'accusé de réception d'urgence et la demande d'évaluation après une tâche.",
     "settingsMore.automatedLanguageNotApp":
         "Cela ne change pas l'application elle-même, et cela ne réécrit "
             + "jamais les mots que quelqu'un a tapés. Un message d'absence que "

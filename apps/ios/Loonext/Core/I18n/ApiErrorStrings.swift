@@ -317,8 +317,8 @@ enum ApiErrorStrings {
             "apiRefusals.dispatchAssignee": "Choose an active teammate who can open this task.",
             "apiRefusals.bookingSourceCustomer": "A task created from a text or call keeps its customer.",
             "apiRefusals.bookingCustomerUnavailable": "Choose an available customer or conversation.",
-            "apiRefusals.bookingConfirmationNeedsDate": "Set a date for this open job before confirming it.",
-            "apiRefusals.bookingDuePrecision": "Provide a time or a date for this job.",
+            "apiRefusals.bookingConfirmationNeedsDate": "Set a date for this open task before confirming it.",
+            "apiRefusals.bookingDuePrecision": "Provide a time or a date for this task.",
             "apiRefusals.remindersWorkspaceNotFound": "No such workspace.",
             "apiRefusals.scheduledTextHorizon": "We can hold a message for up to {days} days.",
             "apiRefusals.scheduledTextQuietHours":

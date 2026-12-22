@@ -29,7 +29,7 @@ export const apiKeysEn = {
   title: "API keys",
   intro:
     "A key lets another app work with this workspace on your behalf — read " +
-    "your customers, add jobs, or send a text. You choose what each key can " +
+    "your customers, add tasks, or send a text. You choose what each key can " +
     "do, and you can switch one off at any time.",
   developerNote: "Your developer will know what to do with this.",
 
@@ -95,8 +95,8 @@ export const apiKeysEn = {
   "scope.messagesSend": "Send texts to your customers",
   "scope.contactsRead": "See your customer list",
   "scope.contactsWrite": "Add and update customers",
-  "scope.tasksRead": "See jobs",
-  "scope.tasksWrite": "Add and update jobs",
+  "scope.tasksRead": "See tasks",
+  "scope.tasksWrite": "Add and update tasks",
 } as const;
 
 export const apiKeysFr: Translated<typeof apiKeysEn> = {

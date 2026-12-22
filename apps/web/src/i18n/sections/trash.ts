@@ -15,18 +15,18 @@ export const trashEn = {
   restoreFailed: "Couldn't restore that. Try again in a moment.",
   keep: "Keep it",
   moveToTrash: "Move to Trash",
-  linkedJobErase: "Job #{number} is linked to this record. If you keep a job, its date, crew, comments and files stay. Its title, description and address are cleared when this record is permanently erased.",
-  linkedJobLoadFailed: "Couldn't check the linked job.",
-  linkedJob: "Linked job #{number}",
-  includesJob: "Includes job #{number}",
+  linkedJobErase: "Task #{number} is linked to this record. If you keep a task, its date, crew, comments and files stay. Its title, description and address are cleared when this record is permanently erased.",
+  linkedJobLoadFailed: "Couldn't check the linked task.",
+  linkedJob: "Linked task #{number}",
+  includesJob: "Includes task #{number}",
 
   // Message
   deleteMessage: "Delete message",
   deleteNote: "Delete note",
   deleteMessageOnly: "Delete text only",
-  deleteMessageAndJob: "Delete text and job",
+  deleteMessageAndJob: "Delete text and task",
   deleteNoteOnly: "Delete note only",
-  deleteNoteAndJob: "Delete note and job",
+  deleteNoteAndJob: "Delete note and task",
   messageDeleted: "Message moved to Trash",
   messageDeletedSent:
     "Message moved to Trash. Removed from Loonext only; the customer still has the text.",
@@ -38,7 +38,7 @@ export const trashEn = {
   deleteConversationTitle: "Delete this conversation?",
   deleteConversationsTitle: "Delete {count} conversations?",
   deleteConversationBody:
-    "Messages, calls, and jobs go to the Trash for 30 days. Scheduled texts and reminders stop while the conversation is there. Texts you already sent stay on the customer's phone. If the customer texted STOP, that stays on record.",
+    "Messages, calls, and tasks go to the Trash for 30 days. Scheduled texts and reminders stop while the conversation is there. Texts you already sent stay on the customer's phone. If the customer texted STOP, that stays on record.",
   conversationDeleted: "Conversation moved to Trash",
   conversationsDeleted: "{count} conversations moved to Trash",
   conversationDeleteFailed:
@@ -51,7 +51,7 @@ export const trashEn = {
   callActionsAria: "Actions for the call from {name}",
   deleteCall: "Delete call",
   deleteCallOnly: "Delete call only",
-  deleteCallAndJob: "Delete call and job",
+  deleteCallAndJob: "Delete call and task",
   deleteVoicemail: "Delete voicemail",
   callDeleted: "Call moved to Trash",
   voicemailDeleted: "Voicemail moved to Trash. The call stays in your log.",

@@ -569,10 +569,10 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Appointment reminders -------------------------------------------
         "settingsMore.remindersTitle" to "Appointment reminders",
-        "settingsMore.remindersDesc" to "A text before the job, so fewer people forget.",
+        "settingsMore.remindersDesc" to "A text before the appointment, so fewer people forget.",
         "settingsMore.remindersOffBody" to
             "Reminders are off. Nothing goes out automatically until you set " +
-            "one up — a job booked for tomorrow gets no text from us today.",
+            "one up — a task booked for tomorrow gets no text from us today.",
         "settingsMore.remindersRemovedUnsaved" to
             "You removed every reminder. They still go out until you save.",
         "settingsMore.remindersSetUpUsual" to "Set up the usual two",
@@ -584,9 +584,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.remindersBodyLabel" to "What it says",
         "settingsMore.remindersNowOff" to
             "Reminders are off. Nothing will go out automatically.",
-        "settingsMore.remindersSaved" to "Saved. New jobs will carry these reminders.",
-        "settingsMore.remindersUpdatingOne" to "Saved. Reminders for one booked job are being updated.",
-        "settingsMore.remindersUpdatingMany" to "Saved. Reminders for {count} booked jobs are being updated.",
+        "settingsMore.remindersSaved" to "Saved. New tasks will carry these reminders.",
+        "settingsMore.remindersUpdatingOne" to "Saved. Reminders for one booked task are being updated.",
+        "settingsMore.remindersUpdatingMany" to "Saved. Reminders for {count} booked tasks are being updated.",
 
         // -- The settings index ----------------------------------------------
         "settingsMore.sectionWorkspace" to "Workspace",
@@ -1199,7 +1199,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.automatedLanguageDesc" to
             "The language we write in when we text a customer for you: " +
             "the after-hours away reply, the missed-call text-back, the emergency " +
-            "acknowledgment, and the rating ask after a job.",
+            "acknowledgment, and the rating ask after a task.",
         "settingsMore.languageUpdated" to "Language updated.",
         "settingsMore.automatedLanguageNotApp" to
             "This does not change the app itself, and it never rewrites words " +
@@ -1858,10 +1858,10 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Appointment reminders -------------------------------------------
         "settingsMore.remindersTitle" to "Rappels de rendez-vous",
         "settingsMore.remindersDesc" to
-            "Un texto avant le travail, pour que moins de gens oublient.",
+            "Un texto avant le rendez-vous, pour que moins de gens oublient.",
         "settingsMore.remindersOffBody" to
             "Les rappels sont désactivés. Rien ne part automatiquement tant que " +
-            "vous n'en créez pas un — un travail prévu demain ne reçoit aucun " +
+            "vous n'en créez pas un — une tâche prévue demain ne reçoit aucun " +
             "texto de notre part aujourd'hui.",
         "settingsMore.remindersRemovedUnsaved" to
             "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
@@ -1876,7 +1876,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.remindersNowOff" to
             "Les rappels sont désactivés. Rien ne partira automatiquement.",
         "settingsMore.remindersSaved" to
-            "Enregistré. Les nouveaux travaux porteront ces rappels.",
+            "Enregistré. Les nouvelles tâches porteront ces rappels.",
         "settingsMore.remindersUpdatingOne" to
             "Enregistré. Les rappels d'une tâche planifiée sont en cours de mise à jour.",
         "settingsMore.remindersUpdatingMany" to
@@ -2542,8 +2542,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.automatedLanguageDesc" to
             "La langue dans laquelle nous écrivons quand nous textons un client " +
             "pour vous : la réponse hors des heures, le texto d'appel manqué, " +
-            "l'accusé de réception d'urgence et la demande d'évaluation après un " +
-            "travail.",
+            "l'accusé de réception d'urgence et la demande d'évaluation après une tâche.",
         "settingsMore.languageUpdated" to "Langue mise à jour.",
         "settingsMore.automatedLanguageNotApp" to
             "Cela ne change pas l'application elle-même, et cela ne réécrit jamais " +

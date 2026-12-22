@@ -43,7 +43,7 @@ final class SatisfactionFormatTests: XCTestCase {
     }
 
     func testCountsPoorRatingsAsWorkAndGetsTheSingularRight() {
-        XCTAssertEqual(SatisfactionFormat.poorRatingLine(1), "1 job needed a call back")
-        XCTAssertEqual(SatisfactionFormat.poorRatingLine(3), "3 jobs needed a call back")
+        XCTAssertEqual(SatisfactionFormat.poorRatingLine(1), "1 task needed a call back")
+        XCTAssertEqual(SatisfactionFormat.poorRatingLine(3), "3 tasks needed a call back")
     }
 }

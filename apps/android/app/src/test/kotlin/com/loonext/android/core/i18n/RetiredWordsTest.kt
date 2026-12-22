@@ -105,6 +105,42 @@ class RetiredWordsTest {
         assertEquals("exceptions that no longer match", emptyList<String>(), stale)
     }
 
+    private val jobWord = Regex("""\bjobs?\b""", RegexOption.IGNORE_CASE)
+
+    /** Key to why "job" is the right word there: the work itself, not the record. */
+    private val jobOtherMeanings = mapOf(
+        "domain.rejectRegAddressFix" to "a job-site address",
+        "settings.aiSuggestAddressHelp" to "the place the work happens",
+        "settingsMore.inviteNotePlaceholder" to "a sample note from an owner",
+        "settingsMore.pushContentSupporting" to "out on the job",
+        "settingsMore.tagLockSupporting" to "mid-job",
+    )
+
+    @Test
+    fun `no English value calls a task a job`() {
+        val offenders = AppStrings.en
+            .filter { (key, value) -> jobWord.containsMatchIn(readable(value)) && key !in jobOtherMeanings }
+            .map { (key, value) -> "$key: $value" }
+        assertEquals("a task is called a job", emptyList<String>(), offenders)
+    }
+
+    @Test
+    fun `every job exception still says job`() {
+        val stale = jobOtherMeanings.keys.filter { key ->
+            val value = AppStrings.en[key]
+            value == null || !jobWord.containsMatchIn(readable(value))
+        }
+        assertEquals("exceptions that no longer match", emptyList<String>(), stale)
+    }
+
+    @Test
+    fun `no menu row calls the inbox Messages or Conversations`() {
+        val rows = (AppStrings.en.entries + AppStrings.frCA.entries).filter { it.key.startsWith("shell.nav") }
+        assertTrue("no menu rows were found", rows.isNotEmpty())
+        val offenders = rows.filter { it.value == "Messages" || it.value == "Conversations" }.map { it.key }
+        assertEquals("the inbox is called something else", emptyList<String>(), offenders)
+    }
+
     /** #755: the audit log was "History" in the nav and "Activity log" in search. */
     private val auditLogOldNames = Regex("""^\s*history\s*$|\bactivity log\b""", RegexOption.IGNORE_CASE)
 

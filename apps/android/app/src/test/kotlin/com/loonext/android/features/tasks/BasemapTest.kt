@@ -26,7 +26,7 @@ class BasemapTest {
     fun `the notice matches the web twin verbatim`() {
         // Same sentence on both clients: a crew member who sees it on the phone and
         // then on the laptop should not wonder whether they are two problems.
-        assertTrue(Basemap.NO_BASEMAP_NOTICE.contains("Job pins are exact"))
+        assertTrue(Basemap.NO_BASEMAP_NOTICE.contains("Task pins are exact"))
         assertTrue(Basemap.NO_BASEMAP_NOTICE.contains("owner can do in one setting"))
         assertFalse(Basemap.NO_BASEMAP_NOTICE.contains("error"))
     }

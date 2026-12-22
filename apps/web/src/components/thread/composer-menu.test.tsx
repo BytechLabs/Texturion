@@ -48,13 +48,13 @@ async function openMenu(name: string) {
 it("moves Quote and Note under Add to message and preserves the draft when switching", async () => {
   showComposer();
   expect(screen.queryByRole("button", { name: "Note" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Quote this job" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "New quote" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Ready to review" },
   });
 
   await openMenu("Add to message");
-  expect(screen.queryByRole("menuitem", { name: "Quote this job" })).not.toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "New quote" })).not.toBeNull();
   fireEvent.click(screen.getByRole("menuitem", { name: "Note" }));
   await waitFor(() => {
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Internal note" }));

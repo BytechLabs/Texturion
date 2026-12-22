@@ -21,7 +21,7 @@ export const whatsNewEn = {
   phoneNotificationActionsTitle: "Reply and call back from phone notifications",
   phoneNotificationActionsBody: "Reply to a message, mark it as read, return a missed call or acknowledge an alert while you're on call, right from a notification on your phone.",
   missedCallerReportsTitle: "Find missed callers and work that needs attention",
-  missedCallerReportsBody: "See how many callers you missed and which sources brought in the most new customers. Open jobs and quotes that need your attention directly from your reports.",
+  missedCallerReportsBody: "See how many callers you missed and which sources brought in the most new customers. Open tasks and quotes that need your attention directly from your reports.",
   quoteDecisionsTitle: "Manage quotes from draft to decision",
   quoteDecisionsBody: "Edit or delete a draft and withdraw a sent quote that is still open. Customers can accept or decline from their link, and your crew gets a notification when a customer accepts.",
   contactImportsAndExportsTitle: "Bring in contacts and take your data with you",

@@ -26,13 +26,13 @@ import type { Translated } from "../translated";
 export const calendarFeedEn = {
   sectionTitle: "Calendar",
   sectionDescription:
-    "See your scheduled jobs in the calendar you already use. Pick one of the two ways below.",
+    "See your scheduled tasks in the calendar you already use. Pick one of the two ways below.",
   twoWayOptionTitle: "Connect Google or Microsoft (two-way)",
   twoWayOptionPitch:
     "A change in Loonext or in your calendar shows up in both. Pick this if you use Google Calendar or Microsoft 365.",
   subscribeOptionTitle: "Subscribe from any calendar app (read-only)",
   subscribeOptionPitch:
-    "Your jobs appear in your calendar, but changes made there do not come back. Pick this for Apple Calendar or any other app, or if you would rather not connect an account.",
+    "Your tasks appear in your calendar, but changes made there do not come back. Pick this for Apple Calendar or any other app, or if you would rather not connect an account.",
   subscribeAlternative: "Or subscribe read-only",
   twoWayOnPhone:
     "Two-way sync with Google or Microsoft is set up in Loonext on the web, not in this app.",
@@ -51,7 +51,7 @@ export const calendarFeedEn = {
 
   shownOnceTitle: "Copy this link now",
   shownOnceDetail:
-    "This is the only time you will see it. Paste it into your calendar app to subscribe. Anyone with this link can see your scheduled jobs, so keep it to yourself — if it gets out, get a new link and the old one stops working.",
+    "This is the only time you will see it. Paste it into your calendar app to subscribe. Anyone with this link can see your scheduled tasks, so keep it to yourself — if it gets out, get a new link and the old one stops working.",
   copy: "Copy link",
   copied: "Copied",
   done: "Done",
@@ -64,7 +64,7 @@ export const calendarFeedEn = {
   failed: "That didn't go through. Try again.",
 
   twoWayDisclosure:
-    "Loonext creates calendar events for scheduled jobs assigned to you and checks those linked events for schedule changes. It never imports unrelated events or invites customers. Connecting revokes your existing read-only calendar feed so each job appears once.",
+    "Loonext creates calendar events for scheduled tasks assigned to you and checks those linked events for schedule changes. It never imports unrelated events or invites customers. Connecting revokes your existing read-only calendar feed so each task appears once.",
 
   googleProvider: "Google Calendar",
   microsoftProvider: "Microsoft 365",
@@ -99,11 +99,11 @@ export const calendarFeedEn = {
 
   attentionTitle: "Schedule decisions",
   attentionDescription:
-    "Loonext paused these jobs instead of guessing which schedule is right.",
+    "Loonext paused these tasks instead of guessing which schedule is right.",
   attentionLoading: "Loading schedule decisions…",
   attentionLoadFailed: "Your schedule decisions could not be loaded.",
   attentionRetry: "Try again",
-  conflictTitle: "This job moved in two places",
+  conflictTitle: "This task moved in two places",
   conflictDescription:
     "Choose the schedule to keep. Loonext will update the other copy.",
   conflictProviderRemoved:
@@ -112,31 +112,31 @@ export const calendarFeedEn = {
     "The conflict still needs your decision, but the calendar event no longer has a usable schedule. Keep the Loonext schedule to repair it, or leave this flagged.",
   removedTitle: "This event was removed from your calendar",
   removedDescription:
-    "Tell Loonext whether the job was cancelled or moved. Its reminders stay paused until you decide.",
-  refusedAllDayTitle: "This job became an all-day event",
+    "Tell Loonext whether the task was cancelled or moved. Its reminders stay paused until you decide.",
+  refusedAllDayTitle: "This task became an all-day event",
   refusedAllDayDescription:
-    "Loonext needs a real start time before it can schedule the job or send a reminder. Add a time in your calendar; it will sync on the next check.",
+    "Loonext needs a real start time before it can schedule the task or send a reminder. Add a time in your calendar; it will sync on the next check.",
   refusedTimeTitle: "This calendar event has an invalid time",
   refusedTimeDescription:
     "Choose a valid start and a later end time in your calendar; it will sync on the next check.",
   refusedZoneTitle: "This calendar time zone is not supported",
   refusedZoneDescription:
     "Choose a standard time zone for the event in your calendar; it will sync on the next check.",
-  refusedTitleTitle: "This calendar event needs a valid job title",
+  refusedTitleTitle: "This calendar event needs a valid task title",
   refusedTitleDescription:
     "Add a title of 500 characters or fewer in your calendar; it will sync on the next check.",
-  refusedDescriptionTitle: "This calendar event has too much job detail",
+  refusedDescriptionTitle: "This calendar event has too much task detail",
   refusedDescriptionDescription:
     "Shorten the event description to 5,000 characters or fewer; Loonext will never cut or import it silently.",
   refusedWindowTitle: "This event moved outside the sync window",
   refusedWindowDescription:
-    "Move it to a date from 90 days ago through 365 days ahead, or manage this job manually.",
+    "Move it to a date from 90 days ago through 365 days ahead, or manage this task manually.",
   refusedMeetingTitle: "This event now has guests or an online meeting",
   refusedMeetingDescription:
     "Loonext paused automatic changes so it cannot notify guests or damage meeting details. Remove the guests or meeting before syncing it again.",
-  refusedRecurrenceTitle: "This job became a recurring event",
+  refusedRecurrenceTitle: "This task became a recurring event",
   refusedRecurrenceDescription:
-    "Change it back to one event before syncing. Loonext will not guess which occurrence is the job.",
+    "Change it back to one event before syncing. Loonext will not guess which occurrence is the task.",
   refusedUnknownTitle: "This calendar event needs review",
   refusedUnknownDescription:
     "Loonext paused this event because it could not handle the provider change safely. Review the event before trying again.",
@@ -146,22 +146,22 @@ export const calendarFeedEn = {
   startDifference: "Different start time",
   endDifference: "Different end time",
   timeZoneDifference: "Different time zone",
-  titleDifference: "Different job title",
+  titleDifference: "Different task title",
   descriptionChanged:
-    "The job notes differ too. Your choice also keeps that copy's notes.",
+    "The task notes differ too. Your choice also keeps that copy's notes.",
   scheduleStart: "Starts",
   scheduleEnd: "Ends",
   scheduleTimeZone: "Time zone",
-  scheduleTitle: "Job title",
+  scheduleTitle: "Task title",
   loonextChangedByAt: "{name} changed the Loonext schedule on {when}.",
   loonextChangedAt: "The Loonext schedule changed on {when}.",
   providerObservedAt: "Loonext observed the {provider} schedule on {when}.",
   conflictDetectedAt: "Conflict detected on {when}.",
-  openTask: "Open job",
+  openTask: "Open task",
   useLoonext: "Keep Loonext schedule",
   useCalendar: "Keep calendar schedule",
-  cancelJob: "The job was cancelled",
-  movedJob: "The job was moved",
+  cancelJob: "The task was cancelled",
+  movedJob: "The task was moved",
   newDateLabel: "New date and time",
   newDateTimeZone: "This time is in {zone}.",
   saveMovedDate: "Save new time",
@@ -194,13 +194,13 @@ export const calendarFeedEn = {
 export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   sectionTitle: "Calendrier",
   sectionDescription:
-    "Voyez vos travaux planifiés dans le calendrier que vous utilisez déjà. Choisissez l'une des deux façons ci-dessous.",
+    "Voyez vos tâches planifiées dans le calendrier que vous utilisez déjà. Choisissez l'une des deux façons ci-dessous.",
   twoWayOptionTitle: "Connecter Google ou Microsoft (bidirectionnel)",
   twoWayOptionPitch:
     "Un changement dans Loonext ou dans votre calendrier apparaît des deux côtés. Choisissez cette option si vous utilisez Google Agenda ou Microsoft 365.",
   subscribeOptionTitle: "S'abonner depuis n'importe quelle application de calendrier (lecture seule)",
   subscribeOptionPitch:
-    "Vos travaux apparaissent dans votre calendrier, mais les changements qui y sont faits ne reviennent pas. Choisissez cette option pour Calendrier Apple ou toute autre application, ou si vous préférez ne pas connecter de compte.",
+    "Vos tâches apparaissent dans votre calendrier, mais les changements qui y sont faits ne reviennent pas. Choisissez cette option pour Calendrier Apple ou toute autre application, ou si vous préférez ne pas connecter de compte.",
   subscribeAlternative: "Ou s'abonner en lecture seule",
   twoWayOnPhone:
     "La synchronisation bidirectionnelle avec Google ou Microsoft se configure dans Loonext sur le web, et non dans cette application.",
@@ -220,7 +220,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
 
   shownOnceTitle: "Copiez ce lien maintenant",
   shownOnceDetail:
-    "C'est la seule fois que vous le verrez. Collez-le dans votre application de calendrier pour vous abonner. Toute personne ayant ce lien peut voir vos travaux planifiés, alors gardez-le pour vous — s'il circule, obtenez un nouveau lien et l'ancien cessera de fonctionner.",
+    "C'est la seule fois que vous le verrez. Collez-le dans votre application de calendrier pour vous abonner. Toute personne ayant ce lien peut voir vos tâches planifiées, alors gardez-le pour vous — s'il circule, obtenez un nouveau lien et l'ancien cessera de fonctionner.",
   copy: "Copier le lien",
   copied: "Copié",
   done: "Terminé",
@@ -232,7 +232,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   failed: "Ça n'a pas fonctionné. Réessayez.",
 
   twoWayDisclosure:
-    "Loonext crée des événements de calendrier pour les travaux planifiés qui vous sont attribués et vérifie les changements d'horaire de ces événements liés. Il n'importe jamais les événements sans lien et n'invite jamais de clients. La connexion révoque votre flux de calendrier existant en lecture seule afin que chaque travail n'apparaisse qu'une fois.",
+    "Loonext crée des événements de calendrier pour les tâches planifiées qui vous sont attribuées et vérifie les changements d'horaire de ces événements liés. Il n'importe jamais les événements sans lien et n'invite jamais de clients. La connexion révoque votre flux de calendrier existant en lecture seule afin que chaque tâche n'apparaisse qu'une fois.",
 
   googleProvider: "Google Agenda",
   microsoftProvider: "Microsoft 365",
@@ -267,11 +267,11 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
 
   attentionTitle: "Décisions d'horaire",
   attentionDescription:
-    "Loonext a mis ces travaux en pause au lieu de deviner quel horaire est le bon.",
+    "Loonext a mis ces tâches en pause au lieu de deviner quel horaire est le bon.",
   attentionLoading: "Chargement des décisions d'horaire…",
   attentionLoadFailed: "Vos décisions d'horaire n'ont pas pu être chargées.",
   attentionRetry: "Réessayer",
-  conflictTitle: "Ce travail a été déplacé à deux endroits",
+  conflictTitle: "Cette tâche a été déplacée à deux endroits",
   conflictDescription:
     "Choisissez l'horaire à conserver. Loonext mettra l'autre copie à jour.",
   conflictProviderRemoved:
@@ -280,10 +280,10 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
     "Le conflit attend toujours votre décision, mais l'événement du calendrier n'a plus d'horaire utilisable. Conservez l'horaire Loonext pour le réparer, ou laissez ce conflit signalé.",
   removedTitle: "Cet événement a été retiré de votre calendrier",
   removedDescription:
-    "Indiquez à Loonext si le travail a été annulé ou déplacé. Ses rappels restent en pause jusqu'à votre décision.",
-  refusedAllDayTitle: "Ce travail est devenu un événement d'une journée entière",
+    "Indiquez à Loonext si la tâche a été annulée ou déplacée. Ses rappels restent en pause jusqu'à votre décision.",
+  refusedAllDayTitle: "Cette tâche est devenue un événement d'une journée entière",
   refusedAllDayDescription:
-    "Loonext a besoin d'une heure de début réelle avant de planifier le travail ou d'envoyer un rappel. Ajoutez une heure dans votre calendrier; elle sera synchronisée à la prochaine vérification.",
+    "Loonext a besoin d'une heure de début réelle avant de planifier la tâche ou d'envoyer un rappel. Ajoutez une heure dans votre calendrier; elle sera synchronisée à la prochaine vérification.",
   refusedTimeTitle: "Cet événement de calendrier a une heure invalide",
   refusedTimeDescription:
     "Choisissez une heure de début valide et une heure de fin plus tardive dans votre calendrier; il sera synchronisé à la prochaine vérification.",
@@ -291,25 +291,25 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   refusedZoneDescription:
     "Choisissez un fuseau horaire standard pour l'événement dans votre calendrier; il sera synchronisé à la prochaine vérification.",
   refusedTitleTitle:
-    "Cet événement de calendrier a besoin d'un titre de travail valide",
+    "Cet événement de calendrier a besoin d'un titre de tâche valide",
   refusedTitleDescription:
     "Ajoutez dans votre calendrier un titre de 500 caractères ou moins; il sera synchronisé à la prochaine vérification.",
   refusedDescriptionTitle:
-    "Cet événement de calendrier contient trop de détails sur le travail",
+    "Cet événement de calendrier contient trop de détails sur la tâche",
   refusedDescriptionDescription:
     "Raccourcissez la description à 5 000 caractères ou moins; Loonext ne la coupera ni ne l'importera jamais en silence.",
   refusedWindowTitle:
     "Cet événement a été déplacé hors de la période de synchronisation",
   refusedWindowDescription:
-    "Déplacez-le à une date allant de 90 jours dans le passé à 365 jours dans le futur, ou gérez ce travail manuellement.",
+    "Déplacez-le à une date allant de 90 jours dans le passé à 365 jours dans le futur, ou gérez cette tâche manuellement.",
   refusedMeetingTitle:
     "Cet événement a maintenant des invités ou une réunion en ligne",
   refusedMeetingDescription:
     "Loonext a suspendu les changements automatiques pour ne pas avertir les invités ni endommager la réunion. Retirez les invités ou la réunion avant de reprendre la synchronisation.",
   refusedRecurrenceTitle:
-    "Ce travail est devenu un événement récurrent",
+    "Cette tâche est devenue un événement récurrent",
   refusedRecurrenceDescription:
-    "Rétablissez un seul événement avant de reprendre la synchronisation. Loonext ne devinera pas quelle occurrence correspond au travail.",
+    "Rétablissez un seul événement avant de reprendre la synchronisation. Loonext ne devinera pas quelle occurrence correspond à la tâche.",
   refusedUnknownTitle: "Cet événement de calendrier doit être vérifié",
   refusedUnknownDescription:
     "Loonext a suspendu cet événement parce que le changement du fournisseur ne pouvait pas être traité de façon sûre. Vérifiez l'événement avant de réessayer.",
@@ -319,22 +319,22 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   startDifference: "Heure de début différente",
   endDifference: "Heure de fin différente",
   timeZoneDifference: "Fuseau horaire différent",
-  titleDifference: "Titre du travail différent",
+  titleDifference: "Titre de la tâche différent",
   descriptionChanged:
-    "Les notes du travail diffèrent aussi. Votre choix conserve également les notes de cette copie.",
+    "Les notes de la tâche diffèrent aussi. Votre choix conserve également les notes de cette copie.",
   scheduleStart: "Début",
   scheduleEnd: "Fin",
   scheduleTimeZone: "Fuseau horaire",
-  scheduleTitle: "Titre du travail",
+  scheduleTitle: "Titre de la tâche",
   loonextChangedByAt: "{name} a modifié l'horaire Loonext le {when}.",
   loonextChangedAt: "L'horaire Loonext a été modifié le {when}.",
   providerObservedAt: "Loonext a observé l'horaire {provider} le {when}.",
   conflictDetectedAt: "Conflit détecté le {when}.",
-  openTask: "Ouvrir le travail",
+  openTask: "Ouvrir la tâche",
   useLoonext: "Garder l'horaire Loonext",
   useCalendar: "Garder l'horaire du calendrier",
-  cancelJob: "Le travail a été annulé",
-  movedJob: "Le travail a été déplacé",
+  cancelJob: "La tâche a été annulée",
+  movedJob: "La tâche a été déplacée",
   newDateLabel: "Nouvelle date et heure",
   newDateTimeZone: "Cette heure est dans le fuseau {zone}.",
   saveMovedDate: "Enregistrer la nouvelle heure",

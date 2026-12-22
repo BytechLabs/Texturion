@@ -85,7 +85,7 @@ export const quotesEn = {
   chaseNote: "Chase the {amount} quote — {description}",
   /* #287 — accepted, then paid, without retyping the figure. */
   askForPayment: "Ask for payment",
-  newQuote: "Quote this job",
+  newQuote: "New quote",
   sendFor: "Send for {amount}",
   sending: "Sending…",
   saveDraft: "Save draft",
