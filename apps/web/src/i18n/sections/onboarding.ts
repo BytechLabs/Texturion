@@ -82,10 +82,9 @@ export const onboardingEn = {
   pickNumberError: "Pick a number to continue.",
   usTextingLegend: "Do you also text customers with US numbers?",
   usTextingYes: "Yes, some of our customers are in the US",
+  usTextingYesHint: "Needs a one-time {fee} carrier registration.",
   usTextingNo: "No, Canadian customers only",
-  usTextingFeeNote:
-    "US texting needs a one-time {fee} carrier registration. You can turn it " +
-    "on later in Settings.",
+  usTextingNoHint: "You can turn US texting on later in Settings.",
   settingUpWorkspace: "Setting up your workspace…",
 
   // ── Step: business identity (10DLC brand) ─────────────────────────────────
@@ -195,7 +194,7 @@ export const onboardingEn = {
   workspaceNameLabel: "Workspace name",
   workspaceNameRequired: "Your workspace needs a name.",
   businessNumberLabel: "Your business number",
-  alsoTextsUs: "· also texts US",
+  alsoTextsUs: "Also texts US",
   alsoTextUsLabel: "Also text customers with US numbers",
   usTextingFeeShort:
     "US texting needs a one-time {fee} carrier registration.",
@@ -732,10 +731,11 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   usTextingLegend:
     "Textez-vous aussi des clients avec des numéros américains ?",
   usTextingYes: "Oui, certains de nos clients sont aux États-Unis",
+  usTextingYesHint:
+    "Exige une inscription unique de {fee} auprès des opérateurs.",
   usTextingNo: "Non, seulement des clients canadiens",
-  usTextingFeeNote:
-    "Les textos vers les États-Unis exigent une inscription unique de {fee} " +
-    "auprès des opérateurs. Vous pourrez l'activer plus tard dans les paramètres.",
+  usTextingNoHint:
+    "Vous pourrez activer les textos vers les États-Unis plus tard dans les paramètres.",
   settingUpWorkspace: "Création de votre espace de travail…",
 
   // ── Step: business identity ───────────────────────────────────────────────
@@ -853,7 +853,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   workspaceNameLabel: "Nom de l'espace de travail",
   workspaceNameRequired: "Votre espace de travail a besoin d'un nom.",
   businessNumberLabel: "Votre numéro d'affaires",
-  alsoTextsUs: "· texte aussi vers les États-Unis",
+  alsoTextsUs: "Texte aussi vers les États-Unis",
   alsoTextUsLabel: "Texter aussi des clients avec des numéros américains",
   usTextingFeeShort:
     "Les textos vers les États-Unis exigent une inscription unique de {fee} auprès des opérateurs.",

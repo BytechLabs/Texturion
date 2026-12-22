@@ -95,6 +95,31 @@ describe("#746 one ChoiceCards", () => {
     );
   });
 
+  it("the plan cards and the number picker use the shared mark and tint", () => {
+    const pickers = ["app/onboarding/plan/page.tsx", "components/numbers/number-picker.tsx"];
+    for (const path of pickers) {
+      const file = files.find((f) => f.path === path);
+      expect(file?.text, path).toContain("<SelectDot on=");
+      expect(file?.text, path).toContain("choiceSurface(");
+    }
+  });
+
+  it("marks only the chosen card with a check", () => {
+    const html = renderToStaticMarkup(
+      createElement(ChoiceCards, {
+        ariaLabel: "Country",
+        value: "ca",
+        onChange: () => {},
+        options: [
+          { value: "us", label: "United States" },
+          { value: "ca", label: "Canada" },
+        ],
+      }),
+    );
+    expect(html.match(/lucide-check/g)).toHaveLength(1);
+    expect(html.indexOf("lucide-check")).toBeGreaterThan(html.indexOf("United States"));
+  });
+
   it("shows the label and the description of each option, one card in the tab order", () => {
     const html = renderToStaticMarkup(
       createElement(ChoiceCards, {

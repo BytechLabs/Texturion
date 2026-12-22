@@ -13,6 +13,7 @@ import {
   HONEST_TIMELINE_CA_ONLY,
 } from "@/components/registration/copy";
 import { Button } from "@/components/ui/button";
+import { choiceSurface, SelectDot } from "@/components/ui/select-dot";
 import {
   Tooltip,
   TooltipContent,
@@ -250,28 +251,14 @@ function PlanStep() {
                 className={cn(
                   "flex flex-col rounded-lg border bg-card p-5 text-left transition-colors",
                   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  selected
-                    ? "border-primary ring-1 ring-primary"
-                    : "border-border hover:bg-accent/40",
+                  choiceSurface(selected),
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="text-sm font-medium text-muted-foreground">
                     {plan.name}
                   </h2>
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-                      selected
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border",
-                    )}
-                  >
-                    {selected ? (
-                      <Check className="size-3.5" strokeWidth={2.5} />
-                    ) : null}
-                  </span>
+                  <SelectDot on={selected} />
                 </div>
                 <p className="mt-1 flex items-baseline gap-1.5">
                   {/* §3.4: the price in the tokens-track emotional-number scale. */}

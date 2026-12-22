@@ -32,10 +32,7 @@ vi.mock("../use-onboarding-state", () => ({
 
 afterEach(cleanup);
 
-it.each([
-  ["en", "Loonext can't place emergency calls. Use your phone to dial 911."],
-  ["fr-CA", "Loonext ne peut pas passer d’appels d’urgence. Composez le 911 sur votre téléphone."],
-])("shows the emergency number during signup in %s", (locale, warning) => {
+function renderStep(locale: string) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <LocaleProvider userLocale={locale}>
@@ -43,6 +40,23 @@ it.each([
       </LocaleProvider>
     </QueryClientProvider>,
   );
+}
+
+it.each([
+  ["en", "Loonext can't place emergency calls. Use your phone to dial 911."],
+  ["fr-CA", "Loonext ne peut pas passer d’appels d’urgence. Composez le 911 sur votre téléphone."],
+])("shows the emergency number during signup in %s", (locale, warning) => {
+  renderStep(locale);
 
   expect(screen.getByText(warning)).toBeInstanceOf(HTMLElement);
+});
+
+it("puts the registration fee on the answer that costs it", () => {
+  renderStep("en");
+
+  const yes = screen.getByRole("radio", { name: /some of our customers are in the US/ });
+  const no = screen.getByRole("radio", { name: /Canadian customers only/ });
+  expect(yes.textContent).toContain("US$29");
+  expect(no.textContent).not.toContain("US$29");
+  expect(no.textContent).toContain("later in Settings");
 });
