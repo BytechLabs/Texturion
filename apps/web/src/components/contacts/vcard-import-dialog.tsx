@@ -4,6 +4,7 @@ import { FileUp, ScanSearch } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -401,11 +402,10 @@ export function VCardImportDialog({
               onCheckedChange={setConsentAttested}
             />
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={replaceExistingDetails}
                 disabled={importVCard.isPending}
-                onChange={(event) => setReplaceExistingDetails(event.target.checked)}
+                onCheckedChange={(checked) => setReplaceExistingDetails(checked === true)}
               />
               {t("contacts.replaceExistingDetails")}
             </label>

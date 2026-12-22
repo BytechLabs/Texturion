@@ -10,8 +10,9 @@ import {
 
 import { isFullNumber, NumberPicker } from "@/components/numbers/number-picker";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Input } from "@/components/ui/input";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
@@ -224,8 +225,7 @@ export function WorkspaceSummary({
                       <span className="tabular-nums">{numberLabel}</span>
                     )}
                     {country === "CA" && usTexting ? (
-                      <span className="text-muted-foreground">
-                        {" "}
+                      <span className="block font-normal text-muted-foreground">
                         {t("onboarding.alsoTextsUs")}
                       </span>
                     ) : null}
@@ -252,12 +252,10 @@ export function WorkspaceSummary({
                   <legend className="text-[13px] text-muted-foreground">
                     {t("onboarding.countryLegend")}
                   </legend>
-                  <SegmentedControl
+                  <ChoiceCards
                     value={draftCountry}
                     onChange={pickCountry}
-                    fill
-                    size="sm"
-                    className="mt-1"
+                    className="mt-1 grid grid-cols-2 gap-2 space-y-0"
                     ariaLabel={t("onboarding.countryLegend")}
                     options={[
                       { value: "US", label: t("onboarding.countryUs") },
@@ -283,11 +281,10 @@ export function WorkspaceSummary({
 
                 {draftCountry === "CA" ? (
                   <label className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       className="mt-0.5"
                       checked={draftUsTexting}
-                      onChange={(e) => setDraftUsTexting(e.target.checked)}
+                      onCheckedChange={(checked) => setDraftUsTexting(checked === true)}
                     />
                     <span>
                       {t("onboarding.alsoTextUsLabel")}

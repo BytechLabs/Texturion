@@ -1,12 +1,14 @@
 "use client";
 
-import { Check, Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { choiceSurface, SelectDot } from "@/components/ui/select-dot";
 import { areaCodeHint, searchAreaCodes } from "@/app/onboarding/area-codes";
 import { useT } from "@/i18n/provider";
 import { useAvailableNumbers } from "@/lib/api/numbers";
@@ -54,23 +56,6 @@ function matchesDigits(e164: string, digits: string, match: DigitMatch): boolean
   if (match === "start") return local.startsWith(digits);
   if (match === "end") return local.endsWith(digits);
   return local.includes(digits);
-}
-
-/** The filled/empty select indicator — makes the chosen row unmistakable. */
-function SelectDot({ on }: { on: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-        on
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-muted-foreground/40",
-      )}
-    >
-      {on ? <Check className="size-3" strokeWidth={3} /> : null}
-    </span>
-  );
 }
 
 /**
@@ -170,10 +155,8 @@ export function NumberPicker({
           aria-checked={selected === activeCode}
           onClick={() => onSelect(activeCode)}
           className={cn(
-            "flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors",
-            selected === activeCode
-              ? "border-primary bg-primary/10 ring-1 ring-primary"
-              : "border-border hover:bg-accent",
+            "flex w-full items-start gap-3 rounded-md border px-3 py-2.5 text-left transition-colors",
+            choiceSurface(selected === activeCode),
           )}
         >
           <SelectDot on={selected === activeCode} />
@@ -203,16 +186,19 @@ export function NumberPicker({
           {filtered.map((n) => {
             const on = selected === n.phone_number;
             return (
-              <li key={n.phone_number} className="flex items-center">
+              <li
+                key={n.phone_number}
+                className={cn(
+                  "flex items-center transition-colors",
+                  on ? "bg-accent/40" : "hover:bg-accent/20",
+                )}
+              >
                 <button
                   type="button"
                   role="radio"
                   aria-checked={on}
                   onClick={() => onSelect(n.phone_number)}
-                  className={cn(
-                    "flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left transition-colors",
-                    on ? "bg-primary/10" : "hover:bg-accent",
-                  )}
+                  className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left"
                 >
                   <SelectDot on={on} />
                   <span
@@ -338,7 +324,7 @@ export function NumberPicker({
               selector. Filters the fetched batch instantly (client-side). Hidden
               for the masked area-code choice. */}
           {masked ? null : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 value={digits}
                 onChange={(e) =>
@@ -347,7 +333,7 @@ export function NumberPicker({
                 placeholder={t("misc.digitsPlaceholder")}
                 inputMode="numeric"
                 aria-label={t("misc.digitsFilterAria")}
-                className="h-9 flex-1"
+                className="h-9 min-w-44 flex-1"
               />
               <SimpleSelect
                 value={match}
@@ -358,7 +344,7 @@ export function NumberPicker({
                   { value: "start", label: t("misc.digitsAtStart") },
                   { value: "end", label: t("misc.digitsAtEnd") },
                 ]}
-                className="w-40 shrink-0"
+                className="w-40 grow sm:grow-0"
               />
             </div>
           )}
@@ -370,11 +356,9 @@ export function NumberPicker({
           {masked ? null : (
             <div className="flex items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4"
+                <Checkbox
                   checked={bestEffort}
-                  onChange={(e) => setBestEffort(e.target.checked)}
+                  onCheckedChange={(checked) => setBestEffort(checked === true)}
                 />
                 {t("misc.numbersShowNearby")}
               </label>

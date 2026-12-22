@@ -20,7 +20,7 @@ import { ChoiceCards } from "./choice-cards";
 const OPEN_EXCEPTIONS: Record<string, string> = {
   "app/onboarding/plan/page.tsx": "radio cards with a price and a feature list: the plan choice",
   "components/contacts/duplicate-contacts-card.tsx":
-    "which record survives a merge: a radio per row of a table, not a stack of options",
+    "which record survives a merge: each row also has a button that copies its number",
   "components/numbers/number-picker.tsx":
     "rows of live numbers and area codes: results to pick from, not options with consequences",
 };
@@ -93,6 +93,35 @@ describe("#746 one ChoiceCards", () => {
         "components/contact-panel/contact-language.tsx",
       ]),
     );
+  });
+
+  it("the choices it cannot draw use the shared mark and tint", () => {
+    const pickers = [
+      "app/onboarding/plan/page.tsx",
+      "components/contacts/duplicate-contacts-card.tsx",
+      "components/numbers/number-picker.tsx",
+    ];
+    for (const path of pickers) {
+      const file = files.find((f) => f.path === path);
+      expect(file?.text, path).toContain("<SelectDot on=");
+      expect(file?.text, path).toContain("choiceSurface(");
+    }
+  });
+
+  it("marks only the chosen card with a check", () => {
+    const html = renderToStaticMarkup(
+      createElement(ChoiceCards, {
+        ariaLabel: "Country",
+        value: "ca",
+        onChange: () => {},
+        options: [
+          { value: "us", label: "United States" },
+          { value: "ca", label: "Canada" },
+        ],
+      }),
+    );
+    expect(html.match(/lucide-check/g)).toHaveLength(1);
+    expect(html.indexOf("lucide-check")).toBeGreaterThan(html.indexOf("United States"));
   });
 
   it("shows the label and the description of each option, one card in the tab order", () => {

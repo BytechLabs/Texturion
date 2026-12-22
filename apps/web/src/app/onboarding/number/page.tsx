@@ -15,7 +15,6 @@ import { isFullNumber, NumberPicker } from "@/components/numbers/number-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ChoiceCards } from "@/components/ui/choice-cards";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useT } from "@/i18n/provider";
 import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 import { ApiError } from "@/lib/api/error";
@@ -266,10 +265,10 @@ export default function NumberStepPage() {
           <legend className="text-sm font-medium">
             {t("onboarding.countryLegend")}
           </legend>
-          <SegmentedControl
+          <ChoiceCards
             value={country}
             onChange={pickCountry}
-            fill
+            className="grid grid-cols-2 gap-2 space-y-0"
             ariaLabel={t("onboarding.countryLegend")}
             options={[
               { value: "US", label: t("onboarding.countryUs") },
@@ -301,26 +300,30 @@ export default function NumberStepPage() {
             <legend className="text-sm font-medium">
               {t("onboarding.usTextingLegend")}
             </legend>
-            <SegmentedControl
+            <ChoiceCards
               value={usTexting ? "yes" : "no"}
               onChange={(v) => setUsTexting(v === "yes")}
-              fill
               ariaLabel={t("onboarding.usTextingLegend")}
               options={[
-                { value: "yes", label: t("onboarding.usTextingYes") },
-                { value: "no", label: t("onboarding.usTextingNo") },
+                {
+                  value: "yes",
+                  label: t("onboarding.usTextingYes"),
+                  description: t("onboarding.usTextingYesHint", {
+                    fee: formatMoney(
+                      US_REGISTRATION_FEE_CENTS.usd,
+                      "usd",
+                      currencyForCountry(country),
+                      t.locale,
+                    ),
+                  }),
+                },
+                {
+                  value: "no",
+                  label: t("onboarding.usTextingNo"),
+                  description: t("onboarding.usTextingNoHint"),
+                },
               ]}
             />
-            <p className="text-[13px] text-muted-foreground">
-              {t("onboarding.usTextingFeeNote", {
-                fee: formatMoney(
-                  US_REGISTRATION_FEE_CENTS.usd,
-                  "usd",
-                  currencyForCountry(country),
-                  t.locale,
-                ),
-              })}
-            </p>
           </fieldset>
         ) : null}
 

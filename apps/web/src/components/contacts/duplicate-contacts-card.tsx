@@ -15,11 +15,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { choiceSurface, SelectDot } from "@/components/ui/select-dot";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useDuplicateContacts, useMergeContacts, useUnmergeContact } from '@/lib/api/contacts';
 import type { DuplicatePair } from '@/lib/api/contacts';
 import { formatPhone } from "@/lib/format/phone";
+import { cn } from "@/lib/utils";
 
 /**
  * #246 — the duplicates this workspace has, offered rather than hunted for.
@@ -162,15 +164,20 @@ export function MergeDialog({
               return (
                 <div
                   key={String(first)}
-                  className="flex items-center gap-2 text-sm"
+                  className={cn(
+                    "relative flex items-center gap-2 rounded-md border pr-2 text-sm transition-colors has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring",
+                    choiceSurface(keepFirst === first),
+                  )}
                 >
-                  <label className="flex items-center gap-2">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2.5">
                     <input
                       type="radio"
                       name="survivor"
+                      className="sr-only"
                       checked={keepFirst === first}
                       onChange={() => setKeepFirst(first)}
                     />
+                    <SelectDot on={keepFirst === first} />
                     {describe(option.name, option.phone)}
                   </label>
                   <CopyablePhoneNumber number={option.phone} iconOnly />

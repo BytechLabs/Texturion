@@ -3,6 +3,7 @@
 import { useRef } from "react";
 
 import { nextOptionIndex } from "@/components/ui/segmented-control";
+import { choiceSurface, SelectDot } from "@/components/ui/select-dot";
 import { cn } from "@/lib/utils";
 
 export interface ChoiceCard<T extends string> {
@@ -75,18 +76,19 @@ export function ChoiceCards<T extends string>({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "w-full rounded-md border px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              chosen
-                ? "border-primary/50 bg-accent/40"
-                : "border-border-subtle hover:bg-accent/20",
+              "flex w-full items-start gap-3 rounded-md border px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              choiceSurface(chosen),
             )}
           >
-            <span className="block text-sm font-medium">{option.label}</span>
-            {option.description && (
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                {option.description}
-              </span>
-            )}
+            <SelectDot on={chosen} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">{option.label}</span>
+              {option.description && (
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {option.description}
+                </span>
+              )}
+            </span>
           </button>
         );
       })}

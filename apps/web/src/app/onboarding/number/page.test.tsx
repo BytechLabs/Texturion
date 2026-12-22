@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { formatMoney, US_REGISTRATION_FEE_CENTS } from "@loonext/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -32,10 +33,7 @@ vi.mock("../use-onboarding-state", () => ({
 
 afterEach(cleanup);
 
-it.each([
-  ["en", "Loonext can't place emergency calls. Use your phone to dial 911."],
-  ["fr-CA", "Loonext ne peut pas passer d’appels d’urgence. Composez le 911 sur votre téléphone."],
-])("shows the emergency number during signup in %s", (locale, warning) => {
+function renderStep(locale: string) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <LocaleProvider userLocale={locale}>
@@ -43,6 +41,24 @@ it.each([
       </LocaleProvider>
     </QueryClientProvider>,
   );
+}
+
+it.each([
+  ["en", "Loonext can't place emergency calls. Use your phone to dial 911."],
+  ["fr-CA", "Loonext ne peut pas passer d’appels d’urgence. Composez le 911 sur votre téléphone."],
+])("shows the emergency number during signup in %s", (locale, warning) => {
+  renderStep(locale);
 
   expect(screen.getByText(warning)).toBeInstanceOf(HTMLElement);
+});
+
+it("puts the registration fee on the answer that costs it", () => {
+  renderStep("en");
+
+  const fee = formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd");
+  const yes = screen.getByRole("radio", { name: /some of our customers are in the US/ });
+  const no = screen.getByRole("radio", { name: /Canadian customers only/ });
+  expect(yes.textContent).toContain(fee);
+  expect(no.textContent).not.toContain(fee);
+  expect(no.textContent).toContain("later in Settings");
 });
