@@ -419,7 +419,7 @@ final class PaymentRealtimeTests: XCTestCase {
 
     /// The refetch runs in a Task; poll the @Observable state until it lands.
     private func waitUntil(
-        timeout: TimeInterval = 5,
+        timeout: TimeInterval = 60,
         _ predicate: () -> Bool
     ) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)

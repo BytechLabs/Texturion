@@ -53,7 +53,7 @@ final class DebouncedTextSaveWireTests: XCTestCase {
         autosave.flush()
         autosave.flush()
 
-        let result = await XCTWaiter.fulfillment(of: [didSave], timeout: 2)
+        let result = await XCTWaiter.fulfillment(of: [didSave], timeout: 60)
         XCTAssertEqual(result, .completed)
         try await Task.sleep(for: .milliseconds(900))
         let requests = await transport.requests

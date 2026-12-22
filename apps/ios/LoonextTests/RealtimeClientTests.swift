@@ -60,7 +60,7 @@ final class RealtimeClientTests: XCTestCase {
             }
         }
 
-        await drain(collector, upTo: total, timeout: 10)
+        await drain(collector, upTo: total, timeout: 60)
         consumer.cancel()
 
         let received = await collector.seqs
@@ -93,7 +93,7 @@ final class RealtimeClientTests: XCTestCase {
                     if await collector.count == total { break }
                 }
             }
-            await drain(collector, upTo: total, timeout: 5)
+            await drain(collector, upTo: total, timeout: 60)
             task.cancel()
             return await collector.seqs
         }

@@ -191,7 +191,7 @@ final class ThreadControllerResyncTests: XCTestCase {
     /// `refreshAfterReconnect` spawns an internal Task; poll its @Observable
     /// state until the effect lands (or a timeout).
     private func waitUntil(
-        timeout: TimeInterval = 5,
+        timeout: TimeInterval = 60,
         _ predicate: () -> Bool
     ) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)

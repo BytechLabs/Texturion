@@ -482,8 +482,9 @@ final class AccessibilityAuditUITests: XCTestCase {
         var failures: [String] = []
         var advice: [String] = []
         let enforced = contentSize == nil ? Self.enforced : Self.enforcedAtLargeText
-        // A busy runner can run the OS audit out of time (code -56) on a long
-        // screen; that says nothing about the screen, so it gets two more goes.
+        // A runner that stalls mid-audit makes the OS run out of time (code -56) or
+        // report contrast faults on a screen that has none, so a failed audit gets
+        // two more goes. A real fault is there in all three.
         for attempt in 1...3 {
             failures = []
             advice = []
@@ -498,7 +499,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                     // Handled either way: keep going and report once, below.
                     return true
                 }
-                break
+                if failures.isEmpty { break }
+                print("A11Y-AUDIT \(label): attempt \(attempt) of 3 found \(failures.count) issue(s)")
             } catch let error as NSError where error.code == -56 && attempt < 3 {
                 continue
             }

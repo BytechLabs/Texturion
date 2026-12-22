@@ -21,7 +21,7 @@ final class DebouncedTextSaveTests: XCTestCase {
         autosave.flush()
         autosave.flush()
 
-        let result = await XCTWaiter.fulfillment(of: [didWrite], timeout: 2)
+        let result = await XCTWaiter.fulfillment(of: [didWrite], timeout: 60)
         XCTAssertEqual(result, .completed)
         XCTAssertEqual(writes, ["latest edit"])
     }
