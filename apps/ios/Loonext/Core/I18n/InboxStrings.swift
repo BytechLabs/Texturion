@@ -262,6 +262,8 @@ enum InboxStrings {
             "inbox.startedProgress": "{done} of {total} done",
             "inbox.startedProgressAria": "{done} of {total} steps done",
             "inbox.startedDismissAria": "Dismiss {title}",
+            "inbox.startedShowAll": "Show all steps",
+            "inbox.startedShowLess": "Show only the next step",
             "inbox.startedStepDone": ", done",
             "inbox.startedStepNotDone": ", not done yet",
 
@@ -734,6 +736,8 @@ enum InboxStrings {
             "inbox.startedProgress": "{done} sur {total} de fait",
             "inbox.startedProgressAria": "{done} étapes sur {total} de faites",
             "inbox.startedDismissAria": "Masquer {title}",
+            "inbox.startedShowAll": "Afficher toutes les étapes",
+            "inbox.startedShowLess": "Afficher seulement la prochaine étape",
             "inbox.startedStepDone": ", fait",
             "inbox.startedStepNotDone": ", pas encore fait",
 

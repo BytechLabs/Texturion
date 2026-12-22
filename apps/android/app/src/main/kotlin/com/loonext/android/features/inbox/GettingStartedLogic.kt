@@ -145,6 +145,10 @@ fun memberSteps(firsts: MemberFirsts, locale: String): List<StartedStep> {
 /** A finished list has nothing left to say, so it stops saying it. */
 fun stepsComplete(steps: List<StartedStep>): Boolean = steps.all { it.done }
 
+/** The next step alone, or the whole list once somebody asks for it. */
+fun shownSteps(steps: List<StartedStep>, showAll: Boolean): List<StartedStep> =
+    if (showAll) steps else steps.filterNot { it.done }.take(1)
+
 /** Which of the two cards this person should see, or neither. */
 enum class StartedAudience { SETUP, DOING_THE_JOB, NONE }
 
