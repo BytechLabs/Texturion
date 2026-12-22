@@ -137,6 +137,7 @@ import com.loonext.android.ui.common.conversationActions
 import java.time.Instant
 import java.time.ZoneId
 import com.loonext.android.core.snooze.snoozeReturnLabel
+import com.loonext.android.core.model.ConversationFilter
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.ConversationStatus
 import com.loonext.android.core.model.statusToggleAllowed
@@ -256,14 +257,15 @@ data class InboxSnapshot(
  */
 suspend fun fetchInboxDefault(api: ApiClient, companyId: String): InboxSnapshot {
     val repo = MessagingRepository(api)
+    val open = ConversationFilter(status = ConversationStatus.OPEN)
     val page = repo.conversations(
         companyId = companyId,
-        status = "open",
+        filter = open,
         pinned = "exclude",
         limit = 25,
     )
     val pinned = runCatching {
-        repo.conversations(companyId = companyId, status = "open", pinned = "only", limit = 100)
+        repo.conversations(companyId = companyId, filter = open, pinned = "only", limit = 100)
     }
     return InboxSnapshot(
         rows = page.data,
@@ -838,31 +840,31 @@ private class InboxController(
         scheduleRealtimeRefresh()
     }
 
+    private val listFilter: ConversationFilter
+        get() = ConversationFilter(
+            status = when (tab) {
+                InboxStatusTab.Open -> ConversationStatus.OPEN
+                InboxStatusTab.Closed -> ConversationStatus.CLOSED
+                else -> null
+            },
+            assigned_user_id = if (assignedToMe) meUserId else assigneeUserId,
+            unassigned = if (unassignedOnly && !assignedToMe) true else null,
+            phone_number_id = lineId,
+            tag_id = tagId,
+            // Spam is hidden from defaults server-side; the chip reveals it.
+            is_spam = if (spamOnly) true else null,
+            unread = if (unreadOnly) true else null,
+            snoozed = if (snoozedOnly) "only" else null,
+            awaiting = if (awaitingOnly) "only" else null,
+        )
+
     private suspend fun fetchPage(cursor: String?, pinned: String) =
         repo.conversations(
             companyId = companyId,
-            status = when (tab) {
-                InboxStatusTab.Open -> "open"
-                InboxStatusTab.Closed -> "closed"
-                else -> null
-            },
-            assignedUserId = if (assignedToMe) meUserId else assigneeUserId,
-            tagId = tagId,
-            // Spam is hidden from defaults server-side; the chip reveals it.
-            spam = if (spamOnly) true else null,
-            // #293: same for deferrals. Null leaves the field off entirely,
-            // which IS the server's hide-them default — sending "exclude"
-            // would say the same thing twice.
-            snoozed = if (snoozedOnly) "only" else null,
-            // #508: and the same again for the lead clock. Null is no filter,
-            // which is what the ordinary inbox wants.
-            awaiting = if (awaitingOnly) "only" else null,
-            unread = if (unreadOnly) true else null,
+            filter = listFilter,
             pinned = pinned,
             cursor = cursor,
             limit = if (pinned == "only") 100 else 25,
-            unassigned = unassignedOnly && !assignedToMe,
-            phoneNumberId = lineId,
         )
 
     fun start() {
@@ -1075,10 +1077,8 @@ private class InboxController(
         selection = selectLoaded(rows.map { it.id })
     }
 
-    val canSelectAllMatching: Boolean get() = !unassignedOnly && lineId == null
-
     fun selectAllMatchingFilter() {
-        if (canSelectAllMatching) selection = BulkSelection.Filter
+        selection = BulkSelection.Filter
     }
 
     fun clearSelection() {
@@ -1107,10 +1107,7 @@ private class InboxController(
         unassign: Boolean = false,
     ) {
         val ids = selection.idsOrNull()
-        if (ids == null && !canSelectAllMatching) return
-        // Filter mode sends the tab's own status so "everything matching" means the
-        // set the user is looking at, not every conversation in the company.
-        val filterStatus = if (ids == null) statusFilterForBulk() else null
+        val filter = listFilter
         scope.launch {
             bulkRunning = true
             try {
@@ -1118,7 +1115,7 @@ private class InboxController(
                     companyId = companyId,
                     action = action,
                     ids = ids,
-                    filterStatus = filterStatus,
+                    filter = filter,
                     targetStatus = targetStatus,
                     targetSpam = targetSpam,
                     targetUserId = targetUserId,
@@ -1169,12 +1166,6 @@ private class InboxController(
                 notify(cause.userMessage(locale))
             }
         }
-    }
-
-    /** The status the current tab is showing, for filter-mode bulk calls. */
-    private fun statusFilterForBulk(): String? = when (tab) {
-        InboxStatusTab.Closed -> ConversationStatus.CLOSED
-        else -> null
     }
 
     private fun notify(
@@ -3361,9 +3352,7 @@ private fun BulkSelectionBar(
                     )
                 }
             }
-            if (controller.canSelectAllMatching &&
-                selection.canEscalate(loadedIds, hasMore = controller.hasMorePages)
-            ) {
+            if (selection.canEscalate(loadedIds, hasMore = controller.hasMorePages)) {
                 TextButton(
                     onClick = { controller.selectAllMatchingFilter() },
                     enabled = !running,

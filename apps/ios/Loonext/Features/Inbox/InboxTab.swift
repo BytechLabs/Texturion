@@ -561,33 +561,33 @@ final class InboxController {
         }
     }
 
+    private var listFilter: ConversationFilter {
+        let status: String? = switch tab {
+        case .open: ConversationStatus.open
+        case .closed: ConversationStatus.closed
+        default: nil
+        }
+        return ConversationFilter(
+            status: status,
+            assignedUserId: assignedToMe ? meUserId : assigneeUserId,
+            unassigned: unassignedOnly && !assignedToMe,
+            phoneNumberId: lineId,
+            tagId: tagId,
+            // Spam is hidden from defaults server-side; the chip reveals it.
+            spam: spamOnly,
+            unread: unreadOnly,
+            snoozed: snoozedOnly ? "only" : nil,
+            awaiting: awaitingOnly ? "only" : nil
+        )
+    }
+
     private func fetchPage(cursor: String?, pinned: String) async throws -> Page<ConversationListItem> {
         try await inboxApi.conversations(
             companyId: companyId,
-            status: {
-                switch tab {
-                case .open: "open"
-                case .closed: "closed"
-                default: nil
-                }
-            }(),
-            assignedUserId: assignedToMe ? meUserId : assigneeUserId,
-            tagId: tagId,
-            // Spam is hidden from defaults server-side; the chip reveals it.
-            spam: spamOnly ? true : nil,
-            unread: unreadOnly ? true : nil,
+            filter: listFilter,
             pinned: pinned,
-            // #293: same for deferrals. Nil leaves the field off entirely,
-            // which IS the server's hide-them default — sending "exclude"
-            // would say the same thing twice.
-            snoozed: snoozedOnly ? "only" : nil,
-            // #508: and the same again for the lead clock. Nil is no filter,
-            // which is what the ordinary inbox wants.
-            awaiting: awaitingOnly ? "only" : nil,
             cursor: cursor,
-            limit: pinned == "only" ? 100 : 25,
-            unassigned: unassignedOnly && !assignedToMe,
-            phoneNumberId: lineId
+            limit: pinned == "only" ? 100 : 25
         )
     }
 
@@ -1132,10 +1132,8 @@ final class InboxController {
         bulkSelection = selectLoaded(rows.map(\.id))
     }
 
-    var canSelectAllMatching: Bool { !unassignedOnly && lineId == nil }
-
     func selectAllMatchingFilter() {
-        if canSelectAllMatching { bulkSelection = .filter }
+        bulkSelection = .filter
     }
 
     func clearBulkSelection() {
@@ -1159,10 +1157,7 @@ final class InboxController {
         unassign: Bool = false
     ) {
         let ids = bulkSelection.idsOrNil
-        if ids == nil && !canSelectAllMatching { return }
-        // Filter mode sends the tab's own status, so "everything matching" means the
-        // set the user is looking at rather than every conversation in the company.
-        let filterStatus = ids == nil ? statusFilterForBulk() : nil
+        let filter = listFilter
         Task {
             bulkRunning = true
             do {
@@ -1170,7 +1165,7 @@ final class InboxController {
                     companyId: companyId,
                     action: action,
                     ids: ids,
-                    filterStatus: filterStatus,
+                    filter: filter,
                     targetStatus: targetStatus,
                     targetSpam: targetSpam,
                     targetUserId: targetUserId,
@@ -1222,11 +1217,6 @@ final class InboxController {
                 notify(error.userMessage)
             }
         }
-    }
-
-    /// The status the current tab is showing, for filter-mode bulk calls.
-    private func statusFilterForBulk() -> String? {
-        tab == .closed ? ConversationStatus.closed : nil
     }
 
     func toggleRead(_ row: ConversationListItem) {
@@ -2976,7 +2966,7 @@ private struct BulkSelectionBar: View {
                 .buttonStyle(.plain)
                 .disabled(controller.bulkRunning)
             }
-            if controller.canSelectAllMatching && controller.bulkSelection.canEscalate(
+            if controller.bulkSelection.canEscalate(
                 loadedIds: loadedIds,
                 hasMore: controller.hasMorePages
             ) {

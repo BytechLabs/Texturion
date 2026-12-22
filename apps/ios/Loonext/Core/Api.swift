@@ -197,44 +197,62 @@ struct ForYouApi: Sendable {
     }
 }
 
+/// Which conversations the inbox is showing. The list and "select all matching"
+/// send this same filter, so a bulk action reaches exactly the rows in the list.
+struct ConversationFilter: Sendable, Equatable {
+    var status: String?
+    var assignedUserId: String?
+    var unassigned = false
+    var phoneNumberId: String?
+    var tagId: String?
+    var spam = false
+    var unread = false
+    /// #293: "only" or "all". Nil hides what this member snoozed.
+    var snoozed: String?
+    /// #508: "only" keeps threads nobody has replied to. Nil shows both kinds.
+    var awaiting: String?
+
+    /// Unset fields are left out: the server reads a missing one as its default.
+    var fields: [String: JSONValue] {
+        let all: [String: JSONValue?] = [
+            "status": status.map(JSONValue.string),
+            "assigned_user_id": assignedUserId.map(JSONValue.string),
+            "unassigned": unassigned ? .bool(true) : nil,
+            "phone_number_id": phoneNumberId.map(JSONValue.string),
+            "tag_id": tagId.map(JSONValue.string),
+            "is_spam": spam ? .bool(true) : nil,
+            "unread": unread ? .bool(true) : nil,
+            "snoozed": snoozed.map(JSONValue.string),
+            "awaiting": awaiting.map(JSONValue.string),
+        ]
+        return all.compactMapValues { $0 }
+    }
+}
+
 struct InboxApi: Sendable {
     let api: ApiClient
 
     func conversations(
         companyId: String,
-        status: String? = nil,
-        assignedUserId: String? = nil,
-        tagId: String? = nil,
-        spam: Bool? = nil,
-        unread: Bool? = nil,
+        filter: ConversationFilter = ConversationFilter(),
         pinned: String? = nil,
-        // #293: nil is the server's default — the ordinary inbox hides what
-        // this member deferred. Only "only" (the Snoozed view) and "all"
-        // (opting out of the filter entirely) ever travel.
-        snoozed: String? = nil,
-        // #508: "only" narrows to threads nobody has replied to yet — the #388
-        // lead clock, not `status`. nil is no filter at all (not "exclude"): the
-        // ordinary inbox shows answered and unanswered alike.
-        awaiting: String? = nil,
         q: String? = nil,
         cursor: String? = nil,
-        limit: Int = 25,
-        unassigned: Bool = false,
-        phoneNumberId: String? = nil
+        limit: Int = 25
     ) async throws -> Page<ConversationListItem> {
         try await api.get(
             "/v1/conversations",
             query: [
-                "status": status,
-                "assigned_user_id": assignedUserId,
-                "unassigned": unassigned ? "true" : nil,
-                "phone_number_id": phoneNumberId,
-                "tag_id": tagId,
-                "is_spam": spam.map { $0 ? "true" : "false" },
-                "unread": unread.map { $0 ? "true" : "false" },
+                "status": filter.status,
+                "assigned_user_id": filter.assignedUserId,
+                "unassigned": filter.unassigned ? "true" : nil,
+                "phone_number_id": filter.phoneNumberId,
+                "tag_id": filter.tagId,
+                "is_spam": filter.spam ? "true" : nil,
+                "unread": filter.unread ? "true" : nil,
                 "pinned": pinned,
-                "snoozed": snoozed,
-                "awaiting": awaiting,
+                "snoozed": filter.snoozed,
+                "awaiting": filter.awaiting,
                 "q": q,
                 "cursor": cursor,
                 "limit": String(limit),
