@@ -191,7 +191,7 @@ struct MessagingRepository: Sendable {
         companyId: String,
         action: String,
         ids: [String]? = nil,
-        filterStatus: String? = nil,
+        filter: ConversationFilter = ConversationFilter(),
         targetStatus: String? = nil,
         targetSpam: Bool? = nil,
         targetUserId: String? = nil,
@@ -203,9 +203,7 @@ struct MessagingRepository: Sendable {
         if let ids {
             body["ids"] = .array(ids.map { .string($0) })
         } else {
-            var filter: [String: JSONValue] = [:]
-            if let filterStatus { filter["status"] = .string(filterStatus) }
-            body["filter"] = .object(filter)
+            body["filter"] = .object(filter.fields)
         }
         if let targetStatus { body["target_status"] = .string(targetStatus) }
         if let targetSpam { body["target_spam"] = .bool(targetSpam) }

@@ -44,7 +44,7 @@ describe("#228 a customer's language", () => {
     render(<ContactLanguage contact={contact()} />);
     expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
       "Workspace default (English)",
-      "Francais (Canada)",
+      "Français (Canada)",
     ]);
   });
 
@@ -54,7 +54,7 @@ describe("#228 a customer's language", () => {
     companyData.current = { locale: "fr-CA" };
     render(<ContactLanguage contact={contact()} />);
     expect(
-      screen.getByRole("radio", { name: "Workspace default (Francais (Canada))" }),
+      screen.getByRole("radio", { name: "Workspace default (Français (Canada))" }),
     ).toBeInstanceOf(Element);
   });
 
@@ -78,7 +78,7 @@ describe("#228 a customer's language", () => {
 
   it("CL-4: choosing a language sends that language", () => {
     render(<ContactLanguage contact={contact()} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Francais (Canada)" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Français (Canada)" }));
     expect(updateMutate).toHaveBeenCalledWith(
       { locale: "fr-CA" },
       expect.anything(),

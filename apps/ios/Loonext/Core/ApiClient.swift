@@ -273,9 +273,7 @@ actor ApiClient {
                 let next = try await auth.refresh(refreshToken: current.refreshToken).session
                 sessionStore.save(next)
                 return next
-            } catch let error as ApiError where error.code == ApiErrorCode.network
-                || error.httpStatus == 429
-                || error.httpStatus >= 500 {
+            } catch let error as ApiError where error.isTransient {
                 // Transient — keep the session. Only a network error was treated
                 // as transient before, so a Supabase 5xx or a 429 during a token
                 // refresh fell through to the clear() below and signed the user

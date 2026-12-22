@@ -1,6 +1,7 @@
 package com.loonext.android.core.snooze
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.time.TimestampFormat
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDateTime
@@ -257,53 +258,54 @@ fun parseInstantMillis(iso: String): Long? =
         }
     }
 
+/** What the return time is said for. Each lead is a whole phrase, because French has no "Back" to swap. */
+enum class SnoozeLead(val key: String) {
+    BACK("thread.snoozeLeadBack"),
+    CHASE("thread.snoozeLeadChase"),
+    SNOOZED_TOAST("thread.snoozeLeadSnoozedToast"),
+    REMIND_TOAST("thread.snoozeLeadRemindToast"),
+    ;
+
+    companion object {
+        fun of(snoozeKind: String?): SnoozeLead =
+            if (snoozeKind == DeferralKind.FOLLOW_UP) CHASE else BACK
+    }
+}
+
 /**
- * "Back at 3:00 PM" / "Back tomorrow, 8:00 AM" / "Back Thursday, 8:00 AM" /
- * "Back 12 Aug".
+ * "Back at 3:00 PM" / "Chase tomorrow, 8:00 AM" / "Back Thursday, 8:00 AM" /
+ * "Back Aug 12".
  *
- * The SHAPE comes from [snoozeReturnShape]; the words come from java.time with
- * the device's locale, so a phone set to French says août rather than whatever
- * a hand-rolled month table would have said.
+ * No [locale] means the reader's, as in [TimestampFormat].
  */
 fun snoozeReturnLabel(
     untilIso: String,
+    lead: SnoozeLead = SnoozeLead.BACK,
+    locale: String? = null,
     nowMs: Long = System.currentTimeMillis(),
     zone: ZoneId = ZoneId.systemDefault(),
-    // #228: last and defaulted. Only the FRAME is translated here — the time,
-    // the weekday and the month still come from java.time in the device's
-    // locale, which is what already makes a French phone say "août".
-    locale: String? = null,
 ): String {
+    val reader = locale ?: TimestampFormat.readerLocale
     val untilMs = parseInstantMillis(untilIso)
-        ?: return AppStrings.translate(locale, "domain.snoozeFallback")
-    val local = LocalDateTime.ofInstant(Instant.ofEpochMilli(untilMs), zone)
-    val time = local.format(
-        java.time.format.DateTimeFormatter.ofLocalizedTime(
-            java.time.format.FormatStyle.SHORT,
-        ),
-    )
-    return when (snoozeReturnShape(untilMs, nowMs, zone)) {
+        ?: return AppStrings.translate(reader, "domain.snoozeFallback")
+    val until = Instant.ofEpochMilli(untilMs)
+    val day = until.atZone(zone).toLocalDate()
+    val time = TimestampFormat.clock(until, zone, reader)
+    val returns = when (snoozeReturnShape(untilMs, nowMs, zone)) {
         SnoozeReturnShape.TODAY ->
-            AppStrings.translate(locale, "domain.snoozeBackAt", mapOf("time" to time))
+            AppStrings.translate(reader, "thread.snoozeWhenAt", mapOf("time" to time))
         SnoozeReturnShape.TOMORROW ->
-            AppStrings.translate(locale, "domain.snoozeBackTomorrow", mapOf("time" to time))
-        SnoozeReturnShape.WEEKDAY -> {
-            val day = local.dayOfWeek.getDisplayName(
-                java.time.format.TextStyle.FULL,
-                java.util.Locale.getDefault(),
-            )
-            AppStrings.translate(
-                locale,
-                "domain.snoozeBackWeekday",
-                mapOf("day" to day, "time" to time),
-            )
-        }
+            AppStrings.translate(reader, "thread.snoozeWhenTomorrow", mapOf("time" to time))
+        SnoozeReturnShape.WEEKDAY -> AppStrings.translate(
+            reader,
+            "thread.snoozeWhenWeekday",
+            mapOf("weekday" to TimestampFormat.weekday(day.dayOfWeek, reader), "time" to time),
+        )
         SnoozeReturnShape.DATE -> AppStrings.translate(
-            locale,
-            "domain.snoozeBackDate",
-            mapOf(
-                "date" to local.format(java.time.format.DateTimeFormatter.ofPattern("d MMM")),
-            ),
+            reader,
+            "thread.snoozeWhenDate",
+            mapOf("date" to TimestampFormat.shortDate(day, reader)),
         )
     }
+    return AppStrings.translate(reader, lead.key, mapOf("when" to returns))
 }

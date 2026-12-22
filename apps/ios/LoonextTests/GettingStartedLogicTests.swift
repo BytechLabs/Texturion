@@ -231,6 +231,14 @@ final class GettingStartedLogicTests: XCTestCase {
         XCTAssertFalse(stepsComplete(memberSteps(firsts(replied: true, noted: true))))
     }
 
+    // MARK: - what the card shows
+
+    func testTheCardShowsTheNextStepUntilAskedForTheRest() {
+        let steps = memberSteps(firsts(replied: true))
+        XCTAssertEqual(shownSteps(steps, showAll: false).map(\.key), ["note"])
+        XCTAssertEqual(shownSteps(steps, showAll: true), steps)
+    }
+
     // MARK: - dismissal
 
     @MainActor

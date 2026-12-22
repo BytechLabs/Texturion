@@ -1510,24 +1510,12 @@ final class ThreadController {
                 conversation?.snoozed_until = untilISO
                 conversation?.snooze_note = note
                 conversation?.snooze_kind = kind.rawValue
-                // #228 CAUTION: `snoozeReturnLabel` is Core/SnoozeLogic's and
-                // still answers in English, and this splice swaps its first
-                // word. Swapping "Back" for a lead phrase is a rule about
-                // ENGLISH GRAMMAR written as a `replacingOccurrences`, and it
-                // does nothing at all once that label is French. The two LEADS
-                // are in the catalogue now; the when-clause behind them cannot
-                // be until `SnoozeLogic.swift` is extracted, and the day it is,
-                // this call has to become web's two-part `snoozeWhen*` +
-                // `snoozeLead*` rather than a substring swap. Same note sits on
-                // the Android twin.
                 notify(
-                    snoozeReturnLabel(untilISO)
-                        .replacingOccurrences(
-                            of: "Back",
-                            with: kind == .followUp
-                                ? t("thread.snoozeLeadRemind")
-                                : t("thread.snoozeLeadSnoozed")
-                        )
+                    snoozeReturnLabel(
+                        untilISO,
+                        lead: kind == .followUp ? .remindToast : .snoozedToast,
+                        locale: locale
+                    )
                 )
             } catch {
                 notify(error.userMessage)

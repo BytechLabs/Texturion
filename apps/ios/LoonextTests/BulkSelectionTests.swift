@@ -29,6 +29,27 @@ final class BulkSelectionTests: XCTestCase {
         XCTAssertNil(BulkSelection.filter.idsOrNil)
     }
 
+    func testFilterModeCarriesEveryFilterTheListIsShowing() {
+        XCTAssertEqual(ConversationFilter().fields, [:])
+        XCTAssertEqual(
+            ConversationFilter(
+                status: "open", assignedUserId: "u1", unassigned: true, phoneNumberId: "n1",
+                tagId: "t1", spam: true, unread: true, snoozed: "only", awaiting: "only"
+            ).fields,
+            [
+                "status": .string("open"),
+                "assigned_user_id": .string("u1"),
+                "unassigned": .bool(true),
+                "phone_number_id": .string("n1"),
+                "tag_id": .string("t1"),
+                "is_spam": .bool(true),
+                "unread": .bool(true),
+                "snoozed": .string("only"),
+                "awaiting": .string("only"),
+            ]
+        )
+    }
+
     func testFilterModeSelectsEveryRowIncludingOnesNotLoadedYet() {
         XCTAssertTrue(BulkSelection.filter.isRowSelected("a"))
         XCTAssertTrue(BulkSelection.filter.isRowSelected("not-paged-in-yet"))

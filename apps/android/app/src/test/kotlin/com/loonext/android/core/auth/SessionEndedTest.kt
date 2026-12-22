@@ -120,7 +120,7 @@ class SessionEndedTest {
         // and keeps the session, because a Supabase 5xx or a shared-office 429 is
         // weather, and signing somebody out of a valid session costs a full re-login.
         val source = repoFile("apps/android/app/src/main/kotlin/com/loonext/android/core/net/ApiClient.kt")
-        val transientAt = source.indexOf("if (cause.isTransientRefreshFailure()) throw cause")
+        val transientAt = source.indexOf("if (cause.isTransient()) throw cause")
         assertTrue("the transient guard has moved", transientAt > 0)
         val clearAt = source.indexOf("sessionStore.clear()", transientAt)
         assertTrue(

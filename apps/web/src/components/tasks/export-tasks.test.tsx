@@ -10,7 +10,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/error";
-import { ExportTasks } from "./export-tasks";
+import { DropdownMenu, DropdownMenuContent } from "@/components/ui/dropdown-menu";
+import { ExportTasks, ExportTasksMenuItem } from "./export-tasks";
 
 const { download, toastSuccess, toastError, role } = vi.hoisted(() => ({
   download: vi.fn(),
@@ -92,5 +93,19 @@ describe("#745 exporting the tasks in view", () => {
     render(<ExportTasks filters={{}} />);
     const note = screen.getByTitle(/tasks in this view/);
     expect(note.getAttribute("title")).not.toMatch(/background|Settings/);
+  });
+
+  it("ET-7: the phone menu's item downloads the same view", async () => {
+    const filters = { status: "open" as const };
+    render(
+      <DropdownMenu open>
+        <DropdownMenuContent>
+          <ExportTasksMenuItem filters={filters} />
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Export this list" }));
+
+    await waitFor(() => expect(download).toHaveBeenCalledWith(filters));
   });
 });

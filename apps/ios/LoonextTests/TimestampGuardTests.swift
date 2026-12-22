@@ -50,7 +50,6 @@ final class TimestampGuardTests: XCTestCase {
         Entry(file: "Core/Model/ContactTimeline.swift", call: "formatted(date", reason: "The ISO day key of a timeline group; a machine format."),
         Entry(file: "Core/Model/ContactTimeline.swift", call: "setLocalizedDateFormatFromTemplate", reason: "The day heading that groups the contact timeline: a calendar day, never a time."),
         Entry(file: "Core/OnCall.swift", call: "DateFormatter(", reason: "The wire format of an instant sent to the API."),
-        Entry(file: "Core/SnoozeLogic.swift", call: "DateFormatter(", reason: "The snooze return sentence shapes are pinned to the shared snoozeReturnShape and the other clients."),
         Entry(file: "Features/Contacts/ContactDetailView.swift", call: "DateFormatter(", reason: "Record lines say \"Added by Sam on {date}\" and the call list is grouped under day headings: calendar days, never times."),
         Entry(file: "Features/Contacts/ContactsData.swift", call: "DateFormatter(", reason: "The consent line says \"Consent · {date}\": a calendar day inside a sentence."),
         Entry(file: "Features/Settings/UsageExportCard.swift", call: "DateFormatter(", reason: "The UTC range sent to the export endpoint; a machine format."),

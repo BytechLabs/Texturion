@@ -1760,6 +1760,7 @@ private let settingsCoreEn: [String: String] = [
     "settings.changePlanScheduled":
         "Switch to Starter scheduled for the end of this period.",
     "settings.deviceAndroid": "Android app",
+    "settings.deviceBrowserOn": "{browser} on {system}",
     "settings.deviceCountMany": "{count} devices",
     "settings.deviceCountOne": "1 device",
     "settings.deviceIos": "iPhone or iPad",
@@ -2280,6 +2281,7 @@ private let settingsCoreFr: [String: String] = [
     "settings.changePlanOnPro": "Vous êtes sur Pro maintenant.",
     "settings.changePlanScheduled": "Passage à Starter prévu pour la fin de cette période.",
     "settings.deviceAndroid": "Application Android",
+    "settings.deviceBrowserOn": "{browser} sur {system}",
     "settings.deviceCountMany": "{count} appareils",
     "settings.deviceCountOne": "1 appareil",
     "settings.deviceIos": "iPhone ou iPad",

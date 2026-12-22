@@ -33,6 +33,7 @@ import com.loonext.android.core.snooze.SnoozeTiming
 import com.loonext.android.core.snooze.followUpPresets
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.snoozePresets
+import com.loonext.android.core.snooze.SnoozeLead
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.ui.common.rememberHaptics
 import java.time.Instant
@@ -87,8 +88,8 @@ fun SnoozeSection(
             if (snoozedUntil != null) {
                 // Already deferred: the header line says when it comes back so
                 // the one action below is unambiguous.
-                val back = snoozeReturnLabel(snoozedUntil, zone = zone)
-                SnoozeNote(if (isFollowUp) back.replace("Back", "Chase") else back)
+                val lead = SnoozeLead.of(detail.snooze_kind)
+                SnoozeNote(snoozeReturnLabel(snoozedUntil, lead, LocalAppLocale.current, zone = zone))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SnoozeRow(
                     if (isFollowUp) t("thread.cancelReminder")

@@ -765,7 +765,7 @@ export function ForYouView() {
         <span
           aria-hidden
           data-slot="skeleton"
-          className="inline-block h-3.5 w-44 animate-pulse rounded-md bg-accent align-middle"
+          className="inline-block h-3.5 w-44 animate-pulse rounded-md bg-border dark:bg-accent align-middle"
         />
       );
     }

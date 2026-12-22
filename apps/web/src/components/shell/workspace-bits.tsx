@@ -78,7 +78,7 @@ export function WorkspaceNumbers() {
       <span aria-hidden className="flex h-6 items-center">
         <span
           data-slot="skeleton"
-          className="h-3 w-28 animate-pulse rounded-md bg-accent"
+          className="h-3 w-28 animate-pulse rounded-md bg-border dark:bg-accent"
         />
       </span>
     );

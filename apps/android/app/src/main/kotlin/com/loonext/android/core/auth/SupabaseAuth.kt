@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.add
@@ -236,8 +237,9 @@ class SupabaseAuth(
      * would have to scan it is useless, so the app hands the URI to whatever
      * authenticator is installed instead.
      */
-    suspend fun enrollTotp(accessToken: String, friendlyName: String): JsonObject =
-        json.parseToJsonElement(
+    suspend fun enrollTotp(accessToken: String, friendlyName: String): JsonObject {
+        removeUnfinishedFactors(accessToken)
+        return json.parseToJsonElement(
             request(
                 "factors",
                 buildJsonObject {
@@ -247,6 +249,21 @@ class SupabaseAuth(
                 bearer = accessToken,
             ),
         ).jsonObject
+    }
+
+    /**
+     * GoTrue keeps a setup that was started and closed, and refuses a second
+     * one with the same name.
+     */
+    private suspend fun removeUnfinishedFactors(accessToken: String) {
+        val user = json.parseToJsonElement(
+            request("user", buildJsonObject {}, bearer = accessToken, method = "GET"),
+        ).jsonObject
+        user["factors"]?.jsonArray.orEmpty()
+            .map { it.jsonObject }
+            .filter { it["status"]?.jsonPrimitive?.content != "verified" }
+            .forEach { unenrollFactor(accessToken, it["id"]!!.jsonPrimitive.content) }
+    }
 
     /** Ask for a challenge to answer with the six-digit code. */
     suspend fun challengeFactor(accessToken: String, factorId: String): String =
@@ -290,8 +307,9 @@ class SupabaseAuth(
     // primary key.
 
     /** Start enrolling a passkey. Returns the factor, whose `id` drives the rest. */
-    suspend fun enrollWebauthn(accessToken: String, friendlyName: String): JsonObject =
-        json.parseToJsonElement(
+    suspend fun enrollWebauthn(accessToken: String, friendlyName: String): JsonObject {
+        removeUnfinishedFactors(accessToken)
+        return json.parseToJsonElement(
             request(
                 "factors",
                 buildJsonObject {
@@ -301,6 +319,7 @@ class SupabaseAuth(
                 bearer = accessToken,
             ),
         ).jsonObject
+    }
 
     /**
      * Ask for a creation ceremony.
@@ -398,10 +417,13 @@ class SupabaseAuth(
             .header("apikey", publishableKey)
             .apply { if (bearer != null) header("Authorization", "Bearer $bearer") }
             .apply {
-                // DELETE carries no body: GoTrue rejects one on /factors/{id},
-                // and OkHttp is happy to send it if asked.
-                if (method == "DELETE") delete()
-                else method(method, body.toString().toRequestBody(JSON_MEDIA))
+                when (method) {
+                    "GET" -> get()
+                    // DELETE carries no body: GoTrue rejects one on /factors/{id},
+                    // and OkHttp is happy to send it if asked.
+                    "DELETE" -> delete()
+                    else -> method(method, body.toString().toRequestBody(JSON_MEDIA))
+                }
             }
             .build()
         val response = try {

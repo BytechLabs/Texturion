@@ -108,6 +108,7 @@ describe(CallDetail, () => {
     const html = shown({ data: undefined, isError: true, isLoadingError: true });
     expect(html).not.toContain("Dana Roofer");
     expect(html).toContain(t("common.retry"));
+    expect(html).toContain('href="/calls"');
   });
 
   it("CD-5: shows the skeleton with nothing to paint from", () => {

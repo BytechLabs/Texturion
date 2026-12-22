@@ -26,6 +26,7 @@ struct OnCallCard: View {
     let scope: SettingsScope
 
     @State private var loaded = false
+    @State private var loadError: String?
     @State private var shifts: [OnCallShift] = []
     @State private var roster: [Member] = []
     @State private var chosen: String?
@@ -51,7 +52,12 @@ struct OnCallCard: View {
             title: AppStrings.translate(appLocale, "settingsMore.onCallTitle"), anchor: "on-call",
             description: AppStrings.translate(appLocale, OnCall.escalationKey)
         ) {
-            if !loaded {
+            if !loaded, let loadError {
+                LoadError(message: loadError, variant: .inline) {
+                    self.loadError = nil
+                    Task { await reload() }
+                }
+            } else if !loaded {
                 Text(AppStrings.translate(appLocale, "settingsMore.onCallChecking"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -148,10 +154,14 @@ struct OnCallCard: View {
     }
 
     private func reload() async {
-        if let response = try? await scope.repo.onCallShifts(scope.companyId) {
-            shifts = response.data
+        do {
+            shifts = try await scope.repo.onCallShifts(scope.companyId).data
+            loaded = true
+        } catch is CancellationError {
+            return
+        } catch {
+            loadError = error.userMessage
         }
-        loaded = true
     }
 
     private func put(_ preset: String) {

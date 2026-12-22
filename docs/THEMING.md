@@ -208,6 +208,7 @@ is the brand, and greying them would cost meaning to buy consistency.
 |---|---|---|---|
 | Accent as **text** | `--app-olive-strong` `#1a1a1a` | `BrandColor.Olive` `#666666` | `BrandColor.olive` `#666666` |
 | Accent as **decoration** (3:1) | `--app-olive` `#777777` | *(same token)* | *(same token)* |
+| Empty checkbox, radio, switch (3:1) | `--control` `#777777` | *(platform control)* | *(platform control)* |
 | Brand **fill** | `--fr-brand` `#84cc16` + `--fr-on-brand` | `Lime` + `OnLimeChip` | `lime` + `onLime` |
 | Secondary text, dark | `--app-muted` `#cacaca` | `DarkMuted500` `#979797` | `muted700` `#979797` |
 | Error container | `--destructive` pair | `DarkDestructiveContainer` `#39231C` | `destructiveContainer` `#39231C` |

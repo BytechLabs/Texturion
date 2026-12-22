@@ -105,6 +105,11 @@ enum TimestampFormat {
         draw(date, locale, timeZone, english: dayFirstInEnglish ? "d MMMM" : "MMMM d", french: "d MMMM")
     }
 
+    /// "Aug 12", or "12 août": a day near enough that its year goes without saying.
+    static func shortDate(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
+        draw(date, locale, timeZone, english: "MMM d", french: "d MMM")
+    }
+
     static func weekdayDate(
         _ date: Date, includeYear: Bool, locale: String? = nil, timeZone: TimeZone = .current
     ) -> String {

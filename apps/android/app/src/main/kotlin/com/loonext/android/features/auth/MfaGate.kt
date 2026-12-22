@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,7 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.t
+import com.loonext.android.features.settings.RecoveryCodesDialog
 import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,6 +76,10 @@ private sealed interface GateStep {
     /** Has none and the workspace insists: get one first. */
     data class Enrol(val factorId: String, val uri: String, val secret: String) : GateStep
 
+    data object EnrolFailed : GateStep
+
+    data class Codes(val codes: List<String>) : GateStep
+
     /** The authenticator is gone. Burning a code turns the factor OFF. */
     data object Recovery : GateStep
 }
@@ -88,12 +96,13 @@ fun MfaGate(
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val repo = remember(graph) { SettingsRepository(graph.api) }
 
     /*
-     * #228 — the four failure sentences, resolved HERE.
+     * #228 — the three failure sentences, resolved HERE.
      *
      * Every one of them is assigned from inside a `scope.launch { }` or a
      * `runCatching { }.onFailure { }`, and neither is a composable scope, so
@@ -102,12 +111,12 @@ fun MfaGate(
      * the words in the reader's language without moving the error state out of
      * this function.
      */
-    val setupFailed = t("auth.mfaSetupFailed")
     val codeRejected = t("auth.mfaCodeRejected")
     val recoveryRejected = t("auth.mfaRecoveryRejected")
     val noAuthenticator = t("auth.mfaNoAuthenticator")
 
-    LaunchedEffect(enrolmentRequired) {
+    LaunchedEffect(enrolmentRequired, attempt) {
+        step = GateStep.Loading
         step = if (enrolmentRequired) {
             try {
                 val token = graph.api.freshSession()?.accessToken ?: error("signed out")
@@ -119,8 +128,7 @@ fun MfaGate(
                     secret = totp?.get("secret")?.jsonPrimitive?.content.orEmpty(),
                 )
             } catch (cause: Exception) {
-                error = setupFailed
-                GateStep.Challenge
+                GateStep.EnrolFailed
             }
         } else {
             GateStep.Challenge
@@ -147,9 +155,13 @@ fun MfaGate(
                 // Codes are issued only after the factor is verified: a set
                 // handed out before the app is proven working would be recovery
                 // for a lock that was never fitted.
-                if (factorId != null) runCatching { repo.issueRecoveryCodes() }
+                val issued = if (factorId == null) {
+                    null
+                } else {
+                    runCatching { repo.issueRecoveryCodes().codes }.getOrNull()
+                }
                 code = ""
-                onSatisfied()
+                if (issued == null) onSatisfied() else step = GateStep.Codes(issued)
             } catch (cause: Exception) {
                 // One message for every failure mode: telling a wrong code apart
                 // from an expired one helps an attacker more than the person
@@ -191,6 +203,19 @@ fun MfaGate(
     ) {
         if (current is GateStep.Loading) {
             CircularProgressIndicator()
+            return@Column
+        }
+        if (current is GateStep.Codes) {
+            RecoveryCodesDialog(codes = current.codes, onSaved = onSatisfied)
+            return@Column
+        }
+        if (current is GateStep.EnrolFailed) {
+            LoadError(
+                message = t("auth.mfaSetupFailed"),
+                onRetry = { attempt += 1 },
+                variant = LoadErrorVariant.Card,
+            )
+            TextButton(onClick = onSignOut) { Text(t("auth.signOut")) }
             return@Column
         }
 

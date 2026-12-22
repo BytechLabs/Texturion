@@ -15,6 +15,7 @@ import androidx.core.content.IntentCompat
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.ConversationFilter
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.PickerOption
@@ -105,7 +106,7 @@ internal fun ShareTargetSheet(
             rows = repository.conversations(
                 companyId,
                 q = query.trim().ifEmpty { null },
-                snoozed = "all",
+                filter = ConversationFilter(snoozed = "all"),
                 textableOnly = true,
             ).data
         } catch (error: CancellationException) {

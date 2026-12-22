@@ -480,9 +480,13 @@ const bulkSchema = z
       .object({
         status: z.enum(["new", "open", "waiting", "closed"]).optional(),
         assigned_user_id: z.uuid().optional(),
+        unassigned: z.boolean().optional(),
+        phone_number_id: z.uuid().optional(),
         tag_id: z.uuid().optional(),
         is_spam: z.boolean().optional(),
         unread: z.boolean().optional(),
+        snoozed: z.enum(["only", "exclude", "all"]).optional(),
+        awaiting: z.enum(["only", "exclude"]).optional(),
         q: z.string().trim().min(1).max(200).optional(),
       })
       .optional(),
@@ -526,6 +530,10 @@ conversationsRoutes.post(
         p_target_status: body.target_status ?? null,
         p_target_spam: body.target_spam ?? null,
         p_hidden_number_ids: access.hiddenNumberIds,
+        p_snoozed: body.filter?.snoozed ?? "exclude",
+        p_awaiting: body.filter?.awaiting ?? null,
+        p_unassigned: body.filter?.unassigned ?? false,
+        p_phone_number_id: body.filter?.phone_number_id ?? null,
       }),
       "bulk conversations",
     );

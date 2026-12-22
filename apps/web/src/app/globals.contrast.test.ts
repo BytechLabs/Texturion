@@ -179,6 +179,15 @@ describe.each([
     ).toBeGreaterThanOrEqual(UI);
   });
 
+  it("an empty checkbox, radio or switch clears 3:1 on every ground", () => {
+    const outline = token(block(":root"), "--control");
+    for (const [name, bg] of Object.entries(grounds(theme))) {
+      expect
+        .soft(contrast(outline, bg), `--control ${outline} on ${name} ${bg}`)
+        .toBeGreaterThanOrEqual(UI);
+    }
+  });
+
   // #362 Phase 2 — the incoming olive tokens, asserted the day they land rather
   // than the day they are adopted. Nothing reads them yet; this is what stops a
   // wrong value sitting unnoticed until the repaint makes it visible.

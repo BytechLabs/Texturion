@@ -573,6 +573,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.remindersOffBody" to
             "Reminders are off. Nothing goes out automatically until you set " +
             "one up — a job booked for tomorrow gets no text from us today.",
+        "settingsMore.remindersRemovedUnsaved" to
+            "You removed every reminder. They still go out until you save.",
         "settingsMore.remindersSetUpUsual" to "Set up the usual two",
         "settingsMore.remindersAddAnother" to "Add another",
         "settingsMore.remindersCap" to
@@ -910,7 +912,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.savedThem" to "I've saved them",
         "settingsMore.twoFactorOn" to "Two-factor authentication is on.",
         "settingsMore.recoveryCodesClipLabel" to "Recovery codes",
-        "settingsMore.copiedToast" to "Copied.",
         "settingsMore.copied" to "Copied",
         "settingsMore.copyAllCodes" to "Copy all codes",
         "settingsMore.turnOffTwoFactorTitle" to "Turn off two-factor authentication?",
@@ -1862,6 +1863,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "Les rappels sont désactivés. Rien ne part automatiquement tant que " +
             "vous n'en créez pas un — un travail prévu demain ne reçoit aucun " +
             "texto de notre part aujourd'hui.",
+        "settingsMore.remindersRemovedUnsaved" to
+            "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
         "settingsMore.remindersSetUpUsual" to "Créer les deux rappels habituels",
         "settingsMore.remindersAddAnother" to "Ajouter un autre rappel",
         "settingsMore.remindersCap" to
@@ -2229,7 +2232,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.savedThem" to "Je les ai enregistrés",
         "settingsMore.twoFactorOn" to "L'authentification à deux facteurs est active.",
         "settingsMore.recoveryCodesClipLabel" to "Codes de récupération",
-        "settingsMore.copiedToast" to "Copié.",
         "settingsMore.copied" to "Copié",
         "settingsMore.copyAllCodes" to "Copier tous les codes",
         "settingsMore.turnOffTwoFactorTitle" to
