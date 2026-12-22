@@ -82,6 +82,12 @@ struct ApiError: Error, LocalizedError {
     var messageVars: [String: String] = [:]
 
     var errorDescription: String? { message }
+
+    /// The server could not be reached or could not answer for a moment, rather
+    /// than refusing. Twin of Android's `ApiException.isTransient`.
+    var isTransient: Bool {
+        code == ApiErrorCode.network || httpStatus == 429 || httpStatus >= 500
+    }
 }
 
 /// A 200 whose body did not match this build's model.

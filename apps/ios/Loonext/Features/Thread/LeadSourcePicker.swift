@@ -30,14 +30,15 @@ import SwiftUI
 struct LeadSourcePicker: View {
     let controller: ThreadController
     let detail: ConversationDetail
+    let sources: [LeadSource]
     /// #726: where lead sources are managed; nil for someone who cannot add one.
     var onAddSource: (@MainActor () -> Void)? = nil
 
-    @State private var sources: [LeadSource] = []
     /// #726: held per conversation. Read through `shown`, so a thread never
     /// draws the last thread's choice, not even for the frame before it loads.
     @State private var held: LeadSourceChoice?
     @State private var pending = false
+    @State private var saveError: String?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -60,8 +61,6 @@ struct LeadSourcePicker: View {
     }
 
     var body: some View {
-        // A list that will not load hides the picker rather than showing a
-        // prompt with no answers on offer.
         if !options.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 // #726: the empty state is a value of its own, said in words, so
@@ -89,28 +88,30 @@ struct LeadSourcePicker: View {
                     onChoose: choose,
                     onAddSource: onAddSource
                 )
+                if let saveError {
+                    Text(saveError)
+                        .font(.footnote)
+                        .foregroundStyle(BrandColor.destructive)
+                }
             }
-            .task(id: detail.id) { await load() }
-        } else {
-            Color.clear.frame(height: 0).task(id: detail.id) { await load() }
+            .onChange(of: detail.id) { saveError = nil }
         }
-    }
-
-    private func load() async {
-        held = LeadSourceChoice.of(detail)
-        sources = (try? await controller.leadSources()) ?? []
     }
 
     private func choose(_ id: String?) {
         pending = true
+        saveError = nil
         Task { @MainActor in
             defer { pending = false }
-            if let next = try? await controller.setLeadSource(id) {
+            do {
+                let next = try await controller.setLeadSource(id)
                 held = LeadSourceChoice(
                     conversationId: detail.id,
                     sourceId: next.lead_source_id,
                     origin: next.lead_source_origin
                 )
+            } catch {
+                saveError = error.userMessage
             }
         }
     }

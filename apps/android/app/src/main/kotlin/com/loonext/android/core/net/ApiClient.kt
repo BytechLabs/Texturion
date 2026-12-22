@@ -323,7 +323,7 @@ class ApiClient(
             // path runs roughly hourly on every active device. A refresh token
             // is only actually dead when the server SAYS so (a 4xx), and
             // losing it costs a full re-login.
-            if (cause.isTransientRefreshFailure()) throw cause
+            if (cause.isTransient()) throw cause
             // Refresh token rejected — the session is truly dead.
             sessionStore.clear()
             null

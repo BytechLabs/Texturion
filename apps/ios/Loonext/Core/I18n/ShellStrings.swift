@@ -45,6 +45,7 @@ enum ShellStrings {
             "shell.meteredHint": "You're on mobile data. Tap to load the full-size photo.",
             "shell.wifiOnlyLabel": "Full-size photos on Wi-Fi only",
             "shell.offline": "You’re offline.",
+            "shell.serverUnreachable": "Can’t reach Loonext right now. Trying again.",
             "shell.wifiOnlyDescription": "Conversations and galleries always load. Only full-size photos and downloads wait for Wi-Fi — tap one to load it anyway.",
             // ── The front door (#166) ─────────────────────────────────────────
             "shell.authLoginTitle": "The whole crew,\none business number.",
@@ -533,6 +534,7 @@ enum ShellStrings {
             "shell.meteredHint": "Vous êtes sur les données mobiles. Touchez pour charger la photo en pleine résolution.",
             "shell.wifiOnlyLabel": "Photos en pleine résolution sur Wi-Fi seulement",
             "shell.offline": "Vous êtes hors ligne.",
+            "shell.serverUnreachable": "Impossible de joindre Loonext pour l’instant. Nouvel essai en cours.",
             "shell.wifiOnlyDescription": "Les conversations et les galeries se chargent toujours. Seules les photos en pleine résolution et les téléchargements attendent le Wi-Fi — touchez-en une pour la charger quand même.",
             "shell.authLoginTitle": "Toute l'équipe,\nun seul numéro d'entreprise.",
             "shell.authLoginSub":
