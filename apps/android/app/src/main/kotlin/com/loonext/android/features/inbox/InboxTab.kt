@@ -2320,7 +2320,7 @@ private fun ConversationRow(
                     // The reason, when one was left. "Waiting on the supplier"
                     // three days later is the difference between a list you can
                     // read and a list of names.
-                    val back = snoozeReturnLabel(until)
+                    val back = snoozeReturnLabel(until, locale = LocalAppLocale.current)
                     row.snooze_note?.takeIf { it.isNotBlank() }
                         ?.let { "$back · $it" } ?: back
                 }

@@ -163,6 +163,7 @@ import com.loonext.android.core.realtime.TYPING_TTL_MS
 import com.loonext.android.core.realtime.presenceEntries
 import com.loonext.android.core.realtime.presenceLabel
 import com.loonext.android.core.realtime.viewersOf
+import com.loonext.android.core.snooze.SnoozeLead
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.features.compose.ComposerDrafts
@@ -888,7 +889,7 @@ private fun ThreadLoaded(
         // knew about and did not mention.
         detail.snoozed_until?.takeIf { isSnoozed(it) }?.let { until ->
             SnoozedBanner(
-                label = snoozeReturnLabel(until),
+                label = snoozeReturnLabel(until, SnoozeLead.of(detail.snooze_kind), locale),
                 onBringBack = {
                     haptics.tap()
                     controller.unsnooze()

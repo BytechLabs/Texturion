@@ -271,73 +271,52 @@ func isSnoozed(_ snoozedUntil: String?, now: Date = Date()) -> Bool {
     return until > now
 }
 
-/// "Back at 3:00 PM" / "Back tomorrow, 8:00 AM" / "Back Thursday, 8:00 AM" /
-/// "Back 12 Aug".
-///
-/// The SHAPE comes from `snoozeReturnShape`; the words come from Foundation
-/// with the device's locale, so a phone set to French says août rather than
-/// whatever a hand-rolled month table would have said.
-func snoozeReturnLabel(
-    _ untilISO: String,
-    now: Date = Date(),
-    calendar: Calendar = .current,
-    locale: String? = nil
-) -> String {
-    guard let until = parseSnoozeInstant(untilISO) else {
-        return AppStrings.translate(locale, "domain.snoozeFallback")
+/// What the return time is said for. Each lead is a whole phrase, because
+/// French has no "Back" to swap.
+enum SnoozeLead: String {
+    case back = "thread.snoozeLeadBack"
+    case chase = "thread.snoozeLeadChase"
+    case snoozedToast = "thread.snoozeLeadSnoozedToast"
+    case remindToast = "thread.snoozeLeadRemindToast"
+
+    static func of(_ snoozeKind: String?) -> SnoozeLead {
+        snoozeKind == DeferralKind.followUp.rawValue ? .chase : .back
     }
-    return snoozeReturnLabel(until, now: now, calendar: calendar, locale: locale)
 }
 
+/// "Back at 3:00 PM" / "Chase tomorrow, 8:00 AM" / "Back Thursday, 8:00 AM" /
+/// "Back Aug 12".
+///
+/// No `locale` means the reader's, as in `TimestampFormat`.
 func snoozeReturnLabel(
-    _ until: Date,
+    _ untilISO: String,
+    lead: SnoozeLead = .back,
+    locale: String? = nil,
     now: Date = Date(),
-    calendar: Calendar = .current,
-    locale: String? = nil
+    calendar: Calendar = .current
 ) -> String {
-    let time = DateFormatter()
-    time.calendar = calendar
-    time.locale = .autoupdatingCurrent
-    time.timeZone = calendar.timeZone
-    time.dateFormat = DateFormatter.dateFormat(
-        fromTemplate: "jmm", options: 0, locale: .autoupdatingCurrent
-    )
-    let clock = time.string(from: until)
-
-    // #228: whole sentences with the clock interpolated in. The day name and
-    // the month still come from Foundation with the DEVICE's locale, for the
-    // reason the doc above gives — a hand-rolled month table is how a product
-    // ends up saying "Aug" to somebody whose phone is in French.
+    let reader = locale ?? UiLocaleStore.readerLocale
+    guard let until = parseSnoozeInstant(untilISO) else {
+        return AppStrings.translate(reader, "domain.snoozeFallback")
+    }
+    let zone = calendar.timeZone
+    let time = TimestampFormat.clock(until, locale: reader, timeZone: zone)
+    let returns: String
     switch snoozeReturnShape(until: until, now: now, calendar: calendar) {
     case .today:
-        return AppStrings.translate(locale, "domain.snoozeBackAt", ["time": clock])
+        returns = AppStrings.translate(reader, "thread.snoozeWhenAt", ["time": time])
     case .tomorrow:
-        return AppStrings.translate(
-            locale, "domain.snoozeBackTomorrow", ["time": clock]
-        )
+        returns = AppStrings.translate(reader, "thread.snoozeWhenTomorrow", ["time": time])
     case .weekday:
-        let weekday = DateFormatter()
-        weekday.calendar = calendar
-        weekday.locale = .autoupdatingCurrent
-        weekday.timeZone = calendar.timeZone
-        weekday.dateFormat = "EEEE"
-        return AppStrings.translate(
-            locale,
-            "domain.snoozeBackWeekday",
-            ["day": weekday.string(from: until), "time": clock]
+        let weekday = TimestampFormat.weekday(until, locale: reader, timeZone: zone)
+        returns = AppStrings.translate(
+            reader, "thread.snoozeWhenWeekday", ["weekday": weekday, "time": time]
         )
     case .date:
-        let day = DateFormatter()
-        day.calendar = calendar
-        day.locale = .autoupdatingCurrent
-        day.timeZone = calendar.timeZone
-        day.dateFormat = DateFormatter.dateFormat(
-            fromTemplate: "dMMM", options: 0, locale: .autoupdatingCurrent
-        )
-        return AppStrings.translate(
-            locale, "domain.snoozeBackDate", ["date": day.string(from: until)]
-        )
+        let date = TimestampFormat.shortDate(until, locale: reader, timeZone: zone)
+        returns = AppStrings.translate(reader, "thread.snoozeWhenDate", ["date": date])
     }
+    return AppStrings.translate(reader, lead.rawValue, ["when": returns])
 }
 
 /// The instant a client sends. Always UTC ISO-8601 without fractional seconds,
