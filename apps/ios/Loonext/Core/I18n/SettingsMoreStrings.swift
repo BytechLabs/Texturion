@@ -1110,6 +1110,7 @@ private let settingsMoreIosRemindersEn: [String: String] = [
     "settingsMore.remindersSaved": "Saved. New tasks will carry these reminders.",
     "settingsMore.remindersUpdatingOne": "Saved. Reminders for one booked task are being updated.",
     "settingsMore.remindersUpdatingMany": "Saved. Reminders for {count} booked tasks are being updated.",
+    "settingsMore.remindersRemovedUnsaved": "You removed every reminder. They still go out until you save.",
     "settingsMore.remindersSetUpUsual": "Set up the usual two",
     "settingsMore.remindersTitle": "Appointment reminders",
 ]
@@ -1134,6 +1135,7 @@ private let settingsMoreIosRemindersFr: [String: String] = [
     "settingsMore.remindersSaved": "Enregistré. Les nouvelles tâches porteront ces rappels.",
     "settingsMore.remindersUpdatingOne": "Enregistré. Les rappels d'une tâche planifiée sont en cours de mise à jour.",
     "settingsMore.remindersUpdatingMany": "Enregistré. Les rappels de {count} tâches planifiées sont en cours de mise à jour.",
+    "settingsMore.remindersRemovedUnsaved": "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
     "settingsMore.remindersSetUpUsual": "Créer les deux rappels habituels",
     "settingsMore.remindersTitle": "Rappels de rendez-vous",
 ]

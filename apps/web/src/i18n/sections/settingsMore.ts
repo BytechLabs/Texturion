@@ -610,6 +610,7 @@ export const settingsMoreEn = {
   remindersOffBody:
     "Reminders are off. Nothing goes out automatically until you set one up — " +
     "a task booked for tomorrow gets no text from us today.",
+  remindersRemovedUnsaved: "You removed every reminder. They still go out until you save.",
   remindersSetUpUsual: "Set up the usual two",
   remindersOffsetLabel: "How long before the appointment",
   remindersToggleAria: "{when} reminder",
@@ -1858,6 +1859,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Les rappels sont désactivés. Rien ne part automatiquement tant que vous " +
     "n'en configurez pas un — une tâche prévue pour demain ne reçoit aucun " +
     "texto de notre part aujourd'hui.",
+  remindersRemovedUnsaved: "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
   remindersSetUpUsual: "Configurer les deux habituels",
   remindersOffsetLabel: "Combien de temps avant le rendez-vous",
   remindersToggleAria: "Rappel {when}",

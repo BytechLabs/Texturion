@@ -31,6 +31,7 @@ struct ContactFieldsCard: View {
     let scope: SettingsScope
 
     @State private var loaded = false
+    @State private var loadError: String?
     @State private var saved: [ContactFieldDef] = []
     @State private var draft: [ContactFieldDef] = []
     /// Rows added in this session. A SAVED row's key and type are frozen —
@@ -54,7 +55,12 @@ struct ContactFieldsCard: View {
             title: t(ContactFields.Copy.heading), anchor: "contact-fields",
             description: t(ContactFields.Copy.intro)
         ) {
-            if !loaded {
+            if let loadError {
+                LoadError(message: loadError, variant: .inline) {
+                    self.loadError = nil
+                    Task { await load() }
+                }
+            } else if !loaded {
                 Text(t("settings.contactFieldsLoading"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -141,14 +147,17 @@ struct ContactFieldsCard: View {
     }
 
     private func load() async {
-        guard let response = try? await scope.repo.contactFields(scope.companyId) else {
+        do {
+            let response = try await scope.repo.contactFields(scope.companyId)
+            saved = response.data
+            draft = response.data
+            cap = response.cap
             loaded = true
+        } catch is CancellationError {
             return
+        } catch {
+            loadError = error.userMessage
         }
-        saved = response.data
-        draft = response.data
-        cap = response.cap
-        loaded = true
     }
 
     private func commit() async {

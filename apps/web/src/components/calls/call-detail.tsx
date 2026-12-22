@@ -63,6 +63,18 @@ export function CallDetailSkeleton() {
   );
 }
 
+function AllCallsLink() {
+  const t = useT();
+  return (
+    <Button variant="ghost" size="sm" asChild className="-ml-2">
+      <Link href="/calls">
+        <ArrowLeft strokeWidth={1.75} aria-hidden />
+        {t("shell.allCalls")}
+      </Link>
+    </Button>
+  );
+}
+
 export function CallDetail({ sessionId }: { sessionId: string }) {
   const t = useT();
   const call = useCall(sessionId);
@@ -81,7 +93,12 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
     // A 404 here is also what a member without access to this call's number
     // gets — deliberately indistinguishable, so a permalink cannot be used to
     // prove a call exists.
-    return <LoadError onRetry={() => void call.refetch()} />;
+    return (
+      <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-6 sm:px-6">
+        <AllCallsLink />
+        <LoadError onRetry={() => void call.refetch()} />
+      </div>
+    );
   }
 
   // A list row cannot say whether its words were attempted, so that sentence waits for the detail.
@@ -92,12 +109,7 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-6 sm:px-6">
-      <Button variant="ghost" size="sm" asChild className="-ml-2">
-        <Link href="/calls">
-          <ArrowLeft strokeWidth={1.75} aria-hidden />
-          {t("shell.allCalls")}
-        </Link>
-      </Button>
+      <AllCallsLink />
 
       <RecordHeader
         title={<h1 className="text-xl font-semibold">{who}</h1>}

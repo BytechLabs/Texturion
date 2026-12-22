@@ -12,6 +12,7 @@ import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
@@ -84,13 +85,17 @@ export function ContactFieldsCard({ canEdit }: { canEdit: boolean }) {
     if (query.data) setDraft(query.data.data);
   }, [query.data]);
 
-  if (query.isPending || draft === null) {
+  if (draft === null) {
     return (
       <SettingsCard id="contact-fields"
         title={t(CONTACT_FIELDS_COPY.heading)}
         description={t(CONTACT_FIELDS_COPY.intro)}
       >
-        <Skeleton className="h-24 w-full" />
+        {query.isError ? (
+          <LoadError variant="inline" onRetry={() => void query.refetch()} />
+        ) : (
+          <Skeleton className="h-24 w-full" />
+        )}
       </SettingsCard>
     );
   }
