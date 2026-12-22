@@ -14,6 +14,7 @@
 --   BC-7  the cap, reported rather than silently truncating
 --   BC-8  argument coherence (an assign with no target must not unassign 300)
 --   BC-9  a target tag or assignee from another workspace is refused (#572)
+--   BC-10 every inbox filter selects the same rows in both functions
 --
 -- One transaction, rolled back. Fixtures use a 'bc' id prefix.
 
@@ -571,6 +572,105 @@ begin
   raise notice 'BC-9 PASSED: a bulk action cannot borrow another workspace''s ids';
 end $$;
 
-select 'bulk_conversations.test.sql: BC-1..BC-9 PASSED' as result;
+-- ===========================================================================
+-- BC-10. Every filter selects the rows the list shows, in every combination.
+--
+--        A filter the list takes and this does not turns "close everything in
+--        this view" into "close everything else too".
+-- ===========================================================================
+do $$
+declare
+  co        uuid := 'bc000000-0000-4000-8000-000000000002';
+  us        uuid := 'bc000000-0000-4000-8000-000000000001';
+  line_a    uuid := 'bc000000-0000-4000-8000-000000000010';
+  line_b    uuid := 'bc000000-0000-4000-8000-000000000011';
+  pane_tag  uuid;
+  f         record;
+  res       jsonb;
+  listed    uuid[];
+  acted     uuid[];
+  checked   int := 0;
+  distinct_sets int;
+begin
+  insert into public.tags (company_id, name) values (co, 'bc-pane') returning id into pane_tag;
+
+  with made as (
+    insert into public.contacts (company_id, phone_e164, name)
+    select co, '+1212777000' || g, 'Pane ' || g from generate_series(1, 6) g
+    returning id, name
+  )
+  insert into public.conversations
+    (company_id, contact_id, phone_number_id, status, last_message_at,
+     assigned_user_id, awaiting_reply_since)
+  select co, id, case when name = 'Pane 4' then line_b else line_a end, 'open', now(),
+         case when name = 'Pane 3' then us end,
+         case when name in ('Pane 2', 'Pane 5') then now() end
+    from made;
+
+  insert into public.conversation_snoozes (conversation_id, company_id, user_id, until)
+  select c.id, co, us, now() + case ct.name when 'Pane 1' then interval '1 day'
+                                            when 'Pane 5' then interval '1 day'
+                                            else interval '-1 day' end
+    from public.conversations c join public.contacts ct on ct.id = c.contact_id
+   where ct.company_id = co and ct.name in ('Pane 1', 'Pane 5', 'Pane 6');
+
+  -- Pane 2 has an unread message. In Pane 6 the newest message is the reader's
+  -- own, sent after they read everything else, so it is not unread.
+  insert into public.conversation_unread_basis
+    (conversation_id, company_id, latest_at, latest_by, other_at)
+  select c.id, co, now(), case when ct.name = 'Pane 6' then us end, now() - interval '2 hours'
+    from public.conversations c join public.contacts ct on ct.id = c.contact_id
+   where ct.company_id = co and ct.name in ('Pane 2', 'Pane 6')
+  on conflict (conversation_id) do update
+    set latest_at = excluded.latest_at, latest_by = excluded.latest_by, other_at = excluded.other_at;
+  insert into public.conversation_reads (conversation_id, user_id, last_read_at)
+  select c.id, us, now() - interval '1 hour'
+    from public.conversations c join public.contacts ct on ct.id = c.contact_id
+   where ct.company_id = co and ct.name = 'Pane 6';
+
+  create temporary table bc_sets (ids uuid[]) on commit drop;
+  for f in
+    select * from unnest(array['exclude', 'only', 'all']) as snoozed,
+                  unnest(array[null, 'only', 'exclude']) as awaiting,
+                  unnest(array[false, true]) as unassigned,
+                  unnest(array[null, line_a, line_b]) as line,
+                  unnest(array[false, true]) as unread
+  loop
+    select coalesce(array_agg((row ->> 'id')::uuid order by row ->> 'id'), '{}') into listed
+      from public.api_list_conversations(
+        co, us, 1000, 'open', p_unread => f.unread, p_q => 'Pane', p_snoozed => f.snoozed,
+        p_awaiting => f.awaiting, p_unassigned => f.unassigned, p_phone_number_id => f.line
+      ) as row;
+
+    res := public.api_bulk_conversations(
+      co, us, 'add_tag', p_status => 'open', p_unread => f.unread, p_q => 'Pane',
+      p_target_tag_id => pane_tag, p_snoozed => f.snoozed, p_awaiting => f.awaiting,
+      p_unassigned => f.unassigned, p_phone_number_id => f.line);
+    select coalesce(array_agg((a ->> 'id')::uuid order by a ->> 'id'), '{}') into acted
+      from jsonb_array_elements(res -> 'applied') a;
+
+    if acted is distinct from listed then
+      raise exception 'BC-10 FAILED: with % the list shows % but bulk acted on %', f, listed, acted;
+    end if;
+    insert into bc_sets values (listed);
+    checked := checked + 1;
+  end loop;
+
+  select count(distinct ids) into distinct_sets from bc_sets;
+  if distinct_sets < 10 then
+    raise exception 'BC-10 FAILED: only % different results, so the fixtures prove little', distinct_sets;
+  end if;
+
+  -- An installed app that predates these filters must not reach snoozed threads.
+  res := public.api_bulk_conversations(
+    co, us, 'add_tag', p_status => 'open', p_q => 'Pane 1', p_target_tag_id => pane_tag);
+  if (res ->> 'matched')::int is distinct from 0 then
+    raise exception 'BC-10 FAILED: a snoozed thread was reached without asking for it';
+  end if;
+
+  raise notice 'BC-10 PASSED: % filter combinations match the list (% different sets)', checked, distinct_sets;
+end $$;
+
+select 'bulk_conversations.test.sql: BC-1..BC-10 PASSED' as result;
 
 rollback;

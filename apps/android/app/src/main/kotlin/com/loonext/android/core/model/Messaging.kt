@@ -699,6 +699,25 @@ data class BulkAppliedRow(
     val previous: JsonObject = JsonObject(emptyMap()),
 )
 
+/**
+ * Which conversations the inbox is showing. The list and "select all matching"
+ * send this same filter, so a bulk action reaches exactly the rows in the list.
+ */
+@Serializable
+data class ConversationFilter(
+    val status: String? = null,
+    val assigned_user_id: String? = null,
+    val unassigned: Boolean? = null,
+    val phone_number_id: String? = null,
+    val tag_id: String? = null,
+    val is_spam: Boolean? = null,
+    val unread: Boolean? = null,
+    /** #293: "only" or "all". Null hides what this member snoozed. */
+    val snoozed: String? = null,
+    /** #508: "only" keeps threads nobody has replied to. Null shows both kinds. */
+    val awaiting: String? = null,
+)
+
 @Serializable
 data class BulkFailedRow(
     val id: String,

@@ -17,7 +17,6 @@ import com.loonext.android.core.model.CarrierStanding
 import com.loonext.android.core.model.ComposeResult
 import com.loonext.android.core.model.BulkConversationsResult
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.add
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.DestinationClock
@@ -25,6 +24,7 @@ import com.loonext.android.core.model.Conversation
 import com.loonext.android.core.model.LeadSource
 import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.ConversationEvent
+import com.loonext.android.core.model.ConversationFilter
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.GalleryItem
 import com.loonext.android.core.model.Member
@@ -53,9 +53,11 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
 /** POST /v1/messages/send request body. */
@@ -151,44 +153,26 @@ class MessagingRepository(private val api: ApiClient) {
 
     suspend fun conversations(
         companyId: String,
-        status: String? = null,
-        assignedUserId: String? = null,
-        tagId: String? = null,
-        spam: Boolean? = null,
-        unread: Boolean? = null,
+        filter: ConversationFilter = ConversationFilter(),
         pinned: String? = null,
-        /**
-         * #293: null is the server's default — the ordinary inbox hides what
-         * this member deferred. Only "only" (the Snoozed view) and "all"
-         * (opting out of the filter entirely) ever travel.
-         */
-        snoozed: String? = null,
-        /**
-         * #508: "only" narrows to threads nobody has replied to yet — the #388
-         * lead clock, not `status`. Null is no filter at all (not "exclude"):
-         * the ordinary inbox shows answered and unanswered alike.
-         */
-        awaiting: String? = null,
         q: String? = null,
         cursor: String? = null,
         limit: Int = 25,
-        unassigned: Boolean = false,
-        phoneNumberId: String? = null,
         textableOnly: Boolean = false,
     ): Page<ConversationListItem> = api.get(
         "/v1/conversations",
         query = mapOf(
-            "status" to status,
-            "assigned_user_id" to assignedUserId,
-            "unassigned" to if (unassigned) "true" else null,
-            "phone_number_id" to phoneNumberId,
+            "status" to filter.status,
+            "assigned_user_id" to filter.assigned_user_id,
+            "unassigned" to filter.unassigned?.toString(),
+            "phone_number_id" to filter.phone_number_id,
             "textable" to if (textableOnly) "true" else null,
-            "tag_id" to tagId,
-            "is_spam" to spam?.toString(),
-            "unread" to unread?.toString(),
+            "tag_id" to filter.tag_id,
+            "is_spam" to filter.is_spam?.toString(),
+            "unread" to filter.unread?.toString(),
             "pinned" to pinned,
-            "snoozed" to snoozed,
-            "awaiting" to awaiting,
+            "snoozed" to filter.snoozed,
+            "awaiting" to filter.awaiting,
             "q" to q,
             "cursor" to cursor,
             "limit" to limit.toString(),
@@ -627,9 +611,7 @@ class MessagingRepository(private val api: ApiClient) {
         companyId: String,
         action: String,
         ids: List<String>? = null,
-        filterStatus: String? = null,
-        filterUnread: Boolean = false,
-        filterSpam: Boolean = false,
+        filter: ConversationFilter = ConversationFilter(),
         targetStatus: String? = null,
         targetUserId: String? = null,
         targetSpam: Boolean? = null,
@@ -643,11 +625,7 @@ class MessagingRepository(private val api: ApiClient) {
             if (ids != null) {
                 putJsonArray("ids") { ids.forEach { add(it) } }
             } else {
-                putJsonObject("filter") {
-                    if (filterStatus != null) put("status", filterStatus)
-                    if (filterUnread) put("unread", true)
-                    if (filterSpam) put("is_spam", true)
-                }
+                put("filter", Json.encodeToJsonElement(filter))
             }
             if (targetStatus != null) put("target_status", targetStatus)
             if (targetSpam != null) put("target_spam", targetSpam)

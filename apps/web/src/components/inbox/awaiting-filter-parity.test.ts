@@ -156,7 +156,7 @@ describe("#508 the unanswered filter is one predicate, three clients", () => {
   it("sends the same `awaiting` parameter from every client", () => {
     for (const [platform, path] of Object.entries(REQUESTS)) {
       const text = readFileSync(path, "utf8");
-      expect(text, platform).toMatch(/["']?awaiting["']?\s*[:=]/);
+      expect(text, platform).toMatch(/["']?awaiting["']?\s*(?:[:=]|to\b)/);
     }
   });
 

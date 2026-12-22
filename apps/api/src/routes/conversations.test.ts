@@ -2062,6 +2062,30 @@ describe("POST /v1/conversations/bulk (#275)", () => {
     });
   });
 
+  it("hands over every filter the list takes, and leaves snoozed threads out by default", async () => {
+    const { sb, calls } = bulkStub();
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const line = "7f3c2b1a-0d9e-4c8b-a7f6-5e4d3c2b1a09";
+    await post({
+      action: "mark_read",
+      filter: { unassigned: true, phone_number_id: line, snoozed: "only", awaiting: "only" },
+    });
+    await post({ action: "mark_read", filter: {} });
+    expect(calls[0]).toMatchObject({
+      p_unassigned: true,
+      p_phone_number_id: line,
+      p_snoozed: "only",
+      p_awaiting: "only",
+    });
+    expect(calls[1]).toMatchObject({
+      p_unassigned: false,
+      p_phone_number_id: null,
+      p_snoozed: "exclude",
+      p_awaiting: null,
+    });
+  });
+
   it("passes the caller's hidden numbers so the RPC can enforce #106", async () => {
     // The route cannot filter rows itself — it never sees them. What it MUST do
     // is hand over the deny list; forgetting it would make every bulk action
