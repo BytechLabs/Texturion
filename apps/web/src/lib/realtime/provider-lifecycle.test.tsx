@@ -1248,6 +1248,30 @@ describe("conversation.updated", () => {
     }
   });
 
+  it("refetches the open thread when its customer opts out", async () => {
+    vi.useFakeTimers();
+    try {
+      visibleNumbers = [{ id: "n1" }];
+      const { queryClient, emit, report } = setup();
+      await flush();
+      report(numberTopic("n1"), "SUBSCRIBED");
+      const thread = await watch(
+        queryClient,
+        keys.conversations.detail(COMPANY, CONVERSATION),
+        { ...listRow(), opted_out: false },
+      );
+
+      emit(numberTopic("n1"), "conversation.updated", {
+        conversation_id: CONVERSATION,
+        contact_id: listRow().contact_id,
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(thread.fetcher).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("refreshes the pinned supplement when a teammate edits a pin past the loaded pages", async () => {
     vi.useFakeTimers();
     try {
