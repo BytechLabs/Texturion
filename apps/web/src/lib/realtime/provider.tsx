@@ -621,6 +621,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       if (event.contact_id) {
         refreshSoon(keys.contacts.detail(companyId, event.contact_id));
         refreshSoon(keys.contacts.lists(companyId));
+        // The composer closes on the thread's own opted_out, not the contact's.
+        refreshSoon(keys.conversations.detail(companyId, id));
         refreshSoon(keys.conversations.events(companyId, id));
         return;
       }
