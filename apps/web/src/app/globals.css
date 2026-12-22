@@ -60,6 +60,9 @@
   --destructive: oklch(0.577 0.245 27.325); /* red-600 */
   --border: #e8e8e8; /* stone-200 */
   --input: #e8e8e8;
+  /* Outline of an empty checkbox, radio or switch. One grey for both themes: it
+     is all that identifies the control, so it holds 3:1 on every ground. */
+  --control: #777777;
   --ring: #3f3f3f; /* petrol focus rings (G11) */
 
   /* Semantic (muted, used sparingly — G2). */
@@ -199,6 +202,7 @@
   --color-info: var(--info);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-control: var(--control);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
