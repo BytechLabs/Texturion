@@ -283,7 +283,7 @@ function PrepaidYearNotice({
           type="checkbox"
           checked={acknowledged}
           onChange={(event) => onAcknowledgedChange(event.target.checked)}
-          className="mt-0.5 size-4 shrink-0 rounded border-input accent-primary"
+          className="mt-0.5 size-4 shrink-0 rounded border-control accent-primary"
         />
         <span>{copy.acknowledgement}</span>
       </label>
