@@ -11,6 +11,7 @@ export function PageHeader({
   title,
   description,
   status,
+  views,
   secondary,
   primary,
   className,
@@ -20,6 +21,8 @@ export function PageHeader({
   description?: React.ReactNode;
   /** A small status beside the title, such as whether the phone can ring. */
   status?: React.ReactNode;
+  /** A view switcher wide enough to need its own row on a phone. */
+  views?: React.ReactNode;
   /** Outline or ghost controls: Scheduled, Export, Import, a view switcher. */
   secondary?: React.ReactNode;
   /** The one main action. Pass a default (filled) Button. */
@@ -37,6 +40,7 @@ export function PageHeader({
         </div>
         {description && <p className="mt-1 text-sm text-app-muted">{description}</p>}
       </div>
+      {views && <div className="order-last w-full md:order-none md:w-auto">{views}</div>}
       {secondary && <div className="flex flex-wrap items-center gap-2">{secondary}</div>}
       {primary}
     </header>

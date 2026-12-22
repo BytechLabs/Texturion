@@ -334,7 +334,7 @@ function DispatchWorkspace({ job, timezone }: { job?: string; timezone: string }
               .filter((item) => item.assignee_id === block.assignee_id && item.starts_at > block.starts_at)
               .map((item) => plan.tasks.find((entry) => entry.id === item.task_id)?.title).filter(Boolean).join(", ")}</p>
           )}
-          <DispatchSchedule plan={plan} day={day} focused={person} editable={editable && !busy}
+          <DispatchSchedule key={day.date} plan={plan} day={day} focused={person} editable={editable && !busy}
             onSelect={select} onStageBlock={stageBlock} />
         </>
       )}
