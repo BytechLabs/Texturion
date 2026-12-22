@@ -19,12 +19,12 @@
   },
   "dependencies": {
     "@loonext/shared": "workspace:*",
-    "@supabase/supabase-js": "2.119.2",
-    "hono": "^4.13.23",
-    "jose": "6.2.18",
+    "@supabase/supabase-js": "2.120.0",
+    "hono": "^5.0.1",
+    "jose": "6.3.1",
     "parse5": "8.1.1",
     "posthog-node": "6.3.0",
-    "stripe": "23.2.0",
+    "stripe": "23.3.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
