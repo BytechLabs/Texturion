@@ -81,6 +81,7 @@ struct SettingsAuthClient: Sendable {
         friendlyName: String,
         locale: String? = nil
     ) async throws -> TotpEnrolment {
+        try await removeUnfinishedFactors(accessToken: accessToken)
         let data = try await request(
             method: "POST",
             path: "factors",
@@ -101,6 +102,19 @@ struct SettingsAuthClient: Sendable {
             secret: totp?["secret"]?.stringValue ?? "",
             uri: totp?["uri"]?.stringValue ?? ""
         )
+    }
+
+    /// GoTrue keeps a setup that was started and closed, and refuses a second
+    /// one with the same name.
+    private func removeUnfinishedFactors(accessToken: String) async throws {
+        let data = try await request(method: "GET", path: "user", body: nil, bearer: accessToken)
+        let user = (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue
+        for factor in user?["factors"]?.arrayValue ?? [] {
+            let fields = factor.objectValue
+            guard fields?["status"]?.stringValue != "verified",
+                  let id = fields?["id"]?.stringValue else { continue }
+            try await unenrollFactor(accessToken: accessToken, factorId: id)
+        }
     }
 
     func challengeFactor(accessToken: String, factorId: String) async throws -> String {
@@ -154,6 +168,7 @@ struct SettingsAuthClient: Sendable {
         friendlyName: String,
         locale: String? = nil
     ) async throws -> String {
+        try await removeUnfinishedFactors(accessToken: accessToken)
         let data = try await request(
             method: "POST",
             path: "factors",

@@ -122,7 +122,6 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
-    var savedCodes by remember { mutableStateOf(false) }
     var confirmingOff by remember { mutableStateOf(false) }
     // #473: null until the probe answers. Passkeys are offered only once this
     // domain has actually authorised this app — see PasskeyEnrolment.kt for why
@@ -133,7 +132,6 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
     val context = LocalContext.current
     val locale = LocalAppLocale.current
     val setupKeyLabel = t("settingsMore.setupKeyClipLabel")
-    val recoveryCodesLabel = t("settingsMore.recoveryCodesClipLabel")
     val factorTypes = mfa.factors.map { it.type }
     val missing = missingFactorTypes(factorTypes)
 
@@ -233,7 +231,6 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                         )
                         scope.graph.sessionStore.save(next.toSession())
                         val issued = scope.repo.issueRecoveryCodes()
-                        savedCodes = false
                         step = EnrolStep.Codes(issued.codes)
                         haptics.confirm()
                     }
@@ -289,7 +286,6 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                         coroutines.launch {
                             try {
                                 val issued = scope.repo.issueRecoveryCodes()
-                                savedCodes = false
                                 step = EnrolStep.Codes(issued.codes)
                             } catch (cause: Exception) {
                                 fail(cause)
@@ -415,7 +411,6 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                         scope.graph.sessionStore.save(next.toSession())
                         val issued = scope.repo.issueRecoveryCodes()
                         code = ""
-                        savedCodes = false
                         step = EnrolStep.Codes(issued.codes)
                         haptics.confirm()
                     } catch (cause: Exception) {
@@ -466,52 +461,14 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
             },
         )
 
-        is EnrolStep.Codes -> ConfirmDialog(
-            title = t("settingsMore.saveRecoveryCodes"),
-            body = t("settingsMore.saveRecoveryCodesBody"),
-            confirmLabel = t("settingsMore.savedThem"),
-            // The friction is the feature: this is the step people skip and
-            // then need six months later.
-            confirmEnabled = savedCodes,
-            // No way out but forward: see SettingsUi.ConfirmDialog.
-            dismissLabel = null,
-            onDismiss = {},
-            onConfirm = {
+        is EnrolStep.Codes -> RecoveryCodesDialog(
+            codes = current.codes,
+            onSaved = {
                 step = EnrolStep.Idle
-                savedCodes = false
                 onChanged()
                 scope.showMessage(
                     AppStrings.translate(locale, "settingsMore.twoFactorOn"),
                 )
-            },
-            extraContent = {
-                Spacer(Modifier.height(10.dp))
-                Column {
-                    current.codes.forEach { entry ->
-                        Text(entry, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = {
-                        copyToClipboard(
-                            context, recoveryCodesLabel, current.codes.joinToString("\n"),
-                        )
-                        savedCodes = true
-                        scope.showMessage(
-                            AppStrings.translate(locale, "settingsMore.copiedToast"),
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        if (savedCodes) {
-                            t("settingsMore.copied")
-                        } else {
-                            t("settingsMore.copyAllCodes")
-                        },
-                    )
-                }
             },
         )
 
@@ -555,4 +512,48 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
     }
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/** These codes are shown once, so this closes only after they are copied. */
+@Composable
+internal fun RecoveryCodesDialog(codes: List<String>, onSaved: () -> Unit) {
+    var copied by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val clipboardLabel = t("settingsMore.recoveryCodesClipLabel")
+    ConfirmDialog(
+        title = t("settingsMore.saveRecoveryCodes"),
+        body = t("settingsMore.saveRecoveryCodesBody"),
+        confirmLabel = t("settingsMore.savedThem"),
+        // The friction is the feature: this is the step people skip and
+        // then need six months later.
+        confirmEnabled = copied,
+        // No way out but forward: see SettingsUi.ConfirmDialog.
+        dismissLabel = null,
+        onDismiss = {},
+        onConfirm = onSaved,
+        extraContent = {
+            Spacer(Modifier.height(10.dp))
+            Column {
+                codes.forEach { entry ->
+                    Text(entry, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = {
+                    copyToClipboard(context, clipboardLabel, codes.joinToString("\n"))
+                    copied = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    if (copied) {
+                        t("settingsMore.copied")
+                    } else {
+                        t("settingsMore.copyAllCodes")
+                    },
+                )
+            }
+        },
+    )
 }

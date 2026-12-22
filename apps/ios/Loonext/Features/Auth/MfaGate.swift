@@ -33,12 +33,18 @@ struct MfaGateView: View {
     let onSatisfied: () -> Void
     let onSignOut: () -> Void
 
+    private struct IssuedCodes: Identifiable {
+        let id = UUID()
+        let codes: [String]
+    }
+
     private enum Step: Equatable {
         case loading
         /// Has a factor: ask for the six digits.
         case challenge
         /// Has none and the workspace insists: get one first.
         case enrol(factorId: String, uri: String, secret: String)
+        case enrolFailed
         /// The authenticator is gone. Burning a code turns the factor OFF.
         case recovery
     }
@@ -47,6 +53,7 @@ struct MfaGateView: View {
     @State private var code = ""
     @State private var busy = false
     @State private var error: String?
+    @State private var issuedCodes: IssuedCodes?
     @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
 
@@ -64,6 +71,12 @@ struct MfaGateView: View {
         .padding(.horizontal, 26)
         .background(BrandColor.canvas.ignoresSafeArea())
         .task(id: enrolmentRequired) { await prepare() }
+        .sheet(item: $issuedCodes) { issued in
+            RecoveryCodesSheet(codes: issued.codes) {
+                issuedCodes = nil
+                onSatisfied()
+            }
+        }
     }
 
     @ViewBuilder
@@ -71,6 +84,17 @@ struct MfaGateView: View {
         switch step {
         case .loading:
             ProgressView().tint(BrandColor.olive)
+        case .enrolFailed:
+            VStack(spacing: 16) {
+                LoadError(
+                    message: AppStrings.translate(appLocale, "shell.mfaSetupFailed"),
+                    variant: .card
+                ) {
+                    step = .loading
+                    Task { await prepare() }
+                }
+                signOutButton
+            }
         default:
             form
         }
@@ -157,14 +181,18 @@ struct MfaGateView: View {
 
             // Sign-out stays reachable on every gate in this app (#207): a
             // person who can satisfy neither path must still be able to get out.
-            Button(action: onSignOut) {
-                Text(AppStrings.translate(appLocale, "shell.signOut"))
-                    .font(.golos(12.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted600)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 12)
+            signOutButton
+                .padding(.top, 12)
         }
+    }
+
+    private var signOutButton: some View {
+        Button(action: onSignOut) {
+            Text(AppStrings.translate(appLocale, "shell.signOut"))
+                .font(.golos(12.5, weight: .semibold))
+                .foregroundStyle(BrandColor.muted600)
+        }
+        .buttonStyle(.plain)
     }
 
     private var codeField: some View {
@@ -259,8 +287,7 @@ struct MfaGateView: View {
                 secret: enrolment.secret
             )
         } catch {
-            self.error = AppStrings.translate(appLocale, "shell.mfaSetupFailed")
-            step = .challenge
+            step = .enrolFailed
         }
     }
 
@@ -316,9 +343,14 @@ struct MfaGateView: View {
             // Codes are issued only after the factor is verified: a set handed
             // out before the app is proven working would be recovery for a lock
             // that was never fitted.
-            if enrolling { _ = try? await repo.issueRecoveryCodes() }
+            var issued: RecoveryCodes?
+            if enrolling { issued = try? await repo.issueRecoveryCodes() }
             code = ""
-            onSatisfied()
+            if let issued {
+                issuedCodes = IssuedCodes(codes: issued.all)
+            } else {
+                onSatisfied()
+            }
         } catch {
             // One message for every failure mode: telling a wrong code apart
             // from an expired one helps an attacker more than the person

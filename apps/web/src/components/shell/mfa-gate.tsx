@@ -1,9 +1,10 @@
 "use client";
 
 import { ShieldAlert } from "lucide-react";
-import Link from "next/link";
+import { useState } from "react";
 
 import { MfaChallenge } from "@/components/auth/mfa-challenge";
+import { TwoFactorCard } from "@/components/settings/two-factor-card";
 import { GateSignOut } from "@/components/shell/gate-escape";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
@@ -49,7 +50,8 @@ function useSatisfied() {
  *
  * #314 `mfa_required` — the WORKSPACE requires a second factor, the grace
  * window has passed, and this person has no factor at all. The remedy is to
- * enrol, so this offers the route to enrolment.
+ * enrol, and the setup runs on the wall itself: this gate covers every page,
+ * Settings included, so a link to another page would only show the wall again.
  *
  * #496 `mfa_challenge_required` — this person HAS a factor and this session is
  * `aal1`. The remedy is a code, so this asks for one in place. Sending them to
@@ -66,6 +68,8 @@ function useSatisfied() {
 export function MfaGate({ children }: { children: React.ReactNode }) {
   const t = useT();
   const { company, onSatisfied } = useSatisfied();
+  // Issuing the codes already unlocks the workspace, and they are shown once.
+  const [savingCodes, setSavingCodes] = useState(false);
   const code =
     company.isError && company.error instanceof ApiError
       ? company.error.code
@@ -84,16 +88,16 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (code !== "mfa_required") return children;
+  if (code !== "mfa_required" && !savingCodes) return children;
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-5 px-6 text-center">
-      <ShieldAlert
-        className="size-8 text-amber-600 dark:text-amber-500"
-        strokeWidth={1.5}
-        aria-hidden
-      />
-      <div className="max-w-md space-y-2">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 py-10">
+      <div className="flex max-w-md flex-col items-center gap-3 text-center">
+        <ShieldAlert
+          className="size-8 text-amber-600 dark:text-amber-500"
+          strokeWidth={1.5}
+          aria-hidden
+        />
         <h1 className="text-lg font-semibold">
           {t("shell.mfaRequiredTitle")}
         </h1>
@@ -101,18 +105,15 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
           {t("shell.mfaRequiredBody")}
         </p>
       </div>
+      <div className="w-full max-w-md">
+        <TwoFactorCard onCodesOpenChange={setSavingCodes} />
+      </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button asChild>
-          {/* Settings → Account is reachable: every route that gets somebody
-              OUT of this state is company-exempt server-side, precisely so
-              this link cannot lead to another wall. */}
-          <Link href="/settings/account">{t("shell.mfaSetUp")}</Link>
-        </Button>
-        <Button variant="outline" onClick={onSatisfied}>
+        <Button variant="ghost" size="sm" onClick={onSatisfied}>
           {t("shell.mfaDone")}
         </Button>
+        <GateSignOut />
       </div>
-      <GateSignOut />
     </div>
   );
 }
