@@ -160,6 +160,8 @@ jobs:
           fi
           xcrun simctl list devices available | grep "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # Started here so its first-boot work overlaps the build, not the tests.
+          xcrun simctl boot "$UDID"
 
       # App Store Connect rejects an upload whose CFBundleVersion repeats one it
       # already accepted, so the build number cannot stay hardcoded at 1. The git
