@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.32.3](https://github.com/BytechLabs/Texturion/compare/api-v0.32.2...api-v0.32.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* call the inbox inbox and a task a task on every screen ([#1303](https://github.com/BytechLabs/Texturion/issues/1303)) ([08a9502](https://github.com/BytechLabs/Texturion/commit/08a9502ec00287966bce85775ec532ae01143883))
+* **inbox:** keep select all matching to the threads in the list ([#1294](https://github.com/BytechLabs/Texturion/issues/1294)) ([fbc01b4](https://github.com/BytechLabs/Texturion/commit/fbc01b46a15b666b341aceea0eb3f8af8bc40ebd))
+
 ## [0.32.2](https://github.com/BytechLabs/Texturion/compare/api-v0.32.1...api-v0.32.2) (2026-12-21)
 
 

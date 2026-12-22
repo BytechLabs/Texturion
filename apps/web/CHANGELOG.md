@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.34.2](https://github.com/BytechLabs/Texturion/compare/web-v0.34.1...web-v0.34.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **auth:** let people set up two-factor from the required screen ([#1293](https://github.com/BytechLabs/Texturion/issues/1293)) ([0065d42](https://github.com/BytechLabs/Texturion/commit/0065d42466fe1c9b96f95ac90af39ec6542fd4e8))
+* call the inbox inbox and a task a task on every screen ([#1303](https://github.com/BytechLabs/Texturion/issues/1303)) ([08a9502](https://github.com/BytechLabs/Texturion/commit/08a9502ec00287966bce85775ec532ae01143883))
+* **clients:** drop field names from errors and spell Français right ([#1300](https://github.com/BytechLabs/Texturion/issues/1300)) ([af34551](https://github.com/BytechLabs/Texturion/commit/af345519b29cedcf9d53d30e2874d71cf131cce3))
+* **clients:** fold the optional cancel questions ([#1306](https://github.com/BytechLabs/Texturion/issues/1306)) ([71d36a7](https://github.com/BytechLabs/Texturion/commit/71d36a716fb1eea927cee4d146c6ec1560fc7bbb))
+* **clients:** show one getting-started step at a time ([#1305](https://github.com/BytechLabs/Texturion/issues/1305)) ([274f869](https://github.com/BytechLabs/Texturion/commit/274f869a11cb103e69fb126e4a276c52e9faff8c))
+* **inbox:** close the composer live when a customer opts out ([#1296](https://github.com/BytechLabs/Texturion/issues/1296)) ([8e301ea](https://github.com/BytechLabs/Texturion/commit/8e301ea39ffe4b2a0874693f8219ca07bed9be68))
+* **inbox:** keep select all matching to the threads in the list ([#1294](https://github.com/BytechLabs/Texturion/issues/1294)) ([fbc01b4](https://github.com/BytechLabs/Texturion/commit/fbc01b46a15b666b341aceea0eb3f8af8bc40ebd))
+* **settings:** let reminders be turned off and say when a card did not load ([#1295](https://github.com/BytechLabs/Texturion/issues/1295)) ([cb10ca9](https://github.com/BytechLabs/Texturion/commit/cb10ca94a2bccab37d89ca88cfd5d63845a47ccd))
+* use a typed area code, name browsers and show call times ([#1301](https://github.com/BytechLabs/Texturion/issues/1301)) ([6d6ee54](https://github.com/BytechLabs/Texturion/commit/6d6ee546cd9eb6406d841d23ab6b09ed8e1278f8))
+* **web:** fit the tasks, contacts and planner screens on a phone ([#1298](https://github.com/BytechLabs/Texturion/issues/1298)) ([4a0e463](https://github.com/BytechLabs/Texturion/commit/4a0e4637b2f34b57ec9729d720808854c1772c97))
+* **web:** make empty checkboxes and switches visible ([#1297](https://github.com/BytechLabs/Texturion/issues/1297)) ([0939691](https://github.com/BytechLabs/Texturion/commit/0939691cfe1852730a8f2f98cc6ba2c684cd9c50))
+* **web:** show every chosen option the same way ([#1304](https://github.com/BytechLabs/Texturion/issues/1304)) ([cd68beb](https://github.com/BytechLabs/Texturion/commit/cd68beb2373e341ab4374f33a42708e388b4341d))
+
 ## [0.34.1](https://github.com/BytechLabs/Texturion/compare/web-v0.34.0...web-v0.34.1) (2026-11-27)
 
 

@@ -1,7 +1,7 @@
 {
-  "apps/api": "0.32.2",
-  "apps/web": "0.34.1",
-  "packages/shared": "0.25.1",
-  "apps/android": "0.29.1",
-  "apps/ios": "0.29.1"
+  "apps/api": "0.32.3",
+  "apps/web": "0.34.2",
+  "packages/shared": "0.25.2",
+  "apps/android": "0.29.2",
+  "apps/ios": "0.29.2"
 }
