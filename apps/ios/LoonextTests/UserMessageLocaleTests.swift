@@ -33,6 +33,23 @@ final class UserMessageLocaleTests: XCTestCase {
         XCTAssertEqual(error.userMessage(MessageLocale.en), "No such API key.")
     }
 
+    func testEnglishReaderDoesNotSeeAnInternalFieldName() {
+        let error = serverError(
+            "validation_failed",
+            "requested_area_code: 613 is not an assigned geographic US area code.; body: Pick another."
+        )
+        XCTAssertEqual(
+            error.userMessage(MessageLocale.en),
+            "613 is not an assigned geographic US area code. Pick another."
+        )
+        // Without its field name this one would not say what to fix.
+        let schemaWording = "name: Too big: expected string to have <=80 characters"
+        XCTAssertEqual(
+            serverError("validation_failed", schemaWording).userMessage(MessageLocale.en),
+            schemaWording
+        )
+    }
+
     func testFrenchReaderGetsTheCodesOwnSentence() {
         let error = serverError("not_found", "No such API key.")
         let shown = error.userMessage(MessageLocale.frCA)

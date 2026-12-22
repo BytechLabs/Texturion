@@ -51,6 +51,25 @@ class ApiExceptionLocaleTest {
     }
 
     @Test
+    fun `an English reader does not see an internal field name`() {
+        val cause = ApiException(
+            "validation_failed",
+            "requested_area_code: 613 is not an assigned geographic US area code.; body: Pick another.",
+            422,
+        )
+        assertEquals(
+            "613 is not an assigned geographic US area code. Pick another.",
+            cause.userMessage(MessageLocale.EN),
+        )
+        // Without its field name this one would not say what to fix.
+        val schemaWording = "name: Too big: expected string to have <=80 characters"
+        assertEquals(
+            schemaWording,
+            ApiException("validation_failed", schemaWording, 422).userMessage(MessageLocale.EN),
+        )
+    }
+
+    @Test
     fun `a French reader gets the code's sentence, because the server writes only English`() {
         /*
          * THE PREMISE THIS FILE USED TO CARRY WAS NEVER TRUE.
