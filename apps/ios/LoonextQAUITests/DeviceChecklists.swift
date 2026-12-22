@@ -206,7 +206,7 @@ final class DeviceChecklists: XCTestCase {
 
     func testVoicemailPlaybackProgress() throws {
         try signIn()
-        try waitFor(app.buttons["Conversations"].firstMatch).tap()
+        try waitFor(inboxTab).tap()
         try waitFor(app.buttons["Calls"].firstMatch).tap()
         try reveal(app.buttons["Play voicemail"].firstMatch).tap()
         try waitFor(app.buttons["Pause voicemail"].firstMatch)
@@ -216,7 +216,7 @@ final class DeviceChecklists: XCTestCase {
 
     func testEmergencyCallHandsOffToPhone() async throws {
         try signIn()
-        try waitFor(app.buttons["Conversations"].firstMatch).tap()
+        try waitFor(inboxTab).tap()
         try waitFor(app.buttons["Calls"].firstMatch).tap()
         try waitFor(app.buttons["Dial a number"].firstMatch).tap()
         try waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "9")).firstMatch).tap()
@@ -483,6 +483,10 @@ final class DeviceChecklists: XCTestCase {
             .tap()
     }
 
+    private var inboxTab: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["Inbox", "Boîte de réception"])).firstMatch
+    }
+
     private func assertNoMessageSend() async throws {
         let (data, _) = try await URLSession.shared.data(from: fixture.appendingPathComponent("__qa/writes"))
         let writes = try JSONDecoder().decode([Write].self, from: data)
@@ -497,7 +501,7 @@ final class DeviceChecklists: XCTestCase {
         app.launch()
         app.launchEnvironment.removeValue(forKey: "LOONEXT_QA_TEST_EMAIL")
         app.launchEnvironment.removeValue(forKey: "LOONEXT_QA_TEST_PASSWORD")
-        try waitFor(app.buttons["Conversations"].firstMatch, timeout: 30)
+        try waitFor(inboxTab, timeout: 30)
         let allow = app.buttons[french ? "Activer les notifications" : "Turn on notifications"].firstMatch
         if allow.waitForExistence(timeout: 4) {
             if notifications {
@@ -517,7 +521,7 @@ final class DeviceChecklists: XCTestCase {
     }
 
     private func openThread(_ name: String, back: String = "Back") throws {
-        let tab = try waitFor(app.buttons["Conversations"].firstMatch, timeout: 30)
+        let tab = try waitFor(inboxTab, timeout: 30)
         for _ in 0..<3 where !tab.isSelected {
             tab.tap()
         }

@@ -424,8 +424,8 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionTitle" to "Satisfaction",
         "inbox.satisfactionLoading" to "Reading your ratings…",
         "inbox.satisfactionGapNoneAsked" to
-            "No finished jobs have been asked about in this window. The question " +
-            "goes out a few hours after a job is marked done.",
+            "No finished tasks have been asked about in this window. The question " +
+            "goes out a few hours after a task is marked done.",
         "inbox.satisfactionGapNoneAnswered" to
             "Nobody has answered yet. Most people do not, which is why one answer " +
             "is worth reading rather than counting.",
@@ -448,9 +448,9 @@ object InboxStrings : AppStrings.Section {
             "noise, so this stays a coaching signal rather than a " +
             "scoreboard — turn it on in Settings.",
         "inbox.satisfactionMemberFallback" to "Member",
-        "inbox.satisfactionPoorOne" to "1 job needed a call back",
-        "inbox.satisfactionPoorMany" to "{count} jobs needed a call back",
-        "inbox.satisfactionOpenJob" to "Open job",
+        "inbox.satisfactionPoorOne" to "1 task needed a call back",
+        "inbox.satisfactionPoorMany" to "{count} tasks needed a call back",
+        "inbox.satisfactionOpenJob" to "Open task",
         "inbox.satisfactionByMember" to "{name} · {count} answered",
         "inbox.satisfactionMemberTooFew" to "Too few answers to average yet",
         "inbox.satisfactionTruncated" to "Showing the most recent {count} ratings.",
@@ -847,9 +847,8 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionTitle" to "Satisfaction",
         "inbox.satisfactionLoading" to "Lecture de vos évaluations…",
         "inbox.satisfactionGapNoneAsked" to
-            "Aucun travail terminé n'a fait l'objet d'une question durant cette " +
-            "période. La question part quelques heures après qu'un travail est " +
-            "marqué comme fait.",
+            "Aucune tâche terminée n'a fait l'objet d'une question durant cette " +
+            "période. La question part quelques heures après qu'une tâche est marquée comme faite.",
         "inbox.satisfactionGapNoneAnswered" to
             "Personne n'a répondu encore. La plupart des gens ne répondent pas, " +
             "c'est pourquoi une seule réponse vaut la peine d'être lue plutôt que " +
@@ -875,9 +874,9 @@ object InboxStrings : AppStrings.Section {
             "d'accompagnement plutôt qu'un tableau de classement — activez-les " +
             "dans les paramètres.",
         "inbox.satisfactionMemberFallback" to "Membre",
-        "inbox.satisfactionPoorOne" to "1 travail a nécessité un rappel",
-        "inbox.satisfactionPoorMany" to "{count} travaux ont nécessité un rappel",
-        "inbox.satisfactionOpenJob" to "Ouvrir le travail",
+        "inbox.satisfactionPoorOne" to "1 tâche a nécessité un rappel",
+        "inbox.satisfactionPoorMany" to "{count} tâches ont nécessité un rappel",
+        "inbox.satisfactionOpenJob" to "Ouvrir la tâche",
         "inbox.satisfactionByMember" to "{name} · {count} avec réponse",
         "inbox.satisfactionMemberTooFew" to "Trop peu de réponses pour faire une moyenne",
         "inbox.satisfactionTruncated" to

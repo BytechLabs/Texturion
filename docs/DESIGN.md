@@ -116,7 +116,7 @@ ratios, which fail only when something is genuinely wrong.
 ## G3. App architecture & navigation
 
 - The signed-in sidebar groups Search, For you and Lou above the selected number.
-  The number expands Messages and Calls, with Scheduled under Messages. Calls
+  The number expands Inbox and Calls, with Scheduled under Inbox. Calls
   and its voicemail view follow the same number.
   Tasks, Planner, saved task views and Contacts use workspace data. The
   icon rail has the same order and opens Planner and saved views from Task
@@ -128,7 +128,7 @@ ratios, which fail only when something is genuinely wrong.
   Middle: conversation list, 360px, own scroll.
   Right: thread pane (flexible) with a 320px contact panel toggled by an info button
   (persisted preference).
-- Below the desktop breakpoint the bottom tab bar shows For you, Conversations,
+- Below the desktop breakpoint the bottom tab bar shows For you, Inbox,
   Tasks, Lou and More. It uses the target sizing in `docs/APP-LAYOUT-V2.md` §7
   and safe-area padding. More opens the account and workspace sheet.
 - **URLs:** `/inbox` (list; `?status=&assignee=&tag=&q=` filters in the URL),
@@ -295,6 +295,16 @@ Left-nav settings layout (mobile: stacked list → detail pages). Sections:
   client, in the catalogues, the marketing pages, push and email copy. French already says
   *conversation*. The catalogue key names keep `thread` in them (`thread.*` is the screen's
   namespace); only the words people read changed.
+- **Inbox**, never "Messages" or "Conversations", for the place conversations are listed:
+  the sidebar, the phone tab, the switch beside Calls and the page heading. French says
+  *Boîte de réception*. A *conversation* is what the inbox holds, and "Messages" stays for
+  the messages themselves (the Messages filter on a contact, the Messages settings group).
+- **Task**, never "job", for the record in Tasks: "Task created", "Delete text and task",
+  "Open task". French says *tâche*, never *travail*. "Job" stays for the work itself, away
+  from the app: a job-site address, "out on the job", and what a customer reads, such as
+  the job photos page. Each is a named exception in the guard. A booked task the customer
+  is reminded of is their **appointment**. The rated work is "the work". Catalogue key
+  names and code keep `job` in them; only the words people read changed.
 - **Number**, never "line", for a phone number: "How this number answers", "this number's
   hours", "our business number", "Number busy". A number is what the customer dials and
   what the plan sells, so one word covers both. "Line" keeps its other meanings: a line of
@@ -312,8 +322,9 @@ Left-nav settings layout (mobile: stacked list → detail pages). Sections:
   other meanings, such as a customer's message history.
 - The guard: `apps/web/src/i18n/retired-words.test.ts`, `RetiredWordsTest.kt` (Android) and
   `RetiredWordsTests.swift` (iOS) read each client's English catalogue and fail when a
-  value says "label" (a tag), "thread" (a conversation), a phone line, "History" as a name or
-  "Activity log" without a named exception, or when an exception stops matching. A new
+  value says "label" (a tag), "thread" (a conversation), "job" (a task), a phone line,
+  "History" as a name or "Activity log" without a named exception, when a menu row calls the
+  inbox something else, or when an exception stops matching. A new
   retired word goes in the same three tests.
 
 ## G11. Accessibility & quality bar

@@ -115,7 +115,7 @@ describe(TrashList, () => {
     ];
     render(<TrashList />);
     expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(2);
-    expect(screen.getByText("Includes job #123")).toBeDefined();
+    expect(screen.getByText("Includes task #123")).toBeDefined();
   });
 
   it("makes Delete forever wait for the typed word, and purges only then", () => {

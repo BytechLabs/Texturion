@@ -58,16 +58,16 @@ describe(satisfactionArcDirection, () => {
 
 describe(poorRatingLine, () => {
   it("SF-6: counts as work to do, and gets the singular right", () => {
-    expect(poorRatingLine(1, sayEn)).toBe("1 job needed a call back");
-    expect(poorRatingLine(3, sayEn)).toBe("3 jobs needed a call back");
+    expect(poorRatingLine(1, sayEn)).toBe("1 task needed a call back");
+    expect(poorRatingLine(3, sayEn)).toBe("3 tasks needed a call back");
   });
 
   it("SF-8 (#228): the French agrees its VERB with the count", () => {
     // Why these are two whole sentences and not a count plus a shared tail.
     // English changes one letter; French changes the verb, so a fragment
     // would be wrong in one of the two cases whichever way it was written.
-    expect(poorRatingLine(1, sayFr)).toBe("1 travail a nécessité un rappel");
-    expect(poorRatingLine(3, sayFr)).toBe("3 travaux ont nécessité un rappel");
+    expect(poorRatingLine(1, sayFr)).toBe("1 tâche a nécessité un rappel");
+    expect(poorRatingLine(3, sayFr)).toBe("3 tâches ont nécessité un rappel");
     expect(poorRatingLine(3, sayFr), "a variable survived").not.toMatch(/\{/);
   });
 });

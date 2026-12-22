@@ -80,7 +80,7 @@ export function pipelineDeleteWarning(stage: PipelineStage): string {
   return (
     `"${label}" is one of the four stages your pipeline report counts. ` +
     `Deleting it removes that tag from every conversation it is on, and those ` +
-    `jobs stop counting. Renaming it is safe if you just want it called ` +
+    `conversations stop counting. Renaming it is safe if you just want it called ` +
     `something else.`
   );
 }

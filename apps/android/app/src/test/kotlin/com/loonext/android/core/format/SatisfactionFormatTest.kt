@@ -61,7 +61,7 @@ class SatisfactionFormatTest {
 
     @Test
     fun `counts poor ratings as work, and gets the singular right`() {
-        assertEquals("1 job needed a call back", SatisfactionFormat.poorRatingLine(1))
-        assertEquals("3 jobs needed a call back", SatisfactionFormat.poorRatingLine(3))
+        assertEquals("1 task needed a call back", SatisfactionFormat.poorRatingLine(1))
+        assertEquals("3 tasks needed a call back", SatisfactionFormat.poorRatingLine(3))
     }
 }

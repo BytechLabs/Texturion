@@ -95,7 +95,7 @@ class ShellWidthRenderTest {
                 if (more) Text("Account sheet opened")
             }
         }
-        compose.onNodeWithContentDescription("Conversations").assertIsSelected()
+        compose.onNodeWithContentDescription("Inbox").assertIsSelected()
         compose.onNodeWithText("Service", substring = true).performTouchInput { longClick() }
         compose.runOnIdle {
             val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
@@ -108,7 +108,7 @@ class ShellWidthRenderTest {
         writePng(compose.onRoot().captureToImage().asAndroidBitmap(), "issue-877-conversations")
         compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Account sheet opened").assertExists()
-        compose.onNodeWithContentDescription("Conversations").assertIsSelected()
+        compose.onNodeWithContentDescription("Inbox").assertIsSelected()
     }
 
     @Test

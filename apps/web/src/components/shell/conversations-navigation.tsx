@@ -12,7 +12,7 @@ import { PhoneLineNavigation } from "./phone-line";
 const SCHEDULED_HREF = "/inbox/scheduled";
 
 const destinations = [
-  { href: "/inbox", label: "shell.navMessages" },
+  { href: "/inbox", label: "shell.navInbox" },
   { href: "/calls", label: "shell.navCalls" },
 ] as const;
 
@@ -24,7 +24,7 @@ export function ConversationsNavigation() {
 
   return (
     <div className="shrink-0 border-b border-app-line px-4 pb-2 lg:hidden">
-      <nav aria-label={t("shell.navConversations")}>
+      <nav aria-label={t("shell.navInbox")}>
         <PhoneLineNavigation>
           <div className="ml-4 flex gap-1">
             {destinations.map(({ href, label }) => {

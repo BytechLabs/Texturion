@@ -80,8 +80,6 @@ export const shellEn = {
    */
   navForYouTitleCase: "For You",
   navInbox: "Inbox",
-  navMessages: "Messages",
-  navConversations: "Conversations",
   navLou: "Lou",
   navMore: "More",
   navPlanner: "Planner",
@@ -506,8 +504,6 @@ export const shellFr: Translated<typeof shellEn> = {
   navForYou: "Pour vous",
   navForYouTitleCase: "Pour vous",
   navInbox: "Boîte de réception",
-  navMessages: "Messages",
-  navConversations: "Conversations",
   navLou: "Lou",
   navMore: "Plus",
   navPlanner: "Planificateur",

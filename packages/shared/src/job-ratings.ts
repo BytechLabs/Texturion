@@ -94,5 +94,5 @@ export const JOB_RATED_EVENT = "job_rated";
 
 /** The timeline line, on every client. */
 export function jobRatedLine(score: number): string {
-  return `They rated the job ${score} out of 5`;
+  return `They rated the work ${score} out of 5`;
 }

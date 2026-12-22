@@ -23,7 +23,7 @@ object ApiKeysStrings : AppStrings.Section {
         "apiKeys.title" to "API keys",
         "apiKeys.intro" to
             "A key lets another app work with this workspace on your behalf — read " +
-            "your customers, add jobs, or send a text. You choose what each key can " +
+            "your customers, add tasks, or send a text. You choose what each key can " +
             "do, and you can switch one off at any time.",
         "apiKeys.developerNote" to "Your developer will know what to do with this.",
         "apiKeys.empty" to "No keys yet.",
@@ -77,8 +77,8 @@ object ApiKeysStrings : AppStrings.Section {
         "apiKeys.scope.messagesSend" to "Send texts to your customers",
         "apiKeys.scope.contactsRead" to "See your customer list",
         "apiKeys.scope.contactsWrite" to "Add and update customers",
-        "apiKeys.scope.tasksRead" to "See jobs",
-        "apiKeys.scope.tasksWrite" to "Add and update jobs",
+        "apiKeys.scope.tasksRead" to "See tasks",
+        "apiKeys.scope.tasksWrite" to "Add and update tasks",
     )
 
     override val frCA = mapOf(

@@ -77,7 +77,7 @@ export const SETTINGS_NAV: NavItem = {
 
 export const MOBILE_NAV: NavItem[] = [
   { ...FOR_YOU_NAV, labelKey: "shell.navForYou" },
-  { ...INBOX_NAV, labelKey: "shell.navConversations" },
+  INBOX_NAV,
   TASKS_NAV,
   LOU_NAV,
 ];

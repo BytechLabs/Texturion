@@ -171,7 +171,7 @@ function submitMovedTime(timeZone: string, value: string) {
   };
   renderCard();
 
-  fireEvent.click(screen.getByRole("button", { name: "The job was moved" }));
+  fireEvent.click(screen.getByRole("button", { name: "The task was moved" }));
   fireEvent.change(screen.getByLabelText("New date and time"), {
     target: { value },
   });
@@ -484,13 +484,13 @@ describe("#245 two-way calendar settings", () => {
     };
     renderCard();
 
-    expect(screen.getByText("This job moved in two places")).toBeInstanceOf(Element);
+    expect(screen.getByText("This task moved in two places")).toBeInstanceOf(Element);
     expect(screen.getByText("What differs")).toBeInstanceOf(Element);
     expect(screen.getByText("Different start time")).toBeInstanceOf(Element);
     expect(screen.getByText("Different end time")).toBeInstanceOf(Element);
     expect(screen.getByText("Different time zone")).toBeInstanceOf(Element);
-    expect(screen.getByText("Different job title")).toBeInstanceOf(Element);
-    expect(screen.getByText(/job notes differ too/i).textContent).toMatch(
+    expect(screen.getByText("Different task title")).toBeInstanceOf(Element);
+    expect(screen.getByText(/task notes differ too/i).textContent).toMatch(
       /choice also keeps that copy's notes/i,
     );
     expect(screen.getAllByText("Starts")).toHaveLength(2);
@@ -503,7 +503,7 @@ describe("#245 two-way calendar settings", () => {
     expect(screen.getByText(/Maria Chen changed the Loonext schedule/i)).toBeInstanceOf(Element);
     expect(screen.getByText(/observed the Google Calendar schedule/i)).toBeInstanceOf(Element);
     expect(screen.getByText(/Conflict detected on/i)).toBeInstanceOf(Element);
-    expect(screen.getByRole("link", { name: "Open job" }).getAttribute("href"))
+    expect(screen.getByRole("link", { name: "Open task" }).getAttribute("href"))
       .toBe("/tasks?task=task-1");
 
     fireEvent.click(
@@ -651,7 +651,7 @@ describe("#245 two-way calendar settings", () => {
     };
     renderCard();
 
-    expect(screen.getByText("This job became an all-day event")).toBeInstanceOf(Element);
+    expect(screen.getByText("This task became an all-day event")).toBeInstanceOf(Element);
     expect(screen.getByText(/needs a real start time/i)).toBeInstanceOf(Element);
     expect(screen.queryByRole("button", { name: /keep/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /cancelled/i })).toBeNull();
@@ -672,7 +672,7 @@ describe("#245 two-way calendar settings", () => {
     renderCard();
 
     expect(
-      screen.getByText("This calendar event needs a valid job title"),
+      screen.getByText("This calendar event needs a valid task title"),
     ).toBeInstanceOf(Element);
     expect(screen.getByText(/500 characters or fewer/i)).toBeInstanceOf(Element);
   });

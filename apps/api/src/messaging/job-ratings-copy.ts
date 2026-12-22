@@ -32,7 +32,7 @@ interface PoorRatingPushCopy {
 const EN: PoorRatingPushCopy = {
   title: "A customer was not happy",
   body: (score) =>
-    `They rated a finished job ${score} out of 5. ` +
+    `They rated finished work ${score} out of 5. ` +
     "Today is when that is still fixable.",
 };
 

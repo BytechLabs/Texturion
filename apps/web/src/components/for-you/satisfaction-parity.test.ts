@@ -94,7 +94,7 @@ const CARD_FRAGMENTS: readonly string[] = [
   "Down from ",
   "No comparison data for the prior {days} days",
   "About the same as the prior {days} days",
-  "Open job",
+  "Open task",
   "Details",
   "Hide details",
   "Asked",
@@ -112,8 +112,8 @@ const GAP_FRAGMENTS: readonly string[] = [
   "Too few answers to average yet",
   "Nobody has answered yet",
   "worth reading rather than counting",
-  "No finished jobs have been asked about in this window",
-  "a few hours after a job is marked done",
+  "No finished tasks have been asked about in this window",
+  "a few hours after a task is marked done",
   "Per-person scores are off",
   "coaching signal rather than a ",
   "turn it on in Settings",
@@ -197,7 +197,7 @@ ${readFileSync(IOS_CATALOGUE, "utf8")}`);
   });
 
   it("gets the singular right on the count that matters", () => {
-    // "1 jobs needed a call back" is the kind of thing that makes a careful
+    // "1 tasks needed a call back" is the kind of thing that makes a careful
     // reader stop trusting the rest of the panel — and this line is the one
     // they are most likely to be reading closely.
     //
@@ -225,16 +225,16 @@ ${readFileSync(IOS_CATALOGUE, "utf8")}`);
         text.split("satisfactionPoorMany").length - 1,
         `${platform} is missing a language half of satisfactionPoorMany`,
       ).toBe(2);
-      expect(text, `${platform} English singular`).toContain("1 job needed a call back");
+      expect(text, `${platform} English singular`).toContain("1 task needed a call back");
       expect(text, `${platform} English plural`).toContain(
-        "{count} jobs needed a call back",
+        "{count} tasks needed a call back",
       );
       // The French, where the difference is the VERB rather than an "s".
       expect(text, `${platform} French singular`).toContain(
-        "1 travail a nécessité un rappel",
+        "1 tâche a nécessité un rappel",
       );
       expect(text, `${platform} French plural`).toContain(
-        "{count} travaux ont nécessité un rappel",
+        "{count} tâches ont nécessité un rappel",
       );
     }
 

@@ -44,11 +44,11 @@ object ShellStrings : AppStrings.Section {
         "push.channelTaskRemindersName" to
             "Task reminders",
         "push.channelTaskRemindersDesc" to
-            "Jobs you are assigned, shortly before they are due.",
+            "Tasks you are assigned, shortly before they are due.",
         "push.channelAssignmentsName" to
             "Assigned to you",
         "push.channelAssignmentsDesc" to
-            "Conversations and jobs a teammate puts on your name.",
+            "Conversations and tasks a teammate puts on your name.",
         "push.channelUrgentName" to
             "Urgent alerts",
         "push.channelUrgentDesc" to
@@ -64,8 +64,6 @@ object ShellStrings : AppStrings.Section {
         // ── The nav pill, and what a screen reader calls it ───────────────────
         "shell.navForYou" to "For you",
         "shell.navInbox" to "Inbox",
-        "shell.navConversations" to "Conversations",
-        "shell.navMessages" to "Messages",
         "shell.navLou" to "Lou",
         "shell.navMore" to "More",
         "shell.phoneLine" to "Phone line",
@@ -373,11 +371,11 @@ object ShellStrings : AppStrings.Section {
         "push.channelTaskRemindersName" to
             "Rappels de tâches",
         "push.channelTaskRemindersDesc" to
-            "Les travaux qui vous sont assignés, peu avant l'heure prévue.",
+            "Les tâches qui vous sont assignées, peu avant l'heure prévue.",
         "push.channelAssignmentsName" to
             "Assigné à vous",
         "push.channelAssignmentsDesc" to
-            "Les conversations et les travaux qu'un collègue met à votre nom.",
+            "Les conversations et les tâches qu'un collègue met à votre nom.",
         "push.channelUrgentName" to
             "Alertes urgentes",
         "push.channelUrgentDesc" to
@@ -392,8 +390,6 @@ object ShellStrings : AppStrings.Section {
             "Appels en sonnerie vers votre numéro d'affaires.",
         "shell.navForYou" to "Pour vous",
         "shell.navInbox" to "Boîte de réception",
-        "shell.navConversations" to "Conversations",
-        "shell.navMessages" to "Messages",
         "shell.navLou" to "Lou",
         "shell.navMore" to "Plus",
         "shell.phoneLine" to "Ligne téléphonique",

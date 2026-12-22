@@ -105,7 +105,7 @@ async function refuseShare(
   const { data, error } = await query.limit(1);
   if (error) throw new Error(`task lookup failed: ${error.message}`);
   const task = (data ?? [])[0] as { conversation_id: string | null } | undefined;
-  if (!task) return errorResponse(c, "not_found", "No such job.");
+  if (!task) return errorResponse(c, "not_found", "No such task.");
   if (task.conversation_id) {
     try {
       await requireConversationAccess(db, {
@@ -118,7 +118,7 @@ async function refuseShare(
     } catch (error_) {
       // A hidden line answers exactly as a wrong id does, so it cannot be enumerated.
       if (error_ instanceof ApiError && error_.code === "not_found") {
-        return errorResponse(c, "not_found", "No such job.");
+        return errorResponse(c, "not_found", "No such task.");
       }
       throw error_;
     }

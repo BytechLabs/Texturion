@@ -20,7 +20,7 @@ describe("the poor-rating escalation copy", () => {
     const copy = POOR_RATING_PUSH_COPY.en;
     expect(copy.title).toBe("A customer was not happy");
     expect(copy.body(2)).toBe(
-      "They rated a finished job 2 out of 5. Today is when that is still fixable.",
+      "They rated finished work 2 out of 5. Today is when that is still fixable.",
     );
   });
 

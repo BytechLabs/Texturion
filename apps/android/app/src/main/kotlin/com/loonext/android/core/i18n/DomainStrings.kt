@@ -382,8 +382,8 @@ object DomainStrings : AppStrings.Section {
         "domain.deliverySummaryAt" to "Daily summary at",
         "domain.deliverySummaryOff" to "Off",
         "domain.deliverySummaryDisable" to "Turn off daily summary",
-        "domain.categoryMessagesMine" to "Texts on my jobs",
-        "domain.categoryMessagesAll" to "Texts on anyone's jobs",
+        "domain.categoryMessagesMine" to "Texts on my tasks",
+        "domain.categoryMessagesAll" to "Texts on anyone's tasks",
         "domain.categoryMentions" to "When somebody @s me",
         "domain.categoryAssignments" to "Work handed to me",
         "domain.categoryTasks" to "Changes to tasks I follow",
@@ -409,8 +409,8 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldOff" to "Off: it goes out anyway.",
         "domain.autoTextsDefault" to "Default: {value}",
         "domain.autoTextsOn" to "on",
-        "domain.autoTextsRatingTitle" to "Rating question after a job",
-        "domain.autoTextsRatingEnabled" to "Ask how the job went",
+        "domain.autoTextsRatingTitle" to "Rating question after a task",
+        "domain.autoTextsRatingEnabled" to "Ask how it went",
         "domain.autoTextsRatingDelay" to "Wait before asking",
         "domain.autoTextsRatingExpiry" to "Stop trying after",
         "domain.autoTextsRatingCooldown" to "Ask the same customer again after",
@@ -475,7 +475,7 @@ object DomainStrings : AppStrings.Section {
         "domain.scheduledHoldWorkspaceClosed" to
             "The workspace was closed before this was due to send.",
         "domain.scheduledHoldJobUnscheduled" to
-            "That job is no longer booked, so this reminder was not sent.",
+            "That task is no longer booked, so this reminder was not sent.",
         "domain.scheduledPickerReassurance" to
             "You can change or cancel it any time before it goes.",
         "domain.scheduledQuietHoursChoice" to
@@ -1025,8 +1025,8 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldOff" to "Désactivé : il part quand même.",
         "domain.autoTextsDefault" to "Par défaut : {value}",
         "domain.autoTextsOn" to "activé",
-        "domain.autoTextsRatingTitle" to "Question de satisfaction après un travail",
-        "domain.autoTextsRatingEnabled" to "Demander comment le travail s'est passé",
+        "domain.autoTextsRatingTitle" to "Question de satisfaction après une tâche",
+        "domain.autoTextsRatingEnabled" to "Demander comment ça s'est passé",
         "domain.autoTextsRatingDelay" to "Attendre avant de demander",
         "domain.autoTextsRatingExpiry" to "Cesser d'essayer après",
         "domain.autoTextsRatingCooldown" to "Redemander au même client après",

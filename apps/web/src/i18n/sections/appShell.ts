@@ -304,7 +304,7 @@ export const appShellEn = {
   aiVoicemailBody:
     "Show what a voicemail says next to the recording, so you can read it " +
     "when playing it isn't an option. The recording is always kept either way.",
-  aiIntakeLabel: "Pull the job out of a voicemail",
+  aiIntakeLabel: "Pull the request out of a voicemail",
   aiIntakeBody:
     "Lou reads the transcript and shows what the caller wanted and where, " +
     "above the recording. Your greeting is untouched — if you want callers to " +
@@ -1367,7 +1367,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Afficher ce que dit un message vocal à côté de l'enregistrement, pour " +
     "que vous puissiez le lire quand l'écouter n'est pas possible. " +
     "L'enregistrement est conservé dans tous les cas.",
-  aiIntakeLabel: "Dégager le travail demandé dans un message vocal",
+  aiIntakeLabel: "Dégager la demande d'un message vocal",
   aiIntakeBody:
     "Lou lit la transcription et affiche ce que l'appelant voulait et où, " +
     "au-dessus de l'enregistrement. Votre message d'accueil reste intact — si " +

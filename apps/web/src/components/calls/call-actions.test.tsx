@@ -60,13 +60,13 @@ describe("CallActions (#691)", () => {
     expect(deleteCall).not.toHaveBeenCalled();
   });
 
-  it("lets the caller choose whether to trash the linked job", async () => {
+  it("lets the caller choose whether to trash the linked task", async () => {
     render(<CallActions callId="k-1" callerName="Dana" hasVoicemail />);
     open();
     fireEvent.click(screen.getByText("Delete call"));
-    const both = await screen.findByRole("radio", { name: "Delete call and job" });
+    const both = await screen.findByRole("radio", { name: "Delete call and task" });
     expect(screen.getByRole("radio", { name: "Delete call only" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText(/Job #123 is linked/)).toBeDefined();
+    expect(screen.getByText(/Task #123 is linked/)).toBeDefined();
     fireEvent.click(both);
     fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
     expect(deleteCall.mock.calls[0][0]).toEqual({ id: "k-1", includeTasks: true });

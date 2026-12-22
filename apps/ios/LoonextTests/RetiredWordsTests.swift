@@ -122,6 +122,41 @@ final class RetiredWordsTests: XCTestCase {
         XCTAssertEqual(stale.sorted(), [], "exceptions that no longer match")
     }
 
+    /// Key to why "job" is the right word there: the work itself, not the record.
+    private let jobOtherMeanings: [String: String] = [
+        "domain.rejectRegAddressFix": "a job-site address",
+        "settings.aiSuggestAddressHelp": "the place the work happens",
+        "settingsMore.pushContentSupporting": "out on the job",
+        "settingsMore.tagLockSupporting": "mid-job",
+    ]
+
+    private func saysJob(_ value: String) -> Bool {
+        words(in: value).contains { $0 == "job" || $0 == "jobs" }
+    }
+
+    func testNoEnglishValueCallsATaskAJob() {
+        let offenders = AppStrings.en
+            .filter { saysJob($0.value) && jobOtherMeanings[$0.key] == nil }
+            .map { "\($0.key): \($0.value)" }
+            .sorted()
+        XCTAssertEqual(offenders, [], "a task is called a job")
+    }
+
+    func testEveryNamedJobExceptionStillSaysJob() {
+        let stale = jobOtherMeanings.keys.filter { key in
+            guard let value = AppStrings.en[key] else { return true }
+            return !saysJob(value)
+        }
+        XCTAssertEqual(stale.sorted(), [], "exceptions that no longer match")
+    }
+
+    func testNoMenuRowCallsTheInboxMessagesOrConversations() {
+        let rows = (Array(AppStrings.en) + Array(AppStrings.frCA)).filter { $0.key.hasPrefix("shell.nav") }
+        XCTAssertFalse(rows.isEmpty, "no menu rows were found")
+        let offenders = rows.filter { $0.value == "Messages" || $0.value == "Conversations" }.map(\.key)
+        XCTAssertEqual(offenders, [], "the inbox is called something else")
+    }
+
     /// #755: the audit log was "History" in the nav and "Activity log" in search.
     func testNoEnglishValueNamesTheAuditLogHistoryOrActivityLog() {
         let offenders = AppStrings.en

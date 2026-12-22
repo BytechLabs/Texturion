@@ -82,7 +82,7 @@ const FRAGMENTS: readonly string[] = [
   "Make it the main one",
   "Add another address",
   "Unit 4, Billing, the rooftop…",
-  "Where the job is",
+  "Where the work is",
 ];
 
 describe("#291 the address list reads the same everywhere", () => {

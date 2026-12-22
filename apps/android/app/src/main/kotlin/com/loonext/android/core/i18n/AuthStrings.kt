@@ -37,7 +37,7 @@ object AuthStrings : AppStrings.Section {
         // ── Sign in ──────────────────────────────────────────────────────────
         "auth.loginTitle" to "Your number. One inbox.\nThe whole crew.",
         "auth.loginBody" to
-            "Texts, calls, and the jobs that come from them, together in one inbox.",
+            "Texts, calls, and the tasks that come from them, together in one inbox.",
         "auth.workEmail" to "Work email",
         "auth.password" to "Password",
         "auth.signIn" to "Sign in",
@@ -152,7 +152,7 @@ object AuthStrings : AppStrings.Section {
         // the number stays possessive, never counted.
         "auth.loginTitle" to "Votre numéro. Une boîte de réception.\nToute l'équipe.",
         "auth.loginBody" to
-            "Les textos, les appels et les contrats qui en découlent, réunis " +
+            "Les textos, les appels et les tâches qui en découlent, réunis " +
             "dans une seule boîte de réception.",
         "auth.workEmail" to "Courriel professionnel",
         "auth.password" to "Mot de passe",

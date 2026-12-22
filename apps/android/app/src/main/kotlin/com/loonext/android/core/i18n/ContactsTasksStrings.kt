@@ -134,7 +134,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addressLabelPlaceholder" to
             "Unit 4, Billing, the rooftop…",
         "contactsTasks.addressPlaceholder" to
-            "Where the job is",
+            "Where the work is",
         "contactsTasks.addressAddAnother" to
             "Add another address",
         // ── Notifications ────────────────────────────────────────────────
@@ -367,7 +367,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.setDueDate" to "Set due date",
         "contactsTasks.next" to "Next",
         "contactsTasks.remind" to "Remind",
-        "contactsTasks.remindOff" to "Off for this job",
+        "contactsTasks.remindOff" to "Off for this task",
         "contactsTasks.remindWorkspace" to "Uses your workspace reminders",
         "contactsTasks.remindNoneConfigured" to "No workspace reminders are enabled.",
         "contactsTasks.remindNoCustomerThread" to "Link a customer conversation to send reminders.",
@@ -427,7 +427,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.histDueCleared" to "{by} cleared the due time",
         "contactsTasks.histRemindersOff" to "{by} turned reminders off",
         "contactsTasks.histRemindersOn" to "{by} turned reminders on",
-        "contactsTasks.histConfirmed" to "{by} confirmed this job",
+        "contactsTasks.histConfirmed" to "{by} confirmed this task",
         "contactsTasks.histConfirmationCleared" to "{by} cleared the confirmation",
         "contactsTasks.histDone" to "{by} marked this done",
         "contactsTasks.histReopened" to "{by} reopened this task",
@@ -475,7 +475,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.jobPhotosExpiry" to
             "Anyone with this link can see the photos until {when}.",
         "contactsTasks.jobPhotosTurnOff" to "Turn this link off",
-        "contactsTasks.jobPhotosClipboardLabel" to "Job photos",
+        "contactsTasks.jobPhotosClipboardLabel" to "Task photos",
         "contactsTasks.copy" to "Copy",
 
         // ── Contacts: the list, the record and the merge ─────────────────
@@ -660,7 +660,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.callsSection" to "Calls",
         "contactsTasks.noCallsYet" to "No calls with this contact yet.",
         "contactsTasks.timelineEmpty" to
-            "Texts, calls and jobs for this customer will collect here.",
+            "Texts, calls and tasks for this customer will collect here.",
         "contactsTasks.showMore" to "Show more",
         "contactsTasks.tabDetails" to "Details",
         "contactsTasks.tabActivity" to "Activity",
@@ -795,13 +795,13 @@ object ContactsTasksStrings : AppStrings.Section {
         // beside it is never translated — a reworded credit is a licensing
         // problem rather than a copy change.
         "contactsTasks.mapNoBasemap" to
-            "Job pins are exact. The street background needs a map provider " +
+            "Task pins are exact. The street background needs a map provider " +
             "configured, which an owner can do in one setting.",
 
         // ── The contact's history, row by row (#324) ─────────────────────
         // All twelve copied from web's `contacts.ts` `timeline*` keys: one
         // chronology, described the same way on both clients.
-        "contactsTasks.timelineJob" to "Job",
+        "contactsTasks.timelineJob" to "Task",
         "contactsTasks.timelineCallAnsweredBy" to "Call answered by {name}",
         "contactsTasks.timelineCallAnswered" to "Call answered",
         "contactsTasks.timelineVoicemail" to "Voicemail",
@@ -1141,7 +1141,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addressLabelPlaceholder" to
             "Unité 4, Facturation, le toit…",
         "contactsTasks.addressPlaceholder" to
-            "Où se fait la tâche",
+            "Où se fait le travail",
         "contactsTasks.addressAddAnother" to
             "Ajouter une autre adresse",
         // ── Notifications ────────────────────────────────────────────────
@@ -1380,7 +1380,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.setDueDate" to "Fixer l'échéance",
         "contactsTasks.next" to "Suivant",
         "contactsTasks.remind" to "Rappel",
-        "contactsTasks.remindOff" to "Désactivé pour ce travail",
+        "contactsTasks.remindOff" to "Désactivé pour cette tâche",
         "contactsTasks.remindWorkspace" to
             "Utilise les rappels de votre espace de travail",
         "contactsTasks.remindNoneConfigured" to "Aucun rappel n’est activé dans cet espace de travail.",
@@ -1442,7 +1442,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.histDueCleared" to "{by} a effacé l'heure d'échéance",
         "contactsTasks.histRemindersOff" to "{by} a désactivé les rappels",
         "contactsTasks.histRemindersOn" to "{by} a activé les rappels",
-        "contactsTasks.histConfirmed" to "{by} a confirmé ce travail",
+        "contactsTasks.histConfirmed" to "{by} a confirmé cette tâche",
         "contactsTasks.histConfirmationCleared" to "{by} a effacé la confirmation",
         "contactsTasks.histDone" to "{by} a marqué ceci comme terminé",
         "contactsTasks.histReopened" to "{by} a rouvert cette tâche",
@@ -1679,7 +1679,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.callsSection" to "Appels",
         "contactsTasks.noCallsYet" to "Aucun appel avec ce client pour l'instant.",
         "contactsTasks.timelineEmpty" to
-            "Les textos, les appels et les travaux de ce client s'accumuleront ici.",
+            "Les textos, les appels et les tâches de ce client s'accumuleront ici.",
         "contactsTasks.showMore" to "Voir plus",
         "contactsTasks.tabDetails" to "Détails",
         "contactsTasks.tabActivity" to "Activité",
@@ -1815,7 +1815,7 @@ object ContactsTasksStrings : AppStrings.Section {
         // ── La carte sans fond de carte (#428) ───────────────────────────
         // Copié de `misc.mapNoBasemap` sur le web.
         "contactsTasks.mapNoBasemap" to
-            "Les épingles des travaux sont exactes. Le fond de carte exige un " +
+            "Les repères des tâches sont exacts. Le fond de carte exige un " +
             "fournisseur de tuiles, qu'un propriétaire peut configurer en un réglage.",
 
         // ── L'historique du client, ligne par ligne (#324) ───────────────

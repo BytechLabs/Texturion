@@ -607,12 +607,12 @@ struct ShellView: View {
                 PhoneLineMenu(lines: lines, selected: selected, onSelect: selectPhoneLine)
                 SegmentedControl(
                     options: [
-                        SegmentedOption(.messages, title: AppStrings.translate(appLocale, "shell.navMessages")),
+                        SegmentedOption(.messages, title: AppStrings.translate(appLocale, "shell.navInbox")),
                         SegmentedOption(.calls, title: AppStrings.translate(appLocale, "shell.navCalls")),
                     ],
                     selection: $conversationsSection,
                     size: .compact,
-                    label: AppStrings.translate(appLocale, "shell.navConversations")
+                    label: AppStrings.translate(appLocale, "shell.navInbox")
                 )
             }
             .padding(.horizontal, 18)
@@ -774,7 +774,7 @@ struct ShellView: View {
             navSlot(
                 .conversations,
                 icon: "tray",
-                label: AppStrings.translate(appLocale, "shell.navConversations")
+                label: AppStrings.translate(appLocale, "shell.navInbox")
             )
             navSlot(
                 .tasks,

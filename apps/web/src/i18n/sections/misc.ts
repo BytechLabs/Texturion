@@ -25,7 +25,7 @@ export const miscEn = {
   aiSuggestRepliesLabel: "Suggested replies",
   aiSuggestRepliesSends: "up to 12 recent texts and voicemail transcripts in that conversation and your business description, to draft a reply for a person to edit and send",
   aiEnrichLabel: "Task details",
-  aiEnrichSends: "the source message text or voicemail transcript, to suggest job details",
+  aiEnrichSends: "the source message text or voicemail transcript, to suggest task details",
   aiVoicemailTranscriptLabel: "Voicemail transcripts",
   aiVoicemailTranscriptSends: "the voicemail recording, to write it down so it can be read instead of played",
   aiVoicemailIntakeLabel: "Voicemail intake",
@@ -325,7 +325,7 @@ export const miscEn = {
      Names the state and who fixes it, and does not apologise for a bug —
      this is a setting an owner can complete, not a fault. */
   mapNoBasemap:
-    "Job pins are exact. The street background needs a map provider " +
+    "Task pins are exact. The street background needs a map provider " +
     "configured, which an owner can do in one setting.",
 
   /* ── The shared formatters (lib/format/*) ─────────────────────────────────
@@ -388,7 +388,7 @@ export const miscFr: Translated<typeof miscEn> = {
   aiSuggestRepliesLabel: "Réponses suggérées",
   aiSuggestRepliesSends: "jusqu'à 12 textos récents et transcriptions de messages vocaux de cette conversation, ainsi que la description de votre entreprise, pour rédiger une réponse qu'une personne modifie et envoie",
   aiEnrichLabel: "Détails de la tâche",
-  aiEnrichSends: "le texte du message ou la transcription du message vocal à l’origine de la tâche, pour suggérer les détails du travail",
+  aiEnrichSends: "le texte du message ou la transcription du message vocal à l’origine de la tâche, pour en suggérer les détails",
   aiVoicemailTranscriptLabel: "Transcriptions des messages vocaux",
   aiVoicemailTranscriptSends: "l'enregistrement du message vocal, pour le mettre par écrit afin qu'il puisse être lu plutôt qu'écouté",
   aiVoicemailIntakeLabel: "Tri des messages vocaux",
@@ -682,7 +682,7 @@ export const miscFr: Translated<typeof miscEn> = {
     "Les notifications ne sont pas encore configurées. Réessayez plus tard.",
 
   mapNoBasemap:
-    "Les épingles des travaux sont exactes. Le fond de carte exige un " +
+    "Les repères des tâches sont exacts. Le fond de carte exige un " +
     "fournisseur de tuiles, qu'un propriétaire peut configurer en un réglage.",
 
   // --- Les formateurs partagés ----------------------------------------------

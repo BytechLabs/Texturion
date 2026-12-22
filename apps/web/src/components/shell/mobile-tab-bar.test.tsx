@@ -55,11 +55,11 @@ describe(MobileTabBar, () => {
     expect(html).toContain('aria-haspopup="dialog"');
   });
 
-  it.each(["/inbox", "/inbox/scheduled", "/calls", "/calls/detail"])("selects Conversations alone on %s", (path) => {
+  it.each(["/inbox", "/inbox/scheduled", "/calls", "/calls/detail"])("selects Inbox alone on %s", (path) => {
     state.pathname = path;
     const html = renderToStaticMarkup(<MobileTabBar />);
     expect(html).toContain('aria-label="For you, 2"');
-    expect(html).toContain('aria-label="Conversations, 3"');
+    expect(html).toContain('aria-label="Inbox, 3"');
     const current = html.match(/<a [^>]*aria-current="page"[^>]*>/g) ?? [];
     expect(current).toHaveLength(1);
     expect(current[0]).toContain('href="/inbox"');

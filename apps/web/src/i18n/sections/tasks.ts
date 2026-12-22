@@ -295,7 +295,7 @@ export const tasksEn = {
   mapUnlocatedMany: "{count} tasks have no map pin.",
   mapYouAreHere: "You are here",
   mapTilesFailing:
-    "The street background isn't loading right now. Job pins are still exact, " +
+    "The street background isn't loading right now. Task pins are still exact, " +
     "and we're looking at it.",
   mapOpenTask: "Open task",
   mapDirections: "Directions",
@@ -367,7 +367,7 @@ export const tasksEn = {
   callTalkTime: "Talked for {duration}",
   clearDue: "Clear",
   remindCustomer: "Remind this customer",
-  remindersOffForJob: "Off for this job. Nothing goes out about it.",
+  remindersOffForJob: "Off for this task. Nothing goes out about it.",
   remindersFromWorkspace: "Uses your workspace reminders.",
   remindersNoneConfigured: "No workspace reminders are enabled.",
   remindersNoCustomerThread: "Link a customer conversation to send reminders.",
@@ -464,7 +464,7 @@ export const tasksEn = {
   exportAll: "Export all work",
   exportNote:
     "A file of this work for your records. It covers the whole workspace, not " +
-    "just your own jobs, and it is put together in the background.",
+    "just your own tasks, and it is put together in the background.",
   exportAlreadyBuilding:
     "One is already being put together. It will appear in Settings › Data " +
     "export.",
@@ -484,8 +484,8 @@ export const tasksEn = {
   moveFailed: "Couldn't move that task. Try again.",
   rescheduleFailed: "Couldn't reschedule that task. Try again.",
   remindersOffToast:
-    "Reminders off for this job. Anything queued has been cancelled.",
-  remindersOnToast: "Reminders back on for this job.",
+    "Reminders off for this task. Anything queued has been cancelled.",
+  remindersOnToast: "Reminders back on for this task.",
   remindersChangeFailed: "Couldn't change that. Try again.",
 
   // -------------------------------------------------------------------------
@@ -529,7 +529,7 @@ export const tasksEn = {
   histDueCleared: "{by} cleared the due time",
   histRemindersOff: "{by} turned reminders off",
   histRemindersOn: "{by} turned reminders on",
-  histConfirmed: "{by} confirmed this job",
+  histConfirmed: "{by} confirmed this task",
   histConfirmationCleared: "{by} cleared the confirmation",
   histDone: "{by} marked this done",
   histReopened: "{by} reopened this task",
@@ -1261,7 +1261,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   histDueCleared: "{by} a effacé l'heure d'échéance",
   histRemindersOff: "{by} a désactivé les rappels",
   histRemindersOn: "{by} a activé les rappels",
-  histConfirmed: "{by} a confirmé ce travail",
+  histConfirmed: "{by} a confirmé cette tâche",
   histConfirmationCleared: "{by} a effacé la confirmation",
   histDone: "{by} a marqué ceci comme terminé",
   histReopened: "{by} a rouvert cette tâche",

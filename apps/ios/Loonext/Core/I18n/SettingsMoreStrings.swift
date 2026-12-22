@@ -1097,19 +1097,19 @@ private let settingsMoreIosRemindersEn: [String: String] = [
     "settingsMore.discard": "Discard",
     "settingsMore.loading": "Loading…",
     "settingsMore.remindersAddAnother": "Add another",
-    "settingsMore.remindersOffsetLabel": "How long before the job",
+    "settingsMore.remindersOffsetLabel": "How long before the appointment",
     "settingsMore.remindersBodyLabel": "What it says",
     "settingsMore.remindersCap":
         "Two is the most we send. Past that, customers stop reading them.",
-    "settingsMore.remindersDesc": "A text before the job, so fewer people forget.",
+    "settingsMore.remindersDesc": "A text before the appointment, so fewer people forget.",
     "settingsMore.remindersNowOff": "Reminders are off. Nothing will go out automatically.",
     "settingsMore.remindersOffBody":
         "Reminders are off. Nothing goes out automatically until you set "
-        + "one up — a job booked for tomorrow gets no text from us today.",
+        + "one up — a task booked for tomorrow gets no text from us today.",
     "settingsMore.remindersSave": "Save reminders",
-    "settingsMore.remindersSaved": "Saved. New jobs will carry these reminders.",
-    "settingsMore.remindersUpdatingOne": "Saved. Reminders for one booked job are being updated.",
-    "settingsMore.remindersUpdatingMany": "Saved. Reminders for {count} booked jobs are being updated.",
+    "settingsMore.remindersSaved": "Saved. New tasks will carry these reminders.",
+    "settingsMore.remindersUpdatingOne": "Saved. Reminders for one booked task are being updated.",
+    "settingsMore.remindersUpdatingMany": "Saved. Reminders for {count} booked tasks are being updated.",
     "settingsMore.remindersSetUpUsual": "Set up the usual two",
     "settingsMore.remindersTitle": "Appointment reminders",
 ]
@@ -1118,20 +1118,20 @@ private let settingsMoreIosRemindersFr: [String: String] = [
     "settingsMore.discard": "Abandonner",
     "settingsMore.loading": "Chargement…",
     "settingsMore.remindersAddAnother": "Ajouter un autre rappel",
-    "settingsMore.remindersOffsetLabel": "Combien de temps avant la tâche",
+    "settingsMore.remindersOffsetLabel": "Combien de temps avant le rendez-vous",
     "settingsMore.remindersBodyLabel": "Ce que dit le rappel",
     "settingsMore.remindersCap":
         "Deux, c'est le maximum que nous envoyons. Au-delà, les clients "
         + "cessent de les lire.",
-    "settingsMore.remindersDesc": "Un texto avant le travail, pour que moins de gens oublient.",
+    "settingsMore.remindersDesc": "Un texto avant le rendez-vous, pour que moins de gens oublient.",
     "settingsMore.remindersNowOff":
         "Les rappels sont désactivés. Rien ne partira automatiquement.",
     "settingsMore.remindersOffBody":
         "Les rappels sont désactivés. Rien ne part automatiquement tant que "
-        + "vous n'en créez pas un — un travail prévu demain ne reçoit aucun "
+        + "vous n'en créez pas un — une tâche prévue demain ne reçoit aucun "
         + "texto de notre part aujourd'hui.",
     "settingsMore.remindersSave": "Enregistrer les rappels",
-    "settingsMore.remindersSaved": "Enregistré. Les nouveaux travaux porteront ces rappels.",
+    "settingsMore.remindersSaved": "Enregistré. Les nouvelles tâches porteront ces rappels.",
     "settingsMore.remindersUpdatingOne": "Enregistré. Les rappels d'une tâche planifiée sont en cours de mise à jour.",
     "settingsMore.remindersUpdatingMany": "Enregistré. Les rappels de {count} tâches planifiées sont en cours de mise à jour.",
     "settingsMore.remindersSetUpUsual": "Créer les deux rappels habituels",

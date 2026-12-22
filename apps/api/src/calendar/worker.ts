@@ -26,7 +26,7 @@ const INITIAL_LOOKAHEAD_DAYS = 365;
 const MAX_PROVIDER_PAGES = 100;
 const LINK_VERIFICATION_PAGE_SIZE = 500;
 const UNLINK_NOTE =
-  "This job was removed in Loonext. Changes to this event no longer sync.";
+  "This task was removed in Loonext. Changes to this event no longer sync.";
 
 export interface CalendarConnectionRow {
   id: string;
