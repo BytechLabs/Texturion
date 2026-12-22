@@ -2,6 +2,8 @@
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { HeaderMoreMenu } from "@/components/ui/header-more-menu";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { CalendarClock, CalendarDays, LayoutGrid, List, MapPin } from "lucide-react";
 import Link from "next/link";
@@ -17,7 +19,7 @@ import { replaceSearch } from "@/lib/url/search-state";
 
 import { NewTaskButton } from "./new-task";
 import { TaskFilterBar } from "./task-filter-bar";
-import { ExportTasks } from "./export-tasks";
+import { ExportTasks, ExportTasksMenuItem } from "./export-tasks";
 import { parseTaskSearchParams, serializeTaskState, TASK_VIEWS, toTaskFilters } from './task-view-url';
 import type { TaskPageState, TaskView } from './task-view-url';
 import { BoardView } from "./views/board-view";
@@ -81,13 +83,19 @@ export function TasksPage({ saved }: { saved?: SavedView } = {}) {
       <header className="space-y-4">
         <PageHeader
           title={saved?.name ?? t("tasks.pageTitle")}
+          views={<ViewSwitcher view={state.view} onChange={(view) => changeState({ ...state, view })} />}
           secondary={
-            <div className="flex flex-wrap items-center gap-2">
-              <ViewSwitcher view={state.view} onChange={(view) => changeState({ ...state, view })} />
-              <Button variant="outline" size="sm" asChild>
+            <>
+              <Button variant="outline" size="sm" asChild className="hidden md:inline-flex">
                 <Link href="/tasks/planner"><CalendarClock aria-hidden />{t("tasks.planner")}</Link>
               </Button>
-            </div>
+              <HeaderMoreMenu>
+                <DropdownMenuItem asChild>
+                  <Link href="/tasks/planner"><CalendarClock strokeWidth={1.75} aria-hidden />{t("tasks.planner")}</Link>
+                </DropdownMenuItem>
+                <ExportTasksMenuItem filters={toTaskFilters(state)} />
+              </HeaderMoreMenu>
+            </>
           }
           primary={<NewTaskButton variant="default" size="sm" />}
         />

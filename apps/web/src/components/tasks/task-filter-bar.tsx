@@ -91,7 +91,7 @@ export function TaskFilterBar({
         {state.view === "list" && (
           <Popover>
             <PopoverTrigger asChild>
-              <button type="button" className="min-h-10 rounded-md border border-input bg-background px-3 text-sm">{t("tasks.columns")}</button>
+              <button type="button" className="hidden min-h-10 rounded-md border border-input bg-background px-3 text-sm md:block">{t("tasks.columns")}</button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-56">
               {TASK_COLUMNS.map((column) => {

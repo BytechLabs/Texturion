@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { TaskBulkBar } from "@/components/tasks/task-bulk-bar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useT } from "@/i18n/provider";
 import { TASK_PAGE_LIMIT, useAllTasks, useBulkTasks, usePrefetchTask, useTasks } from '@/lib/api/tasks';
 import type { BulkTasksBody, TaskListFilters } from '@/lib/api/tasks';
@@ -399,20 +400,20 @@ function TaskRowView({
           hoverTimer.current = setTimeout(() => onPrefetch(task.id), PREFETCH_HOVER_MS);
         }}
         onPointerLeave={cancelHover}
-        className="flex items-center gap-3 px-3 py-3 transition-colors duration-150 ease-out hover:bg-app-hover md:grid md:min-w-[640px] md:gap-4"
+        className="flex items-center gap-3 px-1 py-3 transition-colors duration-150 ease-out hover:bg-app-hover md:grid md:px-3 md:min-w-[640px] md:gap-4"
         style={{ gridTemplateColumns }}
       >
         <div className="flex min-w-0 flex-1 items-start gap-3 md:items-center">
           {/* #743: the row's one checkbox selects. Status changes from the
               Status cell, so there is no second look-alike box to mistake for
-              it. Shown on hover or once a selection exists. */}
-          <input
-            type="checkbox"
+              it. Shown on hover or once a selection exists, and always on
+              a touch screen, which has no hover. */}
+          <Checkbox
             checked={selected}
-            onChange={() => onToggleSelected(task.id)}
+            onCheckedChange={() => onToggleSelected(task.id)}
             aria-label={t("tasks.selectRowAria", { title: task.title })}
-            className={`mt-0.5 size-4 shrink-0 accent-app-olive md:mt-0 ${
-              selected ? "" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+            className={`mt-3.5 md:mt-0 ${
+              selected ? "" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
             }`}
           />
           <div className="min-w-0 flex-1">
@@ -450,7 +451,7 @@ function TaskRowView({
               {t("tasks.scheduledTime")}{" · "}<time dateTime={task.scheduled_at ?? undefined}>{scheduled}</time>
             </p>}
             {/* Mobile-only meta row (the desktop grid shows these as columns). */}
-            <div className="mt-1.5 flex items-center gap-2 md:hidden">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-1 md:hidden">
               {columns.filter((column) => column !== "scheduled").map((column) =>
                 <div key={column}>{cells[column]}</div>)}
             </div>

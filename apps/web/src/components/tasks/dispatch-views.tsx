@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, CalendarClock, GripVertical, Lock, Navigation, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { MemberAvatar } from "@/components/inbox/member-avatar";
@@ -18,6 +18,9 @@ const RouteMap = dynamic(() => import("./dispatch-map").then((module) => module.
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
 const SLOT = 15 * MINUTE;
+/** Where a day opens when nobody has set hours. */
+const USUAL_START = "08:00";
+const NAME_COLUMN_PX = 128;
 const MIME = "application/x-loonext-dispatch";
 const panel = "rounded-xl border bg-card text-card-foreground";
 const note = "text-sm text-app-muted";
@@ -55,6 +58,7 @@ export function DispatchSchedule({ plan, day, focused, editable, onSelect, onSta
   const touchOrigin = useRef<{ x: number; y: number } | null>(null);
   const resizeOrigin = useRef<{ pointer: number; x: number; laneWidth: number } | null>(null);
   const ignoreResizeClick = useRef(false);
+  const timelineRef = useRef<HTMLElement>(null);
   const [dropTarget, setDropTarget] = useState<{ assignee: string; start: number } | null>(null);
   const [resize, setResize] = useState<{ id: string; end: number } | null>(null);
   const dayStart = Date.parse(day.start);
@@ -80,6 +84,16 @@ export function DispatchSchedule({ plan, day, focused, editable, onSelect, onSta
   const hours = Array.from({ length: Math.ceil(range / HOUR) }, (_, index) => first + index * HOUR);
   const labelStep = hours.length > 12 ? 2 : 1;
   const percent = (ms: number) => 100 * (ms - first) / range;
+  const usualStart = shiftTime(day.date, USUAL_START, plan.timezone) ?? first;
+  const workStart = Math.min(usualStart, ...blocks.map((block) => Date.parse(block.starts_at)));
+  const openAt = Math.max(0, percent(workStart)) / 100;
+
+  // A day with no hours set runs from midnight, which on a narrow screen is all
+  // that fits.
+  useEffect(() => {
+    const timeline = timelineRef.current;
+    if (timeline) timeline.scrollLeft = openAt * (timeline.scrollWidth - NAME_COLUMN_PX);
+  }, [openAt]);
 
   function startDrag(event: React.DragEvent, item: DraggedWork) {
     dragged.current = item;
@@ -189,14 +203,15 @@ export function DispatchSchedule({ plan, day, focused, editable, onSelect, onSta
       {closed ? <section className={cn(panel, "p-4")} aria-label={t("tasks.schedule")}>
         <p className={note}>{t("tasks.dispatchClosedDay")}</p>
       </section> : <section
+        ref={timelineRef}
         className={cn(panel, "overflow-x-auto")}
         aria-label={t("tasks.schedule")}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The timeline needs keyboard scrolling.
         tabIndex={0}
       >
-        <div style={{ minWidth: 128 + Math.ceil(hours.length / labelStep) * 57 }}>
+        <div style={{ minWidth: NAME_COLUMN_PX + Math.ceil(hours.length / labelStep) * 57 }}>
           <div className="flex border-b">
-            <h2 className="w-32 shrink-0 px-3 py-3 text-sm font-semibold">{t("tasks.schedule")}</h2>
+            <h2 className="sticky left-0 z-4 w-32 shrink-0 bg-card px-3 py-3 text-sm font-semibold">{t("tasks.schedule")}</h2>
             <div className="relative h-11 grow">
               {hours.filter((_, index) => index % labelStep === 0).map((hour) => (
                 <span className="absolute top-3 border-l pl-1 text-xs whitespace-nowrap text-app-muted" key={hour}
@@ -206,7 +221,7 @@ export function DispatchSchedule({ plan, day, focused, editable, onSelect, onSta
           </div>
           {plan.members.map((member) => (
             <div className={cn("flex border-b last:border-b-0", focused === member.id && "bg-muted")} key={member.id}>
-              <h3 className="flex w-32 shrink-0 items-start gap-2 break-words px-3 py-3 text-sm font-medium">
+              <h3 className={cn("sticky left-0 z-4 flex w-32 shrink-0 items-start gap-2 break-words px-3 py-3 text-sm font-medium", focused === member.id ? "bg-muted" : "bg-card")}>
                 <MemberAvatar name={member.name ?? t("tasks.teammate")} memberId={member.id} />
                 <span>{member.name ?? t("tasks.teammate")}</span>
               </h3>
