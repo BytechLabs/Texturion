@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.32.4](https://github.com/BytechLabs/Texturion/compare/api-v0.32.3...api-v0.32.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** take in security fixes for the api ([#1286](https://github.com/BytechLabs/Texturion/issues/1286)) ([491e5ff](https://github.com/BytechLabs/Texturion/commit/491e5ff60e1beea45cb8cfc7b8e8da99f7368263))
+* **deps:** take in security fixes for the build tools ([#1289](https://github.com/BytechLabs/Texturion/issues/1289)) ([20ab120](https://github.com/BytechLabs/Texturion/commit/20ab120c2f6d93994373efba9e8ab815ba5d976f))
+
 ## [0.32.3](https://github.com/BytechLabs/Texturion/compare/api-v0.32.2...api-v0.32.3) (2026-12-22)
 
 
