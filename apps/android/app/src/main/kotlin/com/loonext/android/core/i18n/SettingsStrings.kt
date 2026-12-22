@@ -1506,9 +1506,9 @@ private val BILLING_EN = mapOf(
         "Your plan runs to the end of the billing period and does not renew — texting stops then, if it has not stopped already. " +
         "We hold your number for {days} days after the plan ends. " +
         "After that the number is released for good.",
-    "settings.cancelWhyAsk" to
-        "If you want to say why, it helps us fix it. Optional, and it changes nothing " +
-        "about cancelling.",
+    "settings.cancelWhyAsk" to "Tell us why (optional)",
+    "settings.cancelWhyAskOptional" to
+        "It helps us fix things, and it changes nothing about cancelling.",
     "settings.cancelDetailLabel" to "Anything you want to tell us (optional)",
     "settings.cancelCharactersLeft" to "{count} characters left.",
     "settings.cancelExportHeading" to "Take your contacts with you",
@@ -1519,8 +1519,8 @@ private val BILLING_EN = mapOf(
     "settings.cancelExporting" to "Exporting…",
     "settings.cancelContactsExported" to "Contacts exported.",
     "settings.cancelHandoffNote" to
-        "Nothing above has to be filled in. This takes you to the secure Stripe " +
-        "portal either way, where you finish cancelling. It opens in your browser.",
+        "This takes you to the secure Stripe portal, where you finish cancelling. " +
+        "It opens in your browser.",
     "settings.cancelExitAction" to "Continue to cancel",
     "settings.pausePaused" to "Paused. Your number and your history are safe.",
     "settings.pauseResumed" to "You're back. Texting and calls work again.",
@@ -1864,9 +1864,9 @@ private val BILLING_FR = mapOf(
         "Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. " +
         "Nous conservons votre numéro pendant {days} jours après la fin du forfait. " +
         "Ensuite, le numéro est libéré définitivement.",
-    "settings.cancelWhyAsk" to
-        "Si vous voulez nous dire pourquoi, cela nous aide à corriger le tir. " +
-        "Facultatif, et cela ne change rien à l'annulation.",
+    "settings.cancelWhyAsk" to "Dites-nous pourquoi (facultatif)",
+    "settings.cancelWhyAskOptional" to
+        "Cela nous aide à nous améliorer et ne change rien à l'annulation.",
     "settings.cancelDetailLabel" to "Ce que vous voulez nous dire (facultatif)",
     "settings.cancelCharactersLeft" to "Il reste {count} caractères.",
     "settings.cancelExportHeading" to "Partez avec vos clients",
@@ -1878,9 +1878,8 @@ private val BILLING_FR = mapOf(
     "settings.cancelExporting" to "Exportation…",
     "settings.cancelContactsExported" to "Clients exportés.",
     "settings.cancelHandoffNote" to
-        "Rien de ce qui précède n'est obligatoire. Ceci vous amène de toute façon au " +
-        "portail sécurisé de Stripe, où vous terminez l'annulation. Il s'ouvre dans " +
-        "votre navigateur.",
+        "Ceci vous amène au portail sécurisé de Stripe, où vous terminez " +
+        "l'annulation. Il s'ouvre dans votre navigateur.",
     "settings.cancelExitAction" to "Continuer vers l'annulation",
     "settings.pausePaused" to "En pause. Votre numéro et votre historique sont intacts.",
     "settings.pauseResumed" to

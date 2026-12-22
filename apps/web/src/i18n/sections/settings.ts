@@ -237,8 +237,8 @@ export const settingsEn = {
   cancelReasonOther: "Something else",
   cancelConsequence:
     "Cancel anytime. Your plan runs to the end of the billing period and does not renew — texting stops then, if it has not stopped already. We hold your number for {days} days after the plan ends. After that the number is released for good.",
-  cancelQuestion: "If you want to say why, it helps us fix it.",
-  cancelQuestionNote: "Optional, and it changes nothing about cancelling.",
+  cancelQuestion: "Tell us why (optional)",
+  cancelQuestionNote: "It helps us fix things, and it changes nothing about cancelling.",
   cancelExportTitle: "Take your contacts with you",
   /* Names the columns the CSV actually carries. Custom fields are NOT in it,
      and somebody who has already left cannot come back and check. */
@@ -247,9 +247,7 @@ export const settingsEn = {
     "they opted in. It opens in a spreadsheet and imports into whatever you " +
     "use next. Yours either way.",
   cancelExportAction: "Export contacts",
-  cancelSkipNote:
-    "Nothing above has to be filled in. This takes you to Stripe either way, " +
-    "where you finish cancelling.",
+  cancelSkipNote: "This takes you to Stripe, where you finish cancelling.",
   cancelAction: "Continue to cancel",
   /* The admin's version: the same three facts, never in the second person,
      because an admin cannot do any of it — and they are the one relaying the
@@ -1000,9 +998,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
   cancelReasonOther: "Autre chose",
   cancelConsequence:
     "Annulez à tout moment. Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. Nous conservons votre numéro pendant {days} jours après la fin du forfait. Ensuite, le numéro est libéré définitivement.",
-  cancelQuestion:
-    "Si vous voulez nous dire pourquoi, cela nous aide à nous améliorer.",
-  cancelQuestionNote: "Facultatif, et cela ne change rien à l'annulation.",
+  cancelQuestion: "Dites-nous pourquoi (facultatif)",
+  cancelQuestionNote:
+    "Cela nous aide à nous améliorer et ne change rien à l'annulation.",
   cancelExportTitle: "Repartez avec vos contacts",
   cancelExportNote:
     "Tous les contacts de cet espace de travail en fichier CSV : noms, " +
@@ -1011,8 +1009,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "dans tous les cas.",
   cancelExportAction: "Exporter les contacts",
   cancelSkipNote:
-    "Rien de ce qui précède n'est obligatoire. Ce bouton vous mène à Stripe " +
-    "dans tous les cas, où vous terminez l'annulation.",
+    "Ce bouton vous mène à Stripe, où vous terminez l'annulation.",
   cancelAction: "Continuer vers l'annulation",
   cancelAdminConsequence:
     "Seul le propriétaire peut annuler ce forfait. Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. Nous conservons le numéro pendant {days} jours après la fin du forfait. Ensuite, le numéro est libéré définitivement.",

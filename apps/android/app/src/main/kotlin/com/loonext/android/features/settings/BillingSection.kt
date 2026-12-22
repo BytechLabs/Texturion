@@ -8,6 +8,7 @@ import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,13 +17,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.BuildConfig
@@ -59,6 +68,7 @@ import com.loonext.android.core.model.OpenPrepaidYear
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.csvExportBytes
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.userMessage
@@ -325,15 +335,15 @@ private fun PortalButton(
  *
  * THE RULE THIS SCREEN IS BUILT AGAINST. Cancelling must never take more steps
  * or more time than subscribing did, and regulators in several of the markets
- * we sell into enforce against exactly that. So: one card, nothing hidden
+ * we sell into enforce against exactly that. So: one card, the way out never
  * behind a second tap, no confirmation dialog, and no control that stays
  * disabled until a question is answered. Where any of that would have improved
  * a save rate, the save rate loses.
  *
- * NOTHING IS COLLAPSED, AND THAT IS THE POINT. The card renders open. No
- * trigger, no sheet, no expand: a control that reveals the screen holding the
- * cancel button IS a step, and it makes leaving cost two taps where the
- * "Manage payment & invoices" button directly above costs one. Do not copy the
+ * THE WAY OUT IS NEVER COLLAPSED, AND THAT IS THE POINT. A control that reveals
+ * the cancel button IS a step, and it makes leaving cost two taps where the
+ * "Manage payment & invoices" button directly above costs one. Only the optional
+ * question folds ([ReasonQuestion]), which brings the exit closer. Do not copy the
  * collapse out of DeleteAccountCard into this file. The two are opposite cases.
  * Deleting an account cannot be undone, so a deliberate pause is a kindness
  * there; a subscription can be restarted in a minute, and the same pause here
@@ -341,9 +351,9 @@ private fun PortalButton(
  *
  * THE WAY THROUGH IS ONE TAP. From landing on the billing screen, somebody who
  * answers nothing reaches Stripe with a single press. There is deliberately no
- * "Never mind" beside it: with nothing hidden there is nothing to back out of,
- * and a second button there invites the styling asymmetry (a loud stay, a quiet
- * leave) this card exists to avoid.
+ * "Never mind" beside it: there is nothing to back out of, and a second button
+ * there invites the styling asymmetry (a loud stay, a quiet leave) this card
+ * exists to avoid.
  *
  * THE QUESTION IS SUBORDINATE. It sits under the consequence copy in the same
  * muted voice as the supporting text everywhere else in settings, because a
@@ -504,57 +514,13 @@ private fun CancelCard(
         // exactly what this card must never look like.
         Spacer(Modifier.height(20.dp))
 
-        // The ask and the reassurance are read as one thing, so they are one
-        // muted paragraph in the same voice as the sentence above rather than a
-        // heading with a caption under it. A title here would make the survey
-        // the loudest thing on a card whose subject is leaving.
-        ReadOnlyLine(t("settings.cancelWhyAsk"))
-        Spacer(Modifier.height(6.dp))
-        // Announced as one group of six rather than as six unrelated tappable
-        // lines: without the group and the role below, a screen reader never
-        // says "1 of 6", and this is the card being judged on how hard it is to
-        // leave.
-        Column(Modifier.selectableGroup()) {
-            CANCELLATION_REASONS.forEach { choice ->
-                val selected = reason == choice.code
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(
-                            selected = selected,
-                            enabled = !opening,
-                            role = Role.RadioButton,
-                            // Tapping the chosen row clears it. Without this
-                            // there is no way back to "I would rather not say"
-                            // once a thumb has landed on the wrong line, and
-                            // adding a seventh "prefer not to say" row would
-                            // make silence look like something you have to opt
-                            // into.
-                            onClick = { reason = if (selected) null else choice.code },
-                        )
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = selected, onClick = null, enabled = !opening)
-                    Spacer(Modifier.width(10.dp))
-                    Text(t(choice.labelKey), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = detail,
-            // Truncates at the API's ceiling instead of refusing the edit. Two
-            // reasons: the record is fired and never awaited, so an over-length
-            // body would 422 in silence; and a box that drops a whole pasted
-            // paragraph without a word looks broken rather than full.
-            onValueChange = { detail = it.take(CANCELLATION_DETAIL_MAX) },
+        ReasonQuestion(
+            reason = reason,
+            onReason = { reason = it },
+            detail = detail,
+            onDetail = { detail = it },
             enabled = !opening,
-            minLines = 2,
-            label = { Text(t("settings.cancelDetailLabel")) },
-            modifier = Modifier.fillMaxWidth(),
         )
-        DetailCounter(detail.length)
 
         Spacer(Modifier.height(20.dp))
         Text(t("settings.cancelExportHeading"), style = MaterialTheme.typography.titleSmall)
@@ -840,6 +806,95 @@ private fun CancellationOfferNote(
 
 /** How close to the ceiling the note has to be before the count appears. */
 private const val CANCELLATION_DETAIL_COUNTDOWN_FROM = 200
+
+/**
+ * The optional question, folded to one line until somebody wants to answer it.
+ *
+ * Lives outside CancelCard so the fold can never reach the button that leaves:
+ * everything between that card opening and its exit is unconditional.
+ */
+@Composable
+private fun ReasonQuestion(
+    reason: String?,
+    onReason: (String?) -> Unit,
+    detail: String,
+    onDetail: (String) -> Unit,
+    enabled: Boolean,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val toggle = { open = !open; true }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable { open = !open }
+                .asButton()
+                .semantics { if (open) collapse(action = toggle) else expand(action = toggle) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                t("settings.cancelWhyAsk"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!open) return@Column
+        ReadOnlyLine(t("settings.cancelWhyAskOptional"))
+        Spacer(Modifier.height(6.dp))
+        // Announced as one group of six rather than as six unrelated tappable
+        // lines: without the group and the role below, a screen reader never
+        // says "1 of 6", and this is the card being judged on how hard it is to
+        // leave.
+        Column(Modifier.selectableGroup()) {
+            CANCELLATION_REASONS.forEach { choice ->
+                val selected = reason == choice.code
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = selected,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            // Tapping the chosen row clears it. Without this
+                            // there is no way back to "I would rather not say"
+                            // once a thumb has landed on the wrong line, and
+                            // adding a seventh "prefer not to say" row would
+                            // make silence look like something you have to opt
+                            // into.
+                            onClick = { onReason(if (selected) null else choice.code) },
+                        )
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = selected, onClick = null, enabled = enabled)
+                    Spacer(Modifier.width(10.dp))
+                    Text(t(choice.labelKey), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = detail,
+            // Truncates at the API's ceiling instead of refusing the edit. Two
+            // reasons: the record is fired and never awaited, so an over-length
+            // body would 422 in silence; and a box that drops a whole pasted
+            // paragraph without a word looks broken rather than full.
+            onValueChange = { onDetail(it.take(CANCELLATION_DETAIL_MAX)) },
+            enabled = enabled,
+            minLines = 2,
+            label = { Text(t("settings.cancelDetailLabel")) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        DetailCounter(detail.length)
+    }
+}
 
 /**
  * What is left of the free-text note, shown only once the end is in sight.

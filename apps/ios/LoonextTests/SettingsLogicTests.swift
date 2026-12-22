@@ -304,13 +304,20 @@ final class SettingsLogicTests: XCTestCase {
         )
     }
 
+    func testOnlyTheQuestionFoldsNeverTheExportOrTheWayOut() throws {
+        let question = try reasonQuestionSource()
+        XCTAssertTrue(question.contains("DisclosureGroup"))
+        XCTAssertFalse(question.contains("settings.cancelExportAction"))
+        XCTAssertFalse(question.contains("settings.cancelExitAction"))
+    }
+
     /// The order the contract asks for: what happens, then the quiet question,
     /// then the export that serves the person leaving, then the way out. The
     /// export comes before the button because it is the half that is theirs.
     func testTheQuestionTheExportAndTheWayOutAreAllOnTheOneCard() throws {
         let card = try cancelCardSource()
         let rendered = try section(of: card, from: "private var leaving: some View {")
-        guard let question = rendered.range(of: "reasonQuestion"),
+        guard let question = rendered.range(of: "CancellationReasonQuestion("),
               let export = rendered.range(of: "exportOffer"),
               let leave = rendered.range(of: "settings.cancelExitAction") else {
             return XCTFail("the cancel card no longer renders all three parts together")
@@ -439,7 +446,7 @@ final class SettingsLogicTests: XCTestCase {
                 + "count built on it is wrong in the direction we chose"
         )
         XCTAssertTrue(
-            card.contains("ForEach(cancellationReasons)"),
+            try reasonQuestionSource().contains("ForEach(cancellationReasons)"),
             "the rows come from the shared list; a second copy here would drift from the "
                 + "codes the API stores"
         )
@@ -1832,6 +1839,10 @@ final class SettingsLogicTests: XCTestCase {
     /// `CancelCard`'s source.
     private func cancelCardSource() throws -> String {
         try billingStructSource("private struct CancelCard: View {")
+    }
+
+    private func reasonQuestionSource() throws -> String {
+        try billingStructSource("private struct CancellationReasonQuestion: View {")
     }
 
     /// The card, plus every view declared on this screen that it renders.

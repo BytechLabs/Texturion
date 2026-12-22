@@ -1396,7 +1396,7 @@ private struct OffRampCard: View {
 
 // MARK: - Cancelling (#277)
 
-/// The whole cancellation, rendered OPEN on the billing screen.
+/// The whole cancellation, with the way out OPEN on the billing screen.
 ///
 /// WHY IT EXISTS. Ten cancellations for ten different reasons are noise; ten for
 /// the same reason are a roadmap, and until this card both looked identical from
@@ -1404,14 +1404,15 @@ private struct OffRampCard: View {
 /// has to be asked BEFORE the handoff: afterwards the person is gone, and nobody
 /// answers a survey about a product they have just left.
 ///
-/// WHY IT IS NOT A TRIGGER. There is no expand, no sheet, no "are you sure". A
-/// control that reveals the screen holding the cancel button is itself a step,
-/// and it makes leaving cost two taps where "Manage payment & invoices" directly
-/// above costs one. Deliberate friction belongs on deleting an account, which
-/// cannot be undone; a subscription can be restarted in a minute, and friction
-/// there is a regulatory problem in several of the markets this sells into
-/// rather than a kindness. Do not copy the collapse from a destructive control
-/// into this card: they are opposite cases.
+/// WHY IT IS NOT A TRIGGER. Only the optional question folds
+/// (`CancellationReasonQuestion`), which brings the exit closer. A control that
+/// reveals the cancel button would itself be a step, and it makes leaving cost
+/// two taps where "Manage payment & invoices" directly above costs one.
+/// Deliberate friction belongs on deleting an account, which cannot be undone; a
+/// subscription can be restarted in a minute, and friction there is a regulatory
+/// problem in several of the markets this sells into rather than a kindness. Do
+/// not copy the collapse from a destructive control into this card: they are
+/// opposite cases.
 ///
 /// ONE TAP THROUGH. From landing on the billing screen, somebody who answers
 /// nothing reaches Stripe with a single press of "Continue to cancel". Nothing
@@ -1425,9 +1426,9 @@ private struct OffRampCard: View {
 /// shout "why are you leaving?" at somebody who came to check their plan, and it
 /// must not hide the exit either.
 ///
-/// NO "NEVER MIND" BESIDE IT. With nothing expanded there is nothing to back out
-/// of, and a second button next to the confirm is where the asymmetry creeps in:
-/// a loud stay and a quiet leave is the pattern this card exists to avoid.
+/// NO "NEVER MIND" BESIDE IT. There is nothing to back out of, and a second
+/// button next to the confirm is where the asymmetry creeps in: a loud stay and
+/// a quiet leave is the pattern this card exists to avoid.
 ///
 /// NOTHING WAITS ON US. The reason is posted on its own task that is never
 /// awaited, so a slow, failing or entirely dead endpoint of ours cannot stop
@@ -1575,12 +1576,12 @@ private struct CancelCard: View {
         }
     }
 
-    /// The question, the export offer and the way out, all visible at once and
-    /// in that order, because the half that serves us comes after the halves
-    /// that serve them.
+    /// The question, the export offer and the way out, on one card and in that
+    /// order, because the half that serves us comes after the halves that serve
+    /// them.
     private var leaving: some View {
         VStack(alignment: .leading, spacing: 0) {
-            reasonQuestion
+            CancellationReasonQuestion(chosen: $chosen, detail: $detail, opening: opening)
             Spacer().frame(height: 20)
             exportOffer
             Spacer().frame(height: 20)
@@ -1671,54 +1672,6 @@ private struct CancelCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Asked in the supporting voice rather than as a heading. This card is on
-    /// the screen somebody opens to look at their plan, so the question is the
-    /// quietest thing on it; a bold "Why are you leaving?" printed above a
-    /// button reads as a gate until it says otherwise, and it says otherwise
-    /// on the very next line.
-    private var reasonQuestion: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // 12, not larger: SettingsCard renders its description at 12, and a
-            // question subordinate to that copy cannot be set above it. Colour
-            // alone was carrying the hierarchy while the type contradicted it.
-            Text(t("settings.cancelWhyAsk"))
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(t("settings.cancelWhyAskOptional"))
-                .font(.golos(11.5))
-                .foregroundStyle(BrandColor.muted500)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
-            Spacer().frame(height: 4)
-            ForEach(cancellationReasons) { reason in
-                CancellationReasonRow(reason: reason, selected: chosen == reason.code) {
-                    // Tapping the chosen one CLEARS it. An answer given by a
-                    // stray thumb has to be removable, or "optional" stops
-                    // being true the moment the list is touched.
-                    chosen = chosen == reason.code ? nil : reason.code
-                }
-                .disabled(opening)
-            }
-            Spacer().frame(height: 8)
-            TextField(
-                t("settings.cancelDetailLabel"),
-                text: Binding(
-                    get: { detail },
-                    // Capped where the server caps it, the same way the invite
-                    // note is: an over-long paste stops taking characters
-                    // rather than coming back as a 422 with the words lost.
-                    set: { detail = truncatedCancellationDetail($0) }
-                ),
-                axis: .vertical
-            )
-            .textFieldStyle(.roundedBorder)
-            .lineLimit(2 ... 4)
-            .font(.golos(13))
-            .disabled(opening)
-        }
-    }
-
     private var exportOffer: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(t("settings.cancelExportHeading"))
@@ -1799,6 +1752,71 @@ private struct CancelCard: View {
             }
             exporting = false
         }
+    }
+}
+
+/// The optional question, folded to one line until somebody wants to answer it.
+///
+/// Its own struct so the fold can never reach the button that leaves:
+/// everything `leaving` draws above that button is unconditional.
+///
+/// Asked in the supporting voice rather than as a heading. This card is on the
+/// screen somebody opens to look at their plan, so the question is the quietest
+/// thing on it; a bold "Why are you leaving?" above a button reads as a gate.
+@MainActor
+private struct CancellationReasonQuestion: View {
+    @Binding var chosen: String?
+    @Binding var detail: String
+    let opening: Bool
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
+
+    var body: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(t("settings.cancelWhyAskOptional"))
+                    .font(.golos(11.5))
+                    .foregroundStyle(BrandColor.muted500)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer().frame(height: 4)
+                ForEach(cancellationReasons) { reason in
+                    CancellationReasonRow(reason: reason, selected: chosen == reason.code) {
+                        // Tapping the chosen one CLEARS it. An answer given by a
+                        // stray thumb has to be removable, or "optional" stops
+                        // being true the moment the list is touched.
+                        chosen = chosen == reason.code ? nil : reason.code
+                    }
+                    .disabled(opening)
+                }
+                Spacer().frame(height: 8)
+                TextField(
+                    t("settings.cancelDetailLabel"),
+                    text: Binding(
+                        get: { detail },
+                        // Capped where the server caps it, the same way the invite
+                        // note is: an over-long paste stops taking characters
+                        // rather than coming back as a 422 with the words lost.
+                        set: { detail = truncatedCancellationDetail($0) }
+                    ),
+                    axis: .vertical
+                )
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(2 ... 4)
+                .font(.golos(13))
+                .disabled(opening)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            // 12, not larger: SettingsCard renders its description at 12, and a
+            // question subordinate to that copy cannot be set above it.
+            Text(t("settings.cancelWhyAsk"))
+                .font(.golos(12))
+                .foregroundStyle(BrandColor.muted600)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .tint(BrandColor.muted500)
     }
 }
 

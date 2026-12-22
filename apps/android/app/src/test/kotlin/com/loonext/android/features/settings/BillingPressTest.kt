@@ -399,6 +399,18 @@ class BillingPressTest {
         )
     }
 
+    @Test
+    fun `the question opens on a tap and its answer travels with the exit`() {
+        pauseRead = { answeredPause(pausedAt = null) }
+        render()
+        compose.onNodeWithText("Too expensive").assertDoesNotExist()
+        compose.onNodeWithText("Tell us why (optional)").performScrollTo().performClick()
+        compose.onNodeWithText("Too expensive").performScrollTo().performClick()
+        pressTheExit()
+        await("the statement was never recorded") { statements.isNotEmpty() }
+        assertTrue(statements.single().contains("too_expensive"))
+    }
+
     // -- what the plan card may claim, at the render site ---------------------
 
     /**

@@ -254,6 +254,7 @@ const {
   CANCEL_ADMIN_NOTE,
   CANCEL_CONSEQUENCE,
   CANCEL_EXPORT_ACTION,
+  CANCEL_QUESTION,
   CANCELLATION_REASONS,
   CancelSubscriptionCard,
 } = await import("@/components/settings/cancel-subscription-card");
@@ -615,6 +616,15 @@ describe("#277 saying why, on the way out", () => {
     expect(
       screen.getAllByRole("button").map((button) => button.textContent?.trim()),
     ).toEqual([CANCEL_EXPORT_ACTION, CANCEL_ACTION]);
+  });
+
+  it("CR-2b: only the optional question folds, never the export or the exit", () => {
+    const leave = renderCard();
+    const question = screen.getByText(CANCEL_QUESTION).closest("details");
+    expect(question?.open).toBe(false);
+    expect(question?.contains(screen.getAllByRole("radio")[0])).toBe(true);
+    expect(leave.closest("details")).toBeNull();
+    expect(screen.getByText(CANCEL_EXPORT_ACTION).closest("details")).toBeNull();
   });
 
   it("CR-3: nothing is pre-selected", () => {
