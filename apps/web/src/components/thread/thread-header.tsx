@@ -413,7 +413,8 @@ export function ThreadHeader({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Assignee: avatar menu. */}
+        {/* Assignee: avatar menu. A phone under 400px has no room for it and the
+            customer's name, so there it stays in the overflow menu's Assign to. */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -423,7 +424,7 @@ export function ThreadHeader({
                   ? t("thread.assignedToAria", { name: assigneeName })
                   : t("thread.assignAria")
               }
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring md:min-h-0 md:min-w-0"
+              className="hidden min-h-11 min-w-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring @[24rem]/header:flex md:min-h-0 md:min-w-0"
               disabled={updating}
             >
               {assigneeName ? (

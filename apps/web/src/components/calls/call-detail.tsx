@@ -211,11 +211,11 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
           </Row>
         )}
         <Row label={t("shell.startedLabel")}>
-          <Timestamp at={row.started_at} style="long" />
+          <Timestamp at={row.started_at} style="clock" />
         </Row>
         {row.ended_at && (
           <Row label={t("shell.endedLabel")}>
-            <Timestamp at={row.ended_at} style="long" />
+            <Timestamp at={row.ended_at} style="clock" />
           </Row>
         )}
         {row.stir_attestation && (

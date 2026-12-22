@@ -26,7 +26,11 @@ object TimestampFormat {
     /** The one compact label ("12m"), which a screen reader cannot say. */
     private val MINUTES_LABEL = Regex("""\d+m""")
 
-    enum class Style { SHORT, LONG }
+    /**
+     * [CLOCK] is [LONG] that never says an age, for a record whose times are
+     * read against each other ("Started 3:42 PM, Ended 3:51 PM").
+     */
+    enum class Style { SHORT, LONG, CLOCK }
 
     /**
      * The reader's language for callers that have no composition to read it
@@ -112,11 +116,13 @@ object TimestampFormat {
         val tag = tagOf(locale)
         val key = locale ?: readerLocale
         val at = instant.atZone(zone)
-        val long = style == Style.LONG
+        val long = style != Style.SHORT
         val shape = timestampShape(instant.toEpochMilli(), now.toEpochMilli(), zone)
         return when (shape.bucket) {
-            TimestampBucket.NOW -> AppStrings.translate(key, "time.now")
-            TimestampBucket.MINUTES_AGO -> "${shape.minutes}m"
+            TimestampBucket.NOW ->
+                if (style == Style.CLOCK) drawClock(at, tag) else AppStrings.translate(key, "time.now")
+            TimestampBucket.MINUTES_AGO ->
+                if (style == Style.CLOCK) drawClock(at, tag) else "${shape.minutes}m"
             TimestampBucket.TODAY -> drawClock(at, tag)
             TimestampBucket.YESTERDAY ->
                 if (long) {

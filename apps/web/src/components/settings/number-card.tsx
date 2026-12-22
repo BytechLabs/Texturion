@@ -257,7 +257,7 @@ export function NumberCard({
         </div>
       )}
       {canManage && !released && number.number_e164 && (
-        <div className="mt-3 border-t pt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 border-t pt-3">
           {/* #106: per-number access — who can use it, at what level. */}
           <Button
             variant="ghost"
@@ -296,8 +296,9 @@ export function NumberCard({
             is open is a different question asked at a different time.
           */}
           <Button
-            variant="link"
-            className="h-auto p-0 text-[13px]"
+            variant="ghost"
+            size="sm"
+            className="px-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
             onClick={() => setManagingHours(true)}
           >
             {t("settingsMore.numberWhenOpenAction")}

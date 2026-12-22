@@ -109,7 +109,11 @@ export function NumberPicker({
   // NANP codes. An empty field means "browse all": the list below loads a broad
   // country-wide batch. Only while the user is actively typing an area-code
   // search do we hand the view over to the NANP results instead of the numbers.
-  const searchingAreaCode = areaCode === null && query.trim() !== "";
+  // A complete code in that field is already an answer, so it filters the
+  // numbers without a second tap on its own suggestion.
+  const typedHint = areaCode === null ? areaCodeHint(query.trim(), country, t.locale) : null;
+  const activeCode = areaCode ?? typedHint?.code ?? null;
+  const searchingAreaCode = activeCode === null && query.trim() !== "";
   const areaResults = useMemo(
     () =>
       searchingAreaCode
@@ -128,7 +132,7 @@ export function NumberPicker({
     match === "anywhere" && digits.length >= 2 ? digits : undefined;
   const list = useAvailableNumbers({
     country,
-    areaCode,
+    areaCode: activeCode,
     bestEffort,
     contains: searchDigits,
   });
@@ -156,29 +160,29 @@ export function NumberPicker({
         </div>
       );
     }
-    if (masked && areaCode) {
+    if (masked && activeCode) {
       return (
         // Canada: Telnyx doesn't reveal the exact digits before order, so the
         // pick is the AREA CODE — we assign the actual number at setup.
         <button
           type="button"
           role="radio"
-          aria-checked={selected === areaCode}
-          onClick={() => onSelect(areaCode)}
+          aria-checked={selected === activeCode}
+          onClick={() => onSelect(activeCode)}
           className={cn(
             "flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors",
-            selected === areaCode
+            selected === activeCode
               ? "border-primary bg-primary/10 ring-1 ring-primary"
               : "border-border hover:bg-accent",
           )}
         >
-          <SelectDot on={selected === areaCode} />
+          <SelectDot on={selected === activeCode} />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">
-              {t("misc.numbersGetInAreaCode", { code: areaCode })}
+              {t("misc.numbersGetInAreaCode", { code: activeCode })}
             </span>
             <span className="mt-0.5 block text-[13px] text-muted-foreground">
-              {t("misc.numbersMaskedInAreaCode", { code: areaCode })}
+              {t("misc.numbersMaskedInAreaCode", { code: activeCode })}
             </span>
           </span>
         </button>
@@ -250,9 +254,9 @@ export function NumberPicker({
     return (
       <p className="text-sm text-muted-foreground">
         {bestEffort
-          ? t("misc.numbersNoneNearAreaCode", { code: areaCode ?? "" })
-          : (areaCode
-            ? t("misc.numbersNoneInAreaCode", { code: areaCode })
+          ? t("misc.numbersNoneNearAreaCode", { code: activeCode ?? "" })
+          : (activeCode
+            ? t("misc.numbersNoneInAreaCode", { code: activeCode })
             : t("misc.numbersNoneAtAll"))}
       </p>
     );
@@ -276,6 +280,9 @@ export function NumberPicker({
             autoComplete="off"
             inputMode="search"
           />
+          {typedHint && (
+            <p role="status" className="text-[13px] text-muted-foreground">{typedHint.label}</p>
+          )}
           {searchingAreaCode && areaResults.length > 0 ? (
             <ul className="max-h-56 divide-y divide-border overflow-auto rounded-lg border">
               {areaResults.map((item) => (
