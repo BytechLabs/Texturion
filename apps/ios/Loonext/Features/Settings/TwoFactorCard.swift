@@ -72,7 +72,6 @@ struct TwoFactorCard: View {
     @State private var code = ""
     @State private var busy = false
     @State private var actionError: String?
-    @State private var savedCodes = false
     @State private var confirmingOff = false
     /// #473: false until the probe answers. Passkeys are offered only once this
     /// domain has actually associated this bundle — see PasskeyEnrolment.swift
@@ -123,7 +122,11 @@ struct TwoFactorCard: View {
             case .verify(let factorId, let secret, let uri):
                 verifySheet(factorId: factorId, secret: secret, uri: uri)
             case .codes(let codes):
-                codesSheet(codes)
+                RecoveryCodesSheet(codes: codes) {
+                    step = nil
+                    refreshKey += 1
+                    scope.showMessage(t("settingsMore.twoFactorOn"))
+                }
             }
         }
         .sheet(isPresented: $confirmingOff) {
@@ -284,43 +287,6 @@ struct TwoFactorCard: View {
         )
     }
 
-    private func codesSheet(_ codes: [String]) -> some View {
-        ConfirmSheet(
-            title: t("settingsMore.saveRecoveryCodes"),
-            message: t("settingsMore.saveRecoveryCodesBody"),
-            confirmLabel: t("settingsMore.savedThem"),
-            // The friction is the feature: this is the step people skip and
-            // then need six months later.
-            confirmEnabled: savedCodes,
-            dismissLabel: "",
-            onConfirm: {
-                step = nil
-                savedCodes = false
-                refreshKey += 1
-                scope.showMessage(t("settingsMore.twoFactorOn"))
-            },
-            onDismiss: {},
-            extra: {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(codes, id: \.self) { entry in
-                        Text(entry)
-                            .font(.system(.footnote, design: .monospaced))
-                            .foregroundStyle(BrandColor.ink)
-                    }
-                    Button(
-                        savedCodes ? t("settingsMore.copied") : t("settingsMore.copyAllCodes")
-                    ) {
-                        UIPasteboard.general.string = codes.joined(separator: "\n")
-                        savedCodes = true
-                    }
-                    .buttonStyle(.bordered)
-                    .padding(.top, 6)
-                }
-                .padding(.top, 12)
-            }
-        )
-    }
-
     // MARK: - Actions
 
     private func beginEnrolment() {
@@ -435,7 +401,6 @@ struct TwoFactorCard: View {
                 // what makes the workspace gate stop refusing this device.
                 scope.graph.sessionStore.save(session.session)
                 let issued = try await scope.repo.issueRecoveryCodes()
-                savedCodes = false
                 step = .codes(issued.all)
             } catch {
                 actionError = error.userMessage
@@ -470,7 +435,6 @@ struct TwoFactorCard: View {
                 scope.graph.sessionStore.save(next.session)
                 let issued = try await scope.repo.issueRecoveryCodes()
                 code = ""
-                savedCodes = false
                 step = .codes(issued.all)
             } catch {
                 actionError = t("settingsMore.codeDidNotMatch")
@@ -485,7 +449,6 @@ struct TwoFactorCard: View {
         Task {
             do {
                 let issued = try await scope.repo.issueRecoveryCodes()
-                savedCodes = false
                 step = .codes(issued.all)
             } catch {
                 actionError = error.userMessage
@@ -515,5 +478,49 @@ struct TwoFactorCard: View {
             }
             busy = false
         }
+    }
+}
+
+/// These codes are shown once, so this closes only after they are copied.
+@MainActor
+struct RecoveryCodesSheet: View {
+    let codes: [String]
+    let onSaved: @MainActor () -> Void
+
+    @State private var copied = false
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    var body: some View {
+        ConfirmSheet(
+            title: t("settingsMore.saveRecoveryCodes"),
+            message: t("settingsMore.saveRecoveryCodesBody"),
+            confirmLabel: t("settingsMore.savedThem"),
+            // The friction is the feature: this is the step people skip and
+            // then need six months later.
+            confirmEnabled: copied,
+            dismissLabel: "",
+            onConfirm: onSaved,
+            onDismiss: {},
+            extra: {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(codes, id: \.self) { entry in
+                        Text(entry)
+                            .font(.system(.footnote, design: .monospaced))
+                            .foregroundStyle(BrandColor.ink)
+                    }
+                    Button(copied ? t("settingsMore.copied") : t("settingsMore.copyAllCodes")) {
+                        UIPasteboard.general.string = codes.joined(separator: "\n")
+                        copied = true
+                    }
+                    .buttonStyle(.bordered)
+                    .padding(.top, 6)
+                }
+                .padding(.top, 12)
+            }
+        )
     }
 }

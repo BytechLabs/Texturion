@@ -92,12 +92,13 @@ export default function AppLayout({
               <PhoneLineProvider>
                 <AppShell>{children}</AppShell>
               </PhoneLineProvider>
+              {/* #286: the four screens a new tech gets on their first sign-in.
+                  Mounted on the shell rather than a route because it belongs to
+                  the SESSION, not to wherever the landing gate happened to put
+                  them; silent for everybody who has already been through it.
+                  Inside the gate, or it opens on top of the recovery codes. */}
+              <MemberOrientation />
             </MfaGate>
-            {/* #286: the four screens a new tech gets on their first sign-in.
-                Mounted on the shell rather than a route because it belongs to
-                the SESSION, not to wherever the landing gate happened to put
-                them; silent for everybody who has already been through it. */}
-            <MemberOrientation />
             {/* #109: ambient "you've been invited — Join" card (fixed, no
                 layout shift; renders nothing when there's no pending invite). */}
             <InviteBanner />

@@ -149,7 +149,7 @@ enum ShellStrings {
             "shell.mfaContinue": "Continue",
             "shell.mfaHaveItAfterAll": "I have my authenticator after all",
             "shell.mfaNoAuthenticator": "I don't have my authenticator",
-            "shell.mfaSetupFailed": "Couldn't start setup. Try again.",
+            "shell.mfaSetupFailed": "Couldn't start setup.",
             "shell.mfaCodeInvalid": "That code is not valid.",
             "shell.mfaNoFactorFound":
                 "We couldn't find an authenticator on this account. Sign out and back in.",
@@ -629,7 +629,7 @@ enum ShellStrings {
             "shell.mfaContinue": "Continuer",
             "shell.mfaHaveItAfterAll": "J'ai finalement mon application d'authentification",
             "shell.mfaNoAuthenticator": "Je n'ai pas mon application d'authentification",
-            "shell.mfaSetupFailed": "Impossible de démarrer la configuration. Réessayez.",
+            "shell.mfaSetupFailed": "Impossible de démarrer la configuration.",
             "shell.mfaCodeInvalid": "Ce code n'est pas valide.",
             "shell.mfaNoFactorFound":
                 "Nous n'avons trouvé aucune application d'authentification sur ce "

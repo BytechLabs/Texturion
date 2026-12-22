@@ -137,7 +137,7 @@ object AuthStrings : AppStrings.Section {
         "auth.mfaContinue" to "Continue",
         "auth.mfaHaveAuthenticator" to "I have my authenticator after all",
         "auth.mfaNoAuthenticatorSwitch" to "I don't have my authenticator",
-        "auth.mfaSetupFailed" to "Couldn't start setup. Pull down to try again.",
+        "auth.mfaSetupFailed" to "Couldn't start setup.",
         // One sentence for every verify failure, on purpose: telling a wrong
         // code apart from an expired one helps an attacker more than the person
         // holding the phone, who tries the next one either way.
@@ -259,7 +259,7 @@ object AuthStrings : AppStrings.Section {
         "auth.mfaHaveAuthenticator" to "J'ai finalement mon application d'authentification",
         "auth.mfaNoAuthenticatorSwitch" to "Je n'ai pas mon application d'authentification",
         "auth.mfaSetupFailed" to
-            "Impossible de démarrer la configuration. Tirez vers le bas pour réessayer.",
+            "Impossible de démarrer la configuration.",
         "auth.mfaCodeRejected" to
             "Ce code ne correspond pas. Vérifiez votre application et essayez le suivant.",
         "auth.mfaRecoveryRejected" to "Ce code n'est pas valide.",
