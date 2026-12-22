@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionPreferencesRule
 import java.time.Duration
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -17,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,6 +31,9 @@ private const val COMPANY = "c1"
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class RootServerErrorTest {
+    @get:Rule
+    val sessionPreferences = SessionPreferencesRule()
+
     private lateinit var server: MockWebServer
     private lateinit var graph: AppGraph
     private lateinit var root: RootViewModel
@@ -57,6 +62,7 @@ class RootServerErrorTest {
             ApplicationProvider.getApplicationContext<Application>(),
             supabaseUrl = origin,
             apiUrl = origin,
+            sessionPreferences = sessionPreferences.dataStore,
         )
         runBlocking {
             graph.sessionStore.save(
@@ -77,11 +83,8 @@ class RootServerErrorTest {
     fun tearDown() {
         root.viewModelScope.cancel()
         graph.appScope.cancel()
-        // The next test reads the same saved session and workspace.
-        runBlocking {
-            graph.sessionStore.clear()
-            graph.prefs.setActiveCompany(null)
-        }
+        // The next test reads the same active workspace.
+        runBlocking { graph.prefs.setActiveCompany(null) }
         server.close()
     }
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.ConversationDetailContact
@@ -42,6 +43,9 @@ private const val REFUSAL = "That source is gone."
 class LeadSourceSaveFailureTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val sessionPreferences = SessionPreferencesRule()
 
     @Test
     fun `a save that fails is said beside the choices, which stay usable`() {
@@ -85,7 +89,7 @@ class LeadSourceSaveFailureTest {
             }
             server.start()
             val origin = server.url("/").toString().trimEnd('/')
-            val graph = AppGraph(app, supabaseUrl = origin, apiUrl = origin)
+            val graph = AppGraph(app, origin, origin, sessionPreferences.dataStore)
             try {
                 runBlocking {
                     graph.sessionStore.save(
