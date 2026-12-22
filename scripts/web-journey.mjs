@@ -367,7 +367,7 @@ async function checkJourney(page, web, api, telnyx) {
 
     await inbox.setViewportSize({ width: 320, height: 640 });
     await inbox.getByRole("button", { name: "Add to message", exact: true }).click();
-    await inbox.getByRole("menuitem", { name: "Quote this job", exact: true }).click();
+    await inbox.getByRole("menuitem", { name: "Quote this task", exact: true }).click();
     const quote = `Replace the kitchen sink ${marker}`;
     await inbox.getByRole("textbox", { name: "Amount", exact: true }).fill("129.95");
     await inbox.getByRole("textbox", { name: "What the work is", exact: true }).fill(quote);
@@ -447,7 +447,7 @@ try {
     await browser.close();
   }
   console.log(
-    "web-journey: live text, idempotent reply, scheduled message controls, job creation, " +
+    "web-journey: live text, idempotent reply, scheduled message controls, task creation, " +
     "draft quote controls, dense thread and payment actions, narrow team rows and STOP passed",
   );
 } catch (error) {
