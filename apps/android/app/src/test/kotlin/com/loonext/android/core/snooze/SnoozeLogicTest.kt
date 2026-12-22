@@ -1,5 +1,7 @@
 package com.loonext.android.core.snooze
 
+import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.time.TimestampFormat
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -189,6 +191,46 @@ class SnoozeLogicTest {
         assertEquals(SnoozeReturnShape.DATE, snoozeReturnShape(millis(9, day = 12), now, zone))
         // An already-elapsed return is today, not a negative date.
         assertEquals(SnoozeReturnShape.TODAY, snoozeReturnShape(millis(9, day = 1), now, zone))
+    }
+
+    private fun label(hour: Int, day: Int, lead: SnoozeLead, locale: String) =
+        snoozeReturnLabel(instant(hour, day = day).toString(), lead, locale, millis(9), zone)
+
+    @Test
+    fun `the label names the moment it comes back`() {
+        assertEquals("Back at 3:00 PM", label(15, 5, SnoozeLead.BACK, MessageLocale.EN))
+        assertEquals("Chase tomorrow, 8:00 AM", label(8, 6, SnoozeLead.CHASE, MessageLocale.EN))
+        assertEquals("Snoozed — back Saturday, 8:00 AM", label(8, 8, SnoozeLead.SNOOZED_TOAST, MessageLocale.EN))
+        assertEquals("I'll remind you — back Aug 12", label(8, 12, SnoozeLead.REMIND_TOAST, MessageLocale.EN))
+    }
+
+    @Test
+    fun `a French reader gets every part of the label in French`() {
+        assertEquals("De retour à 15 h 00", label(15, 5, SnoozeLead.BACK, MessageLocale.FR_CA))
+        assertEquals("Relancer demain, 08 h 00", label(8, 6, SnoozeLead.CHASE, MessageLocale.FR_CA))
+        assertEquals("Reportée — de retour samedi, 08 h 00", label(8, 8, SnoozeLead.SNOOZED_TOAST, MessageLocale.FR_CA))
+        assertEquals(
+            "Je vous le rappellerai — de retour le 12 août",
+            label(8, 12, SnoozeLead.REMIND_TOAST, MessageLocale.FR_CA),
+        )
+    }
+
+    @Test
+    fun `a follow-up is chased, anything else comes back`() {
+        assertEquals(SnoozeLead.CHASE, SnoozeLead.of(DeferralKind.FOLLOW_UP))
+        assertEquals(SnoozeLead.BACK, SnoozeLead.of(DeferralKind.SNOOZE))
+        assertEquals(SnoozeLead.BACK, SnoozeLead.of(null))
+    }
+
+    @Test
+    fun `a caller that names no language gets the reader's`() {
+        val before = TimestampFormat.readerLocale
+        TimestampFormat.readerLocale = MessageLocale.FR_CA
+        try {
+            assertEquals("Reportée", snoozeReturnLabel("not a date"))
+        } finally {
+            TimestampFormat.readerLocale = before
+        }
     }
 
     @Test

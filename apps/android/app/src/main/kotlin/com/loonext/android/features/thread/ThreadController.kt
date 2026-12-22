@@ -13,6 +13,7 @@ import com.loonext.android.core.data.StoreCache
 import com.loonext.android.core.model.Attachment
 import com.loonext.android.core.model.BlockedSender
 import com.loonext.android.core.snooze.DeferralKind
+import com.loonext.android.core.snooze.SnoozeLead
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Contact
@@ -1419,25 +1420,9 @@ class ThreadController(
                     snooze_kind = kind,
                 )
                 persistSnapshot()
-                // #228 CAUTION: `snoozeReturnLabel` is core/snooze's and still
-                // answers in English, and this splice swaps its first word.
-                // Swapping "Back" for a lead phrase is a rule about English
-                // grammar written as a `replace`, and it does nothing at all
-                // once that label is French. The two LEADS are in the
-                // catalogue now; the WHEN-clause behind them cannot be until
-                // `SnoozeLogic.kt` is extracted, and the day it is, this call
-                // has to become web's two-part `snoozeWhen*` + `snoozeLead*`
-                // rather than a substring swap.
-                notify(
-                    snoozeReturnLabel(untilIso).replace(
-                        "Back",
-                        if (kind == DeferralKind.FOLLOW_UP) {
-                            say("thread.snoozeLeadRemind")
-                        } else {
-                            say("thread.snoozeLeadSnoozed")
-                        },
-                    ),
-                )
+                val lead =
+                    if (kind == DeferralKind.FOLLOW_UP) SnoozeLead.REMIND_TOAST else SnoozeLead.SNOOZED_TOAST
+                notify(snoozeReturnLabel(untilIso, lead, locale))
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
             }

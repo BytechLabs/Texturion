@@ -373,7 +373,7 @@ private fun CrewDevicesCard(
 /**
  * One device row, built for RECOGNITION: the reader is scanning for the one
  * that is not theirs, so which app and roughly where are the headline. The
- * user agent is kept but last — it settles an argument, it does not start one.
+ * user agent shows only when no browser can be named from it.
  */
 @Composable
 private fun DeviceRow(
@@ -385,6 +385,8 @@ private fun DeviceRow(
     current: Boolean,
     action: @Composable () -> Unit,
 ) {
+    val locale = LocalAppLocale.current
+    val browser = userAgent?.takeIf { client == SessionClient.WEB }?.let { browserOnSystem(it, locale) }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top,
@@ -406,7 +408,10 @@ private fun DeviceRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(deviceClientLabel(client), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    browser ?: deviceClientLabel(client, locale),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
                 if (current) {
                     Spacer(Modifier.width(8.dp))
                     // Said before anything else about this row: the one device
@@ -434,7 +439,7 @@ private fun DeviceRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.spokenAs(activity),
             )
-            if (userAgent != null) {
+            if (userAgent != null && browser == null) {
                 Text(
                     userAgent,
                     style = MaterialTheme.typography.labelSmall,

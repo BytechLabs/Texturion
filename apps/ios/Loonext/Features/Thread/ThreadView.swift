@@ -519,7 +519,10 @@ private struct ThreadBody: View {
                 // seeing nothing, and finding it gone from the inbox again an
                 // hour later — a state the app knew about and did not mention.
                 if let until = detail.snoozed_until, isSnoozed(until) {
-                    SnoozedBanner(label: snoozeReturnLabel(until, locale: appLocale)) {
+                    let label = snoozeReturnLabel(
+                        until, lead: .of(detail.snooze_kind), locale: appLocale
+                    )
+                    SnoozedBanner(label: label) {
                         controller.unsnooze()
                     }
                 }
@@ -2238,11 +2241,8 @@ private struct ConversationSheet: View {
         let isFollowUp = detail.snooze_kind == DeferralKind.followUp.rawValue
         VStack(spacing: 0) {
             if let until = detail.snoozed_until, isSnoozed(until) {
-                let back = snoozeReturnLabel(until)
                 sheetNote(
-                    isFollowUp
-                        ? back.replacingOccurrences(of: "Back", with: "Chase")
-                        : back
+                    snoozeReturnLabel(until, lead: .of(detail.snooze_kind), locale: appLocale)
                 )
                 RowDivider()
                 sheetRow(

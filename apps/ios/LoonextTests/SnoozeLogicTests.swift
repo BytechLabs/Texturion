@@ -179,17 +179,35 @@ final class SnoozeLogicTests: XCTestCase {
             snoozeReturnShape(until: at(9, day: 1), now: now, calendar: calendar), .today)
     }
 
-    func testTheLabelNamesTheDayItComesBack() {
-        let now = at(9, day: 5)
-        XCTAssertTrue(
-            snoozeReturnLabel(at(15, day: 5), now: now, calendar: calendar)
-                .hasPrefix("Back at "))
-        XCTAssertTrue(
-            snoozeReturnLabel(at(8, day: 6), now: now, calendar: calendar)
-                .hasPrefix("Back tomorrow, "))
-        XCTAssertTrue(
-            snoozeReturnLabel(at(8, day: 8), now: now, calendar: calendar)
-                .hasPrefix("Back Saturday, "))
+    private func label(_ hour: Int, day: Int, _ lead: SnoozeLead, _ locale: String) -> String {
+        snoozeReturnLabel(
+            snoozeInstantISO(at(hour, day: day)),
+            lead: lead,
+            locale: locale,
+            now: at(9, day: 5),
+            calendar: calendar
+        )
+    }
+
+    func testTheLabelNamesTheMomentItComesBack() {
+        let en = MessageLocale.en
+        XCTAssertEqual(label(15, day: 5, .back, en), "Back at 3:00 PM")
+        XCTAssertEqual(label(8, day: 6, .chase, en), "Chase tomorrow, 8:00 AM")
+        XCTAssertEqual(label(8, day: 8, .snoozedToast, en), "Snoozed — back Saturday, 8:00 AM")
+        XCTAssertEqual(label(8, day: 12, .remindToast, en), "I'll remind you — back Aug 12")
+    }
+
+    func testAFollowUpIsChasedAnythingElseComesBack() {
+        XCTAssertEqual(SnoozeLead.of(DeferralKind.followUp.rawValue), .chase)
+        XCTAssertEqual(SnoozeLead.of(nil), .back)
+    }
+
+    func testAFrenchReaderGetsEveryPartOfTheLabelInFrench() {
+        let fr = MessageLocale.frCA
+        XCTAssertEqual(label(15, day: 5, .back, fr), "De retour à 15 h 00")
+        XCTAssertEqual(label(8, day: 6, .chase, fr), "Relancer demain, 8 h 00")
+        XCTAssertEqual(label(8, day: 8, .snoozedToast, fr), "Reportée — de retour samedi, 8 h 00")
+        XCTAssertEqual(label(8, day: 12, .remindToast, fr), "Je vous le rappellerai — de retour le 12 août")
     }
 
     // MARK: - The wire

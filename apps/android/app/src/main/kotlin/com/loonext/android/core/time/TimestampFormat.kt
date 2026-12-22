@@ -84,6 +84,10 @@ object TimestampFormat {
     fun monthAndDay(date: LocalDate, locale: String? = null, dayFirstInEnglish: Boolean = false): String =
         draw(date, tagOf(locale), if (dayFirstInEnglish) "d MMMM" else "MMMM d", "d MMMM")
 
+    /** "Aug 12", or "12 août": a day near enough that its year goes without saying. */
+    fun shortDate(date: LocalDate, locale: String? = null): String =
+        draw(date, tagOf(locale), "MMM d", "d MMM")
+
     fun weekdayDate(date: LocalDate, includeYear: Boolean, locale: String? = null): String =
         if (includeYear) {
             draw(date, tagOf(locale), "EEE MMM d yyyy", "EEE d MMM yyyy")

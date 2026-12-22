@@ -37,8 +37,6 @@ class TimestampGuardTest {
     private val roster = listOf(
         Entry("core/diag/RecentErrors.kt", "DateTimeFormatter", "A UTC HH:mm:ss stamp on a diagnostics line a developer reads, not a date a person is shown."),
         Entry("core/oncall/OnCall.kt", "SimpleDateFormat", "The wire format of an instant sent to the API."),
-        Entry("core/snooze/SnoozeLogic.kt", "DateTimeFormatter", "The snooze return sentence shapes are pinned to the shared snoozeReturnShape and the other clients; the time and day inside are one sentence."),
-        Entry("core/snooze/SnoozeLogic.kt", "getDisplayName", "The weekday name inside the shared snooze return sentence."),
         Entry("features/calls/CallsScreen.kt", "DateTimeFormatter", "The day heading that groups the call list: a calendar day, never a time."),
         Entry("features/contacts/ContactCallsLogic.kt", "DateTimeFormatter", "The day heading that groups a contact's calls: a calendar day, never a time."),
         Entry("features/activity/ActivityLine.kt", "DateTimeFormatter", "The day heading that groups the activity timeline: a calendar day, never a time."),

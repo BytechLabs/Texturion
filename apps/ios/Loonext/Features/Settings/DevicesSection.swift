@@ -341,8 +341,8 @@ private struct RevokeTarget: Identifiable {
 // MARK: - One row
 
 /// Built for RECOGNITION: the reader is scanning for the one that is not
-/// theirs, so which app and roughly where are the headline. The user agent is
-/// kept but last — it settles an argument, it does not start one.
+/// theirs, so which app and roughly where are the headline. The user agent
+/// shows only when no browser can be named from it.
 @MainActor
 private struct DeviceRow<Action: View>: View {
     let client: String
@@ -377,6 +377,11 @@ private struct DeviceRow<Action: View>: View {
         self.action = action
     }
 
+    private var browser: String? {
+        guard client == SessionClient.web, let userAgent else { return nil }
+        return browserOnSystem(userAgent, locale: appLocale)
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: deviceClientSymbol(client))
@@ -386,7 +391,7 @@ private struct DeviceRow<Action: View>: View {
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
-                    Text(deviceClientLabel(client, locale: appLocale))
+                    Text(browser ?? deviceClientLabel(client, locale: appLocale))
                         .font(.golos(15))
                         .foregroundStyle(BrandColor.ink)
                     if current {
@@ -418,7 +423,7 @@ private struct DeviceRow<Action: View>: View {
                 .spokenAs(activity)
                 .font(.golos(11))
                 .foregroundStyle(BrandColor.muted600)
-                if let userAgent {
+                if let userAgent, browser == nil {
                     Text(userAgent)
                         .font(.golos(11))
                         .foregroundStyle(BrandColor.muted600)

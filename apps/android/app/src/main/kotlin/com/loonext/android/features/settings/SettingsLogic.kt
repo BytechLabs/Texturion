@@ -2150,12 +2150,15 @@ fun emergencyKeywordError(rawInput: String, locale: String? = null): String? {
  * X-Client header looks like, and a row that says "Unrecognised device" is
  * exactly the row somebody should look twice at.
  */
-fun deviceClientLabel(client: String): String = when (client) {
-    SessionClient.WEB -> "Web browser"
-    SessionClient.ANDROID -> "Android app"
-    SessionClient.IOS -> "iPhone or iPad"
-    else -> "Unrecognised device"
-}
+fun deviceClientLabel(client: String, locale: String? = null): String = AppStrings.translate(
+    locale,
+    when (client) {
+        SessionClient.WEB -> "settings.deviceWeb"
+        SessionClient.ANDROID -> "settings.deviceAndroid"
+        SessionClient.IOS -> "settings.deviceIos"
+        else -> "settings.deviceUnknown"
+    },
+)
 
 /** "1 device" / "3 devices" — used in three sentences that each read wrong otherwise. */
 fun deviceCountLabel(count: Int): String = if (count == 1) "1 device" else "$count devices"
