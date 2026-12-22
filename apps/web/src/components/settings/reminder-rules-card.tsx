@@ -10,6 +10,7 @@ import { SimpleSelect } from "@/components/ui/simple-select";
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -73,13 +74,17 @@ export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
     if (query.data) setDraft(draftRules(query.data.rules));
   }, [query.data]);
 
-  if (query.isPending || draft === null) {
+  if (draft === null) {
     return (
       <SettingsCard id="appointment-reminders"
         title={t("settingsMore.remindersTitle")}
         description={t("settingsMore.remindersDescription")}
       >
-        <Skeleton className="h-24 w-full" />
+        {query.isError ? (
+          <LoadError variant="inline" onRetry={() => void query.refetch()} />
+        ) : (
+          <Skeleton className="h-24 w-full" />
+        )}
       </SettingsCard>
     );
   }
@@ -128,9 +133,9 @@ export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
         <div className="space-y-3">
           {/* The honest empty state: off is a state, not a gap. */}
           <p className="text-[13px] text-app-muted">
-            {t("settingsMore.remindersOffBody")}
+            {t(dirty ? "settingsMore.remindersRemovedUnsaved" : "settingsMore.remindersOffBody")}
           </p>
-          {canEdit && suggested.length > 0 && (
+          {canEdit && !dirty && suggested.length > 0 && (
             <Button
               size="sm"
               onClick={() =>
@@ -244,26 +249,26 @@ export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
               {t("settingsMore.remindersCap")}
             </p>
           )}
-
-          {canEdit && (
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                disabled={!dirty || save.isPending}
-                onClick={() => void commit(draft)}
-              >
-                {t("settingsMore.remindersSaveAction")}
-              </Button>
-              {dirty && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setDraft(draftRules(query.data?.rules ?? []))}
-                >
-                  {t("settingsMore.discard")}
-                </Button>
-              )}
-            </div>
+        </div>
+      )}
+      {/* Removing the last reminder is a change to save too: it turns them off. */}
+      {canEdit && (draft.length > 0 || dirty) && (
+        <div className="mt-4 flex items-center gap-2">
+          <Button
+            size="sm"
+            disabled={!dirty || save.isPending}
+            onClick={() => void commit(draft)}
+          >
+            {t("settingsMore.remindersSaveAction")}
+          </Button>
+          {dirty && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setDraft(draftRules(query.data?.rules ?? []))}
+            >
+              {t("settingsMore.discard")}
+            </Button>
           )}
         </div>
       )}

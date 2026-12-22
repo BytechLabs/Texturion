@@ -573,6 +573,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.remindersOffBody" to
             "Reminders are off. Nothing goes out automatically until you set " +
             "one up — a job booked for tomorrow gets no text from us today.",
+        "settingsMore.remindersRemovedUnsaved" to
+            "You removed every reminder. They still go out until you save.",
         "settingsMore.remindersSetUpUsual" to "Set up the usual two",
         "settingsMore.remindersAddAnother" to "Add another",
         "settingsMore.remindersCap" to
@@ -1862,6 +1864,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "Les rappels sont désactivés. Rien ne part automatiquement tant que " +
             "vous n'en créez pas un — un travail prévu demain ne reçoit aucun " +
             "texto de notre part aujourd'hui.",
+        "settingsMore.remindersRemovedUnsaved" to
+            "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
         "settingsMore.remindersSetUpUsual" to "Créer les deux rappels habituels",
         "settingsMore.remindersAddAnother" to "Ajouter un autre rappel",
         "settingsMore.remindersCap" to

@@ -33,13 +33,10 @@ import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { AlertTriangle, CalendarClock, Clock, ExternalLink, X } from "lucide-react";
 import Link from "next/link";
 
-import {
-  SCHEDULED_SEND_COPY,
-  scheduledClockProvenance,
-  scheduledHoldText,
-} from "@loonext/shared";
+import { scheduledClockProvenance, scheduledHoldText } from "@loonext/shared";
 
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { sendAtLabel } from "@/components/thread/scheduled-strip";
 import { RecordContextMenu } from "@/components/ui/record-menu";
@@ -72,12 +69,11 @@ export function ScheduledView() {
         <ListSkeleton rows={3} lines={2} className="p-3" />
       </div>
     );
-  } else if (scheduled.isError) {
+  } else if (scheduled.isLoadingError) {
     scheduledRows = (
-      <EmptyState
-        icon={<CalendarClock className="size-7" strokeWidth={1.5} />}
-        title={t("tasks.scheduledLoadFailed")}
-        description={t("tasks.scheduledLoadFailedHint")}
+      <LoadError
+        message={t("tasks.scheduledLoadFailed")}
+        onRetry={() => void scheduled.refetch()}
       />
     );
   } else if (rows.length === 0) {
@@ -85,7 +81,7 @@ export function ScheduledView() {
       <EmptyState
         icon={<CalendarClock className="size-7" strokeWidth={1.5} />}
         title={t("domain.scheduledEmptyTitle")}
-        description={t(SCHEDULED_SEND_COPY.nothing_scheduled)}
+        description={t("tasks.scheduledEmptyHint")}
       />
     );
   } else {

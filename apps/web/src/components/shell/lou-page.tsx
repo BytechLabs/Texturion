@@ -6,6 +6,7 @@ import { CallRow } from "@/components/calls/call-row";
 import { AiSettings } from "@/components/settings/ai-settings";
 import { AiUsage } from "@/components/settings/ai-usage";
 import { Button } from "@/components/ui/button";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -48,6 +49,8 @@ function LouOverview() {
   return (
     <section className="space-y-4 rounded-xl border border-app-line bg-app-paper p-4">
       <p className="text-sm text-app-ink-soft">{t("shell.louOverviewDescription")}</p>
+      {usage.isPending && <ListSkeleton rows={4} lines={2} label={t("shell.loading")} />}
+      {usage.isLoadingError && <LoadError variant="inline" onRetry={() => void usage.refetch()} />}
       {usage.data?.ai && <AiUsage features={usage.data.ai} />}
     </section>
   );

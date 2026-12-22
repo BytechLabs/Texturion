@@ -32,12 +32,15 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.OnCallShift
 import com.loonext.android.core.model.OnCallShiftBody
 import com.loonext.android.core.oncall.OnCall
+import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.userMessage
 import java.text.SimpleDateFormat
 import com.loonext.android.core.time.TimestampFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -71,15 +74,21 @@ fun OnCallCard(scope: SettingsScope) {
     val coroutines = rememberCoroutineScope()
 
     var loaded by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var shifts by remember { mutableStateOf<List<OnCallShift>>(emptyList()) }
     var roster by remember { mutableStateOf<List<Member>>(emptyList()) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     suspend fun reload() {
-        runCatching { scope.repo.onCallShifts(scope.companyId) }
-            .onSuccess { shifts = it.data }
-        loaded = true
+        try {
+            shifts = scope.repo.onCallShifts(scope.companyId).data
+            loaded = true
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            loadError = cause.userMessage(locale)
+        }
     }
 
     LaunchedEffect(scope.companyId) {
@@ -152,7 +161,18 @@ fun OnCallCard(scope: SettingsScope) {
     }
 
     SettingsCard(title = t("settingsMore.onCallTitle"), anchor = "on-call", description = OnCall.ESCALATION) {
+        val failure = loadError
         when {
+            !loaded && failure != null ->
+                LoadError(
+                    failure,
+                    onRetry = {
+                        loadError = null
+                        coroutines.launch { reload() }
+                    },
+                    variant = LoadErrorVariant.Inline,
+                )
+
             !loaded ->
                 Text(
                     t("settingsMore.onCallChecking"),

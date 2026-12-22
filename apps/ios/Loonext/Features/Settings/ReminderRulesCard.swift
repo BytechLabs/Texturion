@@ -30,6 +30,7 @@ struct ReminderRulesCard: View {
     let scope: SettingsScope
 
     @State private var loaded = false
+    @State private var loadError: String?
     @State private var saved: [ReminderRule] = []
     @State private var draft: [ReminderRule] = []
     @State private var suggested: [ReminderRule] = []
@@ -50,14 +51,22 @@ struct ReminderRulesCard: View {
             title: t("settingsMore.remindersTitle"), anchor: "appointment-reminders",
             description: t("settingsMore.remindersDesc")
         ) {
-            if !loaded {
+            if let loadError {
+                LoadError(message: loadError, variant: .inline) {
+                    self.loadError = nil
+                    Task { await load() }
+                }
+            } else if !loaded {
                 Text(t("settingsMore.loading"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            } else if draft.isEmpty {
-                emptyState
             } else {
-                rules
+                if draft.isEmpty {
+                    emptyState
+                } else {
+                    rules
+                }
+                saveRow
             }
         }
         .task(id: scope.companyId) { await load() }
@@ -66,11 +75,11 @@ struct ReminderRulesCard: View {
     /// The honest empty state: off is a state, not a gap.
     @ViewBuilder
     private var emptyState: some View {
-        Text(t("settingsMore.remindersOffBody"))
+        Text(t(dirty ? "settingsMore.remindersRemovedUnsaved" : "settingsMore.remindersOffBody"))
             .font(.footnote)
             .foregroundStyle(.secondary)
 
-        if canEdit, !suggested.isEmpty {
+        if canEdit, !dirty, !suggested.isEmpty {
             Spacer().frame(height: 10)
             Button(t("settingsMore.remindersSetUpUsual")) {
                 draft = suggested.map { rule in
@@ -119,8 +128,12 @@ struct ReminderRulesCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
 
-        if canEdit {
+    @ViewBuilder
+    private var saveRow: some View {
+        // Removing the last reminder is a change to save too: it turns them off.
+        if canEdit, !draft.isEmpty || dirty {
             Spacer().frame(height: 10)
             HStack(spacing: 8) {
                 Button(t("settingsMore.remindersSave")) { Task { await commit() } }
@@ -135,16 +148,18 @@ struct ReminderRulesCard: View {
     }
 
     private func load() async {
-        guard let response = try? await scope.repo.reminderRules(scope.companyId)
-        else {
+        do {
+            let response = try await scope.repo.reminderRules(scope.companyId)
+            saved = response.rules
+            draft = response.rules
+            suggested = response.suggested
+            cap = response.cap
             loaded = true
+        } catch is CancellationError {
             return
+        } catch {
+            loadError = error.userMessage
         }
-        saved = response.rules
-        draft = response.rules
-        suggested = response.suggested
-        cap = response.cap
-        loaded = true
     }
 
     private func commit() async {
