@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { TaskBulkBar } from "@/components/tasks/task-bulk-bar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useT } from "@/i18n/provider";
 import { TASK_PAGE_LIMIT, useAllTasks, useBulkTasks, usePrefetchTask, useTasks } from '@/lib/api/tasks';
 import type { BulkTasksBody, TaskListFilters } from '@/lib/api/tasks';
@@ -407,12 +408,11 @@ function TaskRowView({
               Status cell, so there is no second look-alike box to mistake for
               it. Shown on hover or once a selection exists, and always on
               a touch screen, which has no hover. */}
-          <input
-            type="checkbox"
+          <Checkbox
             checked={selected}
-            onChange={() => onToggleSelected(task.id)}
+            onCheckedChange={() => onToggleSelected(task.id)}
             aria-label={t("tasks.selectRowAria", { title: task.title })}
-            className={`mt-3.5 size-4 shrink-0 accent-app-olive md:mt-0 ${
+            className={`mt-3.5 md:mt-0 ${
               selected ? "" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
             }`}
           />
