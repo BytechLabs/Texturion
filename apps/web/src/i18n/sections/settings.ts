@@ -177,12 +177,8 @@ export const settingsEn = {
     "You haven't set business hours yet, so nothing here can happen — every " +
     "hour is a working hour until you do. Set them under Settings → Hours.",
   afterHoursGroupAria: "After-hours calling",
-  afterHoursVoiceLabel: "After-hours voice",
-  afterHoursSameGreeting: "The same greeting as always",
-  afterHoursGreetingNote:
-    'Played only outside your hours. "We\'re closed until Monday" and ' +
-    '"we\'re on another job" are different messages, and one greeting cannot ' +
-    "be both.",
+  afterHoursVoiceLabel: "Callers hear",
+  afterHoursSameGreeting: "Your usual greeting",
   afterHoursAdminOnly: "Only owners and admins can change after-hours calling.",
   afterHoursSaved: "After-hours calling updated.",
   afterHoursGreetingSaved: "After-hours greeting updated.",
@@ -922,12 +918,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "peut se produire — chaque heure est une heure de travail tant que ce " +
     "n'est pas fait. Définissez-les dans Paramètres → Heures.",
   afterHoursGroupAria: "Appels en dehors des heures",
-  afterHoursVoiceLabel: "Voix en dehors des heures",
-  afterHoursSameGreeting: "Le même message d'accueil que d'habitude",
-  afterHoursGreetingNote:
-    "Joué uniquement en dehors de vos heures. « Nous sommes fermés jusqu'à " +
-    "lundi » et « nous sommes sur un autre chantier » sont deux messages " +
-    "différents, et un seul accueil ne peut pas être les deux.",
+  afterHoursVoiceLabel: "L'appelant entend",
+  afterHoursSameGreeting: "Votre message d'accueil habituel",
   afterHoursAdminOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier les " +
     "appels en dehors des heures.",

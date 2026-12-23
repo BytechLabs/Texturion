@@ -6,10 +6,10 @@
  * customers' whole advantage is being a real, local, reachable person and a
  * synthetic voice is what a robocall sounds like.
  *
- * These routes are the RECORDING half. Selection happens where the identity
- * already lives — `PATCH /v1/numbers/:id/identity` for one line, the company
- * route for the workspace — so there is one place that answers "what does this
- * line do", not two.
+ * These routes are the RECORDING half. `use_for` puts a new recording to work
+ * for the whole workspace as it is saved; choosing among recordings happens
+ * where the identity already lives: `PATCH /v1/numbers/:id/identity` for one
+ * line, the company route for the workspace.
  *
  * TTS is untouched. A workspace that never records anything behaves exactly as
  * it did, and a recording that turns out to be unplayable falls back to the
@@ -27,7 +27,9 @@ import {
   GREETING_CAPTURE_DAILY_CAP,
   GREETING_CAPTURE_RING_SECS,
   GREETING_CAPTURE_TIME_LIMIT_SECS,
+  GREETING_USES,
 } from "../calls/greeting-capture";
+import { playGreetingToCallers } from "../calls/greeting-capture-leg";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -113,8 +115,12 @@ voicemailGreetingsRoutes.get(
 );
 
 const nameSchema = z.string().trim().min(1).max(60);
+const useForSchema = z.enum(GREETING_USES).optional();
 
-/** POST /v1/voicemail-greetings — record one (O/A). multipart: name + file. */
+/**
+ * POST /v1/voicemail-greetings — record one (O/A). multipart: name + file, and
+ * an optional use_for that makes it the greeting callers hear.
+ */
 voicemailGreetingsRoutes.post(
   "/voicemail-greetings",
   requireCapability("numbers.manage"),
@@ -144,6 +150,15 @@ voicemailGreetingsRoutes.post(
       );
     }
     const name = parsedName.data;
+
+    const parsedUse = useForSchema.safeParse(form.get("use_for") ?? undefined);
+    if (!parsedUse.success) {
+      throw new ApiError(
+        "validation_failed",
+        `use_for: must be one of ${GREETING_USES.join(", ")}.`,
+      );
+    }
+    const useFor = parsedUse.data;
 
     const durationRaw = Number(form.get("duration_ms"));
     if (!Number.isFinite(durationRaw) || durationRaw <= 0) {
@@ -229,15 +244,20 @@ voicemailGreetingsRoutes.post(
       throw new Error(`voicemail_greetings insert failed: ${error.message}`);
     }
 
+    const greeting = (data ?? [])[0] as GreetingRow | undefined;
+    if (useFor && greeting) {
+      await playGreetingToCallers(db, companyId, greeting.id, useFor);
+    }
+
     await recordAuditFromRequest(db, c, {
       companyId,
       action: "voicemail_greeting.recorded",
       targetType: "voicemail_greeting",
-      targetId: ((data ?? [])[0] as GreetingRow | undefined)?.id ?? null,
-      after: { name, duration_ms: durationMs },
+      targetId: greeting?.id ?? null,
+      after: { name, duration_ms: durationMs, ...(useFor && { use_for: useFor }) },
     });
 
-    return c.json((data ?? [])[0], 201);
+    return c.json(greeting, 201);
   },
 );
 
@@ -245,6 +265,7 @@ const captureBodySchema = z.object({
   name: nameSchema,
   /** The phone to ring. Typed by the owner — we store nobody's mobile. */
   to: z.string().trim().min(1).max(32),
+  use_for: useForSchema,
 });
 
 /**
@@ -421,6 +442,7 @@ voicemailGreetingsRoutes.post(
       body.name,
       nowMs,
       resolveLocale(profile?.locale, company.locale),
+      body.use_for,
     );
 
     try {

@@ -36,7 +36,15 @@ struct CallingSectionView: View {
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
+    @State private var recordings: [VoicemailGreeting] = []
+
     @Environment(\.appLocale) private var appLocale
+
+    /// Recording or deleting one also changes which greeting the workspace plays.
+    private func reloadGreetings() async throws {
+        recordings = try await scope.repo.voicemailGreetings(scope.companyId)
+        onCompanyUpdated(try await scope.repo.company(scope.companyId))
+    }
 
     var body: some View {
         Text(AppStrings.translate(appLocale, "settings.emergencyCallingDisclosure"))
@@ -44,6 +52,10 @@ struct CallingSectionView: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 20)
             .padding(.vertical, 6)
+            .task(id: scope.companyId) {
+                // Both cards still work without the list: they offer to record.
+                recordings = (try? await scope.repo.voicemailGreetings(scope.companyId)) ?? []
+            }
         if onlyHostedNumbers(company) {
             Text(AppStrings.translate(appLocale, "settings.callingHostedOnly"))
                 .font(.footnote)
@@ -52,15 +64,23 @@ struct CallingSectionView: View {
                 .padding(.vertical, 6)
         }
         TextBackCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        VoicemailCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        // #309: directly under the written greeting, because it answers
-        // the same question in a better way. The written one stays as the
-        // zero-setup default and the runtime fallback.
-        VoiceGreetingCard(scope: scope, canEdit: SettingsRoleGate.canEditWorkspace(scope.role))
+        VoicemailCard(
+            scope: scope,
+            company: company,
+            recordings: recordings,
+            reloadGreetings: reloadGreetings,
+            onCompanyUpdated: onCompanyUpdated
+        )
         // #278: after the voicemail cards, before screening — it is a routing
         // decision about the SAME calls those describe, so it reads as a
         // qualifier on them rather than a new subject.
-        AfterHoursCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
+        AfterHoursCard(
+            scope: scope,
+            company: company,
+            recordings: recordings,
+            reloadGreetings: reloadGreetings,
+            onCompanyUpdated: onCompanyUpdated
+        )
         ScreeningCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         CallerIdCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         MinutesFooter(scope: scope)
@@ -242,23 +262,39 @@ private struct TextBackCard: View {
 private struct VoicemailCard: View {
     let scope: SettingsScope
     let company: CompanyView
+    let recordings: [VoicemailGreeting]
+    let reloadGreetings: @MainActor () async throws -> Void
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
     @State private var greeting: String
     @State private var saving = false
+    @State private var deleting: VoicemailGreeting?
     @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
 
-    init(scope: SettingsScope, company: CompanyView, onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void) {
+    init(
+        scope: SettingsScope,
+        company: CompanyView,
+        recordings: [VoicemailGreeting],
+        reloadGreetings: @escaping @MainActor () async throws -> Void,
+        onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void
+    ) {
         self.scope = scope
         self.company = company
+        self.recordings = recordings
+        self.reloadGreetings = reloadGreetings
         self.onCompanyUpdated = onCompanyUpdated
         _greeting = State(initialValue: company.voicemail_greeting ?? Self.spokenDefault(company))
     }
 
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private var readsAloud: Bool { company.voicemail_greeting_id == nil }
+    private var playing: VoicemailGreeting? {
+        recordings.first { $0.id == company.voicemail_greeting_id }
     }
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
@@ -287,49 +323,108 @@ private struct VoicemailCard: View {
             title: t("settings.voicemailTitle"), anchor: "voicemail",
             description: t("settings.voicemailIntro")
         ) {
-            if canEdit {
-                AutoMessageField(
-                    label: t("settings.voicemailTitle"),
-                    text: $greeting,
-                    defaultText: defaultText,
-                    maxLength: 500,
-                    enabled: !saving
-                )
-            } else {
-                PreviewBubble(label: t("settings.voicemailPreviewLabel"), text: saved)
+            if !recordings.isEmpty { greetingChoice }
+            if readsAloud {
+                if canEdit {
+                    AutoMessageField(
+                        label: t("settings.voicemailTitle"),
+                        text: $greeting,
+                        defaultText: defaultText,
+                        maxLength: 500,
+                        enabled: !saving,
+                        hint: recordings.isEmpty ? t("settings.voicemailReadAloud") : nil
+                    )
+                } else {
+                    PreviewBubble(label: t("settings.voicemailPreviewLabel"), text: saved)
+                }
             }
             InlineError(error)
             if canEdit {
-                if dirty {
+                if dirty && readsAloud {
                     Button(saving ? t("common.saving") : t("settings.voicemailSaveAction")) {
-                        save()
+                        save("voicemail_greeting", custom)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(BrandColor.olive)
                     .disabled(saving)
                     .padding(.top, 10)
                 }
+                GreetingRecorderControls(
+                    scope: scope,
+                    use: .voicemail,
+                    recordings: recordings,
+                    onRecorded: reloadGreetings
+                )
             } else {
                 Spacer().frame(height: 4)
                 ReadOnlyLine(t("settings.voicemailReadOnly"))
             }
         }
+        .confirmDialog(
+            t("settingsMore.deleteGreetingTitle", ["name": deleting?.name ?? ""]),
+            isPresented: Binding(
+                get: { deleting != nil },
+                set: { if !$0 { deleting = nil } }
+            ),
+            message: t("settingsMore.deleteGreetingBody"),
+            confirmLabel: t("common.delete"),
+            cancelLabel: t("settingsMore.keepIt")
+        ) {
+            if let deleting { delete(deleting) }
+            deleting = nil
+        }
     }
 
-    private func save() {
+    private var greetingOptions: [SelectOption<String?>] {
+        [SelectOption<String?>(nil, title: t("settingsMore.writtenGreeting"))]
+            + recordings.map {
+                let length = formatGreetingDuration($0.duration_ms)
+                return SelectOption<String?>($0.id, title: "\($0.name) (\(length))")
+            }
+    }
+
+    @ViewBuilder
+    private var greetingChoice: some View {
+        Text(t("settings.voicemailPreviewLabel")).font(.subheadline.weight(.medium))
+        HStack {
+            SelectField(
+                options: greetingOptions,
+                selected: company.voicemail_greeting_id,
+                label: t("settings.voicemailPreviewLabel"),
+                enabled: canEdit && !saving,
+                onSelect: { save("voicemail_greeting_id", $0) }
+            )
+            if let playing, canEdit {
+                Button { deleting = playing } label: { Image(systemName: "trash") }
+                    .accessibilityLabel(t("settingsMore.deleteGreeting", ["name": playing.name]))
+                    .disabled(saving)
+            }
+        }
+    }
+
+    private func save(_ field: String, _ value: String?) {
+        let body = JSONValue.object([field: value.map(JSONValue.string) ?? .null])
+        attempt(t("settings.voicemailSaved")) {
+            onCompanyUpdated(
+                try await scope.repo.updateCompany(scope.companyId, patch: body)
+            )
+        }
+    }
+
+    private func delete(_ recording: VoicemailGreeting) {
+        attempt(t("settingsMore.greetingDeleted")) {
+            try await scope.repo.deleteGreeting(scope.companyId, id: recording.id)
+            try await reloadGreetings()
+        }
+    }
+
+    private func attempt(_ done: String, _ action: @escaping @MainActor () async throws -> Void) {
         error = nil
         saving = true
-        let locale = appLocale
-        let body = JSONValue.object([
-            "voicemail_greeting": custom.map(JSONValue.string) ?? .null,
-        ])
-        Task {
+        Task { @MainActor in
             do {
-                let updated = try await scope.repo.updateCompany(scope.companyId, patch: body)
-                onCompanyUpdated(updated)
-                scope.showMessage(
-                    AppStrings.translate(locale, "settings.voicemailSaved")
-                )
+                try await action()
+                scope.showMessage(done)
             } catch {
                 self.error = error.userMessage
             }
@@ -358,6 +453,8 @@ private struct VoicemailCard: View {
 private struct AfterHoursCard: View {
     let scope: SettingsScope
     let company: CompanyView
+    let recordings: [VoicemailGreeting]
+    let reloadGreetings: @MainActor () async throws -> Void
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
     @State private var saving = false
@@ -388,8 +485,9 @@ private struct AfterHoursCard: View {
                 },
                 selected: company.after_hours_calls,
                 enabled: canEdit && !saving,
-                onSelect: { save($0) }
+                onSelect: { save("after_hours_calls", $0) }
             )
+            if company.after_hours_calls != "ring_everyone" { greetingChoice }
             SettingChoiceNote(
                 scope: scope,
                 settingKey: "after_hours_calls",
@@ -405,7 +503,36 @@ private struct AfterHoursCard: View {
         }
     }
 
-    private func save(_ value: String) {
+    private var greetingOptions: [SelectOption<String?>] {
+        [SelectOption<String?>(nil, title: t("settings.afterHoursUsualGreeting"))]
+            + recordings.map { SelectOption<String?>($0.id, title: $0.name) }
+    }
+
+    @ViewBuilder
+    private var greetingChoice: some View {
+        if !recordings.isEmpty {
+            Text(t("settings.voicemailPreviewLabel"))
+                .font(.subheadline.weight(.medium))
+                .padding(.top, 12)
+            SelectField(
+                options: greetingOptions,
+                selected: company.after_hours_greeting_id,
+                label: t("settings.voicemailPreviewLabel"),
+                enabled: canEdit && !saving,
+                onSelect: { save("after_hours_greeting_id", $0) }
+            )
+        }
+        if canEdit {
+            GreetingRecorderControls(
+                scope: scope,
+                use: .afterHours,
+                recordings: recordings,
+                onRecorded: reloadGreetings
+            )
+        }
+    }
+
+    private func save(_ field: String, _ value: String?) {
         error = nil
         saving = true
         let locale = appLocale
@@ -413,7 +540,7 @@ private struct AfterHoursCard: View {
             do {
                 let updated = try await scope.repo.updateCompany(
                     scope.companyId,
-                    patch: .object(["after_hours_calls": .string(value)])
+                    patch: .object([field: value.map(JSONValue.string) ?? .null])
                 )
                 onCompanyUpdated(updated)
                 scope.showMessage(

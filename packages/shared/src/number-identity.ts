@@ -260,9 +260,10 @@ export function resolveNumberIdentity(
     ),
     mctbEnabled: pick(overrides.mctbEnabled, company.mctbEnabled),
     mctbMessage: pick(blankToNull(overrides.mctbMessage), company.mctbMessage),
+    // A line that wrote its own words keeps them over the workspace's recording.
     voicemailGreetingId: pick(
       overrides.voicemailGreetingId,
-      company.voicemailGreetingId,
+      blankToNull(overrides.voicemailGreeting) ? null : company.voicemailGreetingId,
     ),
     afterHoursCalls: pick(overrides.afterHoursCalls, company.afterHoursCalls),
     afterHoursGreetingId: pick(

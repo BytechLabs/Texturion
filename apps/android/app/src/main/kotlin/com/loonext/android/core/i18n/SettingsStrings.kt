@@ -916,12 +916,11 @@ private val CALLING_EN = mapOf(
     "settings.textBackReadOnly" to
         "Only owners and admins can change the missed-call text-back.",
 
-    "settings.voicemailTitle" to "Voicemail greeting",
+    "settings.voicemailTitle" to "Voicemail",
     "settings.voicemailIntro" to
-        "When nobody answers in the app, the caller hears this greeting and can " +
-        "leave a message up to two minutes. Voicemails land in the call log and the " +
-        "caller's conversation, ready to play.",
-    "settings.voicemailPreviewLabel" to "What callers hear",
+        "When nobody answers, callers hear your greeting and can leave a message.",
+    "settings.voicemailPreviewLabel" to "Callers hear",
+    "settings.voicemailReadAloud" to "Read aloud to callers.",
     "settings.voicemailSaveAction" to "Save greeting",
     "settings.voicemailSaved" to "Voicemail greeting saved.",
     "settings.voicemailReadOnly" to
@@ -990,6 +989,7 @@ private val CALLING_EN = mapOf(
         "After hours, the caller goes straight to your greeting instead of ringing " +
         "out first — unless somebody is on call, who still rings.",
     "settings.afterHoursUpdated" to "After-hours calling updated.",
+    "settings.afterHoursUsualGreeting" to "Your usual greeting",
     "settings.afterHoursReadOnly" to
         "Only owners and admins can change after-hours calling.",
 
@@ -1093,13 +1093,11 @@ private val CALLING_FR = mapOf(
         "Seuls les propriétaires et les administrateurs peuvent modifier la réponse " +
         "aux appels manqués.",
 
-    "settings.voicemailTitle" to "Message d'accueil de la boîte vocale",
+    "settings.voicemailTitle" to "Messagerie vocale",
     "settings.voicemailIntro" to
-        "Quand personne ne répond dans l'application, l'appelant entend ce message " +
-        "d'accueil et peut laisser un message d'au plus deux minutes. Les messages " +
-        "vocaux arrivent dans le journal d'appels et dans la conversation de " +
-        "l'appelant, prêts à être écoutés.",
-    "settings.voicemailPreviewLabel" to "Ce que les appelants entendent",
+        "Quand personne ne répond, l'appelant entend votre message et peut en laisser un.",
+    "settings.voicemailPreviewLabel" to "L'appelant entend",
+    "settings.voicemailReadAloud" to "Lu à voix haute aux appelants.",
     "settings.voicemailSaveAction" to "Enregistrer le message d'accueil",
     "settings.voicemailSaved" to "Message d'accueil enregistré.",
     "settings.voicemailReadOnly" to
@@ -1181,6 +1179,7 @@ private val CALLING_FR = mapOf(
         "lieu de faire sonner d'abord — sauf si quelqu'un est de garde, auquel cas " +
         "son téléphone sonne.",
     "settings.afterHoursUpdated" to "Appels après les heures mis à jour.",
+    "settings.afterHoursUsualGreeting" to "Votre message d'accueil habituel",
     "settings.afterHoursReadOnly" to
         "Seuls les propriétaires et les administrateurs peuvent modifier les appels " +
         "après les heures.",

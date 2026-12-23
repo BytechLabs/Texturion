@@ -524,12 +524,12 @@ export const appShellEn = {
   mctbOwnersOnly: "Only owners and admins can change the missed-call text-back.",
   voicemailTitle: "Voicemail",
   voicemailDescription:
-    "When nobody answers in the app, the caller hears this greeting and can " +
-    "leave a message up to two minutes. Voicemails land in the call log and " +
-    "the caller's conversation, ready to play.",
+    "When nobody answers, callers hear your greeting and can leave a message.",
+  voicemailPlaysLabel: "Callers hear",
   voicemailSaveAction: "Save greeting",
   voicemailGreetingSaved: "Voicemail greeting saved.",
   voicemailGreetingLabel: "Your greeting",
+  voicemailGreetingHint: "Read aloud to callers.",
   voicemailOwnersOnly: "Only owners and admins can change the voicemail greeting.",
   screeningTitle: "Call screening",
   screeningDescription:
@@ -1589,13 +1589,13 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "après un appel manqué.",
   voicemailTitle: "Messagerie vocale",
   voicemailDescription:
-    "Quand personne ne répond dans l'application, l'appelant entend ce " +
-    "message d'accueil et peut laisser un message d'au plus deux minutes. Les " +
-    "messages vocaux arrivent dans le journal d'appels et dans la " +
-    "conversation de l'appelant, prêts à écouter.",
+    "Quand personne ne répond, l'appelant entend votre message d'accueil et " +
+    "peut laisser un message.",
+  voicemailPlaysLabel: "L'appelant entend",
   voicemailSaveAction: "Enregistrer le message d'accueil",
   voicemailGreetingSaved: "Message d'accueil enregistré.",
   voicemailGreetingLabel: "Votre message d'accueil",
+  voicemailGreetingHint: "Lu à voix haute aux appelants.",
   voicemailOwnersOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier le " +
     "message d'accueil.",
