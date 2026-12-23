@@ -39,6 +39,7 @@ import type {
 import { ContactTags } from "@/components/contacts/contact-tags";
 import { MergedFrom } from "@/components/contacts/merged-from";
 import { SettingsCard } from "@/components/settings/section";
+import { TimezoneSelect } from "@/components/settings/timezone-select";
 import { LoadError } from "@/components/ui/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,6 @@ import { RecordOverflowMenu } from "@/components/ui/record-menu";
 import { useContactActions } from "@/components/contacts/contact-record-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PageFrame } from "@/components/ui/page-frame";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -77,7 +77,6 @@ import type { AutosaveState } from "@/lib/hooks/use-debounced-autosave";
 import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
 import { formatTimestamp } from "@/lib/format/time";
 import { updateSearch } from "@/lib/url/search-state";
-import { NANP_TIMEZONES } from "@loonext/shared";
 
 /**
  * Auto-saving field (G6: name inline-editable, notes auto-saving). Saves
@@ -280,16 +279,11 @@ function DestinationClock({ contact }: { contact: ContactDetail }) {
 
       {editing && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <SearchablePicker
+          <TimezoneSelect
             id="contact-timezone"
             value={contact.timezone_resolved}
-            onValueChange={(next) => save(next)}
+            onChange={save}
             disabled={update.isPending}
-            className="w-64"
-            options={NANP_TIMEZONES.map((zone) => ({
-              value: zone,
-              label: zone.split("/").slice(1).join(" / ").replaceAll("_", " "),
-            }))}
           />
           {contact.timezone && (
             <Button

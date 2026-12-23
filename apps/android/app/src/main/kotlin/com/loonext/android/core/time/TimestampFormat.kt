@@ -93,6 +93,15 @@ object TimestampFormat {
         runCatching { ZoneId.of(timezone).getDisplayName(TextStyle.FULL, tagOf(locale)) }
             .getOrDefault(timezone)
 
+    /** "Pacific Time (Los Angeles)" for "America/Los_Angeles". */
+    fun timezoneLabel(timezone: String, locale: String? = null): String {
+        // Some phones add their own bracket: "Central Time (Canada)" for Winnipeg.
+        val name = timezoneName(timezone, locale).replace(Regex(""" \(.*\)$"""), "")
+        val city = timezone.substringAfterLast('/').replace('_', ' ')
+        // French writes these names in lower case, and here each one starts a line.
+        return "${name.replaceFirstChar { it.titlecase(tagOf(locale)) }} ($city)"
+    }
+
     /** "Aug 12", or "12 août": a day near enough that its year goes without saying. */
     fun shortDate(date: LocalDate, locale: String? = null): String =
         draw(date, tagOf(locale), "MMM d", "d MMM")

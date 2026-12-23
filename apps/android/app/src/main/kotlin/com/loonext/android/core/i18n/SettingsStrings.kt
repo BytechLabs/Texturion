@@ -269,20 +269,17 @@ private val CONTACT_FIELDS_EN = mapOf(
     "settings.contactFieldsLoading" to "Loading…",
     // #228 — the five sentences that used to live in packages/shared.
     "settings.contactFieldsHeading" to "Your own contact fields",
-    "settings.contactFieldsIntro" to "Boiler model, gate code, warranty date — the things your crew needs before the truck leaves. They show on every customer and come back in search and exports.",
-    "settings.contactFieldsPrivacy" to "Do not put card numbers, government IDs or health information here. These fields are stored and exported like a customer's name, which is not the handling those need.",
+    "settings.contactFieldsIntro" to
+        "Extra details to keep on every customer, such as a gate code or a " +
+        "boiler model.",
+    "settings.contactFieldsPrivacy" to
+        "Don't keep card numbers, government IDs or health information here.",
     "settings.contactFieldsCapReached" to "That is all {count} fields. Remove one to add another.",
     "settings.contactFieldsDeleteWarning" to "Removing a field hides it everywhere. What your crew typed into it stays on each customer until you edit them.",
-    "settings.contactFieldsEmpty" to
-        "You have not added any yet. Your contacts show the standard fields — " +
-        "name, phone, email, address and notes.",
     "settings.contactFieldsNameLabel" to "Field name",
     "settings.contactFieldsNamePlaceholder" to "Boiler model",
     "settings.contactFieldsRemove" to "Remove",
     "settings.contactFieldsChoices" to "The choices, one per line",
-    "settings.contactFieldsExportsAs" to "Exports as {key}",
-    "settings.contactFieldsExportsAsFrozen" to
-        "Exports as {key} · the name can change, the type cannot",
     "settings.contactFieldsAdd" to "Add a field",
     "settings.contactFieldsSave" to "Save fields",
     "settings.contactFieldsDiscard" to "Discard",
@@ -295,20 +292,18 @@ private val CONTACT_FIELDS_EN = mapOf(
 private val CONTACT_FIELDS_FR = mapOf(
     "settings.contactFieldsLoading" to "Chargement…",
     "settings.contactFieldsHeading" to "Vos propres champs de contact",
-    "settings.contactFieldsIntro" to "Modèle de chaudière, code de portail, date de garantie — ce que votre équipe doit savoir avant que le camion parte. Ces champs apparaissent sur chaque client et reviennent dans la recherche et les exportations.",
-    "settings.contactFieldsPrivacy" to "N'y mettez pas de numéros de carte, de pièces d'identité ni de renseignements médicaux. Ces champs sont stockés et exportés comme le nom d'un client, ce qui n'est pas le traitement que ces données exigent.",
+    "settings.contactFieldsIntro" to
+        "Des détails de plus à garder pour chaque client, comme un code de " +
+        "portail ou un modèle de chaudière.",
+    "settings.contactFieldsPrivacy" to
+        "N'y mettez pas de numéros de carte, de pièces d'identité ni de " +
+        "renseignements médicaux.",
     "settings.contactFieldsCapReached" to "Vous avez vos {count} champs. Retirez-en un pour en ajouter un autre.",
     "settings.contactFieldsDeleteWarning" to "Retirer un champ le masque partout. Ce que votre équipe y a inscrit reste sur chaque client jusqu'à ce que vous les modifiiez.",
-    "settings.contactFieldsEmpty" to
-        "Vous n'en avez pas encore ajouté. Vos clients affichent les champs " +
-        "standards : nom, téléphone, courriel, adresse et notes.",
     "settings.contactFieldsNameLabel" to "Nom du champ",
     "settings.contactFieldsNamePlaceholder" to "Modèle de chaudière",
     "settings.contactFieldsRemove" to "Retirer",
     "settings.contactFieldsChoices" to "Les choix, un par ligne",
-    "settings.contactFieldsExportsAs" to "Exporté sous {key}",
-    "settings.contactFieldsExportsAsFrozen" to
-        "Exporté sous {key} · le nom peut changer, le type non",
     "settings.contactFieldsAdd" to "Ajouter un champ",
     "settings.contactFieldsSave" to "Enregistrer les champs",
     "settings.contactFieldsDiscard" to "Abandonner",

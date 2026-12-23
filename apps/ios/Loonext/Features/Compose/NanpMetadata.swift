@@ -151,6 +151,9 @@ extension Nanp {
         return map
     }()
 
+    /// Every time zone the area codes use.
+    static let timezones: [String] = Array(Set(areaCodeMetadata.values.compactMap(\.timezone)))
+
     /// Metadata for a strictly-parsed +1 E.164 number — routes through the
     /// contacts-side `lookupAreaCode` so the two features can never disagree
     /// on what parses.

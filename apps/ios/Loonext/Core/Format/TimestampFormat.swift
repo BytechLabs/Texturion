@@ -102,6 +102,17 @@ enum TimestampFormat {
             ?? identifier
     }
 
+    /// "Pacific Time (Los Angeles)" for "America/Los_Angeles".
+    static func timezoneLabel(_ identifier: String, locale: String? = nil) -> String {
+        // iOS can add its own bracket: "Central Time (Canada)" for Winnipeg.
+        let name = timezoneName(identifier, locale: locale)
+            .replacingOccurrences(of: #" \(.*\)$"#, with: "", options: .regularExpression)
+        let city = (identifier.split(separator: "/").last.map(String.init) ?? identifier)
+            .replacingOccurrences(of: "_", with: " ")
+        // French writes these names in lower case, and here each one starts a line.
+        return "\(name.prefix(1).uppercased())\(name.dropFirst()) (\(city))"
+    }
+
     static func monthAndYear(_ month: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
         draw(month, locale, timeZone, english: "MMMM yyyy", french: "MMMM yyyy")
     }

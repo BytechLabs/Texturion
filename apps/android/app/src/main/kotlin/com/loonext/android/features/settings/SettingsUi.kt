@@ -68,6 +68,27 @@ internal const val FAIR_USE_URL = "https://loonext.com/legal/fair-use"
  */
 internal val LocalSettingsAnchor = compositionLocalOf<String?> { null }
 
+private class AnchorHighlight(val requester: BringIntoViewRequester) {
+    var isOn by mutableStateOf(false)
+}
+
+/** Brings a search result's setting into view, then says for a moment that it is the one. */
+@Composable
+private fun rememberAnchorHighlight(anchor: String?): AnchorHighlight {
+    val highlight = remember { AnchorHighlight(BringIntoViewRequester()) }
+    val isTarget = anchor != null && anchor == LocalSettingsAnchor.current
+    LaunchedEffect(isTarget) {
+        if (!isTarget) return@LaunchedEffect
+        // A beat for the section to lay out, then bring the setting into view.
+        delay(250)
+        highlight.requester.bringIntoView()
+        highlight.isOn = true
+        delay(1800)
+        highlight.isOn = false
+    }
+    return highlight
+}
+
 @Composable
 fun SettingsCard(
     title: String,
@@ -78,27 +99,15 @@ fun SettingsCard(
     phoneNumber: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val target = LocalSettingsAnchor.current
-    val requester = remember { BringIntoViewRequester() }
-    var flashing by remember { mutableStateOf(false) }
-    val isTarget = anchor != null && anchor == target
-    LaunchedEffect(isTarget) {
-        if (!isTarget) return@LaunchedEffect
-        // A beat for the section to lay out, then bring the card into view.
-        delay(250)
-        requester.bringIntoView()
-        flashing = true
-        delay(1800)
-        flashing = false
-    }
+    val highlight = rememberAnchorHighlight(anchor)
     val fill by animateColorAsState(
-        if (flashing) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface,
+        if (highlight.isOn) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface,
         animationSpec = tween(durationMillis = 400),
         label = "settings-anchor-flash",
     )
     Column(
         modifier = modifier
-            .bringIntoViewRequester(requester)
+            .bringIntoViewRequester(highlight.requester)
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             // #462: "In light mode, some sections are very hard to determine,
@@ -133,6 +142,25 @@ fun SettingsCard(
         Spacer(Modifier.height(12.dp))
         content()
     }
+}
+
+/** A setting inside a card that search opens on its own, for a card that holds several. */
+@Composable
+internal fun SettingsRowAnchor(anchor: String, content: @Composable ColumnScope.() -> Unit) {
+    val highlight = rememberAnchorHighlight(anchor)
+    val tint = MaterialTheme.colorScheme.tertiaryContainer
+    val fill by animateColorAsState(
+        if (highlight.isOn) tint else tint.copy(alpha = 0f),
+        animationSpec = tween(durationMillis = 400),
+        label = "settings-row-anchor-flash",
+    )
+    Column(
+        Modifier
+            .bringIntoViewRequester(highlight.requester)
+            .fillMaxWidth()
+            .background(fill, MaterialTheme.shapes.small),
+        content = content,
+    )
 }
 
 /** Honest read-only line for members ("Only owners and admins can…"). */

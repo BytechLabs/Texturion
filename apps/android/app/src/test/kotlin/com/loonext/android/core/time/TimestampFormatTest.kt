@@ -40,6 +40,13 @@ class TimestampFormatTest {
     }
 
     @Test
+    fun `a time zone in a list is named with its city`() {
+        assertEquals("Pacific Time (Los Angeles)", TimestampFormat.timezoneLabel("America/Los_Angeles", "en"))
+        assertEquals("Central Time (Winnipeg)", TimestampFormat.timezoneLabel("America/Winnipeg", "en"))
+        assertEquals("Heure de l’Est (Toronto)", TimestampFormat.timezoneLabel("America/Toronto", "fr-CA"))
+    }
+
+    @Test
     fun `short labels follow the buckets`() {
         assertEquals("now", short("2026-11-10T19:59:40Z"))
         assertEquals("12m", short("2026-11-10T19:48:00Z"))

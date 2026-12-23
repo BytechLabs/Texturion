@@ -1,635 +1,295 @@
 import SwiftUI
 
-/// Workspace (#163): company name (O/A, 1-200, dirty save), the business
-/// identification read card (full for O/A from the registration wizard data,
-/// a redacted line for members), and the searchable IANA timezone picker with
-/// a live local-time preview.
+/// The longest name the API accepts.
+private let companyNameMax = 200
+
+/// The space between two settings in one card.
+private let settingGap: CGFloat = 20
+
+/// The Workspace page: the business, first texts, what carriers hold, and the extra
+/// contact fields.
 @MainActor
 struct WorkspaceSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
+    let onOpenNumbers: @MainActor () -> Void
 
     var body: some View {
-        NameCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        // #393: directly under the name, because it is the name this adds to a
-        // first text — the strongest relationship on the screen.
-        SignTextsCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        BusinessIdentificationCard(scope: scope, company: company)
-        TimezoneCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        // #225: directly under the timezone card. Both answer "whose clock are
-        // we on", and the pair reads as one idea — yours above, the customer's
-        // here.
-        QuietHoursCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        // #228: after the two clock cards because it is the same shape of
-        // decision: those bend to the customer's hours, this bends to the
-        // customer's language.
-        LanguageCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        // #291: below the two clock cards because it is a different question —
-        // those are about when we contact people, this is about what we know
-        // about them.
+        BusinessCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
+        NewCustomerCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
+        BusinessIdentificationCard(
+            scope: scope, country: company.country, onOpenNumbers: onOpenNumbers
+        )
         ContactFieldsCard(scope: scope)
     }
 }
 
-// MARK: - Name
-
-private struct NameCard: View {
+/// What the business is called, which clock it keeps, and the language its automatic
+/// texts go out in. Only the name needs a save button, and it appears once the name
+/// differs.
+private struct BusinessCard: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
     @State private var name: String
-    @State private var saving = false
-    @State private var error: String?
+    /// The field being saved and its new value, shown until the server answers.
+    @State private var pending: (key: String, value: String)?
 
     @Environment(\.appLocale) private var appLocale
 
-    init(scope: SettingsScope, company: CompanyView, onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void) {
+    init(
+        scope: SettingsScope,
+        company: CompanyView,
+        onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void
+    ) {
         self.scope = scope
         self.company = company
         self.onCompanyUpdated = onCompanyUpdated
         _name = State(initialValue: company.name)
     }
 
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var timezone: String { pendingValue("timezone") ?? company.timezone }
+    private var language: String {
+        MessageLocale.resolve(contact: nil, company: pendingValue("locale") ?? company.locale)
     }
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var dirty: Bool { trimmed != company.name }
-    private var valid: Bool { (1 ... 200).contains(trimmed.count) }
-
     var body: some View {
-        SettingsCard(
-            title: t("settingsMore.workspaceName"), anchor: "workspace-name",
-            description: t("settingsMore.workspaceNameDesc")
-        ) {
-            if SettingsRoleGate.canEditWorkspace(scope.role) {
-                TextField(t("settingsMore.workspaceName"), text: $name)
-                    .textFieldStyle(.roundedBorder)
-                if dirty && !valid {
-                    Text(t("settingsMore.nameLength200"))
-                        .font(.footnote)
-                        .foregroundStyle(BrandColor.destructive)
-                        .padding(.top, 4)
+        SettingsCard(title: t("settingsMore.workspaceBusinessTitle"), anchor: "workspace-name") {
+            LabelAndHint(label: t("settingsMore.workspaceName"))
+            TextField(t("settingsMore.workspaceName"), text: $name)
+                .textFieldStyle(.roundedBorder)
+                .onChange(of: name) { _, next in
+                    if next.count > companyNameMax { name = String(next.prefix(companyNameMax)) }
                 }
-                InlineError(error)
-                if dirty {
-                    Button(saving ? t("common.saving") : t("common.save")) { save() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
-                        .disabled(!valid || saving)
-                        .padding(.top, 10)
+            if trimmedName != company.name {
+                Button(pendingValue("name") == nil ? t("common.save") : t("common.saving")) {
+                    save("name", trimmedName, message: t("settingsMore.workspaceNameSaved"))
                 }
-            } else {
-                Text(company.name)
-                    .font(.body)
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settingsMore.onlyAdminsRename"))
+                .buttonStyle(.borderedProminent)
+                .tint(BrandColor.olive)
+                .disabled(trimmedName.isEmpty || pending != nil)
+                .padding(.top, 10)
+            }
+
+            Spacer().frame(height: settingGap)
+            SettingsRowAnchor(anchor: "time-zone") {
+                TimelineView(.periodic(from: .now, by: 15)) { context in
+                    LabelAndHint(
+                        label: t("settingsMore.timezone"),
+                        hint: AppStrings.translate(
+                            appLocale, "settingsMore.timezoneDesc", ["time": clock(at: context.date)]
+                        )
+                    )
+                }
+                TimezoneSelect(value: timezone, enabled: pending == nil) { save("timezone", $0) }
+            }
+
+            Spacer().frame(height: settingGap)
+            SettingsRowAnchor(anchor: "language") {
+                LabelAndHint(
+                    label: t("settingsMore.automatedLanguageTitle"),
+                    hint: t("settingsMore.automatedLanguageDesc")
+                )
+                SegmentedControl(
+                    options: MessageLocale.all.map {
+                        SegmentedOption($0, title: MessageLocale.label($0))
+                    },
+                    selected: language,
+                    size: .compact,
+                    label: t("settingsMore.automatedLanguageTitle"),
+                    onSelect: { next in
+                        if next != language, pending == nil { save("locale", next) }
+                    }
+                )
             }
         }
     }
 
-    private func save() {
-        error = nil
-        saving = true
-        let value = trimmed
-        // Read before the hop: `appLocale` is the environment of this view, and
-        // the confirmation is composed inside a detached Task.
-        let locale = appLocale
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    private func pendingValue(_ key: String) -> String? {
+        pending?.key == key ? pending?.value : nil
+    }
+
+    private func clock(at date: Date) -> String {
+        TimestampFormat.clock(
+            date, locale: appLocale, timeZone: TimeZone(identifier: timezone) ?? .current
+        )
+    }
+
+    private func save(_ key: String, _ value: String, message: String? = nil) {
+        pending = (key, value)
         Task {
             do {
                 let updated = try await scope.repo.updateCompany(
                     scope.companyId,
-                    patch: .object(["name": .string(value)])
+                    patch: .object([key: .string(value)])
                 )
                 onCompanyUpdated(updated)
-                scope.showMessage(
-                    AppStrings.translate(locale, "settingsMore.workspaceNameSaved")
-                )
+                if let message { scope.showMessage(message) }
             } catch {
-                self.error = error.userMessage
+                scope.showMessage(error.userMessage)
             }
-            saving = false
+            pending = nil
         }
     }
 }
 
-// MARK: - Business identification
+/// A setting's name, and a line under it when the name needs one.
+private struct LabelAndHint: View {
+    let label: String
+    var hint: String?
 
-private struct BusinessIdentificationCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.golos(13.5, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+            if let hint { ReadOnlyLine(hint) }
+        }
+        .padding(.bottom, 8)
+    }
+}
+
+/// The two things that happen only on a first text: signing it (#393) and asking before
+/// it goes out at night (#225).
+///
+/// The night switch turns off a question, never quiet hours. Automatic texts wait for
+/// the customer's morning whatever it says, so its words say so.
+private struct NewCustomerCard: View {
     let scope: SettingsScope
     let company: CompanyView
-
-    @State private var state: LoadState<RegistrationDetailPair> = .loading
-    @State private var refreshKey = 0
+    let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
     @Environment(\.appLocale) private var appLocale
+
+    /// The server's wording, so what is shown here is what goes out.
+    private var suffix: String {
+        (company.first_message_identification_suffix ?? "").trimmingCharacters(in: .whitespaces)
+    }
+
+    var body: some View {
+        SettingsCard(title: t("settingsMore.newCustomerTitle"), anchor: "signature") {
+            CompanySwitchRow(
+                scope: scope,
+                settingKey: "first_message_identification",
+                saved: company.first_message_identification,
+                onByDefault: false,
+                label: t("settingsMore.signFirstText"),
+                supporting: t("settingsMore.signFirstTextSupporting"),
+                onCompanyUpdated: onCompanyUpdated
+            ) { on in
+                if on, !suffix.isEmpty {
+                    ReadOnlyLine(
+                        AppStrings.translate(
+                            appLocale, "settingsMore.signaturePreview", ["suffix": suffix]
+                        )
+                    )
+                }
+            }
+            Spacer().frame(height: settingGap)
+            SettingsRowAnchor(anchor: "night-texting") {
+                CompanySwitchRow(
+                    scope: scope,
+                    settingKey: "quiet_hours_confirm_enabled",
+                    saved: company.quiet_hours_confirm_enabled,
+                    onByDefault: true,
+                    label: t("settingsMore.nightTextTitle"),
+                    supporting: t("settingsMore.nightTextDesc"),
+                    onCompanyUpdated: onCompanyUpdated
+                ) { on in
+                    if !on { ReadOnlyLine(t("settingsMore.nightTextOff")) }
+                }
+            }
+        }
+    }
 
     private func t(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
     }
+}
+
+private struct IdentityRow {
+    let label: String
+    let value: String
+}
+
+/// What carriers have on file, once there is something on file.
+private struct BusinessIdentificationCard: View {
+    let scope: SettingsScope
+    let country: String
+    let onOpenNumbers: @MainActor () -> Void
+
+    @State private var brand: RegistrationDetail?
+
+    @Environment(\.appLocale) private var appLocale
 
     var body: some View {
+        // A stack is there to load from even while it has nothing to show.
+        VStack(spacing: 0) {
+            if !rows.isEmpty { card }
+        }
+        .task(id: scope.companyId) {
+            brand = (try? await scope.repo.registration(scope.companyId))?.brand
+        }
+    }
+
+    private var card: some View {
         SettingsCard(
             title: t("settingsMore.businessIdCard"), anchor: "business-identification",
             description: t("settingsMore.businessIdCardDesc")
         ) {
-            switch state {
-            case .loading:
-                Text(t("settingsMore.businessIdLoading"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            case .failed(let message):
-                LoadError(message: message, variant: .inline) { refreshKey += 1 }
-            case .ready(let pair):
-                if let brand = pair.brand {
-                    if SettingsRoleGate.canEditWorkspace(scope.role) {
-                        IdentityRows(brand: brand, country: company.country)
-                        Spacer().frame(height: 8)
-                        ReadOnlyLine(t("settingsMore.changeRegistrationUnderNumbers"))
-                    } else {
-                        // One sentence with the state interpolated rather than
-                        // three fragments glued together: French does not put
-                        // "approuvée" where English puts "approved", and a
-                        // concatenation hard-codes English word order.
-                        Text(
-                            AppStrings.translate(
-                                appLocale,
-                                "settingsMore.registrationIs",
-                                [
-                                    "state": t(
-                                        brand.status == RegistrationStatus.approved
-                                            ? "settingsMore.registrationApproved"
-                                            : "settingsMore.registrationOnFile"
-                                    ),
-                                ]
-                            )
-                        )
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text(
-                        t(
-                            company.country == "CA" && !company.us_texting_enabled
-                                ? "settingsMore.noRegistrationNeeded"
-                                : "settingsMore.noRegistrationYet"
-                        )
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .task(id: "\(scope.companyId)|\(refreshKey)") {
-            if case .ready = state {} else { state = .loading }
-            do {
-                state = .ready(try await scope.repo.registration(scope.companyId))
-            } catch {
-                state = .failed(error.userMessage)
-            }
-        }
-    }
-}
-
-private struct IdentityRows: View {
-    let brand: RegistrationDetail
-    let country: String
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    private func field(_ key: String) -> String {
-        brand.data?[key]?.stringValue ?? ""
-    }
-
-    private var rows: [(String, String)] {
-        let legalName = brand.sole_proprietor
-            ? "\(field("firstName")) \(field("lastName"))".trimmingCharacters(in: .whitespaces)
-            : field("companyName")
-        let identifierLabel: String
-        if country == "US" {
-            identifierLabel = t("settingsMore.einLabel")
-        } else {
-            identifierLabel = t("settingsMore.businessNumberLabel")
-        }
-        let address = [field("street"), field("city"), field("state"), field("postalCode")]
-            .filter { !$0.isEmpty }
-            .joined(separator: ", ")
-        return [
-            (t("settingsMore.legalName"), legalName),
-            (identifierLabel, brand.sole_proprietor ? "" : field("ein")),
-            (t("settingsMore.addressLabel"), address),
-            (t("settingsMore.websiteLabel"), field("website")),
-            (t("settingsMore.contactLabel"), field("email")),
-        ].filter { !$0.1.isEmpty }
-    }
-
-    var body: some View {
-        if rows.isEmpty {
-            Text(t("settingsMore.registrationBeingPrepared"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        } else {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(rows, id: \.0) { row in
+                ForEach(rows, id: \.label) { row in
                     HStack(alignment: .top, spacing: 12) {
-                        Text(row.0)
+                        Text(row.label)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .frame(width: 110, alignment: .leading)
-                        Text(row.1)
+                        Text(row.value)
                             .font(.callout)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
+            Button(t("settingsMore.manageRegistration")) { onOpenNumbers() }
+                .font(.golos(13, weight: .semibold))
+                .foregroundStyle(BrandColor.olive)
+                .buttonStyle(.plain)
+                .frame(minHeight: 44)
         }
     }
-}
 
-// MARK: - Timezone
+    /// Each detail on file with its label; the ones left blank are dropped.
+    private var rows: [IdentityRow] {
+        guard let brand else { return [] }
+        func field(_ key: String) -> String { brand.data?[key]?.stringValue ?? "" }
 
-private func localTimeString(zoneId: String, at date: Date) -> String? {
-    guard let zone = TimeZone(identifier: zoneId) else { return nil }
-    return TimestampFormat.clock(date, timeZone: zone)
-}
-
-private struct TimezoneCard: View {
-    let scope: SettingsScope
-    let company: CompanyView
-    let onCompanyUpdated: @MainActor (CompanyView) -> Void
-
-    @State private var picking = false
-    @State private var saving = false
-    @State private var error: String?
-
-    @Environment(\.appLocale) private var appLocale
+        let legalName = brand.sole_proprietor
+            ? "\(field("firstName")) \(field("lastName"))".trimmingCharacters(in: .whitespaces)
+            : field("companyName")
+        let address = ["street", "city", "state", "postalCode"]
+            .map { field($0) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        return [
+            IdentityRow(label: t("settingsMore.legalName"), value: legalName),
+            IdentityRow(
+                label: t(country == "US" ? "settingsMore.einLabel" : "settingsMore.businessNumberLabel"),
+                value: brand.sole_proprietor ? "" : field("ein")
+            ),
+            IdentityRow(label: t("settingsMore.addressLabel"), value: address),
+            IdentityRow(label: t("settingsMore.websiteLabel"), value: field("website")),
+            IdentityRow(label: t("settingsMore.contactLabel"), value: field("email")),
+        ].filter { !$0.value.isEmpty }
+    }
 
     private func t(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
-    }
-
-    var body: some View {
-        SettingsCard(
-            title: t("settingsMore.timezone"), anchor: "time-zone",
-            description: t("settingsMore.timezoneDesc")
-        ) {
-            Text(TimestampFormat.timezoneName(company.timezone, locale: appLocale))
-                .font(.body)
-            // Live "It's 3:42 PM in …" preview — ticks with the clock.
-            TimelineView(.periodic(from: .now, by: 15)) { context in
-                if let localTime = localTimeString(zoneId: company.timezone, at: context.date) {
-                    Text(
-                        AppStrings.translate(
-                            appLocale,
-                            "settingsMore.localTimeNow",
-                            [
-                                "time": localTime,
-                                "zone": TimestampFormat.timezoneName(company.timezone, locale: appLocale),
-                            ]
-                        )
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-            }
-            Spacer().frame(height: 6)
-            ReadOnlyLine(t("settingsMore.quietHoursNote"))
-            InlineError(error)
-            if SettingsRoleGate.canEditWorkspace(scope.role) {
-                Button(saving ? t("common.saving") : t("settingsMore.changeTimezone")) {
-                    picking = true
-                }
-                .buttonStyle(.bordered)
-                .disabled(saving)
-                .padding(.top, 10)
-            } else {
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settingsMore.onlyAdminsTimezone"))
-            }
-        }
-        .sheet(isPresented: $picking) {
-            TimezonePickerSheet(current: company.timezone) { picked in
-                picking = false
-                save(picked)
-            } onDismiss: {
-                picking = false
-            }
-        }
-    }
-
-    private func save(_ zoneId: String) {
-        error = nil
-        saving = true
-        let locale = appLocale
-        Task {
-            do {
-                let updated = try await scope.repo.updateCompany(
-                    scope.companyId,
-                    patch: .object(["timezone": .string(zoneId)])
-                )
-                onCompanyUpdated(updated)
-                scope.showMessage(
-                    AppStrings.translate(locale, "settingsMore.timezoneSaved")
-                )
-            } catch {
-                self.error = error.userMessage
-            }
-            saving = false
-        }
-    }
-}
-
-/// #307 reuses this for a single line's timezone, so it is no longer private.
-/// #746: it is the shared searchable picker's sheet, with each zone's current time beside it.
-struct TimezonePickerSheet: View {
-    let current: String
-    let onPick: @MainActor (String) -> Void
-    let onDismiss: @MainActor () -> Void
-
-    @Environment(\.appLocale) private var appLocale
-
-    private var options: [PickerOption<String>] {
-        TimeZone.knownTimeZoneIdentifiers.sorted().map { zoneId in
-            PickerOption(zoneId, title: zoneId, detail: localTimeString(zoneId: zoneId, at: Date()))
-        }
-    }
-
-    var body: some View {
-        SearchablePickerSheet(
-            options: options,
-            selected: current,
-            title: AppStrings.translate(appLocale, "settingsMore.chooseTimezone"),
-            searchPrompt: AppStrings.translate(appLocale, "settingsMore.timezoneSearchHint"),
-            onPick: onPick,
-            onDismiss: onDismiss
-        )
-    }
-}
-
-// MARK: - Sign your texts (#393)
-
-/// Sign the first text to a new customer with the business name.
-///
-/// Deliberately NOT titled "identification" — the card below uses that word for
-/// carrier registration data, and two cards saying it would read as one thing.
-/// The part cost is disclosed because it is real: the signature can push a long
-/// first text into a second part, and the customer pays per part.
-private struct SignTextsCard: View {
-    let scope: SettingsScope
-    let company: CompanyView
-    let onCompanyUpdated: @MainActor (CompanyView) -> Void
-
-    @State private var saving = false
-    @State private var error: String?
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
-    /// Server-resolved, and only shown once the server confirms — composing the
-    /// signature here could drift from what actually sends and gets billed.
-    private var signature: String? {
-        guard company.first_message_identification,
-              let suffix = company.first_message_identification_suffix
-        else { return nil }
-        let trimmed = suffix.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-
-    var body: some View {
-        SettingsCard(
-            title: t("settingsMore.signTextsTitle"), anchor: "signature",
-            description: t("settingsMore.signTextsDesc")
-        ) {
-            LabeledToggleRow(
-                label: t("settingsMore.signFirstText"),
-                supporting: t("settingsMore.signFirstTextSupporting"),
-                isOn: company.first_message_identification,
-                enabled: canEdit && !saving
-            ) { next in
-                save(next)
-            }
-
-            if let signature {
-                PreviewBubble(label: t("settingsMore.whatGetsAdded"), text: signature)
-                Spacer().frame(height: 6)
-                ReadOnlyLine(
-                    AppStrings.translate(
-                        appLocale,
-                        "settingsMore.signatureLength",
-                        ["count": "\(signature.count)"]
-                    )
-                )
-            }
-
-            InlineError(error)
-
-            if !canEdit {
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settingsMore.onlyAdminsSigning"))
-            }
-        }
-    }
-
-    private func save(_ next: Bool) {
-        error = nil
-        saving = true
-        let body = JSONValue.object(["first_message_identification": .bool(next)])
-        Task {
-            do {
-                let updated = try await scope.repo.updateCompany(scope.companyId, patch: body)
-                onCompanyUpdated(updated)
-            } catch {
-                self.error = error.userMessage
-            }
-            saving = false
-        }
-    }
-}
-
-/// #225 ask 5 — the quiet-hours confirmation, for the trade that works nights.
-///
-/// COPY DISCIPLINE, AND IT IS THE WHOLE DESIGN. This must never read as "turn off
-/// quiet hours". Automated texts are held to the customer's window no matter what
-/// this says, and an owner who believed otherwise would be relying on a permission
-/// we did not grant. Every sentence names the PROMPT, and the consequence block
-/// says out loud what the switch does not do. Copy is identical to the web and
-/// Android cards on purpose.
-private struct QuietHoursCard: View {
-    let scope: SettingsScope
-    let company: CompanyView
-    let onCompanyUpdated: @MainActor (CompanyView) -> Void
-
-    @State private var saving = false
-    @State private var error: String?
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
-    var body: some View {
-        SettingsCard(
-            title: t("settingsMore.nightTextTitle"), anchor: "night-texting",
-            description: t("settingsMore.nightTextDesc")
-        ) {
-            LabeledToggleRow(
-                label: t("settingsMore.askMeToConfirm"),
-                supporting: t("settingsMore.askMeToConfirmSupporting"),
-                isOn: company.quiet_hours_confirm_enabled,
-                enabled: canEdit && !saving
-            ) { next in
-                save(next)
-            }
-
-            // The consequence, inline and at the moment of the decision. The
-            // second line is the one that matters: it forecloses the reading that
-            // this permits automated night texts.
-            if !company.quiet_hours_confirm_enabled {
-                PreviewBubble(
-                    label: t("settingsMore.withThisOff"),
-                    text: t("settingsMore.withThisOffBody")
-                )
-                Spacer().frame(height: 6)
-                ReadOnlyLine(t("settingsMore.nightTextAutomatedNote"))
-            }
-
-            InlineError(error)
-
-            if !canEdit {
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settingsMore.onlyAdminsThis"))
-            }
-        }
-    }
-
-    private func save(_ next: Bool) {
-        error = nil
-        saving = true
-        let body = JSONValue.object(["quiet_hours_confirm_enabled": .bool(next)])
-        Task {
-            do {
-                let updated = try await scope.repo.updateCompany(scope.companyId, patch: body)
-                onCompanyUpdated(updated)
-            } catch {
-                self.error = error.userMessage
-            }
-            saving = false
-        }
-    }
-}
-
-// MARK: - Language (#228)
-
-/// #228: the sentence that stops this card being a broken promise.
-///
-/// An owner reading "language" reasonably expects the app to change language.
-/// It does not: four automated texts change, and nothing else. Naming the four
-/// in the card's own description, and naming the two things it does NOT do
-/// directly under the choice, is the whole design. Somebody who expected a
-/// French app and received four French texts was misled by us.
-///
-/// The other two clients carry this same caveat. Three screens describing the
-/// reach of one setting differently is how an owner ends up trusting the most
-/// generous of the three.
-///
-/// #228: the sentence itself now lives in the catalogue under the key Android
-/// already uses, `settingsMore.automatedLanguageNotApp`, and the card renders
-/// the READER's language. This constant survives as the ENGLISH of it, because
-/// `LocaleCopyTests` reads it alongside `localeContactScopeNote` to assert both
-/// screens still say the two things a misled owner would need — that the app
-/// itself does not change, and that nothing somebody typed is rewritten. A
-/// catalogue key cannot be asserted that way from a test that has no locale, and
-/// turning this into a function would break the array that test iterates.
-let localeScopeCaveat = AppStrings.translate(
-    MessageLocale.en,
-    "settingsMore.automatedLanguageNotApp"
-)
-
-/// #228: which language the automated texts go out in.
-///
-/// TWO states, and neither of them is "unset": a business always works in some
-/// language, so there is nothing here to clear. The per-contact override in
-/// Contacts is the one with three.
-private struct LanguageCard: View {
-    let scope: SettingsScope
-    let company: CompanyView
-    let onCompanyUpdated: @MainActor (CompanyView) -> Void
-
-    @State private var saving = false
-    @State private var error: String?
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
-    var body: some View {
-        SettingsCard(
-            title: t("settingsMore.automatedLanguageTitle"), anchor: "language",
-            description: t("settingsMore.automatedLanguageDesc")
-        ) {
-            // #228: resolve rather than compare raw. A row carrying a locale this
-            // build does not know would leave EVERY circle empty here while the
-            // contact screen falls back to English for the same row, so the two
-            // screens would disagree about one workspace and the setting would
-            // look unset.
-            ChoiceCards(
-                options: MessageLocale.all.map { ChoiceOption($0, title: MessageLocale.label($0)) },
-                selected: MessageLocale.resolve(contact: nil, company: company.locale),
-                enabled: canEdit && !saving,
-                onSelect: { save($0) }
-            )
-            Spacer().frame(height: 6)
-            ReadOnlyLine(t("settingsMore.automatedLanguageNotApp"))
-            Spacer().frame(height: 6)
-            // Discoverability for the other half of the feature: an owner who
-            // needs one language for the business and another for one customer
-            // would otherwise conclude the product cannot do it.
-            ReadOnlyLine(t("settingsMore.automatedLanguagePerContact"))
-            InlineError(error)
-            if !canEdit {
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settingsMore.onlyAdminsLanguage"))
-            }
-        }
-    }
-
-    private func save(_ locale: String) {
-        error = nil
-        saving = true
-        let reader = appLocale
-        Task {
-            do {
-                let updated = try await scope.repo.updateCompany(
-                    scope.companyId,
-                    patch: .object(["locale": .string(locale)])
-                )
-                onCompanyUpdated(updated)
-                scope.showMessage(
-                    AppStrings.translate(reader, "settingsMore.languageUpdated")
-                )
-            } catch {
-                self.error = error.userMessage
-            }
-            saving = false
-        }
     }
 }

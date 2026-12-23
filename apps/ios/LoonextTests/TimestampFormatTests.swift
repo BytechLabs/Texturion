@@ -27,6 +27,18 @@ final class TimestampFormatTests: XCTestCase {
         XCTAssertEqual(TimestampFormat.timezoneName("Not/AZone", locale: "en"), "Not/AZone")
     }
 
+    func testATimeZoneInAListIsNamedWithItsCity() {
+        XCTAssertEqual(
+            TimestampFormat.timezoneLabel("America/Los_Angeles", locale: "en"), "Pacific Time (Los Angeles)"
+        )
+        XCTAssertEqual(
+            TimestampFormat.timezoneLabel("America/Winnipeg", locale: "en"), "Central Time (Winnipeg)"
+        )
+        let french = TimestampFormat.timezoneLabel("America/Toronto", locale: "fr-CA")
+        XCTAssertTrue(french.hasPrefix("Heure"), french)
+        XCTAssertTrue(french.hasSuffix("(Toronto)"), french)
+    }
+
     func testCalendarNamesAndBillingDatesFollowTheReaderAndTheSuppliedZone() throws {
         let day = try XCTUnwrap(parseWireTimestamp("2026-11-12T17:00:00Z"))
         XCTAssertEqual(TimestampFormat.monthAndDay(day, locale: "fr-CA", timeZone: toronto), "12 novembre")

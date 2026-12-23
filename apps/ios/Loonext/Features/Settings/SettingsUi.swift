@@ -36,6 +36,35 @@ private struct SettingsAnchorId: ViewModifier {
     }
 }
 
+/// Tints a search result's setting for a moment, once the section has scrolled to it.
+private struct AnchorHighlight: ViewModifier {
+    let anchor: String?
+    let resting: Color
+    let cornerRadius: CGFloat
+
+    @Environment(\.settingsAnchor) private var target
+    @State private var isOn = false
+
+    private var isTarget: Bool { anchor != nil && anchor == target }
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                isOn ? BrandColor.lime.opacity(0.3) : resting,
+                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            )
+            .animation(.easeInOut(duration: 0.4), value: isOn)
+            .task(id: isTarget) {
+                guard isTarget else { return }
+                // A beat for the section to scroll here, then the tint.
+                try? await Task.sleep(for: .milliseconds(450))
+                isOn = true
+                try? await Task.sleep(for: .milliseconds(1800))
+                isOn = false
+            }
+    }
+}
+
 struct SettingsCard<Content: View>: View {
     let title: String
     /// #719: this card's id in the settings index (see SettingsSearch.swift).
@@ -43,9 +72,6 @@ struct SettingsCard<Content: View>: View {
     var description: String?
     var phoneNumber: String?
     @ViewBuilder let content: () -> Content
-
-    @Environment(\.settingsAnchor) private var target
-    @State private var flashing = false
 
     init(
         title: String,
@@ -60,8 +86,6 @@ struct SettingsCard<Content: View>: View {
         self.phoneNumber = phoneNumber
         self.content = content
     }
-
-    private var isTarget: Bool { anchor != nil && anchor == target }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -79,23 +103,24 @@ struct SettingsCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(
-            flashing ? BrandColor.lime.opacity(0.3) : BrandColor.paper,
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-        )
-        .animation(.easeInOut(duration: 0.4), value: flashing)
+        .modifier(AnchorHighlight(anchor: anchor, resting: BrandColor.paper, cornerRadius: 22))
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         // The section's scroll view looks cards up by this id.
         .modifier(SettingsAnchorId(anchor: anchor))
-        .task(id: isTarget) {
-            guard isTarget else { return }
-            // A beat for the section to scroll here, then the flash.
-            try? await Task.sleep(for: .milliseconds(450))
-            flashing = true
-            try? await Task.sleep(for: .milliseconds(1800))
-            flashing = false
-        }
+    }
+}
+
+/// A setting inside a card that search opens on its own, for a card that holds several.
+struct SettingsRowAnchor<Content: View>: View {
+    let anchor: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(AnchorHighlight(anchor: anchor, resting: .clear, cornerRadius: 8))
+            .id(anchor)
     }
 }
 

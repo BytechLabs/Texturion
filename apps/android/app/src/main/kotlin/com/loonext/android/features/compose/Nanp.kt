@@ -148,6 +148,9 @@ object Nanp {
         }
     }
 
+    /** Every time zone the area codes use. */
+    val TIMEZONES: List<String> by lazy { AREA_CODES.values.mapNotNull { it.timezone }.distinct() }
+
     /** Strict E.164 US/CA shape: `+1NXXNXXXXXX` (N = 2-9), no tolerance. */
     private val E164_US_CA = Regex("""^\+1([2-9]\d{2})[2-9]\d{2}\d{4}$""")
 

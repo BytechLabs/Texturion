@@ -40,11 +40,7 @@ export function ExportDataCard() {
       title={t("settings.exportDataTitle")}
       description={t("settings.exportDataDescription")}
     >
-      <div className="space-y-4 p-4 pt-0">
-        <p className="text-sm text-muted-foreground">
-          {t("settings.exportDataContents")}
-        </p>
-
+      <div className="space-y-4">
         {exports.isPending ? (
           <Skeleton className="h-9 w-40" />
         ) : (building ? (
@@ -107,13 +103,15 @@ function ReadyExport({ row }: { row: DataExport }) {
     row.files.length === 0 || !(row.allowed_actions?.includes("download") ?? true);
 
   return (
-    <div className="space-y-2 rounded-lg border p-3">
+    <div className="space-y-2 border-t border-border-subtle pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         {/* Labelled rather than "Export from <time>": a just-finished export
             renders that as "Export from now", which reads as a typo. */}
         <p className="text-sm font-medium">{t("settings.exportDataLatest")}</p>
-        <p className="text-xs tabular-nums text-muted-foreground">
-          {t("settings.exportDataRecords", { count: total.toLocaleString(t.locale) })} ·{" "}
+        <p className="flex gap-3 text-xs tabular-nums text-muted-foreground">
+          <span>
+            {t("settings.exportDataRecords", { count: total.toLocaleString(t.locale) })}
+          </span>
           <Timestamp at={row.completed_at ?? row.requested_at} style="long" />
         </p>
       </div>

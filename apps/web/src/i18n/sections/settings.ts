@@ -53,9 +53,10 @@ export const settingsEn = {
      packages/shared/src/contact-fields.ts. */
   contactFieldsHeading: "Your own contact fields",
   contactFieldsIntro:
-    "Boiler model, gate code, warranty date — the things your crew needs before the truck leaves. They show on every customer and come back in search and exports.",
+    "Extra details to keep on every customer, such as a gate code or a " +
+    "boiler model.",
   contactFieldsPrivacy:
-    "Do not put card numbers, government IDs or health information here. These fields are stored and exported like a customer's name, which is not the handling those need.",
+    "Don't keep card numbers, government IDs or health information here.",
   contactFieldsCapReached: "That is all {count} fields. Remove one to add another.",
   contactFieldsDeleteWarning:
     "Removing a field hides it everywhere. What your crew typed into it stays on each customer until you edit them.",
@@ -307,36 +308,21 @@ export const settingsEn = {
   /* Closing the workspace (#341 / D48). */
   closeWorkspaceTitle: "Close this workspace",
   closeWorkspaceDescription:
-    "Ends the account for everyone on it. This is not reversible after 30 days.",
+    "Ends the account for everyone and gives up your phone numbers.",
   closeWorkspaceNumberReleased:
-    "Everyone loses access straight away, and your number is released. It goes " +
-    "back to the phone company and can be given to another business, so anyone " +
-    "who still texts it will reach someone else. We cannot get it back for you.",
-  closeWorkspacePortLead: "If you want to keep the number,",
-  closeWorkspacePortEmphasis: "port it out to another carrier before you close",
-  closeWorkspacePortTail: ". Afterwards it is too late.",
-  closeWorkspaceBilling:
-    "Billing stops today. Everything in the workspace — messages, photos, " +
-    "voicemails, contacts, tasks — is erased 30 days from now.",
-  closeWorkspaceUndoLead: "Until then,",
+    "Your phone numbers go back to the phone company today. Other " +
+    "businesses can get them, and we can't get them back. To keep one, " +
+    "move it to another carrier first.",
+  closeWorkspaceUndoLead: "Everything else is erased in 30 days. Until then,",
   closeWorkspaceEmailUs: "email us",
-  closeWorkspaceUndoTail:
-    "and we can put the workspace back — every message, contact and task " +
-    "exactly as you left it. Not the number, though: that one is already gone. " +
-    "After 30 days nobody can undo any of it.",
-  closeWorkspaceStopKept:
-    "Anyone who replied STOP stays on the do-not-text list. That record is " +
-    "theirs, not ours, and it protects them.",
-  closeWorkspaceConsentRecord:
-    "A record that consent existed is kept for three years, with names and " +
-    "message contents removed. That is the law we operate under.",
+  closeWorkspaceUndoTail: "and we can bring it back.",
+  closeWorkspaceRecordsKept:
+    "We keep the list of people who replied STOP and, for three years, a " +
+    "record of consent with names and messages removed.",
   closeWorkspaceAction: "Close this workspace",
   closeWorkspaceConfirmTitle: "Close {name}?",
   closeWorkspaceConfirmDescription:
-    "Everyone is signed out now, and the number goes back to the phone company " +
-    "now, where it can be given to another business. We cannot get it back. " +
-    "The rest is erased in 30 days, and after that it cannot be undone by " +
-    "anyone, including us.",
+    "Everyone is signed out and billing stops today.",
   closeWorkspaceKeep: "Keep it",
   closeWorkspaceClosing: "Closing…",
   closeWorkspaceConfirmAction: "Close workspace",
@@ -369,9 +355,6 @@ export const settingsEn = {
   contactFieldKindDate: "Date",
   contactFieldKindSelect: "Dropdown",
   contactFieldKindCheckbox: "Yes / no",
-  contactFieldsEmpty:
-    "You have not added any yet. Your contacts show the standard fields — " +
-    "name, phone, email, address and notes.",
   contactFieldLabelLabel: "What this field is called",
   contactFieldLabelPlaceholder: "Boiler model",
   contactFieldKindLabel: "What kind of answer it takes",
@@ -379,8 +362,6 @@ export const settingsEn = {
   contactFieldThisField: "this field",
   contactFieldChoicesLabel: "The choices, one per line",
   contactFieldChoicesPlaceholder: "Combi\nSystem\nHeat only",
-  contactFieldExportsAs: "Exports as",
-  contactFieldFrozenType: " · the name can change, the type cannot",
   contactFieldsAdd: "Add a field",
   contactFieldsSave: "Save fields",
   contactFieldsDiscard: "Discard",
@@ -485,12 +466,8 @@ export const settingsEn = {
   /* Taking a copy of the workspace (#227). */
   exportDataTitle: "Export your data",
   exportDataDescription:
-    "A copy of everything in this workspace, in a format you can load " +
-    "somewhere else.",
-  exportDataContents:
-    "Contacts, conversations, messages, tasks, call history and voicemail " +
-    "transcripts, quotes, payments, members, saved replies, tags and opt-outs. " +
-    "Download photos and recordings from the files list.",
+    "A copy of everything in this workspace: contacts, messages, calls, " +
+    "tasks and more. We'll email you when it's ready.",
   exportMediaTitle: "Photos, files and recordings",
   exportMediaType: "File type",
   exportMediaAttachments: "Attachments",
@@ -503,8 +480,8 @@ export const settingsEn = {
   exportMediaDownloadFailed: "Could not download this file.",
   closeWorkspaceExportFirst: "Export your data first",
   exportDataBuilding:
-    "Building your export. It's usually ready within 15 minutes. We'll email you " +
-    "when it's ready — you can close this page.",
+    "Building your export. We'll email you when it's ready, usually within " +
+    "15 minutes.",
   exportDataAction: "Export my data",
   exportDataStarting: "Starting…",
   exportDataAlready: "One is already being built.",
@@ -589,18 +566,10 @@ export const settingsEn = {
   heldMaxTotal: "{plan} tops out at {count} numbers in total.",
 
   /* The language the automated texts go out in (#228). */
-  languageTitle: "Language",
-  languageDescription: "The language the texts we send on your behalf go out in.",
-  languageScope:
-    "It changes four texts: the after-hours away reply, the missed-call " +
-    "text-back, the emergency acknowledgment, and the rating ask. It does not " +
-    "translate this app, and it does not translate a message you wrote " +
-    "yourself. An away message you typed keeps the words you typed.",
-  languagePerContact:
-    "A customer set to their own language on their contact record keeps it. " +
-    "This is what everyone else hears from you.",
-  languageAdminOnly: "Only owners and admins can change the language.",
-  languageSaved: "Language saved.",
+  languageTitle: "Language of automatic texts",
+  languageDescription:
+    "Messages you wrote yourself are never translated. A customer with a " +
+    "language set on their contact gets that one.",
   languageSaveFailed: "Couldn't save the language. Try again.",
 
   /* Chasing an unanswered lead (#463). */
@@ -814,9 +783,11 @@ export const settingsFr: Translated<typeof settingsEn> = {
   handoverWithdraw: "Retirer ma demande",
   contactFieldsHeading: "Vos propres champs de contact",
   contactFieldsIntro:
-    "Modèle de chaudière, code de portail, date de garantie — ce que votre équipe doit savoir avant que le camion parte. Ces champs apparaissent sur chaque client et reviennent dans la recherche et les exportations.",
+    "Des détails de plus à garder pour chaque client, comme un code de " +
+    "portail ou un modèle de chaudière.",
   contactFieldsPrivacy:
-    "N'y mettez pas de numéros de carte, de pièces d'identité ni de renseignements médicaux. Ces champs sont stockés et exportés comme le nom d'un client, ce qui n'est pas le traitement que ces données exigent.",
+    "N'y mettez pas de numéros de carte, de pièces d'identité ni de " +
+    "renseignements médicaux.",
   contactFieldsCapReached: "Vous avez vos {count} champs. Retirez-en un pour en ajouter un autre.",
   contactFieldsDeleteWarning:
     "Retirer un champ le masque partout. Ce que votre équipe y a inscrit reste sur chaque client jusqu'à ce que vous les modifiiez.",
@@ -1030,40 +1001,23 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   closeWorkspaceTitle: "Fermer cet espace de travail",
   closeWorkspaceDescription:
-    "Met fin au compte pour toute l'équipe. Ce n'est plus réversible après 30 jours.",
+    "Met fin au compte pour toute l'équipe et libère vos numéros de " +
+    "téléphone.",
   closeWorkspaceNumberReleased:
-    "Tout le monde perd l'accès immédiatement, et votre numéro est libéré. Il " +
-    "retourne à l'entreprise de téléphonie et peut être attribué à une autre " +
-    "entreprise : quiconque lui écrit encore joindra quelqu'un d'autre. Nous ne " +
-    "pouvons pas le récupérer pour vous.",
-  closeWorkspacePortLead: "Si vous voulez garder le numéro,",
-  closeWorkspacePortEmphasis:
-    "transférez-le vers un autre fournisseur avant de fermer",
-  closeWorkspacePortTail: ". Ensuite, il sera trop tard.",
-  closeWorkspaceBilling:
-    "La facturation s'arrête aujourd'hui. Tout ce que contient l'espace de " +
-    "travail — textos, photos, messages vocaux, clients, tâches — est effacé " +
-    "dans 30 jours.",
-  closeWorkspaceUndoLead: "D'ici là,",
+    "Vos numéros retournent à l'entreprise de téléphonie aujourd'hui. " +
+    "D'autres entreprises peuvent les obtenir, et nous ne pouvons pas les " +
+    "récupérer. Pour en garder un, transférez-le d'abord à un autre " +
+    "fournisseur.",
+  closeWorkspaceUndoLead: "Tout le reste est effacé dans 30 jours. D'ici là,",
   closeWorkspaceEmailUs: "écrivez-nous",
-  closeWorkspaceUndoTail:
-    "et nous pouvons rétablir l'espace de travail — chaque texto, chaque " +
-    "client et chaque tâche exactement comme vous les avez laissés. Sauf le " +
-    "numéro : celui-là est déjà parti. Après 30 jours, personne ne peut plus " +
-    "rien annuler.",
-  closeWorkspaceStopKept:
-    "Toute personne ayant répondu STOP reste sur la liste de ne-pas-texter. Ce " +
-    "registre lui appartient, pas à nous, et il la protège.",
-  closeWorkspaceConsentRecord:
-    "Une trace de l'existence du consentement est conservée pendant trois ans, " +
-    "sans les noms ni le contenu des messages. C'est la loi qui nous encadre.",
+  closeWorkspaceUndoTail: "et nous pouvons tout rétablir.",
+  closeWorkspaceRecordsKept:
+    "Nous gardons la liste des personnes qui ont répondu STOP et, pendant " +
+    "trois ans, une trace du consentement sans les noms ni les textos.",
   closeWorkspaceAction: "Fermer cet espace de travail",
   closeWorkspaceConfirmTitle: "Fermer {name} ?",
   closeWorkspaceConfirmDescription:
-    "Tout le monde est déconnecté maintenant, et le numéro retourne maintenant " +
-    "à l'entreprise de téléphonie, qui peut l'attribuer à une autre entreprise. " +
-    "Nous ne pouvons pas le récupérer. Le reste est effacé dans 30 jours, et " +
-    "après cela personne ne peut revenir en arrière, nous y compris.",
+    "Tout le monde est déconnecté et la facturation s'arrête aujourd'hui.",
   closeWorkspaceKeep: "Le garder",
   closeWorkspaceClosing: "Fermeture…",
   closeWorkspaceConfirmAction: "Fermer l'espace de travail",
@@ -1096,9 +1050,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   contactFieldKindDate: "Date",
   contactFieldKindSelect: "Liste déroulante",
   contactFieldKindCheckbox: "Oui / non",
-  contactFieldsEmpty:
-    "Vous n'en avez pas encore ajouté. Vos clients affichent les champs " +
-    "standards — nom, numéro, courriel, adresse et notes.",
   contactFieldLabelLabel: "Le nom de ce champ",
   contactFieldLabelPlaceholder: "Modèle de chaudière",
   contactFieldKindLabel: "Le type de réponse attendu",
@@ -1106,8 +1057,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   contactFieldThisField: "ce champ",
   contactFieldChoicesLabel: "Les choix, un par ligne",
   contactFieldChoicesPlaceholder: "Combinée\nSystème\nChauffage seulement",
-  contactFieldExportsAs: "Exporté sous",
-  contactFieldFrozenType: " · le nom peut changer, le type non",
   contactFieldsAdd: "Ajouter un champ",
   contactFieldsSave: "Enregistrer les champs",
   contactFieldsDiscard: "Abandonner",
@@ -1215,12 +1164,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   exportDataTitle: "Exporter vos données",
   exportDataDescription:
-    "Une copie de tout ce que contient cet espace de travail, dans un format " +
-    "que vous pouvez charger ailleurs.",
-  exportDataContents:
-    "Clients, conversations, textos, tâches, historique d'appels et " +
-    "transcriptions de messages vocaux, devis, paiements, membres, réponses enregistrées, " +
-    "étiquettes et désabonnements. Téléchargez les photos et les enregistrements depuis la liste des fichiers.",
+    "Une copie de tout ce que contient cet espace de travail : clients, " +
+    "textos, appels, tâches et plus. Nous vous écrirons quand elle sera " +
+    "prête.",
   exportMediaTitle: "Photos, fichiers et enregistrements",
   exportMediaType: "Type de fichier",
   exportMediaAttachments: "Pièces jointes",
@@ -1233,9 +1179,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
   exportMediaDownloadFailed: "Impossible de télécharger ce fichier.",
   closeWorkspaceExportFirst: "Exporter d’abord vos données",
   exportDataBuilding:
-    "Votre exportation est en préparation. Elle est généralement prête dans les " +
-    "15 minutes. Nous vous écrirons quand ce sera prêt — vous pouvez fermer " +
-    "cette page.",
+    "Votre exportation est en préparation. Nous vous écrirons quand elle " +
+    "sera prête, en général dans les 15 minutes.",
   exportDataAction: "Exporter mes données",
   exportDataStarting: "Démarrage…",
   exportDataAlready: "Une exportation est déjà en préparation.",
@@ -1325,21 +1270,10 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Pour le récupérer, écrivez-nous et nous réglerons cela avec vous.",
   heldMaxTotal: "{plan} plafonne à {count} numéros au total.",
 
-  languageTitle: "Langue",
+  languageTitle: "Langue des textos automatiques",
   languageDescription:
-    "La langue des textos que nous envoyons en votre nom.",
-  languageScope:
-    "Cela change quatre textos : la réponse d'absence en dehors des heures, " +
-    "le texto après un appel manqué, l'accusé de réception d'urgence et la " +
-    "demande d'évaluation. Cela ne traduit pas cette application, et cela ne " +
-    "traduit pas un message que vous avez écrit vous-même. Un message " +
-    "d'absence que vous avez tapé garde les mots que vous avez tapés.",
-  languagePerContact:
-    "Un client qui a sa propre langue dans sa fiche la garde. Ceci est ce que " +
-    "tous les autres entendent de votre part.",
-  languageAdminOnly:
-    "Seuls les propriétaires et les administrateurs peuvent changer la langue.",
-  languageSaved: "Langue enregistrée.",
+    "Les messages que vous avez écrits vous-même ne sont jamais traduits. " +
+    "Un client dont la fiche indique une langue reçoit celle-là.",
   languageSaveFailed: "Impossible d'enregistrer la langue. Réessayez.",
 
   leadChaseLabel: "Prévenir toute l'équipe après {minutes} minutes",

@@ -21,7 +21,12 @@ export function CompanySwitchRow({
   hint,
   children,
 }: {
-  settingKey: "away_enabled" | "emergency_keyword_enabled" | "emergency_reply_enabled";
+  settingKey:
+    | "away_enabled"
+    | "emergency_keyword_enabled"
+    | "emergency_reply_enabled"
+    | "first_message_identification"
+    | "quiet_hours_confirm_enabled";
   saved: boolean;
   onByDefault: boolean;
   canEdit: boolean;

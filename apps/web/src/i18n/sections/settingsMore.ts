@@ -749,7 +749,7 @@ export const settingsMoreEn = {
   settingsSearchResultsAria: "Matching settings",
   settingsSearchPath: "{group} › {section}",
   navWorkspace: "Workspace",
-  navWorkspaceDesc: "Company name, business identity, timezone",
+  navWorkspaceDesc: "Company name, timezone, contact fields",
   navTeam: "Team",
   navTeamDesc: "Members, roles, and invites",
   navNumbers: "Numbers",
@@ -1976,8 +1976,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   settingsSearchResultsAria: "Paramètres correspondants",
   settingsSearchPath: "{group} › {section}",
   navWorkspace: "Espace de travail",
-  navWorkspaceDesc:
-    "Nom de l'entreprise, identité d'entreprise, fuseau horaire",
+  navWorkspaceDesc: "Nom, fuseau horaire, champs de contact",
   navTeam: "Équipe",
   navTeamDesc: "Membres, rôles et invitations",
   navNumbers: "Numéros",
