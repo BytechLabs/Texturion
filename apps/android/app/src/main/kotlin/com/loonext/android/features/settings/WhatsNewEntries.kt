@@ -3,16 +3,16 @@ package com.loonext.android.features.settings
 
 /** Newest first, the newest 12. */
 val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
+    WhatsNewEntry("2026-12-23", "whatsNew.forYouNeedsAnswerTitle", "whatsNew.forYouNeedsAnswerBody"),
+    WhatsNewEntry("2026-12-23", "whatsNew.fasterHoursAndMessagesTitle", "whatsNew.fasterHoursAndMessagesBody"),
+    WhatsNewEntry("2026-12-23", "whatsNew.notificationsInOneStepTitle", "whatsNew.notificationsInOneStepBody"),
+    WhatsNewEntry("2026-12-23", "whatsNew.notePhotosInConversationTitle", "whatsNew.notePhotosInConversationBody"),
+    WhatsNewEntry("2026-12-23", "whatsNew.customerDetailsInOneCardTitle", "whatsNew.customerDetailsInOneCardBody"),
+    WhatsNewEntry("2026-12-23", "whatsNew.whatLouDoesTitle", "whatsNew.whatLouDoesBody"),
     WhatsNewEntry("2026-11-23", "whatsNew.interactivePlannerTitle", "whatsNew.interactivePlannerBody"),
     WhatsNewEntry("2026-11-22", "whatsNew.inboxDisplayOptionsTitle", "whatsNew.inboxDisplayOptionsBody"),
     WhatsNewEntry("2026-11-22", "whatsNew.inboxClearFiltersTitle", "whatsNew.inboxClearFiltersBody"),
     WhatsNewEntry("2026-11-22", "whatsNew.forYouNumberFilterTitle", "whatsNew.forYouNumberFilterBody"),
     WhatsNewEntry("2026-11-20", "whatsNew.dispatchPlannerTitle", "whatsNew.dispatchPlannerBody"),
     WhatsNewEntry("2026-11-20", "whatsNew.liveCallControlsTitle", "whatsNew.liveCallControlsBody"),
-    WhatsNewEntry("2026-11-20", "whatsNew.conversationMediaTitle", "whatsNew.conversationMediaBody"),
-    WhatsNewEntry("2026-11-20", "whatsNew.inboxLineFiltersTitle", "whatsNew.inboxLineFiltersBody"),
-    WhatsNewEntry("2026-11-20", "whatsNew.phoneNotificationActionsTitle", "whatsNew.phoneNotificationActionsBody"),
-    WhatsNewEntry("2026-11-20", "whatsNew.missedCallerReportsTitle", "whatsNew.missedCallerReportsBody"),
-    WhatsNewEntry("2026-11-20", "whatsNew.quoteDecisionsTitle", "whatsNew.quoteDecisionsBody"),
-    WhatsNewEntry("2026-11-20", "whatsNew.contactImportsAndExportsTitle", "whatsNew.contactImportsAndExportsBody"),
 )
