@@ -70,9 +70,10 @@ const QUEUE_PANEL_FOR_TILE: Record<DashboardTileId, LayoutPanelId> = {
 };
 
 /**
- * The page nobody has arranged: the measures, then "Chase these" (only there
- * because the member asked to be reminded), then the queues in the order the
- * urgency rule gives with the first one wide, then quotes and recent calls.
+ * The page nobody has arranged: "Chase these" (only there because the member
+ * asked to be reminded), then the queues in the order the urgency rule gives
+ * with the first one wide, then quotes and recent calls. The measures come
+ * last: on a phone they pushed the first waiting customer below the fold.
  */
 export function defaultDashboardLayout(
   queueOrder: readonly DashboardTileId[],
@@ -83,11 +84,11 @@ export function defaultDashboardLayout(
   }));
   return {
     panels: [
-      ...MEASURES.map((id): LayoutEntry => ({ id, size: "third" })),
       { id: "follow_ups", size: "two_thirds" },
       ...queues,
       { id: "outstanding_quotes", size: "two_thirds" },
       { id: "recent_calls", size: "third" },
+      ...MEASURES.map((id): LayoutEntry => ({ id, size: "third" })),
     ],
   };
 }

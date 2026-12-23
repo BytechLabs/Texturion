@@ -49,6 +49,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const WINDOWS: readonly ResponseTimeWindow[] = [7, 30, 90];
+const DEFAULT_WINDOW: ResponseTimeWindow = 30;
 
 /**
  * The arc, in the words the owner would use.
@@ -99,9 +100,14 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export function SatisfactionCard() {
   const t = useT();
-  const [days, setDays] = useState<ResponseTimeWindow>(30);
+  const [chosenDays, setChosenDays] = useState<ResponseTimeWindow | null>(null);
+  const days = chosenDays ?? DEFAULT_WINDOW;
   const [open, setOpen] = useState(false);
   const report = useSatisfaction(days);
+
+  // The same rule as the response-time card: no answers, no card, until
+  // somebody picks a range.
+  if (chosenDays === null && (report.isPending || report.data?.answered === 0)) return null;
 
   let reportBody;
   if (report.isPending) {
@@ -284,7 +290,7 @@ export function SatisfactionCard() {
           size="sm"
           ariaLabel={t("inbox.responseWindowAria")}
           value={String(days)}
-          onChange={(value) => setDays(Number(value) as ResponseTimeWindow)}
+          onChange={(value) => setChosenDays(Number(value) as ResponseTimeWindow)}
           options={WINDOWS.map((option) => ({
             value: String(option),
             label: t("inbox.analyticsWindowDays", { days: option }),

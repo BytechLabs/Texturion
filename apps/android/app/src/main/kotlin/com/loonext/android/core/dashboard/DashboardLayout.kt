@@ -46,17 +46,18 @@ object DashboardLayouts {
     )
 
     /**
-     * The page nobody has arranged: the measures, then "Chase these", then the
-     * queues in urgency order with the first one wide, then quotes and calls.
+     * The page nobody has arranged: "Chase these", then the queues in urgency
+     * order with the first one wide, then quotes and calls. The measures come
+     * last, so the first waiting customer is not pushed below the fold.
      */
     fun default(queueOrder: List<DashboardTiles.Tile>): DashboardLayout = DashboardLayout(
-        MEASURES.map { LayoutEntry(it, "third") } +
-            LayoutEntry("follow_ups", "two_thirds") +
+        listOf(LayoutEntry("follow_ups", "two_thirds")) +
             queueOrder.mapIndexed { index, tile ->
                 LayoutEntry(QUEUE_FOR_TILE.getValue(tile), if (index == 0) "two_thirds" else "third")
             } +
             LayoutEntry("outstanding_quotes", "two_thirds") +
-            LayoutEntry("recent_calls", "third"),
+            LayoutEntry("recent_calls", "third") +
+            MEASURES.map { LayoutEntry(it, "third") },
     )
 
     /**

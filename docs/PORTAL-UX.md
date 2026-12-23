@@ -119,7 +119,7 @@ Every keyboard action is **also reachable by click** (rail, row-hover actions, t
 
 The differentiating surface. A **single scrollable stage** of typed cards, grouped into a few labeled sections, cleared one at a time.
 
-- **Header:** `For you`, a quiet sub-line (`6 things need you · you're all caught up otherwise`), the bell, and the search glyph.
+- **Header:** `For you`, a quiet sub-line (`6 things need you`), the bell, and the search glyph.
 - **Sections** (each a small uppercase label + count), rendered from `api_for_you`:
   1. **Triage** — unassigned new leads + unassigned tasks to dispatch (owner/lead only). Each card: avatar, name, one-line preview, the reason chip (`New lead`, `Missed call`), and inline `Assign ▾ / Reply / Done`.
   2. **Waiting on you** — your assigned open/waiting threads, **urgency-sorted**, with overdue-task and unread pinned to the top.

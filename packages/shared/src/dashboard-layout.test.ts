@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addPanel, defaultDashboardLayout, LAYOUT_PANEL_IDS, movePanel, movePanelTo, nextPanelSize, normaliseDashboardLayout, panelsNotInLayout, placePanels, removePanel, resizePanel } from './dashboard-layout';
+import { addPanel, defaultDashboardLayout, LAYOUT_PANEL_IDS, movePanel, movePanelTo, nextPanelSize, normaliseDashboardLayout, panelsNotInLayout, placePanels, QUEUE_PANEL_IDS, removePanel, resizePanel } from './dashboard-layout';
 import type { PanelBox, PanelPlacement } from './dashboard-layout';
 
 const GAP = 24;
@@ -127,6 +127,13 @@ describe("#736 the stored layout", () => {
     expect(layout.panels.map((p) => p.id).toSorted()).toEqual([...LAYOUT_PANEL_IDS].toSorted());
     expect(layout.panels.find((p) => p.id === "waiting")?.size).toBe("two_thirds");
     expect(layout.panels.find((p) => p.id === "unassigned")?.size).toBe("third");
+  });
+
+  it("puts every queue ahead of every measure", () => {
+    const ids = defaultDashboardLayout(["tasks", "waiting", "unassigned", "unread"]).panels.map((p) => p.id);
+    const lastQueue = Math.max(...QUEUE_PANEL_IDS.map((id) => ids.indexOf(id)));
+    const measures = ["response_time", "pipeline", "satisfaction", "lead_sources"] as const;
+    expect(Math.min(...measures.map((id) => ids.indexOf(id)))).toBeGreaterThan(lastQueue);
   });
 });
 

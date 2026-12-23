@@ -62,7 +62,7 @@ vi.mock("@/lib/api/reports", () => ({
   // so the panel renders nothing and these assertions stay about the queue.
   usePipelineReport: () => ({ data: undefined, isLoading: false }),
   // #313: and the satisfaction panel. Pending, like the response time above —
-  // it renders its loading skeleton and these assertions stay about the queue.
+  // it renders nothing and these assertions stay about the queue.
   useSatisfaction: () => ({
     data: undefined,
     isPending: true,

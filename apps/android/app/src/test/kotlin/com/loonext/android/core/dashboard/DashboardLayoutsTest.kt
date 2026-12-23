@@ -53,11 +53,11 @@ class DashboardLayoutsTest {
         assertEquals(DashboardLayouts.PANEL_IDS.sorted(), ids(l).sorted())
         assertEquals("two_thirds", l.panels.first { it.id == "waiting" }.size)
         assertEquals("third", l.panels.first { it.id == "unassigned" }.size)
-        // Measures first, then chase, then queues, then quotes and calls.
+        // Chase first, then queues, then quotes and calls, then the measures.
         assertEquals(
             listOf(
-                "response_time", "pipeline", "satisfaction", "lead_sources", "follow_ups",
-                "waiting", "unassigned", "tasks", "unread", "outstanding_quotes", "recent_calls",
+                "follow_ups", "waiting", "unassigned", "tasks", "unread", "outstanding_quotes",
+                "recent_calls", "response_time", "pipeline", "satisfaction", "lead_sources",
             ),
             ids(l),
         )
