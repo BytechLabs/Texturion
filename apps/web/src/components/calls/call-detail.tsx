@@ -19,7 +19,7 @@ import { useT } from "@/i18n/provider";
 import { useCall } from "@/lib/api/calls";
 import { useSourceTasks } from "@/lib/api/tasks";
 import { outcomeLine, transcriptState } from "./call-detail-copy";
-import { callEndReason, callRoutingReason } from "@/lib/format/call";
+import { callEndReason, callerName, callRoutingReason } from "@/lib/format/call";
 import { Timestamp } from "@/components/ui/timestamp";
 import { formatPhone } from "@/lib/format/phone";
 import { useDocumentTitle } from "@/lib/push/document-title";
@@ -81,11 +81,7 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const row = call.data;
   const linked = useSourceTasks(row?.conversation_id ?? "", undefined, row?.conversation_id ? row.id : undefined);
-  const who = row
-    ? (row.contact_name?.trim() ||
-      row.caller_name?.trim() ||
-      (row.caller_e164 ? formatPhone(row.caller_e164) : t("shell.unknownCaller")))
-    : null;
+  const who = row ? callerName(row, t) : null;
   useDocumentTitle(call.isLoadingError ? null : who);
 
   if (call.isPending) return <CallDetailSkeleton />;

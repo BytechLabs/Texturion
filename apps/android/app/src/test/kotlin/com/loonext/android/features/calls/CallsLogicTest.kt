@@ -74,16 +74,18 @@ class CallsLogicTest {
     fun `caller resolution order is contact then CNAM then number`() {
         assertEquals(
             "Dana Fix-It",
-            callerDisplayName(
+            knownCaller(
                 call(contactName = "Dana Fix-It", callerName = "DANA F", callerE164 = "+14155550134"),
             ),
         )
         assertEquals(
             "DANA F",
-            callerDisplayName(call(callerName = "DANA F", callerE164 = "+14155550134")),
+            knownCaller(call(callerName = "DANA F", callerE164 = "+14155550134")),
         )
-        assertEquals("(415) 555-0134", callerDisplayName(call(callerE164 = "+14155550134")))
-        assertEquals("Unknown caller", callerDisplayName(call()))
+        assertEquals("(415) 555-0134", knownCaller(call(callerE164 = "+14155550134")))
+        assertNull(knownCaller(call()))
+        assertEquals("Unknown caller", callerDisplayName(call(), "en"))
+        assertEquals("Appelant inconnu", callerDisplayName(call(), "fr-CA"))
     }
 
     @Test
@@ -93,9 +95,9 @@ class CallsLogicTest {
         // No name: the number becomes the hero, formatted (never raw +1…).
         assertEquals("(415) 555-0134", callerHeroLine("", "+14155550134"))
         assertEquals("(415) 555-0134", callerHeroLine("   ", "+14155550134"))
-        // Nothing at all resolves to a stable label, not an empty hero.
-        assertEquals("Unknown caller", callerHeroLine("", ""))
-        assertEquals("Unknown caller", callerHeroLine("  ", "  "))
+        // Nothing at all is null, so the screen names it in the reader's language.
+        assertNull(callerHeroLine("", ""))
+        assertNull(callerHeroLine("  ", "  "))
         // A non-NANP number is shown as-is rather than dropped.
         assertEquals("+445555", callerHeroLine("", "+445555"))
     }

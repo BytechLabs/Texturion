@@ -99,6 +99,7 @@ import com.loonext.android.ui.common.timedText
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.callOutcomeLabel
 import com.loonext.android.features.calls.callerDisplayName
+import com.loonext.android.features.calls.knownCaller
 import com.loonext.android.features.calls.isActionableMiss
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.shell.PhoneLineMenu
@@ -1434,7 +1435,7 @@ private fun TaskQueueRow(
 /** Call row: 34dp avatar, outcome why-line (coral only for an actionable miss). */
 @Composable
 private fun RecentCallRow(call: Call, onClick: (() -> Unit)?) {
-    val name = callerDisplayName(call)
+    val name = callerDisplayName(call, LocalAppLocale.current)
     val actionable = isActionableMiss(call)
     val pressSource = remember { MutableInteractionSource() }
     Row(
@@ -1457,7 +1458,7 @@ private fun RecentCallRow(call: Call, onClick: (() -> Unit)?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        AvatarCircle(name, size = 34.dp, fontSize = 11.sp)
+        AvatarCircle(knownCaller(call), size = 34.dp, fontSize = 11.sp)
         Column(Modifier.weight(1f)) {
             CopyablePhoneNumber(
                 call.caller_e164?.takeIf { name == formatPhone(it) },

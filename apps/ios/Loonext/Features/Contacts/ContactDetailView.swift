@@ -1880,7 +1880,7 @@ private struct ContactCallsSection: View {
                 graph: graph,
                 companyId: companyId,
                 conversationId: conversationId,
-                callerName: callerDisplayName(call),
+                callerName: callerDisplayName(call, locale: appLocale),
                 callId: call.id
             )
         )

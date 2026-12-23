@@ -5,7 +5,6 @@ import Foundation
 /// lib/format/call.ts + voicemail-player screeningLabel), kept free of UI
 /// imports so they unit-test without a device.
 
-/// Display resolution order: contact > CNAM dip > formatted number.
 /// #516 — the Note control's title while its conversation link is still being
 /// found, mirroring Android's `noteControlLabel`.
 ///
@@ -17,11 +16,17 @@ func noteControlLabel(linked: Bool, resolving: Bool) -> String {
     !linked && resolving ? "Linking…" : "Note"
 }
 
-func callerDisplayName(_ call: Call) -> String {
+/// Who called: contact > CNAM dip > formatted number, else nil.
+func knownCaller(_ call: Call) -> String? {
     if let contact = call.contact_name, !contact.isBlank { return contact }
     if let cnam = call.caller_name, !cnam.isBlank { return cnam }
     if let number = call.caller_e164, !number.isBlank { return formatPhone(number) }
-    return "Unknown caller"
+    return nil
+}
+
+/// `knownCaller`, or "Unknown caller" in the reader's language.
+func callerDisplayName(_ call: Call, locale: String?) -> String {
+    knownCaller(call) ?? AppStrings.translate(locale, "contactsTasks.callUnknownCaller")
 }
 
 func pushedCallerIdentity(

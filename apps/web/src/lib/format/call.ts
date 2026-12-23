@@ -3,8 +3,10 @@ import type { CallEndReason, CallRouting } from '@loonext/shared';
 
 import { makeTranslate } from '@/i18n/translate';
 import type { MessageKey, Translate } from '@/i18n/translate';
+import type { Call } from '@/lib/api/types';
 
 import { formatCallDuration as abbreviateCallDuration } from "./call-duration";
+import { formatPhone } from "./phone";
 
 const callDurationKeys = {
   hours: "misc.callDurationHours",
@@ -14,6 +16,22 @@ const callDurationKeys = {
 
 export function formatCallDuration(seconds: number, t: Translate = makeTranslate(DEFAULT_LOCALE)): string {
   return abbreviateCallDuration(seconds, (unit, count) => t(callDurationKeys[unit], { count }));
+}
+
+type CallerFields = Pick<Call, "contact_name" | "caller_name" | "caller_e164">;
+
+/** Who called: linked contact name, else the CNAM dip (D43), else the formatted number. */
+export function knownCaller(call: CallerFields): string | null {
+  return (
+    call.contact_name?.trim() ||
+    call.caller_name?.trim() ||
+    (call.caller_e164 ? formatPhone(call.caller_e164) : null)
+  );
+}
+
+/** `knownCaller`, or "Unknown caller" in the reader's language. */
+export function callerName(call: CallerFields, t: Translate): string {
+  return knownCaller(call) ?? t("shell.unknownCaller");
 }
 
 /** #721: why no phone rang, or null when the call rang (or predates the column). */

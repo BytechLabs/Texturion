@@ -433,7 +433,7 @@ final class SoftphoneCore {
         let trimmedName = (callerName ?? "").trimmingCharacters(in: .whitespaces)
         let name = !trimmedName.isEmpty
             ? trimmedName
-            : (number.isEmpty ? "Unknown caller" : number)
+            : (number.isEmpty ? t("contactsTasks.callUnknownCaller") : number)
         let snapshot = CallSnapshot(
             id: handle.id,
             direction: .inbound,

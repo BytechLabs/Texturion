@@ -105,7 +105,7 @@ struct CallDetailView: View {
         ) {
             EmptyView()
         } content: {
-            ScreenTitle(text: callerDisplayName(call))
+            ScreenTitle(text: callerDisplayName(call, locale: appLocale))
             Text(t(callOutcomeLineKey(call)) + " · " + when)
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted500)
@@ -172,7 +172,7 @@ struct CallDetailView: View {
                         graph: graph,
                         companyId: companyId,
                         conversationId: conversationId,
-                        callerName: callerDisplayName(call),
+                        callerName: callerDisplayName(call, locale: appLocale),
                         voicemailDraft: draft
                     )
                 }

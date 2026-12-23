@@ -395,6 +395,7 @@ describe("ForYouView Recent calls (#133)", () => {
     ];
     const html = render();
     expect(html).toContain("Unknown caller");
+    expect(html).toContain(">?</span>");
     expect(html).toContain('href="/calls"');
     expect(html).toContain("You called · 3m 12s");
     expect(html).toContain('href="/inbox/conv-out"');

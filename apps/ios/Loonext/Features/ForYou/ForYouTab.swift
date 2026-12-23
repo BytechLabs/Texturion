@@ -1433,7 +1433,7 @@ private struct RecentCallRow: View {
     let call: Call
     let onTap: (@MainActor () -> Void)?
 
-    private var name: String { callerDisplayName(call) }
+    private var name: String { callerDisplayName(call, locale: appLocale) }
 
     private var directionIcon: String {
         if call.direction == "outbound" { return "phone.arrow.up.right" }
@@ -1447,7 +1447,7 @@ private struct RecentCallRow: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            InitialsAvatar(name: name, size: 34)
+            InitialsAvatar(name: knownCaller(call), size: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .font(.golos(13, weight: .semibold))
