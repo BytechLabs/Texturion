@@ -77,15 +77,9 @@ export const domainEn = {
   catchUpSectionWeSaid: "What we said",
   catchUpSectionOpen: "Still open",
   catchUpAttribution: "Lou read this conversation. Tap any line to see the message it came from.",
-  /* #228 — a member's quiet hours. `quietHoursLine` is a TEMPLATE and not
-     the label plus " to ": French joins the window with a different
-     preposition than it introduces it with. */
+  /* #228: a member's quiet hours. */
   quietHoursHeading: "Quiet hours",
-  quietHoursReassurance: "Ordinary messages wait until quiet hours end. New emergencies, on-call pages, and alerts nobody picked up still come through.",
-  quietHoursOff: "Off — every notification reaches you at any hour.",
-  quietHoursOn: "Quiet from",
-  quietHoursLine: "Quiet from {from} to {to}",
-  quietHoursScope: "This applies to this workspace only.",
+  quietHoursReassurance: "Notifications wait until quiet hours end.",
   /* #228 — the reminder ladder's offsets. "The day before" is a phrase
      rather than a count: French says "La veille", which shares no word
      with "{count} jours avant". Hence five keys, not two. */
@@ -169,21 +163,25 @@ export const domainEn = {
   /*
    * #293 — how much the app tells you, and about what. Both phones have said these since #228 reached them; the web imported the shared tables and rendered whatever English came back. The digest and daily-summary lines above them stay English: the server composes those into a push body.
    */
-  categoryAssignments: "Work handed to me",
+  categoryAssignments: "Conversations and tasks assigned to me",
   categoryTasks: "Changes to tasks I follow",
   categoryScheduledTexts: "Scheduled texts that are held or not sent",
   categorySendFailures: "Texts that could not be delivered",
-  categoryMentions: "When somebody @s me",
-  categoryMessagesAll: "Texts on anyone's tasks",
-  categoryMessagesMine: "Texts on my tasks",
+  categoryMentions: "When a teammate mentions me",
+  categoryMessagesAll: "Texts in other conversations",
+  categoryMessagesMine: "Texts in conversations assigned to me",
   categoryMissedCalls: "Missed calls",
   categoryVoicemails: "Voicemails",
   deliveryBatched: "Grouped up",
-  deliveryHeading: "How much we tell you",
+  deliveryBatchedDetail: "One notification covers everything since the last one.",
+  deliveryHeading: "When push notifications arrive",
   deliveryImmediate: "Straight away",
+  deliveryImmediateDetail: "Each one as it happens.",
   deliverySummary: "Once a day",
-  deliverySummaryDetail: "Held for your daily summary, not discarded.",
-  deliveryUrgentAlways: "An emergency, a page while you are on call, or an alert nobody picked up always arrives straight away, whatever you choose here.",
+  deliverySummaryDetail: "Everything waits for your daily summary.",
+  deliveryPerKind: "Different for each kind",
+  deliveryPerKindDetail: "Choose for texts, calls, tasks and more.",
+  deliveryUrgentAlways: "Emergencies, on-call alerts and alerts nobody picked up always come straight through.",
 
 
   /*
@@ -423,11 +421,7 @@ export const domainFr: Translated<typeof domainEn> = {
   catchUpSectionOpen: "Ce qui reste en suspens",
   catchUpAttribution: "Lou a lu cette conversation. Touchez une ligne pour voir le message d'où elle vient.",
   quietHoursHeading: "Heures de silence",
-  quietHoursReassurance: "Les messages ordinaires attendent la fin des heures de silence. Les nouvelles urgences, les alertes de garde et celles que personne n'a prises passent quand même.",
-  quietHoursOff: "Désactivé — toutes les notifications vous parviennent à toute heure.",
-  quietHoursOn: "Silence à partir de",
-  quietHoursLine: "Silence de {from} à {to}",
-  quietHoursScope: "Ceci s'applique à cet espace de travail seulement.",
+  quietHoursReassurance: "Les notifications attendent la fin des heures de silence.",
   reminderOffsetDayBefore: "La veille",
   reminderOffsetDays: "{count} jours avant",
   reminderOffsetHour: "1 heure avant",
@@ -492,21 +486,25 @@ export const domainFr: Translated<typeof domainEn> = {
   handoverWhereEmail: "Nous avons envoyé un code à six chiffres par courriel à l'adresse de votre compte. Il fonctionne une seule fois et expire dans dix minutes.",
 
 
-  categoryAssignments: "Travail qui m'est confié",
+  categoryAssignments: "Conversations et tâches qui me sont assignées",
   categoryTasks: "Changements aux tâches que je suis",
   categoryScheduledTexts: "Textos planifiés retenus ou non envoyés",
   categorySendFailures: "Textos qui n’ont pas pu être livrés",
-  categoryMentions: "Quand quelqu'un me mentionne avec @",
-  categoryMessagesAll: "Textos sur les tâches de tout le monde",
-  categoryMessagesMine: "Textos sur mes tâches",
+  categoryMentions: "Quand un collègue me mentionne",
+  categoryMessagesAll: "Textos dans les autres conversations",
+  categoryMessagesMine: "Textos dans les conversations qui me sont assignées",
   categoryMissedCalls: "Appels manqués",
   categoryVoicemails: "Messages vocaux",
   deliveryBatched: "Regroupées",
-  deliveryHeading: "Ce que nous vous disons",
+  deliveryBatchedDetail: "Une seule notification pour tout ce qui est arrivé depuis la dernière.",
+  deliveryHeading: "Quand arrivent les notifications poussées",
   deliveryImmediate: "Immédiatement",
+  deliveryImmediateDetail: "Chacune dès qu'elle arrive.",
   deliverySummary: "Une fois par jour",
-  deliverySummaryDetail: "Conservées pour votre résumé quotidien, pas supprimées.",
-  deliveryUrgentAlways: "Une urgence, un appel pendant que vous êtes de garde, ou une alerte que personne n'a prise arrive toujours immédiatement, quel que soit votre choix ici.",
+  deliverySummaryDetail: "Tout attend votre résumé quotidien.",
+  deliveryPerKind: "Selon le type",
+  deliveryPerKindDetail: "Choisissez pour les textos, les appels, les tâches et plus encore.",
+  deliveryUrgentAlways: "Les urgences, les alertes de garde et les alertes que personne n'a prises passent toujours immédiatement.",
 
 
   referralAction: "Partager",

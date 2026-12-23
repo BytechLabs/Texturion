@@ -112,7 +112,6 @@ class RetiredWordsTest {
         "domain.rejectRegAddressFix" to "a job-site address",
         "settings.aiSuggestAddressHelp" to "the place the work happens",
         "settingsMore.inviteNotePlaceholder" to "a sample note from an owner",
-        "settingsMore.pushContentSupporting" to "out on the job",
         "settingsMore.tagLockSupporting" to "mid-job",
     )
 

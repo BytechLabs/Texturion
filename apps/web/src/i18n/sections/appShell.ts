@@ -605,24 +605,20 @@ export const appShellEn = {
 
   // ── Settings › Notifications ──────────────────────────────────────────────
   notifTitle: "Notifications",
-  notifDescription:
-    "How you hear about customer texts, missed calls, and teammates who need " +
-    "you. These are your settings; teammates set their own.",
   notifLoading: "Loading notification settings",
   notifOnCallTitle: "You're on call",
-  notifCardTitle: "When something needs you",
+  notifCardTitle: "How we reach you",
   notifEmailLabel: "Email",
   notifEmailBody:
-    "Email you when a new conversation starts or a customer texts back after " +
-    "a quiet spell, never one email per message.",
-  notifPushLabel: "Push",
-  notifPushBody:
-    "Send a notification to your devices for those same moments, plus a " +
-    "missed call and any note where a teammate mentions you. Each device also " +
-    "needs push turned on below.",
-  notifAlwaysEmails:
-    "Billing, usage, and registration emails always go to owners and admins. " +
-    "They can't be turned off here.",
+    "When a new conversation starts, or a customer writes back after a " +
+    "while.",
+  notifEmailOffBody:
+    "Billing, usage and registration emails still come to you.",
+  notifPushLabel: "Push notifications",
+  notifPushBody: "On your phone and computer, even when Loonext is closed.",
+  notifPushOffBody:
+    "Turn them on to choose when they arrive and set quiet hours.",
+  notifTeamTitle: "For everyone on your team",
 
   // ── Settings › Team ───────────────────────────────────────────────────────
   teamTitle: "Team",
@@ -1708,26 +1704,24 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Notifications ────────────────────────────────────────────
   notifTitle: "Notifications",
-  notifDescription:
-    "Comment vous êtes averti des textos de clients, des appels manqués et " +
-    "des collègues qui ont besoin de vous. Ce sont vos réglages ; vos " +
-    "collègues règlent les leurs.",
   notifLoading: "Chargement des paramètres de notification",
   notifOnCallTitle: "Vous êtes de garde",
-  notifCardTitle: "Quand quelque chose a besoin de vous",
+  notifCardTitle: "Comment nous vous joignons",
   notifEmailLabel: "Courriel",
   notifEmailBody:
-    "Vous écrire quand une nouvelle conversation commence ou qu'un client " +
-    "reprend contact après un silence, jamais un courriel par message.",
+    "Quand une conversation commence ou qu'un client réécrit après un " +
+    "moment.",
+  notifEmailOffBody:
+    "Vous recevez quand même les courriels de facturation, d'utilisation " +
+    "et d'inscription.",
   notifPushLabel: "Notifications poussées",
   notifPushBody:
-    "Envoyer une notification à vos appareils pour ces mêmes moments, plus un " +
-    "appel manqué et toute note où un collègue vous mentionne. Chaque " +
-    "appareil doit aussi avoir les notifications activées ci-dessous.",
-  notifAlwaysEmails:
-    "Les courriels de facturation, d'utilisation et d'inscription vont " +
-    "toujours aux propriétaires et aux administrateurs. Ils ne peuvent pas " +
-    "être désactivés ici.",
+    "Sur votre téléphone et votre ordinateur, même quand Loonext est " +
+    "fermé.",
+  notifPushOffBody:
+    "Activez-les pour choisir quand elles arrivent et définir des heures " +
+    "de silence.",
+  notifTeamTitle: "Pour toute votre équipe",
 
   // ── Paramètres › Équipe ───────────────────────────────────────────────────
   teamTitle: "Équipe",

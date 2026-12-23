@@ -126,7 +126,6 @@ final class RetiredWordsTests: XCTestCase {
     private let jobOtherMeanings: [String: String] = [
         "domain.rejectRegAddressFix": "a job-site address",
         "settings.aiSuggestAddressHelp": "the place the work happens",
-        "settingsMore.pushContentSupporting": "out on the job",
         "settingsMore.tagLockSupporting": "mid-job",
     ]
 

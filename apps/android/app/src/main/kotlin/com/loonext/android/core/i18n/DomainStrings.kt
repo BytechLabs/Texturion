@@ -357,35 +357,32 @@ object DomainStrings : AppStrings.Section {
 
         // ── A member's own quiet hours (#244) ────────────────────────────────
         "domain.quietHoursHeading" to "Quiet hours",
-        // THE LOAD-BEARING SENTENCE. The reason people do not set quiet hours is
-        // the fear of missing the emergency, so a control that offers silence
-        // without saying what still gets through does not get switched on.
-        "domain.quietHoursReassurance" to
-            "Ordinary messages wait until quiet hours end. New emergencies, on-call pages, " +
-            "and alerts nobody picked up still come through.",
-        "domain.quietHoursOff" to "Off — every notification reaches you at any hour.",
-        "domain.quietHoursOn" to "Quiet from",
-        "domain.quietHoursLine" to "Quiet from {from} to {to}",
-        "domain.quietHoursScope" to "This applies to this workspace only.",
+        "domain.quietHoursReassurance" to "Notifications wait until quiet hours end.",
+        "domain.quietHoursFrom" to "Quiet from",
+        "domain.quietHoursUntil" to "Quiet until",
+        "domain.quietHoursTo" to "to",
 
         // ── How loud each kind of notification is (#297) ─────────────────────
-        "domain.deliveryHeading" to "How much we tell you",
+        "domain.deliveryHeading" to "When push notifications arrive",
         // THE PROMISE THAT MAKES A QUIETER SETTING PICKABLE.
         "domain.deliveryUrgentAlways" to
-            "An emergency, a page while you are on call, or an alert nobody picked " +
-            "up always arrives straight away, whatever you choose here.",
+            "Emergencies, on-call alerts and alerts nobody picked up always come straight " +
+            "through.",
         "domain.deliveryImmediate" to "Straight away",
+        "domain.deliveryImmediateDetail" to "Each one as it happens.",
         "domain.deliveryBatched" to "Grouped up",
+        "domain.deliveryBatchedDetail" to "One notification covers everything since the last one.",
         "domain.deliverySummary" to "Once a day",
         // Said next to "Once a day", the option people misread as off.
-        "domain.deliverySummaryDetail" to "Held for your daily summary, not discarded.",
-        "domain.deliverySummaryAt" to "Daily summary at",
-        "domain.deliverySummaryOff" to "Off",
-        "domain.deliverySummaryDisable" to "Turn off daily summary",
-        "domain.categoryMessagesMine" to "Texts on my tasks",
-        "domain.categoryMessagesAll" to "Texts on anyone's tasks",
-        "domain.categoryMentions" to "When somebody @s me",
-        "domain.categoryAssignments" to "Work handed to me",
+        "domain.deliverySummaryDetail" to "Everything waits for your daily summary.",
+        "domain.deliveryPerKind" to "Different for each kind",
+        "domain.deliveryPerKindDetail" to "Choose for texts, calls, tasks and more.",
+        "domain.deliverySummaryLabel" to "Daily summary",
+        "domain.deliverySummaryBody" to "Who is waiting and what is due.",
+        "domain.categoryMessagesMine" to "Texts in conversations assigned to me",
+        "domain.categoryMessagesAll" to "Texts in other conversations",
+        "domain.categoryMentions" to "When a teammate mentions me",
+        "domain.categoryAssignments" to "Conversations and tasks assigned to me",
         "domain.categoryTasks" to "Changes to tasks I follow",
         "domain.categoryMissedCalls" to "Missed calls",
         "domain.categoryVoicemails" to "Voicemails",
@@ -972,32 +969,32 @@ object DomainStrings : AppStrings.Section {
         // ── A member's own quiet hours (#244) ────────────────────────────────
         "domain.quietHoursHeading" to "Heures de silence",
         "domain.quietHoursReassurance" to
-            "Les messages ordinaires attendent la fin des heures de silence. Les nouvelles urgences, " +
-            "les alertes de garde et celles que personne n'a prises passent quand même.",
-        "domain.quietHoursOff" to
-            "Désactivé — toutes les notifications vous parviennent à toute heure.",
-        "domain.quietHoursOn" to "Silence à partir de",
-        "domain.quietHoursLine" to "Silence de {from} à {to}",
-        "domain.quietHoursScope" to "Ceci s'applique à cet espace de travail seulement.",
+            "Les notifications attendent la fin des heures de silence.",
+        "domain.quietHoursFrom" to "Silence à partir de",
+        "domain.quietHoursUntil" to "Silence jusqu'à",
+        "domain.quietHoursTo" to "à",
 
         // ── How loud each kind of notification is (#297) ─────────────────────
-        "domain.deliveryHeading" to "Ce que nous vous disons",
+        "domain.deliveryHeading" to "Quand arrivent les notifications poussées",
         "domain.deliveryUrgentAlways" to
-            "Une urgence, un appel pendant que vous êtes de garde, ou une alerte que " +
-            "personne n'a prise arrive toujours immédiatement, quel que soit votre " +
-            "choix ici.",
+            "Les urgences, les alertes de garde et les alertes que personne n'a prises passent " +
+            "toujours immédiatement.",
         "domain.deliveryImmediate" to "Immédiatement",
+        "domain.deliveryImmediateDetail" to "Chacune dès qu'elle arrive.",
         "domain.deliveryBatched" to "Regroupées",
+        "domain.deliveryBatchedDetail" to
+            "Une seule notification pour tout ce qui est arrivé depuis la dernière.",
         "domain.deliverySummary" to "Une fois par jour",
-        "domain.deliverySummaryDetail" to
-            "Conservées pour votre résumé quotidien, pas supprimées.",
-        "domain.deliverySummaryAt" to "Résumé quotidien à",
-        "domain.deliverySummaryOff" to "Désactivé",
-        "domain.deliverySummaryDisable" to "Désactiver le résumé quotidien",
-        "domain.categoryMessagesMine" to "Textos sur mes tâches",
-        "domain.categoryMessagesAll" to "Textos sur les tâches de tout le monde",
-        "domain.categoryMentions" to "Quand quelqu'un me mentionne avec @",
-        "domain.categoryAssignments" to "Travail qui m'est confié",
+        "domain.deliverySummaryDetail" to "Tout attend votre résumé quotidien.",
+        "domain.deliveryPerKind" to "Selon le type",
+        "domain.deliveryPerKindDetail" to
+            "Choisissez pour les textos, les appels, les tâches et plus encore.",
+        "domain.deliverySummaryLabel" to "Résumé quotidien",
+        "domain.deliverySummaryBody" to "Qui attend et ce qui est dû.",
+        "domain.categoryMessagesMine" to "Textos dans les conversations qui me sont assignées",
+        "domain.categoryMessagesAll" to "Textos dans les autres conversations",
+        "domain.categoryMentions" to "Quand un collègue me mentionne",
+        "domain.categoryAssignments" to "Conversations et tâches qui me sont assignées",
         "domain.categoryTasks" to "Changements aux tâches que je suis",
         "domain.categoryMissedCalls" to "Appels manqués",
         "domain.categoryVoicemails" to "Messages vocaux",

@@ -1,0 +1,148 @@
+package com.loonext.android.features.notifications
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.loonext.android.core.model.NotificationPrefs
+import com.loonext.android.core.oncall.OnCall
+import com.loonext.android.ui.theme.LoonextTheme
+import java.util.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PushTimingCardTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val everythingAtOnce = NotificationPrefs(email_enabled = true, push_enabled = true)
+    private val saves = mutableListOf<NotificationPrefs>()
+
+    private fun show(prefs: NotificationPrefs = everythingAtOnce) {
+        compose.setContent {
+            LoonextTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    PushTimingCard(prefs, onSave = { saves += it })
+                }
+            }
+        }
+    }
+
+    private fun press(text: String) {
+        compose.onNodeWithText(text).performScrollTo().performClick()
+    }
+
+    private fun allSetTo(mode: String) = OnCall.CATEGORY_KEYS.keys.associateWith { mode }
+
+    @Test
+    fun `one question is asked, and the nine kinds are not listed`() {
+        show()
+        compose.onNodeWithText("Straight away").assertIsDisplayed()
+        compose.onAllNodesWithText("Voicemails").assertCountEquals(0)
+    }
+
+    @Test
+    fun `one choice sets every kind, with the window filled in`() {
+        show()
+        press("Grouped up")
+        assertEquals(
+            listOf(
+                everythingAtOnce.copy(
+                    delivery = allSetTo(OnCall.DELIVERY_BATCHED),
+                    batch_window_minutes = 15,
+                ),
+            ),
+            saves,
+        )
+    }
+
+    @Test
+    fun `once a day fills in a time`() {
+        show()
+        press("Once a day")
+        assertEquals("17:00", saves.single().summary_at)
+        assertEquals(allSetTo(OnCall.DELIVERY_SUMMARY), saves.single().delivery)
+    }
+
+    @Test
+    fun `straight away clears every kind and the window`() {
+        show(
+            everythingAtOnce.copy(
+                delivery = allSetTo(OnCall.DELIVERY_BATCHED),
+                batch_window_minutes = 30,
+            ),
+        )
+        press("Straight away")
+        assertEquals(listOf(everythingAtOnce), saves)
+    }
+
+    @Test
+    fun `asking for each kind lists them and saves nothing`() {
+        show()
+        press("Different for each kind")
+        compose.onNodeWithText("Voicemails").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Missed calls").performScrollTo().assertIsDisplayed()
+        assertTrue(saves.isEmpty())
+    }
+
+    @Test
+    fun `kinds that already differ are listed at once`() {
+        show(
+            everythingAtOnce.copy(
+                delivery = mapOf("voicemails" to OnCall.DELIVERY_SUMMARY),
+                summary_at = "17:00",
+            ),
+        )
+        compose.onNodeWithText("Voicemails").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `a daily summary that notifications wait for has no switch`() {
+        show(
+            everythingAtOnce.copy(
+                delivery = allSetTo(OnCall.DELIVERY_SUMMARY),
+                summary_at = "17:00",
+            ),
+        )
+        compose.onAllNodes(isToggleable()).assertCountEquals(1)
+        compose.onNode(isToggleable() and hasText("Quiet hours")).assertExists()
+    }
+
+    @Test
+    fun `quiet hours start filled in, in this phone's time zone`() {
+        show()
+        press("Quiet hours")
+        assertEquals(
+            listOf(
+                everythingAtOnce.copy(
+                    quiet_from = "22:00",
+                    quiet_to = "07:00",
+                    quiet_timezone = TimeZone.getDefault().id,
+                ),
+            ),
+            saves,
+        )
+    }
+
+    @Test
+    fun `quiet hours that are on show both times`() {
+        show(everythingAtOnce.copy(quiet_from = "22:00", quiet_to = "07:00"))
+        compose.onNodeWithText("to").performScrollTo().assertIsDisplayed()
+    }
+}

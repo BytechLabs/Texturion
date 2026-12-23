@@ -429,9 +429,9 @@ export const settingsEn = {
   /* How loud each kind of notification is (#297). */
   deliveryBatchEvery: "Group them every",
   deliveryBatchMinutes: "{minutes} minutes",
-  deliverySummaryAt: "Daily summary at",
-  deliverySummaryOn: "Who is waiting and what is due, once a day.",
-  deliverySummaryOff: "Off. Leave it blank for no summary.",
+  deliverySummaryLabel: "Daily summary",
+  deliverySummaryBody: "Who is waiting and what is due.",
+  deliverySummaryTimeAria: "Time of your daily summary",
   deliveryModesSaveFailed: "Couldn't save that.",
 
   /* One signed-in device (#236). */
@@ -619,12 +619,8 @@ export const settingsEn = {
   /* Chasing an unanswered lead (#463). */
   leadChaseLabel: "Tell the whole crew after {minutes} minutes",
   leadChaseHelp:
-    "When a conversation is assigned to one person and they still haven't " +
-    "replied, notify everyone who can see it. Business hours only, and never " +
-    "someone who has turned their own notifications off.",
-  leadChaseScope: "This one is for the whole workspace, not just you",
-  leadChaseAdminOnly: " — only owners and admins can change it.",
-  leadChaseSaveFailed: "Couldn't save that. Try again.",
+    "When the person a conversation is assigned to hasn't replied. During " +
+    "business hours only.",
 
   /* Where customers come from (#301). */
   leadSourcesTitle: "Where customers come from",
@@ -1190,9 +1186,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   deliveryBatchEvery: "Les regrouper toutes les",
   deliveryBatchMinutes: "{minutes} minutes",
-  deliverySummaryAt: "Résumé quotidien à",
-  deliverySummaryOn: "Qui attend et ce qui est dû, une fois par jour.",
-  deliverySummaryOff: "Désactivé. Laissez vide pour ne pas avoir de résumé.",
+  deliverySummaryLabel: "Résumé quotidien",
+  deliverySummaryBody: "Qui attend et ce qui est dû.",
+  deliverySummaryTimeAria: "Heure de votre résumé quotidien",
   deliveryModesSaveFailed: "Impossible d'enregistrer.",
 
   deviceWeb: "Navigateur web",
@@ -1391,15 +1387,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   leadChaseLabel: "Prévenir toute l'équipe après {minutes} minutes",
   leadChaseHelp:
-    "Quand une conversation est assignée à une personne et qu'elle n'a " +
-    "toujours pas répondu, prévenir tous ceux qui la voient. Pendant les " +
-    "heures d'ouverture seulement, et jamais quelqu'un qui a désactivé ses " +
-    "propres notifications.",
-  leadChaseScope:
-    "Ce réglage vaut pour tout l'espace de travail, pas seulement pour vous",
-  leadChaseAdminOnly:
-    " — seuls les propriétaires et les administrateurs peuvent le changer.",
-  leadChaseSaveFailed: "Impossible d'enregistrer. Réessayez.",
+    "Quand la personne à qui une conversation est assignée n'a pas " +
+    "répondu. Pendant les heures d'ouverture seulement.",
 
   leadSourcesTitle: "D'où viennent les clients",
   leadSourcesDescription:

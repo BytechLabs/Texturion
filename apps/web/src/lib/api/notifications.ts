@@ -35,11 +35,20 @@ export function useNotificationPrefs() {
   });
 }
 
-/** PUT /v1/notification-prefs — upsert both toggles. */
+/**
+ * PUT /v1/notification-prefs: replaces every preference at once.
+ *
+ * Saves run one after another, and only the last answer reaches the screen, so
+ * two quick changes cannot undo each other.
+ */
 export function useUpdateNotificationPrefs() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
+  const key = keys.notificationPrefs(companyId);
+  const isLastSave = () => queryClient.isMutating({ mutationKey: key }) === 1;
   return useMutation({
+    mutationKey: key,
+    scope: { id: key.join(":") },
     mutationFn: (prefs: NotificationPrefs) =>
       apiFetch<NotificationPrefs>("/v1/notification-prefs", {
         method: "PUT",
@@ -48,22 +57,18 @@ export function useUpdateNotificationPrefs() {
       }),
     onMutate: async (prefs) => {
       // Toggles flip instantly; roll back on failure.
-      const key = keys.notificationPrefs(companyId);
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<NotificationPrefs>(key);
       queryClient.setQueryData(key, prefs);
       return { previous };
     },
     onError: (_error, _prefs, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(
-          keys.notificationPrefs(companyId),
-          context.previous,
-        );
+      if (context?.previous && isLastSave()) {
+        queryClient.setQueryData(key, context.previous);
       }
     },
     onSuccess: (prefs) => {
-      queryClient.setQueryData(keys.notificationPrefs(companyId), prefs);
+      if (isLastSave()) queryClient.setQueryData(key, prefs);
     },
   });
 }

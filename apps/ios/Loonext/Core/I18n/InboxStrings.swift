@@ -480,6 +480,7 @@ enum InboxStrings {
 
             // --- The notifications feed (Features/Notifications) -----------------------------------------
             "inbox.notificationsHeading": "Notifications",
+            "inbox.notifCardTitle": "How we reach you",
             "inbox.notifReadAll": "Read all",
             "inbox.notifCaughtUp": "You're all caught up.",
             "inbox.notifLoadingOlder": "Loading older…",
@@ -512,30 +513,23 @@ enum InboxStrings {
                 "{what} for today — this workspace hit its daily limit."
                 + "{still}{resumes} Your messages are all still here.",
 
-            // --- Notification settings (NotificationPrefsCard / DeliveryModesCard) ------------------------
+            // --- Notification settings (NotificationPrefsCards / PushTimingCard) ------------------------
             "inbox.notifEmailTitle": "Email",
             "inbox.notifEmailSupporting":
-                "An email when a new conversation starts or a customer texts "
-                + "back after a quiet spell. Never one per message.",
-            "inbox.notifPushTitle": "Push",
-            "inbox.notifPushSupporting":
-                "Notifications on your devices for new texts and missed calls.",
+                "When a new conversation starts, or a customer writes back after a while.",
+            "inbox.notifEmailOffSupporting":
+                "Billing, usage and registration emails still come to you.",
+            "inbox.notifPushTitle": "Push notifications",
+            "inbox.notifPushSupporting": "On your phone and computer, even when Loonext is closed.",
+            "inbox.notifPushOffSupporting":
+                "Turn them on to choose when they arrive and set quiet hours.",
             "inbox.notifOnCallTitle": "You're on call",
-            "inbox.notifDeviceHeading": "Push on this device",
             "inbox.notifPushUnavailable":
                 "Push isn't available in this build yet. Everything still shows "
                 + "up in the app.",
-            "inbox.notifDeviceOnBody":
-                "This device gets a notification when a customer texts or calls.",
-            "inbox.notifSystemSettings": "System settings",
-            "inbox.notifDeviceOffBody":
-                "Get a notification on this device when a customer texts or "
-                + "calls, even with Loonext closed.",
-            "inbox.notifTurnOn": "Turn on",
-            "inbox.notifTurningOn": "Turning on…",
-            "inbox.notifDeviceBlockedBody":
-                "Notifications are turned off for Loonext in system settings. "
-                + "Turn them on there to get pinged.",
+            "inbox.notifDeviceOffBody": "Off for this phone.",
+            "inbox.notifTurnOn": "Turn on here",
+            "inbox.notifDeviceBlockedBody": "Off for Loonext in this phone's settings.",
             "inbox.notifOpenSettings": "Open settings",
             "inbox.deliveryGroupEvery": "Group them every",
             "inbox.deliveryMinutes": "{minutes} minutes",
@@ -947,6 +941,7 @@ enum InboxStrings {
 
             // --- The notifications feed (Features/Notifications) -----------------------------------------
             "inbox.notificationsHeading": "Notifications",
+            "inbox.notifCardTitle": "Comment nous vous joignons",
             "inbox.notifReadAll": "Tout marquer comme lu",
             "inbox.notifCaughtUp": "Vous êtes à jour.",
             "inbox.notifLoadingOlder": "Chargement des précédentes…",
@@ -983,32 +978,27 @@ enum InboxStrings {
                 + "limite quotidienne.{still}{resumes} Vos messages sont tous "
                 + "encore là.",
 
-            // --- Notification settings (NotificationPrefsCard / DeliveryModesCard) ------------------------
+            // --- Notification settings (NotificationPrefsCards / PushTimingCard) ------------------------
             "inbox.notifEmailTitle": "Courriel",
             "inbox.notifEmailSupporting":
-                "Un courriel quand une conversation commence ou qu'un client "
-                + "répond après une accalmie. Jamais un par texto.",
+                "Quand une conversation commence ou qu'un client réécrit après un moment.",
+            "inbox.notifEmailOffSupporting":
+                "Vous recevez quand même les courriels de facturation, d'utilisation et "
+                + "d'inscription.",
             "inbox.notifPushTitle": "Notifications poussées",
             "inbox.notifPushSupporting":
-                "Des notifications sur vos appareils pour les nouveaux textos "
-                + "et les appels manqués.",
+                "Sur votre téléphone et votre ordinateur, même quand Loonext est fermé.",
+            "inbox.notifPushOffSupporting":
+                "Activez-les pour choisir quand elles arrivent et définir des heures de "
+                + "silence.",
             "inbox.notifOnCallTitle": "Vous êtes de garde",
-            "inbox.notifDeviceHeading": "Notifications sur cet appareil",
             "inbox.notifPushUnavailable":
                 "Les notifications poussées ne sont pas encore offertes dans "
                 + "cette version. Tout reste visible dans l'application.",
-            "inbox.notifDeviceOnBody":
-                "Cet appareil reçoit une notification quand un client texte ou "
-                + "appelle.",
-            "inbox.notifSystemSettings": "Paramètres du système",
-            "inbox.notifDeviceOffBody":
-                "Recevez une notification sur cet appareil quand un client texte "
-                + "ou appelle, même si Loonext est fermé.",
-            "inbox.notifTurnOn": "Activer",
-            "inbox.notifTurningOn": "Activation…",
+            "inbox.notifDeviceOffBody": "Désactivées sur ce téléphone.",
+            "inbox.notifTurnOn": "Activer ici",
             "inbox.notifDeviceBlockedBody":
-                "Les notifications sont désactivées pour Loonext dans les "
-                + "paramètres du système. Activez-les là pour être averti.",
+                "Désactivées pour Loonext dans les paramètres de ce téléphone.",
             "inbox.notifOpenSettings": "Ouvrir les paramètres",
             "inbox.deliveryGroupEvery": "Les regrouper toutes les",
             "inbox.deliveryMinutes": "{minutes} minutes",

@@ -833,23 +833,13 @@ private let settingsMoreNotificationsEn: [String: String] = [
     "settingsMore.emailUnreachableTitle": "We can't email you at {email}",
     "settingsMore.leadChaseLabel": "Tell the whole crew after {minutes} minutes",
     "settingsMore.leadChaseSupporting":
-        "When a conversation is assigned to one person and they still haven't "
-        + "replied, notify everyone who can see it. Business hours only, and "
-        + "never someone who has turned their own notifications off. This one "
-        + "is for the whole workspace, not just you",
-    "settingsMore.notifAlwaysOn":
-        "Billing, usage, and registration emails always go to owners and "
-        + "admins. They can't be turned off.",
+        "When the person a conversation is assigned to hasn't replied. During business hours "
+        + "only.",
     "settingsMore.pushContentLabel": "Show message text on lock screens",
     "settingsMore.pushContentSupporting":
-        "Notifications show who texted and the first line of what they said, "
-        + "so the crew can tell a lead from a \"thanks\" without unlocking. "
-        + "Turn this off and they'll still see who it was, but never what a "
-        + "customer wrote — useful if phones are out on the job, in other "
-        + "people's homes. This one is for the whole workspace, not just you",
+        "When off, notifications show who wrote but not the message.",
+    "settingsMore.notifTeamTitle": "For everyone on your team",
     // The two ways the sentence above finishes, so the long half is written once.
-    "settingsMore.workspaceWideAdminsOnly": " — only owners and admins can change it.",
-    "settingsMore.workspaceWideEnd": ".",
 ]
 
 private let settingsMoreNotificationsFr: [String: String] = [
@@ -870,26 +860,12 @@ private let settingsMoreNotificationsFr: [String: String] = [
     "settingsMore.emailUnreachableTitle": "Impossible de vous écrire à {email}",
     "settingsMore.leadChaseLabel": "Avertir toute l'équipe après {minutes} minutes",
     "settingsMore.leadChaseSupporting":
-        "Quand une conversation est assignée à une personne et qu'elle n'a "
-        + "toujours pas répondu, avertir tous ceux qui peuvent la voir. Pendant "
-        + "les heures d'ouverture seulement, et jamais quelqu'un qui a "
-        + "désactivé ses propres notifications. Ce réglage vaut pour tout "
-        + "l'espace de travail, pas seulement pour vous",
-    "settingsMore.notifAlwaysOn":
-        "Les courriels de facturation, d'utilisation et d'inscription vont "
-        + "toujours aux propriétaires et aux admins. Impossible de les "
-        + "désactiver.",
+        "Quand la personne à qui une conversation est assignée n'a pas répondu. Pendant les "
+        + "heures d'ouverture seulement.",
     "settingsMore.pushContentLabel": "Afficher le texte des messages sur l'écran verrouillé",
     "settingsMore.pushContentSupporting":
-        "Les notifications montrent qui a écrit et la première ligne du "
-        + "texto, pour que l'équipe distingue un client potentiel d'un « merci "
-        + "» sans déverrouiller. Désactivez ce réglage et l'équipe verra encore "
-        + "qui a écrit, mais jamais ce que le client a dit — utile si les "
-        + "téléphones sortent sur les chantiers, chez les clients. Ce réglage "
-        + "vaut pour tout l'espace de travail, pas seulement pour vous",
-    "settingsMore.workspaceWideAdminsOnly":
-        " — seuls les propriétaires et les admins peuvent le changer.",
-    "settingsMore.workspaceWideEnd": ".",
+        "Si désactivé, les notifications montrent qui a écrit, mais pas le message.",
+    "settingsMore.notifTeamTitle": "Pour toute votre équipe",
 ]
 
 // --------------------------------------------------------------------------
