@@ -13,7 +13,6 @@ import {
 import Link from "next/link";
 
 import { avatarInitials, isFlaggedUrgent, mmsMediaKind, URGENT_BADGE_LABEL } from '@loonext/shared';
-import type { MmsMediaKind } from '@loonext/shared';
 import { attachmentLabel, sharedMediaKind } from "@/lib/attachments/media-label";
 import { useT } from "@/i18n/provider";
 import type { ThreadData } from "@/lib/api/cache";
@@ -22,12 +21,13 @@ import type {
   ConversationDetail,
   ConversationListItem,
   ConversationSnippet,
-  MessageDirection,
   Tag,
 } from "@/lib/api/types";
 import { useCompanyId } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { formatAbsoluteDateTime } from "@/lib/format/time";
+import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
+import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { RecordContextMenu } from "@/components/ui/record-menu";
@@ -42,15 +42,6 @@ import { deferralReturnLabel } from "../thread/snooze-menu";
 import { avatarColorClass } from "../shell/avatar-color";
 import { MemberAvatar, useMemberNames } from "./member-avatar";
 
-interface Snippet {
-  direction: MessageDirection;
-  body: string;
-  hasAttachments: boolean;
-  /** Shared kind of the attachments, 'file' when mixed, null when there are none. */
-  attachmentKind: MmsMediaKind | null;
-  attachmentCount: number;
-}
-
 /**
  * The G4 snippet source for a row. GET /v1/conversations rows embed
  * `last_message` (routes/conversations.ts — read, not guessed), so every row
@@ -59,7 +50,7 @@ interface Snippet {
  * it whenever they hold something newer (a just-sent message lands in the
  * thread cache before any list refetch).
  */
-function useSnippet(conversation: ConversationListItem): Snippet | null {
+function useSnippet(conversation: ConversationListItem): MessagePreview | null {
   const companyId = useCompanyId();
   const thread = useQuery<ThreadData>({
     queryKey: keys.thread(companyId, conversation.id),
@@ -92,29 +83,7 @@ function useSnippet(conversation: ConversationListItem): Snippet | null {
       attachmentCount: kinds.length,
     };
   }
-  if (row) {
-    return {
-      direction: row.direction,
-      body: row.body,
-      hasAttachments: row.has_attachments,
-      attachmentKind: row.attachment_kind ?? null,
-      // A server that has not shipped the count yet still reports the boolean.
-      attachmentCount: row.attachment_count ?? (row.has_attachments ? 1 : 0),
-    };
-  }
-  return null;
-}
-
-function snippetText(snippet: Snippet): string {
-  const body = snippet.body.trim();
-  if (body === "") {
-    // Name what actually arrived — a voice message is not a "Photo" (founder
-    // report), and "Attachment" told a crew nothing worth scanning for.
-    return snippet.hasAttachments
-      ? attachmentLabel(snippet.attachmentKind, snippet.attachmentCount)
-      : "";
-  }
-  return body;
+  return row ? previewFromSnippet(row) : null;
 }
 
 function TagChip({ tag }: { tag: Tag }) {
@@ -192,7 +161,7 @@ function ConversationRowView({
     : null;
 
   const previewText = snippet
-    ? `${snippet.direction === "outbound" ? t("inbox.rowPreviewYou") : ""}${snippetText(snippet)}`
+    ? previewLine(snippet, t)
     : (conversation.contact.name
       ? formatPhone(conversation.contact.phone_e164)
       : "");

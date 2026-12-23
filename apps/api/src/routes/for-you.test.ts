@@ -3,7 +3,8 @@
  * The route is a thin, correctly-scoped wrapper over the api_for_you RPC (the
  * urgency sort + section derivation live in SQL, exercised by the DB suite).
  * These stub the RPC (the PostGREST network edge) and assert:
- *   - the four sections pass through unchanged;
+ *   - the four sections pass through unchanged, plus each conversation's
+ *     newest message;
  *   - the RPC is called with the caller's company + user;
  *   - p_is_lead is still derived from the verified role and never from the
  *     request (#416 stopped it gating triage, but a request-supplied role flag
@@ -101,10 +102,26 @@ const LEAD_PAYLOAD = {
 // receiving `null` and never being asked to.
 const MEMBER_PAYLOAD = { ...LEAD_PAYLOAD };
 
+const [WAITING] = LEAD_PAYLOAD.waiting_on_you;
+const [UNREAD] = LEAD_PAYLOAD.unread;
+const [LEAD] = LEAD_PAYLOAD.triage.conversations;
+
+function newestMessage(over: Record<string, unknown> = {}) {
+  return {
+    id: "b1000000-0000-4000-8000-0000000000aa",
+    direction: "inbound",
+    body: "Water is coming through the ceiling",
+    created_at: "2026-07-02T10:00:00+00:00",
+    message_attachments: [],
+    ...over,
+  };
+}
+
 function forYouStub(
   role: MemberRole,
   payload: unknown,
   numberAccess: unknown[] = [],
+  previews: { id: string; messages: ReturnType<typeof newestMessage>[] }[] = [],
 ): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
@@ -116,6 +133,7 @@ function forYouStub(
   sb.on("POST", "/rest/v1/rpc/member_number_levels", () => numberAccess);
   sb.on("POST", "/rest/v1/rpc/api_for_you", () => payload);
   sb.on("POST", "/rest/v1/rpc/api_for_you_by_line", () => payload);
+  sb.on("GET", "/rest/v1/conversations", () => previews);
   return sb;
 }
 
@@ -147,7 +165,7 @@ describe("GET /v1/for-you", () => {
       companyId: COMPANY_ID,
     });
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual(MEMBER_PAYLOAD);
+    await expect(res.json()).resolves.toMatchObject(MEMBER_PAYLOAD);
 
     const [rpc] = sb.find("POST", "/rest/v1/rpc/api_for_you");
     expect(rpc.body).toMatchObject({
@@ -243,6 +261,68 @@ describe("GET /v1/for-you", () => {
     expect(body.waiting_on_you[0].has_overdue_task).toBe(true);
     // my_tasks: the overdue task surfaces with overdue=true (pinned top).
     expect(body.my_tasks[0].overdue).toBe(true);
+  });
+
+  it("puts each conversation's newest message on its row, in every section", async () => {
+    const followUp = { ...UNREAD, conversation_id: WAITING.conversation_id, note: null };
+    const sb = forYouStub("member", { ...MEMBER_PAYLOAD, follow_ups: [followUp] }, [], [
+      { id: WAITING.conversation_id, messages: [newestMessage({ body: "a".repeat(400) })] },
+      {
+        id: UNREAD.conversation_id,
+        messages: [
+          newestMessage({
+            body: "",
+            message_attachments: [{ content_type: "application/pdf" }, { content_type: "image/jpeg" }],
+          }),
+        ],
+      },
+      { id: LEAD.conversation_id, messages: [] },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", {
+      companyId: COMPANY_ID,
+    });
+    const body = await res.json<Record<string, { last_message: unknown }[]> & {
+      triage: { conversations: { last_message: unknown }[] };
+    }>();
+
+    expect(body.waiting_on_you[0].last_message).toEqual({
+      id: "b1000000-0000-4000-8000-0000000000aa",
+      direction: "inbound",
+      body: "a".repeat(160),
+      created_at: "2026-07-02T10:00:00+00:00",
+      has_attachments: false,
+      attachment_count: 0,
+      attachment_kind: null,
+    });
+    expect(body.follow_ups[0].last_message).toEqual(body.waiting_on_you[0].last_message);
+    expect(body.unread[0].last_message).toMatchObject({
+      has_attachments: true,
+      attachment_count: 2,
+      attachment_kind: "image",
+    });
+    expect(body.triage.conversations[0].last_message).toBeNull();
+
+    const reads = sb.find("GET", "/rest/v1/conversations");
+    expect(reads).toHaveLength(1);
+    const query = reads[0].url.searchParams;
+    expect(query.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(query.get("messages.deleted_at")).toBe("is.null");
+    expect(query.get("messages.limit")).toBe("1");
+    expect(query.get("messages.order")).toBe("created_at.desc,id.desc");
+  });
+
+  it("asks for no messages when no conversation is waiting", async () => {
+    const empty = { waiting_on_you: [], my_tasks: [], unread: [], triage: null };
+    const sb = forYouStub("member", empty);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", {
+      companyId: COMPANY_ID,
+    });
+    await expect(res.json()).resolves.toEqual(empty);
+    expect(sb.find("GET", "/rest/v1/conversations")).toHaveLength(0);
   });
 
   it("401 without a token; 403 without company membership", async () => {
