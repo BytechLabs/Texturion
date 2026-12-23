@@ -12,27 +12,8 @@ import SwiftUI
 ///
 /// `{business_name}` is a merge field the send path fills in rather than a
 /// catalogue token: `AppStrings.translate` leaves an unknown token untouched,
-/// which is why the placeholder can show it and the preview can substitute it.
+/// which is why the box can show it and the preview can substitute it.
 private let mctbDefaultKey = "settings.textBackDefault"
-
-/// The ENGLISH default, which is what `mctbSendTemplate` falls back to.
-///
-/// It stays a constant rather than becoming a lookup with a locale, because it
-/// is the last resort of a function with no reader in scope: `SettingsLogicTests`
-/// pins `mctbSendTemplate(message: "", effectiveMessage: nil)` against it, and
-/// the shipped screens never reach this branch — they hand the function the
-/// reader's own default instead (see `previewTemplate`).
-let defaultMctbMessage = AppStrings.translate(MessageLocale.en, mctbDefaultKey)
-
-/// #192: the template that actually sends for a (possibly blank) local edit. A
-/// blank message is legal and resolves to the server's effective template
-/// (custom else the shared default), falling back to the bundled default — the
-/// toggle, never the message, decides whether the text-back fires.
-func mctbSendTemplate(message: String, effectiveMessage: String?) -> String {
-    let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-    if !trimmed.isEmpty { return trimmed }
-    return effectiveMessage ?? defaultMctbMessage
-}
 
 /// Call-screening values PATCH /v1/company accepts.
 private enum CallScreening {
@@ -114,7 +95,7 @@ private struct TextBackCard: View {
         self.company = company
         self.onCompanyUpdated = onCompanyUpdated
         _enabled = State(initialValue: company.mctb_enabled)
-        _message = State(initialValue: company.mctb_message ?? "")
+        _message = State(initialValue: company.mctb_message ?? Self.defaultText(company))
         _autosave = State(initialValue: DebouncedTextSave(company.mctb_message ?? ""))
     }
 
@@ -124,24 +105,34 @@ private struct TextBackCard: View {
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
 
-    /// The default the reader sees, rather than the English constant.
-    private var readerDefault: String { t(mctbDefaultKey) }
-
-    /// #192: a blank message is legal and sends the shared product default. The
-    /// live preview shows the local edit, else the server-resolved effective
-    /// template (custom else default), falling back to the reader's default.
-    private var previewTemplate: String {
-        mctbSendTemplate(
-            message: message,
-            effectiveMessage: company.mctb_effective_message ?? readerDefault
+    /// In the workspace's language, which is what the caller is sent.
+    private static func defaultText(_ company: CompanyView) -> String {
+        defaultMessage(
+            locale: company.locale,
+            key: mctbDefaultKey,
+            custom: company.mctb_message,
+            effective: company.mctb_effective_message
         )
     }
 
-    private var savingStatus: String {
+    private var defaultText: String { Self.defaultText(company) }
+
+    /// The server sends this with NO contact name (a missed call is usually a
+    /// brand-new caller) — the preview drops {first_name} exactly as the wire
+    /// does.
+    private var preview: String {
+        applyMergeFields(
+            customMessage(message, defaultText: defaultText) ?? defaultText,
+            contactName: nil,
+            businessName: company.name
+        )
+    }
+
+    private var savingStatus: String? {
         switch saveState {
-        case .saving: t("settings.textBackStatusSaving")
-        case .saved: t("settings.textBackStatusSaved")
-        case .idle: ""
+        case .saving: t("common.saving")
+        case .saved: t("common.saved")
+        case .idle: nil
         }
     }
 
@@ -190,34 +181,30 @@ private struct TextBackCard: View {
             }
             if enabled {
                 if canEdit {
-                    TextField(readerDefault, text: Binding(
-                        get: { message },
-                        set: { next in
-                            if next.count <= 1000 {
+                    AutoMessageField(
+                        label: t("settings.textBackTitle"),
+                        text: Binding(
+                            get: { message },
+                            set: { next in
                                 message = next
-                                autosave.schedule(next, save: persistMessage)
+                                // Saved as "" while the default is in effect,
+                                // whatever the box shows.
+                                autosave.schedule(
+                                    customMessage(next, defaultText: defaultText) ?? "",
+                                    save: persistMessage
+                                )
                             }
-                        }
-                    ), axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                    .lineLimit(3 ... 8)
-                    .padding(.top, 6)
-                    Text(t("settings.textBackHint") + savingStatus)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 2)
-                }
-                // The server sends this with NO contact name (a missed call is
-                // usually a brand-new caller) — the preview drops {first_name}
-                // exactly as the wire does.
-                PreviewBubble(
-                    label: t("settings.textBackPreviewLabel"),
-                    text: applyMergeFields(
-                        previewTemplate,
-                        contactName: nil,
-                        businessName: company.name
+                        ),
+                        defaultText: defaultText,
+                        maxLength: 1000,
+                        enabled: true,
+                        hint: t("settings.textBackHint"),
+                        status: savingStatus
                     )
-                )
+                }
+                if !canEdit || preview != message.trimmingCharacters(in: .whitespacesAndNewlines) {
+                    PreviewBubble(label: t("settings.textBackPreviewLabel"), text: preview)
+                }
             }
             InlineError(error)
             if !canEdit {
@@ -267,7 +254,7 @@ private struct VoicemailCard: View {
         self.scope = scope
         self.company = company
         self.onCompanyUpdated = onCompanyUpdated
-        _greeting = State(initialValue: company.voicemail_greeting ?? "")
+        _greeting = State(initialValue: company.voicemail_greeting ?? Self.spokenDefault(company))
     }
 
     private func t(_ key: String) -> String {
@@ -275,10 +262,9 @@ private struct VoicemailCard: View {
     }
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var trimmed: String { greeting.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var dirty: Bool {
-        trimmed != (company.voicemail_greeting ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    private var saved: String { company.voicemail_greeting ?? defaultText }
+    private var custom: String? { customMessage(greeting, defaultText: defaultText) }
+    private var dirty: Bool { custom != customMessage(saved, defaultText: defaultText) }
 
     /// The spoken default, in the WORKSPACE's language (#228).
     ///
@@ -290,9 +276,11 @@ private struct VoicemailCard: View {
     ///
     /// This docblock previously argued the opposite, correctly, for as long as
     /// the server took no locale.
-    private var spokenDefault: String {
+    private static func spokenDefault(_ company: CompanyView) -> String {
         defaultVoicemailGreeting(companyName: company.name, locale: company.locale)
     }
+
+    private var defaultText: String { Self.spokenDefault(company) }
 
     var body: some View {
         SettingsCard(
@@ -300,30 +288,16 @@ private struct VoicemailCard: View {
             description: t("settings.voicemailIntro")
         ) {
             if canEdit {
-                TextField(spokenDefault, text: Binding(
-                    get: { greeting },
-                    set: { next in
-                        if next.count <= 500 { greeting = next }
-                    }
-                ), axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(2 ... 6)
-                .disabled(saving)
-                Text(
-                    AppStrings.translate(
-                        appLocale,
-                        "settings.voicemailCount",
-                        ["count": "\(greeting.count)"]
-                    )
+                AutoMessageField(
+                    label: t("settings.voicemailTitle"),
+                    text: $greeting,
+                    defaultText: defaultText,
+                    maxLength: 500,
+                    enabled: !saving
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.top, 2)
+            } else {
+                PreviewBubble(label: t("settings.voicemailPreviewLabel"), text: saved)
             }
-            PreviewBubble(
-                label: t("settings.voicemailPreviewLabel"),
-                text: trimmed.isEmpty ? spokenDefault : trimmed
-            )
             InlineError(error)
             if canEdit {
                 if dirty {
@@ -347,7 +321,7 @@ private struct VoicemailCard: View {
         saving = true
         let locale = appLocale
         let body = JSONValue.object([
-            "voicemail_greeting": trimmed.isEmpty ? .null : .string(trimmed),
+            "voicemail_greeting": custom.map(JSONValue.string) ?? .null,
         ])
         Task {
             do {

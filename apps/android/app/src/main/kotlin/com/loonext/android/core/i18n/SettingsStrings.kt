@@ -593,9 +593,9 @@ private val EMERGENCY_EN = mapOf(
     "settings.emergencyReplyHelp" to
         "Sent once per hour, at most, to a customer who texts one of these words. " +
         "Say what is true for your business.",
-    "settings.emergencyCount" to "{count}/1000",
-    "settings.emergencyCountDefault" to "{count}/1000 · using the default",
-    "settings.emergencyPreviewLabel" to "What the customer receives",
+    "settings.emergencyDefault" to
+        "Flagged as urgent - the whole team has been alerted now. Do not wait on " +
+        "us.",
     // THE ONE SENTENCE WITH A SAFETY PROPERTY. Everything else in this file
     // degrades to "the reader gets English" when a translation is missing;
     // this degrades to somebody in danger being told what to do in a language
@@ -604,9 +604,7 @@ private val EMERGENCY_EN = mapOf(
     // send path appends. 911 is the number in Canada and the US alike.
     "settings.emergencySafetyLine" to "If anyone is in danger, call 911.",
     "settings.emergencySafetyLineNote" to
-        "\"{line}\" is always added and can't be edited. You decide what is " +
-        "promised; whether someone in danger is told where else to turn isn't ours " +
-        "to leave out.",
+        "\"{line}\" is always added after it and can't be edited.",
     "settings.emergencySaveAction" to "Save emergency settings",
     "settings.emergencySaved" to "Emergency settings saved.",
     "settings.emergencyReadOnly" to
@@ -643,14 +641,12 @@ private val EMERGENCY_FR = mapOf(
     "settings.emergencyReplyHelp" to
         "Envoyée au plus une fois par heure au client qui écrit l'un de ces mots. " +
         "Dites ce qui est vrai pour votre entreprise.",
-    "settings.emergencyCount" to "{count}/1000",
-    "settings.emergencyCountDefault" to "{count}/1000 · valeur par défaut utilisée",
-    "settings.emergencyPreviewLabel" to "Ce que le client reçoit",
+    "settings.emergencyDefault" to
+        "Signale comme urgent - toute l'equipe vient d'etre alertee. Ne restez " +
+        "pas sans nouvelles.",
     "settings.emergencySafetyLine" to "Si quelqu'un est en danger, composez le 911.",
     "settings.emergencySafetyLineNote" to
-        "« {line} » est toujours ajoutée et ne peut pas être modifiée. Vous décidez " +
-        "de ce qui est promis ; dire à une personne en danger vers qui d'autre se " +
-        "tourner n'est pas à nous de l'omettre.",
+        "« {line} » est toujours ajouté à la suite et ne peut pas être modifié.",
     "settings.emergencySaveAction" to "Enregistrer les réglages d'urgence",
     "settings.emergencySaved" to "Réglages d'urgence enregistrés.",
     "settings.emergencyReadOnly" to
@@ -806,7 +802,7 @@ private val DEVICES_FR = mapOf(
 // ---------------------------------------------------------------------------
 
 /**
- * `{first_name}` and `{business_name}` inside `settings.awayCount` are MERGE
+ * `{first_name}` and `{business_name}` inside `settings.awayHint` are MERGE
  * FIELDS, not catalogue tokens: they are the literal words an owner types into
  * the away message, so they read the same in both languages and are left
  * untouched by the interpolator (an unknown token stays visible on purpose).
@@ -842,15 +838,17 @@ private val HOURS_EN = mapOf(
         "Customers with US numbers won't get this reply until your registration is " +
         "approved. Canadian numbers get it now.",
     "settings.awayNoHours" to "No business hours are set, so this reply only goes out on dates you've marked closed.",
-    "settings.awayCount" to
-        "{count}/1000 · {first_name} and {business_name} fill in automatically.",
+    "settings.awayHint" to "{first_name} and {business_name} fill in automatically.",
+    "settings.awayDefault" to
+        "Thanks for texting us. We're out of the office right now and will reply " +
+        "first thing. If this is an emergency, reply URGENT and we'll call you.",
+    "settings.autoMessageClear" to "Clear the box to go back to the default.",
     "settings.awayEmergencySwitch" to "Treat an emergency word as an emergency",
     "settings.awayEmergencySwitchHelp" to
         "Texts back starting with {words} reach everyone on the crew straight away, " +
         "at the priority that wakes a phone — no away reply, and never held back by " +
         "your daily notification limit.",
     "settings.awayPreviewLabel" to "Preview",
-    "settings.awayNeedsMessage" to "Write your away message before turning it on.",
     "settings.awaySaveAction" to "Save away reply",
     "settings.awaySaved" to "Away reply saved.",
     "settings.awayReadOnly" to "Only owners and admins can change the away reply.",
@@ -896,16 +894,18 @@ private val HOURS_FR = mapOf(
         "que votre inscription n'est pas approuvée. Les numéros canadiens la " +
         "reçoivent dès maintenant.",
     "settings.awayNoHours" to "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
-    "settings.awayCount" to
-        "{count}/1000 · {first_name} et {business_name} se remplissent automatiquement.",
+    "settings.awayHint" to "{first_name} et {business_name} se remplissent automatiquement.",
+    "settings.awayDefault" to
+        "Merci de nous avoir ecrit. Nous sommes absents pour le moment et nous " +
+        "repondrons des notre retour. En cas d'urgence, repondez URGENT et nous " +
+        "vous appellerons.",
+    "settings.autoMessageClear" to "Videz le champ pour revenir au texte par défaut.",
     "settings.awayEmergencySwitch" to "Traiter un mot d'urgence comme une urgence",
     "settings.awayEmergencySwitchHelp" to
         "Les textos qui commencent par {words} joignent immédiatement toute " +
         "l'équipe, à la priorité qui réveille un téléphone — sans réponse d'absence, " +
         "et jamais retenus par votre limite quotidienne de notifications.",
     "settings.awayPreviewLabel" to "Aperçu",
-    "settings.awayNeedsMessage" to
-        "Écrivez votre message d'absence avant de l'activer.",
     "settings.awaySaveAction" to "Enregistrer la réponse d'absence",
     "settings.awaySaved" to "Réponse d'absence enregistrée.",
     "settings.awayReadOnly" to
@@ -972,10 +972,7 @@ private val CALLING_EN = mapOf(
     "settings.textBackUsPending" to
         "Callers with US numbers won't get this text until your registration is " +
         "approved. Canadian callers get it now.",
-    "settings.textBackHint" to
-        "Leave it empty to send the default. {business_name} fills in automatically.",
-    "settings.textBackStatusSaving" to " · Saving…",
-    "settings.textBackStatusSaved" to " · Saved",
+    "settings.textBackHint" to "{business_name} fills in automatically.",
     "settings.textBackPreviewLabel" to "What the caller receives",
     "settings.textBackReadOnly" to
         "Only owners and admins can change the missed-call text-back.",
@@ -985,8 +982,6 @@ private val CALLING_EN = mapOf(
         "When nobody answers in the app, the caller hears this greeting and can " +
         "leave a message up to two minutes. Voicemails land in the call log and the " +
         "caller's conversation, ready to play.",
-    "settings.voicemailCount" to
-        "{count}/500 · Spoken aloud to the caller. Leave it empty to use the default.",
     "settings.voicemailPreviewLabel" to "What callers hear",
     "settings.voicemailSaveAction" to "Save greeting",
     "settings.voicemailSaved" to "Voicemail greeting saved.",
@@ -1153,11 +1148,7 @@ private val CALLING_FR = mapOf(
         "Les appelants avec un numéro américain ne recevront pas ce texto tant que " +
         "votre inscription n'est pas approuvée. Les appelants canadiens le reçoivent " +
         "dès maintenant.",
-    "settings.textBackHint" to
-        "Laissez vide pour envoyer le message par défaut. {business_name} se remplit " +
-        "automatiquement.",
-    "settings.textBackStatusSaving" to " · Enregistrement…",
-    "settings.textBackStatusSaved" to " · Enregistré",
+    "settings.textBackHint" to "{business_name} se remplit automatiquement.",
     "settings.textBackPreviewLabel" to "Ce que l'appelant reçoit",
     "settings.textBackReadOnly" to
         "Seuls les propriétaires et les administrateurs peuvent modifier la réponse " +
@@ -1169,9 +1160,6 @@ private val CALLING_FR = mapOf(
         "d'accueil et peut laisser un message d'au plus deux minutes. Les messages " +
         "vocaux arrivent dans le journal d'appels et dans la conversation de " +
         "l'appelant, prêts à être écoutés.",
-    "settings.voicemailCount" to
-        "{count}/500 · Lu à voix haute à l'appelant. Laissez vide pour utiliser le " +
-        "message par défaut.",
     "settings.voicemailPreviewLabel" to "Ce que les appelants entendent",
     "settings.voicemailSaveAction" to "Enregistrer le message d'accueil",
     "settings.voicemailSaved" to "Message d'accueil enregistré.",

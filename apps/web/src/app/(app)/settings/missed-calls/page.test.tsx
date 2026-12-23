@@ -268,16 +268,11 @@ describe("/settings/missed-calls — #192 text-back settings contract", () => {
     expect(html).not.toContain("Save text-back");
   });
 
-  it("toggle ON with no custom text: empty input, default as placeholder, default previewed", () => {
+  it("toggle ON with no custom text: the input holds the default, and the preview fills it in", () => {
     setTextBack(true, null);
     const html = render();
-    // The input is empty (never prefilled with the default as if authored)…
     expect(html).toContain("Your text-back message");
-    // …the default rides the placeholder…
-    expect(html).toContain(
-      "placeholder=\"Sorry we missed your call! This is {business_name}.",
-    );
-    // …and the preview shows the default as the caller would get it.
+    expect(html).toMatch(/>\s*Sorry we missed your call! This is \{business_name\}/);
     expect(html).toContain("This is Ace Plumbing.");
     expect(html).toContain("Saves as you type");
   });
@@ -335,6 +330,32 @@ describe("/settings/missed-calls — the text-back message autosave, mounted", (
     await wait(800);
     await wait(5000);
     expect(messagePatches()).toEqual([{ mctb_message: "Back in five" }]);
+  });
+
+  it("starts a French workspace from the French words its callers get", () => {
+    company.locale = "fr-CA";
+    const view = mount(withClient(<CallingSettingsPage />));
+    company.locale = "en";
+    expect(view.container.querySelector("#mctb-message")?.textContent).toContain(
+      "nous avons manque votre appel",
+    );
+  });
+
+  it("keeps the default as the default when the box is opened, cleared and left", async () => {
+    const view = typeMessage("");
+    const field = view.container.querySelector<HTMLTextAreaElement>("#mctb-message");
+    if (!field) throw new Error("the text-back message field is not on screen");
+    fireEvent.blur(field);
+    await wait(5000);
+    expect(field.value).toContain("Sorry we missed your call!");
+    expect(messagePatches()).toEqual([]);
+  });
+
+  it("goes back to the default when an owner clears their own words", async () => {
+    setTextBack(true, "Back in five");
+    typeMessage("");
+    await wait(800);
+    expect(messagePatches()).toEqual([{ mctb_message: null }]);
   });
 
   it("sends the last edit once when you leave inside the debounce window", async () => {

@@ -669,13 +669,11 @@ private let settingsEmergencyEn: [String: String] = [
     "settings.emergencyReplyHelp":
         "Sent once per hour, at most, to a customer who texts one of these words. "
         + "Say what is true for your business.",
-    "settings.emergencyCount": "{count}/1000",
-    "settings.emergencyCountDefault": "{count}/1000 · using the default",
-    "settings.emergencyPreviewLabel": "What the customer receives",
+    "settings.emergencyDefault":
+        "Flagged as urgent - the whole team has been alerted now. Do not wait on "
+        + "us.",
     "settings.emergencySafetyLineNote":
-        "\"{line}\" is always added and can't be edited. You decide what is "
-        + "promised; whether someone in danger is told where else to turn isn't ours "
-        + "to leave out.",
+        "\"{line}\" is always added after it and can't be edited.",
     "settings.emergencySaveAction": "Save emergency settings",
     "settings.emergencySaved": "Emergency settings saved.",
     "settings.emergencyReadOnly":
@@ -712,13 +710,11 @@ private let settingsEmergencyFr: [String: String] = [
     "settings.emergencyReplyHelp":
         "Envoyée au plus une fois par heure au client qui écrit l'un de ces mots. "
         + "Dites ce qui est vrai pour votre entreprise.",
-    "settings.emergencyCount": "{count}/1000",
-    "settings.emergencyCountDefault": "{count}/1000 · valeur par défaut utilisée",
-    "settings.emergencyPreviewLabel": "Ce que le client reçoit",
+    "settings.emergencyDefault":
+        "Signale comme urgent - toute l'equipe vient d'etre alertee. Ne restez "
+        + "pas sans nouvelles.",
     "settings.emergencySafetyLineNote":
-        "« {line} » est toujours ajoutée et ne peut pas être modifiée. Vous décidez "
-        + "de ce qui est promis ; dire à une personne en danger vers qui d'autre se "
-        + "tourner n'est pas à nous de l'omettre.",
+        "« {line} » est toujours ajouté à la suite et ne peut pas être modifié.",
     "settings.emergencySaveAction": "Enregistrer les réglages d'urgence",
     "settings.emergencySaved": "Réglages d'urgence enregistrés.",
     "settings.emergencyReadOnly":
@@ -862,7 +858,7 @@ private let settingsDevicesFr: [String: String] = [
 // Settings → business hours and away reply (#157, #414, #453, #460)
 // ---------------------------------------------------------------------------
 
-/// `{first_name}` and `{business_name}` inside `settings.awayCount` are MERGE
+/// `{first_name}` and `{business_name}` inside `settings.awayHint` are MERGE
 /// FIELDS, not catalogue tokens: they are the literal words an owner types into
 /// the away message, so they read the same in both languages and are left
 /// untouched by the interpolator (an unknown token stays visible on purpose).
@@ -897,15 +893,17 @@ private let settingsHoursEn: [String: String] = [
         "Customers with US numbers won't get this reply until your registration is "
         + "approved. Canadian numbers get it now.",
     "settings.awayNoHours": "No business hours are set, so this reply only goes out on dates you've marked closed.",
-    "settings.awayCount":
-        "{count}/1000 · {first_name} and {business_name} fill in automatically.",
+    "settings.awayHint": "{first_name} and {business_name} fill in automatically.",
+    "settings.awayDefault":
+        "Thanks for texting us. We're out of the office right now and will reply "
+        + "first thing. If this is an emergency, reply URGENT and we'll call you.",
+    "settings.autoMessageClear": "Clear the box to go back to the default.",
     "settings.awayEmergencySwitch": "Treat an emergency word as an emergency",
     "settings.awayEmergencySwitchHelp":
         "Texts back starting with {words} reach everyone on the crew straight away, "
         + "at the priority that wakes a phone — no away reply, and never held back by "
         + "your daily notification limit.",
     "settings.awayPreviewLabel": "Preview",
-    "settings.awayNeedsMessage": "Write your away message before turning it on.",
     "settings.awaySaveAction": "Save away reply",
     "settings.awaySaved": "Away reply saved.",
     "settings.awayReadOnly": "Only owners and admins can change the away reply.",
@@ -951,16 +949,18 @@ private let settingsHoursFr: [String: String] = [
         + "que votre inscription n'est pas approuvée. Les numéros canadiens la "
         + "reçoivent dès maintenant.",
     "settings.awayNoHours": "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
-    "settings.awayCount":
-        "{count}/1000 · {first_name} et {business_name} se remplissent automatiquement.",
+    "settings.awayHint": "{first_name} et {business_name} se remplissent automatiquement.",
+    "settings.awayDefault":
+        "Merci de nous avoir ecrit. Nous sommes absents pour le moment et nous "
+        + "repondrons des notre retour. En cas d'urgence, repondez URGENT et nous "
+        + "vous appellerons.",
+    "settings.autoMessageClear": "Videz le champ pour revenir au texte par défaut.",
     "settings.awayEmergencySwitch": "Traiter un mot d'urgence comme une urgence",
     "settings.awayEmergencySwitchHelp":
         "Les textos qui commencent par {words} joignent immédiatement toute "
         + "l'équipe, à la priorité qui réveille un téléphone — sans réponse d'absence, "
         + "et jamais retenus par votre limite quotidienne de notifications.",
     "settings.awayPreviewLabel": "Aperçu",
-    "settings.awayNeedsMessage":
-        "Écrivez votre message d'absence avant de l'activer.",
     "settings.awaySaveAction": "Enregistrer la réponse d'absence",
     "settings.awaySaved": "Réponse d'absence enregistrée.",
     "settings.awayReadOnly":
@@ -1003,10 +1003,7 @@ private let settingsCallingEn: [String: String] = [
     "settings.textBackUsPending":
         "Callers with US numbers won't get this text until your registration is "
         + "approved. Canadian callers get it now.",
-    "settings.textBackHint":
-        "Leave it empty to send the default. {business_name} fills in automatically.",
-    "settings.textBackStatusSaving": " · Saving…",
-    "settings.textBackStatusSaved": " · Saved",
+    "settings.textBackHint": "{business_name} fills in automatically.",
     "settings.textBackPreviewLabel": "What the caller receives",
     "settings.textBackReadOnly":
         "Only owners and admins can change the missed-call text-back.",
@@ -1016,8 +1013,6 @@ private let settingsCallingEn: [String: String] = [
         "When nobody answers in the app, the caller hears this greeting and can "
         + "leave a message up to two minutes. Voicemails land in the call log and the "
         + "caller's conversation, ready to play.",
-    "settings.voicemailCount":
-        "{count}/500 · Spoken aloud to the caller. Leave it empty to use the default.",
     "settings.voicemailPreviewLabel": "What callers hear",
     "settings.voicemailSaveAction": "Save greeting",
     "settings.voicemailSaved": "Voicemail greeting saved.",
@@ -1138,11 +1133,7 @@ private let settingsCallingFr: [String: String] = [
         "Les appelants avec un numéro américain ne recevront pas ce texto tant que "
         + "votre inscription n'est pas approuvée. Les appelants canadiens le reçoivent "
         + "dès maintenant.",
-    "settings.textBackHint":
-        "Laissez vide pour envoyer le message par défaut. {business_name} se remplit "
-        + "automatiquement.",
-    "settings.textBackStatusSaving": " · Enregistrement…",
-    "settings.textBackStatusSaved": " · Enregistré",
+    "settings.textBackHint": "{business_name} se remplit automatiquement.",
     "settings.textBackPreviewLabel": "Ce que l'appelant reçoit",
     "settings.textBackReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier la réponse "
@@ -1154,9 +1145,6 @@ private let settingsCallingFr: [String: String] = [
         + "d'accueil et peut laisser un message d'au plus deux minutes. Les messages "
         + "vocaux arrivent dans le journal d'appels et dans la conversation de "
         + "l'appelant, prêts à être écoutés.",
-    "settings.voicemailCount":
-        "{count}/500 · Lu à voix haute à l'appelant. Laissez vide pour utiliser le "
-        + "message par défaut.",
     "settings.voicemailPreviewLabel": "Ce que les appelants entendent",
     "settings.voicemailSaveAction": "Enregistrer le message d'accueil",
     "settings.voicemailSaved": "Message d'accueil enregistré.",

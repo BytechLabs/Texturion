@@ -224,6 +224,61 @@ struct PreviewBubble: View {
     }
 }
 
+/// An automatic message, edited in place. The box starts with the words that go
+/// out today, so changing one of them does not mean retyping the rest, and a box
+/// left blank goes back to the default.
+struct AutoMessageField: View {
+    let label: String
+    @Binding var text: String
+    let defaultText: String
+    let maxLength: Int
+    let enabled: Bool
+    var hint: String?
+    /// Follows the hint, such as whether an autosave went through.
+    var status: String?
+
+    @FocusState private var isFocused: Bool
+    @Environment(\.appLocale) private var appLocale
+
+    private var notes: String {
+        let isCustom = customMessage(text, defaultText: defaultText) != nil
+        let clear = isCustom
+            ? AppStrings.translate(appLocale, "settings.autoMessageClear")
+            : nil
+        return [hint, clear, status].compactMap { $0 }.joined(separator: " ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TextField(
+                label,
+                text: Binding(
+                    get: { text },
+                    set: { next in
+                        if next.count <= maxLength { text = next }
+                    }
+                ),
+                prompt: Text(defaultText),
+                axis: .vertical
+            )
+            .textFieldStyle(.roundedBorder)
+            .lineLimit(3 ... 8)
+            .disabled(!enabled)
+            .focused($isFocused)
+            .onChange(of: isFocused) { _, focused in
+                let isBlank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                if !focused, isBlank { text = defaultText }
+            }
+            if !notes.isEmpty {
+                Text(notes)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.top, 6)
+    }
+}
+
 // MARK: - System glue
 
 /// Hosted Stripe pages and the fair-use policy open in the user's REAL

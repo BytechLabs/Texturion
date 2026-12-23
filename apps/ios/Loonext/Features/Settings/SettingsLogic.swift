@@ -284,6 +284,28 @@ func describeCapChange(
 /// The sample name used to show {first_name} resolving in a preview.
 let sampleFirstName = "Dana"
 
+/// What to store for an automatic message: nil while it is blank or still the
+/// default.
+func customMessage(_ draft: String, defaultText: String) -> String? {
+    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    let isDefault = text == defaultText.trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.isEmpty || isDefault ? nil : text
+}
+
+/// The words an automatic message goes back to, in the workspace's language.
+///
+/// The server names them while they are what it sends. The app's own copy
+/// stands in once the owner's words have replaced them.
+func defaultMessage(
+    locale: String,
+    key: String,
+    custom: String?,
+    effective: String?
+) -> String {
+    if (custom ?? "").isEmpty, let effective, !effective.isEmpty { return effective }
+    return AppStrings.translate(locale, key)
+}
+
 private func firstNameOf(_ contactName: String?) -> String {
     let trimmed = (contactName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty { return "" }
