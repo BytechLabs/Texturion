@@ -138,28 +138,23 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addressAddAnother" to
             "Add another address",
         // ── Notifications ────────────────────────────────────────────────
-        "contactsTasks.notificationsHeading" to "Notifications",
+        "contactsTasks.notifCardTitle" to "How we reach you",
         "contactsTasks.notifEmailTitle" to "Email",
         "contactsTasks.notifEmailSupporting" to
-            "An email when a new conversation starts or a customer texts back " +
-            "after a quiet spell. Never one per message.",
-        "contactsTasks.notifPushTitle" to "Push",
+            "When a new conversation starts, or a customer writes back after a while.",
+        "contactsTasks.notifEmailOffSupporting" to
+            "Billing, usage and registration emails still come to you.",
+        "contactsTasks.notifPushTitle" to "Push notifications",
         "contactsTasks.notifPushSupporting" to
-            "Notifications on your devices for new texts and missed calls.",
+            "On your phone and computer, even when Loonext is closed.",
+        "contactsTasks.notifPushOffSupporting" to
+            "Turn them on to choose when they arrive and set quiet hours.",
         "contactsTasks.notifOnCallTitle" to "You're on call",
-        "contactsTasks.notifDeviceHeading" to "Push on this device",
         "contactsTasks.notifPushUnavailable" to
             "Push isn't available in this build yet. Everything still shows up in the app.",
-        "contactsTasks.notifDeviceOnBody" to
-            "This device gets a notification when a customer texts or calls.",
-        "contactsTasks.notifSystemSettings" to "System settings",
-        "contactsTasks.notifDeviceOffBody" to
-            "Get a notification on this device when a customer texts or calls, " +
-            "even with Loonext closed.",
-        "contactsTasks.notifTurnOn" to "Turn on",
-        "contactsTasks.notifDeviceBlockedBody" to
-            "Notifications are turned off for Loonext in system settings. " +
-            "Turn them on there to get pinged.",
+        "contactsTasks.notifDeviceOffBody" to "Off for this phone.",
+        "contactsTasks.notifTurnOn" to "Turn on here",
+        "contactsTasks.notifDeviceBlockedBody" to "Off for Loonext in this phone's settings.",
         "contactsTasks.notifOpenSettings" to "Open settings",
         "contactsTasks.deliveryGroupEvery" to "Group them every",
         "contactsTasks.deliveryMinutes" to "{minutes} minutes",
@@ -1145,30 +1140,26 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addressAddAnother" to
             "Ajouter une autre adresse",
         // ── Notifications ────────────────────────────────────────────────
-        "contactsTasks.notificationsHeading" to "Notifications",
+        "contactsTasks.notifCardTitle" to "Comment nous vous joignons",
         "contactsTasks.notifEmailTitle" to "Courriel",
         "contactsTasks.notifEmailSupporting" to
-            "Un courriel quand une conversation commence ou qu'un client répond " +
-            "après une accalmie. Jamais un par texto.",
+            "Quand une conversation commence ou qu'un client réécrit après un moment.",
+        "contactsTasks.notifEmailOffSupporting" to
+            "Vous recevez quand même les courriels de facturation, d'utilisation et " +
+            "d'inscription.",
         "contactsTasks.notifPushTitle" to "Notifications poussées",
         "contactsTasks.notifPushSupporting" to
-            "Des notifications sur vos appareils pour les nouveaux textos et les " +
-            "appels manqués.",
+            "Sur votre téléphone et votre ordinateur, même quand Loonext est fermé.",
+        "contactsTasks.notifPushOffSupporting" to
+            "Activez-les pour choisir quand elles arrivent et définir des heures de silence.",
         "contactsTasks.notifOnCallTitle" to "Vous êtes de garde",
-        "contactsTasks.notifDeviceHeading" to "Notifications sur cet appareil",
         "contactsTasks.notifPushUnavailable" to
             "Les notifications poussées ne sont pas encore offertes dans cette " +
             "version. Tout reste visible dans l'application.",
-        "contactsTasks.notifDeviceOnBody" to
-            "Cet appareil reçoit une notification quand un client texte ou appelle.",
-        "contactsTasks.notifSystemSettings" to "Paramètres du système",
-        "contactsTasks.notifDeviceOffBody" to
-            "Recevez une notification sur cet appareil quand un client texte ou " +
-            "appelle, même si Loonext est fermé.",
-        "contactsTasks.notifTurnOn" to "Activer",
+        "contactsTasks.notifDeviceOffBody" to "Désactivées sur ce téléphone.",
+        "contactsTasks.notifTurnOn" to "Activer ici",
         "contactsTasks.notifDeviceBlockedBody" to
-            "Les notifications sont désactivées pour Loonext dans les paramètres " +
-            "du système. Activez-les là pour être averti.",
+            "Désactivées pour Loonext dans les paramètres de ce téléphone.",
         "contactsTasks.notifOpenSettings" to "Ouvrir les paramètres",
         "contactsTasks.deliveryGroupEvery" to "Les regrouper toutes les",
         "contactsTasks.deliveryMinutes" to "{minutes} minutes",

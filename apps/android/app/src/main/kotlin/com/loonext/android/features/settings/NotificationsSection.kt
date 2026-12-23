@@ -3,6 +3,7 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.padding
 import com.loonext.android.ui.common.InlineError
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,35 +18,18 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
-import com.loonext.android.features.notifications.NotificationPrefsCard
+import com.loonext.android.features.notifications.NotificationPrefsCards
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * #388: the wording is deliberately the SAME sentence as web and iOS. Three
- * hand-written descriptions of one behaviour is how three clients end up
- * explaining a feature three different ways, and this one is about when a
- * customer's phone is answered — the copy has to be exact.
- *
- * Five minutes mirrors LEAD_CHASE_WIDEN_MINUTES in
- * packages/shared/src/lead-chase.ts, which the server reads. Kotlin cannot
- * import it; if it ever changes, this string and the iOS one change with it.
- */
+/** LEAD_CHASE_WIDEN_MINUTES in packages/shared/src/lead-chase.ts, which Kotlin cannot import. */
 private const val WIDEN_MINUTES = 5
 
 /**
- * Notifications (#157): hosts #156's embeddable card — per-user email/push
- * toggles plus this device's push-permission state — and states the one
- * exception plainly: billing and registration emails always reach owners
- * and admins.
- *
- * #463 folded the lead-chasing card INTO that one as a single row. It used to
- * be a titled card of its own holding two switches, and the owner's objection
- * was that all of it was special treatment for what is just another
- * notification setting. The second switch was also unreachable in practice —
- * see 01209b5.
+ * Settings > Notifications: how we reach this person, when push arrives, and for
+ * owners and admins, what applies to the whole crew.
  */
 @Composable
 fun NotificationsSection(
@@ -53,148 +37,59 @@ fun NotificationsSection(
     company: CompanyView,
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
-    // #386. ABOVE the toggles, because it contradicts the one directly below
-    // it: an Email switch reading ON while every message bounces is the screen
-    // telling a comfortable lie. Renders nothing when email is working.
     EmailReachabilityCard(scope)
-
-    NotificationPrefsCard(
-        graph = scope.graph,
-        companyId = scope.companyId,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-    ) {
-        LeadChaseRow(scope, company, onCompanyUpdated)
-        // #430: directly below the push settings it qualifies, because an
-        // owner looking for it is thinking "what do my notifications show",
-        // not "what is my data-protection posture".
-        PushContentRow(scope, company, onCompanyUpdated)
-    }
-
-    Text(
-        t("settingsMore.notifAlwaysOn"),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-    )
-}
-
-/**
- * #463 — one switch, sitting among the other notification settings.
- *
- * WHAT THE OLD CARD GOT RIGHT AND THIS KEEPS. Everything else in that card is
- * per-person; this is workspace-wide, and the card's header said so. Silently
- * mixing the two scopes would let a member think they had muted something for
- * themselves when they had changed it for everyone. That warning is not
- * dropped — it moved into this row's own description, which is where somebody
- * looks before touching a switch.
- *
- * The business-hours limit moved with it, for the same reason: it is not a
- * setting, it is the difference between silence at 7pm being expected and
- * silence at 7pm being a bug worth reporting.
- *
- * Same sentence as web and iOS, deliberately — see the note on WIDEN_MINUTES.
- */
-@Composable
-private fun LeadChaseRow(
-    scope: SettingsScope,
-    company: CompanyView,
-    onCompanyUpdated: (CompanyView) -> Unit,
-) {
-    val canEdit = scope.role == "owner" || scope.role == "admin"
-    val coroutines = rememberCoroutineScope()
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    // #228: the save failure is written from a coroutine, outside composition.
-    val locale = LocalAppLocale.current
-
-    // Saves on toggle rather than behind a Save button, unlike the away
-    // message next door: there is no text to get wrong and no preview to
-    // check, so a two-step commit would be ceremony around a switch.
-    fun save(crew: Boolean) {
-        error = null
-        saving = true
-        coroutines.launch {
-            try {
-                val body = buildJsonObject { put("lead_chase_crew_enabled", crew) }
-                onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
-            } catch (cause: Exception) {
-                error = cause.userMessage(locale)
-            } finally {
-                saving = false
+    NotificationPrefsCards(scope)
+    if (scope.role == "owner" || scope.role == "admin") {
+        val coroutines = rememberCoroutineScope()
+        val locale = LocalAppLocale.current
+        var saving by remember { mutableStateOf(false) }
+        TeamNotificationsCard(company, enabled = !saving) { setting, on ->
+            saving = true
+            coroutines.launch {
+                try {
+                    val body = buildJsonObject { put(setting, on) }
+                    onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
+                } catch (cause: Exception) {
+                    scope.showMessage(cause.userMessage(locale))
+                } finally {
+                    saving = false
+                }
             }
         }
     }
-
-    LabeledSwitchRow(
-        label = t("settingsMore.leadChaseLabel", "minutes" to "$WIDEN_MINUTES"),
-        supporting = t("settingsMore.leadChaseSupporting") +
-            if (canEdit) {
-                t("settingsMore.workspaceWideEnd")
-            } else {
-                t("settingsMore.workspaceWideAdminsOnly")
-            },
-        checked = company.lead_chase_crew_enabled,
-        enabled = canEdit && !saving,
-        onCheckedChange = { save(it) },
-        modifier = Modifier.padding(top = 6.dp),
-    )
-    InlineError(error)
 }
 
 /**
- * #430 — whether a customer's words may ride a push notification.
- *
- * PHRASED POSITIVELY, and on by default, so the switch's "on" position is the
- * behaviour every workspace already has. A negative switch ("hide message
- * content") makes the safe-looking position the one that changes things, and
- * an owner reading quickly cannot tell which way is the status quo.
- *
- * The description leads with the ROOM rather than the feature: an owner does
- * not think about push payloads, they think about the phone on a workbench in
- * a customer's kitchen. Same sentence as web and iOS, deliberately.
+ * The two notification settings that apply to the whole crew. They sit in a card
+ * of their own, away from the personal ones. [onSave] takes the setting's name on
+ * the server and whether it is on.
  */
 @Composable
-private fun PushContentRow(
-    scope: SettingsScope,
+internal fun TeamNotificationsCard(
     company: CompanyView,
-    onCompanyUpdated: (CompanyView) -> Unit,
+    enabled: Boolean,
+    onSave: (setting: String, on: Boolean) -> Unit,
 ) {
-    val canEdit = scope.role == "owner" || scope.role == "admin"
-    val coroutines = rememberCoroutineScope()
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    // #228: the save failure is written from a coroutine, outside composition.
-    val locale = LocalAppLocale.current
-
-    fun save(include: Boolean) {
-        error = null
-        saving = true
-        coroutines.launch {
-            try {
-                val body = buildJsonObject { put("push_include_content", include) }
-                onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
-            } catch (cause: Exception) {
-                error = cause.userMessage(locale)
-            } finally {
-                saving = false
-            }
-        }
+    SettingsCard(title = t("settingsMore.notifTeamTitle"), anchor = "team-notifications") {
+        LabeledSwitchRow(
+            label = t("settingsMore.leadChaseLabel", "minutes" to "$WIDEN_MINUTES"),
+            supporting = t("settingsMore.leadChaseSupporting"),
+            checked = company.lead_chase_crew_enabled,
+            enabled = enabled,
+            onCheckedChange = { onSave("lead_chase_crew_enabled", it) },
+        )
+        HorizontalDivider(
+            Modifier.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+        LabeledSwitchRow(
+            label = t("settingsMore.pushContentLabel"),
+            supporting = t("settingsMore.pushContentSupporting"),
+            checked = company.push_include_content,
+            enabled = enabled,
+            onCheckedChange = { onSave("push_include_content", it) },
+        )
     }
-
-    LabeledSwitchRow(
-        label = t("settingsMore.pushContentLabel"),
-        supporting = t("settingsMore.pushContentSupporting") +
-            if (canEdit) {
-                t("settingsMore.workspaceWideEnd")
-            } else {
-                t("settingsMore.workspaceWideAdminsOnly")
-            },
-        checked = company.push_include_content,
-        enabled = canEdit && !saving,
-        onCheckedChange = { save(it) },
-        modifier = Modifier.padding(top = 6.dp),
-    )
-    InlineError(error)
 }
 
 /**

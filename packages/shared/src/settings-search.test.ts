@@ -104,6 +104,7 @@ describe("#719 settings search", () => {
     // Their own settings are still found.
     expect(anchorsOf("password", "en", member)).toContain("change-password");
     expect(anchorsOf("time zone", "en", member)).toContain("quiet-hours-row");
+    expect(anchorsOf("leave", "en", member)).toContain("leave-workspace");
     // An owner finds the same words.
     expect(anchorsOf("billing", "en", asRole("owner"))).toContain("subscription");
   });

@@ -25,27 +25,16 @@ package com.loonext.android.core.i18n
 object SettingsMoreStrings : AppStrings.Section {
     override val en = mapOf(
         // -- Notifications ---------------------------------------------------
-        "settingsMore.notifAlwaysOn" to
-            "Billing, usage, and registration emails always go to owners and admins. " +
-            "They can't be turned off.",
         "settingsMore.leadChaseLabel" to "Tell the whole crew after {minutes} minutes",
         "settingsMore.leadChaseSupporting" to
-            "When a conversation is assigned to one person and they still haven't " +
-            "replied, notify everyone who can see it. Business hours only, and never " +
-            "someone who has turned their own notifications off. This one is for the " +
-            "whole workspace, not just you",
+            "When the person a conversation is assigned to hasn't replied. During business " +
+            "hours only.",
         "settingsMore.pushContentLabel" to "Show message text on lock screens",
         "settingsMore.pushContentSupporting" to
-            "Notifications show who texted and the first line of what they said, " +
-            "so the crew can tell a lead from a \"thanks\" without unlocking. Turn this " +
-            "off and they'll still see who it was, but never what a customer wrote — " +
-            "useful if phones are out on the job, in other people's homes. This one is " +
-            "for the whole workspace, not just you",
+            "When off, notifications show who wrote but not the message.",
+        "settingsMore.notifTeamTitle" to "For everyone on your team",
         // The two ways the sentence above finishes. A clause rather than a
         // whole second copy of the paragraph, so the long half is written once.
-        "settingsMore.workspaceWideEnd" to ".",
-        "settingsMore.workspaceWideAdminsOnly" to
-            " — only owners and admins can change it.",
         "settingsMore.emailUnreachableTitle" to "We can't email you at {email}",
         "settingsMore.emailBouncingBody" to
             "Emails to this address are bouncing, so we've stopped sending them. " +
@@ -1062,54 +1051,37 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.micUnavailable" to
             "The microphone is not available. Close any call and try again.",
         "settingsMore.micRefused" to
-            "Loonext needs the microphone to record a greeting. " +
-            "Allow it in Settings, then try again.",
+            "Allow the microphone in Settings and try again, or record by phone.",
         "settingsMore.nothingRecorded" to
             "Nothing was recorded. Try holding the phone closer.",
-        "settingsMore.greetingSaved" to "Saved. Choose it on a number to use it.",
-        "settingsMore.namedGreetingSaved" to
-            "\"{name}\" saved. Choose it on a number to use it.",
-        "settingsMore.ownVoiceTitle" to "Your own voice",
-        "settingsMore.ownVoiceDesc" to
-            "Record the greeting yourself instead of having it read " +
-            "aloud. Callers hear a person, which is the thing you are actually " +
-            "selling.",
-        "settingsMore.noGreetingsYet" to
-            "Nothing recorded yet — callers hear the written greeting, read aloud.",
-        "settingsMore.pickGreetingOnNumber" to
-            "Pick one on a number under Numbers to use it. Anything you have " +
-            "not chosen stays unused.",
-        "settingsMore.recordedLength" to "Recorded {length}",
-        "settingsMore.hearItBack" to "Hear it back",
-        "settingsMore.exactlyWhatCallerGets" to "This is exactly what a caller gets.",
-        "settingsMore.nameIt" to "Name it",
+        "settingsMore.greetingSaved" to "Callers now hear your recording.",
+        "settingsMore.greetingSavedAfterHours" to "Callers now hear your recording after hours.",
+        "settingsMore.greetingDefaultName" to "Voicemail greeting",
+        "settingsMore.greetingDefaultNameAfterHours" to "After-hours greeting",
+        "settingsMore.recordedLength" to "Your recording ({length})",
+        "settingsMore.hearItBack" to "Play",
+        "settingsMore.nameIt" to "Name",
         "settingsMore.recordAgain" to "Record again",
-        "settingsMore.saveGreeting" to "Save greeting",
-        "settingsMore.recordingNow" to "Recording… speak now.",
+        "settingsMore.saveGreeting" to "Use this recording",
+        "settingsMore.recordingNow" to "Recording. Speak now, up to two minutes.",
         "settingsMore.stop" to "Stop",
-        "settingsMore.upToTwoMinutes" to "Up to two minutes.",
-        "settingsMore.record" to "Record",
-        "settingsMore.haveUsCallYou" to "Have us call you instead",
-        "settingsMore.ratherOnThePhone" to "Rather do it on the phone?",
+        "settingsMore.record" to "Record your own voice",
+        "settingsMore.recordAfterHours" to "Record an after-hours greeting",
+        "settingsMore.recordAnother" to "Record another",
         "settingsMore.deleteGreetingTitle" to "Delete \"{name}\"?",
         "settingsMore.deleteGreetingBody" to
             "Any number using it goes back to the written words, read " +
             "aloud. Callers hear the change on the next call.",
         "settingsMore.deletedToast" to "Deleted.",
         "settingsMore.callingNow" to "Calling {number} now",
-        "settingsMore.answerAndListen" to "Answer, and you'll hear what to do.",
-        "settingsMore.captureStep1" to "1. Wait for the beep.",
-        "settingsMore.captureStep2" to "2. Say what you want your callers to hear.",
-        "settingsMore.captureStep3" to "3. Hang up. It saves itself.",
-        "settingsMore.captureWillAppear" to
-            "It'll appear above as \"{name}\" when it lands. You can close this.",
-        "settingsMore.recordOnPhone" to "Record it on the phone",
-        "settingsMore.recordOnPhoneBody" to
-            "We'll ring you, you speak after the beep, and you hang " +
-            "up. No microphone permission, nothing to hold.",
+        "settingsMore.captureSteps" to
+            "Answer, speak after the beep, then hang up. You can close this window.",
+        "settingsMore.recordOnPhone" to "Record by phone",
+        "settingsMore.recordOnPhoneBody" to "We'll call you. Speak after the beep, then hang up.",
         "settingsMore.captureNumberSample" to "(613) 555-0199",
         "settingsMore.calling" to "Calling…",
         "settingsMore.callMe" to "Call me",
+        "settingsMore.deleteGreeting" to "Delete {name}",
 
         // -- What's new ------------------------------------------------------
         "settingsMore.whatsNewIntro" to
@@ -1298,28 +1270,15 @@ object SettingsMoreStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         // -- Notifications ---------------------------------------------------
-        "settingsMore.notifAlwaysOn" to
-            "Les courriels de facturation, d'utilisation et d'inscription vont " +
-            "toujours aux propriétaires et aux admins. Impossible de les désactiver.",
         "settingsMore.leadChaseLabel" to "Avertir toute l'équipe après {minutes} minutes",
         "settingsMore.leadChaseSupporting" to
-            "Quand une conversation est assignée à une personne et qu'elle n'a " +
-            "toujours pas répondu, avertir tous ceux qui peuvent la voir. Pendant " +
-            "les heures d'ouverture seulement, et jamais quelqu'un qui a désactivé " +
-            "ses propres notifications. Ce réglage vaut pour tout l'espace de " +
-            "travail, pas seulement pour vous",
+            "Quand la personne à qui une conversation est assignée n'a pas répondu. Pendant " +
+            "les heures d'ouverture seulement.",
         "settingsMore.pushContentLabel" to
             "Afficher le texte des messages sur l'écran verrouillé",
         "settingsMore.pushContentSupporting" to
-            "Les notifications montrent qui a écrit et la première ligne du texto, " +
-            "pour que l'équipe distingue un client potentiel d'un « merci » sans " +
-            "déverrouiller. Désactivez ce réglage et l'équipe verra encore qui a " +
-            "écrit, mais jamais ce que le client a dit — utile si les téléphones " +
-            "sortent sur les chantiers, chez les clients. Ce réglage vaut pour tout " +
-            "l'espace de travail, pas seulement pour vous",
-        "settingsMore.workspaceWideEnd" to ".",
-        "settingsMore.workspaceWideAdminsOnly" to
-            " — seuls les propriétaires et les admins peuvent le changer.",
+            "Si désactivé, les notifications montrent qui a écrit, mais pas le message.",
+        "settingsMore.notifTeamTitle" to "Pour toute votre équipe",
         "settingsMore.emailUnreachableTitle" to
             "Impossible de vous écrire à {email}",
         "settingsMore.emailBouncingBody" to
@@ -2396,58 +2355,39 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.micUnavailable" to
             "Le microphone n'est pas disponible. Terminez tout appel et réessayez.",
         "settingsMore.micRefused" to
-            "Loonext a besoin du microphone pour enregistrer un message d'accueil. " +
-            "Autorisez-le dans les Paramètres, puis réessayez.",
+            "Autorisez le microphone dans les Paramètres et réessayez, ou enregistrez par téléphone.",
         "settingsMore.nothingRecorded" to
             "Rien n'a été enregistré. Essayez de tenir le téléphone plus près.",
-        "settingsMore.greetingSaved" to
-            "Enregistré. Choisissez-le sur un numéro pour l'utiliser.",
-        "settingsMore.namedGreetingSaved" to
-            "« {name} » enregistré. Choisissez-le sur un numéro pour l'utiliser.",
-        "settingsMore.ownVoiceTitle" to "Votre propre voix",
-        "settingsMore.ownVoiceDesc" to
-            "Enregistrez le message d'accueil vous-même au lieu de le faire lire à " +
-            "voix haute. Les appelants entendent une personne, et c'est justement " +
-            "ce que vous vendez.",
-        "settingsMore.noGreetingsYet" to
-            "Rien d'enregistré pour l'instant — les appelants entendent le message " +
-            "écrit, lu à voix haute.",
-        "settingsMore.pickGreetingOnNumber" to
-            "Choisissez-en un sur un numéro, sous Numéros, pour l'utiliser. Tout ce " +
-            "que vous n'avez pas choisi reste inutilisé.",
-        "settingsMore.recordedLength" to "Enregistré : {length}",
-        "settingsMore.hearItBack" to "Réécouter",
-        "settingsMore.exactlyWhatCallerGets" to
-            "C'est exactement ce qu'un appelant entend.",
-        "settingsMore.nameIt" to "Nommez-le",
+        "settingsMore.greetingSaved" to "Vos appelants entendent maintenant votre enregistrement.",
+        "settingsMore.greetingSavedAfterHours" to
+            "Vos appelants entendent maintenant votre enregistrement en dehors des heures.",
+        "settingsMore.greetingDefaultName" to "Message d'accueil",
+        "settingsMore.greetingDefaultNameAfterHours" to "Message d'accueil hors des heures",
+        "settingsMore.recordedLength" to "Votre enregistrement ({length})",
+        "settingsMore.hearItBack" to "Écouter",
+        "settingsMore.nameIt" to "Nom",
         "settingsMore.recordAgain" to "Enregistrer de nouveau",
-        "settingsMore.saveGreeting" to "Enregistrer le message",
-        "settingsMore.recordingNow" to "Enregistrement… parlez maintenant.",
+        "settingsMore.saveGreeting" to "Utiliser cet enregistrement",
+        "settingsMore.recordingNow" to "Enregistrement en cours. Parlez, jusqu'à deux minutes.",
         "settingsMore.stop" to "Arrêter",
-        "settingsMore.upToTwoMinutes" to "Jusqu'à deux minutes.",
-        "settingsMore.record" to "Enregistrer",
-        "settingsMore.haveUsCallYou" to "Faites-nous plutôt vous appeler",
-        "settingsMore.ratherOnThePhone" to "Vous préférez le faire au téléphone ?",
+        "settingsMore.record" to "Enregistrer votre voix",
+        "settingsMore.recordAfterHours" to "Enregistrer un message hors des heures",
+        "settingsMore.recordAnother" to "Enregistrer un autre message",
         "settingsMore.deleteGreetingTitle" to "Supprimer « {name} » ?",
         "settingsMore.deleteGreetingBody" to
             "Tout numéro qui l'utilise revient aux mots écrits, lus à voix haute. " +
             "Les appelants entendent le changement au prochain appel.",
         "settingsMore.deletedToast" to "Supprimé.",
-        "settingsMore.callingNow" to "Appel de {number} en cours",
-        "settingsMore.answerAndListen" to "Répondez, et vous entendrez quoi faire.",
-        "settingsMore.captureStep1" to "1. Attendez le bip.",
-        "settingsMore.captureStep2" to "2. Dites ce que vos appelants doivent entendre.",
-        "settingsMore.captureStep3" to "3. Raccrochez. Ça s'enregistre tout seul.",
-        "settingsMore.captureWillAppear" to
-            "Il apparaîtra ci-dessus sous « {name} » une fois reçu. Vous pouvez " +
-            "fermer cette fenêtre.",
-        "settingsMore.recordOnPhone" to "L'enregistrer au téléphone",
+        "settingsMore.callingNow" to "Appel en cours au {number}",
+        "settingsMore.captureSteps" to
+            "Répondez, parlez après le bip, puis raccrochez. Vous pouvez fermer cette fenêtre.",
+        "settingsMore.recordOnPhone" to "Enregistrer par téléphone",
         "settingsMore.recordOnPhoneBody" to
-            "Nous vous appelons, vous parlez après le bip, et vous raccrochez. " +
-            "Aucune permission de microphone, rien à tenir.",
+            "Nous vous appelons. Parlez après le bip, puis raccrochez.",
         "settingsMore.captureNumberSample" to "(613) 555-0199",
-        "settingsMore.calling" to "Appel…",
+        "settingsMore.calling" to "Appel en cours…",
         "settingsMore.callMe" to "Appelez-moi",
+        "settingsMore.deleteGreeting" to "Supprimer {name}",
 
         // -- What's new ------------------------------------------------------
         "settingsMore.whatsNewIntro" to

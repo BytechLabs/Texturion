@@ -5,8 +5,10 @@ import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
+import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.PaperIconButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -103,12 +107,23 @@ fun CallingSection(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
         )
     }
+    var recordings by remember { mutableStateOf(emptyList<VoicemailGreeting>()) }
+    LaunchedEffect(scope.companyId) {
+        recordings = try {
+            scope.repo.voicemailGreetings(scope.companyId)
+        } catch (_: Exception) {
+            // Both cards still work without the list: they offer to record.
+            emptyList()
+        }
+    }
+    // Recording or deleting one also changes which greeting the workspace plays.
+    suspend fun reloadGreetings() {
+        recordings = scope.repo.voicemailGreetings(scope.companyId)
+        onCompanyUpdated(scope.repo.company(scope.companyId))
+    }
+
     TextBackCard(scope, company, onCompanyUpdated)
-    VoicemailCard(scope, company, onCompanyUpdated)
-    // #309: directly under the written greeting, because it answers the
-    // same question in a better way. The written one stays as the
-    // zero-setup default and the runtime fallback.
-    VoiceGreetingCard(scope, canEdit = SettingsRoleGate.canEditWorkspace(scope.role))
+    VoicemailCard(scope, company, recordings, ::reloadGreetings, onCompanyUpdated)
     // #278: how they ring first, then the exception — "this is how a call
     // reaches you… except after hours" reads in that order.
     RingCard(scope, company, onCompanyUpdated)
@@ -116,7 +131,7 @@ fun CallingSection(
     // #278: after the voicemail cards, before screening — it is a routing
     // decision about the SAME calls those describe, so it reads as a qualifier
     // on them rather than a new subject.
-    AfterHoursCard(scope, company, onCompanyUpdated)
+    AfterHoursCard(scope, company, recordings, ::reloadGreetings, onCompanyUpdated)
     ScreeningCard(scope, company, onCompanyUpdated)
     CallerIdCard(scope, company, onCompanyUpdated)
     MinutesFooter(scope)
@@ -264,6 +279,8 @@ private fun TextBackCard(
 private fun VoicemailCard(
     scope: SettingsScope,
     company: CompanyView,
+    recordings: List<VoicemailGreeting>,
+    reloadGreetings: suspend () -> Unit,
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
     val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
@@ -272,61 +289,116 @@ private fun VoicemailCard(
     val locale = LocalAppLocale.current
     val defaultText = defaultVoicemailGreeting(company.name, company.locale)
     val saved = company.voicemail_greeting ?: defaultText
+    val readsAloud = company.voicemail_greeting_id == null
+    val playing = recordings.firstOrNull { it.id == company.voicemail_greeting_id }
     var greeting by remember(saved) { mutableStateOf(saved) }
     var saving by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<VoicemailGreeting?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
 
     val dirty = customMessage(greeting, defaultText) != customMessage(saved, defaultText)
 
     val greetingSaved = t("settings.voicemailSaved")
+    val greetingDeleted = t("settingsMore.deletedToast")
+
+    fun attempt(done: String, action: suspend () -> Unit) {
+        error = null
+        saving = true
+        coroutines.launch {
+            try {
+                action()
+                scope.showMessage(done)
+            } catch (cause: Exception) {
+                error = cause.userMessage(locale)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun save(field: String, value: String?) = attempt(greetingSaved) {
+        val body = buildJsonObject { put(field, value) }
+        onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
+    }
 
     SettingsCard(
         anchor = "voicemail",
         title = t("settings.voicemailTitle"),
         description = t("settings.voicemailIntro"),
     ) {
-        if (canEdit) {
-            AutoMessageField(
-                value = greeting,
-                defaultText = defaultText,
-                maxLength = 500,
-                enabled = !saving,
-                onChange = { greeting = it },
-            )
-        } else {
-            PreviewBubble(label = t("settings.voicemailPreviewLabel"), text = saved)
+        if (recordings.isNotEmpty()) {
+            Text(t("settings.voicemailPreviewLabel"), style = MaterialTheme.typography.labelLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SelectField<String?>(
+                    options = listOf(
+                        SelectOption<String?>(null, t("settingsMore.writtenGreeting")),
+                    ) + recordings.map {
+                        SelectOption<String?>(it.id, "${it.name} (${formatGreetingDuration(it.duration_ms)})")
+                    },
+                    selected = company.voicemail_greeting_id,
+                    onSelect = { save("voicemail_greeting_id", it) },
+                    modifier = Modifier.weight(1f),
+                    enabled = canEdit && !saving,
+                    label = t("settings.voicemailPreviewLabel"),
+                    fillWidth = true,
+                )
+                if (playing != null && canEdit) {
+                    PaperIconButton(
+                        icon = Icons.Outlined.Delete,
+                        contentDescription = t("settingsMore.deleteGreeting", "name" to playing.name),
+                        onClick = { deleting = playing },
+                        modifier = Modifier.padding(start = 8.dp),
+                        enabled = !saving,
+                    )
+                }
+            }
+        }
+        if (readsAloud) {
+            if (canEdit) {
+                AutoMessageField(
+                    value = greeting,
+                    defaultText = defaultText,
+                    maxLength = 500,
+                    enabled = !saving,
+                    onChange = { greeting = it },
+                    hint = if (recordings.isEmpty()) t("settings.voicemailReadAloud") else null,
+                )
+            } else {
+                PreviewBubble(label = t("settings.voicemailPreviewLabel"), text = saved)
+            }
         }
         InlineError(error)
         if (canEdit) {
-            if (dirty) {
+            if (dirty && readsAloud) {
                 Button(
-                    onClick = {
-                        error = null
-                        saving = true
-                        coroutines.launch {
-                            try {
-                                val body = buildJsonObject {
-                                    put("voicemail_greeting", customMessage(greeting, defaultText))
-                                }
-                                val updated = scope.repo.updateCompany(scope.companyId, body)
-                                onCompanyUpdated(updated)
-                                scope.showMessage(greetingSaved)
-                            } catch (cause: Exception) {
-                                error = cause.userMessage(locale)
-                            } finally {
-                                saving = false
-                            }
-                        }
-                    },
+                    onClick = { save("voicemail_greeting", customMessage(greeting, defaultText)) },
                     enabled = !saving,
                     modifier = Modifier.padding(top = 10.dp),
                 ) { Text(if (saving) t("common.saving") else t("settings.voicemailSaveAction")) }
             }
+            GreetingRecorderControls(scope, GreetingUse.VOICEMAIL, recordings, reloadGreetings)
         } else {
             Spacer(Modifier.height(4.dp))
             ReadOnlyLine(t("settings.voicemailReadOnly"))
         }
+    }
+
+    deleting?.let { recording ->
+        ConfirmDialog(
+            title = t("settingsMore.deleteGreetingTitle", "name" to recording.name),
+            body = t("settingsMore.deleteGreetingBody"),
+            confirmLabel = t("common.delete"),
+            onConfirm = {
+                deleting = null
+                attempt(greetingDeleted) {
+                    scope.repo.deleteGreeting(scope.companyId, recording.id)
+                    reloadGreetings()
+                }
+            },
+            onDismiss = { deleting = null },
+            dismissLabel = t("settingsMore.keepIt"),
+        )
     }
 }
 
@@ -607,6 +679,8 @@ private val RING_CHOICES = listOf(
 private fun AfterHoursCard(
     scope: SettingsScope,
     company: CompanyView,
+    recordings: List<VoicemailGreeting>,
+    reloadGreetings: suspend () -> Unit,
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
     val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
@@ -619,6 +693,22 @@ private fun AfterHoursCard(
     val hoursSet = hasBusinessHours(company.business_hours)
 
     val afterHoursUpdated = t("settings.afterHoursUpdated")
+
+    fun save(field: String, value: String?) {
+        error = null
+        saving = true
+        coroutines.launch {
+            try {
+                val body = buildJsonObject { put(field, value) }
+                onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
+                scope.showMessage(afterHoursUpdated)
+            } catch (cause: Exception) {
+                error = cause.userMessage(locale)
+            } finally {
+                saving = false
+            }
+        }
+    }
 
     SettingsCard(
         anchor = "after-hours-calls",
@@ -638,28 +728,30 @@ private fun AfterHoursCard(
             },
             selected = company.after_hours_calls,
             enabled = canEdit && !saving,
-            onSelect = { value ->
-                error = null
-                saving = true
-                coroutines.launch {
-                    try {
-                        val updated = scope.repo.updateCompany(
-                            scope.companyId,
-                            buildJsonObject {
-                                put("after_hours_calls", value)
-                            },
-                        )
-                        onCompanyUpdated(updated)
-                        scope.showMessage(afterHoursUpdated)
-                    } catch (cause: Exception) {
-                        error = cause.userMessage(locale)
-                    } finally {
-                        saving = false
-                    }
-                }
-
-            },
+            onSelect = { save("after_hours_calls", it) },
         )
+        if (company.after_hours_calls != "ring_everyone") {
+            if (recordings.isNotEmpty()) {
+                Text(
+                    t("settings.voicemailPreviewLabel"),
+                    modifier = Modifier.padding(top = 12.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                SelectField<String?>(
+                    options = listOf(
+                        SelectOption<String?>(null, t("settings.afterHoursUsualGreeting")),
+                    ) + recordings.map { SelectOption<String?>(it.id, it.name) },
+                    selected = company.after_hours_greeting_id,
+                    onSelect = { save("after_hours_greeting_id", it) },
+                    enabled = canEdit && !saving,
+                    label = t("settings.voicemailPreviewLabel"),
+                    fillWidth = true,
+                )
+            }
+            if (canEdit) {
+                GreetingRecorderControls(scope, GreetingUse.AFTER_HOURS, recordings, reloadGreetings)
+            }
+        }
         InlineError(error)
         if (!canEdit) {
             Spacer(Modifier.height(4.dp))

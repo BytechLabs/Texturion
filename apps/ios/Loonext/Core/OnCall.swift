@@ -124,62 +124,24 @@ enum OnCall {
     // MARK: - #244 a member's own quiet hours
 
     static let quietHeadingKey = "domain.quietHoursHeading"
-    static var quietHeading: String { say(quietHeadingKey) }
-
-    /// THE LOAD-BEARING SENTENCE. The reason people do not set quiet hours is
-    /// the fear of missing the emergency, so a control that offers silence
-    /// without saying what still gets through does not get switched on — and
-    /// the member goes back to turning notifications off entirely.
     static let quietReassuranceKey = "domain.quietHoursReassurance"
-    static var quietReassurance: String { say(quietReassuranceKey) }
-
-    static let quietOffKey = "domain.quietHoursOff"
-    static var quietOff: String { say(quietOffKey) }
-
-    static let quietOnKey = "domain.quietHoursOn"
-    static var quietOn: String { say(quietOnKey) }
-
-    static let quietScopeKey = "domain.quietHoursScope"
-    static var quietScope: String { say(quietScopeKey) }
 
     /// The window most people want, offered rather than imposed.
     static let quietDefaultFrom = "22:00"
     static let quietDefaultTo = "07:00"
 
-    /// One whole sentence, for the same reason `line` is one.
-    static func quietHoursLine(
-        from: String,
-        to: String,
-        locale: String? = nil
-    ) -> String {
-        AppStrings.translate(
-            locale, "domain.quietHoursLine", ["from": from, "to": to]
-        )
-    }
-
-    // MARK: - #297 how loud each kind of notification is
+    // MARK: - #297 when push notifications arrive
 
     static let deliveryHeadingKey = "domain.deliveryHeading"
-    static var deliveryHeading: String { say(deliveryHeadingKey) }
 
     /// THE PROMISE THAT MAKES A QUIETER SETTING PICKABLE. Without it nobody
     /// chooses one, because the fear is missing the call that mattered — and
     /// they go back to turning notifications off entirely.
     static let deliveryUrgentAlwaysKey = "domain.deliveryUrgentAlways"
-    static var deliveryUrgentAlways: String { say(deliveryUrgentAlwaysKey) }
 
-    static let deliveryImmediateKey = "domain.deliveryImmediate"
-    static var deliveryImmediate: String { say(deliveryImmediateKey) }
-
-    static let deliveryBatchedKey = "domain.deliveryBatched"
-    static var deliveryBatched: String { say(deliveryBatchedKey) }
-
-    static let deliverySummaryKey = "domain.deliverySummary"
-    static var deliverySummary: String { say(deliverySummaryKey) }
-
-    /// Said next to "Once a day", the option people misread as off.
-    static let deliverySummaryDetailKey = "domain.deliverySummaryDetail"
-    static var deliverySummaryDetail: String { say(deliverySummaryDetailKey) }
+    static let deliveryImmediate = "immediate"
+    static let deliveryBatched = "batched"
+    static let deliverySummary = "summary"
 
     /// The categories, in the words a member would use, in display order.
     ///
@@ -200,13 +162,6 @@ enum OnCall {
             ("voicemails", say("domain.categoryVoicemails", locale)),
         ]
     }
-
-    /// The English, for the card that has not been handed a reader yet.
-    static var categoryLabels: [(key: String, label: String)] {
-        localisedCategoryLabels()
-    }
-
-    static let deliveryModes = ["immediate", "batched", "summary"]
 
     static let batchWindowChoices = [5, 15, 30, 60]
 

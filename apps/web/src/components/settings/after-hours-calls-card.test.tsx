@@ -22,6 +22,9 @@ const { updateMutate, greetingRows } = vi.hoisted(() => ({
   greetingRows: { current: [] as Record<string, unknown>[] },
 }));
 
+vi.mock("@/components/settings/greeting-recorder", () => ({
+  GreetingRecorder: ({ useFor }: { useFor: string }) => <button type="button">{useFor}</button>,
+}));
 vi.mock("@/lib/api/companies", () => ({
   useUpdateCompany: () => ({ isPending: false, mutate: updateMutate }),
 }));
@@ -114,7 +117,8 @@ describe("#278 after-hours calling", () => {
     const { unmount } = render(
       <AfterHoursCallsCard company={company()} canEdit />,
     );
-    expect(screen.queryByLabelText("After-hours voice")).toBeNull();
+    expect(screen.queryByLabelText("Callers hear")).toBeNull();
+    expect(screen.queryByRole("button", { name: "after_hours" })).toBeNull();
     unmount();
 
     render(
@@ -123,7 +127,8 @@ describe("#278 after-hours calling", () => {
         canEdit
       />,
     );
-    expect(screen.getByLabelText("After-hours voice")).toBeInstanceOf(Element);
+    expect(screen.getByLabelText("Callers hear")).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "after_hours" })).toBeInstanceOf(Element);
   });
 
   it("AH-C6: a member who cannot edit sees the state, not the controls", () => {

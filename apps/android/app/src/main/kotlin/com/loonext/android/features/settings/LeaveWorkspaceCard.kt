@@ -1,10 +1,8 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.layout.Spacer
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LinkButton
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -14,11 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.CompanyView
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
@@ -40,7 +35,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LeaveWorkspaceCard(
     scope: SettingsScope,
-    company: CompanyView,
+    workspaceName: String,
     onLeft: () -> Unit,
 ) {
     var confirming by remember { mutableStateOf(false) }
@@ -53,22 +48,17 @@ fun LeaveWorkspaceCard(
     SettingsCard(
         anchor = "leave-workspace",
         title = t("settings.leaveTitle"),
-        description = t("settings.leaveIntro"),
+        description = t("settings.leaveIntro", "workspace" to workspaceName),
     ) {
-        ReadOnlyLine(t("settings.leaveAccessEnds"))
-        ReadOnlyLine(t("settings.leaveWorkReturns"))
-        ReadOnlyLine(t("settings.leaveHistoryStays"))
-        ReadOnlyLine(t("settings.leaveComeBack"))
-        InlineError(error)
-        Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { confirming = true }, enabled = !leaving) {
             Text(t("settings.leaveAction"))
         }
+        InlineError(error)
     }
 
     if (confirming) {
         ConfirmDialog(
-            title = t("settings.leaveConfirmTitle", "workspace" to company.name),
+            title = t("settings.leaveConfirmTitle", "workspace" to workspaceName),
             body = t("settings.leaveConfirmBody"),
             confirmLabel = t("settings.leaveAction"),
             pending = leaving,

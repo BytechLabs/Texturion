@@ -207,23 +207,6 @@
    ]
   },
   {
-   "id": "workspace:leave-workspace",
-   "section": "workspace",
-   "anchor": "leave-workspace",
-   "page": null,
-   "en": [
-    "Leave this workspace",
-    "quit",
-    "exit",
-    "leave"
-   ],
-   "fr": [
-    "Quitter cet espace",
-    "partir",
-    "quitter"
-   ]
-  },
-  {
    "id": "workspace:close-workspace",
    "section": "workspace",
    "anchor": "close-workspace",
@@ -748,14 +731,22 @@
     "greeting",
     "transcript",
     "message box",
-    "answering machine"
+    "answering machine",
+    "record greeting",
+    "custom greeting",
+    "recording",
+    "own voice"
    ],
    "fr": [
     "Messagerie vocale",
     "message d'accueil",
     "transcription",
     "boîte vocale",
-    "répondeur"
+    "répondeur",
+    "enregistrer un message",
+    "message d'accueil personnalisé",
+    "enregistrement",
+    "votre propre voix"
    ]
   },
   {
@@ -812,25 +803,6 @@
     "Appels après les heures",
     "appels la nuit",
     "transfert après les heures"
-   ]
-  },
-  {
-   "id": "calling:voice-greeting",
-   "section": "calling",
-   "anchor": "voice-greeting",
-   "page": null,
-   "en": [
-    "Your own voice",
-    "record greeting",
-    "custom greeting",
-    "voicemail greeting",
-    "recording"
-   ],
-   "fr": [
-    "Votre propre voix",
-    "enregistrer un message",
-    "message d'accueil personnalisé",
-    "enregistrement"
    ]
   },
   {
@@ -1447,7 +1419,7 @@
    "anchor": "notification-types",
    "page": null,
    "en": [
-    "When something needs you",
+    "How we reach you",
     "notifications",
     "alerts",
     "push",
@@ -1456,7 +1428,7 @@
     "mute"
    ],
    "fr": [
-    "Quand quelque chose vous concerne",
+    "Comment nous vous joignons",
     "notifications",
     "alertes",
     "push",
@@ -1471,19 +1443,20 @@
    "anchor": "delivery-modes",
    "page": null,
    "en": [
-    "How alerts reach you",
+    "When push notifications arrive",
     "delivery mode",
     "digest",
-    "instant",
-    "email or push",
+    "daily summary",
+    "group notifications",
+    "how often",
     "notification delivery"
    ],
    "fr": [
-    "Comment les alertes vous joignent",
+    "Quand arrivent les notifications poussées",
     "mode de livraison",
-    "résumé",
-    "instantané",
-    "courriel ou push"
+    "résumé quotidien",
+    "regrouper",
+    "fréquence des notifications"
    ]
   },
   {
@@ -1508,6 +1481,31 @@
     "silencieux",
     "fuseau horaire",
     "sommeil"
+   ]
+  },
+  {
+   "id": "notifications:team-notifications",
+   "section": "notifications",
+   "anchor": "team-notifications",
+   "page": null,
+   "en": [
+    "For everyone on your team",
+    "lock screen",
+    "message preview",
+    "hide message text",
+    "privacy",
+    "whole crew",
+    "unanswered",
+    "escalate"
+   ],
+   "fr": [
+    "Pour toute votre équipe",
+    "écran verrouillé",
+    "aperçu du message",
+    "masquer le texte",
+    "confidentialité",
+    "toute l'équipe",
+    "sans réponse"
    ]
   },
   {
@@ -1701,6 +1699,23 @@
     "mfa",
     "sécurité",
     "codes de récupération"
+   ]
+  },
+  {
+   "id": "account:leave-workspace",
+   "section": "account",
+   "anchor": "leave-workspace",
+   "page": null,
+   "en": [
+    "Leave this workspace",
+    "quit",
+    "exit",
+    "leave"
+   ],
+   "fr": [
+    "Quitter cet espace",
+    "partir",
+    "quitter"
    ]
   },
   {
@@ -2016,7 +2031,7 @@
     "notifications:quiet-hours-row",
     "workspace:time-zone",
     "workspace:night-texting",
-    "workspace:leave-workspace"
+    "account:leave-workspace"
    ]
   },
   {
@@ -2063,8 +2078,7 @@
    "visible": "all",
    "ids": [
     "calling:voicemail",
-    "ai:ai-voicemail",
-    "calling:voice-greeting"
+    "ai:ai-voicemail"
    ]
   },
   {
@@ -2222,7 +2236,7 @@
    "visible": "all",
    "ids": [
     "workspace:night-texting",
-    "workspace:leave-workspace",
+    "account:leave-workspace",
     "calling:after-hours-calls",
     "notifications:quiet-hours-row",
     "profile:theme",
@@ -2319,7 +2333,8 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row"
+    "notifications:quiet-hours-row",
+    "account:leave-workspace"
    ]
   },
   {
@@ -2470,6 +2485,7 @@
    "locale": "fr",
    "visible": "member",
    "ids": [
+    "account:leave-workspace",
     "notifications:quiet-hours-row",
     "profile:theme",
     "profile:sign-out"

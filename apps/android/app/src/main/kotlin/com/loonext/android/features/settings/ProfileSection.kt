@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
  * reauthentication-nonce retry when the session is stale).
  */
 @Composable
-fun ProfileSection(scope: SettingsScope, onSignOut: () -> Unit) {
+fun ProfileSection(scope: SettingsScope, workspaceName: String, onSignOut: () -> Unit) {
     val authClient = remember(scope.graph) {
         SettingsAuthClient(
             client = scope.graph.http,
@@ -87,6 +87,12 @@ fun ProfileSection(scope: SettingsScope, onSignOut: () -> Unit) {
     // how somebody proves they are you.
     TwoFactorCard(scope)
     SignOutCard(onSignOut)
+    // #406: here because every role can open this screen. Workspace settings are
+    // for owners and admins only. An owner leaving would strand a workspace
+    // nobody can run (#332).
+    if (scope.role != "owner") {
+        LeaveWorkspaceCard(scope, workspaceName, onLeft = onSignOut)
+    }
     // #346: last — leaving is not one of the everyday account settings.
     DeleteAccountCard(scope, onDeleted = onSignOut)
 }

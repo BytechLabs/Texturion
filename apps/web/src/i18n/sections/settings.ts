@@ -176,12 +176,8 @@ export const settingsEn = {
     "You haven't set business hours yet, so nothing here can happen — every " +
     "hour is a working hour until you do. Set them under Settings → Hours.",
   afterHoursGroupAria: "After-hours calling",
-  afterHoursVoiceLabel: "After-hours voice",
-  afterHoursSameGreeting: "The same greeting as always",
-  afterHoursGreetingNote:
-    'Played only outside your hours. "We\'re closed until Monday" and ' +
-    '"we\'re on another job" are different messages, and one greeting cannot ' +
-    "be both.",
+  afterHoursVoiceLabel: "Callers hear",
+  afterHoursSameGreeting: "Your usual greeting",
   afterHoursAdminOnly: "Only owners and admins can change after-hours calling.",
   afterHoursSaved: "After-hours calling updated.",
   afterHoursGreetingSaved: "After-hours greeting updated.",
@@ -433,9 +429,9 @@ export const settingsEn = {
   /* How loud each kind of notification is (#297). */
   deliveryBatchEvery: "Group them every",
   deliveryBatchMinutes: "{minutes} minutes",
-  deliverySummaryAt: "Daily summary at",
-  deliverySummaryOn: "Who is waiting and what is due, once a day.",
-  deliverySummaryOff: "Off. Leave it blank for no summary.",
+  deliverySummaryLabel: "Daily summary",
+  deliverySummaryBody: "Who is waiting and what is due.",
+  deliverySummaryTimeAria: "Time of your daily summary",
   deliveryModesSaveFailed: "Couldn't save that.",
 
   /* One signed-in device (#236). */
@@ -623,12 +619,8 @@ export const settingsEn = {
   /* Chasing an unanswered lead (#463). */
   leadChaseLabel: "Tell the whole crew after {minutes} minutes",
   leadChaseHelp:
-    "When a conversation is assigned to one person and they still haven't " +
-    "replied, notify everyone who can see it. Business hours only, and never " +
-    "someone who has turned their own notifications off.",
-  leadChaseScope: "This one is for the whole workspace, not just you",
-  leadChaseAdminOnly: " — only owners and admins can change it.",
-  leadChaseSaveFailed: "Couldn't save that. Try again.",
+    "When the person a conversation is assigned to hasn't replied. During " +
+    "business hours only.",
 
   /* Where customers come from (#301). */
   leadSourcesTitle: "Where customers come from",
@@ -659,23 +651,13 @@ export const settingsEn = {
   /* Leaving a workspace yourself (#406). */
   leaveWorkspaceTitle: "Leave this workspace",
   leaveWorkspaceDescription:
-    "End your own access to this workspace. You can do this yourself — you " +
-    "don't need to ask an owner.",
-  leaveWorkspaceAccessEnds:
-    "Your access ends straight away, on every device you’re signed in on.",
-  leaveWorkspaceHandoff:
-    "Anything you were working on goes back to the team, so nothing is left " +
-    "pointing at someone who has gone.",
-  leaveWorkspaceRecordStays:
-    "Messages you sent stay on the record under your name. Leaving doesn’t " +
-    "erase your work, and isn’t meant to.",
-  leaveWorkspaceComeBack:
-    "To come back, someone in the workspace has to invite you again.",
+    "End your own access to {name}. Your open work goes back to the team.",
   leaveWorkspaceAction: "Leave workspace",
   leaveWorkspaceConfirmTitle: "Leave {name}?",
   leaveWorkspaceConfirmDescription:
-    "Your access ends now and your open work goes back to the team. To come " +
-    "back, someone will need to invite you again.",
+    "Your access ends now, on every device. Messages you sent stay, and " +
+    "your open work goes back to the team. To come back, someone will need " +
+    "to invite you again.",
   leaveWorkspaceStay: "Stay",
   leaveWorkspaceLeaving: "Leaving…",
   leaveWorkspaceDone: "You've left the workspace.",
@@ -938,12 +920,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "peut se produire — chaque heure est une heure de travail tant que ce " +
     "n'est pas fait. Définissez-les dans Paramètres → Heures.",
   afterHoursGroupAria: "Appels en dehors des heures",
-  afterHoursVoiceLabel: "Voix en dehors des heures",
-  afterHoursSameGreeting: "Le même message d'accueil que d'habitude",
-  afterHoursGreetingNote:
-    "Joué uniquement en dehors de vos heures. « Nous sommes fermés jusqu'à " +
-    "lundi » et « nous sommes sur un autre chantier » sont deux messages " +
-    "différents, et un seul accueil ne peut pas être les deux.",
+  afterHoursVoiceLabel: "L'appelant entend",
+  afterHoursSameGreeting: "Votre message d'accueil habituel",
   afterHoursAdminOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier les " +
     "appels en dehors des heures.",
@@ -1198,9 +1176,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   deliveryBatchEvery: "Les regrouper toutes les",
   deliveryBatchMinutes: "{minutes} minutes",
-  deliverySummaryAt: "Résumé quotidien à",
-  deliverySummaryOn: "Qui attend et ce qui est dû, une fois par jour.",
-  deliverySummaryOff: "Désactivé. Laissez vide pour ne pas avoir de résumé.",
+  deliverySummaryLabel: "Résumé quotidien",
+  deliverySummaryBody: "Qui attend et ce qui est dû.",
+  deliverySummaryTimeAria: "Heure de votre résumé quotidien",
   deliveryModesSaveFailed: "Impossible d'enregistrer.",
 
   deviceWeb: "Navigateur web",
@@ -1399,15 +1377,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   leadChaseLabel: "Prévenir toute l'équipe après {minutes} minutes",
   leadChaseHelp:
-    "Quand une conversation est assignée à une personne et qu'elle n'a " +
-    "toujours pas répondu, prévenir tous ceux qui la voient. Pendant les " +
-    "heures d'ouverture seulement, et jamais quelqu'un qui a désactivé ses " +
-    "propres notifications.",
-  leadChaseScope:
-    "Ce réglage vaut pour tout l'espace de travail, pas seulement pour vous",
-  leadChaseAdminOnly:
-    " — seuls les propriétaires et les administrateurs peuvent le changer.",
-  leadChaseSaveFailed: "Impossible d'enregistrer. Réessayez.",
+    "Quand la personne à qui une conversation est assignée n'a pas " +
+    "répondu. Pendant les heures d'ouverture seulement.",
 
   leadSourcesTitle: "D'où viennent les clients",
   leadSourcesDescription:
@@ -1438,23 +1409,13 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   leaveWorkspaceTitle: "Quitter cet espace de travail",
   leaveWorkspaceDescription:
-    "Mettez fin à votre propre accès à cet espace de travail. Vous pouvez le " +
-    "faire vous-même — vous n'avez pas à demander à un propriétaire.",
-  leaveWorkspaceAccessEnds:
-    "Votre accès prend fin immédiatement, sur chaque appareil où vous êtes " +
-    "connecté.",
-  leaveWorkspaceHandoff:
-    "Tout ce sur quoi vous travailliez retourne à l'équipe, pour que rien ne " +
-    "reste rattaché à quelqu'un qui est parti.",
-  leaveWorkspaceRecordStays:
-    "Les textos que vous avez envoyés restent au dossier sous votre nom. " +
-    "Partir n'efface pas votre travail, et ce n'est pas le but.",
-  leaveWorkspaceComeBack:
-    "Pour revenir, quelqu'un de l'espace de travail doit vous réinviter.",
+    "Mettez fin à votre accès à {name}. Votre travail en cours retourne à " +
+    "l'équipe.",
   leaveWorkspaceAction: "Quitter l'espace de travail",
   leaveWorkspaceConfirmTitle: "Quitter {name} ?",
   leaveWorkspaceConfirmDescription:
-    "Votre accès prend fin maintenant et votre travail en cours retourne à " +
+    "Votre accès prend fin maintenant, sur tous vos appareils. Les textos " +
+    "que vous avez envoyés restent, et votre travail en cours retourne à " +
     "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
   leaveWorkspaceStay: "Rester",
   leaveWorkspaceLeaving: "Départ…",

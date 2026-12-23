@@ -8,6 +8,7 @@ import { ChangeEmailCard } from "@/components/settings/change-email-card";
 import { ChangePasswordCard } from "@/components/settings/change-password-card";
 import { TwoFactorCard } from "@/components/settings/two-factor-card";
 import { DeleteAccountCard } from "@/components/settings/delete-account-card";
+import { LeaveWorkspaceCard } from "@/components/settings/leave-workspace-card";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -93,6 +94,10 @@ export default function AccountSettingsPage() {
           {/* #314: directly under the password, because it is the same
               question — how somebody proves they are you. */}
           <TwoFactorCard />
+
+          {/* #406: here because every role can open this page. Workspace
+              settings are for owners and admins only. */}
+          <LeaveWorkspaceCard />
 
           {/* #346: last on the page — leaving is not one of the everyday
               account settings and should not sit among them. */}

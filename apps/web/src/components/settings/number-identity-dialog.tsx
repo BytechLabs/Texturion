@@ -76,6 +76,7 @@ export function NumberIdentityDialog({
   // #309: only fetched while the dialog is open, and only to put NAMES on
   // the ids the identity already carries.
   const greetings = useVoicemailGreetings(open);
+  const recordings = greetings.data?.data ?? [];
   const sources = useLeadSources(open);
 
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -184,13 +185,9 @@ export function NumberIdentityDialog({
 
               A select rather than a list of radios: a workspace can hold
               several greetings and this is one line in a dialog about five
-              other things. The written-words option is FIRST and is the
-              default position, because it is what every line does until
-              somebody chooses otherwise — and because it is the only option
-              that is guaranteed to exist. *Applying: Zen of Clarity, and
-              Smart Defaults on the option that is always available.*
+              other things. *Applying: Zen of Clarity.*
             */}
-            {(greetings.data?.data.length ?? 0) > 0 && (
+            {recordings.length > 0 && (
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <Label htmlFor="identity-greeting">
@@ -216,19 +213,22 @@ export function NumberIdentityDialog({
                 </div>
                 <SimpleSelect
                   id="identity-greeting"
-                  value={identity.data.voicemail_greeting_id.value ?? WRITTEN}
+                  value={
+                    identity.data.voicemail_greeting_id.inherited
+                      ? INHERIT
+                      : (identity.data.voicemail_greeting_id.value ?? INHERIT)
+                  }
                   onValueChange={(next) =>
                     void save.mutateAsync({
-                      voicemail_greeting_id: next === WRITTEN ? null : next,
+                      voicemail_greeting_id: next === INHERIT ? null : next,
                     })
                   }
-                  options={[
-                    { value: WRITTEN, label: t("settingsMore.numberIdentityWrittenGreeting") },
-                    ...(greetings.data?.data ?? []).map((row) => ({
-                      value: row.id,
-                      label: row.name,
-                    })),
-                  ]}
+                  options={voiceOptions(
+                    t,
+                    recordings,
+                    identity.data,
+                    company.data?.voicemail_greeting_id,
+                  )}
                 />
                 <p className="text-[12px] text-app-muted-2">
                   {t("settingsMore.numberIdentityVoiceHint")}
@@ -511,15 +511,6 @@ type ClearableField =
   | "ring_strategy"
   | "ring_seconds";
 
-/**
- * The select's stand-in for "no recording".
- *
- * A Radix Select cannot hold an empty-string value, and null is not a value it
- * can carry at all — so the written-words option needs a sentinel. It is
- * translated back to null on the way out, which is what the column means.
- */
-const WRITTEN = "__written__";
-
 /** The select's "follow the workspace" sentinel — Radix cannot hold null. */
 const INHERIT = "__inherit__";
 
@@ -576,6 +567,35 @@ function inheritableOptions<T extends string | number>({
     ...choices
       .filter((value) => offeredBesideDefault(value, known, override))
       .map((value) => ({ value: String(value), label: labelOf(value) })),
+  ];
+}
+
+/**
+ * A line's own recording, or what it plays without one: its own written words
+ * when it has them, else whatever the workspace plays.
+ */
+function voiceOptions(
+  t: Translate,
+  recordings: { id: string; name: string }[],
+  identity: NumberIdentity,
+  workspaceRecordingId: string | null | undefined,
+): SimpleSelectOption[] {
+  const followed = identity.voicemail_greeting.inherited
+    ? recordings.find((row) => row.id === workspaceRecordingId)
+    : undefined;
+  const chosen = identity.voicemail_greeting_id.inherited
+    ? null
+    : identity.voicemail_greeting_id.value;
+  return [
+    {
+      value: INHERIT,
+      label: followed
+        ? t("settingsMore.sameAsWorkspaceNamed", { value: followed.name })
+        : t("settingsMore.numberIdentityWrittenGreeting"),
+    },
+    ...recordings
+      .filter((row) => offeredBesideDefault(row.id, followed?.id, chosen))
+      .map((row) => ({ value: row.id, label: row.name })),
   ];
 }
 

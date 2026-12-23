@@ -109,42 +109,15 @@ object OnCall {
     // -- #244 a member's own quiet hours -----------------------------------
 
     const val QUIET_HEADING_KEY = "domain.quietHoursHeading"
-    val QUIET_HEADING: String get() = say(QUIET_HEADING_KEY)
-
-    /**
-     * THE LOAD-BEARING SENTENCE. The reason people do not set quiet hours is
-     * the fear of missing the emergency, so a control that offers silence
-     * without saying what still gets through does not get switched on — and
-     * the member goes back to turning notifications off entirely.
-     */
     const val QUIET_REASSURANCE_KEY = "domain.quietHoursReassurance"
-    val QUIET_REASSURANCE: String get() = say(QUIET_REASSURANCE_KEY)
-
-    const val QUIET_OFF_KEY = "domain.quietHoursOff"
-    val QUIET_OFF: String get() = say(QUIET_OFF_KEY)
-
-    const val QUIET_ON_KEY = "domain.quietHoursOn"
-    val QUIET_ON: String get() = say(QUIET_ON_KEY)
-
-    const val QUIET_SCOPE_KEY = "domain.quietHoursScope"
-    val QUIET_SCOPE: String get() = say(QUIET_SCOPE_KEY)
 
     /** The window most people want, offered rather than imposed. */
     const val QUIET_DEFAULT_FROM = "22:00"
     const val QUIET_DEFAULT_TO = "07:00"
 
-    /** One sentence, for the same reason [line] is one. */
-    fun quietHoursLine(from: String, to: String, locale: String? = null): String =
-        AppStrings.translate(
-            locale,
-            "domain.quietHoursLine",
-            mapOf("from" to from, "to" to to),
-        )
-
-    // -- #297 how loud each kind of notification is ------------------------
+    // -- #297 when push notifications arrive --------------------------------
 
     const val DELIVERY_HEADING_KEY = "domain.deliveryHeading"
-    val DELIVERY_HEADING: String get() = say(DELIVERY_HEADING_KEY)
 
     /**
      * THE PROMISE THAT MAKES A QUIETER SETTING PICKABLE. Without it nobody
@@ -152,18 +125,10 @@ object OnCall {
      * they go back to turning notifications off entirely.
      */
     const val DELIVERY_URGENT_ALWAYS_KEY = "domain.deliveryUrgentAlways"
-    val DELIVERY_URGENT_ALWAYS: String get() = say(DELIVERY_URGENT_ALWAYS_KEY)
 
-    const val DELIVERY_IMMEDIATE_KEY = "domain.deliveryImmediate"
-    const val DELIVERY_BATCHED_KEY = "domain.deliveryBatched"
-    const val DELIVERY_SUMMARY_KEY = "domain.deliverySummary"
-    val DELIVERY_IMMEDIATE: String get() = say(DELIVERY_IMMEDIATE_KEY)
-    val DELIVERY_BATCHED: String get() = say(DELIVERY_BATCHED_KEY)
-    val DELIVERY_SUMMARY: String get() = say(DELIVERY_SUMMARY_KEY)
-
-    /** Said next to "Once a day", the option people misread as off. */
-    const val DELIVERY_SUMMARY_DETAIL_KEY = "domain.deliverySummaryDetail"
-    val DELIVERY_SUMMARY_DETAIL: String get() = say(DELIVERY_SUMMARY_DETAIL_KEY)
+    const val DELIVERY_IMMEDIATE = "immediate"
+    const val DELIVERY_BATCHED = "batched"
+    const val DELIVERY_SUMMARY = "summary"
 
     /**
      * The categories, in the words a member would use.
@@ -186,10 +151,6 @@ object OnCall {
 
     fun categoryLabels(locale: String? = null): Map<String, String> =
         CATEGORY_KEYS.mapValues { (_, key) -> say(key, locale) }
-
-    val CATEGORY_LABELS: Map<String, String> get() = categoryLabels()
-
-    val DELIVERY_MODES = listOf("immediate", "batched", "summary")
 
     val BATCH_WINDOW_CHOICES = listOf(5, 15, 30, 60)
 

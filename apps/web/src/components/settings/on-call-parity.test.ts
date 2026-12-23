@@ -45,28 +45,23 @@ const FRAGMENTS: readonly string[] = [
   "has this",
   "You have this. The rest of the crew has been told.",
   "was told first",
-  // #244's quiet hours. The reassurance is the load-bearing one: without it
-  // nobody switches the window on, because the fear is missing the emergency.
   "Quiet hours",
-  "Ordinary messages wait until quiet hours end. New emergencies, on-call pages, ",
-  "and alerts nobody picked up still come through.",
-  "Off — every notification reaches you at any hour.",
-  "Quiet from",
-  "This applies to this workspace only.",
-  // #297's volume control. The urgent-always promise is the load-bearing one:
-  // without it nobody picks a quieter mode, and a client that dropped it would
-  // be offering silence with no reassurance attached.
-  "How much we tell you",
-  "An emergency, a page while you are on call, or an alert nobody picked ",
-  "up always arrives straight away, whatever you choose here.",
+  "Notifications wait until quiet hours end.",
+  // #297. The promise about emergencies is what makes a quieter choice safe to
+  // pick, so every client has to make it.
+  "When push notifications arrive",
+  "Emergencies, on-call alerts and alerts nobody picked up always come straight through.",
   "Straight away",
+  "Each one as it happens.",
   "Grouped up",
+  "One notification covers everything since the last one.",
   "Once a day",
-  "Held for your daily summary, not discarded.",
-  "Texts on my tasks",
-  "Texts on anyone's tasks",
-  "When somebody @s me",
-  "Work handed to me",
+  "Everything waits for your daily summary.",
+  "Different for each kind",
+  "Texts in conversations assigned to me",
+  "Texts in other conversations",
+  "When a teammate mentions me",
+  "Conversations and tasks assigned to me",
   "Missed calls",
   "Voicemails",
 ];

@@ -419,48 +419,29 @@ private let settingsContactFieldsFr: [String: String] = [
 private let settingsLeaveEn: [String: String] = [
     "settings.leaveTitle": "Leave this workspace",
     "settings.leaveIntro":
-        "End your own access to this workspace. You can do this yourself — you "
-        + "don't need to ask an owner.",
-    "settings.leaveAccessEnds":
-        "Your access ends straight away, on every device you're signed in on.",
-    "settings.leaveWorkReturns":
-        "Anything you were working on goes back to the team, so nothing is left "
-        + "pointing at someone who has gone.",
-    "settings.leaveHistoryStays":
-        "Messages you sent stay on the record under your name. Leaving doesn't "
-        + "erase your work, and isn't meant to.",
-    "settings.leaveComeBack":
-        "To come back, someone in the workspace has to invite you again.",
+        "End your own access to {workspace}. Your open work goes back to the "
+        + "team.",
     "settings.leaveAction": "Leave workspace",
     "settings.leavePending": "Leaving…",
     "settings.leaveConfirmTitle": "Leave {workspace}?",
     "settings.leaveConfirmBody":
-        "Your access ends now and your open work goes back to the team. To come "
-        + "back, someone will need to invite you again.",
+        "Your access ends now, on every device. Messages you sent stay, and "
+        + "your open work goes back to the team. To come back, someone will need "
+        + "to invite you again.",
     "settings.leaveStay": "Stay",
 ]
 
 private let settingsLeaveFr: [String: String] = [
     "settings.leaveTitle": "Quitter cet espace de travail",
     "settings.leaveIntro":
-        "Mettez fin vous-même à votre accès à cet espace de travail. Vous pouvez "
-        + "le faire vous-même — vous n'avez pas à le demander à un propriétaire.",
-    "settings.leaveAccessEnds":
-        "Votre accès prend fin immédiatement, sur chaque appareil où vous êtes "
-        + "connecté.",
-    "settings.leaveWorkReturns":
-        "Tout ce sur quoi vous travailliez retourne à l'équipe : rien ne reste "
-        + "rattaché à quelqu'un qui est parti.",
-    "settings.leaveHistoryStays":
-        "Les textos que vous avez envoyés restent au dossier sous votre nom. "
-        + "Partir n'efface pas votre travail, et ce n'est pas le but.",
-    "settings.leaveComeBack":
-        "Pour revenir, quelqu'un de l'espace de travail doit vous réinviter.",
+        "Mettez fin à votre accès à {workspace}. Votre travail en cours "
+        + "retourne à l'équipe.",
     "settings.leaveAction": "Quitter l'espace de travail",
     "settings.leavePending": "Départ en cours…",
     "settings.leaveConfirmTitle": "Quitter {workspace} ?",
     "settings.leaveConfirmBody":
-        "Votre accès prend fin maintenant et votre travail en cours retourne à "
+        "Votre accès prend fin maintenant, sur tous vos appareils. Les textos "
+        + "que vous avez envoyés restent, et votre travail en cours retourne à "
         + "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay": "Rester",
 ]
@@ -1008,12 +989,11 @@ private let settingsCallingEn: [String: String] = [
     "settings.textBackReadOnly":
         "Only owners and admins can change the missed-call text-back.",
 
-    "settings.voicemailTitle": "Voicemail greeting",
+    "settings.voicemailTitle": "Voicemail",
     "settings.voicemailIntro":
-        "When nobody answers in the app, the caller hears this greeting and can "
-        + "leave a message up to two minutes. Voicemails land in the call log and the "
-        + "caller's conversation, ready to play.",
-    "settings.voicemailPreviewLabel": "What callers hear",
+        "When nobody answers, callers hear your greeting and can leave a message.",
+    "settings.voicemailPreviewLabel": "Callers hear",
+    "settings.voicemailReadAloud": "Read aloud to callers.",
     "settings.voicemailSaveAction": "Save greeting",
     "settings.voicemailSaved": "Voicemail greeting saved.",
     "settings.voicemailReadOnly":
@@ -1056,6 +1036,7 @@ private let settingsCallingEn: [String: String] = [
         "After hours, the caller goes straight to your greeting instead of ringing "
         + "out first — unless somebody is on call, who still rings.",
     "settings.afterHoursUpdated": "After-hours calling updated.",
+    "settings.afterHoursUsualGreeting": "Your usual greeting",
     "settings.afterHoursReadOnly":
         "Only owners and admins can change after-hours calling.",
 
@@ -1139,13 +1120,11 @@ private let settingsCallingFr: [String: String] = [
         "Seuls les propriétaires et les administrateurs peuvent modifier la réponse "
         + "aux appels manqués.",
 
-    "settings.voicemailTitle": "Message d'accueil de la boîte vocale",
+    "settings.voicemailTitle": "Messagerie vocale",
     "settings.voicemailIntro":
-        "Quand personne ne répond dans l'application, l'appelant entend ce message "
-        + "d'accueil et peut laisser un message d'au plus deux minutes. Les messages "
-        + "vocaux arrivent dans le journal d'appels et dans la conversation de "
-        + "l'appelant, prêts à être écoutés.",
-    "settings.voicemailPreviewLabel": "Ce que les appelants entendent",
+        "Quand personne ne répond, l'appelant entend votre message et peut en laisser un.",
+    "settings.voicemailPreviewLabel": "L'appelant entend",
+    "settings.voicemailReadAloud": "Lu à voix haute aux appelants.",
     "settings.voicemailSaveAction": "Enregistrer le message d'accueil",
     "settings.voicemailSaved": "Message d'accueil enregistré.",
     "settings.voicemailReadOnly":
@@ -1196,6 +1175,7 @@ private let settingsCallingFr: [String: String] = [
         + "lieu de faire sonner d'abord — sauf si quelqu'un est de garde, auquel cas "
         + "son téléphone sonne.",
     "settings.afterHoursUpdated": "Appels après les heures mis à jour.",
+    "settings.afterHoursUsualGreeting": "Votre message d'accueil habituel",
     "settings.afterHoursReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier les appels "
         + "après les heures.",

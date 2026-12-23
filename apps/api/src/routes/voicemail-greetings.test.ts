@@ -173,11 +173,11 @@ function buildHarness(
 }
 
 /** POST body for the capture-call route. */
-function captureCall(name: string, to: string): RequestInit {
+function captureCall(name: string, to: string, useFor?: string): RequestInit {
   return {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, to }),
+    body: JSON.stringify({ name, to, use_for: useFor }),
   };
 }
 
@@ -186,8 +186,10 @@ function upload(fields: {
   durationMs?: string;
   type?: string;
   bytes?: Uint8Array;
+  useFor?: string;
 }) {
   const form = new FormData();
+  if (fields.useFor !== undefined) form.set("use_for", fields.useFor);
   if (fields.name !== undefined) form.set("name", fields.name);
   if (fields.durationMs !== undefined) form.set("duration_ms", fields.durationMs);
   form.set(
@@ -212,6 +214,32 @@ describe("#309 recording a greeting", () => {
     expect(body.name).toBe("After hours");
     expect(body.duration_ms).toBe(8200);
     expect(harness.storage.uploads).toHaveLength(1);
+    expect(harness.rest.rows("companies")[0].voicemail_greeting_id).toBeUndefined();
+  });
+
+  it.each([
+    ["voicemail", "voicemail_greeting_id"],
+    ["after_hours", "after_hours_greeting_id"],
+  ])("puts a recording made for %s to work as it is saved", async (useFor, column) => {
+    const harness = buildHarness();
+    const res = await harness.request(
+      "/v1/voicemail-greetings",
+      upload({ name: "Greeting", durationMs: "8200", useFor }),
+    );
+    expect(res.status).toBe(201);
+    const { id } = await res.json<{ id: string }>();
+    expect(id).toBeTypeOf("string");
+    expect(harness.rest.rows("companies")[0][column]).toBe(id);
+  });
+
+  it("refuses a use it does not know before storing anything", async () => {
+    const harness = buildHarness();
+    const res = await harness.request(
+      "/v1/voicemail-greetings",
+      upload({ name: "Greeting", durationMs: "8200", useFor: "hold_music" }),
+    );
+    expect(res.status).toBe(422);
+    expect(harness.storage.uploads).toHaveLength(0);
   });
 
   it("VG-R2: a greeting nobody would sit through is refused, in words", async () => {
@@ -298,6 +326,17 @@ describe("#309 recording a greeting by phone", () => {
       Date.now(),
     );
     expect(parsed).toEqual({ companyId: COMPANY_ID, name: "After hours", locale: "en" });
+  });
+
+  it("carries what the recording is for on the call that makes it", async () => {
+    const harness = buildHarness();
+    await harness.request(
+      "/v1/voicemail-greetings/capture-call",
+      captureCall("Greeting", "613 555 0199", "voicemail"),
+    );
+    const tag = harness.dials[0].client_state as string;
+    await expect(parseGreetingCaptureState(harness.env, tag, Date.now()))
+      .resolves.toMatchObject({ name: "Greeting", useFor: "voicemail" });
   });
 
   it.each([

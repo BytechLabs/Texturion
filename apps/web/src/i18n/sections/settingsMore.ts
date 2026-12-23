@@ -541,13 +541,7 @@ export const settingsMoreEn = {
   saveThatFailedRetry: "Couldn't save that. Try again.",
   pushContentLabel: "Show message text on lock screens",
   pushContentBody:
-    "Notifications show who texted and the first line of what they said, so " +
-    "the crew can tell a lead from a “thanks” without unlocking. Turn this " +
-    "off and they'll still see who it was, but never what a customer wrote — " +
-    "useful if phones are out on the job, in other people's homes.",
-  pushContentScope: "This one is for the whole workspace, not just you",
-  pushContentScopeEnd: ".",
-  pushContentScopeOwnersOnly: " — only owners and admins can change it.",
+    "When off, notifications show who wrote but not the message.",
   quietFromAria: "Quiet from",
   quietUntilAria: "Quiet until",
   quietTo: "to",
@@ -1201,50 +1195,32 @@ export const settingsMoreEn = {
   tfaTurnItOff: "Turn it off",
 
   /* Your own voice (#309) */
-  greetingTitle: "Your own voice",
-  greetingDescription:
-    "Record the greeting yourself instead of having it read aloud. Callers " +
-    "hear a person, which is the thing you are actually selling.",
-  greetingDefaultName: "After hours",
-  greetingNoneYet:
-    "Nothing recorded yet — callers hear the written greeting, read aloud.",
-  greetingPickOne:
-    "Pick one on a number under Settings → Numbers to use it. Anything you " +
-    "have not chosen stays unused.",
+  greetingDefaultName: "Voicemail greeting",
+  greetingDefaultNameAfterHours: "After-hours greeting",
   greetingDeleteAria: "Delete {name}",
   greetingMicDenied:
-    "Your browser did not give us the microphone. Allow it in the address " +
-    "bar, then try again.",
-  greetingTooLong:
-    "That is longer than two minutes. A caller waiting for the beep will hang " +
-    "up first.",
-  greetingSaved: "Saved. Choose it on a number to use it.",
-  greetingNamedSaved: "“{name}” saved. Choose it on a number to use it.",
+    "Your browser blocked the microphone. Allow it in the address bar and try " +
+    "again, or record by phone.",
+  greetingTooLong: "Keep the recording under two minutes.",
+  greetingSaved: "Callers now hear your recording.",
+  greetingSavedAfterHours: "Callers now hear your recording after hours.",
   greetingDeleted: "Deleted.",
   greetingDeleteFailed: "That could not be deleted.",
   greetingCallFailed: "We could not start that call.",
-  greetingHearItBack: "Hear it back",
-  greetingTakeLength: "{length} · this is exactly what a caller gets.",
-  greetingNameIt: "Name it",
+  greetingHearItBack: "Your recording ({length})",
+  greetingNameIt: "Name",
   greetingRecordAgain: "Record again",
-  greetingSaveAction: "Save greeting",
-  greetingRecordingNow: "Recording… speak now.",
+  greetingSaveAction: "Use this recording",
+  greetingRecordingNow: "Recording. Speak now, up to two minutes.",
   greetingStop: "Stop",
-  greetingUpToTwoMinutes: "Up to two minutes.",
-  greetingRecord: "Record",
-  greetingCallMeInstead: "Have us call you instead",
-  greetingRatherPhone: "Rather do it on the phone?",
+  greetingRecord: "Record your own voice",
+  greetingRecordAfterHours: "Record an after-hours greeting",
+  greetingRecordAnother: "Record another",
+  greetingRecordByPhone: "Record by phone",
   greetingCallingNow: "Calling {number} now",
-  greetingAnswerAndListen: "Answer, and you'll hear what to do.",
-  greetingStepBeep: "Wait for the beep.",
-  greetingStepSpeak: "Say what you want your callers to hear.",
-  greetingStepHangUp: "Hang up. It saves itself.",
-  greetingWillAppear:
-    "It'll appear below as “{name}” when it lands. You can close this.",
-  greetingPhoneTitle: "Record it on the phone",
-  greetingPhoneBody:
-    "We'll ring you, you speak after the beep, and you hang up. No microphone " +
-    "permission, nothing to hold.",
+  greetingPhoneBody: "We'll call you. Speak after the beep, then hang up.",
+  greetingPhoneSteps:
+    "Answer, speak after the beep, then hang up. You can close this window.",
   greetingYourNumber: "Your number",
   greetingCalling: "Calling…",
   greetingCallMe: "Call me",
@@ -1787,16 +1763,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   saveThatFailedRetry: "Impossible d'enregistrer cela. Réessayez.",
   pushContentLabel: "Afficher le texte des messages sur l'écran verrouillé",
   pushContentBody:
-    "Les notifications montrent qui a texté et la première ligne du message, " +
-    "pour que l'équipe distingue une demande d'un « merci » sans déverrouiller. " +
-    "Désactivez cette option et l'équipe verra encore qui a écrit, mais jamais " +
-    "ce que le client a écrit — utile si les téléphones sortent sur les " +
-    "chantiers, chez d'autres personnes.",
-  pushContentScope:
-    "Ce réglage vaut pour tout l'espace de travail, pas seulement pour vous",
-  pushContentScopeEnd: ".",
-  pushContentScopeOwnersOnly:
-    " — seuls les propriétaires et les administrateurs peuvent le modifier.",
+    "Si désactivé, les notifications montrent qui a écrit, mais pas le " +
+    "message.",
   quietFromAria: "Silence à partir de",
   quietUntilAria: "Silence jusqu'à",
   quietTo: "à",
@@ -2508,56 +2476,33 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tfaKeepItOn: "La garder activée",
   tfaTurnItOff: "La désactiver",
 
-  greetingTitle: "Votre propre voix",
-  greetingDescription:
-    "Enregistrez vous-même le message d'accueil au lieu de le faire lire à " +
-    "voix haute. Les appelants entendent une personne, ce qui est justement " +
-    "ce que vous vendez.",
-  greetingDefaultName: "En dehors des heures",
-  greetingNoneYet:
-    "Rien d'enregistré pour l'instant — les appelants entendent le message " +
-    "écrit, lu à voix haute.",
-  greetingPickOne:
-    "Choisissez-en un sur un numéro sous Paramètres → Numéros pour l'utiliser. " +
-    "Tout ce que vous n'avez pas choisi reste inutilisé.",
+  greetingDefaultName: "Message d'accueil",
+  greetingDefaultNameAfterHours: "Message d'accueil hors des heures",
   greetingDeleteAria: "Supprimer {name}",
   greetingMicDenied:
-    "Votre navigateur ne nous a pas donné accès au microphone. Autorisez-le " +
-    "dans la barre d'adresse, puis réessayez.",
-  greetingTooLong:
-    "C'est plus long que deux minutes. Un appelant qui attend le bip " +
-    "raccrochera avant.",
-  greetingSaved:
-    "Enregistré. Choisissez-le sur un numéro pour l'utiliser.",
-  greetingNamedSaved:
-    "« {name} » enregistré. Choisissez-le sur un numéro pour l'utiliser.",
+    "Votre navigateur a bloqué le microphone. Autorisez-le dans la barre " +
+    "d'adresse et réessayez, ou enregistrez par téléphone.",
+  greetingTooLong: "L'enregistrement doit durer moins de deux minutes.",
+  greetingSaved: "Vos appelants entendent maintenant votre enregistrement.",
+  greetingSavedAfterHours:
+    "Vos appelants entendent maintenant votre enregistrement en dehors des heures.",
   greetingDeleted: "Supprimé.",
   greetingDeleteFailed: "La suppression a échoué.",
   greetingCallFailed: "Nous n'avons pas pu lancer cet appel.",
-  greetingHearItBack: "Réécoutez-le",
-  greetingTakeLength:
-    "{length} · c'est exactement ce qu'un appelant reçoit.",
-  greetingNameIt: "Nommez-le",
+  greetingHearItBack: "Votre enregistrement ({length})",
+  greetingNameIt: "Nom",
   greetingRecordAgain: "Enregistrer de nouveau",
-  greetingSaveAction: "Enregistrer le message",
-  greetingRecordingNow: "Enregistrement… parlez maintenant.",
+  greetingSaveAction: "Utiliser cet enregistrement",
+  greetingRecordingNow: "Enregistrement en cours. Parlez, jusqu'à deux minutes.",
   greetingStop: "Arrêter",
-  greetingUpToTwoMinutes: "Jusqu'à deux minutes.",
-  greetingRecord: "Enregistrer",
-  greetingCallMeInstead: "Appelez-moi plutôt",
-  greetingRatherPhone: "Vous préférez le faire au téléphone ?",
+  greetingRecord: "Enregistrer votre voix",
+  greetingRecordAfterHours: "Enregistrer un message hors des heures",
+  greetingRecordAnother: "Enregistrer un autre message",
+  greetingRecordByPhone: "Enregistrer par téléphone",
   greetingCallingNow: "Appel en cours au {number}",
-  greetingAnswerAndListen: "Répondez, et vous entendrez quoi faire.",
-  greetingStepBeep: "Attendez le bip.",
-  greetingStepSpeak: "Dites ce que vous voulez que vos appelants entendent.",
-  greetingStepHangUp: "Raccrochez. Cela s'enregistre tout seul.",
-  greetingWillAppear:
-    "Il apparaîtra ci-dessous sous « {name} » une fois arrivé. Vous pouvez " +
-    "fermer cette fenêtre.",
-  greetingPhoneTitle: "L'enregistrer au téléphone",
-  greetingPhoneBody:
-    "Nous vous appelons, vous parlez après le bip, et vous raccrochez. Aucune " +
-    "permission de microphone, rien à tenir.",
+  greetingPhoneBody: "Nous vous appelons. Parlez après le bip, puis raccrochez.",
+  greetingPhoneSteps:
+    "Répondez, parlez après le bip, puis raccrochez. Vous pouvez fermer cette fenêtre.",
   greetingYourNumber: "Votre numéro",
   greetingCalling: "Appel en cours…",
   greetingCallMe: "Appelez-moi",

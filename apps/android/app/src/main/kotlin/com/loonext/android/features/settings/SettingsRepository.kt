@@ -709,9 +709,10 @@ class SettingsRepository(
         name: String,
         durationMs: Int,
         audio: ByteArray,
+        use: GreetingUse,
         locale: String? = null,
     ): VoicemailGreeting =
-        GreetingUploader(api, baseUrl).upload(companyId, name, durationMs, audio, locale)
+        GreetingUploader(api, baseUrl).upload(companyId, name, durationMs, audio, use, locale)
 
     /**
      * #309's record-by-phone path: WE ring the owner, they speak after the beep
@@ -721,12 +722,13 @@ class SettingsRepository(
      * recording lands, so the card polls the list rather than trusting a
      * response — a call the owner never answers correctly produces nothing.
      */
-    suspend fun greetingCaptureCall(companyId: String, name: String, to: String) {
+    suspend fun greetingCaptureCall(companyId: String, name: String, to: String, use: GreetingUse) {
         api.post<JsonObject, JsonObject>(
             "/v1/voicemail-greetings/capture-call",
             buildJsonObject {
                 put("name", name)
                 put("to", to)
+                put("use_for", use.wire)
             },
             companyId = companyId,
         )

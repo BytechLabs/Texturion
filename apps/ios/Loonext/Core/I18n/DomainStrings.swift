@@ -58,7 +58,7 @@ import Foundation
 /// not yet gets English, which is what everybody had before this existed.
 ///
 /// The old `static let` constants are kept as computed `static var`s over the
-/// same keys, for the same reason: a settings screen reading `OnCall.quietOff`
+/// same keys, for the same reason: a screen reading `OnCall.bannerClaim`
 /// keeps working, and moves to the locale-taking twin beside it when its own
 /// extraction reaches it.
 ///
@@ -302,27 +302,29 @@ enum DomainStrings {
             "domain.onCallTakenLine": "{name} has this",
             "domain.onCallBannerYours": "You have this. The rest of the crew has been told.",
             "domain.quietHoursHeading": "Quiet hours",
-            "domain.quietHoursReassurance":
-                "Ordinary messages wait until quiet hours end. New emergencies, on-call pages, "
-                + "and alerts nobody picked up still come through.",
-            "domain.quietHoursOff": "Off — every notification reaches you at any hour.",
-            "domain.quietHoursOn": "Quiet from",
-            "domain.quietHoursLine": "Quiet from {from} to {to}",
-            "domain.quietHoursScope": "This applies to this workspace only.",
-            "domain.deliveryHeading": "How much we tell you",
+            "domain.quietHoursReassurance": "Notifications wait until quiet hours end.",
+            "domain.quietHoursFrom": "Quiet from",
+            "domain.quietHoursUntil": "Quiet until",
+            "domain.quietHoursTo": "to",
+            "domain.deliveryHeading": "When push notifications arrive",
             "domain.deliveryUrgentAlways":
-                "An emergency, a page while you are on call, or an alert nobody "
-                + "picked up always arrives straight away, whatever you choose here.",
+                "Emergencies, on-call alerts and alerts nobody picked up always come straight "
+                + "through.",
             "domain.deliveryImmediate": "Straight away",
+            "domain.deliveryImmediateDetail": "Each one as it happens.",
             "domain.deliveryBatched": "Grouped up",
+            "domain.deliveryBatchedDetail":
+                "One notification covers everything since the last one.",
             "domain.deliverySummary": "Once a day",
-            "domain.deliverySummaryDetail": "Held for your daily summary, not discarded.",
-            "domain.deliverySummaryAt": "Daily summary at",
-            "domain.deliverySummaryDisable": "Turn off daily summary",
-            "domain.categoryMessagesMine": "Texts on my tasks",
-            "domain.categoryMessagesAll": "Texts on anyone's tasks",
-            "domain.categoryMentions": "When somebody @s me",
-            "domain.categoryAssignments": "Work handed to me",
+            "domain.deliverySummaryDetail": "Everything waits for your daily summary.",
+            "domain.deliveryPerKind": "Different for each kind",
+            "domain.deliveryPerKindDetail": "Choose for texts, calls, tasks and more.",
+            "domain.deliverySummaryLabel": "Daily summary",
+            "domain.deliverySummaryBody": "Who is waiting and what is due.",
+            "domain.categoryMessagesMine": "Texts in conversations assigned to me",
+            "domain.categoryMessagesAll": "Texts in other conversations",
+            "domain.categoryMentions": "When a teammate mentions me",
+            "domain.categoryAssignments": "Conversations and tasks assigned to me",
             "domain.categoryTasks": "Changes to tasks I follow",
             "domain.categoryMissedCalls": "Missed calls",
             "domain.categoryVoicemails": "Voicemails",
@@ -808,29 +810,30 @@ enum DomainStrings {
                 "Vous vous en occupez. Le reste de l'équipe a été prévenu.",
             "domain.quietHoursHeading": "Heures de silence",
             "domain.quietHoursReassurance":
-                "Les messages ordinaires attendent la fin des heures de silence. Les nouvelles urgences, "
-                + "les alertes de garde et celles que personne n'a prises passent quand même.",
-            "domain.quietHoursOff":
-                "Désactivé — toutes les notifications vous parviennent à toute heure.",
-            "domain.quietHoursOn": "Silence à partir de",
-            "domain.quietHoursLine": "Silence de {from} à {to}",
-            "domain.quietHoursScope": "Ceci s'applique à cet espace de travail seulement.",
-            "domain.deliveryHeading": "Ce que nous vous disons",
+                "Les notifications attendent la fin des heures de silence.",
+            "domain.quietHoursFrom": "Silence à partir de",
+            "domain.quietHoursUntil": "Silence jusqu'à",
+            "domain.quietHoursTo": "à",
+            "domain.deliveryHeading": "Quand arrivent les notifications poussées",
             "domain.deliveryUrgentAlways":
-                "Une urgence, un appel pendant que vous êtes de garde, ou une alerte "
-                + "que personne n'a prise arrive toujours immédiatement, quel que soit "
-                + "votre choix ici.",
+                "Les urgences, les alertes de garde et les alertes que personne n'a prises "
+                + "passent toujours immédiatement.",
             "domain.deliveryImmediate": "Immédiatement",
+            "domain.deliveryImmediateDetail": "Chacune dès qu'elle arrive.",
             "domain.deliveryBatched": "Regroupées",
+            "domain.deliveryBatchedDetail":
+                "Une seule notification pour tout ce qui est arrivé depuis la dernière.",
             "domain.deliverySummary": "Une fois par jour",
-            "domain.deliverySummaryDetail":
-                "Conservées pour votre résumé quotidien, pas supprimées.",
-            "domain.deliverySummaryAt": "Résumé quotidien à",
-            "domain.deliverySummaryDisable": "Désactiver le résumé quotidien",
-            "domain.categoryMessagesMine": "Textos sur mes tâches",
-            "domain.categoryMessagesAll": "Textos sur les tâches de tout le monde",
-            "domain.categoryMentions": "Quand quelqu'un me mentionne avec @",
-            "domain.categoryAssignments": "Travail qui m'est confié",
+            "domain.deliverySummaryDetail": "Tout attend votre résumé quotidien.",
+            "domain.deliveryPerKind": "Selon le type",
+            "domain.deliveryPerKindDetail":
+                "Choisissez pour les textos, les appels, les tâches et plus encore.",
+            "domain.deliverySummaryLabel": "Résumé quotidien",
+            "domain.deliverySummaryBody": "Qui attend et ce qui est dû.",
+            "domain.categoryMessagesMine": "Textos dans les conversations qui me sont assignées",
+            "domain.categoryMessagesAll": "Textos dans les autres conversations",
+            "domain.categoryMentions": "Quand un collègue me mentionne",
+            "domain.categoryAssignments": "Conversations et tâches qui me sont assignées",
             "domain.categoryTasks": "Changements aux tâches que je suis",
             "domain.categoryMissedCalls": "Appels manqués",
             "domain.categoryVoicemails": "Messages vocaux",
