@@ -757,9 +757,6 @@ export {
   QUIET_HOURS_COPY,
   QUIET_HOURS_DEFAULT,
   isMemberQuietNow,
-  quietHoursLine,
-  type QuietHoursKey,
-  type SayQuietHours,
 } from "./member-quiet-hours";
 export type { MemberQuietWindow } from "./member-quiet-hours";
 export {

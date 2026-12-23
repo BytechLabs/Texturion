@@ -141,24 +141,20 @@ export const miscEn = {
     "{what} for today — this workspace hit its daily limit.{still} They resume",
   alertsPausedBodyEnd: ". Your messages are all still here.",
 
-  /* Notifications — the permission card on /settings/notifications */
-  pushOnThisDevice: "Push on this device",
-  pushCheckingAria: "Checking push status",
+  /* Push on this device, under the push switch on /settings/notifications */
+  pushCheckingAria: "Checking push notifications",
   pushIosInstall:
-    "On iPhone, push needs Loonext on your home screen: tap Share, choose " +
-    "“Add to Home Screen”, then turn notifications on from there.",
+    "On iPhone, push notifications need Loonext on your home screen: tap " +
+    "Share, choose “Add to Home Screen”, then turn them on from there.",
   pushUnsupported:
-    "This browser doesn't support push notifications. Email notifications " +
-    "still work.",
+    "This browser doesn't support push notifications. Email still works.",
   pushBlockedInBrowser: "Notifications are blocked for Loonext in this browser.",
-  pushSubscribedBody:
-    "This device gets a notification when a customer texts you.",
-  pushOfferBody:
-    "Get a notification on this device when a customer texts you, even with " +
-    "Loonext closed.",
+  pushDeviceOn: "On for this device.",
+  pushDeviceOff: "Off for this device.",
+  pushTurnOnHere: "Turn on here",
+  pushTurnOffHere: "Turn off here",
   pushTurningOn: "Turning on…",
   pushTurningOff: "Turning off…",
-  pushTurnOff: "Turn off",
 
   /* Choosing a number (#86, components/numbers/number-picker.tsx) */
   areaCodeLabel: "Area code (optional)",
@@ -501,25 +497,22 @@ export const miscFr: Translated<typeof miscEn> = {
     "quotidienne.{still} Elles reprennent",
   alertsPausedBodyEnd: ". Vos messages sont tous encore là.",
 
-  pushOnThisDevice: "Alertes push sur cet appareil",
-  pushCheckingAria: "Vérification de l'état des alertes push",
+  pushCheckingAria: "Vérification des notifications poussées",
   pushIosInstall:
-    "Sur iPhone, les alertes push demandent Loonext sur votre écran " +
-    "d'accueil : touchez Partager, choisissez « Ajouter à l'écran d'accueil », " +
-    "puis activez les notifications à partir de là.",
+    "Sur iPhone, les notifications poussées demandent Loonext sur votre " +
+    "écran d'accueil : touchez Partager, choisissez « Ajouter à l'écran " +
+    "d'accueil », puis activez-les à partir de là.",
   pushUnsupported:
-    "Ce navigateur ne prend pas en charge les alertes push. Les " +
-    "notifications par courriel fonctionnent toujours.",
+    "Ce navigateur ne prend pas en charge les notifications poussées. Les " +
+    "courriels fonctionnent toujours.",
   pushBlockedInBrowser:
     "Les notifications sont bloquées pour Loonext dans ce navigateur.",
-  pushSubscribedBody:
-    "Cet appareil reçoit une notification quand un client vous texte.",
-  pushOfferBody:
-    "Recevez une notification sur cet appareil quand un client vous texte, " +
-    "même avec Loonext fermé.",
+  pushDeviceOn: "Activées sur cet appareil.",
+  pushDeviceOff: "Désactivées sur cet appareil.",
+  pushTurnOnHere: "Activer ici",
+  pushTurnOffHere: "Désactiver ici",
   pushTurningOn: "Activation…",
   pushTurningOff: "Désactivation…",
-  pushTurnOff: "Désactiver",
 
   areaCodeLabel: "Indicatif régional (facultatif)",
   areaCodeSearchUs: "Denver ou 720, ou laissez vide pour tout parcourir",

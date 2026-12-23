@@ -135,7 +135,6 @@ const JOB_OTHER_MEANINGS: Record<string, string> = {
   "misc.photosTruncated": "a page the customer reads",
   "onboarding.textingDefaultSample2": "a sample text to a customer",
   "settings.afterHoursGreetingNote": "a greeting a caller hears",
-  "settingsMore.pushContentBody": "out on the job",
   "settingsMore.mfaConfirmBody": "between jobs",
   "settingsMore.tagLockHint": "mid-job",
 };

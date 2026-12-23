@@ -278,14 +278,17 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 
   // Notifications
   entry("notifications", "notification-types",
-    ["When something needs you", "notifications", "alerts", "push", "email alerts", "sounds", "mute"],
-    ["Quand quelque chose vous concerne", "notifications", "alertes", "push", "courriels", "sons", "sourdine"]),
+    ["How we reach you", "notifications", "alerts", "push", "email alerts", "sounds", "mute"],
+    ["Comment nous vous joignons", "notifications", "alertes", "push", "courriels", "sons", "sourdine"]),
   entry("notifications", "delivery-modes",
-    ["How alerts reach you", "delivery mode", "digest", "instant", "email or push", "notification delivery"],
-    ["Comment les alertes vous joignent", "mode de livraison", "résumé", "instantané", "courriel ou push"]),
+    ["When push notifications arrive", "delivery mode", "digest", "daily summary", "group notifications", "how often", "notification delivery"],
+    ["Quand arrivent les notifications poussées", "mode de livraison", "résumé quotidien", "regrouper", "fréquence des notifications"]),
   entry("notifications", "quiet-hours-row",
     ["Quiet hours", "do not disturb", "dnd", "night", "silent", "time zone", "sleep", "mute at night"],
     ["Heures de silence", "ne pas déranger", "nuit", "silencieux", "fuseau horaire", "sommeil"]),
+  entry("notifications", "team-notifications",
+    ["For everyone on your team", "lock screen", "message preview", "hide message text", "privacy", "whole crew", "unanswered", "escalate"],
+    ["Pour toute votre équipe", "écran verrouillé", "aperçu du message", "masquer le texte", "confidentialité", "toute l'équipe", "sans réponse"]),
 
   // Profile
   entry("profile", "display-name",

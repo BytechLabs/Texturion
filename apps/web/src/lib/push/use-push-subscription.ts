@@ -3,7 +3,7 @@
 /**
  * usePushSubscription — the cross-track Web Push hook (G8/G9, SPEC §8),
  * consumed by /settings/notifications via components/notifications/
- * permission-card.tsx.
+ * push-setting.tsx.
  *
  * A thin React binding over the framework-free machine in
  * subscription-machine.ts (unit-tested there with a stubbed PushManager):

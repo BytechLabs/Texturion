@@ -471,14 +471,14 @@ internal fun WeekdayRow(
     }
 }
 
-/** One end of a day's hours. [label] says which end to a screen reader. */
+/** One time, on a button that opens a clock. [label] says which time to a screen reader. */
 @Composable
-private fun TimeButton(
+internal fun TimeButton(
     label: String,
     value: String,
-    enabled: Boolean,
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     var picking by remember { mutableStateOf(false) }
     val time = LocalTime.parse(value)

@@ -1,93 +1,29 @@
 import SwiftUI
 
-/// #388: the wording is deliberately the SAME sentence as web and Android.
-/// Three hand-written descriptions of one behaviour is how three clients end
-/// up explaining a feature three different ways, and this one is about when a
-/// customer's phone is answered — the copy has to be exact.
-///
-/// Five mirrors LEAD_CHASE_WIDEN_MINUTES in packages/shared/src/lead-chase.ts,
-/// which the server reads. Swift cannot import it; if it ever changes, this
-/// string and the Kotlin one change with it.
+/// LEAD_CHASE_WIDEN_MINUTES in packages/shared/src/lead-chase.ts, which Swift cannot import.
 private let widenMinutes = 5
 
-/// Notifications (#163): hosts #162's embeddable card — per-user email/push
-/// toggles plus this device's push-permission state (system prompt /
-/// settings deep-link / honest "unavailable in this build" arm, with the
-/// #143 self-healing token re-upsert) — and states the one exception
-/// plainly: billing and registration emails always reach owners and admins.
-///
-/// #463 folded the lead-chasing card INTO that one as a single row. It used to
-/// be a titled card of its own holding two switches, and the owner's objection
-/// was that all of it was special treatment for what is just another
-/// notification setting. The second switch was also unreachable in practice —
-/// see 01209b5.
+/// Settings > Notifications: how we reach this person, when push arrives, and for owners
+/// and admins, what applies to the whole crew.
 @MainActor
 struct NotificationsSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
-    @Environment(\.appLocale) private var appLocale
-
     var body: some View {
-        // #386. ABOVE the toggles, because it contradicts the one directly
-        // below it: an Email switch reading ON while every message bounces is
-        // the screen telling a comfortable lie. Renders nothing when email is
-        // working.
         EmailReachabilityCardView(scope: scope)
-
-        VStack(alignment: .leading, spacing: 0) {
-            NotificationPrefsCard(graph: scope.graph, companyId: scope.companyId) {
-                LeadChaseRowView(
-                    scope: scope,
-                    company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-                // #430: directly below the push settings it qualifies, because
-                // an owner looking for it is thinking "what do my
-                // notifications show", not "what is my data-protection
-                // posture".
-                PushContentRowView(
-                    scope: scope,
-                    company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-            }
+        NotificationPrefsCards(scope: scope)
+        if SettingsRoleGate.canEditWorkspace(scope.role) {
+            TeamNotificationsCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(Color(.separator).opacity(0.5), lineWidth: 1)
-        )
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
-
-        Text(AppStrings.translate(appLocale, "settingsMore.notifAlwaysOn"))
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
     }
 }
 
-/// #463 — one switch, sitting among the other notification settings.
-///
-/// WHAT THE OLD CARD GOT RIGHT AND THIS KEEPS. Everything else in that card is
-/// per-person; this is workspace-wide, and the card's header said so. Silently
-/// mixing the two scopes would let a member think they had muted something for
-/// themselves when they had changed it for everyone. That warning is not
-/// dropped — it moved into this row's own description, which is where somebody
-/// looks before touching a switch.
-///
-/// The business-hours limit moved with it, for the same reason: it is not a
-/// setting, it is the difference between silence at 7pm being expected and
-/// silence at 7pm being a bug worth reporting.
-///
-/// Same sentence as web and Android, deliberately — see the note on
-/// widenMinutes.
+/// The two notification settings that apply to the whole crew. They sit in a card of
+/// their own, away from the personal ones.
 @MainActor
-private struct LeadChaseRowView: View {
+private struct TeamNotificationsCard: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
@@ -97,96 +33,44 @@ private struct LeadChaseRowView: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
     var body: some View {
-        LabeledToggleRow(
-            label: AppStrings.translate(
-                appLocale,
-                "settingsMore.leadChaseLabel",
-                ["minutes": String(widenMinutes)]
-            ),
-            supporting: AppStrings.translate(appLocale, "settingsMore.leadChaseSupporting")
-                + AppStrings.translate(
-                    appLocale,
-                    canEdit
-                        ? "settingsMore.workspaceWideEnd"
-                        : "settingsMore.workspaceWideAdminsOnly"
-                ),
-            isOn: company.lead_chase_crew_enabled,
-            enabled: canEdit && !saving
-        ) { save(crew: $0) }
-
-        InlineError(error)
-    }
-
-    // Saves on toggle rather than behind a Save button, unlike the away
-    // message next door: there is no text to get wrong and no preview to
-    // check, so a two-step commit would be ceremony around a switch.
-    private func save(crew: Bool) {
-        error = nil
-        saving = true
-        let body = JSONValue.object(["lead_chase_crew_enabled": .bool(crew)])
-        Task {
-            do {
-                let updated = try await scope.repo.updateCompany(scope.companyId, patch: body)
-                onCompanyUpdated(updated)
-            } catch {
-                self.error = error.userMessage
+        SettingsCard(
+            title: AppStrings.translate(appLocale, "settingsMore.notifTeamTitle"),
+            anchor: "team-notifications"
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                LabeledToggleRow(
+                    label: AppStrings.translate(
+                        appLocale,
+                        "settingsMore.leadChaseLabel",
+                        ["minutes": String(widenMinutes)]
+                    ),
+                    supporting: AppStrings.translate(appLocale, "settingsMore.leadChaseSupporting"),
+                    isOn: company.lead_chase_crew_enabled,
+                    enabled: !saving
+                ) { save("lead_chase_crew_enabled", $0) }
+                Divider()
+                LabeledToggleRow(
+                    label: AppStrings.translate(appLocale, "settingsMore.pushContentLabel"),
+                    supporting: AppStrings.translate(appLocale, "settingsMore.pushContentSupporting"),
+                    isOn: company.push_include_content,
+                    enabled: !saving
+                ) { save("push_include_content", $0) }
+                InlineError(error)
             }
-            saving = false
         }
     }
-}
 
-/// #430 — whether a customer's words may ride a push notification.
-///
-/// PHRASED POSITIVELY, and on by default, so the toggle's "on" position is the
-/// behaviour every workspace already has. A negative toggle ("hide message
-/// content") makes the safe-looking position the one that changes things, and
-/// an owner reading quickly cannot tell which way is the status quo.
-///
-/// The description leads with the ROOM rather than the feature: an owner does
-/// not think about push payloads, they think about the phone on a workbench in
-/// a customer's kitchen. Same sentence as web and Android, deliberately.
-@MainActor
-private struct PushContentRowView: View {
-    let scope: SettingsScope
-    let company: CompanyView
-    let onCompanyUpdated: @MainActor (CompanyView) -> Void
-
-    @State private var saving = false
-    @State private var error: String?
-
-    @Environment(\.appLocale) private var appLocale
-
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
-    var body: some View {
-        LabeledToggleRow(
-            label: AppStrings.translate(appLocale, "settingsMore.pushContentLabel"),
-            supporting: AppStrings.translate(appLocale, "settingsMore.pushContentSupporting")
-                + AppStrings.translate(
-                    appLocale,
-                    canEdit
-                        ? "settingsMore.workspaceWideEnd"
-                        : "settingsMore.workspaceWideAdminsOnly"
-                ),
-            isOn: company.push_include_content,
-            enabled: canEdit && !saving
-        ) { save(include: $0) }
-
-        InlineError(error)
-    }
-
-    private func save(include: Bool) {
+    private func save(_ setting: String, _ on: Bool) {
         error = nil
         saving = true
-        let body = JSONValue.object(["push_include_content": .bool(include)])
         Task {
             do {
-                let updated = try await scope.repo.updateCompany(scope.companyId, patch: body)
-                onCompanyUpdated(updated)
+                onCompanyUpdated(
+                    try await scope.repo.updateCompany(
+                        scope.companyId, patch: .object([setting: .bool(on)])
+                    )
+                )
             } catch {
                 self.error = error.userMessage
             }

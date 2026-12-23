@@ -541,13 +541,7 @@ export const settingsMoreEn = {
   saveThatFailedRetry: "Couldn't save that. Try again.",
   pushContentLabel: "Show message text on lock screens",
   pushContentBody:
-    "Notifications show who texted and the first line of what they said, so " +
-    "the crew can tell a lead from a “thanks” without unlocking. Turn this " +
-    "off and they'll still see who it was, but never what a customer wrote — " +
-    "useful if phones are out on the job, in other people's homes.",
-  pushContentScope: "This one is for the whole workspace, not just you",
-  pushContentScopeEnd: ".",
-  pushContentScopeOwnersOnly: " — only owners and admins can change it.",
+    "When off, notifications show who wrote but not the message.",
   quietFromAria: "Quiet from",
   quietUntilAria: "Quiet until",
   quietTo: "to",
@@ -1787,16 +1781,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   saveThatFailedRetry: "Impossible d'enregistrer cela. Réessayez.",
   pushContentLabel: "Afficher le texte des messages sur l'écran verrouillé",
   pushContentBody:
-    "Les notifications montrent qui a texté et la première ligne du message, " +
-    "pour que l'équipe distingue une demande d'un « merci » sans déverrouiller. " +
-    "Désactivez cette option et l'équipe verra encore qui a écrit, mais jamais " +
-    "ce que le client a écrit — utile si les téléphones sortent sur les " +
-    "chantiers, chez d'autres personnes.",
-  pushContentScope:
-    "Ce réglage vaut pour tout l'espace de travail, pas seulement pour vous",
-  pushContentScopeEnd: ".",
-  pushContentScopeOwnersOnly:
-    " — seuls les propriétaires et les administrateurs peuvent le modifier.",
+    "Si désactivé, les notifications montrent qui a écrit, mais pas le " +
+    "message.",
   quietFromAria: "Silence à partir de",
   quietUntilAria: "Silence jusqu'à",
   quietTo: "à",

@@ -1447,7 +1447,7 @@
    "anchor": "notification-types",
    "page": null,
    "en": [
-    "When something needs you",
+    "How we reach you",
     "notifications",
     "alerts",
     "push",
@@ -1456,7 +1456,7 @@
     "mute"
    ],
    "fr": [
-    "Quand quelque chose vous concerne",
+    "Comment nous vous joignons",
     "notifications",
     "alertes",
     "push",
@@ -1471,19 +1471,20 @@
    "anchor": "delivery-modes",
    "page": null,
    "en": [
-    "How alerts reach you",
+    "When push notifications arrive",
     "delivery mode",
     "digest",
-    "instant",
-    "email or push",
+    "daily summary",
+    "group notifications",
+    "how often",
     "notification delivery"
    ],
    "fr": [
-    "Comment les alertes vous joignent",
+    "Quand arrivent les notifications poussées",
     "mode de livraison",
-    "résumé",
-    "instantané",
-    "courriel ou push"
+    "résumé quotidien",
+    "regrouper",
+    "fréquence des notifications"
    ]
   },
   {
@@ -1508,6 +1509,31 @@
     "silencieux",
     "fuseau horaire",
     "sommeil"
+   ]
+  },
+  {
+   "id": "notifications:team-notifications",
+   "section": "notifications",
+   "anchor": "team-notifications",
+   "page": null,
+   "en": [
+    "For everyone on your team",
+    "lock screen",
+    "message preview",
+    "hide message text",
+    "privacy",
+    "whole crew",
+    "unanswered",
+    "escalate"
+   ],
+   "fr": [
+    "Pour toute votre équipe",
+    "écran verrouillé",
+    "aperçu du message",
+    "masquer le texte",
+    "confidentialité",
+    "toute l'équipe",
+    "sans réponse"
    ]
   },
   {

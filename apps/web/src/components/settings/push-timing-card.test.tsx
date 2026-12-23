@@ -1,0 +1,128 @@
+/** @vitest-environment happy-dom */
+import { NOTIFICATION_CATEGORIES } from "@loonext/shared";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { NotificationPrefs } from "@/lib/api/types";
+
+import { PushTimingCard } from "./push-timing-card";
+
+const EVERYTHING_AT_ONCE: NotificationPrefs = {
+  email_enabled: true,
+  push_enabled: true,
+  quiet_from: null,
+  quiet_to: null,
+  quiet_timezone: null,
+  delivery: {},
+  batch_window_minutes: null,
+  summary_at: null,
+};
+
+afterEach(cleanup);
+
+function show(over: Partial<NotificationPrefs> = {}) {
+  const onSave = vi.fn();
+  render(<PushTimingCard prefs={{ ...EVERYTHING_AT_ONCE, ...over }} onSave={onSave} />);
+  return onSave;
+}
+
+const allSetTo = (mode: string) =>
+  Object.fromEntries(NOTIFICATION_CATEGORIES.map((category) => [category, mode]));
+
+describe(PushTimingCard, () => {
+  it("asks one question, and does not list the nine kinds", () => {
+    show();
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(screen.getByRole("radio", { name: /Straight away/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByText("Voicemails")).toBeNull();
+  });
+
+  it("sets every kind at once, with the window filled in", () => {
+    const onSave = show();
+    fireEvent.click(screen.getByRole("radio", { name: /Grouped up/ }));
+    expect(onSave).toHaveBeenCalledWith({
+      ...EVERYTHING_AT_ONCE,
+      delivery: allSetTo("batched"),
+      batch_window_minutes: 15,
+    });
+  });
+
+  it("fills in a time when everything waits for the daily summary", () => {
+    const onSave = show();
+    fireEvent.click(screen.getByRole("radio", { name: /Once a day/ }));
+    expect(onSave).toHaveBeenCalledWith({
+      ...EVERYTHING_AT_ONCE,
+      delivery: allSetTo("summary"),
+      summary_at: "17:00",
+    });
+  });
+
+  it("goes back to straight away by clearing every kind and the window", () => {
+    const onSave = show({ delivery: allSetTo("batched"), batch_window_minutes: 30 });
+    fireEvent.click(screen.getByRole("radio", { name: /Straight away/ }));
+    expect(onSave).toHaveBeenCalledWith(EVERYTHING_AT_ONCE);
+  });
+
+  it("lists the kinds for somebody who asks, without saving anything", () => {
+    const onSave = show();
+    fireEvent.click(screen.getByRole("radio", { name: /Different for each kind/ }));
+    expect(screen.getByText("Voicemails")).toBeDefined();
+    expect(screen.getByText("Missed calls")).toBeDefined();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("opens on the list when the kinds already differ", () => {
+    show({ delivery: { voicemails: "summary" }, summary_at: "17:00" });
+    expect(screen.getByRole("radio", { name: /Different for each kind/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("Voicemails")).toBeDefined();
+  });
+
+  it("offers no switch for a daily summary that notifications are waiting for", () => {
+    show({ delivery: { voicemails: "summary" }, summary_at: "17:00" });
+    expect(screen.queryByRole("switch", { name: "Daily summary" })).toBeNull();
+    expect(screen.getByLabelText("Time of your daily summary")).toHaveProperty("value", "17:00");
+  });
+
+  it("turns the daily summary on at five, and off", () => {
+    const onSave = show();
+    expect(screen.queryByLabelText("Time of your daily summary")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "Daily summary" }));
+    expect(onSave).toHaveBeenCalledWith({ ...EVERYTHING_AT_ONCE, summary_at: "17:00" });
+
+    cleanup();
+    const onSaveOff = show({ summary_at: "18:30" });
+    fireEvent.click(screen.getByRole("switch", { name: "Daily summary" }));
+    expect(onSaveOff).toHaveBeenCalledWith({ ...EVERYTHING_AT_ONCE, summary_at: null });
+  });
+
+  it("fills quiet hours in, in the reader's own time zone", () => {
+    const onSave = show();
+    fireEvent.click(screen.getByRole("switch", { name: "Quiet hours" }));
+    expect(onSave).toHaveBeenCalledWith({
+      ...EVERYTHING_AT_ONCE,
+      quiet_from: "22:00",
+      quiet_to: "07:00",
+      quiet_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+  });
+
+  it("saves a time once it is finished, not on every digit", () => {
+    const onSave = show({ quiet_from: "22:00", quiet_to: "07:00", quiet_timezone: "America/Toronto" });
+    const from = screen.getByLabelText("Quiet from");
+    fireEvent.change(from, { target: { value: "01:00" } });
+    fireEvent.change(from, { target: { value: "21:30" } });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.blur(from);
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ quiet_from: "21:30", quiet_to: "07:00" });
+  });
+
+  it("puts the saved time back when the field is cleared", () => {
+    const onSave = show({ quiet_from: "22:00", quiet_to: "07:00" });
+    const from = screen.getByLabelText("Quiet from");
+    fireEvent.change(from, { target: { value: "" } });
+    fireEvent.blur(from);
+    expect(from).toHaveProperty("value", "22:00");
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
