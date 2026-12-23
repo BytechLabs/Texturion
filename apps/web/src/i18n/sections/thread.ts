@@ -306,11 +306,13 @@ export const threadEn = {
     "Couldn't send that recording. Check your connection, or type the note.",
   noteSaveFailed: "That note didn't save. Try again.",
   noteFilesAllFailed:
-    "The note saved, but its files didn't upload. Re-attach them from the " +
-    "note's Files section.",
+    "Your note was saved, but its files didn't upload. Add them again from " +
+    "the note's menu.",
   noteFilesSomeFailed:
-    "The note saved, but {failed} of {total} files didn't upload. Re-attach " +
-    "them from the note's Files section.",
+    "Your note was saved, but {failed} of {total} files didn't upload. Add " +
+    "them again from the note's menu.",
+  changeNoteFiles: "Add or remove files",
+  noteFilesTitle: "Files on this note",
   fileReadFailed: "Couldn't read that file. Try attaching it again.",
   sendFailedConnection: "That didn't send. Check your connection and try again.",
   scheduledFor: "Scheduled for {when}. You can cancel it any time before it goes.",
@@ -1127,12 +1129,13 @@ export const threadFr: Translated<typeof threadEn> = {
     "tapez la note.",
   noteSaveFailed: "Cette note n'a pas été enregistrée. Réessayez.",
   noteFilesAllFailed:
-    "La note est enregistrée, mais ses fichiers n'ont pas été téléversés. " +
-    "Joignez-les de nouveau depuis la section Fichiers de la note.",
+    "Votre note est enregistrée, mais ses fichiers n'ont pas été " +
+    "téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
   noteFilesSomeFailed:
-    "La note est enregistrée, mais {failed} fichiers sur {total} n'ont pas " +
-    "été téléversés. Joignez-les de nouveau depuis la section Fichiers de la " +
-    "note.",
+    "Votre note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
+    "pas été téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
+  changeNoteFiles: "Ajouter ou retirer des fichiers",
+  noteFilesTitle: "Fichiers de cette note",
   fileReadFailed: "Impossible de lire ce fichier. Joignez-le de nouveau.",
   sendFailedConnection:
     "L'envoi a échoué. Vérifiez votre connexion et réessayez.",

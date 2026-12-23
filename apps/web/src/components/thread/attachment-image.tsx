@@ -143,7 +143,7 @@ export function AttachmentImage({
           id={attachment.id}
           kind="image"
           label={alt}
-          fileName={attachmentFileName(attachment.content_type)}
+          fileName={attachmentFileName(attachment)}
           preview={url.data?.url}
           original={url.data?.variant === "original" ? url.data.url : undefined}
           onClose={() => setOpen(false)}

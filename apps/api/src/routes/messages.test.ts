@@ -1772,6 +1772,56 @@ describe("GET /v1/conversations/:id/messages (§7)", () => {
     expect(body.next_cursor).not.toBeNull();
   });
 
+  it("lists each note's files on the note, and leaves out files still uploading", async () => {
+    const noteId = "00000000-0000-4000-8000-000000000002";
+    const files = stubRoute(restMatch(env, "GET", "attachments"), () => [
+      { id: "f1", owner_id: noteId, file_name: "gauge.jpg", content_type: "image/jpeg", size_bytes: 9 },
+      { id: "f2", owner_id: noteId, file_name: "spec", content_type: null, size_bytes: 3 },
+    ]);
+    stubFetch(
+      jwksRoute(auth),
+      authorizeRoute(env, {
+        id: "11111111-0000-4000-8000-000000000011",
+        role: "member",
+      }),
+      stubRoute(restMatch(env, "GET", "conversations"), () => [{ id: CONVERSATION_ID }]).route,
+      stubRoute(restMatch(env, "GET", "messages"), () => [
+        { id: noteId, direction: "note", created_at: "2026-07-01T02:00:00.000Z", message_attachments: [] },
+        { id: MESSAGE_ID, direction: "inbound", created_at: "2026-07-01T01:00:00.000Z", message_attachments: [] },
+      ]).route,
+      stubRoute(restMatch(env, "GET", "tasks"), () => []).route,
+      files.route,
+      stubRoute(rpcMatch(env, "member_number_levels"), () => []).route,
+    );
+
+    const response = await app.fetch(
+      new Request(`https://api.loonext.com/v1/conversations/${CONVERSATION_ID}/messages`, {
+        headers: {
+          Authorization: `Bearer ${await auth.token()}`,
+          "X-Company-Id": COMPANY_ID,
+        },
+      }),
+      env,
+    );
+    expect(response.status).toBe(200);
+
+    const { data } = await response.json<{ data: { attachments: unknown[] }[] }>();
+    expect(data.map((message) => message.attachments)).toEqual([
+      [
+        { id: "f1", file_name: "gauge.jpg", content_type: "image/jpeg", size_bytes: 9 },
+        { id: "f2", file_name: "spec", content_type: "application/octet-stream", size_bytes: 3 },
+      ],
+      [],
+    ]);
+    const query = files.calls[0].url.searchParams;
+    expect(query.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(query.get("owner_type")).toBe("eq.note");
+    expect(query.get("owner_id")).toBe(`in.(${noteId})`);
+    expect(query.get("deleted_at")).toBe("is.null");
+    expect(query.get("quarantined_at")).toBe("is.null");
+    expect(query.get("or")).toMatch(/^\(content_sha256\.not\.is\.null,created_at\.lt\./);
+  });
+
   it("404s an unknown conversation before listing", async () => {
     const conversationCheck = stubRoute(
       restMatch(env, "GET", "conversations"),

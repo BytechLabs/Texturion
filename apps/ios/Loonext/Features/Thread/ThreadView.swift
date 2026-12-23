@@ -1174,10 +1174,6 @@ private struct ThreadBody: View {
                     ? contactName
                     : bubbleAuthorName(message, names: names),
                 doneByName: message.done_by_user_id.flatMap { names[$0] },
-                noteFilesState: message.direction == MessageDirection.note
-                    ? controller.noteFiles[message.id]
-                    : nil,
-                onLoadNoteFiles: { controller.loadNoteFiles(message.id) },
                 onOpenFile: { openFile($0) },
                 mintAttachmentUrl: {
                     try await controller.mintAttachmentUrl($0, variant: $1)
@@ -1272,7 +1268,7 @@ private struct ThreadBody: View {
         )
     }
 
-    private func openFile(_ attachment: Attachment, requested: Bool = false) {
+    private func openFile(_ attachment: AttachmentSummary, requested: Bool = false) {
         // #289: the thread above already rendered from a 200 KB preview; this
         // is the 25 MB one, and it waits for Wi-Fi when somebody asked it to.
         // The notice carries the action, so the escape is per-photo rather than
@@ -3512,8 +3508,6 @@ private func previewMessage(
                 ),
                 authorName: nil,
                 doneByName: nil,
-                noteFilesState: nil,
-                onLoadNoteFiles: {},
                 onOpenFile: { _ in },
                 mintAttachmentUrl: { _, _ in "" },
                 actions: actions
@@ -3527,8 +3521,6 @@ private func previewMessage(
                 ),
                 authorName: nil,
                 doneByName: nil,
-                noteFilesState: nil,
-                onLoadNoteFiles: {},
                 onOpenFile: { _ in },
                 mintAttachmentUrl: { _, _ in "" },
                 actions: actions
@@ -3542,8 +3534,6 @@ private func previewMessage(
                 ),
                 authorName: "Dana Fields",
                 doneByName: nil,
-                noteFilesState: nil,
-                onLoadNoteFiles: {},
                 onOpenFile: { _ in },
                 mintAttachmentUrl: { _, _ in "" },
                 actions: actions

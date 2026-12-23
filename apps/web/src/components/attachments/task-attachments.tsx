@@ -1,17 +1,14 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { groupJobPhotos } from "@loonext/shared";
 
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from "@/i18n/provider";
-import { useDeleteAttachment } from "@/lib/api/attachments";
 import type { TaskAttachmentItem } from "@/lib/api/types";
 
 import { AttachmentItem } from "./attachment-item";
+import { DeleteFileDialog } from "./delete-file-dialog";
 import { PhotoGroupHeader } from "./photo-group-header";
 import { taskAttachmentView } from "./derived-attachments";
 
@@ -57,7 +54,6 @@ export function TaskAttachments({
   names?: Map<string, string>;
 }) {
   const t = useT();
-  const del = useDeleteAttachment();
   const [pendingDelete, setPendingDelete] = useState<TaskAttachmentItem | null>(
     null,
   );
@@ -69,23 +65,6 @@ export function TaskAttachments({
       </p>
     );
   }
-
-  const runDelete = () => {
-    if (!pendingDelete) return;
-    del.mutate(
-      { attachmentId: pendingDelete.id },
-      {
-        onSuccess: () => {
-          setPendingDelete(null);
-          toast.success(t("misc.fileDeleted"));
-        },
-        // The dialog stays open on failure so the action can be retried from
-        // where it was started, rather than dropping the user back to a list
-        // that still shows the file with no explanation.
-        onError: () => toast.error(t("misc.fileDeleteFailed")),
-      },
-    );
-  };
 
   return (
     <>
@@ -115,9 +94,6 @@ export function TaskAttachments({
                       onRemove={
                         view.deletable ? () => setPendingDelete(item) : undefined
                       }
-                      removing={
-                        del.isPending && del.variables?.attachmentId === item.id
-                      }
                     />
                   </li>
                 );
@@ -127,24 +103,7 @@ export function TaskAttachments({
         ))}
       </div>
 
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        onOpenChange={(open) => {
-          if (!open && !del.isPending) setPendingDelete(null);
-        }}
-        title={t("misc.deleteFileTitle")}
-        description={
-          pendingDelete?.file_name
-            ? t("misc.deleteFileNamedBody", {
-                name: pendingDelete.file_name,
-              })
-            : t("misc.deleteFileBody")
-        }
-        confirmLabel={t("misc.deleteFileAction")}
-        pendingLabel={<Loader2 className="size-4 animate-spin" aria-hidden />}
-        pending={del.isPending}
-        onConfirm={runDelete}
-      />
+      <DeleteFileDialog file={pendingDelete} onClose={() => setPendingDelete(null)} />
     </>
   );
 }

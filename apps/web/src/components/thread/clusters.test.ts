@@ -157,6 +157,18 @@ describe("buildThreadItems events", () => {
       "cluster",
     ]);
   });
+
+  it("leaves out a file added to a note, which the note shows itself", () => {
+    const items = buildThreadItems(
+      [
+        msg({ created_at: "2026-07-01T15:00:00Z" }),
+        msg({ created_at: "2026-07-01T15:01:00Z" }),
+      ],
+      [{ ...evt("2026-07-01T15:00:30Z"), type: "note_attachment_added" }],
+      NOW,
+    );
+    expect(items.map((i) => i.kind)).toEqual(["divider", "cluster"]);
+  });
 });
 
 describe("#725 an automated text is not the owner's", () => {

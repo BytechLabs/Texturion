@@ -75,19 +75,16 @@ export const miscEn = {
   reportFileAction: "Report file",
   reportingFile: "Reporting…",
 
-  /* Attachments — the note upload area (attachments-section.tsx) */
+  /* Attachments: adding files to a note (note-files-dialog.tsx) */
   uploadStillRunning:
     "A file is still uploading. Drop these again when it finishes.",
   uploadFailed: "That file didn't upload. Try again.",
-  fileAttached: "File attached.",
-  filesAttached: "{count} files attached.",
   attachmentsLoadFailed: "Couldn't load attachments.",
   attachmentFileLoadFailed: "Couldn't load {name}.",
   attachmentsAtCap: "Up to {count} files. Remove one to add another.",
   attaching: "Attaching…",
   attachFiles: "Attach files",
   attachHint: "Images, PDFs, and documents up to 25 MB, or drop files here.",
-  noteFiles: "Files",
   dropToAttach: "Drop to attach",
   dropWhileUploading: "Uploading, wait to add more",
 
@@ -443,8 +440,6 @@ export const miscFr: Translated<typeof miscEn> = {
     "Un fichier est encore en cours de téléversement. Déposez ceux-ci de " +
     "nouveau une fois terminé.",
   uploadFailed: "Ce fichier n'a pas été téléversé. Réessayez.",
-  fileAttached: "Fichier joint.",
-  filesAttached: "{count} fichiers joints.",
   attachmentsLoadFailed: "Impossible de charger les pièces jointes.",
   attachmentFileLoadFailed: "Impossible de charger {name}.",
   attachmentsAtCap:
@@ -453,7 +448,6 @@ export const miscFr: Translated<typeof miscEn> = {
   attachFiles: "Joindre des fichiers",
   attachHint:
     "Images, PDF et documents jusqu'à 25 Mo, ou déposez des fichiers ici.",
-  noteFiles: "Fichiers",
   dropToAttach: "Déposez pour joindre",
   dropWhileUploading: "Téléversement en cours, attendez avant d'en ajouter",
 

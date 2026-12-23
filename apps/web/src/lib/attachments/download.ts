@@ -1,7 +1,12 @@
 import { mmsFileExtension } from "@loonext/shared";
 
-export function attachmentFileName(contentType: string | null): string {
-  const extension = mmsFileExtension(contentType);
+/** The name to save a file under: its own, or one with the right extension. */
+export function attachmentFileName(file: {
+  file_name?: string | null;
+  content_type: string | null;
+}): string {
+  if (file.file_name) return file.file_name;
+  const extension = mmsFileExtension(file.content_type);
   return extension ? `attachment.${extension}` : "attachment";
 }
 

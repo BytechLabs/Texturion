@@ -31,7 +31,8 @@
  *        task-awareness; a task's done state derives from this same done_at.
  *   GET  /v1/conversations/:id/messages   cursor list, newest-first,
  *        (created_at, id) DESC, default 50 max 100; message objects carry
- *        `attachments: [{ id, content_type, size_bytes }]`.
+ *        `attachments: [{ id, content_type, size_bytes }]`, and a note's files
+ *        carry `file_name` too.
  */
 
 import { stateMachines } from "@loonext/shared";
@@ -91,6 +92,7 @@ import {
   loadMessageTaskFlags,
   loadNoteTaskLinks,
 } from "./core/message-tasks";
+import { loadNoteFiles } from "./core/note-files";
 
 /** SPEC §7: sends and composes REQUIRE an Idempotency-Key header. */
 export function requireIdempotencyKey(c: Context): string {
@@ -799,11 +801,12 @@ messageRoutes.get(
     }
 
     const page = { data: rows };
-    // Two independent per-page task annotations, resolved in ONE parallel
+    // Three independent per-page annotations, resolved in ONE parallel
     // round-trip: D17/T5.1 flags messages that carry a live task (the stone
     // task indicator on a promoted message), and TASKS-V2 D-D resolves the
     // linked task { id, title } for task-linked notes (the "on: <title>" chip).
-    const [promoted, taskLinks] = await Promise.all([
+    // The third is the files on the page's notes.
+    const [promoted, taskLinks, noteFiles] = await Promise.all([
       loadMessageTaskFlags(
         db,
         companyId,
@@ -816,11 +819,12 @@ messageRoutes.get(
           .map((row) => row.task_id)
           .filter((v): v is string => typeof v === "string"),
       ),
+      loadNoteFiles(db, companyId, page.data),
     ]);
     return c.json({
       data: page.data.map(({ message_attachments, ...rest }) => ({
         ...rest,
-        attachments: message_attachments ?? [],
+        attachments: noteFiles.get(rest.id) ?? message_attachments ?? [],
         has_task: promoted.has(rest.id),
         promoted_task: promoted.get(rest.id)?.[0] ?? null,
         promoted_tasks: promoted.get(rest.id) ?? [],

@@ -133,6 +133,16 @@ class TimelineTest {
     }
 
     @Test
+    fun `a file added to a note has no line of its own`() {
+        val added = event("e1", "2026-07-15T10:00:00Z", type = "note_attachment_added")
+        val removed = event("e2", "2026-07-15T11:00:00Z", type = "note_attachment_removed")
+        assertEquals(
+            listOf(removed),
+            visibleEvents(listOf(removed, added), oldestLoadedMessageAt = null, allMessagesLoaded = true),
+        )
+    }
+
+    @Test
     fun `an anchored window leaves out events newer than its newest message`() {
         val timeline = buildTimeline(
             messages = listOf(message("m1", "2026-07-15T10:00:00Z")),

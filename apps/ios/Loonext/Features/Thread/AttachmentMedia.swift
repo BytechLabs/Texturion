@@ -29,9 +29,7 @@ func audioRowCaption(failed: Bool, locale: String? = nil) -> String {
 
 @MainActor
 struct SignedAudioAttachment: View {
-    let attachmentId: String
-    let sizeBytes: Int?
-    let contentType: String
+    let attachment: AttachmentSummary
     /// #240: (attachmentId, variant). "preview" for anything rendered in
     /// the timeline; "original" when the bytes leave for another app.
     let mintUrl: @MainActor (String, String) async throws -> String
@@ -72,7 +70,7 @@ struct SignedAudioAttachment: View {
                 ProgressView(value: min(max(progress, 0), 1))
                     .tint(BrandColor.olive)
                     .frame(height: 2)
-                let size = formatBytes(sizeBytes)
+                let size = formatBytes(attachment.size_bytes)
                 if !size.isEmpty {
                     Text(size)
                         .font(.golos(10.5))
@@ -81,8 +79,8 @@ struct SignedAudioAttachment: View {
             }
             Spacer(minLength: 0)
             AttachmentSaveButton(
-                fileName: attachmentFileName(contentType),
-                mintOriginal: { try await mintUrl(attachmentId, "original") }
+                fileName: attachmentFileName(attachment),
+                mintOriginal: { try await mintUrl(attachment.id, "original") }
             )
         }
         .frame(maxWidth: 240, alignment: .leading)
@@ -94,10 +92,10 @@ struct SignedAudioAttachment: View {
             player = nil
             mintKey += 1
         }
-        .task(id: "\(attachmentId)|\(mintKey)") {
+        .task(id: "\(attachment.id)|\(mintKey)") {
             guard player == nil, !failed else { return }
             do {
-                let minted = try await mintUrl(attachmentId, "preview")
+                let minted = try await mintUrl(attachment.id, "preview")
                 guard let url = URL(string: minted) else {
                     failed = true
                     return
@@ -186,37 +184,34 @@ struct SignedAudioAttachment: View {
     }
 }
 
-/// A non-image, non-audio MMS attachment: a calm chip that opens the signed URL
+/// A non-image, non-audio attachment: a calm chip that opens the signed URL
 /// in the system viewer. Without this, a PDF or a contact card a customer sent
 /// simply did not appear in the thread.
 @MainActor
 struct AttachmentFileChip: View {
     let attachment: AttachmentSummary
-    /// MMS media has no generic `Attachment` row behind it, so the chip mints
-    /// its own short-lived URL and hands it to the system viewer.
     /// #240: (attachmentId, variant). "preview" for anything rendered in
     /// the timeline; "original" when the bytes leave for another app.
     let mintUrl: @MainActor (String, String) async throws -> String
+    let onOpen: @MainActor () -> Void
 
-    @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
-    @State private var opening = false
-    @State private var failed = false
     @State private var openVideo = false
 
     private var kind: MediaKind { MediaKind.of(attachment.content_type) }
-    private var label: String {
+    private var kindLabel: String {
         kind == .video
             ? AppStrings.translate(appLocale, "thread.videoAttachment")
             : attachmentLabel(kind: kind, count: 1)
     }
+    private var label: String { attachment.file_name ?? kindLabel }
 
     var body: some View {
         HStack(spacing: 0) {
             openButton
             if kind != .video {
                 AttachmentSaveButton(
-                    fileName: attachmentFileName(attachment.content_type),
+                    fileName: attachmentFileName(attachment),
                     mintOriginal: mintOriginal
                 )
             }
@@ -225,7 +220,12 @@ struct AttachmentFileChip: View {
         .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 12))
         .padding(.bottom, 4)
         .fullScreenCover(isPresented: $openVideo) {
-            AttachmentViewer(label: label, contentType: attachment.content_type, mintOriginal: mintOriginal)
+            AttachmentViewer(
+                label: label,
+                contentType: attachment.content_type,
+                fileName: attachment.file_name,
+                mintOriginal: mintOriginal
+            )
         }
     }
 
@@ -233,20 +233,8 @@ struct AttachmentFileChip: View {
         Button {
             if kind == .video {
                 openVideo = true
-                return
-            }
-            guard !opening else { return }
-            failed = false
-            opening = true
-            Task {
-                defer { opening = false }
-                if let minted = try? await mintOriginal(), let url = URL(string: minted) {
-                    openURL(url) { accepted in
-                        if !accepted { failed = true }
-                    }
-                } else {
-                    failed = true
-                }
+            } else {
+                onOpen()
             }
         } label: {
             HStack(spacing: 8) {
@@ -257,23 +245,18 @@ struct AttachmentFileChip: View {
                     Text(label)
                         .font(.golos(12.5, weight: .medium))
                         .foregroundStyle(BrandColor.ink)
-                    let detail = failed
-                        ? AppStrings.translate(appLocale, "thread.fileCantOpen")
-                        : formatBytes(attachment.size_bytes)
-                    if !detail.isEmpty {
-                        Text(detail)
+                        .lineLimit(1)
+                    let size = formatBytes(attachment.size_bytes)
+                    if !size.isEmpty {
+                        Text(size)
                             .font(.golos(10.5))
                             .foregroundStyle(BrandColor.muted500)
                     }
                 }
                 Spacer(minLength: 0)
-                if opening {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: kind == .video ? "chevron.right" : "arrow.up.right")
-                        .font(.scaled(IconSize.small))
-                        .foregroundStyle(BrandColor.muted500)
-                }
+                Image(systemName: kind == .video ? "chevron.right" : "arrow.up.right")
+                    .font(.scaled(IconSize.small))
+                    .foregroundStyle(BrandColor.muted500)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
@@ -284,11 +267,9 @@ struct AttachmentFileChip: View {
             AppStrings.translate(
                 appLocale,
                 "thread.openAttachment",
-                ["kind": label.lowercased()]
+                ["kind": attachment.file_name ?? kindLabel.lowercased()]
             )
         )
-        .accessibilityHint(failed ? AppStrings.translate(appLocale, "thread.fileCantOpen") : "")
-        .disabled(opening)
     }
 
     private func mintOriginal() async throws -> String {

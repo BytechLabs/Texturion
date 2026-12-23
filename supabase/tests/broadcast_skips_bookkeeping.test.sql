@@ -10,6 +10,7 @@
 --   QB-7  a read after a new inbound sends one; the reader's own text does not count
 --   QB-8  a watermark moved back over an unread message sends one
 --   QB-9  STOP and START refresh only threads for the affected contact
+--   QB-10 a note's file is announced once it is stored, and again when removed
 --
 -- One transaction, rolled back. Fixtures use a '3b' id prefix.
 
@@ -331,6 +332,44 @@ begin
     raise exception 'QB-9 FAILED: START did not refresh both threads';
   end if;
   raise notice 'QB-9 PASSED: consent state changes reach both lines by ID';
+end $$;
+
+do $$
+declare
+  v_company constant uuid := '3b000000-0000-4000-8000-0000000000c1';
+  v_conv constant uuid := '3b000000-0000-4000-8000-0000000000e1';
+  v_file uuid;
+  v_task_file uuid;
+begin
+  delete from realtime.messages;
+  insert into public.attachments (company_id, owner_type, owner_id, conversation_id, storage_path)
+  values (v_company, 'note', gen_random_uuid(), v_conv, 'qb/note-file')
+  returning id into v_file;
+  insert into public.attachments (company_id, owner_type, owner_id, conversation_id, storage_path)
+  values (v_company, 'task', gen_random_uuid(), v_conv, 'qb/task-file')
+  returning id into v_task_file;
+  if pg_temp.sends('conversation.updated') is distinct from 0 then
+    raise exception 'QB-10 FAILED: a file was announced before it was stored';
+  end if;
+
+  update public.attachments set content_sha256 = 'aa' where id in (v_file, v_task_file);
+  if pg_temp.sends('conversation.updated') is distinct from 1 then
+    raise exception 'QB-10 FAILED: storing a note file sent % conversation.updated (want 1)',
+      pg_temp.sends('conversation.updated');
+  end if;
+
+  delete from realtime.messages;
+  update public.attachments set preview_bytes = 10 where id = v_file;
+  if pg_temp.sends('conversation.updated') is distinct from 0 then
+    raise exception 'QB-10 FAILED: a write that changes nothing on screen was announced';
+  end if;
+
+  update public.attachments set deleted_at = now() where id = v_file;
+  if pg_temp.sends('conversation.updated') is distinct from 1 then
+    raise exception 'QB-10 FAILED: removing a note file sent % conversation.updated (want 1)',
+      pg_temp.sends('conversation.updated');
+  end if;
+  raise notice 'QB-10 PASSED: a note file reaches everyone with the thread open';
 end $$;
 
 rollback;

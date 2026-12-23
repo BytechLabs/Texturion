@@ -37,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Lock
@@ -79,7 +78,6 @@ import coil3.compose.AsyncImage
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.Attachment
 import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.CarrierFailureReason
 import com.loonext.android.core.model.failureReasonOf
@@ -96,7 +94,6 @@ import com.loonext.android.features.compose.icon
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.tasks.ReferenceSource
 import com.loonext.android.features.tasks.ReferenceText
-import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.common.VoicemailTranscript
@@ -153,12 +150,9 @@ fun MessageBubble(
     message: Message,
     authorName: String?,
     doneByName: String?,
-    noteFilesState: LoadState<List<Attachment>>?,
-    onLoadNoteFiles: () -> Unit,
     onLongPress: () -> Unit,
     onRetry: () -> Unit,
     mintAttachmentUrl: suspend (String) -> String,
-    onOpenFile: (Attachment) -> Unit,
     onOpenAttachment: (AttachmentSummary) -> Unit,
     onOpenTask: ((taskId: String) -> Unit)? = null,
     /** #690: draws `#T-142` and friends as chips. Only an internal note uses it. */
@@ -245,47 +239,16 @@ fun MessageBubble(
                     Spacer(Modifier.height(3.dp))
                 }
 
-                // Inline MMS images — signed URL minted per view, never cached.
-                message.attachments
-                    .filter { mmsKindOf(it.content_type) == MmsKind.Image }
-                    .forEach { attachment ->
-                        SignedAttachmentImage(
-                            attachment = attachment,
-                            mintUrl = mintAttachmentUrl,
-                            mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
-                            onLongPress = onLongPress,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                    }
-
-                // Audio plays inline, right where the message is — a voice message
-                // is a message, not a hand-off to another app.
-                message.attachments
-                    .filter { mmsKindOf(it.content_type) == MmsKind.Audio }
-                    .forEach { attachment ->
-                        AttachmentAudio(
-                            attachment = attachment,
-                            mintUrl = mintAttachmentUrl,
-                            mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                    }
-
-                // #189 remaining non-image MMS media: one calm tappable file chip.
-                message.attachments
-                    .filter {
-                        val kind = mmsKindOf(it.content_type)
-                        kind != MmsKind.Image && kind != MmsKind.Audio
-                    }
-                    .forEach { attachment ->
-                        AttachmentFileChip(
-                            attachment = attachment,
-                            onInk = outbound,
-                            onOpen = { onOpenAttachment(attachment) },
-                            mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                    }
+                val media: @Composable () -> Unit = {
+                    MessageMedia(
+                        message = message,
+                        mintAttachmentUrl = mintAttachmentUrl,
+                        mintOriginalAttachmentUrl = mintOriginalAttachmentUrl,
+                        onLongPress = onLongPress,
+                        onOpenAttachment = onOpenAttachment,
+                    )
+                }
+                if (!note) media()
 
                 if (message.body.isNotBlank() && note && references != null) {
                     // An internal note only: the words to a customer are never read for references.
@@ -331,12 +294,10 @@ fun MessageBubble(
                 }
 
                 if (note) {
-                    NoteFilesSection(
-                        noteId = message.id,
-                        state = noteFilesState,
-                        onLoad = onLoadNoteFiles,
-                        onOpenFile = onOpenFile,
-                    )
+                    if (message.body.isNotBlank() && message.attachments.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    media()
                     val taskLink = message.task ?: message.promoted_task
                     if (taskLink != null) {
                         Text(
@@ -374,6 +335,45 @@ fun MessageBubble(
                 onCall = onCall,
             )
         }
+    }
+}
+
+/** A message's photos, then its recordings, then its other files. */
+@Composable
+private fun MessageMedia(
+    message: Message,
+    mintAttachmentUrl: suspend (String) -> String,
+    mintOriginalAttachmentUrl: suspend (String) -> String,
+    onLongPress: () -> Unit,
+    onOpenAttachment: (AttachmentSummary) -> Unit,
+) {
+    val spacing = Modifier.padding(bottom = 4.dp)
+    val byKind = message.attachments.groupBy { mmsKindOf(it.content_type) }
+    byKind[MmsKind.Image].orEmpty().forEach { attachment ->
+        SignedAttachmentImage(
+            attachment = attachment,
+            mintUrl = mintAttachmentUrl,
+            mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
+            onLongPress = onLongPress,
+            modifier = spacing,
+        )
+    }
+    byKind[MmsKind.Audio].orEmpty().forEach { attachment ->
+        AttachmentAudio(
+            attachment = attachment,
+            mintUrl = mintAttachmentUrl,
+            mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
+            modifier = spacing,
+        )
+    }
+    (byKind - setOf(MmsKind.Image, MmsKind.Audio)).values.flatten().forEach { attachment ->
+        AttachmentFileChip(
+            attachment = attachment,
+            onInk = message.direction == MessageDirection.OUTBOUND,
+            onOpen = { onOpenAttachment(attachment) },
+            mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
+            modifier = spacing,
+        )
     }
 }
 
@@ -774,7 +774,7 @@ fun SignedAttachmentImage(
     var autoRetried by remember(attachment.id) { mutableStateOf(false) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
     var open by remember(attachment.id) { mutableStateOf(false) }
-    val photo = t("thread.photo")
+    val photo = attachment.file_name ?: t("thread.photo")
 
     LaunchedEffect(attachment.id, mintKey) {
         failed = false
@@ -837,6 +837,7 @@ fun SignedAttachmentImage(
         AttachmentViewer(
             label = photo,
             contentType = attachment.content_type,
+            fileName = attachmentFileName(attachment),
             preview = url,
             mintOriginal = mintOriginal,
             onClose = { open = false },
@@ -845,8 +846,8 @@ fun SignedAttachmentImage(
 }
 
 /**
- * Non-image MMS attachment in a bubble (#189): a calm tappable file chip —
- * kind icon, kind label (MMS media carries no filename), size. Paper chip on
+ * Non-image attachment in a bubble (#189): a calm tappable file chip with a
+ * kind icon, file name (or the kind, for MMS media without one) and size. Paper chip on
  * the ink bubble, inset chip on paper, so it reads in both directions. Tap
  * mints a signed URL and opens the file.
  */
@@ -861,7 +862,7 @@ fun AttachmentFileChip(
     val kind = mmsKindOf(attachment.content_type)
     val video = kind == MmsKind.Video
     var open by remember(attachment.id) { mutableStateOf(false) }
-    val label = t(kind.labelKey)
+    val label = attachment.file_name ?: t(kind.labelKey)
     val chipBg = if (onInk) MaterialTheme.colorScheme.surface
     else MaterialTheme.colorScheme.surfaceContainer
     val interaction = remember { MutableInteractionSource() }
@@ -906,6 +907,8 @@ fun AttachmentFileChip(
                         fontWeight = FontWeight.SemiBold,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 gallerySizeLabel(attachment.size_bytes)?.let { size ->
                     Text(
@@ -916,57 +919,15 @@ fun AttachmentFileChip(
                 }
             }
         }
-        if (!video) AttachmentSaveButton(attachment.content_type, mintOriginal = mintOriginal)
+        if (!video) AttachmentSaveButton(attachment.content_type, attachmentFileName(attachment), mintOriginal)
     }
     if (open) {
         AttachmentViewer(
             label = label,
             contentType = attachment.content_type,
+            fileName = attachmentFileName(attachment),
             mintOriginal = mintOriginal,
             onClose = { open = false },
         )
-    }
-}
-
-/** The Files section on a note bubble (D19 generic attachments). */
-@Composable
-private fun NoteFilesSection(
-    noteId: String,
-    state: LoadState<List<Attachment>>?,
-    onLoad: () -> Unit,
-    onOpenFile: (Attachment) -> Unit,
-) {
-    LaunchedEffect(noteId) { onLoad() }
-    when (state) {
-        null, is LoadState.Loading -> Unit
-        is LoadState.Failed -> Unit // quiet: the note body is the content
-        is LoadState.Ready -> {
-            if (state.value.isEmpty()) return
-            Column(Modifier.padding(top = 6.dp)) {
-                state.value.forEach { file ->
-                    Row(
-                        Modifier
-                            .clickable { onOpenFile(file) }
-                            .padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Outlined.Description,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(IconSize.Small),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            file.file_name ?: t("thread.file"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
     }
 }

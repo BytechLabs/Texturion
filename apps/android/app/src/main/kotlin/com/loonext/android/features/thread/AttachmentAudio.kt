@@ -189,7 +189,7 @@ fun AttachmentAudio(
                 )
             }
         }
-        AttachmentSaveButton(attachment.content_type, mintOriginal = mintOriginal)
+        AttachmentSaveButton(attachment.content_type, attachmentFileName(attachment), mintOriginal)
     }
 }
 

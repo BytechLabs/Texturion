@@ -185,6 +185,8 @@ struct AttachmentSummary: Codable, Sendable {
     let id: String
     let content_type: String
     let size_bytes: Int?
+    /// Set on a note's files. A customer's photo or file arrives without one.
+    var file_name: String? = nil
 }
 
 /// The linked-task chip a promoted message / task-linked note carries.

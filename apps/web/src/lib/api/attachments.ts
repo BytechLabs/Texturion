@@ -13,7 +13,11 @@ import {
   validateAttachment,
 } from "@/lib/attachments/validate";
 
-import {invalidateAfterNoteUpload} from "./attachment-invalidation";
+import {
+  hideFileFromThread,
+  invalidateAfterNoteUpload,
+  showFileOnNote,
+} from "./attachment-invalidation";
 import { createAttachmentUrlBatcher } from "./attachment-url-batcher";
 import { apiFetch } from "./client";
 import type { ApiError } from "./error";
@@ -189,14 +193,11 @@ export function forgetDeletedAttachment(
  * generic attachments, newest-last (routes/attachments.ts orders ascending by
  * created_at). Note attachments pass `owner_type='note'` with the note's
  * `messages` id; READ paths still accept `owner_type='task'` for legacy
- * pre-D28 rows (upload is notes-only — see `useUploadAttachment`). `enabled`
- * gates the fetch to when the surface (a note bubble's attachment area) is
- * actually shown.
+ * pre-D28 rows (upload is notes-only, see `useUploadAttachment`).
  */
 export function useOwnerAttachments(
   ownerType: AttachmentOwnerType,
   ownerId: string,
-  enabled = true,
 ) {
   const companyId = useCompanyId();
   return useQuery({
@@ -206,7 +207,6 @@ export function useOwnerAttachments(
         companyId,
         searchParams: { owner_type: ownerType, owner_id: ownerId },
       }),
-    enabled,
   });
 }
 
@@ -261,7 +261,8 @@ export function useUploadAttachment(noteId: string) {
         formData: buildAttachmentForm("note", noteId, file, preview),
       });
     },
-    onSuccess: () => {
+    onSuccess: (file) => {
+      showFileOnNote(queryClient, companyId, noteId, file);
       invalidateAfterNoteUpload(queryClient, companyId, noteId);
     },
   });
@@ -278,8 +279,8 @@ export function useUploadAttachment(noteId: string) {
  * result carries `failed` for the caller's plain-language toast.
  *
  * Settles by invalidating the note file's read surfaces together
- * (`invalidateAfterNoteUpload`): the note's attachment list (the bubble's Files
- * section), the tasks root (task-linked notes feed the D28 derived union), and
+ * (`invalidateAfterNoteUpload`): the note's attachment list (the note files
+ * dialog), the tasks root (task-linked notes feed the D28 derived union), and
  * the conversation attachments gallery root (§5.2) so new note files appear
  * in-session.
  */
@@ -294,8 +295,8 @@ export function useUploadNoteFiles() {
   >({
     mutationFn: ({ noteId, files }) =>
       uploadFilesSequentially(
-        async (file) =>
-          apiFetch<Attachment>("/v1/attachments", {
+        async (file) => {
+          const attachment = await apiFetch<Attachment>("/v1/attachments", {
             method: "POST",
             companyId,
             // #240: generated per file, inside the sequencer, so four staged
@@ -308,7 +309,9 @@ export function useUploadNoteFiles() {
               file,
               await makeAttachmentPreview(file),
             ),
-          }),
+          });
+          showFileOnNote(queryClient, companyId, noteId, attachment);
+        },
         files,
         t,
       ),
@@ -341,6 +344,7 @@ export function useDeleteAttachment() {
       }),
     onSuccess: (_data, { attachmentId }) => {
       forgetDeletedAttachment(queryClient, companyId, attachmentId);
+      hideFileFromThread(queryClient, companyId, attachmentId);
       void queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] });
       void queryClient.invalidateQueries({
         queryKey: [companyId, "conversations", "attachments"],
@@ -378,6 +382,7 @@ export function useReportAttachment() {
       void queryClient.resetQueries({
         queryKey: attachmentUrlsKey(companyId, attachmentId),
       });
+      hideFileFromThread(queryClient, companyId, attachmentId);
       void queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] });
       void queryClient.invalidateQueries({
         queryKey: [companyId, "conversations", "attachments"],

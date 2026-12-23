@@ -40,7 +40,46 @@ vi.mock("@/lib/hooks/use-records-delete", () => ({
   useDeletedToast: () => vi.fn(),
 }));
 
+vi.mock("@/lib/company/provider", () => ({
+  useActiveCompany: () => ({ role: "member" }),
+  useCompanyId: () => "co1",
+}));
+vi.mock("@/lib/api/attachments", () => ({
+  openWithFreshUrl: vi.fn(),
+  useAttachmentUrl: (id: string) => ({ data: { url: `https://files.test/${id}`, variant: "original" }, isError: false }),
+}));
+vi.mock("@/lib/api/task-links", () => ({
+  useResolvedReferences: () => ({ data: [] }),
+}));
+
 afterEach(cleanup);
+
+it("shows a note's photo and file inside the note, by name", () => {
+  render(
+    <MessageBubble
+      message={{
+        ...message,
+        direction: "note",
+        status: null,
+        body: "Pressure is high",
+        attachments: [
+          { id: "f1", file_name: "gauge.jpg", content_type: "image/jpeg", size_bytes: 9 },
+          { id: "f2", file_name: "heater-spec.pdf", content_type: "application/pdf", size_bytes: 9 },
+        ],
+      }}
+      isLastOfCluster
+      conversationId="c1"
+      contactName="Maria"
+      senderName="Dana"
+    />,
+  );
+  const card = screen.getByText("Pressure is high").closest("div");
+  const photo = screen.getByAltText("gauge.jpg");
+  expect(card?.contains(photo)).toBe(true);
+  const file = screen.getByRole("link", { name: "Open heater-spec.pdf" });
+  expect(card?.contains(file)).toBe(true);
+  expect(screen.getByRole("link", { name: "Download" }).getAttribute("href")).toContain("download=heater-spec.pdf");
+});
 
 it("describes each repeated action with that message's sender and text", () => {
   const { container } = render(

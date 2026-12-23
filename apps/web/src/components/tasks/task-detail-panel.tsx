@@ -1012,7 +1012,7 @@ function TaskDetailLoaded({
  * files surface in the derived Attachments union above. Files stage as chips
  * (picker, drop, or paste), validated against the D19 rules; on post the note
  * is created first, then each staged file uploads with the note id — a partial
- * failure keeps the note and points at its Files section in the thread.
+ * failure keeps the note and points at its menu in the thread.
  */
 function TaskNoteComposer({
   taskId,

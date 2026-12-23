@@ -17,6 +17,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import com.loonext.android.features.calls.formatCallDuration
 
+// The note itself shows its files, so a line per file would only repeat it.
+private const val SHOWN_ON_THE_NOTE = "note_attachment_added"
+
 internal fun foldTapbacks(messages: List<Message>): Pair<List<Message>, Map<String, String>> {
     val loaded = messages.mapTo(mutableSetOf()) { it.id }
     val reactions = mutableMapOf<String, String>()
@@ -142,10 +145,11 @@ fun visibleEvents(
      */
     newestLoadedMessageAt: String? = null,
 ): List<ConversationEvent> {
+    val lines = events.filter { it.type != SHOWN_ON_THE_NOTE }
     val inWindow = when {
-        allMessagesLoaded -> events
+        allMessagesLoaded -> lines
         oldestLoadedMessageAt == null -> emptyList()
-        else -> events.filter { it.created_at >= oldestLoadedMessageAt }
+        else -> lines.filter { it.created_at >= oldestLoadedMessageAt }
     }
     return if (newestLoadedMessageAt == null) inWindow
     else inWindow.filter { it.created_at <= newestLoadedMessageAt }
