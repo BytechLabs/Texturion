@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.33.0](https://github.com/BytechLabs/Texturion/compare/api-v0.32.4...api-v0.33.0) (2026-12-23)
+
+
+### Features
+
+* **clients:** list only customers who need an answer in For you ([#1335](https://github.com/BytechLabs/Texturion/issues/1335)) ([1611a29](https://github.com/BytechLabs/Texturion/commit/1611a298242027cf7ff517f71553ffcf1ed969ec))
+* **clients:** show photos and files on notes in the conversation ([#1329](https://github.com/BytechLabs/Texturion/issues/1329)) ([0ba12d5](https://github.com/BytechLabs/Texturion/commit/0ba12d53bb7c743ca58be68854c059185ba2ab8b))
+* **clients:** use a recorded voicemail greeting right away ([#1324](https://github.com/BytechLabs/Texturion/issues/1324)) ([d1603b3](https://github.com/BytechLabs/Texturion/commit/d1603b31ec65a196ded11c4de26694dc24f19601))
+* **web:** show what each customer wrote on For you ([#1312](https://github.com/BytechLabs/Texturion/issues/1312)) ([aa1e0cc](https://github.com/BytechLabs/Texturion/commit/aa1e0cc319f6b4eb7b2e0e54a0ad07a74e95d2ff))
+
+
+### Bug Fixes
+
+* **api:** start the away reply with your closed date note ([#1327](https://github.com/BytechLabs/Texturion/issues/1327)) ([dd3e7f9](https://github.com/BytechLabs/Texturion/commit/dd3e7f9579ef91c00b909278f4331bf227aa6d29))
+
 ## [0.32.4](https://github.com/BytechLabs/Texturion/compare/api-v0.32.3...api-v0.32.4) (2026-12-22)
 
 
