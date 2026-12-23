@@ -1076,19 +1076,8 @@ export {
 } from "./porting";
 
 
-// #540: the dashboard strip's ORDER and its per-tile signal. Shared because an
-// owner who learns the strip on a laptop must find the same one in the van;
-// rendering a duration stays with each client's own time formatter.
-export {
-  AGED_MILLIS,
-  DASHBOARD_TILE_LABELS,
-  dashboardTiles,
-  type DashboardSignal,
-  type DashboardTile,
-  type DashboardTileId,
-  type DashboardTileInput,
-  type DashboardTileKey,
-} from "./dashboard-tiles";
+// #540: which queue the For you page leads with, on the laptop and both phones.
+export { AGED_MILLIS, queueOrder, type QueueId, type QueueOrderInput, type QueueRow } from "./queue-order";
 
 // #540: which panels a member has put away, and the line between a preference
 // and missing a customer — the queue is not in the hideable set.

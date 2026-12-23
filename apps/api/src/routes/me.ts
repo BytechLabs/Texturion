@@ -77,13 +77,21 @@ const dashboardHiddenSchema = z.object({
   hidden: z.array(z.enum(DASHBOARD_PANEL_IDS)).max(DASHBOARD_PANEL_IDS.length),
 });
 
+/** Panels For you no longer has. Installed phone apps still send them, and the save drops them. */
+const RETIRED_LAYOUT_PANEL_IDS = ["unread"] as const;
+
 /** #736 — PUT /v1/me/dashboard-layout body. Null puts the default back. */
 const dashboardLayoutSchema = z.object({
   layout: z
     .object({
       panels: z
-        .array(z.object({ id: z.enum(LAYOUT_PANEL_IDS), size: z.enum(PANEL_SIZES) }))
-        .max(LAYOUT_PANEL_IDS.length),
+        .array(
+          z.object({
+            id: z.enum([...LAYOUT_PANEL_IDS, ...RETIRED_LAYOUT_PANEL_IDS]),
+            size: z.enum(PANEL_SIZES),
+          }),
+        )
+        .max(LAYOUT_PANEL_IDS.length + RETIRED_LAYOUT_PANEL_IDS.length),
     })
     .nullable(),
 });

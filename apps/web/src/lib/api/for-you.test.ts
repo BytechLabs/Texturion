@@ -49,7 +49,6 @@ function task(id: string): ForYouTask {
 const QUEUE: ForYou = {
   waiting_on_you: [],
   my_tasks: [task("mine")],
-  unread: [],
   triage: {
     conversations: [],
     tasks: [
@@ -66,7 +65,6 @@ const QUEUE: ForYou = {
   totals: {
     waiting_on_you: 4,
     my_tasks: 30,
-    unread: 2,
     triage_conversations: 0,
     triage_tasks: 6,
     distinct_work: 40,

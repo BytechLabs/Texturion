@@ -1940,27 +1940,7 @@ private struct ConversationRow: View {
     }
 
     private var snippet: String {
-        guard let last = row.last_message else { return "" }
-        // Name what actually arrived: a voice message is not a "Photo", which
-        // is what this row used to call every attachment.
-        let body: String
-        if last.body.isBlank && last.has_attachments {
-            body = attachmentLabel(
-                kind: last.attachment_kind.map { MediaKind(rawValue: $0) ?? .file },
-                count: last.attachment_count ?? 1
-            )
-        } else {
-            body = last.body
-        }
-        switch last.direction {
-        case "note":
-            return AppStrings.translate(appLocale, "inbox.rowPreviewNote", ["body": body])
-        // Whose turn it is, at a glance: without this a row you already
-        // answered looks exactly like one still waiting.
-        case "outbound":
-            return AppStrings.translate(appLocale, "inbox.rowPreviewYou", ["body": body])
-        default: return body
-        }
+        messagePreview(row.last_message, locale: appLocale)
     }
 
     var body: some View {

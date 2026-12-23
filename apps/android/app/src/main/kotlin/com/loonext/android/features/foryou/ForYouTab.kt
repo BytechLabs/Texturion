@@ -1,5 +1,7 @@
 package com.loonext.android.features.foryou
 
+import androidx.compose.ui.platform.LocalDensity
+import com.loonext.android.features.inbox.messagePreview
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InitialsAvatar
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -15,7 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.loonext.android.core.dashboard.DashboardTiles
+import com.loonext.android.core.dashboard.QueueOrder
 import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.dashboard.DashboardPanels
@@ -40,7 +42,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -663,7 +664,6 @@ internal fun ForYouList(
     val t = forYou.totals
     val waitingTotal = t?.waiting_on_you ?: forYou.waiting_on_you.size
     val tasksTotal = t?.my_tasks ?: forYou.my_tasks.size
-    val unreadTotal = t?.unread ?: forYou.unread.size
     val triageConvTotal = t?.triage_conversations ?: forYou.triage?.conversations?.size ?: 0
     val triageTaskTotal = t?.triage_tasks ?: forYou.triage?.tasks?.size ?: 0
     val triageCount = triageConvTotal + triageTaskTotal
@@ -790,8 +790,7 @@ internal fun ForYouList(
                         PersonRow(
                             name = row.contact.name ?: formatPhone(row.contact.phone_e164),
                             phoneNumber = row.contact.takeIf { it.name == null }?.phone_e164,
-                            why = TimedText(reason, reason),
-                            unread = false,
+                            reason = TimedText(reason, reason),
                             onClick = { onOpenConversation(row.conversation_id) },
                         )
                     }
@@ -814,22 +813,21 @@ internal fun ForYouList(
         // safe direction for a number that decides what somebody looks at first.
         fun age(iso: String?): Long =
             iso?.let { parseInstantMillis(it) }?.let { (now - it).coerceAtLeast(0L) } ?: 0L
-        val queueOrder = DashboardTiles.order(
-            DashboardTiles.Input(
+        val queueOrder = QueueOrder.order(
+            QueueOrder.Input(
                 unassignedAges = (forYou.triage?.conversations?.map { age(it.last_message_at) }
                     ?: emptyList()) +
                     // A triage task carries no timestamp on this payload, so it
                     // counts towards the number without claiming an age.
                     (forYou.triage?.tasks?.map { 0L } ?: emptyList()),
                 waiting = forYou.waiting_on_you.map {
-                    DashboardTiles.Row(age(it.last_message_at), it.has_overdue_task)
+                    QueueOrder.Row(age(it.last_message_at), it.has_overdue_task)
                 },
                 tasks = forYou.my_tasks.map {
-                    DashboardTiles.Row(it.due_at?.let(::age), it.overdue)
+                    QueueOrder.Row(it.due_at?.let(::age), it.overdue)
                 },
-                unreadAges = forYou.unread.map { age(it.last_message_at) },
             ),
-        ).map { it.tile }
+        )
 
         // #736: the stored layout, else the default; then what the #540 hidden set
         // takes off. The page is exactly these panels, in this order.
@@ -843,7 +841,6 @@ internal fun ForYouList(
             "unassigned" to triageCount,
             "waiting" to if (forYou.waiting_on_you.isNotEmpty()) waitingTotal else 0,
             "tasks" to if (forYou.my_tasks.isNotEmpty()) tasksTotal else 0,
-            "unread" to if (forYou.unread.isNotEmpty()) unreadTotal else 0,
         )
 
         fun say(key: String, vararg vars: Pair<String, String>): String =
@@ -977,10 +974,12 @@ internal fun ForYouList(
                                 // The REASON, not the last-message time: it is what
                                 // the member wrote down, and the only thing that
                                 // makes the card actionable three days later.
-                                why = row.note?.takeIf { it.isNotBlank() }?.let { TimedText(it, it) }
+                                reason = row.note?.takeIf { it.isNotBlank() }?.let { TimedText(it, it) }
                                     ?: timedText { time ->
                                         t("inbox.forYouWhyNoReply", "when" to time(row.last_message_at))
                                     },
+                                lastMessageAt = row.last_message_at,
+                                preview = messagePreview(row.last_message),
                                 unread = row.unread,
                                 onClick = { onOpenConversation(row.conversation_id) },
                             )
@@ -1003,9 +1002,10 @@ internal fun ForYouList(
                                     PersonRow(
                                         name = row.contact?.name ?: formatPhone(row.contact?.phone_e164),
                                         phoneNumber = row.contact?.takeIf { it.name == null }?.phone_e164,
-                                        why = timedText { time -> time(row.last_message_at) },
+                                        lastMessageAt = row.last_message_at,
+                                        preview = messagePreview(row.last_message),
                                         unread = row.unread,
-                                        chipLabel = if (row.unread) t("inbox.forYouNewLead") else null,
+                                        chipLabel = if (row.status == "new") t("inbox.forYouNewLead") else null,
                                         onClick = { onOpenConversation(row.conversation_id) },
                                     )
                                 }
@@ -1031,7 +1031,12 @@ internal fun ForYouList(
                             PersonRow(
                                 name = row.contact?.name ?: formatPhone(row.contact?.phone_e164),
                                 phoneNumber = row.contact?.takeIf { it.name == null }?.phone_e164,
-                                why = timedText { time -> time(row.last_message_at) },
+                                lastMessageAt = row.last_message_at,
+                                preview = messagePreview(row.last_message),
+                                reason = t("inbox.forYouWhyOverdueTask")
+                                    .takeIf { row.has_overdue_task }
+                                    ?.let { TimedText(it, it) },
+                                late = true,
                                 unread = row.unread,
                                 onClick = { onOpenConversation(row.conversation_id) },
                             )
@@ -1050,21 +1055,6 @@ internal fun ForYouList(
                                 calendarHold = row.calendar_hold,
                                 // #718: a task row opens the task.
                                 onClick = { onOpenTask(row.task_id) },
-                            )
-                        }
-                    }
-                }
-
-                "unread" -> panelItem(entry, forYou.unread.isNotEmpty()) {
-                    QueueSection(t("inbox.forYouSectionUnread"), count = unreadTotal) {
-                        forYou.unread.forEachIndexed { index, row ->
-                            if (index > 0) RowDivider()
-                            PersonRow(
-                                name = row.contact?.name ?: formatPhone(row.contact?.phone_e164),
-                                phoneNumber = row.contact?.takeIf { it.name == null }?.phone_e164,
-                                why = timedText { time -> time(row.last_message_at) },
-                                unread = true,
-                                onClick = { onOpenConversation(row.conversation_id) },
                             )
                         }
                     }
@@ -1249,7 +1239,7 @@ private fun OutstandingQuoteRow(
             )
         }
         when (chased) {
-            null -> RowArrow()
+            null -> Unit
             true -> Text(
                 t("quotes.chasing"),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -1296,21 +1286,23 @@ private fun RecentCallsHeader(onOpenCalls: (() -> Unit)?) {
     }
 }
 
-/**
- * Queue row: 38dp tinted avatar, 13.5sp SemiBold name (+ lime chip or coral
- * unread dot), 11.5sp muted why-line, muted 15dp arrow.
- */
+/** One person in a queue: who, when, what they said, and a [reason] only where the heading does not give it. */
 @Composable
 private fun PersonRow(
     name: String?,
     phoneNumber: String?,
+    lastMessageAt: String? = null,
+    preview: String = "",
     /** Drawn as [TimedText.visible]; a reader hears [TimedText.spoken], a time and not "22h". */
-    why: TimedText,
-    unread: Boolean,
+    reason: TimedText? = null,
+    late: Boolean = false,
+    unread: Boolean = false,
     chipLabel: String? = null,
     onClick: () -> Unit,
 ) {
     val pressSource = remember { MutableInteractionSource() }
+    // Past large text the time drops under the name, so neither is cut.
+    val largeText = LocalDensity.current.fontScale > 1.3f
     Row(
         Modifier
             .fillMaxWidth()
@@ -1321,45 +1313,86 @@ private fun PersonRow(
             )
             .pressScale(pressSource, pressed = 0.98f)
             .padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         AvatarCircle(name, size = 38.dp, fontSize = 12.sp)
-        Column(Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                CopyablePhoneNumber(
-                    phoneNumber,
-                    label = name?.takeIf { it.isNotBlank() } ?: t("inbox.forYouUnknownCaller"),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (chipLabel != null) {
-                    DsChip(chipLabel)
-                } else if (unread) {
-                    AttentionDot(size = 7.dp)
+        Column(Modifier.weight(1f).align(Alignment.CenterVertically)) {
+            val who: @Composable (Modifier) -> Unit = { modifier ->
+                Row(
+                    modifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    CopyablePhoneNumber(
+                        phoneNumber,
+                        label = name?.takeIf { it.isNotBlank() } ?: t("inbox.forYouUnknownCaller"),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = if (largeText) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (chipLabel != null) DsChip(chipLabel)
                 }
             }
-            Text(
-                why.visible,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .spokenAs(why),
-            )
+            val whenAndUnread: @Composable () -> Unit = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (unread) AttentionDot(size = 7.dp)
+                    if (lastMessageAt != null) {
+                        Timestamp(
+                            lastMessageAt,
+                            textStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (largeText) {
+                who(Modifier.fillMaxWidth())
+                whenAndUnread()
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    who(Modifier.weight(1f))
+                    whenAndUnread()
+                }
+            }
+            if (preview.isNotEmpty()) {
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            if (reason != null) {
+                Text(
+                    reason.visible,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal,
+                    ),
+                    color = if (late) {
+                        coralColor()
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp).spokenAs(reason),
+                )
+            }
         }
-        RowArrow()
     }
 }
 
@@ -1407,7 +1440,7 @@ private fun TaskQueueRow(
             val why = timedDue(LocalAppLocale.current) { due ->
                 when {
                     calendarHold -> t("contactsTasks.calendarHold")
-                    overdue -> t("inbox.forYouWhyOverdueTask")
+                    overdue -> t("inbox.forYouWhyOverdueSince", "when" to due(dueAt))
                     dueAt != null -> t("inbox.forYouWhyDue", "when" to due(dueAt))
                     else -> t("inbox.forYouWhyOpenTask")
                 }
@@ -1428,7 +1461,6 @@ private fun TaskQueueRow(
                 modifier = Modifier.padding(top = 2.dp).spokenAs(why),
             )
         }
-        RowArrow()
     }
 }
 
@@ -1612,17 +1644,6 @@ private fun CircleIconButton(
 @Composable
 private fun AvatarCircle(name: String?, size: Dp, fontSize: TextUnit) {
     InitialsAvatar(name, size, glyph = fontSize)
-}
-
-/** The muted 15dp trailing arrow on tappable queue rows. */
-@Composable
-private fun RowArrow() {
-    Icon(
-        Icons.AutoMirrored.Outlined.ArrowForward,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.outline,
-        modifier = Modifier.size(IconSize.Small),
-    )
 }
 
 /** Theme darkness derived from the applied scheme (user override safe). */

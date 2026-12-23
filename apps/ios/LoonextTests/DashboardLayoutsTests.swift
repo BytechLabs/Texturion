@@ -38,7 +38,7 @@ final class DashboardLayoutsTests: XCTestCase {
 
     func testTheDefaultHasEveryPanelAndTheMostUrgentQueueWide() {
         let page = DashboardLayouts.defaultLayout(
-            queueOrder: [.waiting, .unassigned, .tasks, .unread]
+            queueOrder: [.waiting, .unassigned, .tasks]
         )
         XCTAssertEqual(DashboardLayouts.notInLayout(page), [])
         XCTAssertEqual(ids(page).sorted(), DashboardLayouts.panelIds.sorted())
@@ -47,7 +47,7 @@ final class DashboardLayoutsTests: XCTestCase {
         XCTAssertEqual(
             ids(page),
             [
-                "follow_ups", "waiting", "unassigned", "tasks", "unread", "outstanding_quotes",
+                "follow_ups", "waiting", "unassigned", "tasks", "outstanding_quotes",
                 "recent_calls", "response_time", "pipeline", "satisfaction", "lead_sources",
             ]
         )

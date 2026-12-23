@@ -285,7 +285,6 @@ enum InboxStrings {
             "inbox.forYouTextFailed": "Didn't go through",
             "inbox.forYouSectionWaiting": "Waiting on you",
             "inbox.forYouSectionTasks": "My tasks",
-            "inbox.forYouSectionUnread": "Unread",
             "inbox.forYouRecentCalls": "Recent calls",
             "inbox.forYouViewAllCalls": "View all",
             "inbox.forYouCallsLoadFailed": "Couldn't load recent calls.",
@@ -294,6 +293,8 @@ enum InboxStrings {
             "inbox.forYouUnknownCaller": "Unknown",
             "inbox.forYouWhyNoReply": "No reply since {when}",
             "inbox.forYouWhyOverdueTask": "Overdue task",
+            "inbox.forYouWhyOverdueSince": "Overdue since {when}",
+            "inbox.forYouNewLead": "New lead",
             "inbox.forYouWhyDue": "Due {when}",
             "inbox.forYouWhyOpenTask": "Open task",
 
@@ -334,8 +335,6 @@ enum InboxStrings {
             "inbox.forYouPanelNoteWaiting":
                 "Your conversations where the customer spoke last.",
             "inbox.forYouPanelNoteTasks": "Open tasks assigned to you.",
-            "inbox.forYouPanelNoteUnread":
-                "Your conversations with texts you have not read.",
             "inbox.forYouPanelNoteQuotes": "Quotes sent and not yet answered.",
 
             // --- Where customers come from (#301 LeadSourcesCard.swift) -----------------------
@@ -753,7 +752,6 @@ enum InboxStrings {
             "inbox.forYouTextFailed": "Échec d'envoi",
             "inbox.forYouSectionWaiting": "En attente de vous",
             "inbox.forYouSectionTasks": "Mes tâches",
-            "inbox.forYouSectionUnread": "Non lues",
             "inbox.forYouRecentCalls": "Appels récents",
             "inbox.forYouViewAllCalls": "Voir tout",
             "inbox.forYouCallsLoadFailed": "Impossible de charger les appels récents.",
@@ -762,6 +760,8 @@ enum InboxStrings {
             "inbox.forYouUnknownCaller": "Inconnu",
             "inbox.forYouWhyNoReply": "Aucune réponse depuis {when}",
             "inbox.forYouWhyOverdueTask": "Tâche en retard",
+            "inbox.forYouWhyOverdueSince": "En retard, échéance {when}",
+            "inbox.forYouNewLead": "Nouveau",
             "inbox.forYouWhyDue": "Échéance {when}",
             "inbox.forYouWhyOpenTask": "Tâche ouverte",
 
@@ -803,7 +803,6 @@ enum InboxStrings {
             "inbox.forYouPanelNoteWaiting":
                 "Vos conversations où le client a parlé en dernier.",
             "inbox.forYouPanelNoteTasks": "Les tâches ouvertes qui vous sont assignées.",
-            "inbox.forYouPanelNoteUnread": "Vos conversations avec des textos non lus.",
             "inbox.forYouPanelNoteQuotes": "Les soumissions envoyées sans réponse.",
 
             // --- Where customers come from (#301 LeadSourcesCard.swift) -----------------------

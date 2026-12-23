@@ -3,20 +3,18 @@
  * queue. Mounted at /v1; any active member.
  *
  *   GET /v1/for-you  → a WORKING QUEUE ("what do I do next?"), not a
- *        notification log. One object with four urgency-sorted, bounded
+ *        notification log. One object with urgency-sorted, bounded
  *        sections, all DERIVED over existing tables (conversations,
  *        conversation_reads, tasks, messages) via the api_for_you RPC:
  *
- *          waiting_on_you  conversations assigned to me, open|waiting, not
- *                          spam/closed; urgency-sorted (overdue-linked-task >
- *                          waiting > unread > new), most-recent activity next.
+ *          waiting_on_you  conversations assigned to me that need an answer:
+ *                          unread, the customer spoke last, or a teammate's
+ *                          task is late. Late task first, then unread.
  *          my_tasks        my live OPEN tasks (completion derived from the
  *                          joined messages.done_at, D17); OVERDUE pinned first.
- *          unread          my conversations (assigned to me OR unassigned/open)
- *                          with unread inbound.
- *          triage          owner/admin ONLY — the "needs an owner" strip:
- *                          unassigned open conversations + unassigned open
- *                          tasks. null for a plain member (never leaked).
+ *          triage          unassigned conversations that need an answer, by
+ *                          the same rule, + unassigned open tasks.
+ *          unread          always []. Installed phone apps still read the key.
  *
  *        Company-scoped (§10) and user-scoped: the RPC takes an explicit
  *        p_company_id + p_user_id + the caller's lead flag (owner/admin). No

@@ -857,9 +857,7 @@ private fun ReadyShell(
         currentCoroutineContext().ensureActive()
         workspace?.let { hydratedMe = it }
         counts = counts.updating(
-            forYou = forYou?.let {
-                it.waiting_on_you.size + it.my_tasks.size + it.unread.size
-            },
+            forYou = forYou?.let { it.waiting_on_you.size + it.my_tasks.size },
             unread = badges?.unread_conversations,
             openTasks = openTasks,
         )

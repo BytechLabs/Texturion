@@ -118,12 +118,11 @@ class NullTolerantDecodeTest {
         // sends an explicit null — the two are not the same to this decoder, and
         // only one of them used to work.
         val payload = """
-            {"waiting_on_you":null,"my_tasks":null,"unread":null,"triage":null}
+            {"waiting_on_you":null,"my_tasks":null,"triage":null}
         """.trimIndent()
         val forYou = json.decodeFromString<ForYou>(payload)
         assertTrue(forYou.waiting_on_you.isEmpty())
         assertTrue(forYou.my_tasks.isEmpty())
-        assertTrue(forYou.unread.isEmpty())
     }
 
     @Test

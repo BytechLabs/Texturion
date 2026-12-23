@@ -793,6 +793,23 @@ describe("PUT /v1/me/dashboard-layout (#736: a member arranges their own page)",
     });
   });
 
+  it("drops a retired panel that an installed phone app still sends", async () => {
+    const sb = layoutStub();
+    const stored = { panels: [{ id: "waiting", size: "third" }] };
+    sb.on("POST", "/rest/v1/rpc/api_set_dashboard_layout", () => stored);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/me/dashboard-layout", {
+      method: "PUT",
+      companyId: COMPANY_ID,
+      body: { layout: { panels: [{ id: "unread", size: "third" }, ...stored.panels] } },
+    });
+    expect(res.status).toBe(200);
+    expect(sb.find("POST", "/rest/v1/rpc/api_set_dashboard_layout")[0].body).toMatchObject({
+      p_layout: stored,
+    });
+  });
+
   it("refuses a panel or a size that does not exist", async () => {
     const sb = layoutStub();
     stubFetch(jwksRoute(auth), sb.route);

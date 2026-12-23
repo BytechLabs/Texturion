@@ -17,16 +17,13 @@ export function Section({
   label,
   count,
   children,
-  id,
 }: {
   label: string;
   count?: number;
   children: React.ReactNode;
-  /** #540: what the summary strip's tile links to. */
-  id?: string;
 }) {
   return (
-    <section id={id} className="scroll-mt-4">
+    <section>
       <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
         {label}
         {count !== undefined && count > 0 && (

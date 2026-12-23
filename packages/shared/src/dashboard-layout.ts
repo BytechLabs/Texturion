@@ -8,14 +8,13 @@
  * page is packed by `placePanels`, which never leaves a hole beside a shorter
  * neighbour: a wide panel that would is narrowed until it fits.
  */
-import type { DashboardTileId } from "./dashboard-tiles";
+import type { QueueId } from "./queue-order";
 
 export const LAYOUT_PANEL_IDS = [
   "follow_ups",
   "unassigned",
   "waiting",
   "tasks",
-  "unread",
   "outstanding_quotes",
   "recent_calls",
   "response_time",
@@ -32,7 +31,6 @@ export const QUEUE_PANEL_IDS: readonly LayoutPanelId[] = [
   "unassigned",
   "waiting",
   "tasks",
-  "unread",
 ];
 
 export const PANEL_SIZES = ["third", "two_thirds", "full"] as const;
@@ -62,13 +60,6 @@ const MEASURES: readonly LayoutPanelId[] = [
   "lead_sources",
 ];
 
-const QUEUE_PANEL_FOR_TILE: Record<DashboardTileId, LayoutPanelId> = {
-  unassigned: "unassigned",
-  waiting: "waiting",
-  tasks: "tasks",
-  unread: "unread",
-};
-
 /**
  * The page nobody has arranged: "Chase these" (only there because the member
  * asked to be reminded), then the queues in the order the urgency rule gives
@@ -76,10 +67,10 @@ const QUEUE_PANEL_FOR_TILE: Record<DashboardTileId, LayoutPanelId> = {
  * last, so the first waiting customer is not pushed below the fold.
  */
 export function defaultDashboardLayout(
-  queueOrder: readonly DashboardTileId[],
+  queueOrder: readonly QueueId[],
 ): DashboardLayout {
-  const queues = queueOrder.map((tile, index): LayoutEntry => ({
-    id: QUEUE_PANEL_FOR_TILE[tile],
+  const queues = queueOrder.map((id, index): LayoutEntry => ({
+    id,
     size: index === 0 ? "two_thirds" : "third",
   }));
   return {

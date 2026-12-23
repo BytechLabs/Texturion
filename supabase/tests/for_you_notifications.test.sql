@@ -47,8 +47,8 @@ insert into public.contacts (id, company_id, phone_e164, name) values
   ('e0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000001', '+16135551002', 'Bob'),
   ('e0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000001', '+16135551003', 'Cara');
 
--- W: assigned to MEMBER, 'waiting', unread, + OVERDUE task (urgency 0).
--- U: assigned to MEMBER, 'open', unread (unread section).
+-- W: assigned to MEMBER, 'waiting', unread, + the member's own OVERDUE task.
+-- U: assigned to MEMBER, 'open', unread.
 -- T: UNASSIGNED, 'new', unread (triage; owner/admin only).
 -- X: CLOSED, assigned to member (must never appear anywhere).
 insert into public.conversations
@@ -144,12 +144,9 @@ rollback to phone_line_filter;
 release savepoint phone_line_filter;
 
 -- ===========================================================================
--- FY1. api_for_you (member): waiting_on_you = both assigned open|waiting
---      threads (W urgency 0 pinned by its overdue-linked task, then U urgency
---      2 for its unread state) — the urgency sort is the assertion. my_tasks
---      pins the overdue task; unread cross-cut has U (the assigned+unread
---      thread). triage is NULL (a member never gets the strip). Closed X is
---      absent everywhere.
+-- FY1. api_for_you (member): waiting_on_you = both assigned unread threads,
+--      newest first, each listed once. W's late task is the member's own, so it
+--      is in my_tasks and does not mark W as well. Closed X is absent everywhere.
 -- ===========================================================================
 do $$
 declare r jsonb;
@@ -157,24 +154,12 @@ begin
   r := public.api_for_you('c0000000-0000-4000-8000-000000000001',
                           'a0000000-0000-4000-8000-000000000002', now(), 20);
 
-  -- Both assigned open|waiting threads surface; W is FIRST by urgency (0 <2).
-  if jsonb_array_length(r->'waiting_on_you') is distinct from 2 then
-    raise exception 'FY1 FAILED: waiting_on_you count %, expected 2: %',
-      jsonb_array_length(r->'waiting_on_you'), r->'waiting_on_you';
-  end if;
-  if (r->'waiting_on_you'->0->>'conversation_id')
-       is distinct from 'f0000000-0000-4000-8000-00000000000a'
-     or (r->'waiting_on_you'->0->>'urgency')::int is distinct from 0
-     or not (r->'waiting_on_you'->0->>'has_overdue_task')::boolean
-     or not (r->'waiting_on_you'->0->>'unread')::boolean then
-    raise exception 'FY1 FAILED: waiting_on_you top row (overdue-pinned) wrong: %',
-      r->'waiting_on_you'->0;
-  end if;
-  if (r->'waiting_on_you'->1->>'conversation_id')
-       is distinct from 'f0000000-0000-4000-8000-00000000000b'
-     or (r->'waiting_on_you'->1->>'urgency')::int is distinct from 2 then
-    raise exception 'FY1 FAILED: waiting_on_you second row (U, urgency 2) wrong: %',
-      r->'waiting_on_you'->1;
+  if (select jsonb_agg(w->'conversation_id') from jsonb_array_elements(r->'waiting_on_you') w)
+       is distinct from '["f0000000-0000-4000-8000-00000000000b", "f0000000-0000-4000-8000-00000000000a"]'::jsonb
+     or (r->'waiting_on_you'->1->>'has_overdue_task')::boolean
+     or not (r->'waiting_on_you'->1->>'unread')::boolean
+     or (r->'waiting_on_you'->1->>'urgency')::int is distinct from 1 then
+    raise exception 'FY1 FAILED: waiting_on_you wrong: %', r->'waiting_on_you';
   end if;
 
   if jsonb_array_length(r->'my_tasks') is distinct from 1
@@ -183,12 +168,9 @@ begin
     raise exception 'FY1 FAILED: my_tasks wrong: %', r->'my_tasks';
   end if;
 
-  -- unread cross-cut = both assigned+unread threads (U, W), newest first (U at
-  -- -1h before W at -2h). Unassigned T is NOT here (triage only).
-  if jsonb_array_length(r->'unread') is distinct from 2
-     or (r->'unread'->0->>'conversation_id') is distinct from 'f0000000-0000-4000-8000-00000000000b'
-     or (r->'unread'->1->>'conversation_id') is distinct from 'f0000000-0000-4000-8000-00000000000a' then
-    raise exception 'FY1 FAILED: unread wrong: %', r->'unread';
+  -- Unread threads are in waiting_on_you, so nothing is listed a second time.
+  if r->'unread' is distinct from '[]'::jsonb then
+    raise exception 'FY1 FAILED: unread repeats the queue: %', r->'unread';
   end if;
 
   -- #416/D53: a member DOES get triage now. This assertion used to say the
@@ -239,9 +221,8 @@ end $$;
 --       shows up in.
 --
 --       The member fixture: W and U are both assigned+open and both unread, so
---       waiting_on_you=2 and unread=2 — but they are the SAME two threads. A
---       client summing the section totals would say 4 things need it; the
---       honest answer is 2 conversations + 1 task = 3.
+--       waiting_on_you=2. The `unread` total stays 0: installed phone apps draw
+--       a section from it, and it would list the same two threads again.
 --
 --       Every assertion guards on the key existing first and compares with
 --       `is distinct from`. Without that, a missing `totals` makes
@@ -263,8 +244,8 @@ begin
     raise exception 'FY2b FAILED: waiting_on_you total %, expected 2',
       r->'totals'->>'waiting_on_you';
   end if;
-  if (r->'totals'->>'unread')::int is distinct from 2 then
-    raise exception 'FY2b FAILED: unread total %, expected 2',
+  if (r->'totals'->>'unread')::int is distinct from 0 then
+    raise exception 'FY2b FAILED: unread total %, expected 0',
       r->'totals'->>'unread';
   end if;
   if (r->'totals'->>'my_tasks')::int is distinct from 1 then
@@ -272,15 +253,11 @@ begin
       r->'totals'->>'my_tasks';
   end if;
 
-  -- The whole point: summing the sections is the wrong answer. W and U are one
-  -- pair of conversations seen through two lenses, and are counted once.
-  --
   -- #416/D53 raised this from 3 to 5, and the two extra ones are real rather
   -- than a re-baseline: a member now sees the UNCLAIMED conversation T and the
   -- UNCLAIMED task in triage, and unclaimed work genuinely needs somebody.
   -- Before, they were paged about it and could not see it — the split D53
-  -- closed. W and U are still one pair counted once, which is what this test
-  -- exists to hold: W, U, T, their own task, the unclaimed task = 5.
+  -- closed: W, U, T, their own task, the unclaimed task = 5.
   if (r->'totals'->>'distinct_work')::int is distinct from 5 then
     raise exception 'FY2b FAILED: distinct_work %, expected 5 (3 conversations + 2 tasks)',
       r->'totals'->>'distinct_work';

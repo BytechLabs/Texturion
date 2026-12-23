@@ -60,12 +60,10 @@ function forYou(overrides: Partial<ForYou> = {}): ForYou {
   return {
     waiting_on_you: [],
     my_tasks: [task("t1"), task("t2")],
-    unread: [],
     triage: null,
     totals: {
       waiting_on_you: 15,
       my_tasks: 37,
-      unread: 0,
       triage_conversations: 0,
       triage_tasks: 0,
       distinct_work: 52,

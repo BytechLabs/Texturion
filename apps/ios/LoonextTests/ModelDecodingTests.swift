@@ -326,7 +326,6 @@ final class ModelDecodingTests: XCTestCase {
         let forYou: ForYou = try decode("{}")
         XCTAssertTrue(forYou.waiting_on_you.isEmpty)
         XCTAssertTrue(forYou.my_tasks.isEmpty)
-        XCTAssertTrue(forYou.unread.isEmpty)
         XCTAssertNil(forYou.triage) // member: the strip is withheld entirely
     }
 

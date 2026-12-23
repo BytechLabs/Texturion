@@ -42,12 +42,7 @@ class DashboardLayoutsTest {
     @Test
     fun `starts with every panel on the page, the most urgent queue wide`() {
         val l = DashboardLayouts.default(
-            listOf(
-                DashboardTiles.Tile.WAITING,
-                DashboardTiles.Tile.UNASSIGNED,
-                DashboardTiles.Tile.TASKS,
-                DashboardTiles.Tile.UNREAD,
-            ),
+            listOf(QueueOrder.Queue.WAITING, QueueOrder.Queue.UNASSIGNED, QueueOrder.Queue.TASKS),
         )
         assertEquals(emptyList<String>(), DashboardLayouts.notInLayout(l))
         assertEquals(DashboardLayouts.PANEL_IDS.sorted(), ids(l).sorted())
@@ -56,7 +51,7 @@ class DashboardLayoutsTest {
         // Chase first, then queues, then quotes and calls, then the measures.
         assertEquals(
             listOf(
-                "follow_ups", "waiting", "unassigned", "tasks", "unread", "outstanding_quotes",
+                "follow_ups", "waiting", "unassigned", "tasks", "outstanding_quotes",
                 "recent_calls", "response_time", "pipeline", "satisfaction", "lead_sources",
             ),
             ids(l),

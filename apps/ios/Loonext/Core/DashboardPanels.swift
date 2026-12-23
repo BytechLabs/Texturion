@@ -14,12 +14,6 @@ import Foundation
 /// preference — it is a way to stop seeing leads nobody has claimed, and the first
 /// time it matters the cost is a customer who texted and got nothing back. Work is
 /// not decoration: you can finish it, but you cannot switch it off.
-///
-/// ## And no manual reordering
-///
-/// `DashboardTiles` orders the queue by what has actually gone wrong. A
-/// member-defined order would sit on top of that and put an overdue task
-/// underneath "Unread", which is the exact defect the ordering was added to fix.
 enum DashboardPanels {
 
     /// Stable ids — they are stored. Declaration order is the list's order.

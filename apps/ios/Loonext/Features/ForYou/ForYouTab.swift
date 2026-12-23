@@ -592,7 +592,6 @@ struct ForYouList: View {
     private var waitingTotal: Int { forYou.totals?.waiting_on_you ?? forYou.waiting_on_you.count }
     private var followUpTotal: Int { forYou.totals?.follow_ups ?? forYou.follow_ups.count }
     private var tasksTotal: Int { forYou.totals?.my_tasks ?? forYou.my_tasks.count }
-    private var unreadTotal: Int { forYou.totals?.unread ?? forYou.unread.count }
     private var triageConvTotal: Int {
         forYou.totals?.triage_conversations ?? forYou.triage?.conversations.count ?? 0
     }
@@ -788,7 +787,6 @@ struct ForYouList: View {
         case "unassigned": return triageConvTotal + triageTaskTotal
         case "waiting": return forYou.waiting_on_you.isEmpty ? 0 : waitingTotal
         case "tasks": return forYou.my_tasks.isEmpty ? 0 : tasksTotal
-        case "unread": return forYou.unread.isEmpty ? 0 : unreadTotal
         default: return 0
         }
     }
@@ -805,7 +803,6 @@ struct ForYouList: View {
         case "unassigned": return hasTriage
         case "waiting": return !forYou.waiting_on_you.isEmpty
         case "tasks": return !forYou.my_tasks.isEmpty
-        case "unread": return !forYou.unread.isEmpty
         case "outstanding_quotes": return !waitingQuotes.isEmpty
         case "recent_calls": return hasRecentCalls
         default: return true
@@ -862,7 +859,6 @@ struct ForYouList: View {
         case "unassigned": triageSection
         case "waiting": waitingSection
         case "tasks": tasksSection
-        case "unread": unreadSection
         case "outstanding_quotes": outstandingQuotesSection
         case "recent_calls": recentCallsBody
         case "response_time":
@@ -1025,31 +1021,27 @@ struct ForYouList: View {
     /// row on this page is not necessarily the oldest in the section, so the age can
     /// be younger than the truth and never older. That is the safe direction for a
     /// number deciding what somebody looks at first.
-    private var queueOrder: [DashboardTiles.Tile] {
+    private var queueOrder: [QueueOrder.Queue] {
         let now = Date().timeIntervalSince1970
         func age(_ iso: String?) -> TimeInterval? {
             guard let iso, let parsed = parseWireTimestamp(iso) else { return nil }
             return max(0, now - parsed.timeIntervalSince1970)
         }
-        return DashboardTiles.order(
-            DashboardTiles.Input(
+        return QueueOrder.order(
+            QueueOrder.Input(
                 unassignedAges:
                     (forYou.triage?.conversations.map { age($0.last_message_at) ?? 0 } ?? [])
                     // A triage task carries no timestamp on this payload, so it
                     // counts towards the number without claiming an age.
                     + (forYou.triage?.tasks.map { _ in TimeInterval(0) } ?? []),
                 waiting: forYou.waiting_on_you.map {
-                    DashboardTiles.Row(
-                        ageSeconds: age($0.last_message_at),
-                        overdue: $0.has_overdue_task
-                    )
+                    QueueOrder.Row(ageSeconds: age($0.last_message_at), overdue: $0.has_overdue_task)
                 },
                 tasks: forYou.my_tasks.map {
-                    DashboardTiles.Row(ageSeconds: age($0.due_at), overdue: $0.overdue)
-                },
-                unreadAges: forYou.unread.map { age($0.last_message_at) ?? 0 }
+                    QueueOrder.Row(ageSeconds: age($0.due_at), overdue: $0.overdue)
+                }
             )
-        ).map(\.tile)
+        )
     }
 
     @ViewBuilder
@@ -1076,8 +1068,11 @@ struct ForYouList: View {
                         PersonRow(
                             name: row.contact?.name ?? formatPhone(row.contact?.phone_e164),
                             phoneNumber: row.contact?.name == nil ? row.contact?.phone_e164 : nil,
-                            meta: timedText(locale: appLocale) { time in time(row.last_message_at) },
-                            unread: row.unread
+                            lastMessageAt: row.last_message_at,
+                            preview: messagePreview(row.last_message, locale: appLocale),
+                            unread: row.unread,
+                            chipLabel: row.status == "new"
+                                ? AppStrings.translate(appLocale, "inbox.forYouNewLead") : nil
                         ) { onOpenConversation(row.conversation_id) }
                     }
                     ForEach(
@@ -1114,8 +1109,7 @@ struct ForYouList: View {
                         PersonRow(
                             name: row.contact.name ?? formatPhone(row.contact.phone_e164),
                             phoneNumber: row.contact.name == nil ? row.contact.phone_e164 : nil,
-                            meta: TimedText(visible: reason, spoken: reason),
-                            unread: false
+                            reason: TimedText(visible: reason, spoken: reason)
                         ) { onOpenConversation(row.conversation_id) }
                     }
                 }
@@ -1143,12 +1137,14 @@ struct ForYouList: View {
                             name: row.contact?.name
                                 ?? formatPhone(row.contact?.phone_e164),
                             phoneNumber: row.contact?.name == nil ? row.contact?.phone_e164 : nil,
+                            lastMessageAt: row.last_message_at,
+                            preview: messagePreview(row.last_message, locale: appLocale),
                             // The REASON, not the last-message time: it is what
                             // the member wrote down, and the only thing that
                             // makes the card actionable three days later.
                             // "Chase the quote" is a job; "Chase this" is a
                             // chore.
-                            meta: (row.note?.isBlank == false)
+                            reason: (row.note?.isBlank == false)
                                 ? TimedText(visible: row.note!, spoken: row.note!)
                                 : timedText(locale: appLocale) { time in
                                     AppStrings.translate(
@@ -1163,6 +1159,11 @@ struct ForYouList: View {
                 }
             }
         }
+    }
+
+    private var lateTaskReason: TimedText {
+        let text = AppStrings.translate(appLocale, "inbox.forYouWhyOverdueTask")
+        return TimedText(visible: text, spoken: text)
     }
 
     @ViewBuilder
@@ -1182,7 +1183,10 @@ struct ForYouList: View {
                         PersonRow(
                             name: row.contact?.name ?? formatPhone(row.contact?.phone_e164),
                             phoneNumber: row.contact?.name == nil ? row.contact?.phone_e164 : nil,
-                            meta: timedText(locale: appLocale) { time in time(row.last_message_at) },
+                            lastMessageAt: row.last_message_at,
+                            preview: messagePreview(row.last_message, locale: appLocale),
+                            reason: row.has_overdue_task ? lateTaskReason : nil,
+                            late: true,
                             unread: row.unread
                         ) { onOpenConversation(row.conversation_id) }
                     }
@@ -1211,32 +1215,6 @@ struct ForYouList: View {
                             dueAt: row.due_at,
                             calendarHold: row.calendar_hold == true
                         ) { openTask(row.task_id) }
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var unreadSection: some View {
-        if !forYou.unread.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionHeader(
-                    label: AppStrings.translate(appLocale, "inbox.forYouSectionUnread"),
-                    count: unreadTotal
-                )
-                PaperCard {
-                    ForEach(
-                        Array(forYou.unread.enumerated()),
-                        id: \.element.conversation_id
-                    ) { index, row in
-                        if index > 0 { RowDivider() }
-                        PersonRow(
-                            name: row.contact?.name ?? formatPhone(row.contact?.phone_e164),
-                            phoneNumber: row.contact?.name == nil ? row.contact?.phone_e164 : nil,
-                            meta: timedText(locale: appLocale) { time in time(row.last_message_at) },
-                            unread: true
-                        ) { onOpenConversation(row.conversation_id) }
                     }
                 }
             }
@@ -1489,14 +1467,21 @@ private struct RecentCallRow: View {
     }
 }
 
+/// One person in a queue: who, when, what they said, and a `reason` only where
+/// the heading does not give it.
 private struct PersonRow: View {
     let name: String?
     let phoneNumber: String?
-    let meta: TimedText
-    let unread: Bool
+    var lastMessageAt: String? = nil
+    var preview = ""
+    var reason: TimedText? = nil
+    var late = false
+    var unread = false
+    var chipLabel: String? = nil
     let onTap: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var displayName: String {
         let trimmed = name ?? ""
@@ -1506,26 +1491,44 @@ private struct PersonRow: View {
     }
 
     var body: some View {
+        // Past large text the time drops under the name, so neither is cut.
+        let largeText = textSize.isAccessibilitySize
+        let titleLayout = largeText
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 7))
         Button(action: onTap) {
             HStack(spacing: 11) {
                 InitialsAvatar(name: name, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(displayName)
-                        .font(.golos(13.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .lineLimit(1)
-                    Text(meta.visible)
-                        .spokenAs(meta)
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.muted400)
+                    titleLayout {
+                        Text(displayName)
+                            .font(.golos(13.5, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                            .lineLimit(largeText ? nil : 1)
+                        if let chipLabel {
+                            DsChip(text: chipLabel)
+                        }
+                        if !largeText {
+                            Spacer(minLength: 0)
+                        }
+                        whenAndUnread
+                    }
+                    if !preview.isEmpty {
+                        Text(preview)
+                            .font(.golos(12))
+                            .foregroundStyle(BrandColor.muted600)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    if let reason {
+                        Text(reason.visible)
+                            .spokenAs(reason)
+                            .font(.golos(11.5, weight: late ? .semibold : .regular))
+                            .foregroundStyle(late ? BrandColor.overdueAmber : BrandColor.muted400)
+                            .multilineTextAlignment(.leading)
+                    }
                 }
-                Spacer(minLength: 8)
-                if unread {
-                    AttentionDot()
-                }
-                Image(systemName: "arrow.right")
-                    .font(.scaled(IconSize.standard, weight: .medium))
-                    .foregroundStyle(BrandColor.muted250)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
@@ -1538,6 +1541,23 @@ private struct PersonRow: View {
         .accessibilityValue(
             unread ? AppStrings.translate(appLocale, "inbox.rowStateUnread") : ""
         )
+    }
+
+    private var whenAndUnread: some View {
+        HStack(spacing: 6) {
+            if unread {
+                AttentionDot()
+            }
+            if let lastMessageAt {
+                Text(relativeTime(lastMessageAt))
+                    .exactTime(lastMessageAt)
+                    .font(.golos(11))
+                    .monospacedDigit()
+                    .foregroundStyle(BrandColor.muted300)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
     }
 }
 
@@ -1569,10 +1589,7 @@ private struct TaskLineRow: View {
                             overdue ? BrandColor.overdueAmber : BrandColor.muted400
                         )
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.right")
-                    .font(.scaled(IconSize.standard, weight: .medium))
-                    .foregroundStyle(BrandColor.muted250)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -1589,7 +1606,11 @@ private struct TaskLineRow: View {
                 return AppStrings.translate(appLocale, "contactsTasks.calendarHold")
             }
             if overdue {
-                return AppStrings.translate(appLocale, "inbox.forYouWhyOverdueTask")
+                return AppStrings.translate(
+                    appLocale,
+                    "inbox.forYouWhyOverdueSince",
+                    ["when": due(dueAt)]
+                )
             }
             if let dueAt {
                 return AppStrings.translate(
@@ -1637,7 +1658,7 @@ private func previewCall(
 
 #Preview("Recent calls section") {
     ForYouList(
-        forYou: ForYou(waiting_on_you: [], my_tasks: [], unread: [], triage: nil),
+        forYou: ForYou(waiting_on_you: [], my_tasks: [], triage: nil),
         spamReview: [],
         onAnswerSpamReview: { _, _ in },
         recentCalls: .ready([
@@ -1703,7 +1724,7 @@ private func previewCall(
 
 #Preview("Recent calls · load failure") {
     ForYouList(
-        forYou: ForYou(waiting_on_you: [], my_tasks: [], unread: [], triage: nil),
+        forYou: ForYou(waiting_on_you: [], my_tasks: [], triage: nil),
         spamReview: [],
         onAnswerSpamReview: { _, _ in },
         recentCalls: .failed("Something went wrong."),
@@ -1751,7 +1772,7 @@ private func previewCall(
 /// kind of surface that rots unseen.
 #Preview("Marked spam, still texting") {
     ForYouList(
-        forYou: ForYou(waiting_on_you: [], my_tasks: [], unread: [], triage: nil),
+        forYou: ForYou(waiting_on_you: [], my_tasks: [], triage: nil),
         spamReview: [
             SpamReviewItem(
                 conversation_id: "conv-1",
