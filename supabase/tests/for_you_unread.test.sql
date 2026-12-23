@@ -638,6 +638,18 @@ as $fn$
            c.last_message_at desc, c.id desc
 $fn$;
 
+-- What the random sequence leaves behind differs between databases, so these
+-- three conversations end on a customer's text: A's, B's and an unassigned one.
+insert into public.messages
+  (company_id, conversation_id, direction, body, status, segments, created_at)
+select c.company_id, c.id, 'inbound', 'ub last', 'received', 1,
+       greatest((select max(created_at) from public.messages),
+                (select max(last_read_at) from public.conversation_reads)) + interval '1 minute'
+  from public.conversations c
+ where c.id in ('b6980000-0000-4000-8000-000000000401',
+                'b6980000-0000-4000-8000-000000000403',
+                'b6980000-0000-4000-8000-000000000404');
+
 do $$
 declare
   users uuid[] := array[
@@ -696,7 +708,7 @@ begin
   end loop;
 
   -- The comparison must have had something to compare.
-  if nonempty < 6 or unread_seen < 2 then
+  if nonempty < 8 or unread_seen < 3 then
     raise exception 'UB-3 FAILED: the fixture is too thin to prove anything (% non-empty queues, % unread in total)',
       nonempty, unread_seen;
   end if;
