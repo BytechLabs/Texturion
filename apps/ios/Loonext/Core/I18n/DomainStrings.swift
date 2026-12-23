@@ -530,9 +530,6 @@ enum DomainStrings {
             "domain.twoClocksHere": "yours",
             "domain.twoClocksLine": "{there} their time · {here} yours",
             "domain.twoClocksSpoken": "{there} their time, which is {here} yours",
-            "domain.twoClocksAreaCodeNote":
-                "The rules about when you may text go by their clock, not yours. If "
-                + "this number moved, set their timezone on the contact.",
             "domain.twoClocksChoiceTheirs": "Their time",
             "domain.twoClocksChoiceYours": "Your time",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────
@@ -1058,10 +1055,6 @@ enum DomainStrings {
             "domain.twoClocksHere": "à la vôtre",
             "domain.twoClocksLine": "{there} à leur heure · {here} à la vôtre",
             "domain.twoClocksSpoken": "{there} à leur heure, ce qui fait {here} à la vôtre",
-            "domain.twoClocksAreaCodeNote":
-                "Les règles sur les heures où vous pouvez texter suivent leur "
-                + "horloge, pas la vôtre. Si ce numéro a déménagé, réglez son fuseau "
-                + "horaire sur la fiche du client.",
             "domain.twoClocksChoiceTheirs": "Son heure locale",
             "domain.twoClocksChoiceYours": "Votre heure locale",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────

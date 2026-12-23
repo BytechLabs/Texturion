@@ -1126,8 +1126,8 @@ fun threadSummaryRefusal(reason: String, standing: CarrierStanding?): ThreadSumm
 // ---------------------------------------------------------------------------
 
 /**
- * "It's about 9pm where they are (from their area code)." — the line above the
- * composer, and only when it would change what somebody does.
+ * "It's about 9pm where they are." The line above the composer, and only when
+ * it would change what somebody does.
  *
  * A reply inside a thread the customer started is reply-exempt and never
  * blocked: a trade owner texting their own customer back at 9:15pm is their
@@ -1137,45 +1137,21 @@ fun threadSummaryRefusal(reason: String, standing: CarrierStanding?): ThreadSumm
  * Returns null when it is daytime there, because a clock that sits on screen
  * all day is furniture and furniture is not read.
  *
- * Hand-ported to three clients, so it lives here with a test: the failure mode
- * is one app telling somebody a different hour than another, which is worse
- * than no hint at all.
+ * It says when the time is a guess: a phone keeps its area code when its owner
+ * moves, and a clock read off our own workspace is not theirs at all.
  */
 fun theirTimeLine(clock: DestinationClock?, locale: String? = null): String? {
     if (clock == null || !clock.quiet) return null
-    val line = AppStrings.translate(
+    val key = when (clock.source) {
+        "contact" -> "thread.theirTimeSet"
+        "area_code" -> "thread.theirTimeAreaCode"
+        else -> "thread.theirTimeUnknown"
+    }
+    return AppStrings.translate(
         locale,
-        "thread.theirTimeAbout",
-        mapOf(
-            "time" to TimestampFormat.compactWallHour(clock.local_hour, locale),
-            "source" to clockProvenance(clock.source, locale),
-        ),
+        key,
+        mapOf("time" to TimestampFormat.compactWallHour(clock.local_hour, locale)),
     )
-    // #539: WHY theirs is the clock that counts, and that a wrong guess is
-    // correctable. The issue asked "why are we deriving time from customers area
-    // codes even? what if i bought my phone number in quebec but now live in
-    // alberta?" and the answer was on no screen.
-    //
-    // Only on the GUESSED rung: somebody who already set the zone on the contact
-    // does not need telling they can, and offering to correct a non-geographic
-    // number would be offering to fix an inference we never made.
-    if (clock.source != "area_code") return line
-    // #228: the reader's language, not the English fallback beside it — this
-    // function was handed a locale and the sentence above already uses it.
-    return "$line ${AppStrings.translate(locale, TwoClocks.AREA_CODE_NOTE_KEY)}"
-}
-
-/**
- * Which rung answered, said plainly.
- *
- * The weakest one admits itself outright: showing our own timezone as though
- * it were the customer's would be the quiet lie, and the whole value of the
- * ladder is that a screen can say how much to trust it.
- */
-fun clockProvenance(source: String, locale: String? = null): String = when (source) {
-    "contact" -> AppStrings.translate(locale, "thread.clockFromContact")
-    "area_code" -> AppStrings.translate(locale, "thread.clockFromAreaCode")
-    else -> AppStrings.translate(locale, "thread.clockFromWorkspace")
 }
 
 /** The query of a thread read: older by default, around an anchor, or toward the newest (#718). */

@@ -30,7 +30,6 @@ export const domainEn = {
   voicemailIntakeSource: "From the voicemail",
   /* #228 — whose clock the rules follow (#225), and the numbers a member
      cannot see (#286). Both phones have had all three. */
-  twoClocksAreaCodeNote: "The rules about when you may text go by their clock, not yours. If this number moved, set their timezone on the contact.",
   twoClocksChoiceYours: CLOCK_CHOICE_LABELS.yours,
   twoClocksChoiceTheirs: CLOCK_CHOICE_LABELS.theirs,
   twoClocksLine: "{there} their time · {here} yours",
@@ -386,7 +385,6 @@ export const domainEn = {
 
 export const domainFr: Translated<typeof domainEn> = {
   voicemailIntakeSource: "Tiré du message vocal",
-  twoClocksAreaCodeNote: "Les règles sur les heures où vous pouvez texter suivent leur horloge, pas la vôtre. Si ce numéro a déménagé, réglez son fuseau horaire sur la fiche du client.",
   twoClocksChoiceYours: "Votre heure locale",
   twoClocksChoiceTheirs: "Son heure locale",
   twoClocksLine: "{there} à leur heure · {here} à la vôtre",

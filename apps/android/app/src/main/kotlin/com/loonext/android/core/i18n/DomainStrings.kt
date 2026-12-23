@@ -634,9 +634,6 @@ object DomainStrings : AppStrings.Section {
         // A middot is announced as "middle dot" or skipped entirely, so the
         // spoken form spells the two facts out.
         "domain.twoClocksSpoken" to "{there} their time, which is {here} yours",
-        "domain.twoClocksAreaCodeNote" to
-            "The rules about when you may text go by their clock, not yours. " +
-            "If this number moved, set their timezone on the contact.",
         "domain.twoClocksChoiceTheirs" to "Their time",
         "domain.twoClocksChoiceYours" to "Your time",
 
@@ -1236,10 +1233,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksLine" to "{there} à leur heure · {here} à la vôtre",
         "domain.twoClocksSpoken" to
             "{there} à leur heure, ce qui fait {here} à la vôtre",
-        "domain.twoClocksAreaCodeNote" to
-            "Les règles sur les heures où vous pouvez texter suivent leur horloge, " +
-            "pas la vôtre. Si ce numéro a déménagé, réglez son fuseau horaire sur la " +
-            "fiche du client.",
         "domain.twoClocksChoiceTheirs" to "Son heure locale",
         "domain.twoClocksChoiceYours" to "Votre heure locale",
 

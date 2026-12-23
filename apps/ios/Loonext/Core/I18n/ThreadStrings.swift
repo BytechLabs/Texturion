@@ -596,11 +596,12 @@ enum ThreadStrings {
             "thread.clockAnHourBehind": "an hour behind you",
             "thread.clockHoursAhead": "{count} hours ahead of you",
             "thread.clockHoursBehind": "{count} hours behind you",
-            "thread.theirTimeAbout": "It's about {time} where they are ({source}).",
-            "thread.clockFromContact": "set on their contact",
-            "thread.clockFromAreaCode": "from their area code",
-            "thread.clockFromWorkspace":
-                "your workspace's timezone — we don't know theirs",
+            "thread.theirTimeSet": "It's about {time} where they are.",
+            "thread.theirTimeAreaCode":
+                "It's about {time} where they are, going by their area code.",
+            "thread.theirTimeUnknown":
+                "It's about {time} at your business. We don't know their timezone.",
+            "thread.setTheirTimezone": "Set their timezone",
             "thread.duplicateReplyNamed": "{name} replied {ago}.",
             "thread.duplicateReplyAuto": "An automatic reply went out {ago}.",
             "thread.agoJustNow": "just now",
@@ -1434,12 +1435,12 @@ enum ThreadStrings {
             "thread.clockAnHourBehind": "une heure en retard sur vous",
             "thread.clockHoursAhead": "{count} heures en avance sur vous",
             "thread.clockHoursBehind": "{count} heures en retard sur vous",
-            "thread.theirTimeAbout": "Il est environ {time} chez lui ({source}).",
-            "thread.clockFromContact": "inscrit à sa fiche de contact",
-            "thread.clockFromAreaCode": "d'après son indicatif régional",
-            "thread.clockFromWorkspace":
-                "le fuseau horaire de votre espace de travail — nous ne connaissons "
-                + "pas le sien",
+            "thread.theirTimeSet": "Il est environ {time} chez lui.",
+            "thread.theirTimeAreaCode":
+                "Il est environ {time} chez lui, d'après son indicatif régional.",
+            "thread.theirTimeUnknown":
+                "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
+            "thread.setTheirTimezone": "Régler son fuseau horaire",
             "thread.duplicateReplyNamed": "{name} a répondu {ago}.",
             "thread.duplicateReplyAuto": "Une réponse automatique est partie {ago}.",
             "thread.agoJustNow": "à l'instant",
