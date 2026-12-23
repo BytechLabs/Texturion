@@ -584,8 +584,7 @@ export const threadEn = {
   panelWidthDefault: "Default",
   panelWidthWide: "Wide",
 
-  // --- In-thread filter (thread-filter-bar.tsx) -----------------------------
-  showInConversationAria: "Show in conversation",
+  // --- In-thread filter (thread-filter.ts) ----------------------------------
   categoryMessages: "Messages",
   categoryNotes: "Notes",
   categoryEvents: "Events",
@@ -1404,7 +1403,6 @@ export const threadFr: Translated<typeof threadEn> = {
   panelWidthWide: "Large",
 
   // --- In-thread filter -----------------------------------------------------
-  showInConversationAria: "Afficher dans la conversation",
   categoryMessages: "Messages",
   categoryNotes: "Notes",
   categoryEvents: "Événements",

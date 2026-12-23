@@ -1,3 +1,5 @@
+/** @vitest-environment happy-dom */
+import * as dom from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -96,8 +98,8 @@ function contact(conversationCount: number | null): ContactDetail {
   } as unknown as ContactDetail;
 }
 
-function render(loaded: ContactDetail | undefined, conversation = CONVERSATION) {
-  return renderToStaticMarkup(
+function header(loaded: ContactDetail | undefined, conversation = CONVERSATION, onFilterChange = vi.fn()) {
+  return (
     <ThreadHeader
       conversation={conversation}
       contact={loaded}
@@ -105,9 +107,13 @@ function render(loaded: ContactDetail | undefined, conversation = CONVERSATION) 
       panelOpen={false}
       onOpenGallery={vi.fn()}
       filter={ALL_CATEGORIES_ON}
-      onFilterChange={vi.fn()}
-    />,
+      onFilterChange={onFilterChange}
+    />
   );
+}
+
+function render(loaded: ContactDetail | undefined, conversation = CONVERSATION) {
+  return renderToStaticMarkup(header(loaded, conversation));
 }
 
 describe("#505 ThreadHeader repeat-customer badge", () => {
@@ -159,4 +165,14 @@ it("gives the urgent badge a role and an accessible name", () => {
 
 it("names the main heading for the open conversation", () => {
   expect(render(contact(1))).toMatch(/<h1[^>]+aria-label="Dana Rivera"/);
+});
+
+it("picks what the thread shows from the menu, on a wide screen too", () => {
+  const onFilterChange = vi.fn();
+  dom.render(header(contact(1), CONVERSATION, onFilterChange));
+  dom.fireEvent.keyDown(dom.screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+
+  dom.fireEvent.click(dom.screen.getByRole("menuitemcheckbox", { name: "Events", checked: true }));
+  expect(onFilterChange).toHaveBeenCalledWith({ messages: true, notes: true, events: false });
+  dom.cleanup();
 });

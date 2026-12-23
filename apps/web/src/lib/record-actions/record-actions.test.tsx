@@ -186,7 +186,8 @@ describe("#712 conversation", () => {
 describe("#712 message", () => {
   const base = {
     t,
-    message: { body: "Running late", direction: "inbound" as const, pinned: false },
+    message: { body: "Running late", direction: "inbound" as const, pinned: false, done: false },
+    completable: true,
     canWriteNotes: true,
     promotable: true,
     retryable: false,
@@ -195,16 +196,17 @@ describe("#712 message", () => {
     run: noopRun() as Parameters<typeof buildMessageActions>[0]["run"],
   };
   expectOneList("owner", buildMessageActions({ ...base, canDelete: true }), [
-    "copy-text", "make-task", "pin", "delete",
+    "copy-text", "done", "make-task", "pin", "delete",
   ]);
   expectOneList("member (no records.delete)", buildMessageActions({ ...base, canDelete: false }), [
-    "copy-text", "make-task", "pin",
+    "copy-text", "done", "make-task", "pin",
   ]);
   expectOneList(
     "owner on a failed send",
     buildMessageActions({
       ...base,
-      message: { body: "On my way", direction: "outbound", pinned: true },
+      message: { body: "On my way", direction: "outbound", pinned: true, done: false },
+      completable: false,
       promotable: false,
       retryable: true,
       canDelete: true,
@@ -215,7 +217,7 @@ describe("#712 message", () => {
   it("names the delete for a note as a note", () => {
     const note = buildMessageActions({
       ...base,
-      message: { body: "x", direction: "note", pinned: false },
+      message: { body: "x", direction: "note", pinned: false, done: false },
       canDelete: true,
     });
     expect(note.find((a) => a.id === "delete")?.label).toBe("Delete note");
@@ -224,7 +226,7 @@ describe("#712 message", () => {
   it.each([[true, 1], [false, 0]])("offers a note's files to a member who can write notes: %s", (canWriteNotes, offered) => {
     const note = buildMessageActions({
       ...base,
-      message: { body: "x", direction: "note", pinned: false },
+      message: { body: "x", direction: "note", pinned: false, done: false },
       canDelete: false,
       canWriteNotes,
     });

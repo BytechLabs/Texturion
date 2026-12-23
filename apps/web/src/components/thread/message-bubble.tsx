@@ -155,7 +155,7 @@ export function DeliveryState({
   return (
     <span className="text-[12px] text-muted-foreground">
       <span aria-hidden>
-        <Timestamp at={message.created_at} style="long" elsewhere={elsewhere} />
+        <Timestamp at={message.created_at} style="timeOnly" elsewhere={elsewhere} />
       </span>
       {state !== null && (
         <>
@@ -457,7 +457,9 @@ function MessageBubbleView({
                 id={bodyId}
                 className={cn(
                   "transition-colors duration-150 ease-out",
-                  done && "text-app-muted-2 line-through",
+                  done && "line-through",
+                  // The muted grey is unreadable on a sent bubble's dark fill.
+                  done && !outbound && "text-app-muted-2",
                 )}
               >
                 {/* #690: only a note's words are read for references. */}
@@ -507,7 +509,7 @@ function MessageBubbleView({
               (note || !outbound ? (
                 <Timestamp
                   at={message.created_at}
-                  style="long"
+                  style="timeOnly"
                   elsewhere={elsewhere}
                   className="text-[12px] text-muted-foreground"
                 />
