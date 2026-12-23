@@ -79,9 +79,6 @@ vi.mock("@/lib/api/contact-fields", () => ({
   }),
   useSaveContactFields: () => ({ isPending: false, mutate: vi.fn() }),
 }));
-vi.mock("@/lib/api/team", () => ({
-  useLeaveWorkspace: () => ({ isPending: false, mutate: vi.fn() }),
-}));
 vi.mock("@/lib/hooks/use-action-confirmation", () => ({
   useActionConfirmation: () => ({
     kind: null,

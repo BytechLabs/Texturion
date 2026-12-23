@@ -419,48 +419,29 @@ private let settingsContactFieldsFr: [String: String] = [
 private let settingsLeaveEn: [String: String] = [
     "settings.leaveTitle": "Leave this workspace",
     "settings.leaveIntro":
-        "End your own access to this workspace. You can do this yourself — you "
-        + "don't need to ask an owner.",
-    "settings.leaveAccessEnds":
-        "Your access ends straight away, on every device you're signed in on.",
-    "settings.leaveWorkReturns":
-        "Anything you were working on goes back to the team, so nothing is left "
-        + "pointing at someone who has gone.",
-    "settings.leaveHistoryStays":
-        "Messages you sent stay on the record under your name. Leaving doesn't "
-        + "erase your work, and isn't meant to.",
-    "settings.leaveComeBack":
-        "To come back, someone in the workspace has to invite you again.",
+        "End your own access to {workspace}. Your open work goes back to the "
+        + "team.",
     "settings.leaveAction": "Leave workspace",
     "settings.leavePending": "Leaving…",
     "settings.leaveConfirmTitle": "Leave {workspace}?",
     "settings.leaveConfirmBody":
-        "Your access ends now and your open work goes back to the team. To come "
-        + "back, someone will need to invite you again.",
+        "Your access ends now, on every device. Messages you sent stay, and "
+        + "your open work goes back to the team. To come back, someone will need "
+        + "to invite you again.",
     "settings.leaveStay": "Stay",
 ]
 
 private let settingsLeaveFr: [String: String] = [
     "settings.leaveTitle": "Quitter cet espace de travail",
     "settings.leaveIntro":
-        "Mettez fin vous-même à votre accès à cet espace de travail. Vous pouvez "
-        + "le faire vous-même — vous n'avez pas à le demander à un propriétaire.",
-    "settings.leaveAccessEnds":
-        "Votre accès prend fin immédiatement, sur chaque appareil où vous êtes "
-        + "connecté.",
-    "settings.leaveWorkReturns":
-        "Tout ce sur quoi vous travailliez retourne à l'équipe : rien ne reste "
-        + "rattaché à quelqu'un qui est parti.",
-    "settings.leaveHistoryStays":
-        "Les textos que vous avez envoyés restent au dossier sous votre nom. "
-        + "Partir n'efface pas votre travail, et ce n'est pas le but.",
-    "settings.leaveComeBack":
-        "Pour revenir, quelqu'un de l'espace de travail doit vous réinviter.",
+        "Mettez fin à votre accès à {workspace}. Votre travail en cours "
+        + "retourne à l'équipe.",
     "settings.leaveAction": "Quitter l'espace de travail",
     "settings.leavePending": "Départ en cours…",
     "settings.leaveConfirmTitle": "Quitter {workspace} ?",
     "settings.leaveConfirmBody":
-        "Votre accès prend fin maintenant et votre travail en cours retourne à "
+        "Votre accès prend fin maintenant, sur tous vos appareils. Les textos "
+        + "que vous avez envoyés restent, et votre travail en cours retourne à "
         + "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay": "Rester",
 ]

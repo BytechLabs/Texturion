@@ -11,7 +11,6 @@ import { z } from "zod";
 import { CloseWorkspaceCard } from "@/components/settings/close-workspace-card";
 import { ContactFieldsCard } from "@/components/settings/contact-fields-card";
 import { LanguageCard } from "@/components/settings/language-card";
-import { LeaveWorkspaceCard } from "@/components/settings/leave-workspace-card";
 import { ExportDataCard } from "@/components/settings/export-data-card";
 import { TimezoneSelect } from "@/components/settings/timezone-select";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
@@ -620,11 +619,6 @@ export default function WorkspaceSettingsPage() {
           {role === "owner" && companyAllows(company.data, "close") && (
             <CloseWorkspaceCard company={company.data} />
           )}
-          {/* #406: the mirror image, and the one the owner does NOT get — an
-              owner leaving would strand a workspace nobody can administer
-              (#332). Everyone else can end their own access without having to
-              ask the person they may have just stopped working for. */}
-          {role !== "owner" && <LeaveWorkspaceCard company={company.data} />}
         </div>
       ))}
     </SettingsPage>

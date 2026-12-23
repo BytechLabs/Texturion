@@ -207,23 +207,6 @@
    ]
   },
   {
-   "id": "workspace:leave-workspace",
-   "section": "workspace",
-   "anchor": "leave-workspace",
-   "page": null,
-   "en": [
-    "Leave this workspace",
-    "quit",
-    "exit",
-    "leave"
-   ],
-   "fr": [
-    "Quitter cet espace",
-    "partir",
-    "quitter"
-   ]
-  },
-  {
    "id": "workspace:close-workspace",
    "section": "workspace",
    "anchor": "close-workspace",
@@ -1719,6 +1702,23 @@
    ]
   },
   {
+   "id": "account:leave-workspace",
+   "section": "account",
+   "anchor": "leave-workspace",
+   "page": null,
+   "en": [
+    "Leave this workspace",
+    "quit",
+    "exit",
+    "leave"
+   ],
+   "fr": [
+    "Quitter cet espace",
+    "partir",
+    "quitter"
+   ]
+  },
+  {
    "id": "account:delete-account",
    "section": "account",
    "anchor": "delete-account",
@@ -2031,7 +2031,7 @@
     "notifications:quiet-hours-row",
     "workspace:time-zone",
     "workspace:night-texting",
-    "workspace:leave-workspace"
+    "account:leave-workspace"
    ]
   },
   {
@@ -2236,7 +2236,7 @@
    "visible": "all",
    "ids": [
     "workspace:night-texting",
-    "workspace:leave-workspace",
+    "account:leave-workspace",
     "calling:after-hours-calls",
     "notifications:quiet-hours-row",
     "profile:theme",
@@ -2333,7 +2333,8 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row"
+    "notifications:quiet-hours-row",
+    "account:leave-workspace"
    ]
   },
   {
@@ -2484,6 +2485,7 @@
    "locale": "fr",
    "visible": "member",
    "ids": [
+    "account:leave-workspace",
     "notifications:quiet-hours-row",
     "profile:theme",
     "profile:sign-out"

@@ -337,48 +337,29 @@ private val CONTACT_FIELDS_FR = mapOf(
 private val LEAVE_EN = mapOf(
     "settings.leaveTitle" to "Leave this workspace",
     "settings.leaveIntro" to
-        "End your own access to this workspace. You can do this yourself — you " +
-        "don't need to ask an owner.",
-    "settings.leaveAccessEnds" to
-        "Your access ends straight away, on every device you're signed in on.",
-    "settings.leaveWorkReturns" to
-        "Anything you were working on goes back to the team, so nothing is left " +
-        "pointing at someone who has gone.",
-    "settings.leaveHistoryStays" to
-        "Messages you sent stay on the record under your name. Leaving doesn't " +
-        "erase your work, and isn't meant to.",
-    "settings.leaveComeBack" to
-        "To come back, someone in the workspace has to invite you again.",
+        "End your own access to {workspace}. Your open work goes back to the " +
+        "team.",
     "settings.leaveAction" to "Leave workspace",
     "settings.leavePending" to "Leaving…",
     "settings.leaveConfirmTitle" to "Leave {workspace}?",
     "settings.leaveConfirmBody" to
-        "Your access ends now and your open work goes back to the team. To come " +
-        "back, someone will need to invite you again.",
+        "Your access ends now, on every device. Messages you sent stay, and " +
+        "your open work goes back to the team. To come back, someone will need " +
+        "to invite you again.",
     "settings.leaveStay" to "Stay",
 )
 
 private val LEAVE_FR = mapOf(
     "settings.leaveTitle" to "Quitter cet espace de travail",
     "settings.leaveIntro" to
-        "Mettez fin vous-même à votre accès à cet espace de travail. Vous pouvez " +
-        "le faire vous-même — vous n'avez pas à le demander à un propriétaire.",
-    "settings.leaveAccessEnds" to
-        "Votre accès prend fin immédiatement, sur chaque appareil où vous êtes " +
-        "connecté.",
-    "settings.leaveWorkReturns" to
-        "Tout ce sur quoi vous travailliez retourne à l'équipe : rien ne reste " +
-        "rattaché à quelqu'un qui est parti.",
-    "settings.leaveHistoryStays" to
-        "Les textos que vous avez envoyés restent au dossier sous votre nom. " +
-        "Partir n'efface pas votre travail, et ce n'est pas le but.",
-    "settings.leaveComeBack" to
-        "Pour revenir, quelqu'un de l'espace de travail doit vous réinviter.",
+        "Mettez fin à votre accès à {workspace}. Votre travail en cours " +
+        "retourne à l'équipe.",
     "settings.leaveAction" to "Quitter l'espace de travail",
     "settings.leavePending" to "Départ en cours…",
     "settings.leaveConfirmTitle" to "Quitter {workspace} ?",
     "settings.leaveConfirmBody" to
-        "Votre accès prend fin maintenant et votre travail en cours retourne à " +
+        "Votre accès prend fin maintenant, sur tous vos appareils. Les textos " +
+        "que vous avez envoyés restent, et votre travail en cours retourne à " +
         "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay" to "Rester",
 )

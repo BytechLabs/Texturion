@@ -11,7 +11,7 @@ import { useT } from "@/i18n/provider";
 import { useLeaveWorkspace } from "@/lib/api/team";
 import { ApiError } from "@/lib/api/error";
 import { endSessionOnThisDevice } from "@/lib/auth/end-session";
-import type { CompanyView } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
 
 /**
  * #406 — leaving a workspace yourself.
@@ -32,8 +32,9 @@ import type { CompanyView } from "@/lib/api/types";
  * action states its consequences before it happens, in the words they happen
  * in.*
  */
-export function LeaveWorkspaceCard({ company }: { company: CompanyView }) {
+export function LeaveWorkspaceCard() {
   const t = useT();
+  const { companyId, membership, role } = useActiveCompany();
   const router = useRouter();
   const leave = useLeaveWorkspace();
   const [open, setOpen] = useState(false);
@@ -43,7 +44,7 @@ export function LeaveWorkspaceCard({ company }: { company: CompanyView }) {
       const result = await leave.mutateAsync();
       // The seat is gone server-side; clear this device so a stale push cannot
       // arrive for a workspace the person has left.
-      await endSessionOnThisDevice(company.id);
+      await endSessionOnThisDevice(companyId);
       toast.success(
         result.conversations_released + result.tasks_released > 0
           ? t("settings.leaveWorkspaceDoneHandoff")
@@ -60,31 +61,23 @@ export function LeaveWorkspaceCard({ company }: { company: CompanyView }) {
     }
   }
 
+  // An owner leaving would strand a workspace nobody can run (#332).
+  if (role === "owner") return null;
+
   return (
     <SettingsCard id="leave-workspace"
       title={t("settings.leaveWorkspaceTitle")}
-      description={t("settings.leaveWorkspaceDescription")}
+      description={t("settings.leaveWorkspaceDescription", { name: membership.name })}
     >
-      <div className="space-y-4">
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-          <li>{t("settings.leaveWorkspaceAccessEnds")}</li>
-          <li>{t("settings.leaveWorkspaceHandoff")}</li>
-          <li>{t("settings.leaveWorkspaceRecordStays")}</li>
-          <li>{t("settings.leaveWorkspaceComeBack")}</li>
-        </ul>
-
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={() => setOpen(true)}>
-            {t("settings.leaveWorkspaceAction")}
-          </Button>
-        </div>
-      </div>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        {t("settings.leaveWorkspaceAction")}
+      </Button>
 
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         tone="default"
-        title={t("settings.leaveWorkspaceConfirmTitle", { name: company.name })}
+        title={t("settings.leaveWorkspaceConfirmTitle", { name: membership.name })}
         description={t("settings.leaveWorkspaceConfirmDescription")}
         cancelLabel={t("settings.leaveWorkspaceStay")}
         confirmLabel={t("settings.leaveWorkspaceAction")}
