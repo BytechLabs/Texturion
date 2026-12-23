@@ -355,7 +355,10 @@ export function awayEmergencyNotice(args: {
   }
 
   if (!invites) {
-    return { tone: "hint", text: say("settings.awayEmergencyNotMentioned") };
+    return {
+      tone: "hint",
+      text: fill(say("settings.awayEmergencyNotMentioned"), { word: keywords[0] }),
+    };
   }
 
   return null;

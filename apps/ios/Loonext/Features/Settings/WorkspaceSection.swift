@@ -287,7 +287,7 @@ private struct TimezoneCard: View {
             title: t("settingsMore.timezone"), anchor: "time-zone",
             description: t("settingsMore.timezoneDesc")
         ) {
-            Text(company.timezone)
+            Text(TimestampFormat.timezoneName(company.timezone, locale: appLocale))
                 .font(.body)
             // Live "It's 3:42 PM in …" preview — ticks with the clock.
             TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -296,7 +296,10 @@ private struct TimezoneCard: View {
                         AppStrings.translate(
                             appLocale,
                             "settingsMore.localTimeNow",
-                            ["time": localTime, "zone": company.timezone]
+                            [
+                                "time": localTime,
+                                "zone": TimestampFormat.timezoneName(company.timezone, locale: appLocale),
+                            ]
                         )
                     )
                     .font(.footnote)

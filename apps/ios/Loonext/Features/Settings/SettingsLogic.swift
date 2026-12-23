@@ -1188,7 +1188,11 @@ func awayEmergencyNotice(
     if !invites {
         return AwayEmergencyNotice(
             tone: .hint,
-            text: AppStrings.translate(locale, "settings.awayEmergencyNotMentioned")
+            text: AppStrings.translate(
+                locale,
+                "settings.awayEmergencyNotMentioned",
+                ["word": keywords.first ?? ""]
+            )
         )
     }
 

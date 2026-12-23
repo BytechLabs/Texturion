@@ -28,12 +28,11 @@ import { cn } from "@/lib/utils";
  * - **OFF is the honest starting state, and it says so.** No workspace gets
  *   reminders until somebody here turns them on. The empty card is therefore
  *   not a failure to configure — it is the current, correct answer — so it
- *   reads as an offer ("Set up the usual two") rather than as an empty form
+ *   reads as an offer ("Set up reminders") rather than as an empty form
  *   waiting to be filled. *Applying: Smart Defaults, without applying them.*
- * - **Two offsets, and the cap is visible.** The day before, so the customer
+ * - **Two offsets at most.** The day before, so the customer
  *   can still move it, and a couple of hours out, so somebody is home. A crew
- *   that texts five times is a crew whose customers stop reading, and the
- *   ceiling is shown rather than enforced by a refusal at save time.
+ *   that texts five times is a crew whose customers stop reading.
  * - **The wording is one textarea per rule, not a builder.** These are two
  *   sentences a trade writes once. A template picker, merge-field chips and a
  *   preview pane would be more product than the decision has.
@@ -137,24 +136,21 @@ export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
           </p>
           {canEdit && !dirty && suggested.length > 0 && (
             <Button
-              size="sm"
+              variant="outline"
               onClick={() =>
                 setDraft(
                   draftRules(suggested.map((rule) => ({ ...rule, enabled: true }))),
                 )
               }
             >
-              {t("settingsMore.remindersSetUpUsual")}
+              {t("settingsMore.remindersSetUp")}
             </Button>
           )}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {draft.map((rule, index) => (
-            <div
-              key={rule.draftId}
-              className="space-y-2 rounded-app-ctrl border border-app-line p-3"
-            >
+            <div key={rule.draftId} className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Label className="sr-only" htmlFor={`offset-${index}`}>
@@ -242,34 +238,20 @@ export function ReminderRulesCard({ canEdit }: { canEdit: boolean }) {
               {t("settingsMore.remindersAddAnother")}
             </Button>
           )}
-
-          {/* The ceiling, shown rather than enforced by a refusal at save. */}
-          {draft.length >= cap && (
-            <p className="text-[12px] text-app-muted-2">
-              {t("settingsMore.remindersCap")}
-            </p>
-          )}
         </div>
       )}
       {/* Removing the last reminder is a change to save too: it turns them off. */}
-      {canEdit && (draft.length > 0 || dirty) && (
-        <div className="mt-4 flex items-center gap-2">
-          <Button
-            size="sm"
-            disabled={!dirty || save.isPending}
-            onClick={() => void commit(draft)}
-          >
+      {canEdit && dirty && (
+        <div className="mt-5 flex items-center gap-2">
+          <Button disabled={save.isPending} onClick={() => void commit(draft)}>
             {t("settingsMore.remindersSaveAction")}
           </Button>
-          {dirty && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setDraft(draftRules(query.data?.rules ?? []))}
-            >
-              {t("settingsMore.discard")}
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            onClick={() => setDraft(draftRules(query.data?.rules ?? []))}
+          >
+            {t("settingsMore.discard")}
+          </Button>
         </div>
       )}
     </SettingsCard>

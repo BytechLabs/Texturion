@@ -205,27 +205,22 @@ private val CLOSED_DATES_EN = mapOf(
     "settings.widgetLineDefault" to "Your first number",
     "settings.widgetLineDefaultNamed" to "Your first number ({number})",
     "settings.widgetLineSaved" to "Website messages will land on that number.",
-    "settings.closedDatesIntro" to
-        "Holidays, a week off, a day for a funeral. On these dates your away reply " +
-        "goes out even if the weekly schedule says you're open — so a customer " +
-        "texting on Christmas morning hears something back instead of nothing.",
-    "settings.closedDatesEmpty" to
-        "No closed dates yet. Your weekly hours apply every week.",
+    "settings.closedDatesIntro" to "Holidays and days off. You're closed all day on these dates.",
+    "settings.closedDatesEmpty" to "No closed dates yet.",
+    "settings.closedDatesRange" to "{from} to {to}",
     "settings.closedDatesRemove" to "Remove",
     "settings.closedDatesRemoved" to "Closed date removed.",
     "settings.closedDatesAdded" to "Closed date added.",
     "settings.closedDatesFirstDay" to "First day",
     "settings.closedDatesLastDay" to "Last day",
-    "settings.closedDatesSameDay" to "Same day",
     "settings.closedDatesNoteLabel" to "What to tell customers (optional)",
     "settings.closedDatesNotePlaceholder" to "Closed for the holiday, back Monday",
-    "settings.closedDatesAdd" to "Add closed date",
-    "settings.closedDatesNeedDate" to "Pick the date you're closed.",
-    "settings.closedDatesBackwards" to "The last day can't be before the first day.",
+    "settings.closedDatesNoteHint" to "Your away reply starts with this.",
+    "settings.closedDatesAdd" to "Add closed dates",
 )
 
 private val CLOSED_DATES_FR = mapOf(
-    "settings.closedDatesTitle" to "Jours de fermeture",
+    "settings.closedDatesTitle" to "Dates de fermeture",
     "settings.widgetTitle" to "Bouton « Écrivez-nous » pour votre site Web",
     "settings.widgetBlurb" to "Un bouton sur votre propre site qui transforme un visiteur en conversation ici. Il entre son numéro, nous lui envoyons un code, et son message arrive dans votre boîte comme n'importe quel texto.",
     "settings.widgetShow" to "Obtenir le code à coller",
@@ -246,24 +241,18 @@ private val CLOSED_DATES_FR = mapOf(
     "settings.widgetLineDefaultNamed" to "Votre premier numéro ({number})",
     "settings.widgetLineSaved" to "Les messages du site web arriveront sur ce numéro.",
     "settings.closedDatesIntro" to
-        "Les jours fériés, une semaine de congé, une journée pour des funérailles. " +
-        "Ces jours-là, votre réponse d'absence part même si l'horaire hebdomadaire " +
-        "vous dit ouvert — ainsi, le client qui écrit le matin de Noël reçoit " +
-        "quelque chose plutôt que rien.",
-    "settings.closedDatesEmpty" to
-        "Aucun jour de fermeture. Vos heures hebdomadaires s'appliquent chaque semaine.",
+        "Jours fériés et congés. Vous êtes fermé toute la journée à ces dates.",
+    "settings.closedDatesEmpty" to "Aucune date de fermeture pour l'instant.",
+    "settings.closedDatesRange" to "{from} au {to}",
     "settings.closedDatesRemove" to "Retirer",
-    "settings.closedDatesRemoved" to "Jour de fermeture retiré.",
-    "settings.closedDatesAdded" to "Jour de fermeture ajouté.",
+    "settings.closedDatesRemoved" to "Date de fermeture retirée.",
+    "settings.closedDatesAdded" to "Date de fermeture ajoutée.",
     "settings.closedDatesFirstDay" to "Premier jour",
     "settings.closedDatesLastDay" to "Dernier jour",
-    "settings.closedDatesSameDay" to "Même jour",
     "settings.closedDatesNoteLabel" to "Quoi dire aux clients (facultatif)",
     "settings.closedDatesNotePlaceholder" to "Fermé pour le congé, de retour lundi",
-    "settings.closedDatesAdd" to "Ajouter un jour de fermeture",
-    "settings.closedDatesNeedDate" to "Choisissez la date de fermeture.",
-    "settings.closedDatesBackwards" to
-        "Le dernier jour ne peut pas précéder le premier jour.",
+    "settings.closedDatesNoteHint" to "Votre réponse d'absence commence par ce texte.",
+    "settings.closedDatesAdd" to "Ajouter des dates de fermeture",
 )
 
 // ---------------------------------------------------------------------------
@@ -565,34 +554,23 @@ private val DELETE_ACCOUNT_FR = mapOf(
  * written here — this screen only quotes back what the send path composes.
  */
 private val EMERGENCY_EN = mapOf(
-    "settings.emergencyTitle" to "Emergency words and reply",
-    "settings.emergencyIntro" to
-        "Which words a customer can text to reach the whole crew straight away, and " +
-        "what goes back to them automatically.",
-    "settings.emergencyWordsHeading" to "Words that count as an emergency",
-    "settings.emergencyWordsHelp" to
-        "Matched on the first word a customer sends, so \"URGENT no heat\" counts. " +
-        "Use the words your customers would actually reach for.",
-    "settings.emergencyWordChip" to "{word}  ×",
+    "settings.emergencyTitle" to "Emergency texts",
+    "settings.emergencyAlertLabel" to "Alert everyone about an emergency",
+    "settings.emergencyAlertHelp" to
+        "When a customer's text starts with an emergency word, everyone on the crew is alerted " +
+        "right away, day or night.",
+    "settings.emergencyWordsHeading" to "Emergency words",
+    "settings.emergencyRemoveWordLabel" to "Remove {word}",
     "settings.emergencyDuplicateWord" to "{word} is already on the list.",
-    "settings.emergencyTooManyWords" to
-        "Ten words is the limit — past that it stops being an emergency.",
+    "settings.emergencyTooManyWords" to "You can have up to ten words.",
     "settings.emergencyKeepOneWord" to
-        "Keep at least one word. To stop treating replies as emergencies, turn the " +
-        "switch off above.",
+        "Keep at least one word. To stop these alerts, turn off the switch above.",
     "settings.emergencyAddWordLabel" to "Add a word",
     "settings.emergencyAddWordPlaceholder" to "LOCKEDOUT",
     "settings.emergencyAddWordAction" to "Add",
-    "settings.emergencyDefaults" to
-        "These are the defaults. Change them and only your words are watched for.",
-    "settings.emergencyReplyHeading" to "Automatic reply",
+    "settings.emergencyReplyHeading" to "Your emergency reply",
     "settings.emergencyTextBack" to "Text the customer back",
-    "settings.emergencyTextBackHelp" to
-        "Off means we still alert the crew and flag the conversation — we just don't " +
-        "message the customer for you.",
-    "settings.emergencyReplyHelp" to
-        "Sent once per hour, at most, to a customer who texts one of these words. " +
-        "Say what is true for your business.",
+    "settings.emergencyTextBackHelp" to "At most once an hour.",
     "settings.emergencyDefault" to
         "Flagged as urgent - the whole team has been alerted now. Do not wait on " +
         "us.",
@@ -603,52 +581,39 @@ private val EMERGENCY_EN = mapOf(
     // `packages/shared/src/locale.ts` — this screen only previews what the
     // send path appends. 911 is the number in Canada and the US alike.
     "settings.emergencySafetyLine" to "If anyone is in danger, call 911.",
-    "settings.emergencySafetyLineNote" to
-        "\"{line}\" is always added after it and can't be edited.",
-    "settings.emergencySaveAction" to "Save emergency settings",
-    "settings.emergencySaved" to "Emergency settings saved.",
+    "settings.emergencySafetyLineNote" to "\"{line}\" is always added at the end.",
+    "settings.emergencySaveAction" to "Save emergency reply",
+    "settings.emergencySaved" to "Emergency reply saved.",
     "settings.emergencyReadOnly" to
         "Only owners and admins can change emergency settings.",
 )
 
 private val EMERGENCY_FR = mapOf(
-    "settings.emergencyTitle" to "Mots d'urgence et réponse",
-    "settings.emergencyIntro" to
-        "Quels mots un client peut envoyer par texto pour joindre toute l'équipe " +
-        "immédiatement, et ce qui lui est renvoyé automatiquement.",
-    "settings.emergencyWordsHeading" to "Les mots qui comptent comme une urgence",
-    "settings.emergencyWordsHelp" to
-        "La correspondance se fait sur le premier mot envoyé par le client : " +
-        "« URGENT pas de chauffage » compte donc. Utilisez les mots auxquels vos " +
-        "clients penseraient vraiment.",
-    "settings.emergencyWordChip" to "{word}  ×",
+    "settings.emergencyTitle" to "Textos d'urgence",
+    "settings.emergencyAlertLabel" to "Alerter tout le monde en cas d'urgence",
+    "settings.emergencyAlertHelp" to
+        "Quand le texto d'un client commence par un mot d'urgence, toute l'équipe est alertée " +
+        "immédiatement, de jour comme de nuit.",
+    "settings.emergencyWordsHeading" to "Mots d'urgence",
+    "settings.emergencyRemoveWordLabel" to "Retirer {word}",
     "settings.emergencyDuplicateWord" to "{word} est déjà dans la liste.",
-    "settings.emergencyTooManyWords" to
-        "Dix mots, c'est la limite — au-delà, ce n'est plus une urgence.",
+    "settings.emergencyTooManyWords" to "Vous pouvez avoir jusqu'à dix mots.",
     "settings.emergencyKeepOneWord" to
-        "Gardez au moins un mot. Pour cesser de traiter les réponses comme des " +
-        "urgences, désactivez l'interrupteur ci-dessus.",
+        "Gardez au moins un mot. Pour arrêter ces alertes, désactivez l'interrupteur " +
+        "ci-dessus.",
     "settings.emergencyAddWordLabel" to "Ajouter un mot",
     "settings.emergencyAddWordPlaceholder" to "SANSCHAUFFAGE",
     "settings.emergencyAddWordAction" to "Ajouter",
-    "settings.emergencyDefaults" to
-        "Ce sont les mots par défaut. Modifiez-les et seuls vos mots seront surveillés.",
-    "settings.emergencyReplyHeading" to "Réponse automatique",
+    "settings.emergencyReplyHeading" to "Votre réponse d'urgence",
     "settings.emergencyTextBack" to "Répondre au client par texto",
-    "settings.emergencyTextBackHelp" to
-        "Désactivée, nous alertons quand même l'équipe et signalons la conversation " +
-        "— nous n'écrivons simplement pas au client à votre place.",
-    "settings.emergencyReplyHelp" to
-        "Envoyée au plus une fois par heure au client qui écrit l'un de ces mots. " +
-        "Dites ce qui est vrai pour votre entreprise.",
+    "settings.emergencyTextBackHelp" to "Au plus une fois par heure.",
     "settings.emergencyDefault" to
         "Signale comme urgent - toute l'equipe vient d'etre alertee. Ne restez " +
         "pas sans nouvelles.",
     "settings.emergencySafetyLine" to "Si quelqu'un est en danger, composez le 911.",
-    "settings.emergencySafetyLineNote" to
-        "« {line} » est toujours ajouté à la suite et ne peut pas être modifié.",
-    "settings.emergencySaveAction" to "Enregistrer les réglages d'urgence",
-    "settings.emergencySaved" to "Réglages d'urgence enregistrés.",
+    "settings.emergencySafetyLineNote" to "« {line} » est toujours ajouté à la fin.",
+    "settings.emergencySaveAction" to "Enregistrer la réponse d'urgence",
+    "settings.emergencySaved" to "Réponse d'urgence enregistrée.",
     "settings.emergencyReadOnly" to
         "Seuls les propriétaires et les administrateurs peuvent modifier les " +
         "réglages d'urgence.",
@@ -809,10 +774,7 @@ private val DEVICES_FR = mapOf(
  */
 private val HOURS_EN = mapOf(
     "settings.hoursTitle" to "Business hours",
-    "settings.hoursIntro" to
-        "When you're open, in {timezone}. Texts that arrive outside these hours can " +
-        "get your away reply. This is separate from each customer's texting quiet " +
-        "hours.",
+    "settings.hoursIntro" to "Time zone: {timezone}.",
     "settings.hoursNotSet" to "No hours are set, so you count as open at any time.",
     "settings.hoursUsualWeek" to
         "Here is a usual week to start from. Change what differs, then save.",
@@ -825,12 +787,8 @@ private val HOURS_EN = mapOf(
     "settings.hoursTo" to "to",
     "settings.hoursClosed" to "Closed",
     "settings.awayTitle" to "Away reply",
-    "settings.awayIntro" to
-        "One automatic text back when someone reaches you outside your business " +
-        "hours, in your words, so you never lose an after-hours emergency.",
-    "settings.awayEnable" to "Reply automatically after hours",
-    "settings.awayEnableHelp" to
-        "Fires once per conversation when a customer first texts outside your hours.",
+    "settings.awayEnable" to "Text customers back when you're closed",
+    "settings.awayMessageLabel" to "Your away message",
     "settings.awayUsTextingOff" to
         "Customers with US numbers won't get this reply: US texting isn't on for " +
         "this workspace. Canadian numbers get it now.",
@@ -843,11 +801,6 @@ private val HOURS_EN = mapOf(
         "Thanks for texting us. We're out of the office right now and will reply " +
         "first thing. If this is an emergency, reply URGENT and we'll call you.",
     "settings.autoMessageClear" to "Clear the box to go back to the default.",
-    "settings.awayEmergencySwitch" to "Treat an emergency word as an emergency",
-    "settings.awayEmergencySwitchHelp" to
-        "Texts back starting with {words} reach everyone on the crew straight away, " +
-        "at the priority that wakes a phone — no away reply, and never held back by " +
-        "your daily notification limit.",
     "settings.awayPreviewLabel" to "Preview",
     "settings.awaySaveAction" to "Save away reply",
     "settings.awaySaved" to "Away reply saved.",
@@ -856,10 +809,7 @@ private val HOURS_EN = mapOf(
 
 private val HOURS_FR = mapOf(
     "settings.hoursTitle" to "Heures d'ouverture",
-    "settings.hoursIntro" to
-        "Vos heures d'ouverture, selon {timezone}. Les textos qui arrivent en dehors " +
-        "de ces heures peuvent recevoir votre réponse d'absence. C'est distinct des " +
-        "heures de silence propres à chaque client.",
+    "settings.hoursIntro" to "Fuseau horaire : {timezone}.",
     "settings.hoursNotSet" to
         "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
     "settings.hoursUsualWeek" to
@@ -877,14 +827,8 @@ private val HOURS_FR = mapOf(
     "settings.hoursTo" to "à",
     "settings.hoursClosed" to "Fermé",
     "settings.awayTitle" to "Réponse d'absence",
-    "settings.awayIntro" to
-        "Un texto automatique en retour quand quelqu'un vous joint en dehors de vos " +
-        "heures d'ouverture, dans vos mots, pour ne jamais perdre une urgence après " +
-        "les heures.",
-    "settings.awayEnable" to "Répondre automatiquement après les heures",
-    "settings.awayEnableHelp" to
-        "Part une seule fois par conversation, au premier texto d'un client en " +
-        "dehors de vos heures.",
+    "settings.awayEnable" to "Répondre aux clients par texto quand vous êtes fermé",
+    "settings.awayMessageLabel" to "Votre message d'absence",
     "settings.awayUsTextingOff" to
         "Les clients avec un numéro américain ne recevront pas cette réponse : les " +
         "textos vers les États-Unis ne sont pas activés pour cet espace de travail. " +
@@ -900,11 +844,6 @@ private val HOURS_FR = mapOf(
         "repondrons des notre retour. En cas d'urgence, repondez URGENT et nous " +
         "vous appellerons.",
     "settings.autoMessageClear" to "Videz le champ pour revenir au texte par défaut.",
-    "settings.awayEmergencySwitch" to "Traiter un mot d'urgence comme une urgence",
-    "settings.awayEmergencySwitchHelp" to
-        "Les textos qui commencent par {words} joignent immédiatement toute " +
-        "l'équipe, à la priorité qui réveille un téléphone — sans réponse d'absence, " +
-        "et jamais retenus par votre limite quotidienne de notifications.",
     "settings.awayPreviewLabel" to "Aperçu",
     "settings.awaySaveAction" to "Enregistrer la réponse d'absence",
     "settings.awaySaved" to "Réponse d'absence enregistrée.",
@@ -1480,7 +1419,7 @@ private val BILLING_EN = mapOf(
     "settings.awayEmergencyUnknownWord" to
         "Your away message tells customers to reply {word}, which nothing watches for. Use {words} instead, add {word} to your emergency words, or take the offer out of the message.",
     "settings.awayEmergencyNotMentioned" to
-        "Nobody has been told they can. Mention it in your away message if you want customers to know.",
+        "This message doesn't tell customers they can text {word} in an emergency.",
     "settings.wordListNothing" to "nothing",
     // The spaces belong to the word: French joins the last pair with "ou".
     "settings.wordListOr" to " or ",
@@ -1840,7 +1779,7 @@ private val BILLING_FR = mapOf(
     "settings.awayEmergencyUnknownWord" to
         "Votre message d'absence dit aux clients de répondre {word}, un mot que rien ne surveille. Utilisez plutôt {words}, ajoutez {word} à vos mots d'urgence, ou retirez cette offre du message.",
     "settings.awayEmergencyNotMentioned" to
-        "Personne n'a été informé qu'il le pouvait. Mentionnez-le dans votre message d'absence si vous voulez que les clients le sachent.",
+        "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas d'urgence.",
     "settings.wordListNothing" to "rien",
     "settings.wordListOr" to " ou ",
     "settings.handoverPromptOffered" to "La propriété de cet espace de travail vous a été offerte.",

@@ -2496,4 +2496,43 @@ final class SettingsLogicTests: XCTestCase {
             XCTAssertEqual(usage.line, c.line, label)
         }
     }
+
+    // MARK: - Hours & away reply
+
+    func testAMessageWithNoOfferNamesTheWordTheCrewWatchesFor() throws {
+        let hint = try XCTUnwrap(
+            awayEmergencyNotice(
+                emergencyEnabled: true,
+                awayMessage: "Thanks for texting. We're closed and will reply Monday.",
+                keywords: ["FLOOD", "SOS"],
+                locale: "en"
+            )
+        )
+        XCTAssertEqual(hint.tone, .hint)
+        XCTAssertTrue(hint.text.contains("they can text FLOOD"), hint.text)
+    }
+
+    func testAClosureReadsAsDaysWithTheYearOnlyWhenItIsAnotherOne() {
+        func label(_ from: String, _ to: String) -> String {
+            closureLabel(HoursException(from: from, to: to), today: "2026-12-23", locale: "en")
+        }
+        XCTAssertEqual(label("2026-12-25", "2026-12-25"), "Fri Dec 25")
+        XCTAssertEqual(label("2026-12-24", "2027-01-01"), "Thu Dec 24 to Fri Jan 1 2027")
+    }
+
+    func testClosuresThatAreOverLeaveTheList() {
+        let over = HoursException(from: "2026-07-01", to: "2026-07-01")
+        let today = HoursException(from: "2026-12-20", to: "2026-12-23")
+        let later = HoursException(from: "2027-01-01", to: "2027-01-01")
+        XCTAssertEqual(upcomingClosures([later, over, today], today: "2026-12-23"), [today, later])
+    }
+
+    func testTheLastDayFollowsTheFirst() {
+        let day: TimeInterval = 24 * 60 * 60
+        let monday = Date(timeIntervalSince1970: 0)
+        let friday = monday + 4 * day
+        XCTAssertEqual(lastDayAfter(friday, from: monday, last: monday), friday)
+        XCTAssertEqual(lastDayAfter(friday, from: monday, last: monday + 2 * day), friday)
+        XCTAssertEqual(lastDayAfter(monday + day, from: monday, last: friday), friday)
+    }
 }

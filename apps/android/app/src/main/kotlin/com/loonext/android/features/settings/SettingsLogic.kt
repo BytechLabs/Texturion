@@ -2067,7 +2067,11 @@ fun awayEmergencyNotice(
     if (!invites) {
         return AwayEmergencyNotice(
             AwayNoticeTone.Hint,
-            AppStrings.translate(locale, "settings.awayEmergencyNotMentioned"),
+            AppStrings.translate(
+                locale,
+                "settings.awayEmergencyNotMentioned",
+                mapOf("word" to keywords.first()),
+            ),
         )
     }
 

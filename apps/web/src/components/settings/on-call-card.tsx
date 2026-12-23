@@ -18,7 +18,6 @@ import { ApiError } from "@/lib/api/error";
 import { useCreateOnCallShift, useEndOnCallShift, useOnCallShifts } from '@/lib/api/on-call';
 import type { OnCallShift } from '@/lib/api/on-call';
 import { useMembers } from "@/lib/api/team";
-import { cn } from "@/lib/utils";
 import { formatTimestamp } from "@/lib/format/time";
 
 /**
@@ -80,6 +79,7 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
   const [userId, setUserId] = useState<string | null>(null);
 
   const roster = members.data?.data ?? [];
+  const alone = roster.length === 1;
   const nameOf = (id: string) =>
     roster.find((member) => member.user_id === id)?.display_name ??
     t("settingsMore.someone");
@@ -137,13 +137,17 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
     );
   } else {
     // Not "no shifts". The sentence says what the current state costs.
-    onCallNow = <p className="text-[14px] text-app-muted-2">{say(ON_CALL_COPY.nobody)}</p>;
+    onCallNow = (
+      <p className="text-[14px] text-app-muted-2">
+        {alone ? t("settingsMore.onCallAlone") : say(ON_CALL_COPY.nobody)}
+      </p>
+    );
   }
 
   return (
     <SettingsCard id="on-call"
       title={say(ON_CALL_COPY.heading)}
-      description={say(ON_CALL_COPY.escalation)}
+      description={alone ? undefined : say(ON_CALL_COPY.escalation)}
     >
       {onCallNow}
 
@@ -155,8 +159,11 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
               className="flex items-center justify-between gap-3 text-[13px] text-app-muted-2"
             >
               <span>
-                {nameOf(shift.user_id)} · {formatUntil(shift.starts_at, t)} →{" "}
-                {formatUntil(shift.ends_at, t)}
+                {t("settingsMore.onCallUpcoming", {
+                  name: nameOf(shift.user_id),
+                  start: formatUntil(shift.starts_at, t),
+                  end: formatUntil(shift.ends_at, t),
+                })}
               </span>
               {canEdit ? (
                 <button
@@ -172,43 +179,41 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
         </ul>
       ) : null}
 
-      {canEdit ? (
-        <div className="mt-4 space-y-2 border-t border-app-line pt-4">
+      {canEdit && !alone && (
+        <div className="mt-4 space-y-3 border-t border-app-line pt-4">
           <Label htmlFor="on-call-member" className="text-[13px]">
             {t("settingsMore.onCallPutSomebody")}
           </Label>
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchablePicker
-              id="on-call-member"
-              value={userId ?? roster[0]?.user_id ?? ""}
-              onValueChange={setUserId}
-              options={roster.map((member) => ({
-                value: member.user_id,
-                label: member.display_name,
-              }))}
-              ariaLabel={t("settingsMore.onCallPutSomebody")}
-              className="w-52"
-            />
+          <SearchablePicker
+            id="on-call-member"
+            value={userId ?? roster[0]?.user_id ?? ""}
+            onValueChange={setUserId}
+            options={roster.map((member) => ({
+              value: member.user_id,
+              label: member.display_name,
+            }))}
+            ariaLabel={t("settingsMore.onCallPutSomebody")}
+            className="w-52"
+          />
+          <div className="grid gap-2 sm:grid-cols-3">
             {ON_CALL_PRESETS.map((preset) => (
               <Button
                 key={preset.key}
-                variant="secondary"
-                size="sm"
+                variant="outline"
                 disabled={create.isPending || roster.length === 0}
-                title={say(preset.detail)}
                 onClick={() => void put(preset.key)}
+                className="h-auto flex-col items-start gap-0.5 py-2 whitespace-normal"
               >
                 {say(preset.label)}
+                <span className="text-left text-[13px] font-normal text-app-muted-2">
+                  {say(preset.detail)}
+                </span>
               </Button>
             ))}
           </div>
-          <p className={cn("text-[12px] text-app-muted-2")}>
-            {ON_CALL_PRESETS.map((preset) => `${say(preset.label)}: ${say(preset.detail)}`).join(
-              " · ",
-            )}
-          </p>
         </div>
-      ) : (
+      )}
+      {!canEdit && (
         <p className="mt-3 text-[12px] text-app-muted-2">
           {say(ON_CALL_COPY.read_only)}
         </p>

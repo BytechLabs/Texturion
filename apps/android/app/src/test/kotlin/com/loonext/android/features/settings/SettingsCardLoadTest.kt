@@ -191,11 +191,11 @@ class SettingsCardLoadTest {
         failing = true
         render { OnCallCard(it) }
         awaitText(en("common.retry"))
-        assertEquals(0, count(OnCall.NOBODY))
+        assertEquals(0, count(en(OnCall.NOBODY_KEY)))
 
         failing = false
         press(en("common.retry"))
-        awaitText(OnCall.NOBODY)
+        awaitText(en(OnCall.NOBODY_KEY))
     }
 
     @Test

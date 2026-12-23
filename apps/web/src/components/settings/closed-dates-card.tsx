@@ -1,7 +1,10 @@
 "use client";
 
+import { companyLocalDate } from "@loonext/shared";
+import type { HoursException } from "@loonext/shared";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
+import type { SubmitEvent } from "react";
 import { toast } from "sonner";
 
 import { SettingsCard } from "@/components/settings/section";
@@ -12,7 +15,7 @@ import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useUpdateCompany } from "@/lib/api/companies";
 import type { CompanyView } from "@/lib/api/types";
-import type { HoursException } from "@loonext/shared";
+import { getFormatter } from "@/lib/format/time";
 import { withOccurrenceKeys } from "@/lib/utils";
 
 /**
@@ -41,32 +44,14 @@ import { withOccurrenceKeys } from "@/lib/utils";
  * customers and they would spend every year dismissing it.
  */
 
-/** A row being edited. Kept as strings so a half-typed date is not a crash. */
-interface DraftRow {
-  from: string;
-  to: string;
-  note: string;
-}
-
-const EMPTY: DraftRow = { from: "", to: "", note: "" };
-
-/** "2026-12-25" → "Fri 25 Dec 2026", or the raw value if it will not parse. */
-function readableDate(iso: string, locale: string): string {
-  const parsed = new Date(`${iso}T12:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleDateString(locale, {
+/** "Fri, Dec 25, 2026", or "Thu, Dec 24 – Mon, Dec 28, 2026" for a longer closure. */
+function closureLabel(entry: HoursException, locale: string): string {
+  return getFormatter(locale, "UTC", {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-function rangeLabel(entry: HoursException, locale: string): string {
-  return entry.from === entry.to
-    ? readableDate(entry.from, locale)
-    : `${readableDate(entry.from, locale)} — ${readableDate(entry.to, locale)}`;
+  }).formatRange(new Date(`${entry.from}T12:00:00Z`), new Date(`${entry.to}T12:00:00Z`));
 }
 
 export function ClosedDatesCard({
@@ -78,166 +63,185 @@ export function ClosedDatesCard({
 }) {
   const t = useT();
   const update = useUpdateCompany();
-  const existing = company.business_hours_exceptions ?? [];
-  const [draft, setDraft] = useState<DraftRow>(EMPTY);
-  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const saved = company.business_hours_exceptions ?? [];
+  const today = companyLocalDate(company.timezone, new Date()) ?? "";
+  // A closure that is over stays saved for the record, and off the list.
+  const upcoming = saved
+    .filter((entry) => entry.to >= today)
+    .toSorted((a, b) => a.from.localeCompare(b.from));
 
-  function commit(next: HoursException[], message: string) {
-    setError(null);
+  function commit(next: HoursException[], notice: string, onSaved?: () => void) {
     update.mutate(
       { business_hours_exceptions: next },
       {
-        onSuccess: () => toast.success(message),
+        onSuccess: () => {
+          toast.success(notice);
+          onSaved?.();
+        },
         onError: (cause) =>
-          setError(
-            cause instanceof ApiError
-              ? cause.message
-              : t("settings.closedDatesSaveFailed"),
+          toast.error(
+            cause instanceof ApiError ? cause.message : t("settings.closedDatesSaveFailed"),
           ),
       },
     );
   }
 
-  function add() {
-    const from = draft.from.trim();
-    // An owner who fills in only the first box means one day. Requiring them
-    // to type the same date twice would be busywork on the common case.
-    const to = draft.to.trim() || from;
-    if (from === "") {
-      setError(t("settings.closedDatesPickDate"));
-      return;
-    }
-    if (to < from) {
-      setError(t("settings.closedDatesBadRange"));
-      return;
-    }
-    commit(
-      [
-        ...existing,
-        {
-          from,
-          to,
-          // Closed all day. A half-day is a rarer case and would need a second
-          // pair of inputs on every row to serve it; the weekly schedule
-          // already handles the shape of an ordinary short day.
-          hours: null,
-          ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
-        },
-      ],
-      t("settings.closedDatesAdded"),
-    );
-    setDraft(EMPTY);
-  }
-
-  function remove(index: number) {
-    commit(
-      existing.filter((_, i) => i !== index),
-      t("settings.closedDatesRemoved"),
-    );
-  }
-
   return (
-    <SettingsCard id="closed-dates"
+    <SettingsCard
+      id="closed-dates"
       title={t("settings.closedDatesTitle")}
       description={t("settings.closedDatesDescription")}
     >
-      <div className="space-y-3">
-        {existing.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("settings.closedDatesEmpty")}
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {withOccurrenceKeys(existing, (entry) => `${entry.from}/${entry.to}`).map(({ item: entry, key }, index) => (
-              <li
-                key={key}
-                className="flex items-start justify-between gap-3 border-b border-border-subtle pb-2 last:border-b-0 last:pb-0"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{rangeLabel(entry, t.locale)}</p>
-                  {entry.note ? (
-                    <p className="text-[13px] text-muted-foreground">
-                      {entry.note}
-                    </p>
-                  ) : null}
-                </div>
-                {canEdit ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("settings.closedDatesRemoveAria", {
-                      range: rangeLabel(entry, t.locale),
-                    })}
-                    disabled={update.isPending}
-                    onClick={() => remove(index)}
-                  >
-                    <X className="size-4" strokeWidth={1.75} aria-hidden />
-                  </Button>
-                ) : null}
-              </li>
-            ))}
+      <div className="space-y-4">
+        {upcoming.length > 0 && (
+          <ul className="divide-y divide-border-subtle">
+            {withOccurrenceKeys(upcoming, (entry) => `${entry.from}/${entry.to}`).map(
+              ({ item: entry, key }) => (
+                <li
+                  key={key}
+                  className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{closureLabel(entry, t.locale)}</p>
+                    {entry.note && (
+                      <p className="text-[13px] text-muted-foreground">{entry.note}</p>
+                    )}
+                  </div>
+                  {canEdit && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("settings.closedDatesRemoveAria", {
+                        range: closureLabel(entry, t.locale),
+                      })}
+                      disabled={update.isPending}
+                      onClick={() =>
+                        commit(
+                          saved.filter((other) => other !== entry),
+                          t("settings.closedDatesRemoved"),
+                        )
+                      }
+                    >
+                      <X className="size-4" strokeWidth={1.75} aria-hidden />
+                    </Button>
+                  )}
+                </li>
+              ),
+            )}
           </ul>
         )}
 
-        {canEdit ? (
-          <div className="flex flex-wrap items-end gap-3 pt-1">
-            <div className="space-y-1">
-              <Label htmlFor="closed-from" className="text-xs">
-                {t("settings.closedDatesFirstDay")}
-              </Label>
-              <Input
-                id="closed-from"
-                type="date"
-                className="w-40"
-                value={draft.from}
-                onChange={(event) =>
-                  setDraft((d) => ({ ...d, from: event.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="closed-to" className="text-xs">
-                {t("settings.closedDatesLastDay")}
-              </Label>
-              <Input
-                id="closed-to"
-                type="date"
-                className="w-40"
-                // Empty means one day, which is what most of these are.
-                placeholder={t("settings.closedDatesSameDay")}
-                value={draft.to}
-                onChange={(event) =>
-                  setDraft((d) => ({ ...d, to: event.target.value }))
-                }
-              />
-            </div>
-            <div className="min-w-[12rem] flex-1 space-y-1">
-              <Label htmlFor="closed-note" className="text-xs">
-                {t("settings.closedDatesNoteLabel")}
-              </Label>
-              <Input
-                id="closed-note"
-                maxLength={200}
-                placeholder={t("settings.closedDatesNotePlaceholder")}
-                value={draft.note}
-                onChange={(event) =>
-                  setDraft((d) => ({ ...d, note: event.target.value }))
-                }
-              />
-            </div>
-            <Button onClick={add} disabled={update.isPending}>
-              <Plus strokeWidth={1.75} aria-hidden />
-              {t("settings.addAction")}
-            </Button>
-          </div>
-        ) : null}
-
-        {error === null ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
+        {adding && (
+          <ClosureForm
+            today={today}
+            saving={update.isPending}
+            onCancel={() => setAdding(false)}
+            onSave={(entry) =>
+              commit([...saved, entry], t("settings.closedDatesAdded"), () => setAdding(false))
+            }
+          />
+        )}
+        {canEdit && !adding && (
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            <Plus strokeWidth={1.75} aria-hidden />
+            {t("settings.closedDatesAdd")}
+          </Button>
+        )}
+        {!canEdit && upcoming.length === 0 && (
+          <p className="text-sm text-muted-foreground">{t("settings.closedDatesEmpty")}</p>
         )}
       </div>
     </SettingsCard>
+  );
+}
+
+/** One closure. It starts as today only, and the last day follows the first. */
+function ClosureForm({
+  today,
+  saving,
+  onSave,
+  onCancel,
+}: {
+  today: string;
+  saving: boolean;
+  onSave: (entry: HoursException) => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (from === "" || to === "") setError(t("settings.closedDatesPickDate"));
+    else if (to < from) setError(t("settings.closedDatesBadRange"));
+    else onSave({ from, to, hours: null, ...(note.trim() ? { note: note.trim() } : {}) });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="flex flex-wrap gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="closed-from">{t("settings.closedDatesFirstDay")}</Label>
+          <Input
+            id="closed-from"
+            type="date"
+            className="w-40"
+            min={today}
+            value={from}
+            onChange={(event) => {
+              const next = event.target.value;
+              setError(null);
+              setFrom(next);
+              if (to === from || to < next) setTo(next);
+            }}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="closed-to">{t("settings.closedDatesLastDay")}</Label>
+          <Input
+            id="closed-to"
+            type="date"
+            className="w-40"
+            min={from}
+            value={to}
+            onChange={(event) => {
+              setError(null);
+              setTo(event.target.value);
+            }}
+          />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="closed-note">{t("settings.closedDatesNoteLabel")}</Label>
+        <Input
+          id="closed-note"
+          maxLength={200}
+          placeholder={t("settings.closedDatesNotePlaceholder")}
+          aria-describedby="closed-note-hint"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+        <p id="closed-note-hint" className="text-xs text-muted-foreground">
+          {t("settings.closedDatesNoteHint")}
+        </p>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center gap-2">
+        <Button type="submit" disabled={saving}>
+          {saving ? t("common.saving") : t("settings.closedDatesAdd")}
+        </Button>
+        <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>
+          {t("common.cancel")}
+        </Button>
+      </div>
+    </form>
   );
 }

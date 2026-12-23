@@ -336,31 +336,18 @@ export const appShellEn = {
   aiOwnersOnly: "Only owners and admins can change these.",
 
   // ── Settings › Business hours & away reply ────────────────────────────────
-  awayPageTitle: "Business hours & away reply",
-  awayPageDescription:
-    "Catch after-hours texts with one reply in your own words.",
   awayLoading: "Loading away-reply settings",
   hoursTitle: "Business hours",
-  hoursDescription:
-    "When you're open, in {timezone}. Texts that arrive outside these hours " +
-    "can get your away reply. This is separate from each customer's texting " +
-    "quiet hours.",
+  hoursDescription: "Time zone: {timezone}.",
   hoursUsualWeek: "Here is a usual week to start from. Change what differs, then save.",
   hoursSaveAction: "Save hours",
   hoursSaved: "Business hours saved.",
   hoursSaveFailed: "Couldn't save your hours. Try again.",
   hoursOwnersOnly: "Only owners and admins can change business hours.",
   awayTitle: "Away reply",
-  awayDescription:
-    "One automatic text back when someone reaches you outside your business " +
-    "hours, in your words, so you never lose an after-hours emergency.",
   awaySaveAction: "Save away reply",
   awaySaved: "Away reply saved.",
-  awaySaveFailed: "Couldn't save the away reply. Try again.",
-  awayEnabledLabel: "Send an away reply after hours",
-  awayEnabledBody:
-    "Fires once per conversation when a customer first texts outside your " +
-    "hours. Replies to their ongoing conversation are never gated.",
+  awayEnabledLabel: "Text customers back when you're closed",
   awayUsTextingOff:
     "Customers with US numbers won't get this reply: US texting isn't on for " +
     "this workspace. Canadian numbers get it now.",
@@ -371,11 +358,6 @@ export const appShellEn = {
   awayNoHours: "No business hours are set, so this reply only goes out on dates you've marked closed.",
   awayMessageLabel: "Your away message",
   awayMergeHint: "{first_name} and {business_name} fill in automatically.",
-  awayEmergencyLabel: "Treat an emergency word as an emergency",
-  awayEmergencyBody:
-    "Texts back that start with {words} reach everyone on the crew straight " +
-    "away, at the priority that wakes a phone — no away reply, and never held " +
-    "back by your daily notification limit.",
   awayPreview: "Preview",
   awayOwnersOnly: "Only owners and admins can change the away reply.",
 
@@ -1391,16 +1373,9 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "réglages.",
 
   // ── Paramètres › Heures d'ouverture et réponse d'absence ──────────────────
-  awayPageTitle: "Heures d'ouverture et réponse d'absence",
-  awayPageDescription:
-    "Rattrapez les textos hors des heures d'ouverture avec une réponse dans " +
-    "vos mots.",
   awayLoading: "Chargement des paramètres de réponse d'absence",
   hoursTitle: "Heures d'ouverture",
-  hoursDescription:
-    "Quand vous êtes ouvert, en {timezone}. Les textos qui arrivent hors de " +
-    "ces heures peuvent recevoir votre réponse d'absence. C'est distinct des " +
-    "heures de silence propres à chaque client.",
+  hoursDescription: "Fuseau horaire : {timezone}.",
   hoursUsualWeek:
     "Voici une semaine courante pour commencer. Changez ce qui diffère, puis " +
     "enregistrez.",
@@ -1411,17 +1386,9 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Seuls les propriétaires et les administrateurs peuvent modifier les " +
     "heures d'ouverture.",
   awayTitle: "Réponse d'absence",
-  awayDescription:
-    "Un texto automatique quand quelqu'un vous joint hors de vos heures " +
-    "d'ouverture, dans vos mots, pour ne jamais rater une urgence en soirée.",
   awaySaveAction: "Enregistrer la réponse d'absence",
   awaySaved: "Réponse d'absence enregistrée.",
-  awaySaveFailed: "Impossible d'enregistrer la réponse d'absence. Réessayez.",
-  awayEnabledLabel: "Envoyer une réponse d'absence après les heures",
-  awayEnabledBody:
-    "Se déclenche une fois par conversation quand un client texte pour la " +
-    "première fois hors de vos heures. Les réponses dans une conversation en " +
-    "cours ne sont jamais retenues.",
+  awayEnabledLabel: "Répondre aux clients par texto quand vous êtes fermé",
   awayUsTextingOff:
     "Les clients avec un numéro américain ne recevront pas cette réponse : la " +
     "messagerie vers les États-Unis n'est pas activée pour cet espace de " +
@@ -1433,12 +1400,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   awayNoHours: "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
   awayMessageLabel: "Votre message d'absence",
   awayMergeHint: "{first_name} et {business_name} se remplissent automatiquement.",
-  awayEmergencyLabel: "Traiter un mot d'urgence comme une urgence",
-  awayEmergencyBody:
-    "Les textos qui commencent par {words} rejoignent toute l'équipe " +
-    "immédiatement, à la priorité qui réveille un téléphone — sans réponse " +
-    "d'absence, et jamais retenus par votre limite quotidienne de " +
-    "notifications.",
   awayPreview: "Aperçu",
   awayOwnersOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier la " +

@@ -16,14 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -480,50 +477,4 @@ internal fun statusLine(row: DataExport, locale: String? = null): String {
 
 private fun requestedLabel(row: DataExport): String? {
     return TimestampFormat.label(row.requested_at, TimestampFormat.Style.LONG).ifEmpty { null }
-}
-
-/**
- * A day, as a control that opens the picker this app already uses everywhere
- * else (tasks, send-later, snooze). Not a new idiom, and not a free-text field:
- * a typed date is a validation problem the platform already solved.
- */
-@Composable
-private fun DayField(
-    label: String,
-    day: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        ReadOnlyLine(label)
-        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(day) }
-    }
-}
-
-@Composable
-private fun DayPicker(day: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    // The picker works in UTC millis, so the day travels through it as a day
-    // rather than as an instant that could land on either side of midnight.
-    val initialMillis = runCatching {
-        LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    }.getOrNull()
-    val state = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                enabled = state.selectedDateMillis != null,
-                onClick = {
-                    val millis = state.selectedDateMillis ?: return@TextButton
-                    onPick(
-                        Instant.ofEpochMilli(millis)
-                            .atZone(ZoneOffset.UTC)
-                            .toLocalDate()
-                            .toString(),
-                    )
-                },
-            ) { Text(t("settingsMore.useThisDay")) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t("common.cancel")) } },
-    ) { DatePicker(state = state) }
 }

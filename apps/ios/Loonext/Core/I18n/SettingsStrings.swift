@@ -286,25 +286,22 @@ private let settingsClosedDatesEn: [String: String] = [
     "settings.widgetLineDefaultNamed": "Your first number ({number})",
     "settings.widgetLineSaved": "Website messages will land on that number.",
     "settings.closedDatesIntro":
-        "Holidays, a week off, a day for a funeral. On these dates your away reply "
-        + "goes out even if the weekly schedule says you're open — so a customer "
-        + "texting on Christmas morning hears something back instead of nothing.",
-    "settings.closedDatesEmpty":
-        "No closed dates yet. Your weekly hours apply every week.",
+        "Holidays and days off. You're closed all day on these dates.",
+    "settings.closedDatesEmpty": "No closed dates yet.",
+    "settings.closedDatesRange": "{from} to {to}",
     "settings.closedDatesRemove": "Remove",
     "settings.closedDatesRemoved": "Closed date removed.",
     "settings.closedDatesAdded": "Closed date added.",
     "settings.closedDatesFirstDay": "First day",
     "settings.closedDatesLastDay": "Last day",
+    "settings.closedDatesNoteLabel": "What to tell customers (optional)",
     "settings.closedDatesNotePlaceholder": "Closed for the holiday, back Monday",
-    "settings.closedDatesAdd": "Add closed date",
-    "settings.closedDatesNeedDate": "Pick the date you're closed.",
-    "settings.closedDatesBackwards": "The last day can't be before the first day.",
-    "settings.closedDatesReadOnly": "Only owners and admins can change closed dates.",
+    "settings.closedDatesNoteHint": "Your away reply starts with this.",
+    "settings.closedDatesAdd": "Add closed dates",
 ]
 
 private let settingsClosedDatesFr: [String: String] = [
-    "settings.closedDatesTitle": "Jours de fermeture",
+    "settings.closedDatesTitle": "Dates de fermeture",
     "settings.widgetTitle": "Bouton « Écrivez-nous » pour votre site Web",
     "settings.widgetBlurb": "Un bouton sur votre propre site qui transforme un visiteur en conversation ici. Il entre son numéro, nous lui envoyons un code, et son message arrive dans votre boîte comme n'importe quel texto.",
     "settings.widgetShow": "Obtenir le code à coller",
@@ -325,25 +322,18 @@ private let settingsClosedDatesFr: [String: String] = [
     "settings.widgetLineDefaultNamed": "Votre premier numéro ({number})",
     "settings.widgetLineSaved": "Les messages du site web arriveront sur ce numéro.",
     "settings.closedDatesIntro":
-        "Les jours fériés, une semaine de congé, une journée pour des funérailles. "
-        + "Ces jours-là, votre réponse d'absence part même si l'horaire hebdomadaire "
-        + "vous dit ouvert — ainsi, le client qui écrit le matin de Noël reçoit "
-        + "quelque chose plutôt que rien.",
-    "settings.closedDatesEmpty":
-        "Aucun jour de fermeture. Vos heures hebdomadaires s'appliquent chaque semaine.",
+        "Jours fériés et congés. Vous êtes fermé toute la journée à ces dates.",
+    "settings.closedDatesEmpty": "Aucune date de fermeture pour l'instant.",
+    "settings.closedDatesRange": "{from} au {to}",
     "settings.closedDatesRemove": "Retirer",
-    "settings.closedDatesRemoved": "Jour de fermeture retiré.",
-    "settings.closedDatesAdded": "Jour de fermeture ajouté.",
+    "settings.closedDatesRemoved": "Date de fermeture retirée.",
+    "settings.closedDatesAdded": "Date de fermeture ajoutée.",
     "settings.closedDatesFirstDay": "Premier jour",
     "settings.closedDatesLastDay": "Dernier jour",
+    "settings.closedDatesNoteLabel": "Quoi dire aux clients (facultatif)",
     "settings.closedDatesNotePlaceholder": "Fermé pour le congé, de retour lundi",
-    "settings.closedDatesAdd": "Ajouter un jour de fermeture",
-    "settings.closedDatesNeedDate": "Choisissez la date de fermeture.",
-    "settings.closedDatesBackwards":
-        "Le dernier jour ne peut pas précéder le premier jour.",
-    "settings.closedDatesReadOnly":
-        "Seuls les propriétaires et les administrateurs peuvent modifier les jours "
-        + "de fermeture.",
+    "settings.closedDatesNoteHint": "Votre réponse d'absence commence par ce texte.",
+    "settings.closedDatesAdd": "Ajouter des dates de fermeture",
 ]
 
 // ---------------------------------------------------------------------------
@@ -641,82 +631,56 @@ private let settingsDeleteAccountFr: [String: String] = [
 /// sentence the SERVER appends to an outgoing text, mirrored from shared, and
 /// this screen only quotes it back.
 private let settingsEmergencyEn: [String: String] = [
-    "settings.emergencyTitle": "Emergency words and reply",
-    "settings.emergencyIntro":
-        "Which words a customer can text to reach the whole crew straight away, and "
-        + "what goes back to them automatically.",
-    "settings.emergencyWordsHeading": "Words that count as an emergency",
-    "settings.emergencyWordsHelp":
-        "Matched on the first word a customer sends, so \"URGENT no heat\" counts. "
-        + "Use the words your customers would actually reach for.",
-    "settings.emergencyWordChip": "{word}  ×",
+    "settings.emergencyTitle": "Emergency texts",
+    "settings.emergencyAlertLabel": "Alert everyone about an emergency",
+    "settings.emergencyAlertHelp":
+        "When a customer's text starts with an emergency word, everyone on the crew "
+        + "is alerted right away, day or night.",
+    "settings.emergencyWordsHeading": "Emergency words",
     "settings.emergencyRemoveWordLabel": "Remove {word}",
     "settings.emergencyDuplicateWord": "{word} is already on the list.",
-    "settings.emergencyTooManyWords":
-        "Ten words is the limit — past that it stops being an emergency.",
+    "settings.emergencyTooManyWords": "You can have up to ten words.",
     "settings.emergencyKeepOneWord":
-        "Keep at least one word. To stop treating replies as emergencies, turn the "
-        + "switch off above.",
-    "settings.emergencyAddWordPlaceholder": "LOCKEDOUT",
+        "Keep at least one word. To stop these alerts, turn off the switch above.",
+    "settings.emergencyAddWordLabel": "Add a word",
     "settings.emergencyAddWordAction": "Add",
-    "settings.emergencyDefaults":
-        "These are the defaults. Change them and only your words are watched for.",
-    "settings.emergencyReplyHeading": "Automatic reply",
+    "settings.emergencyReplyHeading": "Your emergency reply",
     "settings.emergencyTextBack": "Text the customer back",
-    "settings.emergencyTextBackHelp":
-        "Off means we still alert the crew and flag the conversation — we just don't "
-        + "message the customer for you.",
-    "settings.emergencyReplyHelp":
-        "Sent once per hour, at most, to a customer who texts one of these words. "
-        + "Say what is true for your business.",
+    "settings.emergencyTextBackHelp": "At most once an hour.",
     "settings.emergencyDefault":
         "Flagged as urgent - the whole team has been alerted now. Do not wait on "
         + "us.",
-    "settings.emergencySafetyLineNote":
-        "\"{line}\" is always added after it and can't be edited.",
-    "settings.emergencySaveAction": "Save emergency settings",
-    "settings.emergencySaved": "Emergency settings saved.",
+    "settings.emergencySafetyLineNote": "\"{line}\" is always added at the end.",
+    "settings.emergencySaveAction": "Save emergency reply",
+    "settings.emergencySaved": "Emergency reply saved.",
     "settings.emergencyReadOnly":
         "Only owners and admins can change emergency settings.",
 ]
 
 private let settingsEmergencyFr: [String: String] = [
-    "settings.emergencyTitle": "Mots d'urgence et réponse",
-    "settings.emergencyIntro":
-        "Quels mots un client peut envoyer par texto pour joindre toute l'équipe "
-        + "immédiatement, et ce qui lui est renvoyé automatiquement.",
-    "settings.emergencyWordsHeading": "Les mots qui comptent comme une urgence",
-    "settings.emergencyWordsHelp":
-        "La correspondance se fait sur le premier mot envoyé par le client : "
-        + "« URGENT pas de chauffage » compte donc. Utilisez les mots auxquels vos "
-        + "clients penseraient vraiment.",
-    "settings.emergencyWordChip": "{word}  ×",
+    "settings.emergencyTitle": "Textos d'urgence",
+    "settings.emergencyAlertLabel": "Alerter tout le monde en cas d'urgence",
+    "settings.emergencyAlertHelp":
+        "Quand le texto d'un client commence par un mot d'urgence, toute l'équipe "
+        + "est alertée immédiatement, de jour comme de nuit.",
+    "settings.emergencyWordsHeading": "Mots d'urgence",
     "settings.emergencyRemoveWordLabel": "Retirer {word}",
     "settings.emergencyDuplicateWord": "{word} est déjà dans la liste.",
-    "settings.emergencyTooManyWords":
-        "Dix mots, c'est la limite — au-delà, ce n'est plus une urgence.",
+    "settings.emergencyTooManyWords": "Vous pouvez avoir jusqu'à dix mots.",
     "settings.emergencyKeepOneWord":
-        "Gardez au moins un mot. Pour cesser de traiter les réponses comme des "
-        + "urgences, désactivez l'interrupteur ci-dessus.",
-    "settings.emergencyAddWordPlaceholder": "SANSCHAUFFAGE",
+        "Gardez au moins un mot. Pour arrêter ces alertes, désactivez l'interrupteur "
+        + "ci-dessus.",
+    "settings.emergencyAddWordLabel": "Ajouter un mot",
     "settings.emergencyAddWordAction": "Ajouter",
-    "settings.emergencyDefaults":
-        "Ce sont les mots par défaut. Modifiez-les et seuls vos mots seront surveillés.",
-    "settings.emergencyReplyHeading": "Réponse automatique",
+    "settings.emergencyReplyHeading": "Votre réponse d'urgence",
     "settings.emergencyTextBack": "Répondre au client par texto",
-    "settings.emergencyTextBackHelp":
-        "Désactivée, nous alertons quand même l'équipe et signalons la conversation "
-        + "— nous n'écrivons simplement pas au client à votre place.",
-    "settings.emergencyReplyHelp":
-        "Envoyée au plus une fois par heure au client qui écrit l'un de ces mots. "
-        + "Dites ce qui est vrai pour votre entreprise.",
+    "settings.emergencyTextBackHelp": "Au plus une fois par heure.",
     "settings.emergencyDefault":
         "Signale comme urgent - toute l'equipe vient d'etre alertee. Ne restez "
         + "pas sans nouvelles.",
-    "settings.emergencySafetyLineNote":
-        "« {line} » est toujours ajouté à la suite et ne peut pas être modifié.",
-    "settings.emergencySaveAction": "Enregistrer les réglages d'urgence",
-    "settings.emergencySaved": "Réglages d'urgence enregistrés.",
+    "settings.emergencySafetyLineNote": "« {line} » est toujours ajouté à la fin.",
+    "settings.emergencySaveAction": "Enregistrer la réponse d'urgence",
+    "settings.emergencySaved": "Réponse d'urgence enregistrée.",
     "settings.emergencyReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier les "
         + "réglages d'urgence.",
@@ -864,10 +828,7 @@ private let settingsDevicesFr: [String: String] = [
 /// untouched by the interpolator (an unknown token stays visible on purpose).
 private let settingsHoursEn: [String: String] = [
     "settings.hoursTitle": "Business hours",
-    "settings.hoursIntro":
-        "When you're open, in {timezone}. Texts that arrive outside these hours can "
-        + "get your away reply. This is separate from each customer's texting quiet "
-        + "hours.",
+    "settings.hoursIntro": "Time zone: {timezone}.",
     "settings.hoursNotSet": "No hours are set, so you count as open at any time.",
     "settings.hoursUsualWeek":
         "Here is a usual week to start from. Change what differs, then save.",
@@ -880,12 +841,8 @@ private let settingsHoursEn: [String: String] = [
     "settings.hoursTo": "to",
     "settings.hoursClosed": "Closed",
     "settings.awayTitle": "Away reply",
-    "settings.awayIntro":
-        "One automatic text back when someone reaches you outside your business "
-        + "hours, in your words, so you never lose an after-hours emergency.",
-    "settings.awayEnable": "Reply automatically after hours",
-    "settings.awayEnableHelp":
-        "Fires once per conversation when a customer first texts outside your hours.",
+    "settings.awayEnable": "Text customers back when you're closed",
+    "settings.awayMessageLabel": "Your away message",
     "settings.awayUsTextingOff":
         "Customers with US numbers won't get this reply: US texting isn't on for "
         + "this workspace. Canadian numbers get it now.",
@@ -898,11 +855,6 @@ private let settingsHoursEn: [String: String] = [
         "Thanks for texting us. We're out of the office right now and will reply "
         + "first thing. If this is an emergency, reply URGENT and we'll call you.",
     "settings.autoMessageClear": "Clear the box to go back to the default.",
-    "settings.awayEmergencySwitch": "Treat an emergency word as an emergency",
-    "settings.awayEmergencySwitchHelp":
-        "Texts back starting with {words} reach everyone on the crew straight away, "
-        + "at the priority that wakes a phone — no away reply, and never held back by "
-        + "your daily notification limit.",
     "settings.awayPreviewLabel": "Preview",
     "settings.awaySaveAction": "Save away reply",
     "settings.awaySaved": "Away reply saved.",
@@ -911,10 +863,7 @@ private let settingsHoursEn: [String: String] = [
 
 private let settingsHoursFr: [String: String] = [
     "settings.hoursTitle": "Heures d'ouverture",
-    "settings.hoursIntro":
-        "Vos heures d'ouverture, selon {timezone}. Les textos qui arrivent en dehors "
-        + "de ces heures peuvent recevoir votre réponse d'absence. C'est distinct des "
-        + "heures de silence propres à chaque client.",
+    "settings.hoursIntro": "Fuseau horaire : {timezone}.",
     "settings.hoursNotSet":
         "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
     "settings.hoursUsualWeek":
@@ -932,14 +881,8 @@ private let settingsHoursFr: [String: String] = [
     "settings.hoursTo": "à",
     "settings.hoursClosed": "Fermé",
     "settings.awayTitle": "Réponse d'absence",
-    "settings.awayIntro":
-        "Un texto automatique en retour quand quelqu'un vous joint en dehors de vos "
-        + "heures d'ouverture, dans vos mots, pour ne jamais perdre une urgence après "
-        + "les heures.",
-    "settings.awayEnable": "Répondre automatiquement après les heures",
-    "settings.awayEnableHelp":
-        "Part une seule fois par conversation, au premier texto d'un client en "
-        + "dehors de vos heures.",
+    "settings.awayEnable": "Répondre aux clients par texto quand vous êtes fermé",
+    "settings.awayMessageLabel": "Votre message d'absence",
     "settings.awayUsTextingOff":
         "Les clients avec un numéro américain ne recevront pas cette réponse : les "
         + "textos vers les États-Unis ne sont pas activés pour cet espace de travail. "
@@ -955,11 +898,6 @@ private let settingsHoursFr: [String: String] = [
         + "repondrons des notre retour. En cas d'urgence, repondez URGENT et nous "
         + "vous appellerons.",
     "settings.autoMessageClear": "Videz le champ pour revenir au texte par défaut.",
-    "settings.awayEmergencySwitch": "Traiter un mot d'urgence comme une urgence",
-    "settings.awayEmergencySwitchHelp":
-        "Les textos qui commencent par {words} joignent immédiatement toute "
-        + "l'équipe, à la priorité qui réveille un téléphone — sans réponse d'absence, "
-        + "et jamais retenus par votre limite quotidienne de notifications.",
     "settings.awayPreviewLabel": "Aperçu",
     "settings.awaySaveAction": "Enregistrer la réponse d'absence",
     "settings.awaySaved": "Réponse d'absence enregistrée.",
@@ -1701,8 +1639,7 @@ private let settingsCoreEn: [String: String] = [
             + "makes you the owner — billing, the spending cap and your numbers "
             + "— and puts the previous owner on the team as an admin.",
     "settings.awayEmergencyNotMentioned":
-        "Nobody has been told they can. Mention it in your away message if "
-            + "you want customers to know.",
+        "This message doesn't tell customers they can text {word} in an emergency.",
     "settings.awayEmergencyOff":
         "Your away message tells customers to reply for an emergency, but "
             + "nothing will treat that reply as one. Turn this back on, or take "
@@ -2220,8 +2157,8 @@ private let settingsCoreFr: [String: String] = [
             + "plafond de dépenses et vos numéros — et place l'ancien "
             + "propriétaire dans l'équipe comme administrateur.",
     "settings.awayEmergencyNotMentioned":
-        "Personne n'a été informé qu'il le pouvait. Mentionnez-le dans "
-            + "votre message d'absence si vous voulez que les clients le sachent.",
+        "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas "
+        + "d'urgence.",
     "settings.awayEmergencyOff":
         "Votre message d'absence dit aux clients de répondre en cas "
             + "d'urgence, mais rien ne traitera cette réponse comme telle. "

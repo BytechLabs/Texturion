@@ -342,12 +342,12 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallPresetWeekDetail" to "Starting now",
         // States the CONSEQUENCE, which is the decision.
         "domain.onCallNobody" to
-            "Nobody is on call, so an after-hours call wakes everyone who can see " +
-            "the number. Put one person on and the rest get a quiet night.",
+            "Nobody is on call, so an after-hours call wakes everyone who can see the number.",
         "domain.onCallUntil" to "on call until",
         "domain.onCallLine" to "{name} is on call until {until}",
         "domain.onCallEscalation" to
-            "If they do not pick it up, everyone else is told a few minutes later.",
+            "One person takes after-hours calls. If they miss one, everyone else is told a few " +
+            "minutes later.",
         "domain.onCallReadOnly" to "Only an owner or admin can change who is on call.",
         "domain.onCallBannerWaiting" to "Nobody has picked this up yet",
         "domain.onCallBannerClaim" to "I have this",
@@ -949,14 +949,13 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallPresetWeek" to "Les 7 prochains jours",
         "domain.onCallPresetWeekDetail" to "À partir de maintenant",
         "domain.onCallNobody" to
-            "Personne n'est de garde, alors un appel en dehors des heures réveille " +
-            "toutes les personnes qui voient le numéro. Mettez une seule personne de " +
-            "garde et le reste de l'équipe passe une nuit tranquille.",
+            "Personne n'est de garde, alors un appel en dehors des heures réveille toutes les " +
+            "personnes qui voient le numéro.",
         "domain.onCallUntil" to "de garde jusqu'à",
         "domain.onCallLine" to "{name} est de garde jusqu'à {until}",
         "domain.onCallEscalation" to
-            "Si cette personne ne répond pas, tout le monde est prévenu quelques " +
-            "minutes plus tard.",
+            "Une seule personne prend les appels hors des heures. Si elle en manque un, tout " +
+            "le monde est prévenu quelques minutes plus tard.",
         "domain.onCallReadOnly" to
             "Seul un propriétaire ou un administrateur peut changer qui est de garde.",
         "domain.onCallBannerWaiting" to "Personne ne s'en est encore occupé",

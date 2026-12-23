@@ -877,6 +877,8 @@ private let settingsMoreOncallEn: [String: String] = [
     "settingsMore.onCallEndShift": "End shift",
     "settingsMore.onCallNowOn": "{name} is on call",
     "settingsMore.onCallPut": "Put somebody on call",
+    "settingsMore.onCallAlone": "It's only you here, so every call comes to you.",
+    "settingsMore.onCallUpcoming": "{name}, {start} to {end}",
     "settingsMore.onCallTitle": "On call",
     "settingsMore.remove": "Remove",
     "settingsMore.someone": "Someone",
@@ -887,6 +889,9 @@ private let settingsMoreOncallFr: [String: String] = [
     "settingsMore.onCallEndShift": "Terminer le quart",
     "settingsMore.onCallNowOn": "{name} est de garde",
     "settingsMore.onCallPut": "Mettre quelqu'un de garde",
+    "settingsMore.onCallAlone":
+        "Il n'y a que vous ici, alors tous les appels vous parviennent.",
+    "settingsMore.onCallUpcoming": "{name}, de {start} à {end}",
     "settingsMore.onCallTitle": "De garde",
     "settingsMore.remove": "Retirer",
     "settingsMore.someone": "Quelqu'un",
@@ -1075,19 +1080,15 @@ private let settingsMoreIosRemindersEn: [String: String] = [
     "settingsMore.remindersAddAnother": "Add another",
     "settingsMore.remindersOffsetLabel": "How long before the appointment",
     "settingsMore.remindersBodyLabel": "What it says",
-    "settingsMore.remindersCap":
-        "Two is the most we send. Past that, customers stop reading them.",
-    "settingsMore.remindersDesc": "A text before the appointment, so fewer people forget.",
+    "settingsMore.remindersDesc": "A text to the customer before each appointment.",
     "settingsMore.remindersNowOff": "Reminders are off. Nothing will go out automatically.",
-    "settingsMore.remindersOffBody":
-        "Reminders are off. Nothing goes out automatically until you set "
-        + "one up — a task booked for tomorrow gets no text from us today.",
+    "settingsMore.remindersOffBody": "Reminders are off.",
     "settingsMore.remindersSave": "Save reminders",
     "settingsMore.remindersSaved": "Saved. New tasks will carry these reminders.",
     "settingsMore.remindersUpdatingOne": "Saved. Reminders for one booked task are being updated.",
     "settingsMore.remindersUpdatingMany": "Saved. Reminders for {count} booked tasks are being updated.",
     "settingsMore.remindersRemovedUnsaved": "You removed every reminder. They still go out until you save.",
-    "settingsMore.remindersSetUpUsual": "Set up the usual two",
+    "settingsMore.remindersSetUp": "Set up reminders",
     "settingsMore.remindersTitle": "Appointment reminders",
 ]
 
@@ -1097,22 +1098,16 @@ private let settingsMoreIosRemindersFr: [String: String] = [
     "settingsMore.remindersAddAnother": "Ajouter un autre rappel",
     "settingsMore.remindersOffsetLabel": "Combien de temps avant le rendez-vous",
     "settingsMore.remindersBodyLabel": "Ce que dit le rappel",
-    "settingsMore.remindersCap":
-        "Deux, c'est le maximum que nous envoyons. Au-delà, les clients "
-        + "cessent de les lire.",
-    "settingsMore.remindersDesc": "Un texto avant le rendez-vous, pour que moins de gens oublient.",
+    "settingsMore.remindersDesc": "Un texto au client avant chaque rendez-vous.",
     "settingsMore.remindersNowOff":
         "Les rappels sont désactivés. Rien ne partira automatiquement.",
-    "settingsMore.remindersOffBody":
-        "Les rappels sont désactivés. Rien ne part automatiquement tant que "
-        + "vous n'en créez pas un — une tâche prévue demain ne reçoit aucun "
-        + "texto de notre part aujourd'hui.",
+    "settingsMore.remindersOffBody": "Les rappels sont désactivés.",
     "settingsMore.remindersSave": "Enregistrer les rappels",
     "settingsMore.remindersSaved": "Enregistré. Les nouvelles tâches porteront ces rappels.",
     "settingsMore.remindersUpdatingOne": "Enregistré. Les rappels d'une tâche planifiée sont en cours de mise à jour.",
     "settingsMore.remindersUpdatingMany": "Enregistré. Les rappels de {count} tâches planifiées sont en cours de mise à jour.",
     "settingsMore.remindersRemovedUnsaved": "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
-    "settingsMore.remindersSetUpUsual": "Créer les deux rappels habituels",
+    "settingsMore.remindersSetUp": "Configurer les rappels",
     "settingsMore.remindersTitle": "Rappels de rendez-vous",
 ]
 

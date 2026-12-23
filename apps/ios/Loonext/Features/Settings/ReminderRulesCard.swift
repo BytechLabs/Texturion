@@ -81,14 +81,14 @@ struct ReminderRulesCard: View {
 
         if canEdit, !dirty, !suggested.isEmpty {
             Spacer().frame(height: 10)
-            Button(t("settingsMore.remindersSetUpUsual")) {
+            Button(t("settingsMore.remindersSetUp")) {
                 draft = suggested.map { rule in
                     var copy = rule
                     copy.enabled = true
                     return copy
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
         }
     }
 
@@ -120,29 +120,19 @@ struct ReminderRulesCard: View {
             }
             .buttonStyle(.bordered)
         }
-
-        if draft.count >= cap {
-            // The ceiling, shown rather than enforced by a refusal at save.
-            Spacer().frame(height: 8)
-            Text(t("settingsMore.remindersCap"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
     }
 
     @ViewBuilder
     private var saveRow: some View {
         // Removing the last reminder is a change to save too: it turns them off.
-        if canEdit, !draft.isEmpty || dirty {
+        if canEdit, dirty {
             Spacer().frame(height: 10)
             HStack(spacing: 8) {
                 Button(t("settingsMore.remindersSave")) { Task { await commit() } }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!dirty || saving)
-                if dirty {
-                    Button(t("settingsMore.discard")) { draft = saved }
-                        .buttonStyle(.plain)
-                }
+                    .disabled(saving)
+                Button(t("settingsMore.discard")) { draft = saved }
+                    .buttonStyle(.plain)
             }
         }
     }

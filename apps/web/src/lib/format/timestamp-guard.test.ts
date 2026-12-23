@@ -194,7 +194,7 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
   },
   {
     file: "components/settings/closed-dates-card.tsx",
-    call: "toLocaleDateString(",
+    call: "getFormatter(",
     reason: "A closed date is a YYYY-MM-DD string with no time of day.",
   },
   {

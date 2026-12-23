@@ -1,265 +1,180 @@
 import SwiftUI
 
-/// #460 — the emergency words and reply, in the owner's hands.
-///
-/// The shipped defaults told every customer of every workspace to reply URGENT
-/// "for a no-heat or burst-pipe emergency", and answered them with a sentence
-/// about smelling gas and calling the utility. Landscapers, locksmiths and
-/// mobile mechanics all sent that. Now the words and the reply are theirs.
-///
-/// WHY THIS IS ITS OWN CARD rather than three more rows on the away card: that
-/// one already carries three decisions (reply on/off, the message, and whether
-/// an emergency word wakes the crew). Adding the word list and the reply makes
-/// five, past what a reader holds at once, and the two halves answer different
-/// questions — "what do we say when we're shut" versus "what counts as an
-/// emergency and what goes back".
-///
-/// It sits DIRECTLY beneath the away card and nowhere else, because the away
-/// message is the sentence that tells a customer the word. Same copy as web and
-/// Android, deliberately: a rule worded three ways is three rules.
+private let wordsCap = 10
+private let wordMaxLength = 15
+
+/// Everything about an emergency in one place: whether a word alerts the whole
+/// crew, which words, and what goes back to the customer (#414, #460, #553).
 @MainActor
 struct EmergencyCard: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
-    @State private var words: [String]
-    @State private var draft = ""
-    @State private var message: String
-    @State private var replyEnabled: Bool
-    @State private var saving = false
-    @State private var error: String?
-
     @Environment(\.appLocale) private var appLocale
-
-    init(
-        scope: SettingsScope,
-        company: CompanyView,
-        onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void
-    ) {
-        self.scope = scope
-        self.company = company
-        self.onCompanyUpdated = onCompanyUpdated
-        // Seeded from the EFFECTIVE list, never the raw column. An owner who has
-        // never opened this screen has a nil column, and an empty box would read
-        // as "nothing is watched for" — the opposite of the truth, and the
-        // fastest way to make somebody think the feature is broken.
-        _words = State(initialValue: company.effectiveEmergencyWords)
-        _message = State(initialValue: company.emergency_message ?? Self.defaultText(company))
-        // #553: held locally so the switch moves on the tap rather than a round
-        // trip later.
-        _replyEnabled = State(initialValue: company.emergency_reply_enabled)
-    }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
     }
 
     /// The line every reply ends with, in the language the customer is sent.
-    private static func safetyLine(_ company: CompanyView) -> String {
+    private var safetyLine: String {
         AppStrings.translate(company.locale, emergencySafetyLineKey)
     }
 
-    private static func defaultText(_ company: CompanyView) -> String {
-        defaultMessage(
-            locale: company.locale,
-            key: "settings.emergencyDefault",
-            custom: company.emergency_message,
-            effective: company.emergency_effective_message
-                .replacingOccurrences(of: " \(safetyLine(company))", with: "")
-        )
-    }
-
-    private var defaultText: String { Self.defaultText(company) }
-
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var savedWords: [String] { company.effectiveEmergencyWords }
-    private var customReply: String? { customMessage(message, defaultText: defaultText) }
-
-    private var dirty: Bool {
-        words != savedWords
-            || customReply
-                != customMessage(company.emergency_message ?? "", defaultText: defaultText)
-    }
-
     var body: some View {
-        SettingsCard(
-            title: t("settings.emergencyTitle"), anchor: "emergency-words",
-            description: t("settings.emergencyIntro")
-        ) {
-            Text(t("settings.emergencyWordsHeading"))
-                .font(.callout)
-            Text(t("settings.emergencyWordsHelp"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
-            Spacer().frame(height: 8)
-            // The word IS the content, so it stays legible and the remove
-            // affordance rides beside it rather than replacing it.
-            WrappingWords(words: words, canEdit: canEdit && !saving, onRemove: remove)
-
-            if canEdit {
-                Spacer().frame(height: 8)
-                HStack(spacing: 8) {
-                    TextField(t("settings.emergencyAddWordPlaceholder"), text: $draft)
-                        .textFieldStyle(.roundedBorder)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.characters)
-                        .disabled(saving)
-                        .onChange(of: draft) { _, value in
-                            if value.count > 15 { draft = String(value.prefix(15)) }
-                        }
-                    Button(t("settings.emergencyAddWordAction")) { add() }
-                        .disabled(saving)
-                }
-            }
-            if !company.emergency_keywords_are_custom {
-                Text(t("settings.emergencyDefaults"))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer().frame(height: 16)
-            Text(t("settings.emergencyReplyHeading"))
-                .font(.callout)
-            // #553: the switch lives NEXT TO the thing it governs.
-            //
-            // It always existed, but under Hours — a screen away from the words and
-            // the message it controls — so the founder reported the reply as
-            // "enforced". A setting nobody can find is not a setting.
-            //
-            // And it is now a DIFFERENT switch. `emergency_keyword_enabled` used to
-            // gate four things at once, so the only way to stop us texting on the
-            // crew's behalf was to stop the product noticing emergencies. Turning
-            // this one off keeps the crew escalation, the push and the inbox flag,
-            // and withholds only the message.
-            Toggle(t("settings.emergencyTextBack"), isOn: $replyEnabled)
-                .font(.callout)
-                .disabled(!canEdit || saving)
-                .onChange(of: replyEnabled) { _, next in saveReplyEnabled(next) }
-                .padding(.top, 4)
-            SettingChoiceNote(
+        SettingsCard(title: t("settings.emergencyTitle"), anchor: "emergency-words") {
+            CompanySwitchRow(
                 scope: scope,
-                settingKey: "emergency_reply_enabled",
-                current: .bool(company.emergency_reply_enabled),
-                defaultLabel: settingOnOffLabel(true, locale: appLocale)
-            )
-            Text(t("settings.emergencyTextBackHelp"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer().frame(height: 6)
-            Text(t("settings.emergencyReplyHelp"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
-            // An owner has to see that one sentence follows whatever they
-            // write, or they will believe they removed it and find out from a
-            // customer.
-            AutoMessageField(
-                label: t("settings.emergencyReplyHeading"),
-                text: $message,
-                defaultText: defaultText,
-                maxLength: 1000,
-                enabled: canEdit && !saving,
-                hint: t(
-                    "settings.emergencySafetyLineNote",
-                    ["line": Self.safetyLine(company)]
-                )
-            )
-
-            InlineError(error)
-
-            if canEdit {
-                if dirty {
-                    Spacer().frame(height: 10)
-                    Button(
-                        saving ? t("common.saving") : t("settings.emergencySaveAction")
-                    ) { save() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
-                        .disabled(saving)
+                settingKey: "emergency_keyword_enabled",
+                saved: company.emergency_keyword_enabled,
+                onByDefault: true,
+                label: t("settings.emergencyAlertLabel"),
+                supporting: t("settings.emergencyAlertHelp"),
+                onCompanyUpdated: onCompanyUpdated
+            ) { alerting in
+                if alerting {
+                    EmergencyWords(
+                        scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+                    )
+                    Spacer().frame(height: 16)
+                    reply
+                } else if company.away_enabled {
+                    EmergencyNotice(
+                        notice: awayEmergencyNotice(
+                            emergencyEnabled: false,
+                            awayMessage: company.away_message ?? awayDefaultText(company),
+                            keywords: company.effectiveEmergencyWords,
+                            locale: appLocale
+                        )
+                    )
                 }
-            } else {
+            }
+            if !SettingsRoleGate.canEditWorkspace(scope.role) {
                 Spacer().frame(height: 4)
                 ReadOnlyLine(t("settings.emergencyReadOnly"))
             }
         }
     }
 
+    private var reply: some View {
+        CompanySwitchRow(
+            scope: scope,
+            settingKey: "emergency_reply_enabled",
+            saved: company.emergency_reply_enabled,
+            onByDefault: true,
+            label: t("settings.emergencyTextBack"),
+            supporting: t("settings.emergencyTextBackHelp"),
+            onCompanyUpdated: onCompanyUpdated
+        ) { replying in
+            if replying {
+                AutoMessageForm(
+                    scope: scope,
+                    settingKey: "emergency_message",
+                    label: t("settings.emergencyReplyHeading"),
+                    // Nobody can remove this line, so say so before a customer does.
+                    hint: t("settings.emergencySafetyLineNote", ["line": safetyLine]),
+                    saved: company.emergency_message,
+                    defaultText: defaultMessage(
+                        locale: company.locale,
+                        key: "settings.emergencyDefault",
+                        custom: company.emergency_message,
+                        effective: company.emergency_effective_message
+                            .replacingOccurrences(of: " \(safetyLine)", with: "")
+                    ),
+                    saveLabel: t("settings.emergencySaveAction"),
+                    savedNotice: t("settings.emergencySaved"),
+                    onCompanyUpdated: onCompanyUpdated
+                ) { _ in EmptyView() }
+            }
+        }
+    }
+}
+
+/// The words that count. Adding or removing one saves it.
+@MainActor
+private struct EmergencyWords: View {
+    let scope: SettingsScope
+    let company: CompanyView
+    let onCompanyUpdated: @MainActor (CompanyView) -> Void
+
+    /// The list as it was just changed, until the server answers.
+    @State private var pending: [String]?
+    @State private var draft = ""
+    @State private var error: String?
+
+    @Environment(\.appLocale) private var appLocale
+
+    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
+    private var words: [String] { pending ?? company.effectiveEmergencyWords }
+    private var saving: Bool { pending != nil }
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    var body: some View {
+        Text(t("settings.emergencyWordsHeading"))
+            .font(.callout)
+            .padding(.top, 12)
+        WrappingWords(words: words, canEdit: canEdit && !saving, onRemove: remove)
+        if canEdit {
+            HStack(spacing: 8) {
+                TextField(t("settings.emergencyAddWordLabel"), text: $draft)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.characters)
+                    .disabled(saving)
+                    .onChange(of: draft) { _, value in
+                        if value.count > wordMaxLength {
+                            draft = String(value.prefix(wordMaxLength))
+                        }
+                    }
+                    .onSubmit { add() }
+                Button(t("settings.emergencyAddWordAction")) { add() }
+                    .disabled(saving || draft.isBlank)
+            }
+            .padding(.top, 8)
+        }
+        InlineError(error)
+    }
+
     private func add() {
-        let raw = draft.trimmingCharacters(in: .whitespaces)
-        if let problem = emergencyKeywordError(raw, locale: appLocale) {
+        let word = draft.trimmingCharacters(in: .whitespaces).uppercased()
+        if let problem = emergencyKeywordError(word, locale: appLocale) {
             error = problem
-            return
-        }
-        let word = raw.uppercased()
-        if words.contains(word) {
+        } else if words.contains(word) {
             error = t("settings.emergencyDuplicateWord", ["word": word])
-            return
-        }
-        if words.count >= 10 {
+        } else if words.count >= wordsCap {
             error = t("settings.emergencyTooManyWords")
-            return
+        } else {
+            save(words + [word])
+            draft = ""
         }
-        error = nil
-        words.append(word)
-        draft = ""
     }
 
     private func remove(_ word: String) {
-        // Never down to zero. An empty list is not "no emergencies" — the switch
-        // on the away card says that, honestly and reversibly. Watching for
-        // nothing while the switch reads ON is the #414 defect.
         if words.count == 1 {
             error = t("settings.emergencyKeepOneWord")
-            return
+        } else {
+            save(words.filter { $0 != word })
         }
-        error = nil
-        words.removeAll { $0 == word }
     }
 
-    /// #553: saved on the tap, not behind the card's Save button.
-    ///
-    /// The words and the message are a draft somebody composes and commits. This is
-    /// a switch, and a switch that needs a separate Save is a switch people believe
-    /// they have already thrown. On failure it goes back to what the server has, so
-    /// the control never shows a state the account is not in.
-    private func saveReplyEnabled(_ next: Bool) {
+    private func save(_ next: [String]) {
+        error = nil
+        pending = next
         Task {
             do {
                 let updated = try await scope.repo.updateCompany(
                     scope.companyId,
-                    patch: .object(["emergency_reply_enabled": .bool(next)])
+                    patch: .object(["emergency_keywords": .array(next.map { .string($0) })])
                 )
                 onCompanyUpdated(updated)
             } catch {
-                replyEnabled = !next
                 self.error = error.userMessage
             }
-        }
-    }
-
-    private func save() {
-        error = nil
-        saving = true
-        var fields: [String: JSONValue] = [:]
-        // Only send the list when it is genuinely the owner's. Echoing the
-        // product defaults back would FREEZE them on this workspace, so
-        // improving them later would never reach it.
-        if words != savedWords || company.emergency_keywords_are_custom {
-            fields["emergency_keywords"] = .array(words.map { .string($0) })
-        }
-        fields["emergency_message"] = customReply.map(JSONValue.string) ?? .null
-        let body = JSONValue.object(fields)
-        Task {
-            do {
-                let updated = try await scope.repo.updateCompany(scope.companyId, patch: body)
-                onCompanyUpdated(updated)
-                scope.showMessage(t("settings.emergencySaved"))
-            } catch {
-                self.error = error.userMessage
-            }
-            saving = false
+            pending = nil
         }
     }
 }
@@ -300,16 +215,23 @@ private struct WrappingWords: View {
             Button {
                 if canEdit { onRemove(word) }
             } label: {
-                Text(canEdit ? t("settings.emergencyWordChip", ["word": word]) : word)
-                    .font(.system(.footnote, design: .monospaced))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    // `insetDeep`, not `paper`: this chip sits ON a card, and
-                    // a paper chip on a paper card is invisible in both themes.
-                    // The inset ladder is what the palette provides for a well
-                    // sitting inside a raised surface.
-                    .background(BrandColor.insetDeep, in: Capsule())
-                    .foregroundStyle(BrandColor.ink)
+                HStack(spacing: 6) {
+                    Text(word)
+                        .font(.footnote)
+                    if canEdit {
+                        Image(systemName: "xmark")
+                            .font(.scaled(IconSize.small, weight: .semibold))
+                            .foregroundStyle(BrandColor.muted600)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                // `insetDeep`, not `paper`: this chip sits ON a card, and
+                // a paper chip on a paper card is invisible in both themes.
+                // The inset ladder is what the palette provides for a well
+                // sitting inside a raised surface.
+                .background(BrandColor.insetDeep, in: Capsule())
+                .foregroundStyle(BrandColor.ink)
             }
             .buttonStyle(.plain)
             .disabled(!canEdit)

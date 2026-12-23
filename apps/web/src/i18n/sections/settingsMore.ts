@@ -251,6 +251,8 @@ export const settingsMoreEn = {
   onCallSetFailed: "Could not set that shift",
   onCallEndShift: "End shift",
   onCallPutSomebody: "Put somebody on call",
+  onCallAlone: "It's only you here, so every call comes to you.",
+  onCallUpcoming: "{name}, {start} to {end}",
 
   /* The paid pause (#277) */
   pauseOfferHeading: "Pause instead — keep the number for {amount} a month",
@@ -601,18 +603,15 @@ export const settingsMoreEn = {
   discard: "Discard",
   saveFailedGenericRetry: "That could not be saved. Try again.",
   remindersTitle: "Appointment reminders",
-  remindersDescription: "A text before the appointment, so fewer people forget",
-  remindersOffBody:
-    "Reminders are off. Nothing goes out automatically until you set one up — " +
-    "a task booked for tomorrow gets no text from us today.",
+  remindersDescription: "A text to the customer before each appointment.",
+  remindersOffBody: "Reminders are off.",
   remindersRemovedUnsaved: "You removed every reminder. They still go out until you save.",
-  remindersSetUpUsual: "Set up the usual two",
+  remindersSetUp: "Set up reminders",
   remindersOffsetLabel: "How long before the appointment",
   remindersToggleAria: "{when} reminder",
   remindersRemoveAria: "Remove the {when} reminder",
   remindersBodyAria: "What the {when} reminder says",
   remindersAddAnother: "Add another",
-  remindersCap: "Two is the most we send. Past that, customers stop reading them.",
   remindersSaveAction: "Save reminders",
   remindersAllOff: "Reminders are off. Nothing will go out automatically.",
   remindersSaved: "Saved. New tasks will carry these reminders.",
@@ -755,8 +754,8 @@ export const settingsMoreEn = {
   navTeamDesc: "Members, roles, and invites",
   navNumbers: "Numbers",
   navNumbersDesc: "Your business numbers and US registration",
-  navHours: "Hours, away reply & reminders",
-  navHoursDesc: "Auto-replies and appointment reminders, in your own words",
+  navHours: "Business hours & away reply",
+  navHoursDesc: "When you're open, and what customers hear when you're not",
   navCalling: "Calling",
   navCallingDesc: "Voicemail, screening, caller ID, text-back",
   navTemplates: "Templates & tags",
@@ -1484,6 +1483,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   onCallSetFailed: "Impossible d'établir ce quart",
   onCallEndShift: "Terminer le quart",
   onCallPutSomebody: "Mettre quelqu'un de garde",
+  onCallAlone: "Il n'y a que vous ici, alors tous les appels vous parviennent.",
+  onCallUpcoming: "{name}, de {start} à {end}",
 
   pauseOfferHeading:
     "Faites plutôt une pause — gardez le numéro pour {amount} par mois",
@@ -1842,22 +1843,15 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   discard: "Abandonner",
   saveFailedGenericRetry: "L'enregistrement a échoué. Réessayez.",
   remindersTitle: "Rappels de rendez-vous",
-  remindersDescription:
-    "Un texto avant le rendez-vous, pour que moins de gens oublient",
-  remindersOffBody:
-    "Les rappels sont désactivés. Rien ne part automatiquement tant que vous " +
-    "n'en configurez pas un — une tâche prévue pour demain ne reçoit aucun " +
-    "texto de notre part aujourd'hui.",
+  remindersDescription: "Un texto au client avant chaque rendez-vous.",
+  remindersOffBody: "Les rappels sont désactivés.",
   remindersRemovedUnsaved: "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
-  remindersSetUpUsual: "Configurer les deux habituels",
+  remindersSetUp: "Configurer les rappels",
   remindersOffsetLabel: "Combien de temps avant le rendez-vous",
   remindersToggleAria: "Rappel {when}",
   remindersRemoveAria: "Retirer le rappel {when}",
   remindersBodyAria: "Ce que dit le rappel {when}",
   remindersAddAnother: "Ajouter un autre",
-  remindersCap:
-    "Deux, c'est le maximum que nous envoyons. Au-delà, les clients cessent " +
-    "de les lire.",
   remindersSaveAction: "Enregistrer les rappels",
   remindersAllOff:
     "Les rappels sont désactivés. Rien ne partira automatiquement.",
@@ -2006,9 +2000,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   navTeamDesc: "Membres, rôles et invitations",
   navNumbers: "Numéros",
   navNumbersDesc: "Vos numéros d'entreprise et l'inscription américaine",
-  navHours: "Heures, réponse d'absence et rappels",
-  navHoursDesc:
-    "Réponses automatiques et rappels de rendez-vous, dans vos propres mots",
+  navHours: "Heures d'ouverture et réponse d'absence",
+  navHoursDesc: "Quand vous êtes ouvert, et ce que les clients reçoivent sinon",
   navCalling: "Appels",
   navCallingDesc:
     "Boîte vocale, filtrage, afficheur, rappel par texto",

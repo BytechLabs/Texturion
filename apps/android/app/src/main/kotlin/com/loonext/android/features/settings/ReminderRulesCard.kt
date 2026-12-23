@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,10 +46,9 @@ import kotlinx.coroutines.launch
  *   start texting a live customer base automatically. So the empty card is not
  *   a form waiting to be filled — it is the current, correct answer — and it
  *   reads as an offer. *Applying: Smart Defaults, without applying them.*
- * - **Two offsets, and the ceiling is shown rather than enforced by a
- *   refusal.** The day before, so the customer can still move it, and a couple
- *   of hours out, so somebody is home. A crew that texts five times is a crew
- *   whose customers stop reading.
+ * - **Two offsets, and no way to add a third.** The day before, so the customer
+ *   can still move it, and a couple of hours out, so somebody is home. A crew
+ *   that texts five times is a crew whose customers stop reading.
  * - **Chunking.** One row per rule: when it goes, whether it is on, and the
  *   words. A picker with merge-field chips and a preview pane would be more
  *   product than this decision has.
@@ -158,10 +155,10 @@ fun ReminderRulesCard(scope: SettingsScope) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (canEdit && !dirty && suggested.isNotEmpty()) {
-                Button(
+                OutlinedButton(
                     onClick = { draft = suggested.map { it.copy(enabled = true) } },
                     modifier = Modifier.padding(top = 10.dp),
-                ) { Text(t("settingsMore.remindersSetUpUsual")) }
+                ) { Text(t("settingsMore.remindersSetUp")) }
             }
         }
 
@@ -196,30 +193,18 @@ fun ReminderRulesCard(scope: SettingsScope) {
             ) { Text(t("settingsMore.remindersAddAnother")) }
         }
 
-        if (draft.size >= cap) {
-            // The ceiling, shown rather than enforced by a refusal at save.
-            Text(
-                t("settingsMore.remindersCap"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-
         // Removing the last reminder is a change to save too: it turns them off.
-        if (canEdit && (draft.isNotEmpty() || dirty)) {
+        if (canEdit && dirty) {
             Row(
                 Modifier.padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(onClick = { commit() }, enabled = dirty && !saving) {
+                Button(onClick = { commit() }, enabled = !saving) {
                     Text(t("settingsMore.remindersSave"))
                 }
-                if (dirty) {
-                    TextButton(onClick = { draft = saved }) {
-                        Text(t("settingsMore.discard"))
-                    }
+                TextButton(onClick = { draft = saved }) {
+                    Text(t("settingsMore.discard"))
                 }
             }
         }
@@ -234,7 +219,7 @@ private fun ReminderRuleRow(
     onChange: (ReminderRule) -> Unit,
     onRemove: () -> Unit,
 ) {
-
+    val locale = LocalAppLocale.current
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -248,7 +233,7 @@ private fun ReminderRuleRow(
                 options = AppointmentReminders.OFFSET_CHOICES.map { minutes ->
                     SelectOption(
                         minutes,
-                        AppointmentReminders.offsetLabel(minutes),
+                        AppointmentReminders.offsetLabel(minutes, locale),
                         // Two rules at the same offset is the same reminder arriving
                         // twice, which is the failure a customer notices and blames the
                         // business for.

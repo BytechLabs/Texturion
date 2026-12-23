@@ -27,9 +27,9 @@ const SOURCES: Record<string, string> = {
 /** The sentences a crew reads. */
 const FRAGMENTS: readonly string[] = [
   "Nobody is on call, so an after-hours call wakes everyone who can see ",
-  "Put one person on and the rest get a quiet night.",
+  "One person takes after-hours calls. ",
   "on call until",
-  "If they do not pick it up, everyone else is told a few minutes later.",
+  "If they miss one, everyone else is told a few minutes later.",
   "Only an owner or admin can change who is on call.",
   "Tonight",
   "6pm until 8am tomorrow",

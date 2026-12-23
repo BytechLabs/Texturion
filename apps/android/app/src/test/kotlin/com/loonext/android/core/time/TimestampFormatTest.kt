@@ -33,6 +33,13 @@ class TimestampFormatTest {
         TimestampFormat.label(iso, TimestampFormat.Style.LONG, locale, now, zone)
 
     @Test
+    fun `a time zone has the name people say`() {
+        assertEquals("Eastern Time", TimestampFormat.timezoneName("America/Toronto", "en"))
+        assertEquals("heure de l’Est", TimestampFormat.timezoneName("America/Toronto", "fr-CA"))
+        assertEquals("Not/AZone", TimestampFormat.timezoneName("Not/AZone", "en"))
+    }
+
+    @Test
     fun `short labels follow the buckets`() {
         assertEquals("now", short("2026-11-10T19:59:40Z"))
         assertEquals("12m", short("2026-11-10T19:48:00Z"))
