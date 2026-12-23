@@ -12,7 +12,7 @@ import AwayReplySettingsPage from "./page";
 
 const { save, state } = vi.hoisted(() => ({
   save: vi.fn(),
-  state: { company: {} as unknown, role: "owner" },
+  state: { company: {}, role: "owner" },
 }));
 
 vi.mock("@/lib/api/companies", () => ({
