@@ -51,6 +51,7 @@ import { formatResponseTime, responseArcDirection } from "@loonext/shared";
 import { cn } from "@/lib/utils";
 
 const WINDOWS: readonly ResponseTimeWindow[] = [7, 30, 90];
+const DEFAULT_WINDOW: ResponseTimeWindow = 30;
 
 /**
  * The arc, in the words the customer would use.
@@ -130,9 +131,16 @@ function NoLeadHeadline({ report, t }: { report: ResponseTimeReport; t: Translat
 
 export function ResponseTimeCard() {
   const t = useT();
-  const [days, setDays] = useState<ResponseTimeWindow>(30);
+  const [chosenDays, setChosenDays] = useState<ResponseTimeWindow | null>(null);
+  const days = chosenDays ?? DEFAULT_WINDOW;
   const [open, setOpen] = useState(false);
   const report = useResponseTime(days);
+
+  // Nothing to measure takes no place on the page. Once somebody picks a range
+  // the card stays, or an empty week would take the control away with it.
+  const nothingYet =
+    report.isPending || (report.data?.leads === 0 && !report.data.missed_callers?.total);
+  if (chosenDays === null && nothingYet) return null;
 
   let reportBody;
   if (report.isPending) {
@@ -347,7 +355,7 @@ export function ResponseTimeCard() {
           size="sm"
           ariaLabel={t("inbox.responseWindowAria")}
           value={String(days)}
-          onChange={(value) => setDays(Number(value) as ResponseTimeWindow)}
+          onChange={(value) => setChosenDays(Number(value) as ResponseTimeWindow)}
           options={WINDOWS.map((option) => ({
             value: String(option),
             label: t("inbox.analyticsWindowDays", { days: option }),

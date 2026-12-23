@@ -54,13 +54,11 @@ enum DashboardLayouts {
         }
     }
 
-    /// The page nobody has arranged: the measures, then "Chase these", then the
-    /// queues in urgency order with the first one wide, then quotes and calls.
+    /// The page nobody has arranged: "Chase these", then the queues in urgency
+    /// order with the first one wide, then quotes and calls. The measures come
+    /// last, so the first waiting customer is not pushed below the fold.
     static func defaultLayout(queueOrder: [DashboardTiles.Tile]) -> DashboardLayout {
-        var panels: [DashboardLayoutEntry] = measures.map {
-            DashboardLayoutEntry(id: $0, size: "third")
-        }
-        panels.append(DashboardLayoutEntry(id: "follow_ups", size: "two_thirds"))
+        var panels = [DashboardLayoutEntry(id: "follow_ups", size: "two_thirds")]
         for (index, tile) in queueOrder.enumerated() {
             panels.append(
                 DashboardLayoutEntry(
@@ -71,6 +69,7 @@ enum DashboardLayouts {
         }
         panels.append(DashboardLayoutEntry(id: "outstanding_quotes", size: "two_thirds"))
         panels.append(DashboardLayoutEntry(id: "recent_calls", size: "third"))
+        panels += measures.map { DashboardLayoutEntry(id: $0, size: "third") }
         return DashboardLayout(panels: panels)
     }
 

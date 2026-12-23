@@ -609,12 +609,12 @@ function SummaryTile({
       : "border-transparent bg-app-inset",
   );
 
-  // An empty tile is not a link. It keeps its place in the strip — "nothing
-  // unassigned" is worth seeing — but sending somebody to an empty section is a
-  // dead end dressed as an action.
+  // An empty tile is not a link: sending somebody to an empty section is a dead
+  // end dressed as an action. It keeps its place where the strip is one row; on
+  // a phone it would push the first customer down the screen.
   if (!active) {
     return (
-      <div className={shell} aria-hidden={false}>
+      <div className={cn(shell, "max-sm:hidden")} aria-hidden={false}>
         {body}
       </div>
     );
@@ -812,7 +812,9 @@ export function ForYouView() {
                 onClick={() => setEditing((on) => !on)}
               >
                 <LayoutGrid className="size-4" strokeWidth={1.75} aria-hidden />
-                {editing ? t("inbox.forYouDoneEditing") : t("inbox.forYouEditLayout")}
+                <span className={cn(!editing && "max-sm:sr-only")}>
+                  {editing ? t("inbox.forYouDoneEditing") : t("inbox.forYouEditLayout")}
+                </span>
               </Button>
             )}
           </>

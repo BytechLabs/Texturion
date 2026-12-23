@@ -322,8 +322,8 @@ export const inboxEn = {
   forYouLineEmpty: "No work on this phone number.",
   forYouLineWorkOne: "1 thing needs you on this number.",
   forYouLineWorkMany: "{count} things need you on this number.",
-  forYouWorkOne: "{count} thing needs you · you're all caught up otherwise",
-  forYouWorkMany: "{count} things need you · you're all caught up otherwise",
+  forYouWorkOne: "{count} thing needs you",
+  forYouWorkMany: "{count} things need you",
   forYouAllCaughtUp: "You're all caught up.",
   forYouSearchAria: "Search",
   forYouWhyOverdueTask: "Overdue task",
@@ -844,10 +844,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouLineEmpty: "Rien à traiter sur ce numéro.",
   forYouLineWorkOne: "1 chose demande votre attention sur ce numéro.",
   forYouLineWorkMany: "{count} choses demandent votre attention sur ce numéro.",
-  forYouWorkOne:
-    "{count} chose demande votre attention · vous êtes à jour pour le reste",
-  forYouWorkMany:
-    "{count} choses demandent votre attention · vous êtes à jour pour le reste",
+  forYouWorkOne: "{count} chose demande votre attention",
+  forYouWorkMany: "{count} choses demandent votre attention",
   forYouAllCaughtUp: "Vous êtes à jour.",
   forYouSearchAria: "Rechercher",
   forYouWhyOverdueTask: "Tâche en retard",

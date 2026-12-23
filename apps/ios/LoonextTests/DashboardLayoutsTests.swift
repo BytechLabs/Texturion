@@ -47,8 +47,8 @@ final class DashboardLayoutsTests: XCTestCase {
         XCTAssertEqual(
             ids(page),
             [
-                "response_time", "pipeline", "satisfaction", "lead_sources", "follow_ups",
-                "waiting", "unassigned", "tasks", "unread", "outstanding_quotes", "recent_calls",
+                "follow_ups", "waiting", "unassigned", "tasks", "unread", "outstanding_quotes",
+                "recent_calls", "response_time", "pipeline", "satisfaction", "lead_sources",
             ]
         )
     }
