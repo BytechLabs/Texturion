@@ -374,6 +374,12 @@ update public.conversations
   set status = 'open', assigned_user_id = null
   where id = 'da000000-0000-4000-8000-0000000000e1'::uuid;
 
+-- Take back the crew's own texts, so the customer has the last word and the
+-- queue has a reason to list the thread at all.
+update public.messages set deleted_at = now()
+  where conversation_id = 'da000000-0000-4000-8000-0000000000e1'::uuid
+    and direction = 'outbound';
+
 update public.conversation_snoozes
   set until = now() + interval '2 days'
   where user_id = 'da000000-0000-4000-8000-00000000000a'::uuid;
@@ -408,6 +414,10 @@ begin
   end if;
   raise notice 'SN-11 PASSED: off my queue, still on theirs';
 end $$;
+
+update public.messages set deleted_at = null
+  where conversation_id = 'da000000-0000-4000-8000-0000000000e1'::uuid
+    and direction = 'outbound';
 
 -- ===========================================================================
 -- SN-12. A DEFERRAL CANNOT MOVE THE RESPONSE-TIME NUMBERS. Deliberately.

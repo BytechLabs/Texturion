@@ -194,8 +194,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.loonext.android.features.compose.MergeFields
-import com.loonext.android.features.compose.attachmentLabel
-import com.loonext.android.features.compose.mmsKindFromName
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -2244,25 +2242,7 @@ private fun ConversationRow(
                     flagAndTime()
                 }
             }
-            val snippet = row.last_message?.let { last ->
-                // Name what actually arrived: a voice message is not a "Photo",
-                // which is what this row used to call every attachment.
-                val body = if (last.body.isBlank() && last.has_attachments) {
-                    attachmentLabel(
-                        mmsKindFromName(last.attachment_kind),
-                        last.attachment_count ?: 1,
-                    )
-                } else {
-                    last.body
-                }
-                when (last.direction) {
-                    "note" -> t("inbox.rowPreviewNote", "body" to body)
-                    // Whose turn it is, at a glance: without this a row you
-                    // already answered looks exactly like one still waiting.
-                    "outbound" -> t("inbox.rowPreviewYou", "body" to body)
-                    else -> body
-                }
-            }.orEmpty()
+            val snippet = messagePreview(row.last_message)
             // A message carrying media reads differently at a glance from one
             // that is only text. The clip shows whenever there is an attachment,
             // including alongside a caption, where the label alone would not

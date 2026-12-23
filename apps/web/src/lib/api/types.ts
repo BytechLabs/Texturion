@@ -2648,7 +2648,7 @@ export interface ForYouWaiting {
   last_message_at: string;
   unread: boolean;
   has_overdue_task: boolean;
-  /** 0 overdue-task · 1 waiting · 2 unread · 3 new (lower = more urgent). */
+  /** 0 a late task, 1 unread, 2 read and unanswered (lower = more urgent). */
   urgency: number;
   /** Absent from an older Worker, null when nothing has been said yet. */
   last_message?: ConversationSnippet | null;
@@ -2696,17 +2696,6 @@ export interface ForYouTask {
   calendar_hold?: boolean;
 }
 
-/** One conversation card in the /for-you "Unread" section. */
-export interface ForYouUnread {
-  conversation_id: string;
-  status: ConversationStatus;
-  contact: ContactSummary | null;
-  assigned_user_id: string | null;
-  last_message_at: string;
-  /** Absent from an older Worker, null when nothing has been said yet. */
-  last_message?: ConversationSnippet | null;
-}
-
 /** One unassigned conversation in the owner/admin "Needs an owner" strip. */
 export interface ForYouTriageConversation {
   conversation_id: string;
@@ -2737,7 +2726,6 @@ export interface ForYouTriage {
   tasks: ForYouTriageTask[];
 }
 
-/** GET /v1/for-you — the four-section focus queue (api_for_you RPC). */
 /**
  * #306 — what each section ACTUALLY holds, independent of the 20 rows returned.
  *
@@ -2745,9 +2733,9 @@ export interface ForYouTriage {
  * paginated inbox). Counting them was counting the page, so a member with 60
  * conversations waiting on them was told about 20 and the queue looked finished.
  *
- * `distinct_work` is the only one to render as "N things need you" — the
- * per-section totals overlap, and a client cannot dedupe them because it only
- * ever holds 20 of the N ids. The server does it.
+ * `distinct_work` is the only one to render as "N things need you": a
+ * conversation can be both waiting and due a reminder, and a client cannot tell
+ * because it only ever holds 20 of the N ids.
  *
  * Optional: a client that ships ahead of the Worker falls back to counting rows,
  * which is today's behaviour rather than a wrong number.
@@ -2755,7 +2743,6 @@ export interface ForYouTriage {
 export interface ForYouTotals {
   waiting_on_you: number;
   my_tasks: number;
-  unread: number;
   triage_conversations: number;
   triage_tasks: number;
   /** #293: follow-up reminders that have come due. */
@@ -2773,7 +2760,6 @@ export interface ForYou {
   text_alerts?: ForYouTextAlert[];
   waiting_on_you: ForYouWaiting[];
   my_tasks: ForYouTask[];
-  unread: ForYouUnread[];
   /** null for a plain member (never leaked); the strip for owner/admin. */
   triage: ForYouTriage | null;
   /** #306. Absent from an older Worker; see {@link ForYouTotals}. */

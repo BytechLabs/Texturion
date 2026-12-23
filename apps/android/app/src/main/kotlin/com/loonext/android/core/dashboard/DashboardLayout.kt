@@ -22,7 +22,6 @@ object DashboardLayouts {
         "unassigned",
         "waiting",
         "tasks",
-        "unread",
         "outstanding_quotes",
         "recent_calls",
         "response_time",
@@ -32,28 +31,21 @@ object DashboardLayouts {
     )
 
     /** Work owed to a customer. Off the page, it still leaves a line saying what waits. */
-    val QUEUE_IDS: List<String> = listOf("follow_ups", "unassigned", "waiting", "tasks", "unread")
+    val QUEUE_IDS: List<String> = listOf("follow_ups", "unassigned", "waiting", "tasks")
 
     val SIZES: List<String> = listOf("third", "two_thirds", "full")
 
     private val MEASURES = listOf("response_time", "pipeline", "satisfaction", "lead_sources")
-
-    private val QUEUE_FOR_TILE = mapOf(
-        DashboardTiles.Tile.UNASSIGNED to "unassigned",
-        DashboardTiles.Tile.WAITING to "waiting",
-        DashboardTiles.Tile.TASKS to "tasks",
-        DashboardTiles.Tile.UNREAD to "unread",
-    )
 
     /**
      * The page nobody has arranged: "Chase these", then the queues in urgency
      * order with the first one wide, then quotes and calls. The measures come
      * last, so the first waiting customer is not pushed below the fold.
      */
-    fun default(queueOrder: List<DashboardTiles.Tile>): DashboardLayout = DashboardLayout(
+    fun default(queueOrder: List<QueueOrder.Queue>): DashboardLayout = DashboardLayout(
         listOf(LayoutEntry("follow_ups", "two_thirds")) +
-            queueOrder.mapIndexed { index, tile ->
-                LayoutEntry(QUEUE_FOR_TILE.getValue(tile), if (index == 0) "two_thirds" else "third")
+            queueOrder.mapIndexed { index, queue ->
+                LayoutEntry(queue.id, if (index == 0) "two_thirds" else "third")
             } +
             LayoutEntry("outstanding_quotes", "two_thirds") +
             LayoutEntry("recent_calls", "third") +
@@ -146,7 +138,6 @@ object DashboardLayouts {
         "unassigned" to "inbox.forYouSectionUnassigned",
         "waiting" to "inbox.forYouSectionWaiting",
         "tasks" to "inbox.forYouSectionTasks",
-        "unread" to "inbox.forYouSectionUnread",
         "outstanding_quotes" to "quotes.outstandingTitle",
         "recent_calls" to "domain.panelRecentCalls",
         "response_time" to "domain.panelResponseTime",
@@ -160,7 +151,6 @@ object DashboardLayouts {
         "unassigned" to "inbox.forYouPanelNoteUnassigned",
         "waiting" to "inbox.forYouPanelNoteWaiting",
         "tasks" to "inbox.forYouPanelNoteTasks",
-        "unread" to "inbox.forYouPanelNoteUnread",
         "outstanding_quotes" to "inbox.forYouPanelNoteQuotes",
         "recent_calls" to "domain.panelRecentCallsNote",
         "response_time" to "domain.panelResponseTimeNote",

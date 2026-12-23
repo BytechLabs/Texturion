@@ -61,8 +61,8 @@ final class DashboardPanelsTests: XCTestCase {
         // THE LINE. Hiding unclaimed work is not a preference — it is a way to stop
         // seeing leads nobody has answered.
         let panelIds = DashboardPanels.Panel.allCases.map(\.rawValue)
-        for tile in DashboardTiles.Tile.allCases {
-            XCTAssertFalse(panelIds.contains("\(tile)"), "\(tile) must never be hideable")
+        for queue in DashboardLayouts.queueIds {
+            XCTAssertFalse(panelIds.contains(queue), "\(queue) must never be hideable")
         }
     }
 

@@ -27,7 +27,7 @@ function cells(): BentoCell[] {
   return [
     { id: "waiting", size: "third", node: panel("waiting", 100) },
     { id: "tasks", size: "third", node: panel("tasks", 200) },
-    { id: "unread", size: "third", node: panel("unread", 50) },
+    { id: "recent_calls", size: "third", node: panel("recent_calls", 50) },
     { id: "pipeline", size: "third", node: panel("pipeline", 0) },
   ];
 }
@@ -63,7 +63,7 @@ describe("BentoLayout first paint", () => {
   it("is packed into columns in the first commit, with no ResizeObserver report", () => {
     const root = render(<BentoLayout cells={cells()} />).container;
 
-    const lefts = ["waiting", "tasks", "unread"].map((name) => {
+    const lefts = ["waiting", "tasks", "recent_calls"].map((name) => {
       const frame = frameOf(root, name);
       expect(frame.style.position, name).toBe("absolute");
       expect(frame.style.width, name).toBe(THIRD);
@@ -76,7 +76,7 @@ describe("BentoLayout first paint", () => {
 
   it("reads each height at the column width the panel is drawn at", () => {
     render(<BentoLayout cells={cells()} />);
-    for (const name of ["waiting", "tasks", "unread"]) {
+    for (const name of ["waiting", "tasks", "recent_calls"]) {
       expect(measuredAt[name], name).toEqual([THIRD]);
     }
   });

@@ -207,7 +207,7 @@ Desktop-primary, but the truck phone is a first-class device.
 
 ## 7. Build notes (no backend rewrite)
 
-- **For You** = render `api_for_you` (D23): triage strip, waiting_on_you (urgency-sorted, `has_overdue_task`/`unread` flags), my_tasks (overdue), unread cross-cut. Typed cards are a client concern over existing rows.
+- **For You** = render `api_for_you` (D23): triage strip, waiting_on_you (urgency-sorted, `has_overdue_task`/`unread` flags), my_tasks (overdue). Each customer appears once. Typed cards are a client concern over existing rows.
 - **Inbox / thread / statuses / tags / assignment / notes / attachments / tasks** = the existing conversations/messages/tasks/contacts model; nothing new server-side.
 - **Job spine + stages** = the pre-seeded pipeline tags; advancing = PATCH a tag; the Pipeline/board is a grouped **view** over `GET /v1/conversations` filtered by tag — pure UI, off by default.
 - **Auto-lifted facts** = a one-tap `Save to job` suggestion + confirm event, not silent parsing.

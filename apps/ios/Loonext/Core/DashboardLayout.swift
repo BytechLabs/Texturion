@@ -26,7 +26,6 @@ enum DashboardLayouts {
         "unassigned",
         "waiting",
         "tasks",
-        "unread",
         "outstanding_quotes",
         "recent_calls",
         "response_time",
@@ -37,7 +36,7 @@ enum DashboardLayouts {
 
     /// Work owed to a customer. Off the page, it still leaves a line saying
     /// what waits.
-    static let queueIds: [String] = ["follow_ups", "unassigned", "waiting", "tasks", "unread"]
+    static let queueIds: [String] = ["follow_ups", "unassigned", "waiting", "tasks"]
 
     static let sizes: [String] = ["third", "two_thirds", "full"]
 
@@ -45,24 +44,15 @@ enum DashboardLayouts {
         "response_time", "pipeline", "satisfaction", "lead_sources",
     ]
 
-    private static func queueId(for tile: DashboardTiles.Tile) -> String {
-        switch tile {
-        case .unassigned: return "unassigned"
-        case .waiting: return "waiting"
-        case .tasks: return "tasks"
-        case .unread: return "unread"
-        }
-    }
-
     /// The page nobody has arranged: "Chase these", then the queues in urgency
     /// order with the first one wide, then quotes and calls. The measures come
     /// last, so the first waiting customer is not pushed below the fold.
-    static func defaultLayout(queueOrder: [DashboardTiles.Tile]) -> DashboardLayout {
+    static func defaultLayout(queueOrder: [QueueOrder.Queue]) -> DashboardLayout {
         var panels = [DashboardLayoutEntry(id: "follow_ups", size: "two_thirds")]
-        for (index, tile) in queueOrder.enumerated() {
+        for (index, queue) in queueOrder.enumerated() {
             panels.append(
                 DashboardLayoutEntry(
-                    id: queueId(for: tile),
+                    id: queue.rawValue,
                     size: index == 0 ? "two_thirds" : "third"
                 )
             )
@@ -176,7 +166,6 @@ enum DashboardLayouts {
         "unassigned": "inbox.forYouSectionUnassigned",
         "waiting": "inbox.forYouSectionWaiting",
         "tasks": "inbox.forYouSectionTasks",
-        "unread": "inbox.forYouSectionUnread",
         "outstanding_quotes": "quotes.outstandingTitle",
         "recent_calls": "domain.panelRecentCalls",
         "response_time": "domain.panelResponseTime",
@@ -190,7 +179,6 @@ enum DashboardLayouts {
         "unassigned": "inbox.forYouPanelNoteUnassigned",
         "waiting": "inbox.forYouPanelNoteWaiting",
         "tasks": "inbox.forYouPanelNoteTasks",
-        "unread": "inbox.forYouPanelNoteUnread",
         "outstanding_quotes": "inbox.forYouPanelNoteQuotes",
         "recent_calls": "domain.panelRecentCallsNote",
         "response_time": "domain.panelResponseTimeNote",

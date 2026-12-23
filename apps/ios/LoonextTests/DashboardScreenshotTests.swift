@@ -355,10 +355,14 @@ final class DashboardScreenshotTests: XCTestCase {
                 "note":"Check whether the repipe estimate needs anything else"
               }],
               "waiting_on_you":[{
-                "conversation_id":"conv-jake","status":"waiting",
+                "conversation_id":"conv-jake","status":"open",
                 "contact":{"id":"contact-jake","name":"Jake Thompson","phone_e164":"+14155560122"},
                 "assigned_user_id":"user-dana",
                 "last_message_at":"\(wireDate(secondsAgo: 20 * 60 * 60))",
+                "last_message":{
+                  "id":"message-jake","direction":"inbound","body":"Is Thursday still good for the water heater?",
+                  "created_at":"\(wireDate(secondsAgo: 20 * 60 * 60))","has_attachments":false
+                },
                 "unread":true,"has_overdue_task":false,"urgency":1
               }],
               "my_tasks":[{
@@ -367,17 +371,16 @@ final class DashboardScreenshotTests: XCTestCase {
                 "assigned_user_id":"user-dana",
                 "due_at":"\(wireDate(secondsAgo: 2 * 60 * 60))","overdue":true
               }],
-              "unread":[{
-                "conversation_id":"conv-new-lead","status":"new",
-                "contact":{"id":"contact-new","name":null,"phone_e164":"+14155560133"},
-                "assigned_user_id":null,
-                "last_message_at":"\(wireDate(secondsAgo: 20 * 60))"
-              }],
               "triage":{
                 "conversations":[{
                   "conversation_id":"conv-unassigned","status":"new",
                   "contact":{"id":"contact-leo","name":"Leo Martin","phone_e164":"+14155560155"},
-                  "last_message_at":"\(wireDate(secondsAgo: 6 * 60 * 60))","unread":true
+                  "last_message_at":"\(wireDate(secondsAgo: 6 * 60 * 60))",
+                  "last_message":{
+                    "id":"message-leo","direction":"inbound","body":"Do you do gas lines?",
+                    "created_at":"\(wireDate(secondsAgo: 6 * 60 * 60))","has_attachments":false
+                  },
+                  "unread":true
                 }],
                 "tasks":[{
                   "task_id":"task-unassigned","title":"Price the main-line repair",
@@ -386,9 +389,9 @@ final class DashboardScreenshotTests: XCTestCase {
                 }]
               },
               "totals":{
-                "waiting_on_you":1,"my_tasks":1,"unread":1,
+                "waiting_on_you":1,"my_tasks":1,
                 "triage_conversations":1,"triage_tasks":1,"follow_ups":1,
-                "distinct_work":6
+                "distinct_work":5
               }
             }
             """

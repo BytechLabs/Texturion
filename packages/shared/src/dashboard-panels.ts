@@ -15,14 +15,6 @@
  * cannot switch it off.
  *
  * So the hideable set is exactly: the four measures, and the call history.
- *
- * ## And why there is no manual reordering
- *
- * `dashboard-tiles.ts` now orders the queue by what has actually gone wrong —
- * overdue first, then stale. A member-defined order would sit on top of that and
- * the first thing it would do is put an overdue task underneath "Unread", which
- * is the exact defect the ordering was added to fix. An order that is earned by
- * urgency is worth more than one that was set once in April and never revisited.
  */
 
 /**

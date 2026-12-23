@@ -16,18 +16,22 @@ A member signing in lands on **/for-you** (owners/admins can set inbox as their 
 default here). It is a WORKING QUEUE, not a notification log. It answers "what do I do next?"
 
 Sections (each a calm card list, urgency-sorted, empty-state-kind):
-1. **Waiting on you** — conversations assigned to me with status `open`/`waiting` and unread or
-   awaiting-reply, most-urgent first (overdue > waiting > new).
+1. **Waiting on you** — conversations assigned to me that need an answer: something in it is
+   unread, the customer texted or called last, or a teammate's task on it is late. Late task
+   first, then unread. Answering takes a customer off; their next text or missed call puts them
+   back. A status of "Waiting on them" also takes them off until they are heard from.
 2. **Your tasks** — tasks assigned to me that are open; **overdue tasks pinned to the top** with a
    quiet amber marker. Inline complete (checkbox) with optimistic + undo.
-3. **Unread** — my conversations with unread inbound.
-4. **Unassigned** (every member, since #416/D53) — unassigned open conversations + unassigned
-   open tasks, so whoever is free can pick work up. It was "Needs an owner", owner/admin only,
-   until #416: the company already texts every active member the moment a lead lands unclaimed,
-   so a role-gated queue sent that notification to people who could not open the screen it
-   pointed at. A 1–10 crew (D12) has no dispatcher, and #388's five-minute response window does
-   not survive waiting for an owner to wake up. `#106` number access still applies — work on a
-   number a member is denied is not in their queue.
+3. **Unassigned** (every member, since #416/D53) — unassigned conversations that need an answer,
+   by the same rule, + unassigned open tasks, so whoever is free can pick work up. It was "Needs
+   an owner", owner/admin only, until #416: the company already texts every active member the
+   moment a lead lands unclaimed, so a role-gated queue sent that notification to people who could
+   not open the screen it pointed at. A 1–10 crew (D12) has no dispatcher, and #388's five-minute
+   response window does not survive waiting for an owner to wake up. `#106` number access still
+   applies — work on a number a member is denied is not in their queue.
+
+Each customer appears once, with what they said. An unread conversation carries a dot; it is not
+listed again under a heading of its own.
 
 Rules: everything links straight to the thread/task; one-glance; no configuration required;
 realtime-updates as items are handled; fully calm (the conversation/task text is the only bold

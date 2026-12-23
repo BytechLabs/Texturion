@@ -14,9 +14,8 @@ import org.junit.Test
  * should be alarmed.
  *
  * Two properties are pinned. The server's total wins when it is there, and
- * the fallback still deduplicates: "waiting on you" and "unread" overlap by
- * design, since the second is a cross-cut of the first rather than a separate
- * pile of work.
+ * the fallback still deduplicates: a conversation can be both waiting and due a
+ * reminder, and that is one thing to do.
  */
 class ForYouHeadlineTest {
     private fun waiting(id: String) = ForYouWaiting(
@@ -25,10 +24,11 @@ class ForYouHeadlineTest {
         last_message_at = "2026-07-27T10:00:00Z",
     )
 
-    private fun unread(id: String) = ForYouUnread(
+    private fun followUp(id: String) = ForYouFollowUp(
         conversation_id = id,
         status = "open",
         last_message_at = "2026-07-27T10:00:00Z",
+        due_at = "2026-07-27T11:00:00Z",
     )
 
     private fun task(id: String) = ForYouTask(
@@ -44,7 +44,7 @@ class ForYouHeadlineTest {
         // things behind.
         val forYou = ForYou(
             waiting_on_you = (1..20).map { waiting("c$it") },
-            totals = ForYouTotals(waiting_on_you = 63, unread = 41, distinct_work = 67),
+            totals = ForYouTotals(waiting_on_you = 63, distinct_work = 67),
         )
         assertEquals(67, forYouHeadlineWork(forYou))
     }
@@ -62,11 +62,11 @@ class ForYouHeadlineTest {
 
     @Test
     fun `the fallback counts a thread in two sections once`() {
-        // c1 is assigned to me AND unread, so it appears twice. It is one
+        // c1 is waiting AND due a reminder, so it appears twice. It is one
         // thing to do. Summing section lengths said two.
         val forYou = ForYou(
             waiting_on_you = listOf(waiting("c1"), waiting("c2")),
-            unread = listOf(unread("c1")),
+            follow_ups = listOf(followUp("c1")),
         )
         assertEquals(2, forYouHeadlineWork(forYou))
     }

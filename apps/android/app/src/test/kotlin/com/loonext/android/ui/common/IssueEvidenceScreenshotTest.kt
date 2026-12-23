@@ -86,7 +86,6 @@ import com.loonext.android.core.model.ConversationSnippet
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTotals
-import com.loonext.android.core.model.ForYouUnread
 import com.loonext.android.core.model.ForYouWaiting
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.PipelineReport
@@ -380,19 +379,33 @@ class IssueEvidenceScreenshotTest {
 
     @Composable
     private fun forYou(editing: Boolean) {
-        val contact = ContactSummary("p1", "Dana Whitcomb", "+14155550134")
+        fun said(text: String, at: String) =
+            ConversationSnippet("m-$at", "inbound", text, created_at = at, has_attachments = false)
         ForYouList(
             forYou = ForYou(
                 waiting_on_you = listOf(
-                    ForYouWaiting("c1", "open", contact, last_message_at = "2026-07-15T12:00:00Z", unread = true, urgency = 1),
-                    ForYouWaiting("c2", "open", ContactSummary("p2", "Sam Ortiz", "+14155550177"), last_message_at = "2026-07-15T09:00:00Z"),
+                    ForYouWaiting(
+                        "c1",
+                        "open",
+                        ContactSummary("p1", "Dana Whitcomb", "+14155550134"),
+                        last_message_at = "2026-07-15T12:00:00Z",
+                        unread = true,
+                        urgency = 1,
+                        last_message = said("Can you come look at the water heater today? It is leaking again.", "2026-07-15T12:00:00Z"),
+                    ),
+                    ForYouWaiting(
+                        "c2",
+                        "open",
+                        ContactSummary("p2", "Sam Ortiz", "+14155550177"),
+                        last_message_at = "2026-07-15T09:00:00Z",
+                        last_message = said("Thursday works", "2026-07-15T09:00:00Z"),
+                    ),
                 ),
                 my_tasks = listOf(
                     ForYouTask("t1", "Send Dana the estimate", due_at = "2026-07-14T15:00:00Z", overdue = true),
                     ForYouTask("t2", "Order the replacement valve", due_at = "2026-07-17T15:00:00Z"),
                 ),
-                unread = listOf(ForYouUnread("c1", "open", contact, last_message_at = "2026-07-15T12:00:00Z")),
-                totals = ForYouTotals(waiting_on_you = 2, my_tasks = 2, unread = 1, distinct_work = 3),
+                totals = ForYouTotals(waiting_on_you = 2, my_tasks = 2, distinct_work = 4),
             ),
             spamReview = emptyList(),
             onAnswerSpamReview = { _, _ -> },

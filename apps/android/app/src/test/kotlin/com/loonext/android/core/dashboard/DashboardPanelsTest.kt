@@ -75,11 +75,8 @@ class DashboardPanelsTest {
         // THE LINE. Hiding unclaimed work is not a preference — it is a way to
         // stop seeing leads nobody has answered.
         val panelIds = DashboardPanels.Panel.entries.map { it.id }
-        for (tile in DashboardTiles.Tile.entries) {
-            assertFalse(
-                "${tile.name} must never be hideable",
-                panelIds.contains(tile.name.lowercase()),
-            )
+        for (queue in DashboardLayouts.QUEUE_IDS) {
+            assertFalse("$queue must never be hideable", panelIds.contains(queue))
         }
     }
 

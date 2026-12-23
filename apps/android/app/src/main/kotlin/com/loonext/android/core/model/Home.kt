@@ -14,8 +14,9 @@ data class ForYouWaiting(
     val last_message_at: String,
     val unread: Boolean = false,
     val has_overdue_task: Boolean = false,
-    /** 0 overdue-task · 1 waiting · 2 unread · 3 new (lower = more urgent). */
-    val urgency: Int = 3,
+    /** 0 a late task, 1 unread, 2 read and unanswered (lower = more urgent). */
+    val urgency: Int = 2,
+    val last_message: ConversationSnippet? = null,
 )
 
 @Serializable
@@ -79,21 +80,13 @@ fun spamReviewReason(item: SpamReviewItem, locale: String? = null): String = whe
 }
 
 @Serializable
-data class ForYouUnread(
-    val conversation_id: String,
-    val status: String,
-    val contact: ContactSummary? = null,
-    val assigned_user_id: String? = null,
-    val last_message_at: String,
-)
-
-@Serializable
 data class ForYouTriageConversation(
     val conversation_id: String,
     val status: String,
     val contact: ContactSummary? = null,
     val last_message_at: String,
     val unread: Boolean = false,
+    val last_message: ConversationSnippet? = null,
 )
 
 @Serializable
@@ -126,6 +119,7 @@ data class ForYouFollowUp(
     val due_at: String,
     /** The reason you gave, if you gave one. */
     val note: String? = null,
+    val last_message: ConversationSnippet? = null,
 )
 
 /** Owner/admin-only strip; the whole field is null for a member. */
@@ -272,15 +266,14 @@ data class ResponseTimeReport(
     val split_row_limit: Int = 0,
 )
 
-/** GET /v1/for-you — the four-section focus queue. */
 /**
  * #306 — what each section ACTUALLY holds, independent of the 20 rows returned.
  *
  * Counting the rows was counting the PAGE: a member with 60 conversations
  * waiting on them was told "20 things need you" and the queue looked finished.
- * `distinct_work` is the only one to render as that headline — the per-section
- * totals overlap, and a client cannot dedupe them because it only ever holds
- * 20 of the N ids.
+ * `distinct_work` is the only one to render as that headline: a conversation
+ * can be both waiting and due a reminder, and a client cannot tell because it
+ * only ever holds 20 of the N ids.
  *
  * Nullable: a client running ahead of the Worker falls back to counting rows,
  * which is today's behaviour rather than a new wrong number.
@@ -289,7 +282,6 @@ data class ResponseTimeReport(
 data class ForYouTotals(
     val waiting_on_you: Int = 0,
     val my_tasks: Int = 0,
-    val unread: Int = 0,
     val triage_conversations: Int = 0,
     val triage_tasks: Int = 0,
     /** #293: follow-up reminders that have come due. */
@@ -314,7 +306,6 @@ data class ForYou(
     val text_alerts: List<ForYouTextAlert> = emptyList(),
     val waiting_on_you: List<ForYouWaiting> = emptyList(),
     val my_tasks: List<ForYouTask> = emptyList(),
-    val unread: List<ForYouUnread> = emptyList(),
     val triage: ForYouTriage? = null,
     /** #306. Null from an older Worker; see [ForYouTotals]. */
     val totals: ForYouTotals? = null,
@@ -324,21 +315,19 @@ data class ForYou(
  * #306: the headline number, honest when the server sends totals and the old
  * row-derived count when it does not.
  *
- * The fallback deduplicates the way the shipped web helper does: "waiting on
- * you" and "unread" overlap by design — the second is a cross-cut of the first
- * — so a thread in both is one thing to do, not two.
+ * The fallback deduplicates the way the web helper does: a conversation can be
+ * both waiting and due a reminder, and that is one thing to do, not two.
  */
 fun forYouHeadlineWork(forYou: ForYou): Int {
     forYou.totals?.let { return it.distinct_work }
     val conversations = buildSet {
         forYou.waiting_on_you.forEach { add(it.conversation_id) }
         forYou.text_alerts.forEach { add(it.conversation_id) }
-        forYou.unread.forEach { add(it.conversation_id) }
         forYou.triage?.conversations?.forEach { add(it.conversation_id) }
         // #293: a due reminder is work. Leaving it out made the header say
         // "all caught up" while a section below listed a quote to chase — the
         // count lying in exactly the direction #293 is about. The Set keeps it
-        // honest when the same thread is also unread.
+        // honest when the same thread is also waiting.
         forYou.follow_ups.forEach { add(it.conversation_id) }
     }
     val tasks = buildSet {

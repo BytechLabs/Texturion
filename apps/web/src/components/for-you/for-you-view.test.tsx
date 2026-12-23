@@ -25,7 +25,7 @@ const state: {
   /** The queue's first request has not answered yet. */
   pending?: boolean;
 } = {
-  forYou: { waiting_on_you: [], my_tasks: [], unread: [], triage: null },
+  forYou: { waiting_on_you: [], my_tasks: [], triage: null },
   calls: [],
   spamReview: [],
   scheduleDecisions: [],
@@ -173,7 +173,6 @@ function queue(overrides: Partial<ForYou> = {}): ForYou {
   return {
     waiting_on_you: [],
     my_tasks: [],
-    unread: [],
     triage: null,
     ...overrides,
   };
@@ -261,8 +260,6 @@ describe("ForYouView follow-up reminders (#293)", () => {
     // A quote nobody answered is the most valuable thing to be reminded about,
     // and unlike every section below it this one only exists because the member
     // asked for it.
-    // Compared on the ROW, not the section label: "Waiting on you" also
-    // appears in the header's summary tiles, which sit above everything.
     expect(html.indexOf("Frank Quote")).toBeLessThan(
       html.indexOf("Wendy Lead"),
     );
@@ -318,12 +315,7 @@ describe("ForYouView Recent calls (#133)", () => {
     expect(html).toContain("View all calls");
     expect(html).toContain('href="/calls"');
     // Ambient history sits AFTER the actionable sections.
-    // The SECTION, by its anchor id. `indexOf("Waiting on you")` lands on the
-    // summary tile, which sits above everything by construction — so the old
-    // form proved only "Recent calls is below the header strip".
-    expect(html.indexOf('id="for-you-waiting"')).toBeLessThan(
-      html.indexOf("Recent calls"),
-    );
+    expect(html.indexOf("Waiting on you")).toBeLessThan(html.indexOf("Recent calls"));
   });
 
   it("shows at most three calls from the first page", () => {
@@ -421,14 +413,13 @@ describe(countDistinctWork, () => {
   const task = (id: string) => ({ task_id: id }) as never;
 
   it("counts a thread once however many sections carry it", () => {
-    // "unread" is a cross-cut of "waiting on you", not a separate pile, so a
-    // thread in both is one thing to do. Adding the sections up reported more
-    // work than there was.
+    // A customer can be both waiting and due a reminder, and that is one thing to
+    // do. Adding the sections up reported more work than there was.
     expect(
       countDistinctWork({
         waiting_on_you: [conv("a"), conv("b")],
         my_tasks: [],
-        unread: [conv("a")],
+        follow_ups: [conv("a")],
         triage: null,
       }),
     ).toBe(2);
@@ -439,7 +430,6 @@ describe(countDistinctWork, () => {
       countDistinctWork({
         waiting_on_you: [conv("a")],
         my_tasks: [task("t1")],
-        unread: [],
         triage: { conversations: [conv("c")], tasks: [task("t2")] },
       }),
     ).toBe(4);
@@ -450,7 +440,6 @@ describe(countDistinctWork, () => {
       countDistinctWork({
         waiting_on_you: [],
         my_tasks: [task("t1")],
-        unread: [],
         triage: { conversations: [], tasks: [task("t1")] },
       }),
     ).toBe(1);
@@ -461,7 +450,6 @@ describe(countDistinctWork, () => {
       countDistinctWork({
         waiting_on_you: [],
         my_tasks: [],
-        unread: [],
         triage: null,
       }),
     ).toBe(0);
@@ -484,9 +472,6 @@ describe("a waiting customer's row says what they want", () => {
     state.calls = [];
     state.forYou = queue({
       waiting_on_you: [{ ...waitingItem, last_message: said() }],
-      unread: [
-        { ...waitingItem, conversation_id: "conv-u", last_message: said({ body: "Any time Friday?" }) },
-      ],
       triage: {
         conversations: [
           { ...waitingItem, conversation_id: "conv-t", last_message: said({ body: "Need a quote" }) },
@@ -496,7 +481,6 @@ describe("a waiting customer's row says what they want", () => {
     });
     const html = render();
     expect(html).toContain("Water is coming through the ceiling");
-    expect(html).toContain("Any time Friday?");
     expect(html).toContain("Need a quote");
   });
 
@@ -573,7 +557,6 @@ describe("the unassigned queue reaches the crew, not just the office (#416)", ()
       totals: {
         waiting_on_you: 0,
         my_tasks: 0,
-        unread: 0,
         triage_conversations: 3,
         triage_tasks: 0,
         distinct_work: 3,
@@ -650,7 +633,6 @@ describe("the headline is the work, not the page (#306)", () => {
   const totals = {
     waiting_on_you: 63,
     my_tasks: 4,
-    unread: 41,
     triage_conversations: 0,
     triage_tasks: 0,
     distinct_work: 67,
@@ -713,7 +695,7 @@ describe("the headline is the work, not the page (#306)", () => {
   it("shows no overflow when the section fits", () => {
     state.forYou = queue({
       waiting_on_you: [waitingItem],
-      totals: { ...totals, waiting_on_you: 1, unread: 0, my_tasks: 0, distinct_work: 1 },
+      totals: { ...totals, waiting_on_you: 1, my_tasks: 0, distinct_work: 1 },
     });
     expect(render()).not.toContain("Showing 1 of");
   });
@@ -731,22 +713,18 @@ describe("the headline is the work, not the page (#306)", () => {
   });
 });
 
-/**
- * #540 — the landing screen leads with the thing to do first.
- *
- * The complaint was a dashboard that "doesn't feel dynamic": four fixed tiles
- * over sections in a fixed order, identical whether the work in them was ten
- * minutes or ten days old. These assert the two halves of the fix — the strip is
- * ordered by urgency, and the sections below it follow the SAME order, because a
- * strip that disagrees with the page it indexes is worse than one that never
- * moves.
- */
-describe("#540 the strip and the sections agree, and both lead with urgency", () => {
+describe("#540 the page leads with the queue to act on first", () => {
   const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const newLead = {
+    conversation_id: "conv-t",
+    status: "new",
+    contact: { id: "ct-t", name: "Ada Lead", phone_e164: "+16135550100" },
+    last_message_at: hoursAgo(1),
+    unread: false,
+  } as const;
 
-  it("puts an overdue task ahead of unassigned work in BOTH the strip and the page", () => {
-    state.forYou = {
-      waiting_on_you: [],
+  it("puts a late task ahead of unassigned work, and says since when it is late", () => {
+    state.forYou = queue({
       my_tasks: [
         {
           task_id: "t1",
@@ -758,97 +736,27 @@ describe("#540 the strip and the sections agree, and both lead with urgency", ()
           overdue: true,
         },
       ],
-      unread: [],
-      triage: {
-        conversations: [
-          {
-            conversation_id: "c9",
-            status: "new",
-            contact: { id: "p9", name: "Ada", phone_e164: "+16135550100" },
-            last_message_at: hoursAgo(1),
-            unread: true,
-          },
-        ],
-        tasks: [],
-      },
-    };
+      triage: { conversations: [newLead], tasks: [] },
+    });
     const html = render();
-
-    // The strip's first tile is the overdue one, and it says WHY rather than
-    // leaving a bare number.
-    const stripStart = html.indexOf('href="#for-you-');
-    expect(html.slice(stripStart, stripStart + 40)).toContain("for-you-tasks");
-    expect(html).toContain("1 overdue");
-
-    // And the sections below follow: My tasks before Unassigned.
-    // Anchor ids, not labels: the tile strip carries every queue's NAME above
-    // the sections, so both sides used to resolve inside the strip and this
-    // measured strip order against itself.
-    expect(html.indexOf('id="for-you-tasks"')).toBeLessThan(html.indexOf('id="for-you-unassigned"'));
+    expect(html.indexOf("Send the quote")).toBeLessThan(html.indexOf("Ada Lead"));
+    expect(html).toContain("Overdue since");
   });
 
-  it("keeps the reading order when nothing is overdue or aged", () => {
-    // Two fresh queues must not shuffle — a strip that rearranges on a few
-    // minutes' difference is one nobody can learn, and learning where things are
-    // is the point.
-    state.forYou = {
-      waiting_on_you: [],
-      my_tasks: [],
-      unread: [
-        {
-          conversation_id: "c2",
-          status: "open",
-          contact: { id: "p2", name: "Bo", phone_e164: "+16135550101" },
-          assigned_user_id: "u1",
-          last_message_at: hoursAgo(0.2),
-        },
-      ],
-      triage: {
-        conversations: [
-          {
-            conversation_id: "c3",
-            status: "new",
-            contact: { id: "p3", name: "Cy", phone_e164: "+16135550102" },
-            last_message_at: hoursAgo(0.1),
-            unread: true,
-          },
-        ],
-        tasks: [],
-      },
-    };
+  it("puts a customer waiting since yesterday ahead of a fresh lead", () => {
+    state.forYou = queue({
+      waiting_on_you: [{ ...waitingItem, unread: false, last_message_at: hoursAgo(26) }],
+      triage: { conversations: [newLead], tasks: [] },
+    });
     const html = render();
-    expect(html.indexOf('id="for-you-unassigned"')).toBeLessThan(html.indexOf('id="for-you-unread"'));
+    expect(html.indexOf("Wendy Lead")).toBeLessThan(html.indexOf("Ada Lead"));
   });
 
-  it("promotes a queue that has gone stale over a busier fresh one", () => {
-    // Count is not urgency. Three unread from ten minutes ago is an ordinary
-    // morning; one thread unanswered since yesterday is a customer wondering
-    // whether anybody read it.
-    state.forYou = {
-      waiting_on_you: [
-        {
-          conversation_id: "c4",
-          status: "waiting",
-          contact: { id: "p4", name: "Di", phone_e164: "+16135550103" },
-          assigned_user_id: "u1",
-          last_message_at: hoursAgo(26),
-          has_overdue_task: false,
-          urgency: 1,
-          unread: false,
-        },
-      ],
-      my_tasks: [],
-      unread: [0.1, 0.2, 0.3].map((h, i) => ({
-        conversation_id: `u${i}`,
-        status: "open",
-        contact: { id: `q${i}`, name: `E${i}`, phone_e164: "+16135550104" },
-        assigned_user_id: "u1",
-        last_message_at: hoursAgo(h),
-      })),
-      triage: null,
-    };
+  it("does not repeat the queues as a row of numbers above them", () => {
+    state.forYou = queue({ waiting_on_you: [waitingItem], triage: { conversations: [newLead], tasks: [] } });
     const html = render();
-    expect(html.indexOf('id="for-you-waiting"')).toBeLessThan(html.indexOf('id="for-you-unread"'));
+    expect(html.match(/Waiting on you/g)).toHaveLength(1);
+    expect(html.match(/Unassigned/g)).toHaveLength(1);
   });
 });
 
@@ -873,8 +781,6 @@ describe("#736 the page follows the member's layout", () => {
     due_at: hoursAgo(30),
     overdue: true,
   };
-  // Rows, not headings: the summary strip above the panels repeats every
-  // queue's NAME, so only a row's own words say where its panel was drawn.
   const TASK_ROW = "Send the quote";
   const WAITING_ROW = "Wendy Lead";
 
@@ -950,7 +856,7 @@ describe("ForYouView customising (#540)", () => {
     // and the shared module plus the API both refuse it; this is the third place,
     // asserting the SCREEN does not honour it either.
     state.forYou = queue({ waiting_on_you: [waitingItem] });
-    state.hidden = ["waiting", "unassigned", "tasks", "unread"];
+    state.hidden = ["waiting", "unassigned", "tasks"];
     const html = render();
     expect(html).toContain("Waiting on you");
     expect(html).toContain("Wendy Lead");

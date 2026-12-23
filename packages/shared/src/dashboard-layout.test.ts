@@ -122,7 +122,7 @@ describe("#736 the stored layout", () => {
   });
 
   it("starts with every panel on the page, the most urgent queue wide", () => {
-    const layout = defaultDashboardLayout(["waiting", "unassigned", "tasks", "unread"]);
+    const layout = defaultDashboardLayout(["waiting", "unassigned", "tasks"]);
     expect(panelsNotInLayout(layout)).toEqual([]);
     expect(layout.panels.map((p) => p.id).toSorted()).toEqual([...LAYOUT_PANEL_IDS].toSorted());
     expect(layout.panels.find((p) => p.id === "waiting")?.size).toBe("two_thirds");
@@ -130,7 +130,7 @@ describe("#736 the stored layout", () => {
   });
 
   it("puts every queue ahead of every measure", () => {
-    const ids = defaultDashboardLayout(["tasks", "waiting", "unassigned", "unread"]).panels.map((p) => p.id);
+    const ids = defaultDashboardLayout(["tasks", "waiting", "unassigned"]).panels.map((p) => p.id);
     const lastQueue = Math.max(...QUEUE_PANEL_IDS.map((id) => ids.indexOf(id)));
     const measures = ["response_time", "pipeline", "satisfaction", "lead_sources"] as const;
     expect(Math.min(...measures.map((id) => ids.indexOf(id)))).toBeGreaterThan(lastQueue);

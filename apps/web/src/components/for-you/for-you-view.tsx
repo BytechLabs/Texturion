@@ -1,7 +1,7 @@
 "use client";
 
 import { ListSkeleton } from "@/components/ui/list-skeleton";
-import { ArrowRight, Check, LayoutGrid, Lock, Plus, RotateCcw, Search } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid, Lock, MessageSquare, Plus, RotateCcw, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { CalendarAttentionPanel } from "@/components/for-you/calendar-attention-panel";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { usePhoneLine } from "@/components/shell/phone-line";
-import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { formatDue } from "@/components/tasks/task-format";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import { useCalendarAttention } from "@/lib/api/calendar";
 import { useCalls } from "@/lib/api/calls";
 import { ApiError } from "@/lib/api/error";
@@ -75,8 +75,8 @@ import { ReferralAsk } from "@/components/for-you/referral-ask";
 import { ResponseTimeCard } from "@/components/for-you/response-time-card";
 import { SatisfactionCard } from "@/components/for-you/satisfaction-card";
 import { WhileYouWait } from "@/components/for-you/while-you-wait";
-import { addPanel, avatarInitials, DASHBOARD_PANEL_IDS, DASHBOARD_TILE_LABELS, dashboardTiles, defaultDashboardLayout, LAYOUT_PANEL_IDS, movePanel, movePanelTo, nextPanelSize, normaliseHiddenPanels, QUEUE_PANEL_IDS, removePanel, resizePanel } from '@loonext/shared';
-import type { DashboardLayout, DashboardPanelId, DashboardTile, DashboardTileId, LayoutPanelId } from '@loonext/shared';
+import { addPanel, avatarInitials, DASHBOARD_PANEL_IDS, defaultDashboardLayout, LAYOUT_PANEL_IDS, movePanel, movePanelTo, nextPanelSize, normaliseHiddenPanels, QUEUE_PANEL_IDS, queueOrder, removePanel, resizePanel } from '@loonext/shared';
+import type { DashboardLayout, DashboardPanelId, LayoutPanelId, QueueId } from '@loonext/shared';
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import { cn } from "@/lib/utils";
 import { headlineWork } from "@/lib/for-you/headline";
@@ -94,8 +94,7 @@ function openCommand() {
 
 /**
  * The WHY-IT'S-HERE line (PORTAL-UX §3.1): the concrete signal that placed a
- * card in the queue — "overdue task", "unread 2h", "waiting 3h" — never a
- * black-box score. This is what earns owner trust. Quiet by default; the
+ * card in the queue, such as "Overdue since Tuesday", never a black-box score. This is what earns owner trust. Quiet by default; the
  * overdue signal takes the one warm mark.
  */
 function Why({ text, warn }: { text: string; warn?: boolean }) {
@@ -123,6 +122,14 @@ function Avatar({ name }: { name: string }) {
   );
 }
 
+/** What a task row says under its title. */
+function taskTiming(task: Pick<ForYouTask, "due_at" | "overdue">, t: Translate): string {
+  if (!task.due_at) return t("inbox.forYouWhyOpenTask");
+  return t(task.overdue ? "inbox.forYouWhyOverdueSince" : "inbox.forYouWhyDue", {
+    when: formatDue(task.due_at, t),
+  });
+}
+
 /** Shared card chrome: a calm row with a hairline divider and a hover fill. */
 function Card({
   href,
@@ -140,11 +147,6 @@ function Card({
         className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 transition-colors duration-150 ease-out hover:bg-app-hover"
       >
         {children}
-        <ArrowRight
-          className="size-4 shrink-0 text-app-muted-2"
-          strokeWidth={1.75}
-          aria-hidden
-        />
       </Link>
       {copyNumber && <CopyablePhoneNumber number={copyNumber} iconOnly className="mr-2 p-2" />}
     </div>
@@ -321,12 +323,6 @@ function TaskRow({ task }: { task: ForYouTask }) {
     );
   };
 
-  const timing = task.overdue
-    ? t("inbox.forYouWhyOverdueTask")
-    : (task.due_at
-      ? t("inbox.forYouWhyDue", { when: formatDue(task.due_at, t) })
-      : t("inbox.forYouWhyOpenTask"));
-
   return (
     <div
       className={cn(
@@ -343,7 +339,7 @@ function TaskRow({ task }: { task: ForYouTask }) {
         className="tap-target grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.6px] border-app-muted-2 transition-colors hover:border-app-olive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
       />
       {/* #113: the task title opens the TASK itself (the drawer) — this is the
-          task queue, so the task is the point. The arrow is the secondary jump
+          task queue, so the task is the point. The bubble is the secondary jump
           to its conversation. */}
       <button
         type="button"
@@ -355,7 +351,7 @@ function TaskRow({ task }: { task: ForYouTask }) {
         </span>
         <span className="mt-0.5 block">
           <Why
-            text={task.calendar_hold ? t("tasks.calendarHold") : timing}
+            text={task.calendar_hold ? t("tasks.calendarHold") : taskTiming(task, t)}
             warn={task.calendar_hold || task.overdue}
           />
         </span>
@@ -366,7 +362,7 @@ function TaskRow({ task }: { task: ForYouTask }) {
           aria-label={t("inbox.forYouOpenConversationAria")}
           className="shrink-0 text-app-muted-2 transition-colors hover:text-app-ink"
         >
-          <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+          <MessageSquare className="size-4" strokeWidth={1.75} aria-hidden />
         </Link>
       )}
     </div>
@@ -400,14 +396,7 @@ function TriageTaskRow({ task }: { task: ForYouTriageTask }) {
           {task.title}
         </span>
         <span className="mt-0.5 block">
-          <Why
-            text={
-              task.overdue
-                ? t("inbox.forYouWhyUnassignedOverdue")
-                : t("inbox.forYouWhyUnassignedTask")
-            }
-            warn={task.overdue}
-          />
+          <Why text={taskTiming(task, t)} warn={task.overdue} />
         </span>
       </span>
     </Card>
@@ -514,111 +503,6 @@ function SectionSkeleton() {
 }
 
 /**
- * One count in the dashboard's summary strip. Quiet by default; a tile with
- * work in it lifts to white so the eye lands on it first. Not a control — the
- * sections below are where you act, and inventing navigation here would just
- * add a second way to do the same thing.
- */
-/**
- * #540 — one tile of the summary strip.
- *
- * WAS a `div` holding a number and a label, in a fixed slot, doing nothing when
- * pressed. Three changes, each answering a word in the complaint:
- *
- *   dynamic     the strip's ORDER now comes from `dashboardTiles`, so the first
- *               tile is the thing to do first rather than whichever category
- *               happened to be written first.
- *   contextual  a count with no age is not a signal. "4 unread" is a different
- *               morning depending on whether the oldest is four minutes or four
- *               days old, so the tile says which.
- *   not amateur it is an anchor. The number that tells you where the work is now
- *               takes you to it.
- *
- * *Applying: Meaningful Highlights & Context — never a bare stat; pair it with
- * the thing to do about it.*
- */
-function SummaryTile({
-  tile,
-  href,
-}: {
-  tile: DashboardTile;
-  href: string;
-}) {
-  const t = useT();
-  const active = tile.count > 0;
-  const overdue = tile.signal?.kind === "overdue";
-  // The one warm mark on the strip, spent on the only state that has actually
-  // slipped. Everything else stays quiet — a strip where four things shout is a
-  // strip that says nothing.
-  const signal =
-    tile.signal === null
-      ? null
-      : (tile.signal.kind === "overdue"
-        ? t("inbox.forYouTileOverdue", { count: tile.signal.count })
-        : t("inbox.forYouTileOldest", {
-            when: formatTimestamp(
-              new Date(Date.now() - tile.signal.ageMillis).toISOString(),
-              { style: "short", t },
-            ),
-          }));
-
-  const body = (
-    <>
-      <p
-        className={cn(
-          "text-[20px] font-semibold leading-none tabular-nums",
-          active ? "text-app-ink" : "text-app-muted-2",
-        )}
-      >
-        {tile.count}
-      </p>
-      <p className={cn(SECTION_LABEL_CLASS, "mt-1 truncate")}>
-        {t(DASHBOARD_TILE_LABELS[tile.id])}
-      </p>
-      {/* Reserved whether or not there is a signal, so the tiles keep one height
-          and the strip does not jump as items age past four hours. */}
-      <p
-        className={cn(
-          "mt-0.5 h-4 truncate text-[11px]",
-          overdue ? "font-semibold text-app-clay" : "text-app-muted",
-        )}
-      >
-        {signal ?? ""}
-      </p>
-    </>
-  );
-
-  const shell = cn(
-    "block rounded-app-card border px-3 py-2.5 text-left transition-colors",
-    active
-      ? "border-app-line bg-app-paper hover:bg-app-hover"
-      : "border-transparent bg-app-inset",
-  );
-
-  // An empty tile is not a link: sending somebody to an empty section is a dead
-  // end dressed as an action. It keeps its place where the strip is one row; on
-  // a phone it would push the first customer down the screen.
-  if (!active) {
-    return (
-      <div className={cn(shell, "max-sm:hidden")} aria-hidden={false}>
-        {body}
-      </div>
-    );
-  }
-  return (
-    <a
-      href={href}
-      className={cn(
-        shell,
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      )}
-    >
-      {body}
-    </a>
-  );
-}
-
-/**
  * #306 — the footer a section grows when it is showing a page of something
  * bigger. Without it the queue simply ends at twenty and reads as finished.
  *
@@ -660,7 +544,7 @@ function Overflow({
 /**
  * /for-you — the triage home (PORTAL-UX §3.1), the DEFAULT landing. A single
  * scrollable stage of typed cards in labeled sections rendered from api_for_you:
- * Triage (owner/lead), Waiting on you, My tasks, Unread. Each card shows WHY it
+ * Unassigned, Waiting on you, My tasks. Each card shows WHY it
  * is here (the concrete signal). The header carries a quiet sub-line, the bell,
  * and the search glyph (opens ⌘K). Calm empty state when the queue clears.
  * #133 adds an ambient "Recent calls" section below everything — history, not
@@ -688,37 +572,23 @@ export function ForYouView() {
   const attention = useCalendarAttention();
   const hasScheduleDecisions = Boolean(attention.data?.attention.length);
 
-  // How many THINGS need you, not how many rows are on screen. The unread
-  // section is a cross-cut, so a thread assigned to you that nobody has read
-  // appears there and under "waiting on you" as well. Adding the sections up
-  // counted that thread twice and reported more work than there was.
-  //
-  // #306: and not how many rows the SERVER sent either — that was capped at 20,
-  // so the busiest crews were told they were the least busy.
+  // #306: how many THINGS need you, not how many rows are on screen: those are
+  // capped at 20, so the busiest crews were told they were the least busy.
   const total = forYou.data ? headlineWork(forYou.data) : 0;
   // #736: arranging the page is a mode, entered and left from the header.
   const [editing, setEditing] = useState(false);
 
-  // #540: the strip, ordered by what to do first and carrying the age that makes
-  // a count mean something.
-  //
-  // The COUNTS come from `totals` where the Worker sent them, because the rows are
-  // one page of a section and a strip reporting 20 for a crew with 300 is the bug
-  // #306 fixed in the headings. The SIGNAL comes from the rows, which is the
-  // honest limit of it: the oldest row we were given is not necessarily the oldest
-  // in the section, so an under-report is possible and an over-report is not. A
-  // signal that is never worse than the truth is the right direction for one that
-  // decides where somebody looks first.
   const { data } = forYou;
-  const strip = useMemo(() => {
+  // #540: the queue to act on first leads the page. The ages come from the rows
+  // on this page, so a queue can look fresher than it is and never staler.
+  const order = useMemo(() => {
     if (!data) return [];
     const now = Date.now();
     const age = (iso: string) => Math.max(0, now - new Date(iso).getTime());
-    const ordered = dashboardTiles({
+    return queueOrder({
       unassignedAgesMillis: [
         ...(data.triage?.conversations ?? []).map((row) => age(row.last_message_at)),
-        // A triage task has no timestamp of its own on this payload, so it counts
-        // towards the number without claiming an age it cannot support.
+        // A triage task carries no timestamp, so it claims no age.
         ...(data.triage?.tasks ?? []).map(() => 0),
       ],
       waiting: data.waiting_on_you.map((row) => ({
@@ -729,18 +599,7 @@ export function ForYouView() {
         ageMillis: row.due_at ? age(row.due_at) : null,
         overdue: row.overdue,
       })),
-      unreadAgesMillis: data.unread.map((row) => age(row.last_message_at)),
     });
-    // Swap the row-derived counts for the section totals where we have them.
-    const counts: Record<string, number> = {
-      unassigned:
-        (data.totals?.triage_conversations ?? data.triage?.conversations.length ?? 0) +
-        (data.totals?.triage_tasks ?? data.triage?.tasks.length ?? 0),
-      waiting: data.totals?.waiting_on_you ?? data.waiting_on_you.length,
-      tasks: data.totals?.my_tasks ?? data.my_tasks.length,
-      unread: data.totals?.unread ?? data.unread.length,
-    };
-    return ordered.map((tile) => ({ ...tile, count: counts[tile.id] ?? tile.count }));
   }, [data]);
 
   function renderDescription() {
@@ -828,26 +687,6 @@ export function ForYouView() {
 
       <CalendarAttentionPanel sectionId="schedule-decisions" className="mb-6" showLoading={false} />
 
-      {/* The dashboard's summary strip: where the work is, before you read a
-          single card. Hidden while loading and when the queue is empty, where
-          the caught-up card already says everything. */}
-      {/* #540: the summary strip. Its ORDER is decided by `dashboardTiles`, so
-          the first tile is the thing to do first — the previous version was four
-          fixed slots that looked the same whatever was happening. Hidden while
-          loading and when the queue is empty, where the caught-up card already
-          says everything. */}
-      {forYou.data && total > 0 && (
-        <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {strip.map((tile) => (
-            <SummaryTile
-              key={tile.id}
-              tile={tile}
-              href={`#for-you-${tile.id}`}
-            />
-          ))}
-        </div>
-      )}
-
       {forYou.isError ? (
         <LoadError message={t("inbox.forYouLoadFailed")} onRetry={() => void forYou.refetch()} />
       ) : (forYou.isPending ? (
@@ -858,7 +697,7 @@ export function ForYouView() {
       ) : (
         <ForYouSections
           data={forYou.data}
-          order={strip.map((tile) => tile.id)}
+          order={order}
           editing={editing}
           hasScheduleDecisions={hasScheduleDecisions}
           lineFiltered={selectedLineId !== undefined}
@@ -1091,7 +930,7 @@ function ForYouSections({
 }: {
   data: ForYou;
   /** #540: the urgency order, which the default layout follows. */
-  order: readonly DashboardTileId[];
+  order: readonly QueueId[];
   /** #736: the member is arranging the page. */
   editing: boolean;
   hasScheduleDecisions: boolean;
@@ -1106,7 +945,7 @@ function ForYouSections({
   const saveHidden = useSetHiddenPanels();
   const [announcement, setAnnouncement] = useState("");
 
-  const { waiting_on_you, my_tasks, unread, triage } = data;
+  const { waiting_on_you, my_tasks, triage } = data;
   const textAlerts = data.text_alerts ?? [];
   // #293: absent from an older Worker, which is "no reminders".
   const followUps = data.follow_ups ?? [];
@@ -1114,7 +953,6 @@ function ForYouSections({
   const {totals} = data;
   const waitingTotal = totals?.waiting_on_you ?? waiting_on_you.length;
   const tasksTotal = totals?.my_tasks ?? my_tasks.length;
-  const unreadTotal = totals?.unread ?? unread.length;
   const triageConvTotal = totals?.triage_conversations ?? triage?.conversations.length ?? 0;
   const triageTaskTotal = totals?.triage_tasks ?? triage?.tasks.length ?? 0;
   const triageCount = triageConvTotal + triageTaskTotal;
@@ -1126,7 +964,6 @@ function ForYouSections({
     followUps.length === 0 &&
     waiting_on_you.length === 0 &&
     my_tasks.length === 0 &&
-    unread.length === 0 &&
     triageCount === 0;
 
   const layout = stored ?? defaultDashboardLayout(order);
@@ -1138,7 +975,6 @@ function ForYouSections({
     unassigned: triageCount,
     waiting: waiting_on_you.length > 0 ? waitingTotal : 0,
     tasks: my_tasks.length > 0 ? tasksTotal : 0,
-    unread: unread.length > 0 ? unreadTotal : 0,
   };
   const offPage = QUEUE_PANEL_IDS.filter((id) => !onPage.has(id) && (queueCounts[id] ?? 0) > 0).map(
     (id) => ({ id, count: queueCounts[id] ?? 0 }),
@@ -1199,7 +1035,7 @@ function ForYouSections({
       </Section>
     ),
     unassigned: triageCount > 0 && (
-      <Section id="for-you-unassigned" label={t("inbox.forYouSectionUnassigned")} count={triageCount}>
+      <Section label={t("inbox.forYouSectionUnassigned")} count={triageCount}>
         {triage?.conversations.map((item) => (
           <TriageConvRow key={item.conversation_id} item={item} />
         ))}
@@ -1224,7 +1060,7 @@ function ForYouSections({
       </Section>
     ),
     waiting: waiting_on_you.length > 0 && (
-      <Section id="for-you-waiting" label={t("inbox.forYouSectionWaiting")} count={waitingTotal}>
+      <Section label={t("inbox.forYouSectionWaiting")} count={waitingTotal}>
         {waiting_on_you.map((item) => (
           <WaitingRow key={item.conversation_id} item={item} />
         ))}
@@ -1239,7 +1075,7 @@ function ForYouSections({
       </Section>
     ),
     tasks: my_tasks.length > 0 && (
-      <Section id="for-you-tasks" label={t("inbox.forYouSectionTasks")} count={tasksTotal}>
+      <Section label={t("inbox.forYouSectionTasks")} count={tasksTotal}>
         {my_tasks.map((task) => (
           <TaskRow key={task.task_id} task={task} />
         ))}
@@ -1249,19 +1085,6 @@ function ForYouSections({
           total={tasksTotal}
           href="/tasks"
           label={t("inbox.forYouOverflowOpenTasks")}
-        />
-      </Section>
-    ),
-    unread: unread.length > 0 && (
-      <Section id="for-you-unread" label={t("inbox.forYouSectionUnread")} count={unreadTotal}>
-        {unread.map((item) => (
-          <ConversationQueueRow key={item.conversation_id} item={item} unread />
-        ))}
-        <Overflow
-          shown={unread.length}
-          total={unreadTotal}
-          href="/inbox?assignee=me&unread=true"
-          label={t("inbox.forYouOverflowRestInInbox")}
         />
       </Section>
     ),
@@ -1284,11 +1107,7 @@ function ForYouSections({
           read before anything else. */}
       <SpamReviewSection />
       {textAlerts.length > 0 && (
-        <Section
-          id="for-you-text-alerts"
-          label={t("inbox.forYouTextAlerts")}
-          count={textAlerts.length}
-        >
+        <Section label={t("inbox.forYouTextAlerts")} count={textAlerts.length}>
           {textAlerts.map((item) => (
             <TextAlertRow key={`${item.conversation_id}:${item.kind}`} item={item} />
           ))}

@@ -2,9 +2,8 @@ import type { ForYou } from "@/lib/api/types";
 
 /**
  * The number of distinct things needing the reader, for the line above the
- * queue. Conversations are counted once however many sections carry them:
- * "waiting on you" and "unread" overlap by design, since the second is a
- * cross-cut of the first rather than a separate pile of work.
+ * queue. Conversations are counted once however many sections carry them: one
+ * can be both waiting and due a reminder.
  *
  * #306: this counts the ROWS, and the rows are capped at the section limit, so
  * it is bounded by the page size rather than by the work — a member with 60
@@ -17,11 +16,10 @@ export function countDistinctWork(data: ForYou): number {
   const conversations = new Set<string>();
   for (const row of data.waiting_on_you) conversations.add(row.conversation_id);
   for (const row of data.text_alerts ?? []) conversations.add(row.conversation_id);
-  for (const row of data.unread) conversations.add(row.conversation_id);
   // #293: a due reminder is work. Leaving it out here made the header say
   // "You're all caught up" while a section below it listed a quote to chase —
   // the exact "the count lies in the other direction" this feature is about.
-  // The Set is what keeps it honest when the same thread is also unread.
+  // The Set is what keeps it honest when the same thread is also waiting.
   for (const row of data.follow_ups ?? []) conversations.add(row.conversation_id);
   for (const row of data.triage?.conversations ?? []) {
     conversations.add(row.conversation_id);

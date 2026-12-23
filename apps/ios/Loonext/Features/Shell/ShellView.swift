@@ -1067,7 +1067,7 @@ struct ShellView: View {
         // resurrect a just-cleared dot (#201).
         if let badges { notifReadState.offerServerCount(badges.count) }
         counts.apply(
-            forYou: forYou.map { $0.waiting_on_you.count + $0.my_tasks.count + $0.unread.count },
+            forYou: forYou.map { $0.waiting_on_you.count + $0.my_tasks.count },
             unread: badges?.unread_conversations,
             openTasks: openTasks
         )
