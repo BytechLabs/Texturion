@@ -50,6 +50,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { PageFrame } from "@/components/ui/page-frame";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
@@ -923,7 +924,7 @@ export default function ContactDetailPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 md:px-6">
+    <PageFrame className="space-y-6">
       <Link
         href="/contacts"
         className="inline-flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
@@ -933,6 +934,6 @@ export default function ContactDetailPage({
       </Link>
 
       {contactBody}
-    </div>
+    </PageFrame>
   );
 }
