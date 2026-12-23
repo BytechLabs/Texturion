@@ -10,6 +10,7 @@ import {
   PLAN_PRICE_CENTS,
 } from "@loonext/shared";
 import { sayEnglish } from "@/i18n/translate";
+import type { ReferralsView } from "@/lib/api/billing";
 import { ApiError } from "@/lib/api/error";
 import { PLAN_PRICING } from '@/lib/api/types';
 import type { CompanyView } from '@/lib/api/types';
@@ -100,7 +101,9 @@ const {
   toasted,
   activeRole,
   heldNumbers,
+  referrals,
 } = vi.hoisted(() => ({
+  referrals: { data: undefined as ReferralsView | undefined },
   portal: { mutate: vi.fn(), isPending: false },
   /**
    * #523 GET /v1/billing/held-numbers. `asked` records the caller's `enabled`
@@ -228,7 +231,7 @@ vi.mock("@/lib/api/billing", () => ({
   useSetModule: () => ({ mutate: vi.fn(), isPending: false }),
   usePrepayOffer: () => ({ data: undefined }),
   useBuyPrepaidYear: () => ({ mutate: vi.fn(), isPending: false }),
-  useReferrals: () => ({ data: undefined }),
+  useReferrals: () => referrals,
 }));
 vi.mock("@/lib/api/contacts-export-hook", () => ({
   useExportContacts: () => exportContacts,
@@ -2358,6 +2361,33 @@ describe("#315 the billing screen is gated by capability, not by rank", () => {
     expect(copy).toContain("owner");
     expect(copy).not.toContain("admins can");
     expect(copy).not.toContain("only owners");
+  });
+});
+
+describe("the order of the billing screen", () => {
+  afterEach(() => {
+    referrals.data = undefined;
+  });
+
+  it("ORDER-1: the referral has its own card, below the way out", () => {
+    activeRole.current = "owner";
+    referrals.data = {
+      code: "CREW-4821",
+      link: "https://loonext.com/r/CREW-4821",
+      referrals: [],
+      rewarded_this_year: 0,
+      reward_cap_per_year: 3,
+    };
+    companyQuery.data = company({ subscription_status: "active", canceled_at: null });
+    render(<BillingSettingsPage />);
+
+    const plan = document.querySelector("#plan")!;
+    const referral = document.querySelector("#referral")!;
+    const exit = screen.getByRole("button", { name: CANCEL_ACTION });
+    expect(plan.contains(referral)).toBe(false);
+    expect(exit.compareDocumentPosition(referral)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 });
 
