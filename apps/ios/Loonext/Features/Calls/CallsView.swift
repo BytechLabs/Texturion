@@ -394,7 +394,7 @@ struct CallsView: View {
             Task {
                 do {
                     try await manager.placeCall(
-                        displayName: callerDisplayName(call),
+                        displayName: callerDisplayName(call, locale: appLocale),
                         conversationId: call.conversation_id,
                         contactId: call.contact_id,
                         to: call.conversation_id == nil && call.contact_id == nil
@@ -519,7 +519,7 @@ struct CallsView: View {
                 graph: graph,
                 companyId: companyId,
                 conversationId: conversationId,
-                callerName: callerDisplayName(call),
+                callerName: callerDisplayName(call, locale: appLocale),
                 callId: call.id,
                 requested: taskRequestBinding(for: call)
             )
@@ -881,13 +881,13 @@ private struct OngoingCallRow: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var name: String { callerDisplayName(call) }
+    private var name: String { callerDisplayName(call, locale: appLocale) }
 
     private var phase: OngoingPhase { ongoingPhase(call) }
 
     var body: some View {
         HStack(alignment: .center, spacing: 11) {
-            InitialsAvatar(name: name, size: 38)
+            InitialsAvatar(name: knownCaller(call), size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                     .font(.golos(13.5, weight: .semibold))
@@ -973,7 +973,7 @@ private struct CallRow: View {
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var textSize
 
-    private var name: String { callerDisplayName(call) }
+    private var name: String { callerDisplayName(call, locale: appLocale) }
 
     private var primaryAction: CallRowAction? { callPrimaryAction(call) }
 
@@ -1133,7 +1133,7 @@ private struct CallRowSummary: View {
     var body: some View {
         let largeText = textSize.isAccessibilitySize
         HStack(alignment: .center, spacing: 11) {
-                InitialsAvatar(name: name, size: 38)
+                InitialsAvatar(name: knownCaller(call), size: 38)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name)
                         .font(.golos(13.5, weight: .semibold))

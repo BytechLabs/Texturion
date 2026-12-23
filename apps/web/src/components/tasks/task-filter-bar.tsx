@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/command";
 import { SavedViewsMenu } from "@/components/saved-views/saved-views-menu";
 import { usePhoneLine } from "@/components/shell/phone-line";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FilterButton } from "@/components/ui/filter-button";
 import { Input } from "@/components/ui/input";
@@ -74,49 +75,51 @@ export function TaskFilterBar({
   if (count === 1 && state.unassigned) selected = "unassigned";
   return (
     <div className="space-y-2.5">
-      <TaskSearch state={state} onChange={onChange} />
-      <div className="flex flex-wrap items-center gap-1.5">
-        <SimpleSelect ariaLabel={t("tasks.taskPresets")} value={selected} className="w-auto"
-          onValueChange={(value) => {
-            const base = { view: state.view, tab: "all" as const };
-            onChange({ ...base, ...(value === "mine" && { assignee: "me" }), ...(value === "unassigned" && { unassigned: true }) });
-          }}
-          options={[
-            { value: "all", label: t("tasks.allTasks") },
-            { value: "mine", label: t("tasks.myWork") },
-            { value: "unassigned", label: t("tasks.unassigned") },
-            ...(selected === "custom" ? [{ value: "custom", label: t("tasks.customTasks"), disabled: true }] : []),
-          ]}
-        />
-        <FilterPopover state={state} onChange={onChange} />
-        {state.view === "list" && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button" className="hidden min-h-10 rounded-md border border-input bg-background px-3 text-sm md:block">{t("tasks.columns")}</button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-56">
-              {TASK_COLUMNS.map((column) => {
-                const selectedColumns = state.columns ?? TASK_COLUMNS;
-                return <label key={column} className="flex min-h-10 items-center gap-2 text-sm">
-                  <Checkbox checked={selectedColumns.includes(column)} onCheckedChange={(checked) =>
-                    onChange({ ...state, columns: TASK_COLUMNS.filter((value) =>
-                      value === column ? checked === true : selectedColumns.includes(value)) })
-                  } />{t(COLUMN_LABELS[column])}
-                </label>;
-              })}
-            </PopoverContent>
-          </Popover>
-        )}
-        <SavedViewsMenu
-          surface="tasks"
-          isCurrent={(view) => taskViewMatches(view, state, userId)}
-          onApply={(view) => onChange(viewToTaskState(view, userId, state))}
-          currentFilters={() => taskStateToView(state, userId)}
-          suggestName={() => suggestTaskViewName(state, t)}
-          hasFilters={count > 0 || state.view !== "list" || state.columns !== undefined}
-          saveDescription={t("tasks.viewSaveDescription")}
-          shareNote={t("tasks.viewShareNote")}
-        />
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+        <TaskSearch state={state} onChange={onChange} />
+        <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
+          <SimpleSelect ariaLabel={t("tasks.taskPresets")} value={selected} className="w-auto"
+            onValueChange={(value) => {
+              const base = { view: state.view, tab: "all" as const };
+              onChange({ ...base, ...(value === "mine" && { assignee: "me" }), ...(value === "unassigned" && { unassigned: true }) });
+            }}
+            options={[
+              { value: "all", label: t("tasks.allTasks") },
+              { value: "mine", label: t("tasks.myWork") },
+              { value: "unassigned", label: t("tasks.unassigned") },
+              ...(selected === "custom" ? [{ value: "custom", label: t("tasks.customTasks"), disabled: true }] : []),
+            ]}
+          />
+          <FilterPopover state={state} onChange={onChange} />
+          {state.view === "list" && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="hidden md:inline-flex">{t("tasks.columns")}</Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-56">
+                {TASK_COLUMNS.map((column) => {
+                  const selectedColumns = state.columns ?? TASK_COLUMNS;
+                  return <label key={column} className="flex min-h-10 items-center gap-2 text-sm">
+                    <Checkbox checked={selectedColumns.includes(column)} onCheckedChange={(checked) =>
+                      onChange({ ...state, columns: TASK_COLUMNS.filter((value) =>
+                        value === column ? checked === true : selectedColumns.includes(value)) })
+                    } />{t(COLUMN_LABELS[column])}
+                  </label>;
+                })}
+              </PopoverContent>
+            </Popover>
+          )}
+          <SavedViewsMenu
+            surface="tasks"
+            isCurrent={(view) => taskViewMatches(view, state, userId)}
+            onApply={(view) => onChange(viewToTaskState(view, userId, state))}
+            currentFilters={() => taskStateToView(state, userId)}
+            suggestName={() => suggestTaskViewName(state, t)}
+            hasFilters={count > 0 || state.view !== "list" || state.columns !== undefined}
+            saveDescription={t("tasks.viewSaveDescription")}
+            shareNote={t("tasks.viewShareNote")}
+          />
+        </div>
       </div>
       {/* #711: only while something is applied. */}
       {taskFilterCount(state) > 0 && <ChipRow state={state} onChange={onChange} />}
@@ -207,7 +210,7 @@ function TaskSearch({
 
   return (
     <SearchField
-      containerClassName="max-w-md"
+      containerClassName="w-full max-w-md"
       value={text}
       onValueChange={setSearch}
       placeholder={t("tasks.searchPlaceholder")}

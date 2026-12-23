@@ -2648,6 +2648,8 @@ export interface ForYouWaiting {
   has_overdue_task: boolean;
   /** 0 overdue-task · 1 waiting · 2 unread · 3 new (lower = more urgent). */
   urgency: number;
+  /** Absent from an older Worker, null when nothing has been said yet. */
+  last_message?: ConversationSnippet | null;
 }
 
 export interface ForYouTextAlert {
@@ -2674,6 +2676,8 @@ export interface ForYouFollowUp {
   due_at: string;
   /** The reason you gave, if you gave one. */
   note: string | null;
+  /** Absent from an older Worker, null when nothing has been said yet. */
+  last_message?: ConversationSnippet | null;
 }
 
 /** One task card in the /for-you "Your tasks" section. */
@@ -2697,6 +2701,8 @@ export interface ForYouUnread {
   contact: ContactSummary | null;
   assigned_user_id: string | null;
   last_message_at: string;
+  /** Absent from an older Worker, null when nothing has been said yet. */
+  last_message?: ConversationSnippet | null;
 }
 
 /** One unassigned conversation in the owner/admin "Needs an owner" strip. */
@@ -2706,6 +2712,8 @@ export interface ForYouTriageConversation {
   contact: ContactSummary | null;
   last_message_at: string;
   unread: boolean;
+  /** Absent from an older Worker, null when nothing has been said yet. */
+  last_message?: ConversationSnippet | null;
 }
 
 /** One unassigned task in the owner/admin "Needs an owner" strip. */

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * #745 — the Export button downloads the current view at once.
+ * #745 — Export downloads the current view at once.
  *
  * It used to queue a regulatory data export. What matters now: one click, the
  * view's own filters go to the download, nothing is queued, and a toast appears
@@ -11,7 +11,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/error";
 import { DropdownMenu, DropdownMenuContent } from "@/components/ui/dropdown-menu";
-import { ExportTasks, ExportTasksMenuItem } from "./export-tasks";
+import type { TaskListFilters } from "@/lib/api/task-filters";
+import { ExportTasksMenuItem } from "./export-tasks";
 
 const { download, toastSuccess, toastError, role } = vi.hoisted(() => ({
   download: vi.fn(),
@@ -31,7 +32,15 @@ vi.mock("sonner", () => ({
   toast: { success: toastSuccess, error: toastError },
 }));
 
-
+function renderExport(filters: TaskListFilters = {}) {
+  return render(
+    <DropdownMenu open>
+      <DropdownMenuContent>
+        <ExportTasksMenuItem filters={filters} />
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  );
+}
 
 beforeEach(() => {
   role.current = "owner";
@@ -47,15 +56,15 @@ describe("#745 exporting the tasks in view", () => {
   it("ET-1: is absent for somebody who cannot take customer data out", () => {
     for (const who of ["member", "read_only"]) {
       role.current = who;
-      const { container } = render(<ExportTasks filters={{}} />);
-      expect(container.innerHTML, who).toBe("");
+      renderExport();
+      expect(screen.queryByRole("menuitem"), who).toBeNull();
       cleanup();
     }
   });
 
   it("ET-2: one click downloads with the filters of the current view", async () => {
     const filters = { status: "open" as const, assigned_user_id: "me", priority: ["high" as const] };
-    render(<ExportTasks filters={filters} />);
+    renderExport(filters);
     fireEvent.click(screen.getByText("Export this list"));
 
     await waitFor(() => expect(download).toHaveBeenCalledOnce());
@@ -63,7 +72,7 @@ describe("#745 exporting the tasks in view", () => {
   });
 
   it("ET-3: a download that works says nothing", async () => {
-    render(<ExportTasks filters={{}} />);
+    renderExport();
     fireEvent.click(screen.getByText("Export this list"));
 
     await waitFor(() => expect(download).toHaveBeenCalledOnce());
@@ -73,7 +82,7 @@ describe("#745 exporting the tasks in view", () => {
 
   it("ET-4: shows the server's reason when it refuses", async () => {
     download.mockRejectedValue(new ApiError("forbidden", "Not allowed.", 403));
-    render(<ExportTasks filters={{}} />);
+    renderExport();
     fireEvent.click(screen.getByText("Export this list"));
 
     await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
@@ -82,7 +91,7 @@ describe("#745 exporting the tasks in view", () => {
 
   it("ET-5: a failure with no reason still tells them it failed", async () => {
     download.mockRejectedValue(new Error("network"));
-    render(<ExportTasks filters={{}} />);
+    renderExport();
     fireEvent.click(screen.getByText("Export this list"));
 
     await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
@@ -90,22 +99,8 @@ describe("#745 exporting the tasks in view", () => {
   });
 
   it("ET-6: says it covers this view, not the workspace's data export", () => {
-    render(<ExportTasks filters={{}} />);
+    renderExport();
     const note = screen.getByTitle(/tasks in this view/);
     expect(note.getAttribute("title")).not.toMatch(/background|Settings/);
-  });
-
-  it("ET-7: the phone menu's item downloads the same view", async () => {
-    const filters = { status: "open" as const };
-    render(
-      <DropdownMenu open>
-        <DropdownMenuContent>
-          <ExportTasksMenuItem filters={filters} />
-        </DropdownMenuContent>
-      </DropdownMenu>,
-    );
-    fireEvent.click(screen.getByRole("menuitem", { name: "Export this list" }));
-
-    await waitFor(() => expect(download).toHaveBeenCalledWith(filters));
   });
 });
