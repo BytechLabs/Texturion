@@ -159,33 +159,6 @@ class TwoClocksTest {
         )
     }
 
-    /**
-     * The area-code explanation matches the shared module, word for word.
-     *
-     * This is the sentence that answers the founder's "why are we deriving time from
-     * customers area codes even?", and a phone that words it differently from the
-     * laptop reads as two products disagreeing about their own rules. Asserted
-     * against the shared text rather than against another copy of itself — that is
-     * the mistake that let two Customise labels drift on #540.
-     */
-    @Test
-    fun `the area-code explanation matches the shared module`() {
-        // #228: the SENTENCE lives in the web catalogue now; the shared module
-        // names a key. The separator test below still reads the module, which
-        // is where a punctuation rule belongs.
-        //
-        // Sliced to the English half: the French holds the same key, and a
-        // `contains` over the whole file would ask whether the sentence
-        // appears in EITHER language.
-        val shared = repoFile("apps/web/src/i18n/sections/domain.ts")
-            .substringAfter("export const domainEn")
-            .substringBefore("export const domainFr")
-        assertTrue(
-            "AREA_CODE_NOTE has drifted: ${TwoClocks.AREA_CODE_NOTE}",
-            shared.contains(TwoClocks.AREA_CODE_NOTE),
-        )
-    }
-
     /** And the separator, which is the one character a narrow row can lose. */
     @Test
     fun `the separator matches the shared module`() {

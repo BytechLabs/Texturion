@@ -680,11 +680,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.agoSinceWriting" to "since you started writing",
 
         // --- The destination clock (#225 / D49 / #539) --------------------------
-        "thread.theirTimeAbout" to "It's about {time} where they are ({source}).",
-        "thread.clockFromContact" to "set on their contact",
-        "thread.clockFromAreaCode" to "from their area code",
-        "thread.clockFromWorkspace" to
-            "your workspace's timezone — we don't know theirs",
+        "thread.theirTimeSet" to "It's about {time} where they are.",
+        "thread.theirTimeAreaCode" to "It's about {time} where they are, going by their area code.",
+        "thread.theirTimeUnknown" to
+            "It's about {time} at your business. We don't know their timezone.",
+        "thread.setTheirTimezone" to "Set their timezone",
 
         // --- The durable outbox (#234) ------------------------------------------
         "thread.outboxStale" to
@@ -1534,12 +1534,12 @@ object ThreadStrings : AppStrings.Section {
         "thread.agoSinceWriting" to "depuis que vous avez commencé à écrire",
 
         // --- The destination clock ---------------------------------------------------------
-        "thread.theirTimeAbout" to "Il est environ {time} chez lui ({source}).",
-        "thread.clockFromContact" to "inscrit à sa fiche de contact",
-        "thread.clockFromAreaCode" to "d'après son indicatif régional",
-        "thread.clockFromWorkspace" to
-            "le fuseau horaire de votre espace de travail — nous ne connaissons " +
-            "pas le sien",
+        "thread.theirTimeSet" to "Il est environ {time} chez lui.",
+        "thread.theirTimeAreaCode" to
+            "Il est environ {time} chez lui, d'après son indicatif régional.",
+        "thread.theirTimeUnknown" to
+            "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
+        "thread.setTheirTimezone" to "Régler son fuseau horaire",
 
         // --- The durable outbox -----------------------------------------------------------
         "thread.outboxStale" to

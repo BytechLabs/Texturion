@@ -1596,6 +1596,12 @@ private struct ThreadBody: View {
         } else {
             onNewQuote = nil
         }
+        let onSetTheirTimezone: (@MainActor () -> Void)?
+        if viewerReadOnly {
+            onSetTheirTimezone = nil
+        } else {
+            onSetTheirTimezone = { @MainActor in AppRouter.shared.openContactId = detail.contact.id }
+        }
         return ThreadComposerView(
             state: composer,
             noteOnly: detail.viewer_level == "note",
@@ -1701,7 +1707,8 @@ private struct ThreadBody: View {
             onScheduleSend: onScheduleSend,
             // #690: `#` in a note points at a task, contact or conversation.
             searchReferences: referenceSearchClosure(graph: graph, companyId: detail.company_id),
-            onNewQuote: onNewQuote
+            onNewQuote: onNewQuote,
+            onSetTheirTimezone: onSetTheirTimezone
         )
     }
 }

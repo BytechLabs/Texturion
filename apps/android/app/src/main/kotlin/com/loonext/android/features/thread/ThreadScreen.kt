@@ -1421,6 +1421,11 @@ private fun ThreadLoaded(
                 ?.number_e164,
             // Reuse drafts already paid for until a message moves the thread.
             destinationClock = detail.destination_clock,
+            onSetTheirTimezone = if (viewerReadOnly) {
+                null
+            } else {
+                onOpenContact?.let { open -> { open(detail.contact.id) } }
+            },
             draftCacheKey = DraftSuggestionsCache.keyOf(
                 controller.conversationId,
                 detail.last_message_at,

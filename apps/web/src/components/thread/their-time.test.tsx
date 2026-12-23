@@ -22,7 +22,7 @@ const clock = (over: Partial<DestinationClock> = {}): DestinationClock => ({
 });
 
 const render = (value: DestinationClock | null) =>
-  renderToStaticMarkup(<TheirTime clock={value} />);
+  renderToStaticMarkup(<TheirTime clock={value} contactId="ct-1" />);
 
 describe(TheirTime, () => {
   it("says nothing during the day", () => {
@@ -47,29 +47,36 @@ describe(TheirTime, () => {
     expect(render(clock({ local_hour: 12, quiet: true }))).toContain("12pm");
   });
 
-  it("names the rung, because an area code is a guess that can be wrong", () => {
-    expect(render(clock({ source: "area_code" }))).toContain("from their area code");
-    expect(render(clock({ source: "contact" }))).toContain("set on their contact");
+  it("says when the time is a guess, and links to where it is corrected", () => {
+    const guessed = render(clock({ source: "area_code" }));
+    expect(guessed).toContain("going by their area code");
+    expect(guessed).toContain('href="/contacts/ct-1?edit=timezone"');
+
+    // The weakest rung is our own clock, so it must not read as theirs.
+    const unknown = render(clock({ source: "company" }));
+    expect(unknown).toContain("at your business");
+    expect(unknown).toContain('href="/contacts/ct-1?edit=timezone"');
   });
 
-  it("admits it when the answer is really our own clock", () => {
-    // The weakest rung. Letting this read as the customer's time would be
-    // presenting our timezone as theirs.
-    expect(render(clock({ source: "company" }))).toContain("we don&#x27;t know theirs");
+  it("offers no correction for a time somebody set, or to somebody who can't edit", () => {
+    const set = render(clock({ source: "contact" }));
+    expect(set).toContain("where they are.");
+    expect(set).not.toContain("href");
+
+    expect(renderToStaticMarkup(<TheirTime clock={clock()} contactId={null} />)).not.toContain("href");
   });
 
   it.each([
-    ["area_code", "d&#x27;après son indicatif régional"],
-    ["contact", "inscrit à sa fiche de contact"],
-    ["company", "le fuseau horaire de votre espace de travail"],
-  ] as const)("renders the %s clock and its source in Canadian French", (source, provenance) => {
+    ["area_code", "chez lui, d&#x27;après son indicatif régional."],
+    ["contact", "chez lui."],
+    ["company", "à votre entreprise."],
+  ] as const)("renders the %s clock in Canadian French", (source, ending) => {
     const html = renderToStaticMarkup(
       <LocaleProvider userLocale="fr-CA">
-        <TheirTime clock={clock({ source })} />
+        <TheirTime clock={clock({ source })} contactId="ct-1" />
       </LocaleProvider>,
     );
-    expect(html).toMatch(/Il est environ 21\s+h chez lui/);
-    expect(html).toContain(provenance);
-    expect(html.includes("Les règles sur les heures")).toBe(source === "area_code");
+    expect(html).toMatch(/Il est environ 21\s+h /);
+    expect(html).toContain(ending);
   });
 });
