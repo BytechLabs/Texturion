@@ -1,5 +1,6 @@
 "use client";
 
+import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -79,7 +80,7 @@ export function TasksPage({ saved }: { saved?: SavedView } = {}) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-6 md:px-6 md:py-8">
+    <PageFrame className="space-y-5">
       <header className="space-y-4">
         <PageHeader
           title={saved?.name ?? t("tasks.pageTitle")}
@@ -109,7 +110,7 @@ export function TasksPage({ saved }: { saved?: SavedView } = {}) {
       </header>
 
       <ViewBody state={state} />
-    </div>
+    </PageFrame>
   );
 }
 

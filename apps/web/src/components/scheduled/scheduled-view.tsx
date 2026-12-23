@@ -40,6 +40,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { sendAtLabel } from "@/components/thread/scheduled-strip";
 import { RecordContextMenu } from "@/components/ui/record-menu";
+import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { ConversationsNavigation } from "@/components/shell/conversations-navigation";
 import { usePhoneLine } from "@/components/shell/phone-line";
@@ -111,21 +112,23 @@ export function ScheduledView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6">
+    <>
       <ConversationsNavigation />
-      <PageHeader
-        title={t("tasks.scheduledTitle")}
-        description={
-          rows.length === 0
-            ? undefined
-            : (rows.length === 1
-              ? t("tasks.scheduledOneWaiting")
-              : t("tasks.scheduledManyWaiting", { count: rows.length }))
-        }
-      />
+      <PageFrame className="space-y-6">
+        <PageHeader
+          title={t("tasks.scheduledTitle")}
+          description={
+            rows.length === 0
+              ? undefined
+              : (rows.length === 1
+                ? t("tasks.scheduledOneWaiting")
+                : t("tasks.scheduledManyWaiting", { count: rows.length }))
+          }
+        />
 
-      {scheduledRows}
-    </div>
+        {scheduledRows}
+      </PageFrame>
+    </>
   );
 }
 

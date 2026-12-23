@@ -2,6 +2,7 @@
 
 import { SettingsCard } from "@/components/settings/section";
 import { TrashList } from "@/components/settings/trash-list";
+import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { useT } from "@/i18n/provider";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
@@ -17,7 +18,7 @@ export default function TrashPage() {
   const canDelete = useCanDeleteRecords();
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 md:px-6">
+    <PageFrame className="space-y-6">
       <PageHeader title={t("trash.title")} description={t("trash.description")} />
       {canDelete ? (
         <TrashList />
@@ -28,6 +29,6 @@ export default function TrashPage() {
           </p>
         </SettingsCard>
       )}
-    </div>
+    </PageFrame>
   );
 }

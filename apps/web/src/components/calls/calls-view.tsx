@@ -13,6 +13,7 @@
  * is gone — there is no module state to warn about.
  */
 import { ListSkeleton } from "@/components/ui/list-skeleton";
+import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { isCallEndReason, isCallRouting } from "@loonext/shared";
@@ -195,76 +196,78 @@ export function CallsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6">
-      {/* Wraps on a phone: the title, the phone status, Dial and the three
-          filters do not fit on one 390px line, and without this the filter
-          group ran off the right edge with "Voicemail" cut in half. */}
+    <>
       <ConversationsNavigation />
-      <PageHeader
-        title={t("shell.navCalls")}
-        status={<SoftphoneStatus />}
-        primary={
-          <Dialer
-            trigger={
-              <Button size="sm">
-                <Grid3x3 className="size-4" strokeWidth={1.75} aria-hidden />
-                {t("shell.dial")}
-              </Button>
-            }
-          />
-        }
-      />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl<CallOutcomeFilter | "all">
-          ariaLabel={t("shell.filterCalls")}
-          value={outcome ?? "all"}
-          options={FILTERS.map((filter) => ({ value: filter.value ?? "all", label: t(filter.labelKey) }))}
-          onChange={(next) => updateSearch((params) => {
-            if (next === "all") params.delete("outcome");
-            else params.set("outcome", next);
-          })}
+      <PageFrame className="space-y-6">
+        {/* Wraps on a phone: the title, the phone status, Dial and the three
+            filters do not fit on one 390px line, and without this the filter
+            group ran off the right edge with "Voicemail" cut in half. */}
+        <PageHeader
+          title={t("shell.navCalls")}
+          status={<SoftphoneStatus />}
+          primary={
+            <Dialer
+              trigger={
+                <Button size="sm">
+                  <Grid3x3 className="size-4" strokeWidth={1.75} aria-hidden />
+                  {t("shell.dial")}
+                </Button>
+              }
+            />
+          }
         />
-      </div>
-      {reason && (
-        <div className="flex items-center gap-1.5 pb-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-secondary py-0.5 pl-2 pr-1 text-[11px] font-medium text-secondary-foreground">
-            {reasonLabel ?? reason}
-            <button
-              type="button"
-              onClick={() => replaceSearch("")}
-              aria-label={t("inbox.removeFilterAria", { label: reasonLabel ?? reason })}
-              className="tap-target rounded-full p-0.5 text-muted-foreground transition-colors duration-150 ease-out hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="size-3" strokeWidth={1.75} aria-hidden />
-            </button>
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl<CallOutcomeFilter | "all">
+            ariaLabel={t("shell.filterCalls")}
+            value={outcome ?? "all"}
+            options={FILTERS.map((filter) => ({ value: filter.value ?? "all", label: t(filter.labelKey) }))}
+            onChange={(next) => updateSearch((params) => {
+              if (next === "all") params.delete("outcome");
+              else params.set("outcome", next);
+            })}
+          />
         </div>
-      )}
-
-      {/* #210: who is holding the line, pinned above the log. */}
-      <OngoingCalls calls={ongoing} />
-
-      <section>
-        <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
-          {t("shell.recentCalls")}
-        </h2>
-        <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
-          {callRows}
-        </div>
-        {calls.hasNextPage && (
-          <div className="flex justify-center pt-3">
-            <Button
-              variant="ghost"
-              onClick={() => void calls.fetchNextPage()}
-              disabled={calls.isFetchingNextPage}
-            >
-              {calls.isFetchingNextPage
-                ? t("shell.loading")
-                : t("shell.loadMore")}
-            </Button>
+        {reason && (
+          <div className="flex items-center gap-1.5 pb-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-secondary py-0.5 pl-2 pr-1 text-[11px] font-medium text-secondary-foreground">
+              {reasonLabel ?? reason}
+              <button
+                type="button"
+                onClick={() => replaceSearch("")}
+                aria-label={t("inbox.removeFilterAria", { label: reasonLabel ?? reason })}
+                className="tap-target rounded-full p-0.5 text-muted-foreground transition-colors duration-150 ease-out hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-3" strokeWidth={1.75} aria-hidden />
+              </button>
+            </span>
           </div>
         )}
-      </section>
-    </div>
+
+        {/* #210: who is holding the line, pinned above the log. */}
+        <OngoingCalls calls={ongoing} />
+
+        <section>
+          <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
+            {t("shell.recentCalls")}
+          </h2>
+          <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
+            {callRows}
+          </div>
+          {calls.hasNextPage && (
+            <div className="flex justify-center pt-3">
+              <Button
+                variant="ghost"
+                onClick={() => void calls.fetchNextPage()}
+                disabled={calls.isFetchingNextPage}
+              >
+                {calls.isFetchingNextPage
+                  ? t("shell.loading")
+                  : t("shell.loadMore")}
+              </Button>
+            </div>
+          )}
+        </section>
+      </PageFrame>
+    </>
   );
 }
