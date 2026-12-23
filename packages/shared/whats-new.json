@@ -10,6 +10,84 @@
   ],
   "entries": [
     {
+      "id": "forYouNeedsAnswer",
+      "date": "2026-12-23",
+      "href": "/for-you",
+      "en": {
+        "title": "For you lists only who needs an answer",
+        "body": "Each customer appears once, with what they wrote. Answering takes them off the list, and their next text or missed call puts them back."
+      },
+      "fr": {
+        "title": "Pour vous : seulement ceux à qui répondre",
+        "body": "Chaque client apparaît une seule fois, avec son message. Répondre le retire de la liste, et son prochain texto ou appel manqué l’y remet."
+      }
+    },
+    {
+      "id": "fasterHoursAndMessages",
+      "date": "2026-12-23",
+      "href": "/settings/away-reply",
+      "en": {
+        "title": "Set your hours and automatic messages in minutes",
+        "body": "Start business hours from a usual week, pick days off on a calendar, and edit your automatic messages instead of retyping them."
+      },
+      "fr": {
+        "title": "Vos heures et messages automatiques en minutes",
+        "body": "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et modifiez vos messages automatiques sans les réécrire."
+      }
+    },
+    {
+      "id": "notificationsInOneStep",
+      "date": "2026-12-23",
+      "href": "/settings/notifications",
+      "en": {
+        "title": "Choose how often you are notified in one step",
+        "body": "Get push notifications straight away, grouped up or once a day. Quiet hours and the daily summary come with times already filled in."
+      },
+      "fr": {
+        "title": "Choisissez vos notifications en une étape",
+        "body": "Recevez vos notifications tout de suite, regroupées ou une fois par jour. Les heures calmes et le résumé quotidien ont déjà des heures proposées."
+      }
+    },
+    {
+      "id": "notePhotosInConversation",
+      "date": "2026-12-23",
+      "href": "/inbox",
+      "en": {
+        "title": "See photos and files on notes in the conversation",
+        "body": "Photos on an internal note show as pictures, recordings play in place, and other files have a download button. Your whole crew sees them straight away."
+      },
+      "fr": {
+        "title": "Voyez photos et fichiers dans les notes",
+        "body": "Les photos d’une note interne s’affichent dans la conversation, les enregistrements s’y écoutent et les autres fichiers se téléchargent. Toute l’équipe les voit aussitôt."
+      }
+    },
+    {
+      "id": "customerDetailsInOneCard",
+      "date": "2026-12-23",
+      "href": "/contacts",
+      "en": {
+        "title": "Everything about a customer in one card",
+        "body": "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top."
+      },
+      "fr": {
+        "title": "Tout sur un client dans une seule carte",
+        "body": "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page."
+      }
+    },
+    {
+      "id": "whatLouDoes",
+      "date": "2026-12-23",
+      "href": "/lou",
+      "en": {
+        "title": "See what Lou does and where to find it",
+        "body": "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on."
+      },
+      "fr": {
+        "title": "Voyez ce que fait Lou et où le trouver",
+        "body": "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé."
+      }
+    },
+    {
       "id": "interactivePlanner",
       "date": "2026-11-23",
       "href": "/tasks/planner",

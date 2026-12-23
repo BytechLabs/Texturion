@@ -2,6 +2,36 @@
 /// Newest first, the newest 12.
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
+        date: "2026-12-23",
+        title: "whatsNew.forYouNeedsAnswerTitle",
+        body: "whatsNew.forYouNeedsAnswerBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-23",
+        title: "whatsNew.fasterHoursAndMessagesTitle",
+        body: "whatsNew.fasterHoursAndMessagesBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-23",
+        title: "whatsNew.notificationsInOneStepTitle",
+        body: "whatsNew.notificationsInOneStepBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-23",
+        title: "whatsNew.notePhotosInConversationTitle",
+        body: "whatsNew.notePhotosInConversationBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-23",
+        title: "whatsNew.customerDetailsInOneCardTitle",
+        body: "whatsNew.customerDetailsInOneCardBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-23",
+        title: "whatsNew.whatLouDoesTitle",
+        body: "whatsNew.whatLouDoesBody"
+    ),
+    WhatsNewEntry(
         date: "2026-11-23",
         title: "whatsNew.interactivePlannerTitle",
         body: "whatsNew.interactivePlannerBody"
@@ -30,35 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-11-20",
         title: "whatsNew.liveCallControlsTitle",
         body: "whatsNew.liveCallControlsBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-11-20",
-        title: "whatsNew.conversationMediaTitle",
-        body: "whatsNew.conversationMediaBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-11-20",
-        title: "whatsNew.inboxLineFiltersTitle",
-        body: "whatsNew.inboxLineFiltersBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-11-20",
-        title: "whatsNew.phoneNotificationActionsTitle",
-        body: "whatsNew.phoneNotificationActionsBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-11-20",
-        title: "whatsNew.missedCallerReportsTitle",
-        body: "whatsNew.missedCallerReportsBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-11-20",
-        title: "whatsNew.quoteDecisionsTitle",
-        body: "whatsNew.quoteDecisionsBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-11-20",
-        title: "whatsNew.contactImportsAndExportsTitle",
-        body: "whatsNew.contactImportsAndExportsBody"
     ),
 ]

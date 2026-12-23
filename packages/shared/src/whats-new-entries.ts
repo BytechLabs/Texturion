@@ -3,6 +3,42 @@ import type { WhatsNewEntry } from "./whats-new";
 
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
+    date: "2026-12-23",
+    title: "whatsNew.forYouNeedsAnswerTitle",
+    body: "whatsNew.forYouNeedsAnswerBody",
+    href: "/for-you",
+  },
+  {
+    date: "2026-12-23",
+    title: "whatsNew.fasterHoursAndMessagesTitle",
+    body: "whatsNew.fasterHoursAndMessagesBody",
+    href: "/settings/away-reply",
+  },
+  {
+    date: "2026-12-23",
+    title: "whatsNew.notificationsInOneStepTitle",
+    body: "whatsNew.notificationsInOneStepBody",
+    href: "/settings/notifications",
+  },
+  {
+    date: "2026-12-23",
+    title: "whatsNew.notePhotosInConversationTitle",
+    body: "whatsNew.notePhotosInConversationBody",
+    href: "/inbox",
+  },
+  {
+    date: "2026-12-23",
+    title: "whatsNew.customerDetailsInOneCardTitle",
+    body: "whatsNew.customerDetailsInOneCardBody",
+    href: "/contacts",
+  },
+  {
+    date: "2026-12-23",
+    title: "whatsNew.whatLouDoesTitle",
+    body: "whatsNew.whatLouDoesBody",
+    href: "/lou",
+  },
+  {
     date: "2026-11-23",
     title: "whatsNew.interactivePlannerTitle",
     body: "whatsNew.interactivePlannerBody",
@@ -37,41 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.liveCallControlsTitle",
     body: "whatsNew.liveCallControlsBody",
     href: "/calls",
-  },
-  {
-    date: "2026-11-20",
-    title: "whatsNew.conversationMediaTitle",
-    body: "whatsNew.conversationMediaBody",
-    href: "/inbox",
-  },
-  {
-    date: "2026-11-20",
-    title: "whatsNew.inboxLineFiltersTitle",
-    body: "whatsNew.inboxLineFiltersBody",
-    href: "/inbox",
-  },
-  {
-    date: "2026-11-20",
-    title: "whatsNew.phoneNotificationActionsTitle",
-    body: "whatsNew.phoneNotificationActionsBody",
-    href: null,
-  },
-  {
-    date: "2026-11-20",
-    title: "whatsNew.missedCallerReportsTitle",
-    body: "whatsNew.missedCallerReportsBody",
-    href: "/for-you",
-  },
-  {
-    date: "2026-11-20",
-    title: "whatsNew.quoteDecisionsTitle",
-    body: "whatsNew.quoteDecisionsBody",
-    href: "/inbox",
-  },
-  {
-    date: "2026-11-20",
-    title: "whatsNew.contactImportsAndExportsTitle",
-    body: "whatsNew.contactImportsAndExportsBody",
-    href: "/contacts",
   },
 ];
