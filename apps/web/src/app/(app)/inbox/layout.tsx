@@ -44,7 +44,7 @@ function InboxSplitLayout({
           className={cn(
             "h-full w-full min-w-0 flex-col md:flex md:w-[360px] md:shrink-0 md:border-r md:border-border",
             inboxIndex ? "flex" : "hidden",
-            fullList && (inboxIndex ? "lg:mx-auto lg:w-full lg:max-w-5xl lg:border-r-0" : "lg:hidden"),
+            fullList && (inboxIndex ? "lg:mx-auto lg:w-full lg:max-w-6xl lg:border-r-0" : "lg:hidden"),
           )}
         >
           <Suspense fallback={<InboxListSkeleton />}>

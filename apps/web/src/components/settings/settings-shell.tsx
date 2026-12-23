@@ -11,6 +11,7 @@ import { VersionFooter } from "@/components/settings/version-footer";
 import { useT } from "@/i18n/provider";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import { cn } from "@/lib/utils";
+import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 
 /**
@@ -30,7 +31,7 @@ export function SettingsShell({
   useDocumentTitle(t(section?.label ?? "shell.navSettings"));
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl gap-8 px-4 py-8 md:px-6 lg:gap-10">
+    <PageFrame className="flex gap-8 lg:gap-10">
       <aside
         aria-label={t("settingsMore.settingsHeading")}
         className={cn(
@@ -62,6 +63,6 @@ export function SettingsShell({
         {children}
       </div>
       <SettingsAnchorFocus />
-    </div>
+    </PageFrame>
   );
 }

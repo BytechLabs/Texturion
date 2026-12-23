@@ -8,6 +8,7 @@ import { AiUsage } from "@/components/settings/ai-usage";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
+import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SimpleSelect } from "@/components/ui/simple-select";
@@ -30,7 +31,7 @@ export function LouPage() {
   const [activityLine, setActivityLine] = useState(ALL_LINES);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:px-6">
+    <PageFrame className="space-y-6">
       <PageHeader title={t("shell.navLou")} secondary={
         <SegmentedControl ariaLabel={t("shell.navLou")} value={tab} onChange={setTab}
           options={tabs.map(({ value, label }) => ({ value, label: t(label) }))}
@@ -39,7 +40,7 @@ export function LouPage() {
       {tab === "overview" && <LouOverview />}
       {tab === "activity" && <LouActivity lineId={activityLine} onLineChange={setActivityLine} />}
       {tab === "settings" && <AiSettings embedded />}
-    </div>
+    </PageFrame>
   );
 }
 
