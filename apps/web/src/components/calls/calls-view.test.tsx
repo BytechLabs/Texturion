@@ -193,7 +193,8 @@ describe("CallsView (#129)", () => {
     ];
     const html = render();
     expect(html).toContain("Unknown caller");
-    expect(html).not.toContain('href="/inbox/');
+    // Scheduled is a tab above the log, not a link from the call.
+    expect(html.replaceAll('href="/inbox/scheduled"', "")).not.toContain('href="/inbox/');
   });
 
   it("D38: outbound rows speak from the crew's side and a no-answer is never a warning pill", () => {

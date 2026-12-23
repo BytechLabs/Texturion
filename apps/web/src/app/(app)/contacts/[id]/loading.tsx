@@ -3,6 +3,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 
+import { PageFrame } from "@/components/ui/page-frame";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 
@@ -10,7 +11,7 @@ import { useT } from "@/i18n/provider";
 export default function ContactLoading() {
   const t = useT();
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 md:px-6">
+    <PageFrame className="space-y-6">
       <Link
         href="/contacts"
         className="inline-flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
@@ -22,6 +23,6 @@ export default function ContactLoading() {
         <Skeleton className="h-8 w-52" />
         <Skeleton className="h-64 w-full rounded-lg" />
       </div>
-    </div>
+    </PageFrame>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -41,7 +42,7 @@ export default function ContactsPage() {
   ) : null;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 md:px-6">
+    <PageFrame className="space-y-6">
       <PageHeader
         title={t("appShell.contactsTitle")}
         secondary={
@@ -60,6 +61,6 @@ export default function ContactsPage() {
           a page about them — being shown is the whole mechanism. */}
       <DuplicateContactsCard canMerge={canImport} />
       <ContactsTable emptyAction={emptyImportButton} />
-    </div>
+    </PageFrame>
   );
 }
