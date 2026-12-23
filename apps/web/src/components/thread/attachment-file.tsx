@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, Contact, Download, ExternalLink, File as FileIcon, FileMusic, FileText, FileVideoCamera, Play } from 'lucide-react';
+import { Calendar, Contact, Download, File as FileIcon, FileMusic, FileText, FileVideoCamera, Play } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -36,8 +36,8 @@ const KIND_VIEW: Record<MmsMediaKind, { icon: LucideIcon; label: MessageKey }> =
 };
 
 /**
- * Non-image MMS attachment in a thread bubble (#189): a calm file chip —
- * kind icon, kind label (MMS media carries no filename), size — that becomes
+ * A file in a thread bubble that is neither a photo nor a clip (#189): a calm
+ * chip (kind icon, its name, or its kind for MMS, which has no name, and size) that becomes
  * a signed-URL link (opens in a new tab / saves) once the mint resolves.
  * Mirrors the note-attachment FileAttachmentRow, trimmed to the
  * `AttachmentSummary` columns a message row actually has.
@@ -61,7 +61,8 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
   const url = useAttachmentUrl(attachment.id, true, "original");
   const kind = mmsMediaKind(attachment.content_type);
   const { icon: Icon, label: labelKey } = KIND_VIEW[kind];
-  const label = t(labelKey);
+  const kindLabel = t(labelKey);
+  const label = attachment.file_name ?? kindLabel;
   const size = formatBytes(attachment.size_bytes);
 
   if (url.isError) {
@@ -98,7 +99,7 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
   );
 
   const className =
-    "flex max-w-64 items-center gap-2.5 rounded-lg border border-border bg-app-paper px-3 py-2 transition-colors duration-150 ease-out";
+    "flex max-w-72 items-center gap-2.5 rounded-lg border border-border bg-app-paper px-3 py-2 transition-colors duration-150 ease-out";
 
   if (!href) {
     return (
@@ -116,16 +117,15 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
         rel="noopener noreferrer"
         onClick={(event) => openWithFreshUrl(event, url)}
         aria-label={t("thread.openAttachmentAria", {
-          kind: label.toLowerCase(),
+          kind: attachment.file_name ?? kindLabel.toLowerCase(),
         })}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1 pr-2 hover:bg-app-hover"
       >
         {inner}
-        <ExternalLink className="ml-auto size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       </a>
-      <Button asChild variant="ghost" size="icon">
+      <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
         <a
-          href={attachmentDownloadUrl(href, attachmentFileName(attachment.content_type))}
+          href={attachmentDownloadUrl(href, attachmentFileName(attachment))}
           aria-label={t("thread.downloadAttachment")}
         >
           <Download aria-hidden />
@@ -138,20 +138,20 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
 function AttachmentVideoChip({ attachment }: { attachment: AttachmentSummary }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const label = t("thread.mediaVideo");
+  const label = attachment.file_name ?? t("thread.mediaVideo");
   const size = formatBytes(attachment.size_bytes);
   return (
     <>
       <button
         type="button"
-        className="tap-target flex max-w-64 items-center gap-2.5 rounded-lg border border-border bg-app-paper px-3 py-2 text-left hover:bg-app-hover focus-visible:outline-2 focus-visible:outline-ring"
+        className="tap-target flex max-w-72 items-center gap-2.5 rounded-lg border border-border bg-app-paper px-3 py-2 text-left hover:bg-app-hover focus-visible:outline-2 focus-visible:outline-ring"
         onClick={() => setOpen(true)}
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
           <Play className="size-4" strokeWidth={1.75} aria-hidden />
         </span>
-        <span>
-          <span className="block text-sm text-foreground">{label}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm text-foreground">{label}</span>
           {size && <span className="block text-[11px] tabular-nums text-muted-foreground">{size}</span>}
         </span>
       </button>
@@ -160,7 +160,7 @@ function AttachmentVideoChip({ attachment }: { attachment: AttachmentSummary }) 
           id={attachment.id}
           kind="video"
           label={label}
-          fileName={attachmentFileName(attachment.content_type)}
+          fileName={attachmentFileName(attachment)}
           onClose={() => setOpen(false)}
         />
       )}

@@ -7,21 +7,30 @@ import android.graphics.Paint
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.loonext.android.core.model.AttachmentSummary
+import com.loonext.android.core.model.Message
+import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +50,47 @@ class AttachmentViewerTest {
 
     @Test
     fun opensPhotoInDarkTheme() = openAndZoom(dark = true)
+
+    @Test
+    fun showsANotesPhotoAndNamedFileUnderItsText() {
+        val opened = mutableListOf<String>()
+        val note = Message(
+            id = "note",
+            conversation_id = "c1",
+            direction = MessageDirection.NOTE,
+            body = "Pressure regulator reads 90 psi at the hose bib. Flag it while we're there.",
+            created_at = "2026-07-15T13:54:00Z",
+            attachments = listOf(
+                AttachmentSummary("spec", "application/pdf", 193_000, "heater-spec.pdf"),
+                AttachmentSummary("gauge", "image/jpeg", 123_000, "gauge.jpg"),
+            ),
+        )
+        val photoSource = photoFixture()
+        compose.setContent {
+            LoonextTheme(darkTheme = false) {
+                Surface(Modifier.testTag("note")) {
+                    MessageBubble(
+                        message = note,
+                        authorName = "Sam Rivera",
+                        doneByName = null,
+                        onLongPress = {},
+                        onRetry = {},
+                        mintAttachmentUrl = { photoSource },
+                        onOpenAttachment = { opened += it.id },
+                    )
+                }
+            }
+        }
+
+        val photo = compose.onNodeWithContentDescription("gauge.jpg")
+        compose.waitUntil(timeoutMillis = 5_000) { photo.isDisplayed() }
+        val text = compose.onNodeWithText(note.body, useUnmergedTree = true)
+        assertTrue(photo.getUnclippedBoundsInRoot().top > text.getUnclippedBoundsInRoot().top)
+        saveEvidence("note-files", compose.onNodeWithTag("note"))
+
+        compose.onNodeWithText("heater-spec.pdf").performClick()
+        assertEquals(listOf("spec"), opened)
+    }
 
     private fun openAndZoom(dark: Boolean) {
         val source = photoFixture()
@@ -70,11 +120,7 @@ class AttachmentViewerTest {
         compose.onNodeWithText("150%").assertIsDisplayed()
 
         val mode = if (dark) "dark" else "light"
-        val directory = File("build/screenshots/evidence").apply { mkdirs() }
-        File(directory, "attachment-viewer-$mode.png").outputStream().use { output ->
-            compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
-                .compress(Bitmap.CompressFormat.PNG, 100, output)
-        }
+        saveEvidence("attachment-viewer-$mode", compose.onNode(isDialog()))
 
         compose.onNodeWithContentDescription("Reset zoom").performClick()
         compose.onNodeWithText("100%").assertIsDisplayed()
@@ -82,6 +128,13 @@ class AttachmentViewerTest {
         compose.onNode(isDialog()).assertDoesNotExist()
         compose.onNodeWithContentDescription("Photo").performTouchInput { longClick() }
         assertEquals(1, longPresses.get())
+    }
+
+    private fun saveEvidence(name: String, node: SemanticsNodeInteraction) {
+        val directory = File("build/screenshots/evidence").apply { mkdirs() }
+        File(directory, "$name.png").outputStream().use { output ->
+            node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, output)
+        }
     }
 
     private fun photoFixture(): String {

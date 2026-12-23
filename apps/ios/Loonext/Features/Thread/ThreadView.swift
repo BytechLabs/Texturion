@@ -1165,30 +1165,12 @@ private struct ThreadBody: View {
     ) -> some View {
         switch item {
         case .message(let message):
-            MessageBubble(
-                message: message,
-                // #101 shared-inbox attribution: in a shared inbox the first
-                // question about an outbound text is who already answered this
-                // customer, so sends carry the teammate's name like the web.
-                authorName: message.direction == MessageDirection.inbound
-                    ? contactName
-                    : bubbleAuthorName(message, names: names),
-                doneByName: message.done_by_user_id.flatMap { names[$0] },
-                noteFilesState: message.direction == MessageDirection.note
-                    ? controller.noteFiles[message.id]
-                    : nil,
-                onLoadNoteFiles: { controller.loadNoteFiles(message.id) },
-                onOpenFile: { openFile($0) },
-                mintAttachmentUrl: {
-                    try await controller.mintAttachmentUrl($0, variant: $1)
-                },
-                actions: messageActions(
-                    for: message,
-                    contactName: contactName,
-                    allowFailureActions: allowFailureActions
-                ),
-                onSelectPhone: canLinkPhones ? { messagePhone = MessagePhoneSelection(number: $0) } : nil,
-                reaction: reactions[message.id]
+            messageBubble(
+                message,
+                names: names,
+                contactName: contactName,
+                reaction: reactions[message.id],
+                allowFailureActions: allowFailureActions
             )
         case .pending(let pending):
             PendingBubble(
@@ -1220,6 +1202,42 @@ private struct ThreadBody: View {
         case .dayDivider(let label, _):
             DayDividerLine(label: label)
         }
+    }
+
+    private func messageBubble(
+        _ message: Message,
+        names: [String: String],
+        contactName: String,
+        reaction: String?,
+        allowFailureActions: Bool
+    ) -> MessageBubble {
+        // #101 shared-inbox attribution: in a shared inbox the first question
+        // about an outbound text is who already answered this customer, so
+        // sends carry the teammate's name like the web.
+        let authorName: String? = message.direction == MessageDirection.inbound
+            ? contactName
+            : bubbleAuthorName(message, names: names)
+        let doneByName: String? = message.done_by_user_id.flatMap { names[$0] }
+        var onSelectPhone: (@MainActor (String) -> Void)?
+        if canLinkPhones {
+            onSelectPhone = { messagePhone = MessagePhoneSelection(number: $0) }
+        }
+        return MessageBubble(
+            message: message,
+            authorName: authorName,
+            doneByName: doneByName,
+            onOpenFile: { openFile($0) },
+            mintAttachmentUrl: {
+                try await controller.mintAttachmentUrl($0, variant: $1)
+            },
+            actions: messageActions(
+                for: message,
+                contactName: contactName,
+                allowFailureActions: allowFailureActions
+            ),
+            onSelectPhone: onSelectPhone,
+            reaction: reaction
+        )
     }
 
     private func messageActions(
@@ -1272,7 +1290,7 @@ private struct ThreadBody: View {
         )
     }
 
-    private func openFile(_ attachment: Attachment, requested: Bool = false) {
+    private func openFile(_ attachment: AttachmentSummary, requested: Bool = false) {
         // #289: the thread above already rendered from a 200 KB preview; this
         // is the 25 MB one, and it waits for Wi-Fi when somebody asked it to.
         // The notice carries the action, so the escape is per-photo rather than
@@ -3512,8 +3530,6 @@ private func previewMessage(
                 ),
                 authorName: nil,
                 doneByName: nil,
-                noteFilesState: nil,
-                onLoadNoteFiles: {},
                 onOpenFile: { _ in },
                 mintAttachmentUrl: { _, _ in "" },
                 actions: actions
@@ -3527,8 +3543,6 @@ private func previewMessage(
                 ),
                 authorName: nil,
                 doneByName: nil,
-                noteFilesState: nil,
-                onLoadNoteFiles: {},
                 onOpenFile: { _ in },
                 mintAttachmentUrl: { _, _ in "" },
                 actions: actions
@@ -3542,8 +3556,6 @@ private func previewMessage(
                 ),
                 authorName: "Dana Fields",
                 doneByName: nil,
-                noteFilesState: nil,
-                onLoadNoteFiles: {},
                 onOpenFile: { _ in },
                 mintAttachmentUrl: { _, _ in "" },
                 actions: actions

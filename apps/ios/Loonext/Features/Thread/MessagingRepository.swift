@@ -1053,15 +1053,6 @@ struct MessagingRepository: Sendable {
         try await api.post("/v1/attachments/\(attachmentId)/report", companyId: companyId)
     }
 
-    /// One note's live file attachments (renders the note bubble Files section).
-    func noteAttachments(companyId: String, noteId: String) async throws -> Page<Attachment> {
-        try await api.get(
-            "/v1/attachments",
-            query: ["owner_type": "note", "owner_id": noteId],
-            companyId: companyId
-        )
-    }
-
     /// The conversation gallery (D21): MMS + note/task attachments merged,
     /// newest first, cursor-paged. Every item carries a freshly-minted
     /// short-lived signed URL — fetched per view, NEVER cached (each visit to

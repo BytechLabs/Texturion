@@ -20,8 +20,8 @@ export interface StagedUploadResult {
 /**
  * Upload staged files one at a time through an injected single-file uploader,
  * collecting failures instead of throwing — a partial failure must never lose
- * the files that DID land (D28: the note bubble's Files section is the retry
- * surface). Sequential on purpose: the API's per-owner cap counts live rows
+ * the files that DID land (D28: the note's menu is where they are added
+ * again). Sequential on purpose: the API's per-owner cap counts live rows
  * per request, so parallel uploads could race past 10.
  */
 export async function uploadFilesSequentially(

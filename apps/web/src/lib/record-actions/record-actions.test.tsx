@@ -187,6 +187,7 @@ describe("#712 message", () => {
   const base = {
     t,
     message: { body: "Running late", direction: "inbound" as const, pinned: false },
+    canWriteNotes: true,
     promotable: true,
     retryable: false,
     retrying: false,
@@ -218,6 +219,16 @@ describe("#712 message", () => {
       canDelete: true,
     });
     expect(note.find((a) => a.id === "delete")?.label).toBe("Delete note");
+  });
+
+  it.each([[true, 1], [false, 0]])("offers a note's files to a member who can write notes: %s", (canWriteNotes, offered) => {
+    const note = buildMessageActions({
+      ...base,
+      message: { body: "x", direction: "note", pinned: false },
+      canDelete: false,
+      canWriteNotes,
+    });
+    expect(note.filter((a) => a.id === "note-files" && a.allowed)).toHaveLength(offered);
   });
 });
 

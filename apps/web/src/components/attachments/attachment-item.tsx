@@ -58,12 +58,10 @@ export function AttachmentItem({
   attachment,
   meta,
   onRemove,
-  removing = false,
 }: {
   attachment: AttachmentLike;
   meta?: string;
   onRemove?: () => void;
-  removing?: boolean;
 }) {
   const row = isImageAttachment(attachment) ? (
     <ImageAttachmentRow attachment={attachment} meta={meta} />
@@ -80,7 +78,6 @@ export function AttachmentItem({
       <AttachmentActions
         attachment={attachment}
         onRemove={onRemove}
-        removing={removing}
       />
     </div>
   );
@@ -141,11 +138,9 @@ function HeldRow({ label, reason }: { label: string; reason: string }) {
 function AttachmentActions({
   attachment,
   onRemove,
-  removing,
 }: {
   attachment: AttachmentLike;
   onRemove?: () => void;
-  removing: boolean;
 }) {
   const t = useT();
   const [confirming, setConfirming] = useState(false);
@@ -161,7 +156,7 @@ function AttachmentActions({
             aria-label={t("misc.attachmentActionsAria", { name: label })}
             className="tap-target flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary hover:text-foreground"
           >
-            {removing || report.isPending ? (
+            {report.isPending ? (
               <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden />
             ) : (
               <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
@@ -174,7 +169,7 @@ function AttachmentActions({
             {t("misc.reportFile")}
           </DropdownMenuItem>
           {onRemove && (
-            <DropdownMenuItem onSelect={onRemove} disabled={removing}>
+            <DropdownMenuItem onSelect={onRemove}>
               <Trash2 className="size-4" strokeWidth={1.75} aria-hidden />
               {t("common.delete")}
             </DropdownMenuItem>

@@ -4,7 +4,6 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.model.AcknowledgeResult
-import com.loonext.android.core.model.Attachment
 import com.loonext.android.core.model.BlockedSender
 import com.loonext.android.core.model.MemberThreadState
 import com.loonext.android.features.inbox.SAVED_VIEW_COUNT_MAX_VIEWS
@@ -1011,14 +1010,6 @@ class MessagingRepository(private val api: ApiClient) {
         attachmentId: String,
     ): AttachmentReport =
         api.post("/v1/attachments/$attachmentId/report", companyId = companyId)
-
-    /** One note's live file attachments (renders the note bubble Files section). */
-    suspend fun noteAttachments(companyId: String, noteId: String): Page<Attachment> =
-        api.get(
-            "/v1/attachments",
-            query = mapOf("owner_type" to "note", "owner_id" to noteId),
-            companyId = companyId,
-        )
 
     /**
      * The conversation gallery (D21): MMS + note/task attachments merged,

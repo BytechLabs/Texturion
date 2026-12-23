@@ -138,6 +138,7 @@ import {
   loadMessageTaskFlags,
   loadNoteTaskLinks,
 } from "./core/message-tasks";
+import { loadNoteFiles } from "./core/note-files";
 
 const MMS_BUCKET = "mms-media";
 const MMS_SIGNED_URL_TTL_SECONDS = 3600;
@@ -716,10 +717,11 @@ conversationsRoutes.get(
         .order("pinned_at", { ascending: false }),
       "pinned messages",
     ) as (Record<string, unknown> & { id: string; message_attachments: unknown[] })[];
+    const noteFiles = await loadNoteFiles(db, companyId, rows);
     return c.json({
       data: rows.map(({ message_attachments, ...message }) => ({
         ...message,
-        attachments: message_attachments,
+        attachments: noteFiles.get(message.id) ?? message_attachments,
       })),
     });
   },
@@ -897,7 +899,7 @@ conversationsRoutes.get(
       ? conversation.contact_phone_e164
       : null;
     const destination = threadPhone ?? contact?.phone_e164;
-    const [promoted, taskLinks, clock, pagedProfiles, optOutState] = await Promise.all([
+    const [promoted, taskLinks, noteFiles, clock, pagedProfiles, optOutState] = await Promise.all([
       // D17/T5.1: which messages have a live task over them (the stone task
       // indicator). TASKS-V2 D-D: the linked task { id, title } for task-linked
       // notes (the "on: <title>" chip).
@@ -913,6 +915,7 @@ conversationsRoutes.get(
           .map((message) => message.task_id)
           .filter((v): v is string => typeof v === "string"),
       ),
+      loadNoteFiles(db, companyId, messagesPage.data),
       // #225 / D49: what time it is where they are, resolved by the SAME module
       // the send gate uses. The composer saying "9:42pm their time" and the gate
       // deciding whether a send needs confirming must not be able to disagree:
@@ -994,7 +997,7 @@ conversationsRoutes.get(
         data: messagesPage.data.map(
           ({ message_attachments, ...message }) => ({
             ...message,
-            attachments: message_attachments,
+            attachments: noteFiles.get(message.id) ?? message_attachments,
             // #722: a note has no status and so no actions.
             allowed_actions:
               message.status === null
@@ -1454,7 +1457,7 @@ conversationsRoutes.post(
       else await notify;
     }
 
-    // Message objects carry `attachments` everywhere (§7); notes have none.
+    // Files are uploaded to a note after it exists, so it has none yet.
     // A task-linked note carries its `task` { id, title } so the thread renders
     // the "on: <task title>" chip immediately, without a refetch (D-D).
     //

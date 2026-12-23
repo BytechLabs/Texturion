@@ -6,6 +6,7 @@ import {
   Copy,
   ListChecks,
   MoreHorizontal,
+  Paperclip,
   Pin,
   RotateCw,
   Trash2,
@@ -19,8 +20,9 @@ import {
 } from "react";
 import { toast } from "sonner";
 
-import { failureReasonOf, isRetryableFailure } from "@loonext/shared";
+import { failureReasonOf, isRetryableFailure, roleHasCapability } from "@loonext/shared";
 
+import { NoteFilesDialog } from "@/components/attachments/note-files-dialog";
 import { TrashSourceDialog } from "@/components/settings/trash-source-dialog";
 import {
   RecordContextMenu,
@@ -37,6 +39,7 @@ import {
 import { ApiError } from "@/lib/api/error";
 import { useDeleteMessage } from "@/lib/api/trash";
 import type { Message } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
 import {
   useCanDeleteRecords,
   useDeletedToast,
@@ -159,6 +162,7 @@ export interface MessageActionsInput {
   t: Translate;
   message: Pick<Message, "body" | "direction"> & { pinned: boolean };
   canDelete: boolean;
+  canWriteNotes: boolean;
   /** A promoted message can't be re-promoted (server 409), and a never-sent one has nothing to track. */
   promotable: boolean;
   retryable: boolean;
@@ -169,6 +173,7 @@ export interface MessageActionsInput {
     retry: () => void;
     makeTask: () => void;
     togglePin: (next: boolean) => void;
+    changeFiles: () => void;
     remove: () => void;
   };
 }
@@ -212,6 +217,14 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       onSelect: () => run.togglePin(!message.pinned),
     },
     {
+      id: "note-files",
+      label: t("thread.changeNoteFiles"),
+      icon: Paperclip,
+      group: "attachments",
+      allowed: message.direction === "note" && input.canWriteNotes,
+      onSelect: run.changeFiles,
+    },
+    {
       id: "delete",
       label: t(
         message.direction === "note" ? "trash.deleteNote" : "trash.deleteMessage",
@@ -248,9 +261,11 @@ export function MessageMenuScope({
   const retry = useRetryMessage(conversationId);
   const setPinned = useSetMessagePinned(conversationId);
   const canDelete = useCanDeleteRecords();
+  const canWriteNotes = roleHasCapability(useActiveCompany().role, "conversations.note");
   const deleteMessage = useDeleteMessage();
   const announceDeleted = useDeletedToast();
   const [taskFormOpen, setTaskFormOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const deleteSource = (includeTasks: boolean) => {
@@ -271,6 +286,7 @@ export function MessageMenuScope({
       pinned: message.pinned_at !== null,
     },
     canDelete,
+    canWriteNotes,
     // A promoted message can't be re-promoted (server 409); hide the
     // affordance when we already know it's a task. Promoting a never-sent
     // outbound is nonsensical, so it is withheld as well.
@@ -294,6 +310,7 @@ export function MessageMenuScope({
       },
       togglePin: (next) =>
         setPinned.mutate({ messageId: message.id, pinned: next }),
+      changeFiles: () => setTimeout(() => setFilesOpen(true), 0),
       remove: () => setTimeout(() => setDeleteOpen(true), 0),
     },
   });
@@ -310,6 +327,9 @@ export function MessageMenuScope({
           />
         </MakeTaskDialogContent>
       </Dialog>
+      {filesOpen && (
+        <NoteFilesDialog noteId={message.id} onClose={() => setFilesOpen(false)} />
+      )}
       {deleteOpen && (
         <TrashSourceDialog
           id={message.id}
@@ -335,7 +355,7 @@ function MessageOverflow({ describedBy }: { describedBy: string }) {
     <RecordOverflowMenu
       actions={actions}
       label={t("thread.moreActions")}
-      contentClassName="w-44"
+      contentClassName="min-w-44"
       trigger={
         <button
           type="button"

@@ -392,11 +392,11 @@ export const tasksEn = {
   noteAria: "Task discussion note",
   notePost: "Post",
   noteFilesAllFailed:
-    "The note posted, but its files didn't upload. Re-attach them from the " +
-    "note's Files section in the conversation.",
+    "Your note was posted, but its files didn't upload. Add them again " +
+    "from the note's menu in the conversation.",
   noteFilesSomeFailed:
-    "The note posted, but {failed} of {total} files didn't upload. Re-attach " +
-    "them from the note's Files section in the conversation.",
+    "Your note was posted, but {failed} of {total} files didn't upload. " +
+    "Add them again from the note's menu in the conversation.",
   address: "Address",
   addrStreet: "Street",
   addrUnit: "Unit / suite",
@@ -1118,12 +1118,13 @@ export const tasksFr: Translated<typeof tasksEn> = {
   noteAria: "Note de discussion de la tâche",
   notePost: "Publier",
   noteFilesAllFailed:
-    "La note a été publiée, mais ses fichiers n'ont pas été téléversés. " +
-    "Rattachez-les depuis la section Fichiers de la note dans la conversation.",
-  noteFilesSomeFailed:
-    "La note a été publiée, mais {failed} fichiers sur {total} n'ont pas été " +
-    "téléversés. Rattachez-les depuis la section Fichiers de la note dans la " +
+    "Votre note est publiée, mais ses fichiers n'ont pas été téléversés. " +
+    "Ajoutez-les de nouveau depuis le menu de la note dans la " +
     "conversation.",
+  noteFilesSomeFailed:
+    "Votre note est publiée, mais {failed} fichiers sur {total} n'ont pas " +
+    "été téléversés. Ajoutez-les de nouveau depuis le menu de la note dans " +
+    "la conversation.",
   address: "Adresse",
   addrStreet: "Rue",
   addrUnit: "Unité / bureau",
