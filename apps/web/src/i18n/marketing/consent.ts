@@ -6,7 +6,7 @@ export const consentEn = {
   bannerAria: "Cookie choices",
   bannerTitle: "Cookies, your call.",
   bannerBody:
-    "We would like to set cookies that show us how people find Loonext and help our ads reach the right folks. Say no and we set none of them. The signed-in app never uses tracking cookies either way.",
+    "They show us how people find Loonext and help our ads reach the right folks. Say no and we set none of them.",
   policyLink: "Cookie policy",
   allow: "Allow cookies",
   deny: "No thanks",
@@ -20,7 +20,7 @@ export const consentFr: Translated<typeof consentEn> = {
   bannerAria: "Choix concernant les témoins",
   bannerTitle: "Les témoins, c'est votre choix.",
   bannerBody:
-    "Nous aimerions utiliser des témoins pour savoir comment les gens trouvent Loonext et aider nos publicités à joindre les bonnes personnes. Dites non et nous n'en plaçons aucun. L'application avec ouverture de session n'utilise jamais de témoins de suivi, peu importe votre choix.",
+    "Ils montrent comment on nous trouve et aident à cibler nos publicités. Dites non : aucun ne sera placé.",
   policyLink: "Politique sur les témoins",
   allow: "Autoriser les témoins",
   deny: "Non merci",

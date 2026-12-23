@@ -21,7 +21,8 @@ import type { ConsentChoice } from './consent';
  * tap each, same size); "No thanks" stores denied and the Consent Mode v2
  * default stays denied, so tags with consent checks set nothing. The banner
  * OVERLAYS (fixed, bottom) — it never inserts into the page flow, so it can
- * never shift layout (BLUEPRINT §11 CLS law).
+ * never shift layout (BLUEPRINT §11 CLS law). On a phone it stays short enough
+ * to leave the hero's main button uncovered and tappable.
  *
  * SSR renders nothing (open starts false and effects only run client-side),
  * so hydration always matches and crawlers never see the banner. The
@@ -42,8 +43,9 @@ const CSS = `
   align-items: center;
   justify-content: center;
   height: 2.75rem;
-  padding: 0 1.25rem;
+  padding: 0 0.75rem;
   border-radius: 999px;
+  white-space: nowrap;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -71,6 +73,11 @@ const CSS = `
   text-decoration: underline;
   text-underline-offset: 2px;
   border-radius: 2px;
+}
+@media (min-width: 40rem) {
+  .frcc-btn {
+    padding: 0 1.25rem;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .frcc-btn {
@@ -122,11 +129,11 @@ function ConsentBannerInner({
     <div
       role="region"
       aria-label={copy.bannerAria}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-4 sm:px-6 sm:pb-6"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-2 pb-2 sm:px-6 sm:pb-6"
     >
       <style>{CSS}</style>
-      <div className="frcc-card pointer-events-auto mx-auto w-full max-w-2xl rounded-2xl bg-[color:var(--fr-card)] p-5 sm:p-6">
-        <p className="font-body-mkt text-sm leading-relaxed text-[color:var(--fr-ink-70)]">
+      <div className="frcc-card pointer-events-auto mx-auto w-full max-w-4xl rounded-2xl bg-[color:var(--fr-card)] p-2.5 sm:p-5 md:flex md:items-center md:gap-6">
+        <p className="font-body-mkt text-[13px] leading-snug text-[color:var(--fr-ink-70)] sm:text-sm sm:leading-relaxed md:flex-1">
           <strong className="font-semibold text-[color:var(--fr-ink)]">
             {copy.bannerTitle}
           </strong>{" "}
@@ -138,7 +145,7 @@ function ConsentBannerInner({
             {copy.policyLink}
           </Link>
         </p>
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:mt-4 md:mt-0 md:shrink-0">
           <button
             type="button"
             className="frcc-btn frcc-btn-yes"
