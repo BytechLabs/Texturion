@@ -456,6 +456,34 @@ describe(countDistinctWork, () => {
   });
 });
 
+describe("a task I am booked on", () => {
+  const booked = {
+    task_id: "t-1",
+    title: "Paint the hallway",
+    conversation_id: null,
+    message_id: null,
+    assigned_user_id: "me",
+    due_at: "2026-01-05T15:00:00Z",
+    overdue: true,
+  } as ForYou["my_tasks"][number];
+
+  it("says when to be there instead of how late it is", () => {
+    state.forYou = {
+      waiting_on_you: [],
+      my_tasks: [{ ...booked, scheduled_at: "2027-03-02T14:00:00Z" }],
+      triage: null,
+    };
+    const html = render();
+    expect(html).toMatch(/Scheduled Mar 2, 2027/);
+    expect(html).not.toContain("Overdue since");
+  });
+
+  it("keeps the due date when nobody has booked me", () => {
+    state.forYou = { waiting_on_you: [], my_tasks: [{ ...booked, scheduled_at: null }], triage: null };
+    expect(render()).toContain("Overdue since");
+  });
+});
+
 describe("a waiting customer's row says what they want", () => {
   const said = (over: Partial<ConversationSnippet> = {}): ConversationSnippet => ({
     id: "m-1",

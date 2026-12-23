@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.bookedPeopleAssignedTitle" to "Booking someone puts the task on their list",
+        "whatsNew.bookedPeopleAssignedBody" to "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
         "whatsNew.forYouNeedsAnswerTitle" to "For you lists only who needs an answer",
         "whatsNew.forYouNeedsAnswerBody" to "Each customer appears once, with what they wrote. Answering takes them off the list, and their next text or missed call puts them back.",
         "whatsNew.fasterHoursAndMessagesTitle" to "Set your hours and automatic messages in minutes",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.forYouNumberFilterBody" to "For You now shows all your numbers together. If you have more than one number, filter it to just one.",
         "whatsNew.dispatchPlannerTitle" to "Plan visits and dispatch your crew",
         "whatsNew.dispatchPlannerBody" to "See bookings, shifts and breaks in the Tasks Planner. Schedule customer visits from the calendar or map, assign them to your crew and turn messages, calls or saved voicemails into tasks.",
-        "whatsNew.liveCallControlsTitle" to "Keep calls in reach and talk before transferring",
-        "whatsNew.liveCallControlsBody" to "Keep call controls in view while you work and speak privately with a teammate before transferring. Tap a number in a message to call or text it. On mobile, emergency calls open your phone app.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.bookedPeopleAssignedTitle" to "Planifier quelqu’un ajoute la tâche à sa liste",
+        "whatsNew.bookedPeopleAssignedBody" to "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
         "whatsNew.forYouNeedsAnswerTitle" to "Pour vous : seulement ceux à qui répondre",
         "whatsNew.forYouNeedsAnswerBody" to "Chaque client apparaît une seule fois, avec son message. Répondre le retire de la liste, et son prochain texto ou appel manqué l’y remet.",
         "whatsNew.fasterHoursAndMessagesTitle" to "Vos heures et messages automatiques en minutes",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.forYouNumberFilterBody" to "Pour vous montre maintenant tous vos numéros ensemble. Si vous avez plusieurs numéros, filtrez sur un seul.",
         "whatsNew.dispatchPlannerTitle" to "Planifiez les visites et répartissez le travail",
         "whatsNew.dispatchPlannerBody" to "Voyez les visites, les quarts et les pauses. Planifiez et assignez les visites depuis le calendrier ou la carte. Créez des tâches à partir de textos, d'appels ou de messages vocaux enregistrés.",
-        "whatsNew.liveCallControlsTitle" to "Gardez vos appels à portée et parlez avant le transfert",
-        "whatsNew.liveCallControlsBody" to "Gardez les commandes visibles et parlez en privé à un collègue avant le transfert. Touchez un numéro dans un texto pour appeler ou écrire. Sur mobile, les appels d'urgence ouvrent l'appli Téléphone.",
     )
 }

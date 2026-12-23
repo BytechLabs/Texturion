@@ -11,7 +11,8 @@
  *                          unread, the customer spoke last, or a teammate's
  *                          task is late. Late task first, then unread.
  *          my_tasks        my live OPEN tasks (completion derived from the
- *                          joined messages.done_at, D17); OVERDUE pinned first.
+ *                          joined messages.done_at, D17); OVERDUE pinned first,
+ *                          then the soonest of due and booked in Planner.
  *          triage          unassigned conversations that need an answer, by
  *                          the same rule, + unassigned open tasks.
  *          unread          always []. Installed phone apps still read the key.

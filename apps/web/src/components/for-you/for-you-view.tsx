@@ -123,7 +123,13 @@ function Avatar({ name }: { name: string }) {
 }
 
 /** What a task row says under its title. */
-function taskTiming(task: Pick<ForYouTask, "due_at" | "overdue">, t: Translate): string {
+function taskTiming(
+  task: Pick<ForYouTask, "due_at" | "scheduled_at" | "overdue">,
+  t: Translate,
+): string {
+  if (task.scheduled_at) {
+    return t("inbox.forYouWhyScheduled", { when: formatDue(task.scheduled_at, t) });
+  }
   if (!task.due_at) return t("inbox.forYouWhyOpenTask");
   return t(task.overdue ? "inbox.forYouWhyOverdueSince" : "inbox.forYouWhyDue", {
     when: formatDue(task.due_at, t),
@@ -352,7 +358,7 @@ function TaskRow({ task }: { task: ForYouTask }) {
         <span className="mt-0.5 block">
           <Why
             text={task.calendar_hold ? t("tasks.calendarHold") : taskTiming(task, t)}
-            warn={task.calendar_hold || task.overdue}
+            warn={task.calendar_hold || (task.overdue && !task.scheduled_at)}
           />
         </span>
       </button>

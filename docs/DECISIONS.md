@@ -10837,3 +10837,20 @@ known or changed nothing.
   stays distinguishable from every answer.
 - **The first number in an area code is already picked.** No area code is ever
   filled in for the owner (#78), and browsing without one still works (#86).
+
+## D179 - booking someone in Planner puts them on the task
+
+Publishing a plan used to save the booked time and leave the task's assignees
+alone. A worker booked for tomorrow got a "Schedule updated" alert, then found
+nothing in For you or My work.
+
+- **Booking someone assigns them.** People already on the task stay on it.
+- **Moving their last upcoming booking to someone else takes them off.** Someone
+  who was assigned but never booked stays.
+- **Taking a task off the schedule keeps its people.** It goes back to
+  Unscheduled work with the same owner.
+- **Past bookings change nothing.** They are a record of what happened.
+- **For you shows each person their own next booked time**, ahead of the due date.
+
+A task holds up to 10 people. A plan that would go over is refused with nothing
+saved. Upcoming bookings published before this decision assign their people too.

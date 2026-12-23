@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "bookedPeopleAssigned",
+      "date": "2026-12-23",
+      "href": "/for-you",
+      "en": {
+        "title": "Booking someone puts the task on their list",
+        "body": "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there."
+      },
+      "fr": {
+        "title": "Planifier quelqu’un ajoute la tâche à sa liste",
+        "body": "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être."
+      }
+    },
+    {
       "id": "forYouNeedsAnswer",
       "date": "2026-12-23",
       "href": "/for-you",
