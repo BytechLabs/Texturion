@@ -18,7 +18,6 @@ import {
   EMERGENCY_SAFETY_LINE,
   emergencyKeywordError,
   emergencyReplyBody,
-  emergencyWordList,
   isEmergencyKeyword,
   mentionsEmergencyKeyword,
   unrecognizedReplyKeyword,
@@ -397,10 +396,15 @@ describe("#228 the emergency screen in French", () => {
   });
 
   it("joins the word list with the reader's conjunction", () => {
-    expect(emergencyWordList(["URGENT", "SOS"], sayEn)).toBe("URGENT or SOS");
-    expect(emergencyWordList(["URGENT", "SOS"], sayFr)).toBe("URGENT ou SOS");
-    // One word is one word in both languages — no conjunction to get wrong.
-    expect(emergencyWordList(["URGENT"], sayFr)).toBe("URGENT");
-    expect(emergencyWordList([], sayFr)).not.toBe(emergencyWordList([], sayEn));
+    const askingForAsap = (say: typeof sayEn, keywords: string[]) =>
+      awayEmergencyNotice({
+        say,
+        emergencyEnabled: true,
+        awayMessage: "Pour une urgence, répondez ASAP et nous vous appellerons.",
+        keywords,
+      })?.text;
+    expect(askingForAsap(sayEn, ["URGENT", "SOS"])).toContain("URGENT or SOS");
+    expect(askingForAsap(sayFr, ["URGENT", "SOS"])).toContain("URGENT ou SOS");
+    expect(askingForAsap(sayFr, ["URGENT"])).toContain("Utilisez plutôt URGENT,");
   });
 });

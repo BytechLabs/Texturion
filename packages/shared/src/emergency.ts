@@ -327,7 +327,7 @@ export function awayEmergencyNotice(args: {
    * answer rather than a wrong one.
    */
   keywords?: readonly string[];
-  /** #228 — the reader's resolver. Required: see the note on [emergencyWordList]. */
+  /** #228 — the reader's resolver. Required, so no caller falls back to English. */
   say: SayEmergency;
 }): AwayEmergencyNotice | null {
   const keywords = args.keywords ?? EMERGENCY_KEYWORDS;
@@ -349,7 +349,7 @@ export function awayEmergencyNotice(args: {
       // make in either direction — reword the message, or add the word.
       text: fill(say("settings.awayEmergencyUnknownWord"), {
         word: unknown,
-        words: listWords(keywords, say),
+        words: emergencyWordList(keywords, say),
       }),
     };
   }
@@ -364,22 +364,8 @@ export function awayEmergencyNotice(args: {
   return null;
 }
 
-/**
- * "URGENT, EMERGENCY, 911 or SOS" — an owner reads a list, not an array.
- *
- * Exported because three settings screens print this sentence and used to
- * hardcode the four product words into it. That copy became a lie the moment
- * #460 let a workspace choose its own, and a switch whose label names words
- * nothing watches for is the #414 defect wearing a different hat.
- */
-export function emergencyWordList(
-  words: readonly string[],
-  say: SayEmergency,
-): string {
-  return listWords(words, say);
-}
-
-function listWords(words: readonly string[], say: SayEmergency): string {
+/** "URGENT, EMERGENCY, 911 or SOS": an owner reads a list, not an array. */
+function emergencyWordList(words: readonly string[], say: SayEmergency): string {
   if (words.length === 0) return say("settings.wordListNothing");
   if (words.length === 1) return words[0];
   // The conjunction is a key rather than " or ": French joins the last pair
