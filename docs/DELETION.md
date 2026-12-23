@@ -182,8 +182,8 @@ customer's attachments.
 
 ## Erase one customer
 
-Open the contact and choose **Erase customer** in Manage. Review the counts for
-conversations, messages, calls and tasks, then type `ERASE`. The workspace
+Open the contact and choose **Erase all their data** in its ⋯ menu. Review the
+counts for conversations, messages, calls and tasks, then type `ERASE`. The workspace
 member needs deletion permission and access to every line that holds those
 records. Erasure is unavailable under a legal hold.
 

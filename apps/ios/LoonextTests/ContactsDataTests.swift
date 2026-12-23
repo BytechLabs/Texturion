@@ -24,8 +24,7 @@ final class ContactsDataTests: XCTestCase {
                 consentSource: nil, consentAt: nil, consentAttestedBy: nil,
                 memberName: memberName, calendar: utc
             ),
-            "No consent recorded yet. It's recorded when they text you first, "
-                + "or when you send them their first text, which attests they asked for it."
+            "No consent recorded yet. Texting them first records that they asked for it."
         )
     }
 
@@ -38,7 +37,7 @@ final class ContactsDataTests: XCTestCase {
                 memberName: memberName,
                 calendar: utc
             ),
-            "Texted you first · Jul 8"
+            "Consent: they texted you first, Jul 8"
         )
     }
 
@@ -51,7 +50,7 @@ final class ContactsDataTests: XCTestCase {
                 memberName: memberName,
                 calendar: utc
             ),
-            "Texted you first"
+            "Consent: they texted you first"
         )
     }
 
@@ -64,7 +63,7 @@ final class ContactsDataTests: XCTestCase {
                 memberName: memberName,
                 calendar: utc
             ),
-            "Called you first"
+            "Consent: they called you first"
         )
     }
 
@@ -77,7 +76,7 @@ final class ContactsDataTests: XCTestCase {
                 memberName: memberName,
                 calendar: utc
             ),
-            "Consent recorded by Dana Fields · Jul 8"
+            "Consent recorded by Dana Fields, Jul 8"
         )
     }
 
@@ -90,7 +89,7 @@ final class ContactsDataTests: XCTestCase {
                 memberName: memberName,
                 calendar: utc
             ),
-            "Consent recorded · Jul 8"
+            "Consent recorded, Jul 8"
         )
     }
 
@@ -126,7 +125,7 @@ final class ContactsDataTests: XCTestCase {
                 memberName: memberName,
                 calendar: utc
             ),
-            "Texted you first"
+            "Consent: they texted you first"
         )
     }
 

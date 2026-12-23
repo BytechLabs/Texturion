@@ -86,7 +86,7 @@ fun AddressList(
                     buildString {
                         entry.label?.let {
                             append(it)
-                            append(" · ")
+                            append(" ")
                         }
                         append(entry.address)
                     },

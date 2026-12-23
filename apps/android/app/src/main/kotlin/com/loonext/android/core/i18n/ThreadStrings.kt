@@ -170,8 +170,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.optOutOfTexts" to "Opt out of texts",
 
         // --- Block a number (#696) -------------------------------------------
-        "thread.blockNumber" to "Block number",
-        "thread.unblockNumber" to "Unblock number",
         "thread.blockTitle" to "Block this number?",
         "thread.blockBody" to
             "Future texts and calls from this number go straight to spam. " +
@@ -215,8 +213,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.follow" to "Follow conversation",
         "thread.followedToast" to "Following. You will hear about every new message.",
         "thread.unfollowedToast" to "No longer following",
-        "thread.blockCaption" to "Sends its future texts and calls to spam",
-        "thread.unblockCaption" to "Its texts and calls go straight to spam",
         "thread.revokeTitle" to "Remove the opt-out?",
         "thread.revokeBody" to
             "You'll be able to text this customer again. Only do this if they " +
@@ -318,7 +314,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.openContact" to "Open contact",
         "thread.sectionPreferences" to "Preferences",
         "thread.numberCopied" to "Number copied",
-        "thread.sectionLanguage" to "Language for this customer",
         "thread.sectionDetails" to "Details",
         "thread.sectionConsent" to "Consent",
         "thread.sectionLeadSource" to "Where they came from",
@@ -998,8 +993,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.optOutOfTexts" to "Désabonner des textos",
 
         // --- Bloquer un numéro (#696) ----------------------------------------
-        "thread.blockNumber" to "Bloquer ce numéro",
-        "thread.unblockNumber" to "Débloquer ce numéro",
         "thread.blockTitle" to "Bloquer ce numéro ?",
         "thread.blockBody" to
             "Les prochains textos et appels de ce numéro iront directement aux " +
@@ -1042,8 +1035,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.follow" to "Suivre la conversation",
         "thread.followedToast" to "Vous suivez cette conversation. Vous serez averti de chaque nouveau message.",
         "thread.unfollowedToast" to "Vous ne suivez plus cette conversation",
-        "thread.blockCaption" to "Envoie ses prochains textos et appels aux pourriels",
-        "thread.unblockCaption" to "Ses textos et appels vont directement aux pourriels",
         "thread.revokeTitle" to "Retirer le désabonnement ?",
         "thread.revokeBody" to
             "Vous pourrez de nouveau texter ce client. Ne faites ceci que s'il " +
@@ -1144,7 +1135,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.openContact" to "Ouvrir la fiche",
         "thread.sectionPreferences" to "Préférences",
         "thread.numberCopied" to "Numéro copié",
-        "thread.sectionLanguage" to "Langue de ce client",
         "thread.sectionDetails" to "Coordonnées",
         "thread.sectionConsent" to "Consentement",
         "thread.sectionLeadSource" to "D'où il vient",

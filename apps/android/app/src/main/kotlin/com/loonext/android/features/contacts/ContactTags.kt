@@ -69,7 +69,7 @@ fun ContactTagsRow(
 ) {
     var picking by remember { mutableStateOf(false) }
 
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp)) {
         Text(
             t("contactsTasks.tagsHeading"),
             style = MaterialTheme.typography.labelLarge,

@@ -21,8 +21,7 @@ class ConsentLineTest {
     @Test
     fun `no consent recorded teaches how it gets recorded`() {
         assertEquals(
-            "No consent recorded yet. It's recorded when they text you first, " +
-                "or when you send them their first text, which attests they asked for it.",
+            "No consent recorded yet. Texting them first records that they asked for it.",
             consentLine(null, null, null, ::memberName, clock),
         )
     }
@@ -30,7 +29,7 @@ class ConsentLineTest {
     @Test
     fun `inbound sms reads texted-you-first with the date`() {
         assertEquals(
-            "Texted you first · Jul 8",
+            "Consent: they texted you first, Jul 8",
             consentLine(
                 ConsentSource.INBOUND_SMS,
                 "2026-07-08T15:00:00Z",
@@ -44,7 +43,7 @@ class ConsentLineTest {
     @Test
     fun `inbound sms without a date omits the suffix`() {
         assertEquals(
-            "Texted you first",
+            "Consent: they texted you first",
             consentLine(ConsentSource.INBOUND_SMS, null, null, ::memberName, clock),
         )
     }
@@ -52,7 +51,7 @@ class ConsentLineTest {
     @Test
     fun `inbound call identifies how the customer got in touch`() {
         assertEquals(
-            "Called you first",
+            "Consent: they called you first",
             consentLine(ConsentSource.INBOUND_CALL, null, null, ::memberName, clock),
         )
     }
@@ -60,7 +59,7 @@ class ConsentLineTest {
     @Test
     fun `attested consent names the member who recorded it`() {
         assertEquals(
-            "Consent recorded by Dana Fields · Jul 8",
+            "Consent recorded by Dana Fields, Jul 8",
             consentLine(
                 ConsentSource.ATTESTED,
                 "2026-07-08T15:00:00Z",
@@ -74,7 +73,7 @@ class ConsentLineTest {
     @Test
     fun `an unresolvable attester is omitted, not faked`() {
         assertEquals(
-            "Consent recorded · Jul 8",
+            "Consent recorded, Jul 8",
             consentLine(
                 ConsentSource.ATTESTED,
                 "2026-07-08T15:00:00Z",
@@ -96,7 +95,7 @@ class ConsentLineTest {
     @Test
     fun `an unparseable consent date drops the suffix rather than crashing`() {
         assertEquals(
-            "Texted you first",
+            "Consent: they texted you first",
             consentLine(ConsentSource.INBOUND_SMS, "garbage", null, ::memberName, clock),
         )
     }

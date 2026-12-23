@@ -1,12 +1,11 @@
 "use client";
 
-import { Plus, Sparkles, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { roleHasCapability, suggestExistingTag } from "@loonext/shared";
 
-import { SettingsCard } from "@/components/settings/section";
 import {
   Command,
   CommandEmpty,
@@ -33,20 +32,11 @@ function onApiError(error: unknown, fallback: string) {
 }
 
 /**
- * #695 - the tags a customer carries, on their page.
+ * #695: the tags a customer carries, from the same list conversations use. A
+ * near-duplicate is offered the existing tag before a new one is made.
  *
- * The SAME vocabulary the conversations use (`GET /v1/tags`), so "Warranty" is
- * one word whether it is on a thread or on the person. The picker therefore
- * behaves like the conversation one: pick an existing tag, get nudged away from
- * a near-duplicate, and create a new one only when the workspace has not locked
- * its list.
- *
- * Removing a chip needs no confirmation and no toast: the control that undid it
- * is the one that did it, still on screen (docs/UNDO-AUDIT.md, self-reversing).
- *
- * *Applying: Zen of Clarity - chips and one quiet "+ Tag" affordance; the
- * picker is a popover so the page stays sparse. Relationship Strength - the
- * description sits directly under the title it explains.*
+ * Removing one asks nothing: the control that undoes it is still on screen
+ * (docs/UNDO-AUDIT.md, self-reversing).
  */
 export function ContactTags({ contact }: { contact: ContactDetail }) {
   const t = useT();
@@ -81,120 +71,115 @@ export function ContactTags({ contact }: { contact: ContactDetail }) {
   }
 
   return (
-    <SettingsCard title={t("contacts.contactTagsCard")}>
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          {t("contacts.contactTagsBlurb")}
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {attached.map((tag) => (
-            <span
-              key={tag.id}
-              className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
-            >
-              {tag.name}
-              <button
-                type="button"
-                onClick={() =>
-                  remove.mutate(tag.id, {
-                    onError: (cause) =>
-                      onApiError(cause, t("contacts.tagRemoveFailed")),
-                  })
-                }
-                aria-label={t("contacts.removeTag", { name: tag.name })}
-                className="tap-target rounded-full p-0.5 hover:bg-background"
-              >
-                <X className="size-3" strokeWidth={1.75} aria-hidden />
-              </button>
-            </span>
-          ))}
-          <Popover
-            open={open}
-            onOpenChange={(next) => {
-              setOpen(next);
-              if (!next) setQuery("");
-            }}
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium">{t("contacts.contactTagsCard")}</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {attached.map((tag) => (
+          <span
+            key={tag.id}
+            className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
           >
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label={t("contacts.addTag")}
-                className="tap-target inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
-              >
-                <Plus className="size-3" strokeWidth={1.75} aria-hidden />
-                {t("contacts.tagChip")}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-60 p-0">
-              <Command>
-                <CommandInput
-                  placeholder={t("contacts.tagSearchPlaceholder")}
-                  value={query}
-                  onValueChange={setQuery}
-                />
-                <CommandList>
-                  <CommandEmpty>
-                    {trimmed === ""
-                      ? t(
-                          mayCreate
-                            ? "contacts.typeToCreateTag"
-                            : "contacts.typeToFindTag",
+            {tag.name}
+            <button
+              type="button"
+              onClick={() =>
+                remove.mutate(tag.id, {
+                  onError: (cause) =>
+                    onApiError(cause, t("contacts.tagRemoveFailed")),
+                })
+              }
+              aria-label={t("contacts.removeTag", { name: tag.name })}
+              className="tap-target rounded-full p-0.5 hover:bg-background"
+            >
+              <X className="size-3" strokeWidth={1.75} aria-hidden />
+            </button>
+          </span>
+        ))}
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) setQuery("");
+          }}
+        >
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={t("contacts.addTag")}
+              className="tap-target inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
+            >
+              <Plus className="size-3" strokeWidth={1.75} aria-hidden />
+              {t("contacts.tagChip")}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-60 p-0">
+            <Command>
+              <CommandInput
+                placeholder={t("contacts.tagSearchPlaceholder")}
+                value={query}
+                onValueChange={setQuery}
+              />
+              <CommandList>
+                <CommandEmpty>
+                  {trimmed === ""
+                    ? t(
+                        mayCreate
+                          ? "contacts.typeToCreateTag"
+                          : "contacts.typeToFindTag",
+                      )
+                    : (mayCreate
+                      ? null
+                      : t("contacts.noTagAskAdmin"))}
+                </CommandEmpty>
+                <CommandGroup>
+                  {available.map((tag) => (
+                    <CommandItem
+                      key={tag.id}
+                      value={tag.name}
+                      onSelect={() =>
+                        attach({ tag_id: tag.id }, t("contacts.tagAddFailed"))
+                      }
+                    >
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{tag.name}</span>
+                        {tag.description != null && tag.description !== "" && (
+                          <span className="truncate text-[11px] text-muted-foreground">
+                            {tag.description}
+                          </span>
+                        )}
+                      </span>
+                    </CommandItem>
+                  ))}
+                  {suggested && !suggested.exact && (
+                    <CommandItem
+                      value={`suggest-${suggested.tag.id}`}
+                      onSelect={() =>
+                        attach(
+                          { tag_id: suggested.tag.id },
+                          t("contacts.tagAddFailed"),
                         )
-                      : (mayCreate
-                        ? null
-                        : t("contacts.noTagAskAdmin"))}
-                  </CommandEmpty>
-                  <CommandGroup>
-                    {available.map((tag) => (
-                      <CommandItem
-                        key={tag.id}
-                        value={tag.name}
-                        onSelect={() =>
-                          attach({ tag_id: tag.id }, t("contacts.tagAddFailed"))
-                        }
-                      >
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate">{tag.name}</span>
-                          {tag.description != null && tag.description !== "" && (
-                            <span className="truncate text-[11px] text-muted-foreground">
-                              {tag.description}
-                            </span>
-                          )}
-                        </span>
-                      </CommandItem>
-                    ))}
-                    {suggested && !suggested.exact && (
-                      <CommandItem
-                        value={`suggest-${suggested.tag.id}`}
-                        onSelect={() =>
-                          attach(
-                            { tag_id: suggested.tag.id },
-                            t("contacts.tagAddFailed"),
-                          )
-                        }
-                      >
-                        <Sparkles className="size-3.5" strokeWidth={1.75} aria-hidden />
-                        {t("contacts.didYouMean", { name: suggested.tag.name })}
-                      </CommandItem>
-                    )}
-                    {trimmed !== "" && !exactExists && mayCreate && (
-                      <CommandItem
-                        value={`create-${trimmed}`}
-                        onSelect={() =>
-                          attach({ name: trimmed }, t("contacts.tagCreateFailed"))
-                        }
-                      >
-                        <Plus className="size-3.5" strokeWidth={1.75} aria-hidden />
-                        {t("contacts.createTag", { name: trimmed })}
-                      </CommandItem>
-                    )}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
-        </div>
+                      }
+                    >
+                      {t("contacts.didYouMean", { name: suggested.tag.name })}
+                    </CommandItem>
+                  )}
+                  {trimmed !== "" && !exactExists && mayCreate && (
+                    <CommandItem
+                      value={`create-${trimmed}`}
+                      onSelect={() =>
+                        attach({ name: trimmed }, t("contacts.tagCreateFailed"))
+                      }
+                    >
+                      <Plus className="size-3.5" strokeWidth={1.75} aria-hidden />
+                      {t("contacts.createTag", { name: trimmed })}
+                    </CommandItem>
+                  )}
+                </CommandGroup>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
       </div>
-    </SettingsCard>
+    </div>
   );
 }

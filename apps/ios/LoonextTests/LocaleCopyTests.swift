@@ -127,13 +127,11 @@ final class LocaleCopyTests: XCTestCase {
         )
     }
 
-    // MARK: what the setting does, in both places
+    // MARK: what the setting does
 
-    func testBothScreensSayWhatIsNeverTranslated() {
+    func testTheWorkspaceCardSaysWhatIsNeverTranslated() {
         let workspace = AppStrings.translate(MessageLocale.en, "settingsMore.automatedLanguageDesc")
         XCTAssertTrue(workspace.contains("never translated"), workspace)
-        XCTAssertTrue(localeContactScopeNote.contains("app"), localeContactScopeNote)
-        XCTAssertTrue(localeContactScopeNote.contains("typed"), localeContactScopeNote)
     }
 
     // MARK: the wire

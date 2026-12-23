@@ -460,11 +460,10 @@ fun contactAttribution(
 }
 
 /**
- * The consent card's one line, ported from the web contact page's
- * ConsentLine so the copy never drifts:
+ * How a customer agreed to be texted, in the web contact page's words:
  *  - no consent recorded → the teaching sentence,
- *  - inbound_sms → "Texted you first · Jul 8",
- *  - anything else (attested/import) → "Consent recorded by {member} · Jul 8"
+ *  - inbound_sms → "Consent: they texted you first, Jul 8",
+ *  - anything else (attested/import) → "Consent recorded by {member}, Jul 8"
  *    (the attester resolved against GET /v1/members; omitted when unknown).
  *
  * [locale] is the reader's app language. A caller without a reader locale uses
@@ -487,7 +486,7 @@ fun consentLine(
     val date = com.loonext.android.features.tasks.parseInstant(consentAt)
         ?.atZone(clock.zone)
         ?.format(DateTimeFormatter.ofPattern("MMM d"))
-    val suffix = if (date != null) " · $date" else ""
+    val suffix = if (date != null) ", $date" else ""
     if (consentSource == ConsentSource.INBOUND_SMS) {
         return AppStrings.translate(locale, "contactsTasks.consentTextedFirst") + suffix
     }

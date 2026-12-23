@@ -2,7 +2,9 @@
 
 import {
   Ban,
+  Eraser,
   ExternalLink,
+  FileText,
   MessageSquareText,
   Phone,
   Trash2,
@@ -11,12 +13,16 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { roleHasCapability } from "@loonext/shared";
+
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   BlockNumberDialog,
   useBlockedNumber,
 } from "@/components/blocked/block-number";
 import { usePlaceCall } from "@/components/calls/call-button";
+import { CustomerErasureDialog } from "@/components/contacts/customer-erasure";
+import { ExportHistoryDialog } from "@/components/contacts/export-history";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import {
@@ -27,6 +33,7 @@ import {
 import { ApiError } from "@/lib/api/error";
 import { isCarrierEnforcedOptOut } from '@/lib/api/types';
 import type { OptOutSource } from '@/lib/api/types';
+import { useActiveCompany } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
 import type { RecordAction } from "@/lib/record-actions/types";
@@ -50,8 +57,13 @@ export interface ContactActionsInput {
     canBlock: boolean;
     /** `records.delete`. */
     canDelete: boolean;
+    /** `contacts.bulk`: take a copy of the messages. */
+    canExport: boolean;
   };
-  /** Absent on the contact's own page. */
+  /**
+   * Absent on the contact's own page, whose header already has Text and Call,
+   * and which is the only place to export or erase one customer.
+   */
   openHref?: string;
   calling: boolean;
   run: {
@@ -63,18 +75,21 @@ export interface ContactActionsInput {
     askOptOut: () => void;
     optIn: () => void;
     askDelete: () => void;
+    askExport: () => void;
+    askErase: () => void;
   };
 }
 
 export function buildContactActions(input: ContactActionsInput): RecordAction[] {
   const { t, run } = input;
+  const isOwnPage = input.openHref === undefined;
   return [
     {
       id: "open",
       label: t("recordMenu.open"),
       icon: ExternalLink,
       group: "primary",
-      allowed: input.openHref !== undefined,
+      allowed: !isOwnPage,
       onSelect: run.open,
     },
     {
@@ -82,7 +97,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       label: t("recordMenu.text"),
       icon: MessageSquareText,
       group: "primary",
-      allowed: true,
+      allowed: !isOwnPage,
       onSelect: run.text,
     },
     {
@@ -92,9 +107,17 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       label: t("recordMenu.call"),
       icon: Phone,
       group: "primary",
-      allowed: true,
+      allowed: !isOwnPage,
       disabled: input.calling,
       onSelect: run.call,
+    },
+    {
+      id: "export",
+      label: t("contacts.exportHistoryAction"),
+      icon: FileText,
+      group: "primary",
+      allowed: isOwnPage && input.viewer.canExport,
+      onSelect: run.askExport,
     },
     input.blocked
       ? {
@@ -147,6 +170,15 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       destructive: true,
       onSelect: run.askDelete,
     },
+    {
+      id: "erase",
+      label: t("appShell.customerErasureAction"),
+      icon: Eraser,
+      group: "danger",
+      allowed: isOwnPage && input.viewer.canDelete,
+      destructive: true,
+      onSelect: run.askErase,
+    },
   ];
 }
 
@@ -174,6 +206,7 @@ export function useContactActions({
 }) {
   const t = useT();
   const navigate = useNavigate();
+  const { role } = useActiveCompany();
   const canDelete = useCanDeleteRecords();
   const optOut = useOptOutContact();
   const revoke = useRevokeOptOut();
@@ -184,6 +217,8 @@ export function useContactActions({
   const [confirmOptOut, setConfirmOptOut] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [confirmErase, setConfirmErase] = useState(false);
   const name = contactDisplayName(contact);
   const failure = (error: unknown, fallback: string) =>
     toast.error(error instanceof ApiError ? error.message : fallback);
@@ -194,9 +229,13 @@ export function useContactActions({
     carrierEnforced: isCarrierEnforcedOptOut(contact.opt_out_source ?? null),
     blocked: blockedNumber.blocked !== undefined,
     unblocking: blockedNumber.unblocking,
-    viewer: { canBlock: blockedNumber.canManage, canDelete },
+    viewer: {
+      canBlock: blockedNumber.canManage,
+      canDelete,
+      canExport: roleHasCapability(role, "contacts.bulk"),
+    },
     openHref,
-    calling:  busy,
+    calling: busy,
     run: {
       open: () => openHref && navigate(openHref),
       // The compose route reuses the contact's thread on send, so this is safe
@@ -212,6 +251,8 @@ export function useContactActions({
           onError: (e) => failure(e, t("appShell.contactOptInFailed")),
         }),
       askDelete: () => setConfirmDelete(true),
+      askExport: () => setExporting(true),
+      askErase: () => setConfirmErase(true),
     },
   });
 
@@ -267,6 +308,12 @@ export function useContactActions({
             })
           }
         />
+      )}
+      {exporting && (
+        <ExportHistoryDialog contactId={contact.id} open onOpenChange={setExporting} />
+      )}
+      {confirmErase && (
+        <CustomerErasureDialog contactId={contact.id} open onOpenChange={setConfirmErase} />
       )}
     </>
   );

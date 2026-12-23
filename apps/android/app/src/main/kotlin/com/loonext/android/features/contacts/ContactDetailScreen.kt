@@ -14,7 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,8 +39,6 @@ import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.QuestionMark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,8 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Translate
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.timezoneProvenanceLabel
 import androidx.compose.material3.OutlinedTextField
@@ -92,7 +88,6 @@ import com.loonext.android.ui.common.ContactActionId
 import com.loonext.android.ui.common.ContactActionsInput
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.contactActions
-import com.loonext.android.ui.common.visibleIds
 import androidx.compose.material.icons.outlined.MoreHoriz
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactAddressBody
@@ -137,15 +132,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Fits "Entreprise", the longest label in either language. */
+private val AUTOSAVE_LABEL_WIDTH = 76.dp
+
 /** Auto-save lifecycle for one field: idle → saving → saved / failed. */
 internal enum class SaveState { Idle, Saving, Saved, Failed }
 
 /**
  * Contact detail, the native sibling of the web's /contacts/[id]: auto-saving
  * Name/Address/Notes (800ms after the last keystroke, with a quiet
- * Saving…/Saved status line), the consent strip ('Texted you first' vs
- * 'Consent recorded by {member}', the attester resolved against
- * GET /v1/members), the opted-out banner with 'Mark opted in again' and its
+ * Saving…/Saved status line), how they agreed to be texted (who
+ * recorded it comes from GET /v1/members), the opted-out banner with 'Mark opted in again' and its
  * START caveat, opt-out and soft-delete behind confirm dialogs, and a
  * contextual primary pill — 'Open conversation' when a thread already
  * exists (found via GET /v1/conversations?q=<phone>), otherwise 'Text'
@@ -490,8 +487,7 @@ private fun ContactDetailBody(
 
     val displayName = contact.name?.ifBlank { null } ?: formatPhone(contact.phone_e164)
 
-    // #712: the contact's one action list. The more button here and the footer below
-    // both read it, so neither can offer what the other does not.
+    // #712: the contact's one action list, in the header's more button.
     var contactMenuOpen by remember(contact.id) { mutableStateOf(false) }
     val contactMenuActions = contactActions(
         ContactActionsInput(
@@ -503,7 +499,6 @@ private fun ContactDetailBody(
             canDelete = canDelete,
         ),
     )
-    val contactMenuIds = contactMenuActions.visibleIds()
     fun startCall(number: String? = null) {
         if (softphone.hasMicPermission()) {
             placeCall(number)
@@ -514,14 +509,6 @@ private fun ContactDetailBody(
     }
     fun runContactAction(actionId: String) {
         when (actionId) {
-            ContactActionId.TEXT -> {
-                if (conversation != null && onOpenConversation != null) {
-                    onOpenConversation(conversation.id)
-                } else {
-                    onComposeNew?.invoke(contact.id)
-                }
-            }
-            ContactActionId.CALL -> startCall()
             ContactActionId.BLOCK -> confirmBlock = true
             ContactActionId.UNBLOCK -> blockedSender?.let { blocked ->
                 runAction {
@@ -535,6 +522,7 @@ private fun ContactDetailBody(
                 onChanged()
             }
             ContactActionId.DELETE -> confirmDelete = true
+            ContactActionId.ERASE -> onErase()
         }
     }
 
@@ -777,19 +765,8 @@ private fun ContactDetailBody(
         }
 
         if (onScreen == ContactBlock.Details) {
-        // Consent strip: lime check when consent is on file, muted otherwise.
-        ConsentStrip(
-            hasConsent = contact.consent_source != null,
-            text = consentLine(
-                consentSource = contact.consent_source,
-                consentAt = contact.consent_at,
-                consentAttestedBy = contact.consent_attested_by,
-                memberName = ::memberName,
-                locale = locale,
-            ),
-        )
-
-        // Info card: label-left auto-saving rows (Name / Address / Notes).
+        // Info card: label-left auto-saving rows (Name / Address / Notes),
+        // then what the workspace knows or decided about this customer.
         PaperCard(Modifier.fillMaxWidth()) {
             AutosaveRow(
                 appScope = graph.appScope,
@@ -827,7 +804,46 @@ private fun ContactDetailBody(
             )
             RowDivider()
             }
-            if (ContactDetailField.Address !in hiddenFields) AutosaveRow(
+            // #291: the OTHER numbers this customer answers. Absent until a
+            // crew adds one, so most records read exactly as they did before.
+            if (contact.phones.isNotEmpty() || addingDetails) {
+                PhoneList(
+                    modifier = Modifier.padding(horizontal = 15.dp),
+                    phones = contact.phones,
+                    onText = onComposeNumber?.let { compose -> { number -> compose(contact.id, number) } },
+                    onCall = { number -> startCall(number) },
+                    onMakePrimary = { phoneId -> runAction {
+                        mutations.makePrimaryPhone(companyId, contact.id, phoneId)
+                        refreshContact()
+                    } },
+                    onAdd = { label, phone ->
+                        scope.launch {
+                            runCatching {
+                                mutations.addPhone(
+                                    companyId,
+                                    contact.id,
+                                    ContactPhoneBody(phone_e164 = phone, label = label),
+                                )
+                                refreshContact()
+                                // The server's words: only it knows WHOSE number a
+                                // rejected one already is, and a generic failure
+                                // would send somebody looking for a fault.
+                            }.onFailure { actionError = it.userMessage(locale) }
+                        }
+                    },
+                    onRemove = { phoneId ->
+                        scope.launch {
+                            runCatching {
+                                mutations.removePhone(companyId, contact.id, phoneId)
+                                refreshContact()
+                            }.onFailure { actionError = it.userMessage(locale) }
+                        }
+                    },
+                )
+                RowDivider()
+            }
+            if (ContactDetailField.Address !in hiddenFields) {
+            AutosaveRow(
                 appScope = graph.appScope,
                 fieldKey = "${contact.id}:address",
                 label = t("contactsTasks.address"),
@@ -840,82 +856,50 @@ private fun ContactDetailBody(
                     graph.storeCache.put(CacheKeys.contact(companyId, contact.id), updated)
                 },
             )
-            // #291: the OTHER numbers this customer answers. Absent until a
-            // crew adds one, so most records read exactly as they did before.
-            PhoneList(
-                phones = contact.phones,
-                onText = onComposeNumber?.let { compose -> { number -> compose(contact.id, number) } },
-                onCall = { number -> startCall(number) },
-                onMakePrimary = { phoneId -> runAction {
-                    mutations.makePrimaryPhone(companyId, contact.id, phoneId)
-                    refreshContact()
-                } },
-                onAdd = { label, phone ->
-                    scope.launch {
-                        runCatching {
-                            mutations.addPhone(
-                                companyId,
-                                contact.id,
-                                ContactPhoneBody(phone_e164 = phone, label = label),
-                            )
-                            refreshContact()
-                            // The server's words: only it knows WHOSE number a
-                            // rejected one already is, and a generic failure
-                            // would send somebody looking for a fault.
-                        }.onFailure { actionError = it.userMessage(locale) }
-                    }
-                },
-                onRemove = { phoneId ->
-                    scope.launch {
-                        runCatching {
-                            mutations.removePhone(companyId, contact.id, phoneId)
-                            refreshContact()
-                        }.onFailure { actionError = it.userMessage(locale) }
-                    }
-                },
-            )
             RowDivider()
-            if (ContactDetailField.Address !in hiddenFields) {
-            // #291: the OTHER addresses, absent until there are any. The row
-            // above stays the one-address case, which is most of them.
-            //
-            // Each write re-reads the contact and puts it back in the cache,
-            // the same shape the autosave rows above use: the server decides
-            // which address is primary (adding the first one promotes it,
-            // deleting the primary promotes a survivor), so echoing a guess
-            // locally would show the wrong answer until the next open.
-            AddressList(
-                addresses = contact.addresses,
-                onAdd = { label, address ->
-                    scope.launch {
-                        runCatching {
-                            mutations.addAddress(
-                                companyId,
-                                contact.id,
-                                ContactAddressBody(address = address, label = label),
-                            )
-                            refreshContact()
-                        }.onFailure { actionError = it.userMessage(locale) }
-                    }
-                },
-                onMakePrimary = { addressId ->
-                    scope.launch {
-                        runCatching {
-                            mutations.makeAddressPrimary(companyId, contact.id, addressId)
-                            refreshContact()
-                        }.onFailure { actionError = it.userMessage(locale) }
-                    }
-                },
-                onRemove = { addressId ->
-                    scope.launch {
-                        runCatching {
-                            mutations.removeAddress(companyId, contact.id, addressId)
-                            refreshContact()
-                        }.onFailure { actionError = it.userMessage(locale) }
-                    }
-                },
-            )
-            RowDivider()
+            }
+            if (contact.addresses.isNotEmpty() || addingDetails) {
+                // #291: the OTHER addresses, absent until there are any. The row
+                // above stays the one-address case, which is most of them.
+                //
+                // Each write re-reads the contact and puts it back in the cache,
+                // the same shape the autosave rows above use: the server decides
+                // which address is primary (adding the first one promotes it,
+                // deleting the primary promotes a survivor), so echoing a guess
+                // locally would show the wrong answer until the next open.
+                AddressList(
+                    modifier = Modifier.padding(horizontal = 15.dp),
+                    addresses = contact.addresses,
+                    onAdd = { label, address ->
+                        scope.launch {
+                            runCatching {
+                                mutations.addAddress(
+                                    companyId,
+                                    contact.id,
+                                    ContactAddressBody(address = address, label = label),
+                                )
+                                refreshContact()
+                            }.onFailure { actionError = it.userMessage(locale) }
+                        }
+                    },
+                    onMakePrimary = { addressId ->
+                        scope.launch {
+                            runCatching {
+                                mutations.makeAddressPrimary(companyId, contact.id, addressId)
+                                refreshContact()
+                            }.onFailure { actionError = it.userMessage(locale) }
+                        }
+                    },
+                    onRemove = { addressId ->
+                        scope.launch {
+                            runCatching {
+                                mutations.removeAddress(companyId, contact.id, addressId)
+                                refreshContact()
+                            }.onFailure { actionError = it.userMessage(locale) }
+                        }
+                    },
+                )
+                RowDivider()
             }
             if (ContactDetailField.Email !in hiddenFields) {
             // #291: beside the address rather than beside the phone, because it
@@ -946,7 +930,6 @@ private fun ContactDetailBody(
                 maxLength = CONTACT_NOTES_MAX,
                 placeholder = t("contactsTasks.notesPlaceholder"),
                 singleLine = false,
-                idleCaption = t("contactsTasks.notesCaption"),
                 save = { value ->
                     val updated = mutations.updateField(companyId, contact.id, "notes", value)
                     graph.storeCache.put(CacheKeys.contact(companyId, contact.id), updated)
@@ -954,7 +937,7 @@ private fun ContactDetailBody(
             )
             RowDivider()
             }
-            if (hiddenFields.isNotEmpty()) {
+            if (!addingDetails) {
                 TextButton(
                     onClick = {
                         haptics.tap()
@@ -972,24 +955,50 @@ private fun ContactDetailBody(
                 }
                 RowDivider()
             }
-            // #291: the fields this workspace defined for itself. Renders
-            // nothing at all until somebody defines one, so a crew that never
-            // opens the settings screen never sees an empty heading.
-            CustomFields(
-                defs = customFieldDefs,
-                values = contact.custom_fields,
-                onCommit = { values ->
+            // #291: the fields this workspace defined for itself.
+            if (customFieldDefs.isNotEmpty()) {
+                CustomFields(
+                    defs = customFieldDefs,
+                    values = contact.custom_fields,
+                    onCommit = { values ->
+                        scope.launch {
+                            runCatching {
+                                val updated = mutations.updateCustomFields(
+                                    companyId,
+                                    contact.id,
+                                    values,
+                                )
+                                graph.storeCache.put(
+                                    CacheKeys.contact(companyId, contact.id),
+                                    updated,
+                                )
+                            }.onFailure { actionError = it.userMessage(locale) }
+                        }
+                    },
+                )
+                RowDivider()
+            }
+            // #695: the tags this customer carries, from the workspace's one list.
+            ContactTagsRow(
+                tags = contact.tags,
+                available = workspaceTags,
+                onAdd = { tagId, name ->
                     scope.launch {
                         runCatching {
-                            val updated = mutations.updateCustomFields(
-                                companyId,
-                                contact.id,
-                                values,
-                            )
-                            graph.storeCache.put(
-                                CacheKeys.contact(companyId, contact.id),
-                                updated,
-                            )
+                            mutations.addTag(companyId, contact.id, tagId, name)
+                            refreshContact()
+                            // A new tag changes the list the picker offers.
+                            if (tagId == null) {
+                                workspaceTags = mutations.tags(companyId).data
+                            }
+                        }.onFailure { actionError = it.userMessage(locale) }
+                    }
+                },
+                onRemove = { tagId ->
+                    scope.launch {
+                        runCatching {
+                            mutations.removeTag(companyId, contact.id, tagId)
+                            refreshContact()
                         }.onFailure { actionError = it.userMessage(locale) }
                     }
                 },
@@ -1021,66 +1030,16 @@ private fun ContactDetailBody(
                 },
                 onError = { actionError = it },
             )
-        }
-
-        // #191: a quiet record-attribution caption — who added this contact,
-        // and who last edited it when that was someone else. Renders nothing
-        // for contacts that predate attribution (null actors, no backfill lie).
-        val attribution = contactAttribution(
-            createdByName = contact.created_by_name,
-            createdAt = contact.created_at,
-            updatedByName = contact.updated_by_name,
-            locale = locale,
-        )
-        if (attribution.added != null || attribution.edited != null) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                attribution.added?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                attribution.edited?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        // #695: the tags this customer carries, from the workspace's one list.
-        PaperCard(Modifier.fillMaxWidth()) {
-            ContactTagsRow(
-                tags = contact.tags,
-                available = workspaceTags,
-                onAdd = { tagId, name ->
-                    scope.launch {
-                        runCatching {
-                            mutations.addTag(companyId, contact.id, tagId, name)
-                            refreshContact()
-                            // A new tag changes the list the picker offers.
-                            if (tagId == null) {
-                                workspaceTags = mutations.tags(companyId).data
-                            }
-                        }.onFailure { actionError = it.userMessage(locale) }
-                    }
-                },
-                onRemove = { tagId ->
-                    scope.launch {
-                        runCatching {
-                            mutations.removeTag(companyId, contact.id, tagId)
-                            refreshContact()
-                        }.onFailure { actionError = it.userMessage(locale) }
-                    }
-                },
+            RowDivider()
+            RecordFacts(
+                contact = contact,
+                consent = consentLine(
+                    consentSource = contact.consent_source,
+                    consentAt = contact.consent_at,
+                    consentAttestedBy = contact.consent_attested_by,
+                    memberName = ::memberName,
+                    locale = locale,
+                ),
             )
         }
         }
@@ -1221,60 +1180,6 @@ private fun ContactDetailBody(
             },
             onOpenConversation = onOpenConversation,
         )
-
-        // §3.3: routine, reversible actions stay quiet — the confirm dialogs
-        // carry the weight, not red scare-styling on the triggers.
-        if (onScreen == ContactBlock.Details) Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (ContactActionId.OPT_OUT in contactMenuIds) {
-                FooterAction(
-                    label = t("contactsTasks.optOutContact"),
-                    caption = t("contactsTasks.optOutCaption"),
-                    color = MaterialTheme.colorScheme.error,
-                    enabled = !working,
-                    onClick = { confirmOptOut = true },
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-            val blocked = blockedSender
-            if (ContactActionId.BLOCK in contactMenuIds || ContactActionId.UNBLOCK in contactMenuIds) FooterAction(
-                label = if (blocked != null) t("thread.unblockNumber") else t("thread.blockNumber"),
-                caption = if (blocked != null) t("thread.unblockCaption") else t("thread.blockCaption"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                enabled = !working,
-                onClick = {
-                    if (blocked != null) {
-                        runAction {
-                            messaging.unblockSender(companyId, blocked.id)
-                            applyBlockChange(null)
-                        }
-                    } else {
-                        confirmBlock = true
-                    }
-                },
-            )
-            if (ContactActionId.DELETE in contactMenuIds) {
-                Spacer(Modifier.height(10.dp))
-                FooterAction(
-                    label = t("contactsTasks.deleteContact"),
-                    caption = t("contactsTasks.deleteContactCaption"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    enabled = !working,
-                    onClick = { confirmDelete = true },
-                )
-                FooterAction(
-                    label = t("contactsTasks.customerErasureAction"),
-                    caption = t("contactsTasks.customerErasureHint"),
-                    color = MaterialTheme.colorScheme.error,
-                    enabled = !working,
-                    onClick = onErase,
-                )
-            }
-        }
 
         Spacer(Modifier.height(24.dp))
     }
@@ -1484,13 +1389,6 @@ private fun DestinationClockRow(
         )
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Outlined.Schedule,
-                contentDescription = null,
-                modifier = Modifier.size(IconSize.Default),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(6.dp))
             Text(reading, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.width(8.dp))
             Text(
@@ -1503,7 +1401,7 @@ private fun DestinationClockRow(
             TextButton(onClick = { editing = !editing }, enabled = !saving) {
                 Text(
                     if (editing) {
-                        t("contactsTasks.doneEditing")
+                        t("common.cancel")
                     } else {
                         t("contactsTasks.change")
                     },
@@ -1536,11 +1434,7 @@ private fun DestinationClockRow(
  * workspace (English)", and somebody can read what following the workspace
  * currently means without leaving the screen.
  *
- * Folded like the clock above it for the same reason: nearly every contact
- * wants the workspace's language, and a permanently open picker would be
- * clutter earning its keep a few times a year.
- *
- * Applying: Zen of Clarity (advanced control collapsed), Smart Defaults.
+ * Applying: Smart Defaults (it starts on the workspace's language).
  */
 @Composable
 private fun ContactLanguageRow(
@@ -1548,21 +1442,15 @@ private fun ContactLanguageRow(
     companyLocale: String,
     save: suspend (String?) -> Unit,
     /**
-     * #228: where a failed save is reported. Without it the editor closes on a
-     * 422 or a dropped connection exactly as it does on success, and the row
-     * goes on showing the previous language - so silence reads as "saved".
+     * #228: where a failed save is reported. Without it the row goes back to the
+     * previous language with nothing said.
      */
     onError: (String) -> Unit,
 ) {
-    var editing by remember(contact.id) { mutableStateOf(false) }
     var saving by remember(contact.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    // #228: the READER's language, which is a different question from the
-    // contact's or the workspace's — those are what the sentence NAMES.
     val readerLocale = LocalAppLocale.current
-
-    val effective = MessageLocale.resolve(contact.locale, companyLocale)
     val inheritLabel = MessageLocale.inheritLabel(companyLocale, readerLocale)
 
     fun apply(next: String?) {
@@ -1570,7 +1458,6 @@ private fun ContactLanguageRow(
         scope.launch {
             runCatching { save(next) }.onFailure { onError(it.userMessage(readerLocale)) }
             saving = false
-            editing = false
         }
     }
 
@@ -1581,65 +1468,23 @@ private fun ContactLanguageRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Outlined.Translate,
-                contentDescription = null,
-                modifier = Modifier.size(IconSize.Default),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(MessageLocale.label(effective), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (contact.locale == null) {
-                    t("contactsTasks.sameAsWorkspace")
-                } else {
-                    t("contactsTasks.setByCrew")
-                },
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { editing = !editing }, enabled = !saving) {
-                Text(
-                    if (editing) {
-                        t("contactsTasks.doneEditing")
-                    } else {
-                        t("contactsTasks.change")
-                    },
-                )
-            }
-        }
-
-        if (editing) {
-            Spacer(Modifier.height(4.dp))
-            SelectField<String?>(
-                // Following the workspace is first: it is the state every contact starts
-                // in, and the one somebody comes back here to restore. #717: the
-                // workspace's own language is the inherit choice, so it is offered a
-                // second time only when this contact is already set to it.
-                options = listOf(SelectOption<String?>(null, inheritLabel)) +
-                    choicesBesideDefault(
-                        MessageLocale.ALL,
-                        companyLocale.takeIf { it in MessageLocale.ALL },
-                        contact.locale,
-                    ).map { SelectOption<String?>(it, MessageLocale.label(it)) },
-                selected = contact.locale,
-                enabled = !saving,
-                onSelect = { apply(it) },
-            )
-            // The caveat belongs at the moment of the decision, not in a help
-            // page: somebody setting a customer to French is usually imagining
-            // the whole conversation changing, and it is four texts.
-            Text(
-                t("contactsTasks.localeCaveat"),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
+        SelectField<String?>(
+            // Following the workspace is first: it is the state every contact starts
+            // in, and the one somebody comes back here to restore. #717: the
+            // workspace's own language is the inherit choice, so it is offered a
+            // second time only when this contact is already set to it.
+            options = listOf(SelectOption<String?>(null, inheritLabel)) +
+                choicesBesideDefault(
+                    MessageLocale.ALL,
+                    companyLocale.takeIf { it in MessageLocale.ALL },
+                    contact.locale,
+                ).map { SelectOption<String?>(it, MessageLocale.label(it)) },
+            selected = contact.locale,
+            label = t("contactsTasks.theirLanguage"),
+            fillWidth = true,
+            enabled = !saving,
+            onSelect = { apply(it) },
+        )
     }
 }
 
@@ -1703,93 +1548,33 @@ private fun ActionPill(
     }
 }
 
-/** Paper strip with a 22dp lime-check (or muted question) consent mark. */
+/** The record's small print: consent, who added the contact, and who last edited it. */
 @Composable
-private fun ConsentStrip(hasConsent: Boolean, text: String) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
+private fun RecordFacts(contact: Contact, consent: String) {
+    val attribution = contactAttribution(
+        createdByName = contact.created_by_name,
+        createdAt = contact.created_at,
+        updatedByName = contact.updated_by_name,
+        locale = LocalAppLocale.current,
+    )
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(22.dp)
-                    .background(
-                        if (hasConsent) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (hasConsent) Icons.Outlined.Check else Icons.Outlined.QuestionMark,
-                    contentDescription = null,
-                    modifier = Modifier.size(IconSize.Small),
-                    tint = if (hasConsent) {
-                        MaterialTheme.colorScheme.onTertiary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
+        for (line in listOfNotNull(consent, attribution.added, attribution.edited)) {
             Text(
-                text,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                ),
-                color = if (hasConsent) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                line,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
-/** Quiet centered footer trigger: 12sp colored label over a 10sp caption. */
-@Composable
-private fun FooterAction(
-    label: String,
-    caption: String,
-    color: androidx.compose.ui.graphics.Color,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = color,
-            modifier = Modifier
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-        )
-        Text(
-            caption,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
 /**
- * One label-left auto-saving row inside the info card (spec 07): 56dp muted
- * 11sp label, borderless 13sp field, and a reserved 10sp status/caption line
- * ('Saving…' / 'Saved' / a calm failure sentence — or [idleCaption] at rest).
+ * One label-left auto-saving row inside the info card (spec 07): a muted 11sp
+ * label, a borderless 13sp field, and "Saving…" or "Saved" at the end of the
+ * row while there is something to say. A failed save says so underneath.
  * Same 800ms-debounce semantics as [AutosaveField].
  */
 @Composable
@@ -1802,7 +1587,6 @@ internal fun AutosaveRow(
     placeholder: String,
     singleLine: Boolean,
     save: suspend (String?) -> Unit,
-    idleCaption: String? = null,
 ) {
     var value by remember(fieldKey) { mutableStateOf(initial) }
     var state by remember(fieldKey) { mutableStateOf(SaveState.Idle) }
@@ -1819,38 +1603,39 @@ internal fun AutosaveRow(
         }
     }
 
-    Row(
+    val textStyle = if (singleLine) {
+        MaterialTheme.typography.bodyMedium.copy(
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    } else {
+        MaterialTheme.typography.bodySmall.copy(
+            fontSize = 12.5.sp,
+            lineHeight = 19.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+    Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 15.dp, vertical = 11.dp),
-        verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .width(56.dp)
-                .padding(top = if (singleLine) 0.dp else 2.dp),
-        )
-        Column(Modifier.weight(1f)) {
-            val textStyle = if (singleLine) {
-                MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.sp,
+        Row(verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            } else {
-                MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.5.sp,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Box {
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .width(AUTOSAVE_LABEL_WIDTH)
+                    .padding(top = if (singleLine) 0.dp else 2.dp),
+            )
+            Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) {
                     Text(
                         placeholder,
@@ -1873,22 +1658,21 @@ internal fun AutosaveRow(
                         .onFocusChanged { if (!it.isFocused) autosave.flush() },
                 )
             }
+            if (state == SaveState.Saving || state == SaveState.Saved) {
+                Text(
+                    t(if (state == SaveState.Saving) "common.saving" else "common.saved"),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        if (state == SaveState.Failed) {
             Text(
-                when (state) {
-                    SaveState.Idle -> idleCaption.orEmpty()
-                    SaveState.Saving -> t("common.saving")
-                    SaveState.Saved -> t("common.saved")
-                    SaveState.Failed -> t("contactsTasks.saveFailed")
-                },
+                t("contactsTasks.saveFailed"),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = if (state == SaveState.Failed) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                },
-                modifier = Modifier
-                    .padding(top = 3.dp)
-                    .height(14.dp),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = AUTOSAVE_LABEL_WIDTH, top = 3.dp),
             )
         }
     }

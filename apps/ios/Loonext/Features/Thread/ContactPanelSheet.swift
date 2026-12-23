@@ -333,7 +333,7 @@ private struct PreferencesSection: View {
             if open {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(AppStrings.translate(appLocale, "thread.sectionLanguage"))
+                        Text(AppStrings.translate(appLocale, "contactsTasks.theirLanguage"))
                             .font(.subheadline.weight(.medium))
                         // #717: the workspace's own language is the inherit
                         // choice's answer, so it is a second row only when this
@@ -365,13 +365,6 @@ private struct PreferencesSection: View {
                                 }
                             }
                         }
-                        Text(
-                            AppStrings.translate(
-                                appLocale, "contactsTasks.localeContactScopeNote"
-                            )
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     }
                     if withSource && leadSources.contains(where: { $0.archived_at == nil }) {
                         VStack(alignment: .leading, spacing: 4) {

@@ -82,7 +82,7 @@ export const appShellEn = {
   contactEmailPlaceholder: "For quotes and receipts",
   contactNotes: "Notes",
   contactNotesPlaceholder: "Gate code, dog's name, preferred arrival window…",
-  contactLanguage: "Language",
+  contactLanguage: "Language of automatic texts",
   contactCopyNumberAria: "Copy number",
   contactNumberCopied: "Number copied.",
   contactOpenConversation: "Open conversation",
@@ -102,24 +102,21 @@ export const appShellEn = {
   contactTheirTime: "Their time",
   contactClockSetByCrew: "Set by your crew",
   contactClockFromAreaCode: "From their area code",
-  contactClockUnknown: "Their area code doesn't say — using your timezone",
+  contactClockUnknown: "Their area code doesn't say, so this is your time",
   contactClockChange: "Change",
   contactUseAreaCode: "Use their area code",
   contactTimezoneUpdated: "Timezone updated.",
   contactTimezoneReset: "Back to their area code.",
   contactTimezoneSaveFailed: "Couldn't save the timezone. Try again.",
-  contactConsentCard: "Consent",
   contactNoConsent:
-    "No consent recorded yet. It's recorded when they text you first, or when " +
-    "you send them their first text, which attests they asked for it.",
-  contactConsentInbound: "Texted you first",
-  contactConsentInboundCall: "Called you first",
+    "No consent recorded yet. Texting them first records that they asked " +
+    "for it.",
+  contactConsentInbound: "Consent: they texted you first",
+  contactConsentInboundCall: "Consent: they called you first",
   contactConsentRecorded: "Consent recorded",
   contactConsentRecordedBy: "Consent recorded by {name}",
   contactAddedBy: "Added by {name} on {date}",
   contactEditedBy: "Edited by {name}",
-  contactManageCard: "Manage this contact",
-  contactStopTexting: "Stop all texting to this customer.",
   contactOptOutAction: "Opt out this contact",
   contactOptOutTitle: "Opt out this contact?",
   contactOptOutBody:
@@ -128,9 +125,6 @@ export const appShellEn = {
   contactOptOutConfirm: "Opt out",
   contactOptedOut: "Contact opted out.",
   contactOptOutFailed: "Couldn't opt them out. Try again.",
-  contactHideNote:
-    "Hide this contact from your list. Texting history stays, and they " +
-    "reappear if they text you again.",
   contactDeleteAction: "Delete contact",
   contactDeleteTitle: "Delete this contact?",
   contactDeleteBody:
@@ -140,7 +134,7 @@ export const appShellEn = {
   contactDeleting: "Deleting…",
   contactDeleted: "Contact deleted.",
   contactDeleteFailed: "Couldn't delete the contact. Try again.",
-  customerErasureAction: "Erase customer",
+  customerErasureAction: "Erase all their data",
   customerErasureHint: "Permanently erase this customer's profile, conversations, calls, tasks and files.",
   customerErasureConfirm: "Type ERASE to confirm",
   customerErasureCounts: "Conversations {conversations}, messages {messages}, calls {calls}, tasks {tasks}",
@@ -1023,7 +1017,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   contactNotes: "Notes",
   contactNotesPlaceholder:
     "Code de barrière, nom du chien, plage d'arrivée souhaitée…",
-  contactLanguage: "Langue",
+  contactLanguage: "Langue des textos automatiques",
   contactCopyNumberAria: "Copier le numéro",
   contactNumberCopied: "Numéro copié.",
   contactOpenConversation: "Ouvrir la conversation",
@@ -1045,26 +1039,22 @@ export const appShellFr: Translated<typeof appShellEn> = {
   contactClockSetByCrew: "Défini par votre équipe",
   contactClockFromAreaCode: "D'après son indicatif régional",
   contactClockUnknown:
-    "Son indicatif régional ne le dit pas — nous utilisons votre fuseau",
+    "Son indicatif régional ne le dit pas, voici donc votre heure",
   contactClockChange: "Modifier",
   contactUseAreaCode: "Utiliser son indicatif régional",
   contactTimezoneUpdated: "Fuseau horaire mis à jour.",
   contactTimezoneReset: "Retour à son indicatif régional.",
   contactTimezoneSaveFailed:
     "Impossible d'enregistrer le fuseau horaire. Réessayez.",
-  contactConsentCard: "Consentement",
   contactNoConsent:
-    "Aucun consentement enregistré pour l'instant. Il est enregistré quand le " +
-    "client vous texte en premier, ou quand vous lui envoyez son premier " +
-    "texto, ce qui atteste qu'il l'a demandé.",
-  contactConsentInbound: "Vous a texté en premier",
-  contactConsentInboundCall: "Vous a appelé en premier",
+    "Aucun consentement enregistré. Texter ce client en premier atteste " +
+    "qu'il l'a demandé.",
+  contactConsentInbound: "Consentement : vous a texté en premier",
+  contactConsentInboundCall: "Consentement : vous a appelé en premier",
   contactConsentRecorded: "Consentement enregistré",
   contactConsentRecordedBy: "Consentement enregistré par {name}",
   contactAddedBy: "Ajouté par {name} le {date}",
   contactEditedBy: "Modifié par {name}",
-  contactManageCard: "Gérer ce client",
-  contactStopTexting: "Cesser tout envoi de textos à ce client.",
   contactOptOutAction: "Désabonner ce client",
   contactOptOutTitle: "Désabonner ce client ?",
   contactOptOutBody:
@@ -1073,9 +1063,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   contactOptOutConfirm: "Désabonner",
   contactOptedOut: "Client désabonné.",
   contactOptOutFailed: "Impossible de le désabonner. Réessayez.",
-  contactHideNote:
-    "Retirer ce client de votre liste. L'historique des textos reste, et il " +
-    "réapparaît s'il vous texte de nouveau.",
   contactDeleteAction: "Supprimer le client",
   contactDeleteTitle: "Supprimer ce client ?",
   contactDeleteBody:
@@ -1086,7 +1073,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   contactDeleting: "Suppression…",
   contactDeleted: "Client supprimé.",
   contactDeleteFailed: "Impossible de supprimer le client. Réessayez.",
-  customerErasureAction: "Effacer les données du client",
+  customerErasureAction: "Effacer toutes ses données",
   customerErasureHint: "Effacez définitivement le profil, les conversations, les appels, les tâches et les fichiers de ce client.",
   customerErasureConfirm: "Tapez ERASE pour confirmer",
   customerErasureCounts: "Conversations {conversations}, messages {messages}, appels {calls}, tâches {tasks}",

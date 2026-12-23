@@ -1,27 +1,22 @@
 "use client";
 
-import { ChevronLeft, Clock, Plus, SquarePen } from "lucide-react";
+import { ChevronLeft, Plus, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { isCarrierEnforcedOptOut } from "@/lib/api/types";
 
-import {
-  BlockNumberDialog,
-  useBlockedNumber,
-} from "@/components/blocked/block-number";
+import { useBlockedNumber } from "@/components/blocked/block-number";
 import { CallButton } from "@/components/calls/call-button";
 import { NewTaskButton } from "@/components/tasks/new-task";
 import { ContactLanguage } from "@/components/contact-panel/contact-language";
 import { AddressList } from "@/components/contacts/address-list";
 import { PhoneList } from "@/components/contacts/phone-list";
-import { ExportHistory } from "@/components/contacts/export-history";
 import { ContactCustomFields } from "@/components/contacts/custom-fields";
 import { ContactHistory } from "@/components/contacts/contact-history";
-import { CustomerErasureAction, CustomerErasureReceipt } from "@/components/contacts/customer-erasure";
+import { CustomerErasureReceipt } from "@/components/contacts/customer-erasure";
 import {
   CONTACT_PANES,
   emptyDetailFields,
@@ -54,11 +49,10 @@ import { PageFrame } from "@/components/ui/page-frame";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import {
   useContact,
   useCustomerErasure,
-  useDeleteContact,
-  useOptOutContact,
   useRevokeOptOut,
   useUpdateContact,
 } from "@/lib/api/contacts";
@@ -73,121 +67,129 @@ import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import { cn } from "@/lib/utils";
 import { useDebouncedAutosave } from "@/lib/hooks/use-debounced-autosave";
-import type { AutosaveState } from "@/lib/hooks/use-debounced-autosave";
-import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
+import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { formatTimestamp } from "@/lib/format/time";
 import { updateSearch } from "@/lib/url/search-state";
 
 /**
- * Auto-saving field (G6: name inline-editable, notes auto-saving). Saves
- * 800ms after the last keystroke, on blur, and when you leave the page; the
- * status line is aria-live so screen readers hear "Saved".
+ * One detail that saves itself: a moment after the last keystroke, on blur, and
+ * when you leave the page. The status sits beside the label, so it takes no
+ * room while there is nothing to say, and screen readers hear it.
  */
-function useAutosave(
-  contactId: string,
-  key: "name" | "address" | "notes" | "email" | "business_name",
-  value: string,
-) {
+function AutosaveField({
+  contactId,
+  field,
+  id,
+  value,
+  label,
+  placeholder,
+  maxLength,
+  type,
+  multiline = false,
+}: {
+  contactId: string;
+  field: "name" | "business_name" | "address" | "email" | "notes";
+  id: string;
+  value: string | null | undefined;
+  label: string;
+  placeholder: string;
+  maxLength: number;
+  type?: "email";
+  multiline?: boolean;
+}) {
+  const t = useT();
   const update = useUpdateContact(contactId);
-  const field = useDebouncedAutosave({
-    value,
+  const autosave = useDebouncedAutosave({
+    value: value ?? "",
     normalize: (draft) => draft.trim(),
     save: (next) => {
-      const patch: ContactPatch = { [key]: next === "" ? null : next };
+      const patch: ContactPatch = { [field]: next === "" ? null : next };
       return update.mutateAsync(patch);
     },
   });
-  return {
-    value: field.draft,
-    onChange: field.setDraft,
-    onBlur: field.onBlur,
-    state: field.state,
-    error: field.error,
+  const input = {
+    id,
+    value: autosave.draft,
+    maxLength,
+    placeholder,
+    autoComplete: "off",
+    onBlur: () => autosave.onBlur(),
   };
-}
-
-function SaveStatus({
-  state,
-  error,
-}: {
-  state: AutosaveState;
-  error: unknown;
-}) {
-  const t = useT();
   return (
-    <p aria-live="polite" className="min-h-4 text-xs text-muted-foreground">
-      {state === "saving" && t("common.saving")}
-      {state === "saved" && t("common.saved")}
-      {state === "error" && (
-        <span className="text-destructive">
-          {error instanceof ApiError
-            ? error.message
-            : t("appShell.contactSaveFailed")}
-        </span>
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <Label htmlFor={id}>{label}</Label>
+        <p aria-live="polite" className="text-xs text-muted-foreground">
+          {autosave.state === "saving" && t("common.saving")}
+          {autosave.state === "saved" && t("common.saved")}
+        </p>
+      </div>
+      {multiline ? (
+        <Textarea
+          {...input}
+          rows={4}
+          onChange={(event) => autosave.setDraft(event.target.value)}
+        />
+      ) : (
+        <Input
+          {...input}
+          type={type}
+          onChange={(event) => autosave.setDraft(event.target.value)}
+        />
       )}
-    </p>
+      {autosave.state === "error" && (
+        <p role="alert" className="text-xs text-destructive">
+          {autosave.error instanceof ApiError
+            ? autosave.error.message
+            : t("appShell.contactSaveFailed")}
+        </p>
+      )}
+    </div>
   );
 }
 
-function ConsentLine({ contact }: { contact: ContactDetail }) {
-  const t = useT();
-  const members = useMembers();
-  if (!contact.consent_source) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t("appShell.contactNoConsent")}
-      </p>
-    );
+/** How we know this customer agreed to be texted, and when. */
+function consentText(
+  contact: ContactDetail,
+  attester: string | undefined,
+  t: Translate,
+): string {
+  if (!contact.consent_source) return t("appShell.contactNoConsent");
+  let how = attester
+    ? t("appShell.contactConsentRecordedBy", { name: attester })
+    : t("appShell.contactConsentRecorded");
+  if (contact.consent_source === "inbound_sms") {
+    how = t("appShell.contactConsentInbound");
+  } else if (contact.consent_source === "inbound_call") {
+    how = t("appShell.contactConsentInboundCall");
   }
-  const date = contact.consent_at
+  const when = contact.consent_at
     ? formatTimestamp(contact.consent_at, { style: "long", t })
     : null;
-  if (
-    contact.consent_source === "inbound_sms" ||
-    contact.consent_source === "inbound_call"
-  ) {
-    return (
-      <p className="text-sm">
-        {t(
-          contact.consent_source === "inbound_call"
-            ? "appShell.contactConsentInboundCall"
-            : "appShell.contactConsentInbound",
-        )}
-        {date ? ` · ${date}` : ""}
-      </p>
-    );
-  }
-  const attester = members.data?.data.find(
-    (m) => m.user_id === contact.consent_attested_by,
-  )?.display_name;
-  return (
-    <p className="text-sm">
-      {attester
-        ? t("appShell.contactConsentRecordedBy", { name: attester })
-        : t("appShell.contactConsentRecorded")}
-      {date ? ` · ${date}` : ""}
-    </p>
-  );
+  return when ? `${how}, ${when}` : how;
 }
 
 /**
- * #191: a quiet record-attribution caption — who added the contact, and who
- * last edited it if that was someone else. The API resolves the actor to a
- * company-member display name and returns null for contacts that predate
- * attribution, so this renders nothing rather than "Added by unknown".
+ * The record's small print: consent, who added the contact, and who last edited
+ * it if that was someone else. The API returns no name for a contact older than
+ * attribution, so those lines are left out rather than guessed at.
  */
-function RecordAttribution({ contact }: { contact: ContactDetail }) {
+function RecordFacts({ contact }: { contact: ContactDetail }) {
   const t = useT();
+  const members = useMembers();
+  const attester = members.data?.data.find(
+    (member) => member.user_id === contact.consent_attested_by,
+  )?.display_name;
   const addedBy = contact.created_by_name?.trim();
   const editedBy = contact.updated_by_name?.trim();
-  if (!addedBy && !editedBy) return null;
   const addedOn = new Date(contact.created_at).toLocaleDateString(t.locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
   });
   return (
-    <div className="space-y-0.5 text-xs text-muted-foreground">
+    <div className="space-y-1 border-t border-border-subtle pt-4 text-xs text-muted-foreground">
+      <p>{consentText(contact, attester, t)}</p>
       {addedBy && (
         <p>{t("appShell.contactAddedBy", { name: addedBy, date: addedOn })}</p>
       )}
@@ -199,18 +201,8 @@ function RecordAttribution({ contact }: { contact: ContactDetail }) {
 }
 
 /**
- * #292/D49 — what time it is where this customer is, and the way to fix it
- * when the area code lies.
- *
- * A reading and a quiet correction, not a form field. The inference is right
- * for the large majority of contacts, so a 23-item picker sitting open in the
- * primary view would be permanent clutter earning its keep a few times a year.
- * It reveals on request instead, pre-filled with the zone currently in force —
- * never an empty select asking a dispatcher to work out the answer from
- * scratch.
- *
- * Applying: Zen of Clarity (advanced control stays folded), Progressive
- * Disclosure, Smart Defaults (the picker opens on the current answer).
+ * #292/D49: what time it is where this customer is. The area code is right for
+ * nearly everyone, so the picker stays folded until somebody knows better.
  */
 function DestinationClock({ contact }: { contact: ContactDetail }) {
   const t = useT();
@@ -232,9 +224,6 @@ function DestinationClock({ contact }: { contact: ContactDetail }) {
     timeZone: contact.timezone_resolved,
   }).format(new Date());
 
-  // Honest about the guess. "From their area code" is an inference a
-  // dispatcher may know better than; "using your timezone" is us admitting we
-  // do not know, which is the one they most need to see.
   const provenance =
     contact.timezone_source === "contact"
       ? t("appShell.contactClockSetByCrew")
@@ -263,31 +252,23 @@ function DestinationClock({ contact }: { contact: ContactDetail }) {
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="contact-timezone">{t("appShell.contactTheirTime")}</Label>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <p className="flex items-center gap-1.5 text-sm">
-          <Clock
-            className="size-4 text-muted-foreground"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <span className="tabular-nums">{reading}</span>
-        </p>
-        <p className="text-xs text-muted-foreground">{provenance}</p>
-        {!editing && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() => setEditing(true)}
-          >
-            {t("appShell.contactClockChange")}
-          </Button>
-        )}
+      <Label htmlFor={editing ? "contact-timezone" : undefined}>
+        {t("appShell.contactTheirTime")}
+      </Label>
+      <div className="flex items-center gap-2 text-sm">
+        <span className="tabular-nums">{reading}</span>
+        <span className="text-muted-foreground">{provenance}</span>
+        <Button
+          variant="link"
+          size="sm"
+          className="ml-auto h-auto p-0"
+          onClick={() => setEditing(!editing)}
+        >
+          {editing ? t("common.cancel") : t("appShell.contactClockChange")}
+        </Button>
       </div>
-
       {editing && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <>
           <TimezoneSelect
             id="contact-timezone"
             value={contact.timezone_resolved}
@@ -296,25 +277,16 @@ function DestinationClock({ contact }: { contact: ContactDetail }) {
           />
           {contact.timezone && (
             <Button
-              variant="ghost"
+              variant="link"
               size="sm"
-              className="h-8 px-2 text-xs"
+              className="h-auto p-0"
               disabled={update.isPending}
               onClick={() => save(null)}
             >
               {t("appShell.contactUseAreaCode")}
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 px-2 text-xs"
-            disabled={update.isPending}
-            onClick={() => setEditing(false)}
-          >
-            {t("common.cancel")}
-          </Button>
-        </div>
+        </>
       )}
     </div>
   );
@@ -323,12 +295,7 @@ function DestinationClock({ contact }: { contact: ContactDetail }) {
 function ContactBody({ contact }: { contact: ContactDetail }) {
   const t = useT();
   const router = useRouter();
-  const optOut = useOptOutContact();
   const revoke = useRevokeOptOut();
-  const deleteContact = useDeleteContact();
-  const announceDeleted = useDeletedToast();
-  // #691: the server gates DELETE /contacts/:id on records.delete now.
-  const canDelete = useCanDeleteRecords();
 
   // #82: the Message button is contextual — if this contact already has a
   // conversation, open it directly instead of the compose screen. (Compose
@@ -338,16 +305,6 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
   const existingConversation = flattenPages(conversations.data)
     .find((row) => row.contact_id === contact.id && !row.is_spam) ?? null;
   const callPhone = existingConversation?.contact_phone_e164 ?? contact.phone_e164;
-
-  const name = useAutosave(contact.id, "name", contact.name ?? "");
-  const businessName = useAutosave(
-    contact.id,
-    "business_name",
-    contact.business_name ?? "",
-  );
-  const address = useAutosave(contact.id, "address", contact.address ?? "");
-  const email = useAutosave(contact.id, "email", contact.email ?? "");
-  const notes = useAutosave(contact.id, "notes", contact.notes ?? "");
 
   // #740: the page's tab lives in the URL, so a link can open one. A desktop
   // shows the details beside every tab; a phone shows one tab at a time.
@@ -385,16 +342,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
     !addingDetails &&
     initiallyEmpty.includes(field) &&
     emptyNow.includes(field);
-  const anyHidden = (["business", "address", "email", "notes"] as const).some(
-    hidden,
-  );
-
-  const [confirmingOptOut, setConfirmingOptOut] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [confirmingBlock, setConfirmingBlock] = useState(false);
   const blockedNumber = useBlockedNumber(contact.phone_e164);
-  // #712: the contact's one action list, the same one a list row's right-click
-  // menu opens. The danger-zone buttons below keep their own explanations.
   const { actions: menuActions, dialogs: menuDialogs } = useContactActions({
     contact,
     onDeleted: () => router.push("/contacts"),
@@ -548,219 +496,85 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
           className={cn("space-y-6 lg:block", tab !== "details" && "hidden")}
         >
           <SettingsCard title={t("appShell.contactDetailsCard")}>
-            <div className="space-y-4">
-              {/* #291: FIRST, and above the name, because it belongs to the number
-              in the header rather than to the record below it — the same
-              question, answered twice over. Absent entirely until a crew adds
-              one, so most records read exactly as they did before.
-              *Applying: Relationship Strength — the closest semantic pair on
-              the page gets the tightest grouping.* */}
-              <PhoneList contact={contact} />
-              <div className="space-y-1.5">
-                <Label htmlFor="contact-name">
-                  {t("appShell.contactName")}
-                </Label>
-                <Input
-                  id="contact-name"
-                  value={name.value}
-                  maxLength={200}
-                  placeholder={t("appShell.contactNamePlaceholder")}
-                  onChange={(event) => name.onChange(event.target.value)}
-                  onBlur={() => name.onBlur()}
-                />
-                <SaveStatus state={name.state} error={name.error} />
-              </div>
-              {/* #291: directly under the name, because for a property manager
-              or a general contractor it IS the name — "Dave" is not a useful
-              record, "Dave at Maple Property Group" is.
-              *Applying: Relationship Strength — a strong semantic pair gets
-              tight grouping.* */}
+            <div className="space-y-5">
+              <AutosaveField
+                contactId={contact.id}
+                field="name"
+                id="contact-name"
+                value={contact.name}
+                label={t("appShell.contactName")}
+                placeholder={t("appShell.contactNamePlaceholder")}
+                maxLength={200}
+              />
               {!hidden("business") && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="contact-business">
-                    {t("appShell.contactBusiness")}
-                  </Label>
-                  <Input
-                    id="contact-business"
-                    value={businessName.value}
-                    maxLength={200}
-                    placeholder={t("appShell.contactBusinessPlaceholder")}
-                    autoComplete="off"
-                    onChange={(event) =>
-                      businessName.onChange(event.target.value)
-                    }
-                    onBlur={() => businessName.onBlur()}
-                  />
-                  <SaveStatus
-                    state={businessName.state}
-                    error={businessName.error}
-                  />
-                </div>
+                <AutosaveField
+                  contactId={contact.id}
+                  field="business_name"
+                  id="contact-business"
+                  value={contact.business_name}
+                  label={t("appShell.contactBusiness")}
+                  placeholder={t("appShell.contactBusinessPlaceholder")}
+                  maxLength={200}
+                />
               )}
+              <PhoneList contact={contact} canAdd={addingDetails} />
               {!hidden("address") && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="contact-address">
-                    {t("appShell.contactAddress")}
-                  </Label>
-                  <Input
-                    id="contact-address"
-                    value={address.value}
-                    maxLength={500}
-                    placeholder={t("appShell.contactAddressPlaceholder")}
-                    autoComplete="off"
-                    onChange={(event) => address.onChange(event.target.value)}
-                    onBlur={() => address.onBlur()}
-                  />
-                  <SaveStatus state={address.state} error={address.error} />
-                  {/* #291: the OTHER addresses, absent until there are any. The
-                field above stays the one-address case, which is most of them —
-                a property manager with forty is the reason this exists, not
-                the reason every record should carry an empty list. */}
-                  <AddressList contact={contact} />
-                </div>
+                <AutosaveField
+                  contactId={contact.id}
+                  field="address"
+                  id="contact-address"
+                  value={contact.address}
+                  label={t("appShell.contactAddress")}
+                  placeholder={t("appShell.contactAddressPlaceholder")}
+                  maxLength={500}
+                />
               )}
-              {/* #291: beside the address rather than beside the phone, because
-              it answers the same question — how do we reach them when a text
-              is the wrong shape for what we are sending. */}
+              <AddressList contact={contact} canAdd={addingDetails} />
               {!hidden("email") && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="contact-email">
-                    {t("appShell.contactEmail")}
-                  </Label>
-                  <Input
-                    id="contact-email"
-                    type="email"
-                    value={email.value}
-                    maxLength={254}
-                    placeholder={t("appShell.contactEmailPlaceholder")}
-                    autoComplete="off"
-                    onChange={(event) => email.onChange(event.target.value)}
-                    onBlur={() => email.onBlur()}
-                  />
-                  <SaveStatus state={email.state} error={email.error} />
-                </div>
+                <AutosaveField
+                  contactId={contact.id}
+                  field="email"
+                  id="contact-email"
+                  type="email"
+                  value={contact.email}
+                  label={t("appShell.contactEmail")}
+                  placeholder={t("appShell.contactEmailPlaceholder")}
+                  maxLength={254}
+                />
               )}
               {!hidden("notes") && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="contact-notes">
-                    {t("appShell.contactNotes")}
-                  </Label>
-                  <Textarea
-                    id="contact-notes"
-                    value={notes.value}
-                    maxLength={5000}
-                    rows={4}
-                    placeholder={t("appShell.contactNotesPlaceholder")}
-                    onChange={(event) => notes.onChange(event.target.value)}
-                    onBlur={() => notes.onBlur()}
-                  />
-                  <SaveStatus state={notes.state} error={notes.error} />
-                </div>
+                <AutosaveField
+                  contactId={contact.id}
+                  field="notes"
+                  id="contact-notes"
+                  value={contact.notes}
+                  label={t("appShell.contactNotes")}
+                  placeholder={t("appShell.contactNotesPlaceholder")}
+                  maxLength={5000}
+                  multiline
+                />
               )}
-              {anyHidden && (
+              {!addingDetails && (
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
-                  className="-ml-2 text-muted-foreground"
                   onClick={() => setAddingDetails(true)}
                 >
                   <Plus strokeWidth={1.75} />
                   {t("appShell.contactAddDetails")}
                 </Button>
               )}
-              {/* #291: the fields this workspace defined for itself. Absent
-              entirely until somebody defines one, so a crew that never opens
-              the settings screen never sees an empty heading. */}
+              {/* #291: nothing here until the workspace adds a field of its own. */}
               <ContactCustomFields contact={contact} />
+              <ContactTags contact={contact} />
               <DestinationClock contact={contact} />
-              {/* #228: the same control the thread panel carries, because a
-              contact nobody has texted yet has no thread and therefore no
-              panel. A language you can only set on customers who already wrote
-              to you is not a setting a crew can rely on.
-
-              A heading rather than a Label: a radiogroup has no single control
-              for htmlFor to point at, and the group already carries its own
-              accessible name. */}
               <div className="space-y-1.5">
-                <p className="text-sm font-medium">
+                <Label htmlFor="contact-language">
                   {t("appShell.contactLanguage")}
-                </p>
-                <ContactLanguage contact={contact} />
+                </Label>
+                <ContactLanguage id="contact-language" contact={contact} />
               </div>
-              <RecordAttribution contact={contact} />
-            </div>
-          </SettingsCard>
-
-          <ContactTags contact={contact} />
-
-          <SettingsCard title={t("appShell.contactConsentCard")}>
-            <ConsentLine contact={contact} />
-          </SettingsCard>
-
-          {/* §3.3: the danger zone stays genuinely quiet — these are routine,
-          reversible actions, so the triggers are neutral until hovered, no red
-          scare-styling. The typed/confirm gauntlet lives in the dialogs. */}
-          <SettingsCard title={t("appShell.contactManageCard")}>
-            <div className="space-y-4">
-              {/* #304: first in this card, because it is the only thing here that
-              is not destructive — and absent entirely for anybody without
-              contacts.bulk, so most crews never see it. */}
-              <ExportHistory contactId={contact.id} />
-              {!contact.opted_out && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-muted-foreground">
-                    {t("appShell.contactStopTexting")}
-                  </p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => setConfirmingOptOut(true)}
-                  >
-                    {t("appShell.contactOptOutAction")}
-                  </Button>
-                </div>
-              )}
-              {blockedNumber.canManage && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-muted-foreground">
-                    {blockedNumber.blocked
-                      ? t("blockedNumbers.manageNoteBlocked")
-                      : t("blockedNumbers.manageNote")}
-                  </p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground hover:text-destructive"
-                    disabled={blockedNumber.unblocking}
-                    onClick={() =>
-                      blockedNumber.blocked
-                        ? blockedNumber.unblock()
-                        : setConfirmingBlock(true)
-                    }
-                  >
-                    {blockedNumber.blocked
-                      ? t("blockedNumbers.unblockAction")
-                      : t("blockedNumbers.blockAction")}
-                  </Button>
-                </div>
-              )}
-              {canDelete && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-muted-foreground">
-                    {t("appShell.contactHideNote")}
-                  </p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => setConfirmingDelete(true)}
-                  >
-                    {t("appShell.contactDeleteAction")}
-                  </Button>
-                </div>
-              )}
-              {canDelete && <CustomerErasureAction contactId={contact.id} />}
+              <RecordFacts contact={contact} />
             </div>
           </SettingsCard>
         </div>
@@ -811,62 +625,6 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
         />
       </div>
 
-      <BlockNumberDialog
-        phone={contact.phone_e164}
-        open={confirmingBlock}
-        onOpenChange={setConfirmingBlock}
-      />
-
-      <ConfirmDialog
-        open={confirmingOptOut}
-        onOpenChange={setConfirmingOptOut}
-        title={t("appShell.contactOptOutTitle")}
-        description={t("appShell.contactOptOutBody", {
-          phone: formatPhone(contact.phone_e164),
-        })}
-        confirmLabel={t("appShell.contactOptOutConfirm")}
-        pendingLabel={t("appShell.contactWorking")}
-        pending={optOut.isPending}
-        onConfirm={() =>
-          optOut.mutate(contact.id, {
-            onSuccess: () => {
-              setConfirmingOptOut(false);
-              toast.success(t("appShell.contactOptedOut"));
-            },
-            onError: (cause) =>
-              toast.error(
-                cause instanceof ApiError
-                  ? cause.message
-                  : t("appShell.contactOptOutFailed"),
-              ),
-          })
-        }
-      />
-
-      <ConfirmDialog
-        open={confirmingDelete}
-        onOpenChange={setConfirmingDelete}
-        title={t("appShell.contactDeleteTitle")}
-        description={t("appShell.contactDeleteBody")}
-        cancelLabel={t("appShell.contactKeepContact")}
-        confirmLabel={t("common.delete")}
-        pendingLabel={t("appShell.contactDeleting")}
-        pending={deleteContact.isPending}
-        onConfirm={() =>
-          deleteContact.mutate(contact.id, {
-            onSuccess: (target) => {
-              announceDeleted(t("trash.contactDeleted"), [target ?? { kind: "contact", id: contact.id }]);
-              router.push("/contacts");
-            },
-            onError: (cause) =>
-              toast.error(
-                cause instanceof ApiError
-                  ? cause.message
-                  : t("appShell.contactDeleteFailed"),
-              ),
-          })
-        }
-      />
       {menuDialogs}
     </div>
   );

@@ -409,7 +409,6 @@ enum ContactsTasksStrings {
             "contactsTasks.done": "Done",
             "contactsTasks.change": "Change",
             "contactsTasks.changeTimezone": "Change timezone",
-            "contactsTasks.changeLanguage": "Change language",
             "contactsTasks.working": "Working…",
             "contactsTasks.saveFailed": "Couldn't save. Check your connection.",
             "contactsTasks.optional": "Optional",
@@ -454,11 +453,10 @@ enum ContactsTasksStrings {
             // crew reading it on the phone and then on the laptop is not told
             // two things about one customer.
             "contactsTasks.consentNone":
-                "No consent recorded yet. It's recorded when they text you first, "
-                + "or when you send them their first text, which attests they asked "
-                + "for it.",
-            "contactsTasks.consentTextedFirst": "Texted you first",
-            "contactsTasks.consentCalledFirst": "Called you first",
+                "No consent recorded yet. Texting them first records that they "
+                + "asked for it.",
+            "contactsTasks.consentTextedFirst": "Consent: they texted you first",
+            "contactsTasks.consentCalledFirst": "Consent: they called you first",
             "contactsTasks.consentRecorded": "Consent recorded",
             "contactsTasks.consentRecordedBy": "Consent recorded by {name}",
             "contactsTasks.copyNumber": "Copy number",
@@ -487,18 +485,11 @@ enum ContactsTasksStrings {
                 "Someone recorded this by hand, so undoing it here is all it takes.",
             "contactsTasks.markOptedInAgain": "Mark opted in again",
             "contactsTasks.optOut": "Opt out",
-            "contactsTasks.optOutContact": "Opt out this contact",
             "contactsTasks.optOutTitle": "Opt out this contact?",
             "contactsTasks.optOutBody":
                 "All texting to {number} is blocked until they're opted back in. Use "
                 + "this when a customer asks you to stop texting them.",
-            "contactsTasks.manageThisContact": "Manage this contact",
-            "contactsTasks.stopAllTexting": "Stop all texting to this customer.",
-            "contactsTasks.hideThisContact":
-                "Hide this contact from your list. Texting history stays, and they "
-                + "reappear if they text you again.",
-            "contactsTasks.deleteContact": "Delete contact",
-            "contactsTasks.customerErasureAction": "Erase customer",
+            "contactsTasks.customerErasureAction": "Erase all their data",
             "contactsTasks.customerErasureHint": "Permanently erase this customer's profile, conversations, calls, tasks and files.",
             "contactsTasks.customerErasureConfirm": "Type ERASE to confirm",
             "contactsTasks.customerErasureCounts": "Conversations {conversations}, messages {messages}, calls {calls}, tasks {tasks}",
@@ -512,13 +503,12 @@ enum ContactsTasksStrings {
                 + "stay, and the contact comes back automatically if they text you again.",
             "contactsTasks.keepContact": "Keep contact",
             "contactsTasks.theirTime": "Their time",
-            "contactsTasks.theirLanguage": "Their language",
+            "contactsTasks.theirLanguage": "Language of automatic texts",
             // #228: this entry existed and was bypassed by a hardcoded
             // literal in ContactDetailView, which is why the two disagreed
             // without anything noticing. #717: "Workspace default", matching web.
             "contactsTasks.sameAsWorkspace": "Workspace default",
             "contactsTasks.sameAsWorkspaceNamed": "Workspace default ({language})",
-            "contactsTasks.setOnThisContact": "Set on this contact",
             "contactsTasks.useAreaCode": "Use their area code",
 
             // The other numbers and addresses this customer has (#291)
@@ -685,10 +675,6 @@ enum ContactsTasksStrings {
                 "Some of these customers have already asked this business to stop texting "
                 + "them. They were imported and their opt-out still stands — your consent "
                 + "statement was not recorded against them.",
-            "contactsTasks.localeContactScopeNote":
-                "Only automated texts follow this: the away reply, the missed-call "
-                + "text-back, the emergency reply and the rating ask. It does not change "
-                + "the app's language, and what your crew types is sent as typed.",
 
             // Duplicates and merging (#246)
             "contactsTasks.duplicatesOnePair": "These two look like the same customer",
@@ -1341,7 +1327,6 @@ enum ContactsTasksStrings {
             "contactsTasks.done": "Terminé",
             "contactsTasks.change": "Modifier",
             "contactsTasks.changeTimezone": "Changer le fuseau horaire",
-            "contactsTasks.changeLanguage": "Changer la langue",
             "contactsTasks.working": "Traitement…",
             "contactsTasks.saveFailed":
                 "Enregistrement impossible. Vérifiez votre connexion.",
@@ -1385,11 +1370,12 @@ enum ContactsTasksStrings {
 
             // La carte de consentement (#226)
             "contactsTasks.consentNone":
-                "Aucun consentement enregistré pour l'instant. Il est enregistré quand "
-                + "le client vous texte en premier, ou quand vous lui envoyez son "
-                + "premier texto, ce qui atteste qu'il l'a demandé.",
-            "contactsTasks.consentTextedFirst": "Vous a texté en premier",
-            "contactsTasks.consentCalledFirst": "Vous a appelé en premier",
+                "Aucun consentement enregistré. Texter ce client en premier "
+                + "atteste qu'il l'a demandé.",
+            "contactsTasks.consentTextedFirst":
+                "Consentement : vous a texté en premier",
+            "contactsTasks.consentCalledFirst":
+                "Consentement : vous a appelé en premier",
             "contactsTasks.consentRecorded": "Consentement enregistré",
             "contactsTasks.consentRecordedBy": "Consentement enregistré par {name}",
             "contactsTasks.copyNumber": "Copier le numéro",
@@ -1416,18 +1402,11 @@ enum ContactsTasksStrings {
                 "Quelqu'un l'a inscrit à la main, alors il suffit de l'annuler ici.",
             "contactsTasks.markOptedInAgain": "Marquer comme réabonné",
             "contactsTasks.optOut": "Désabonner",
-            "contactsTasks.optOutContact": "Désabonner ce client",
             "contactsTasks.optOutTitle": "Désabonner ce client ?",
             "contactsTasks.optOutBody":
                 "Tous les textos vers {number} sont bloqués jusqu'au réabonnement. "
                 + "Utilisez ceci quand un client vous demande d'arrêter de lui texter.",
-            "contactsTasks.manageThisContact": "Gérer ce client",
-            "contactsTasks.stopAllTexting": "Cesser tous les textos vers ce client.",
-            "contactsTasks.hideThisContact":
-                "Masquer ce client de votre liste. L'historique des textos reste, et "
-                + "il réapparaît s'il vous texte de nouveau.",
-            "contactsTasks.deleteContact": "Supprimer le client",
-            "contactsTasks.customerErasureAction": "Effacer les données du client",
+            "contactsTasks.customerErasureAction": "Effacer toutes ses données",
             "contactsTasks.customerErasureHint": "Effacez définitivement le profil, les conversations, les appels, les tâches et les fichiers de ce client.",
             "contactsTasks.customerErasureConfirm": "Tapez ERASE pour confirmer",
             "contactsTasks.customerErasureCounts": "Conversations {conversations}, messages {messages}, appels {calls}, tâches {tasks}",
@@ -1442,11 +1421,10 @@ enum ContactsTasksStrings {
                 + "de nouveau.",
             "contactsTasks.keepContact": "Conserver le client",
             "contactsTasks.theirTime": "Son heure",
-            "contactsTasks.theirLanguage": "Sa langue",
+            "contactsTasks.theirLanguage": "Langue des textos automatiques",
             "contactsTasks.sameAsWorkspace": "Langue de l'espace de travail",
             "contactsTasks.sameAsWorkspaceNamed":
                 "Langue de l'espace de travail ({language})",
-            "contactsTasks.setOnThisContact": "Défini sur cette fiche",
             "contactsTasks.useAreaCode": "Utiliser son indicatif régional",
 
             // Les autres numéros et adresses de ce client (#291)
@@ -1617,11 +1595,6 @@ enum ContactsTasksStrings {
                 + "de leur envoyer des textos. Ils ont été importés et leur désabonnement "
                 + "demeure en vigueur — votre déclaration de consentement n'a pas été "
                 + "enregistrée pour eux.",
-            "contactsTasks.localeContactScopeNote":
-                "Seuls les textos automatisés suivent ce réglage : la réponse d'absence, "
-                + "le texto après un appel manqué, la réponse d'urgence et la demande "
-                + "d'évaluation. Il ne change pas la langue de l'app, et les messages "
-                + "rédigés par votre équipe sont envoyés tels quels.",
 
             // Doublons et fusion (#246)
             "contactsTasks.duplicatesOnePair":

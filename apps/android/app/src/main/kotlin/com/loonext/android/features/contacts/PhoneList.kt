@@ -100,7 +100,7 @@ fun PhoneList(
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     CopyablePhoneNumber(
                         number = entry.phone_e164,
-                        label = listOfNotNull(entry.label, formatPhone(entry.phone_e164)).joinToString(" · "),
+                        label = listOfNotNull(entry.label, formatPhone(entry.phone_e164)).joinToString(" "),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (entry.opted_out) Text(t("contactsTasks.phoneOptedOut"), style = MaterialTheme.typography.labelSmall)

@@ -305,11 +305,12 @@ final class RecordActionsTests: XCTestCase {
         _ role: String,
         optedOut: Bool = false,
         carrier: Bool = false,
-        blocked: Bool? = false
+        blocked: Bool? = false,
+        canOpen: Bool = true
     ) -> [String] {
         contactActions(
             ContactActionsInput(
-                canOpen: true,
+                canOpen: canOpen,
                 optedOut: optedOut,
                 carrierEnforced: carrier,
                 blocked: blocked,
@@ -331,6 +332,14 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertEqual(
             contact(MemberRole.readOnly), ["open", "text", "call", "opt-out"]
         )
+    }
+
+    func testAContactsOwnScreenOffersWhatItsHeaderDoesNot() {
+        XCTAssertEqual(
+            contact(MemberRole.owner, canOpen: false),
+            ["block", "opt-out", "delete", "erase"]
+        )
+        XCTAssertEqual(contact(MemberRole.member, canOpen: false), ["block", "opt-out"])
     }
 
     func testAContactOptedOutByACarrierStopCanOnlyBeToldNeverReOptedIn() {

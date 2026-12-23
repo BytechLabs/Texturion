@@ -119,11 +119,7 @@ vi.mock(import("@/lib/hooks/use-records-delete"), async (original) => ({
 // definition list is the state for every workspace that has not defined any,
 // and it makes the component render nothing, which is what these assertions
 // about the record above it assume.
-// #304: the manage card now offers a history export, which asks the active
-// company for the caller's role — the first thing on this page to reach
-// CompanyProvider directly, which this static-render harness does not set up.
-// Owner, so the control renders and the assertions below see the page a
-// permitted reader sees.
+// An owner, so the menu offers everything it can.
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "company-1",
   useActiveCompany: () => ({ role: "owner" }),
@@ -240,6 +236,15 @@ function resolvedParams(id: string): Promise<{ id: string }> {
 
 function render(id = "c-1"): string {
   return renderToStaticMarkup(<ContactDetailPage params={resolvedParams(id)} />);
+}
+
+/** Mounts the page and opens its menu; the labels of what it offers. */
+function openMenu(): string[] {
+  mount(<ContactDetailPage params={resolvedParams("c-1")} />);
+  fireEvent.keyDown(screen.getByRole("button", { name: /^More actions for/ }), {
+    key: "Enter",
+  });
+  return screen.getAllByRole("menuitem").map((item) => item.textContent);
 }
 
 beforeEach(() => {
@@ -400,11 +405,11 @@ describe("/contacts/[id] activity (#714)", () => {
 
 it("shows the affected counts and requires ERASE before submitting", async () => {
   erase.mockClear();
-  mount(<ContactDetailPage params={resolvedParams("c-1")} />);
-  fireEvent.click(screen.getByRole("button", { name: "Erase customer" }));
+  openMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Erase all their data" }));
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain("Conversations 1, messages 4, calls 2, tasks 3");
-  const confirm = [...dialog.querySelectorAll("button")].find((button) => button.textContent === "Erase customer");
+  const confirm = [...dialog.querySelectorAll("button")].find((button) => button.textContent === "Erase all their data");
   expect(confirm?.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("Type ERASE to confirm"), { target: { value: "ERASE" } });
   expect(confirm?.disabled).toBe(false);
@@ -412,18 +417,21 @@ it("shows the affected counts and requires ERASE before submitting", async () =>
   expect(erase).toHaveBeenCalledExactlyOnceWith("ERASE");
 });
 
-describe("/contacts/[id] block number (#696)", () => {
-  it("offers Block number, and says what it does", () => {
-    const html = render("c-1");
-    expect(html).toContain("Block number");
-    expect(html).not.toContain("Unblock number");
+describe("/contacts/[id] menu", () => {
+  it("holds the rare actions, and nothing the header already shows", () => {
+    expect(openMenu()).toEqual([
+      "Export their messages",
+      "Block number",
+      "Opt out this contact",
+      "Delete contact",
+      "Erase all their data",
+    ]);
   });
 
-  it("offers Unblock number and marks a contact whose number is blocked", () => {
+  it("offers Unblock number and marks a contact whose number is blocked (#696)", () => {
     blockedRows.current = [{ id: "b-1", phone_e164: "+12125550123" }];
-    const html = render("c-1");
-    expect(html).toContain("Unblock number");
-    expect(html).toContain("Blocked");
+    expect(openMenu()).toContain("Unblock number");
+    expect(screen.getByText("Blocked")).toBeInstanceOf(Element);
   });
 });
 
@@ -480,18 +488,22 @@ describe("/contacts/[id] sections (#740)", () => {
     }
   });
 
-  it("shows the fields that are filled, and no Add details when none is empty", () => {
+  it("shows the fields that are filled, and offers more numbers and addresses on request", () => {
     state.contact = contact({
       business_name: "Maple Property Group",
       address: "12 Elm St",
       email: "dana@example.com",
       notes: "Gate code 4411",
     });
-    const html = render("c-1");
-    expect(html).not.toContain("Add details");
-    for (const id of ["contact-business", "contact-address", "contact-email", "contact-notes"]) {
-      expect(html).toContain(id);
+    mount(<ContactDetailPage params={resolvedParams("c-1")} />);
+    for (const label of ["Business", "Address", "Email", "Notes"]) {
+      expect(screen.getByLabelText(label)).toBeInstanceOf(Element);
     }
+    expect(screen.queryByText("Add another number")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+    expect(screen.getByText("Add another number")).toBeInstanceOf(Element);
+    expect(screen.getByText("Add another address")).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: "Add details" })).toBeNull();
   });
 
   it("keeps the header actions, tags and consent reachable on every tab", () => {
@@ -500,8 +512,8 @@ describe("/contacts/[id] sections (#740)", () => {
       const html = render("c-1");
       expect(html).toContain("Message");
       expect(html).toContain("Add a tag");
-      expect(html).toContain("Consent");
-      expect(html).toContain("Block number");
+      expect(html).toContain("No consent recorded yet");
+      expect(html).toContain("More actions for");
     }
   });
 
@@ -514,6 +526,6 @@ describe("/contacts/[id] sections (#740)", () => {
 
   it("identifies call consent on the contact", () => {
     state.contact = contact({ consent_source: "inbound_call" });
-    expect(render()).toContain("Called you first");
+    expect(render()).toContain("Consent: they called you first");
   });
 });

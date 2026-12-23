@@ -19,13 +19,13 @@ describe("#291 the address list", () => {
     // Most contacts have one address, which the field above already holds.
     // An empty "Other addresses" list on every record would be a permanent
     // question mark to serve the property manager with forty.
-    const html = renderToStaticMarkup(<AddressList contact={contact([])} />);
+    expect(
+      renderToStaticMarkup(<AddressList contact={contact([])} canAdd={false} />),
+    ).toBe("");
 
-    expect(html).toContain("Add another address");
-    // No list chrome at all — not merely no primary badge. That is the
-    // property: an empty record shows one link, not an empty list.
-    expect(html).not.toContain("<ul");
-    expect(html).not.toContain("Where the van goes");
+    const adding = renderToStaticMarkup(<AddressList contact={contact([])} canAdd />);
+    expect(adding).toContain("Add another address");
+    expect(adding).not.toContain("<ul");
   });
 
   it("AL-2: names the primary rather than relying on its position", () => {
@@ -33,6 +33,7 @@ describe("#291 the address list", () => {
     // answers it only for somebody who knows the ordering means something.
     const html = renderToStaticMarkup(
       <AddressList
+        canAdd={false}
         contact={contact([
           {
             id: "a1",
@@ -48,11 +49,13 @@ describe("#291 the address list", () => {
     expect(html).toContain("Where the van goes");
     expect(html).toContain("12 Elm St");
     expect(html).toContain("Site");
+    expect(html).toContain("Add another address");
   });
 
   it("AL-3: offers to promote the others, and only the others", () => {
     const html = renderToStaticMarkup(
       <AddressList
+        canAdd={false}
         contact={contact([
           {
             id: "a1",
