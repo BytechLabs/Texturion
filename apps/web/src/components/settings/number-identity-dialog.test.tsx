@@ -22,7 +22,7 @@ import { NumberIdentityDialog, patchFrom } from "./number-identity-dialog";
 import { ApiError } from "@/lib/api/error";
 import type { NumberIdentity } from "@/lib/api/types";
 
-const { save, greetingRows, toastSuccess, toastError, identity } = vi.hoisted(() => {
+const { save, greetingRows, workspaceRecording, toastSuccess, toastError, identity } = vi.hoisted(() => {
   const defaultIdentity: Partial<NumberIdentity> = {
     label: { value: "Reed Roofing", inherited: true },
     voicemail_greeting: {
@@ -43,6 +43,7 @@ const { save, greetingRows, toastSuccess, toastError, identity } = vi.hoisted(()
   return {
     save: vi.fn(),
     greetingRows: { current: [] as { id: string; name: string }[] },
+    workspaceRecording: { current: null as string | null },
     toastSuccess: vi.fn(),
     toastError: vi.fn(),
     identity: { current: defaultIdentity },
@@ -60,7 +61,12 @@ vi.mock("@/lib/api/lead-sources", () => ({
 // #717: the workspace's own answers, which the inherit choices name.
 vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({
-    data: { after_hours_calls: "ring_everyone", ring_strategy: "all", ring_seconds: 45 },
+    data: {
+      after_hours_calls: "ring_everyone",
+      ring_strategy: "all",
+      ring_seconds: 45,
+      voicemail_greeting_id: workspaceRecording.current,
+    },
   }),
 }));
 
@@ -84,6 +90,8 @@ beforeEach(() => {
   save.mockResolvedValue(identity.current);
   toastSuccess.mockReset();
   toastError.mockReset();
+  greetingRows.current = [];
+  workspaceRecording.current = null;
   identity.current = {
     label: { value: "Reed Roofing", inherited: true },
     voicemail_greeting: {
@@ -300,6 +308,24 @@ describe("#307 how this line answers", () => {
     // The written words are always an option, because they are the one thing
     // guaranteed to exist and the fallback the runtime uses anyway.
     expect(screen.getByText("The written greeting, read aloud")).toBeInstanceOf(Element);
+  });
+
+  it("follows the workspace's recording unless the line has its own words", () => {
+    greetingRows.current = [{ id: "g1", name: "Voicemail greeting" }];
+    workspaceRecording.current = "g1";
+    identity.current.voicemail_greeting_id = { value: "g1", inherited: true };
+    open();
+    expect(document.querySelector("#identity-greeting")!.textContent).toBe(
+      "Same as your workspace (Voicemail greeting)",
+    );
+    cleanup();
+
+    identity.current.voicemail_greeting = { value: "Sales line.", inherited: false };
+    identity.current.voicemail_greeting_id = { value: null, inherited: true };
+    open();
+    expect(document.querySelector("#identity-greeting")!.textContent).toBe(
+      "The written greeting, read aloud",
+    );
   });
 
   it("NI-14: following the workspace names its answer, and that answer is not offered twice", () => {

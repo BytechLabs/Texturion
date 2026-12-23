@@ -253,10 +253,8 @@ struct NumberIdentitySheet: View {
 
     /// #309 — which voice, before which words.
     ///
-    /// The written-words row is FIRST and is what shows when nothing is
-    /// chosen: it is the only option guaranteed to exist, it is what every
-    /// line does until somebody chooses otherwise, and it is what the runtime
-    /// falls back to anyway when a recording will not play.
+    /// The first row is what this line plays until somebody chooses otherwise: the
+    /// workspace's recording, or the written words when there is none.
     @ViewBuilder
     private func greetingPicker(_ identity: NumberIdentity) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -275,18 +273,40 @@ struct NumberIdentitySheet: View {
                 }
             }
             SelectField(
-                options: [SelectOption(writtenGreetingId, title: AppStrings.translate(appLocale, "settingsMore.writtenGreeting"))]
-                    + greetings.map { SelectOption($0.id, title: $0.name) },
-                selected: identity.voicemail_greeting_id.value ?? writtenGreetingId,
+                options: greetingOptions(identity),
+                selected: chosenGreetingId(identity) ?? inheritTag,
                 label: AppStrings.translate(appLocale, "settingsMore.voicemailVoice"),
                 enabled: !pending,
-                onSelect: { selectGreeting($0 == writtenGreetingId ? nil : $0) }
+                onSelect: { selectGreeting($0 == inheritTag ? nil : $0) }
             )
             Text(AppStrings.translate(appLocale, "settingsMore.recordingFallbackHint"))
             .font(.caption)
             .foregroundStyle(.secondary)
         }
         .padding(.top, 14)
+    }
+
+    private func chosenGreetingId(_ identity: NumberIdentity) -> String? {
+        identity.voicemail_greeting_id.inherited ? nil : identity.voicemail_greeting_id.value
+    }
+
+    private func greetingOptions(_ identity: NumberIdentity) -> [SelectOption<String>] {
+        // Its own written words win over the workspace's recording.
+        let followedId = identity.voicemail_greeting.inherited
+            ? knownWorkspaceValue(
+                inherited: identity.voicemail_greeting_id.inherited,
+                value: identity.voicemail_greeting_id.value,
+                workspace: scope.me.company?.voicemail_greeting_id
+            )
+            : nil
+        let followed = greetings.first { $0.id == followedId }
+        let first = followed.map { inheritChoiceLabel($0.name) }
+            ?? AppStrings.translate(appLocale, "settingsMore.writtenGreeting")
+        let others = greetings.filter {
+            offeredBesideDefault($0.id, default: followedId, stored: chosenGreetingId(identity))
+        }
+        return [SelectOption(inheritTag, title: first)]
+            + others.map { SelectOption($0.id, title: $0.name) }
     }
 
     private func afterHoursPicker(_ identity: NumberIdentity) -> some View {
@@ -523,7 +543,7 @@ struct NumberIdentitySheet: View {
         }
     }
 
-    /// Choose a recording, or null for the written words.
+    /// Choose a recording, or null to go back to what the workspace plays.
     private func selectGreeting(_ id: String?) {
         Task { @MainActor in
             pending = true
@@ -629,16 +649,6 @@ struct NumberIdentitySheet: View {
         }
     }
 }
-
-/**
- The picker's stand-in for "no recording".
-
- A SwiftUI `Picker` selects a non-optional tag, so the written-words row needs
- an id of its own. It is translated back to null on the way out, which is what
- the column means — and it is worded as the outcome rather than "None", because
- a caller still hears a greeting either way.
- */
-private let writtenGreetingId = "__written__"
 
 /// #278: "follow the workspace" is a real choice here, not an absence, so the
 /// picker needs a tag for it — SwiftUI cannot select nil.

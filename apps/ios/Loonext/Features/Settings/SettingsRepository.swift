@@ -759,11 +759,16 @@ struct SettingsRepository: Sendable {
     func greetingCaptureCall(
         _ companyId: String,
         name: String,
-        to: String
+        to: String,
+        use: GreetingUse
     ) async throws -> JSONValue {
         try await api.post(
             "/v1/voicemail-greetings/capture-call",
-            body: JSONValue.object(["name": .string(name), "to": .string(to)]),
+            body: JSONValue.object([
+                "name": .string(name),
+                "to": .string(to),
+                "use_for": .string(use.rawValue),
+            ]),
             companyId: companyId
         )
     }

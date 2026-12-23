@@ -1008,12 +1008,11 @@ private let settingsCallingEn: [String: String] = [
     "settings.textBackReadOnly":
         "Only owners and admins can change the missed-call text-back.",
 
-    "settings.voicemailTitle": "Voicemail greeting",
+    "settings.voicemailTitle": "Voicemail",
     "settings.voicemailIntro":
-        "When nobody answers in the app, the caller hears this greeting and can "
-        + "leave a message up to two minutes. Voicemails land in the call log and the "
-        + "caller's conversation, ready to play.",
-    "settings.voicemailPreviewLabel": "What callers hear",
+        "When nobody answers, callers hear your greeting and can leave a message.",
+    "settings.voicemailPreviewLabel": "Callers hear",
+    "settings.voicemailReadAloud": "Read aloud to callers.",
     "settings.voicemailSaveAction": "Save greeting",
     "settings.voicemailSaved": "Voicemail greeting saved.",
     "settings.voicemailReadOnly":
@@ -1056,6 +1055,7 @@ private let settingsCallingEn: [String: String] = [
         "After hours, the caller goes straight to your greeting instead of ringing "
         + "out first — unless somebody is on call, who still rings.",
     "settings.afterHoursUpdated": "After-hours calling updated.",
+    "settings.afterHoursUsualGreeting": "Your usual greeting",
     "settings.afterHoursReadOnly":
         "Only owners and admins can change after-hours calling.",
 
@@ -1139,13 +1139,11 @@ private let settingsCallingFr: [String: String] = [
         "Seuls les propriétaires et les administrateurs peuvent modifier la réponse "
         + "aux appels manqués.",
 
-    "settings.voicemailTitle": "Message d'accueil de la boîte vocale",
+    "settings.voicemailTitle": "Messagerie vocale",
     "settings.voicemailIntro":
-        "Quand personne ne répond dans l'application, l'appelant entend ce message "
-        + "d'accueil et peut laisser un message d'au plus deux minutes. Les messages "
-        + "vocaux arrivent dans le journal d'appels et dans la conversation de "
-        + "l'appelant, prêts à être écoutés.",
-    "settings.voicemailPreviewLabel": "Ce que les appelants entendent",
+        "Quand personne ne répond, l'appelant entend votre message et peut en laisser un.",
+    "settings.voicemailPreviewLabel": "L'appelant entend",
+    "settings.voicemailReadAloud": "Lu à voix haute aux appelants.",
     "settings.voicemailSaveAction": "Enregistrer le message d'accueil",
     "settings.voicemailSaved": "Message d'accueil enregistré.",
     "settings.voicemailReadOnly":
@@ -1196,6 +1194,7 @@ private let settingsCallingFr: [String: String] = [
         + "lieu de faire sonner d'abord — sauf si quelqu'un est de garde, auquel cas "
         + "son téléphone sonne.",
     "settings.afterHoursUpdated": "Appels après les heures mis à jour.",
+    "settings.afterHoursUsualGreeting": "Votre message d'accueil habituel",
     "settings.afterHoursReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier les appels "
         + "après les heures.",

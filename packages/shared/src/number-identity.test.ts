@@ -53,6 +53,11 @@ describe("#307 resolving a number's identity", () => {
       { ...company, voicemailGreetingId: "workspace-greeting" },
       { voicemailGreetingId: "sales-line-greeting" },
     );
+    const ownWords = resolveNumberIdentity(
+      { ...company, voicemailGreetingId: "workspace-greeting" },
+      { voicemailGreeting: "You've reached the sales line." },
+    );
+    expect(ownWords.voicemailGreetingId.value).toBeNull();
     expect(own.voicemailGreetingId).toEqual({
       value: "sales-line-greeting",
       inherited: false,
