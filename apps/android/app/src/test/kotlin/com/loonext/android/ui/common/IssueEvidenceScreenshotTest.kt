@@ -982,7 +982,7 @@ class IssueEvidenceScreenshotTest {
         val days = listOf("mon", "tue", "wed", "thu", "fri").associateWith { DayHours("08:00", "17:00") }
         val company = previewCompany().copy(after_hours_calls = "voicemail", business_hours = days)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
-            CallingSection(settingsScope(), company, onCompanyUpdated = {})
+            CallingSection(settingsScope(), company, onCompanyUpdated = {}, onOpenHours = {})
         }
     }
 

@@ -169,23 +169,30 @@ describe("filterThreadItems (§5.1)", () => {
     expect(filterThreadItems(items, ALL_CATEGORIES_ON)).toEqual(items);
   });
 
-  it("messages-only keeps inbound+outbound clusters (dividers dropped)", () => {
+  it("messages-only keeps inbound+outbound clusters under their day", () => {
     expect(filterThreadItems(items, only("messages"))).toEqual([
+      divider,
       inbound,
       outbound,
     ]);
   });
 
   it("notes-only keeps note clusters", () => {
-    expect(filterThreadItems(items, only("notes"))).toEqual([note]);
+    expect(filterThreadItems(items, only("notes"))).toEqual([divider, note]);
+  });
+
+  it("drops the divider of a day with nothing left under it", () => {
+    const nextDay: DividerItem = { ...divider, key: "d2" };
+    expect(filterThreadItems([divider, event, nextDay, note], only("notes"))).toEqual([nextDay, note]);
   });
 
   it("events-only keeps timeline event lines", () => {
-    expect(filterThreadItems(items, only("events"))).toEqual([event]);
+    expect(filterThreadItems(items, only("events"))).toEqual([divider, event]);
   });
 
-  it("mixes kinds — messages+events keeps both, drops notes and dividers", () => {
+  it("mixes kinds: messages+events keeps both and drops notes", () => {
     expect(filterThreadItems(items, only("messages", "events"))).toEqual([
+      divider,
       inbound,
       outbound,
       event,

@@ -47,9 +47,9 @@ class DestinationClockCopyTest {
     @Test
     fun `uses a Canadian French hour for the destination clock`() {
         val line = theirTimeLine(clock(), locale = "fr-CA")!!
-        assertTrue(line, line.startsWith("Il est environ 21 h chez lui (d'après son indicatif régional)."))
-        val midnight = theirTimeLine(clock(hour = 0, source = "contact"), locale = "fr-CA")!!
-        assertTrue(midnight, midnight.startsWith("Il est environ 0 h chez lui"))
+        assertEquals("Il est environ 21 h chez lui, d'après son indicatif régional.", line)
+        val midnight = theirTimeLine(clock(hour = 0, source = "contact"), locale = "fr-CA")
+        assertEquals("Il est environ 0 h chez lui.", midnight)
     }
 
     @Test
@@ -61,15 +61,13 @@ class DestinationClockCopyTest {
     }
 
     @Test
-    fun `names the rung, because an area code is a guess that can be wrong`() {
-        assertEquals("from their area code", clockProvenance("area_code"))
-        assertEquals("set on their contact", clockProvenance("contact"))
-    }
-
-    @Test
-    fun `admits it when the answer is really our own clock`() {
-        // Letting the weakest rung read as the customer's time would be the
-        // quiet lie this whole ladder exists to avoid.
-        assertTrue(clockProvenance("company").contains("we don't know theirs"))
+    fun `says when the time is a guess`() {
+        assertEquals("It's about 9pm where they are.", theirTimeLine(clock(source = "contact")))
+        assertEquals("It's about 9pm where they are, going by their area code.", theirTimeLine(clock()))
+        // Our own clock must not read as the customer's.
+        assertEquals(
+            "It's about 9pm at your business. We don't know their timezone.",
+            theirTimeLine(clock(source = "company")),
+        )
     }
 }

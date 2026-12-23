@@ -180,7 +180,7 @@ export function AttachmentsGallery({
           id={lightbox.id}
           kind={lightbox.kind === "image" ? "image" : "video"}
           label={fileLabel(lightbox)}
-          fileName={lightbox.file_name ?? attachmentFileName(lightbox.content_type)}
+          fileName={attachmentFileName(lightbox)}
           preview={lightbox.kind === "image" ? lightbox.url : undefined}
           onClose={() => setLightbox(null)}
         />
@@ -278,7 +278,7 @@ function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: () => voi
       {video ? (
         <button type="button" className={className} onClick={onOpen}>{inner}</button>
       ) : (
-        <a className={className} href={attachmentDownloadUrl(item.url, item.file_name ?? attachmentFileName(item.content_type))}>
+        <a className={className} href={attachmentDownloadUrl(item.url, attachmentFileName(item))}>
           {inner}
         </a>
       )}

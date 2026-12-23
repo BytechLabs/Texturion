@@ -190,7 +190,7 @@ final class DeviceChecklists: XCTestCase {
         try waitFor(app.buttons["More"].firstMatch).tap()
         try waitFor(app.buttons["Settings"].firstMatch).tap()
         try reveal(label("Calling")).tap()
-        try waitFor(label("Text back a missed call"))
+        try waitFor(label("Missed calls"))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"settings[A-Za-z]*\.[A-Za-z0-9]+"#)).firstMatch.exists)
         shot("805 settings display readable labels")
 

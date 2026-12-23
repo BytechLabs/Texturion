@@ -163,12 +163,9 @@ class TalkBackSemanticsTest {
             ),
             authorName = "Dana",
             doneByName = null,
-            noteFilesState = null,
-            onLoadNoteFiles = {},
             onLongPress = {},
             onRetry = {},
             mintAttachmentUrl = { "" },
-            onOpenFile = {},
             onOpenAttachment = {},
             onSelectPhone = onSelectPhone,
         )

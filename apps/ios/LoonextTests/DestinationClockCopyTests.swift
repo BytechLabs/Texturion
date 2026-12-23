@@ -40,9 +40,9 @@ final class DestinationClockCopyTests: XCTestCase {
 
     func testUsesACanadianFrenchHourForTheDestinationClock() throws {
         let line = try XCTUnwrap(theirTimeLine(clock(), locale: "fr-CA"))
-        XCTAssertTrue(line.hasPrefix("Il est environ 21 h chez lui (d'après son indicatif régional)."), line)
+        XCTAssertEqual(line, "Il est environ 21 h chez lui, d'après son indicatif régional.")
         let midnight = try XCTUnwrap(theirTimeLine(clock(hour: 0, source: "contact"), locale: "fr-CA"))
-        XCTAssertTrue(midnight.hasPrefix("Il est environ 0 h chez lui"), midnight)
+        XCTAssertEqual(midnight, "Il est environ 0 h chez lui.")
     }
 
     func testHandlesMidnightAndNoonWithoutSayingZero() {
@@ -52,15 +52,14 @@ final class DestinationClockCopyTests: XCTestCase {
         XCTAssertTrue(theirTimeLine(clock(hour: 12))!.contains("12pm"))
     }
 
-    func testNamesTheRungBecauseAnAreaCodeIsAGuessThatCanBeWrong() {
-        XCTAssertEqual(clockProvenance("area_code"), "from their area code")
-        XCTAssertEqual(clockProvenance("contact"), "set on their contact")
-    }
-
-    func testAdmitsItWhenTheAnswerIsReallyOurOwnClock() {
-        // Letting the weakest rung read as the customer's time would be the
-        // quiet lie this whole ladder exists to avoid.
-        XCTAssertTrue(clockProvenance("company").contains("we don't know theirs"))
+    func testSaysWhenTheTimeIsAGuess() {
+        XCTAssertEqual(theirTimeLine(clock(source: "contact")), "It's about 9pm where they are.")
+        XCTAssertEqual(theirTimeLine(clock()), "It's about 9pm where they are, going by their area code.")
+        // Our own clock must not read as the customer's.
+        XCTAssertEqual(
+            theirTimeLine(clock(source: "company")),
+            "It's about 9pm at your business. We don't know their timezone."
+        )
     }
 
     func testAbsentServerFieldsDecodeToTheQuietDefault() throws {

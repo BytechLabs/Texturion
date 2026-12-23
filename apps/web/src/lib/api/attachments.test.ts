@@ -19,7 +19,11 @@ import { uploadFilesSequentially } from "@/lib/attachments/upload-chain";
 // attachments.ts's hook/client/env graph), so this is a plain static import —
 // no dynamic import + env-stub dance, which used to blow the 5s timeout when
 // evaluating that heavy graph under parallel load.
-import { invalidateAfterNoteUpload } from "./attachment-invalidation";
+import {
+  hideFileFromThread,
+  invalidateAfterNoteUpload,
+  showFileOnNote,
+} from "./attachment-invalidation";
 import {
   useAttachmentUrl,
   useDeleteAttachment,
@@ -29,7 +33,8 @@ import { createApiClient } from './core';
 import type { RequestOptions } from './core';
 import { useAttachmentGallery } from "./gallery";
 import { keys } from "./keys";
-import type { Attachment, AttachmentUrl } from "./types";
+import type { ThreadData } from "./cache";
+import type { Attachment, AttachmentUrl, ConversationDetail, Message } from "./types";
 
 const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock(import("./client"), () => ({
@@ -385,6 +390,50 @@ describe("invalidateAfterNoteUpload — the note-file upload invalidation set", 
     expect(spy).toHaveBeenCalledWith({
       queryKey: [companyId, "conversations", "attachments"],
     });
+  });
+});
+
+describe("a note's files in the open thread", () => {
+  const file: Attachment = {
+    id: "file-1",
+    owner_type: "note",
+    owner_id: "note-9",
+    conversation_id: "conv-3",
+    file_name: "gauge.jpg",
+    content_type: "image/jpeg",
+    size_bytes: 9,
+    created_at: "2026-12-01T10:00:00Z",
+  };
+  const messages = [{ id: "note-9", attachments: [] }, { id: "text-1", attachments: [] }] as unknown as Message[];
+
+  function openThread() {
+    const qc = new QueryClient();
+    qc.setQueryData(keys.thread("company-1", "conv-3"), {
+      pages: [{ data: messages, next_cursor: null }],
+      pageParams: [null],
+    });
+    qc.setQueryData(keys.conversations.detail("company-1", "conv-3"), {
+      messages: { data: messages, next_cursor: null },
+    });
+    const shown = () => {
+      const [page] = qc.getQueryData<ThreadData>(keys.thread("company-1", "conv-3"))?.pages ?? [];
+      const detail = qc.getQueryData<ConversationDetail>(keys.conversations.detail("company-1", "conv-3"));
+      return [page?.data, detail?.messages.data].map((list) =>
+        list?.map((message) => message.attachments?.map(({ id }) => id)),
+      );
+    };
+    return { qc, shown };
+  }
+
+  it("shows an uploaded file once, on its own note, and takes a deleted one off", () => {
+    const { qc, shown } = openThread();
+    showFileOnNote(qc, "company-1", "note-9", file);
+    // The live update may have brought the same file in already.
+    showFileOnNote(qc, "company-1", "note-9", file);
+    expect(shown()).toEqual([[["file-1"], []], [["file-1"], []]]);
+
+    hideFileFromThread(qc, "company-1", "file-1");
+    expect(shown()).toEqual([[[], []], [[], []]]);
   });
 });
 

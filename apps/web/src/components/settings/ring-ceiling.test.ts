@@ -35,7 +35,7 @@ describe("the ring-ceiling line", () => {
     // were excluded from every call. It is only honest because the fan-out
     // rotates per session.
     expect(ringCeilingLine(number({ ring_targets: 26, ring_target_limit: 24 })))
-      .toContain("takes turns");
+      .toContain("take turns");
   });
 
   it("says nothing when the server could not resolve a count", () => {

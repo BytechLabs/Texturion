@@ -95,10 +95,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -467,6 +472,8 @@ fun ThreadComposer(
      * somebody does, and a clock on screen all day is furniture.
      */
     destinationClock: DestinationClock? = null,
+    /** Opens the contact, where a wrong guess at their timezone is corrected. */
+    onSetTheirTimezone: (() -> Unit)? = null,
     /**
      * #233: queue this text for [sendAtIso] instead of sending it now.
      *
@@ -992,8 +999,21 @@ fun ThreadComposer(
         // member — an internal note has no recipient to wake up.
         if (!noteOnly) {
             theirTimeLine(destinationClock, locale)?.let { line ->
+                val guessed = destinationClock?.source != "contact"
                 Text(
-                    line,
+                    buildAnnotatedString {
+                        append(line)
+                        if (guessed && onSetTheirTimezone != null) {
+                            append(" ")
+                            withLink(
+                                LinkAnnotation.Clickable(
+                                    tag = "their-timezone",
+                                    styles = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)),
+                                    linkInteractionListener = { onSetTheirTimezone() },
+                                ),
+                            ) { append(t("thread.setTheirTimezone")) }
+                        }
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),

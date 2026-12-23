@@ -6,6 +6,7 @@ import {
   Copy,
   ListChecks,
   MoreHorizontal,
+  Paperclip,
   Pin,
   RotateCw,
   Trash2,
@@ -19,8 +20,9 @@ import {
 } from "react";
 import { toast } from "sonner";
 
-import { failureReasonOf, isRetryableFailure } from "@loonext/shared";
+import { failureReasonOf, isRetryableFailure, roleHasCapability } from "@loonext/shared";
 
+import { NoteFilesDialog } from "@/components/attachments/note-files-dialog";
 import { TrashSourceDialog } from "@/components/settings/trash-source-dialog";
 import {
   RecordContextMenu,
@@ -37,6 +39,7 @@ import {
 import { ApiError } from "@/lib/api/error";
 import { useDeleteMessage } from "@/lib/api/trash";
 import type { Message } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
 import {
   useCanDeleteRecords,
   useDeletedToast,
@@ -70,11 +73,9 @@ function isRetryable(message: Message): boolean {
 }
 
 /**
- * The APP-LAYOUT-V2 §4.1 done toggle: a quiet check at the bubble's edge,
- * VERTICALLY CENTERED to the bubble (the row centers it, §4.1). Desktop —
- * revealed on message hover/focus, `stone-400` → petrol on hover; mobile —
- * subtle-always. aria-pressed toggle with "Mark done" / "Mark not done";
- * 150ms ease-out.
+ * The done toggle: a check at the bubble's edge, revealed on message
+ * hover/focus. A done message keeps its "Done" badge under the bubble, and the
+ * message menu has the same toggle, which is where a phone finds it.
  *
  * #4 micro-polish: the two states are now visually distinct BEYOND color —
  * not-done shows a HOLLOW circle (an empty checkbox inviting the tick), done
@@ -136,14 +137,10 @@ function DoneToggle({
       aria-describedby={describedBy}
       onClick={() => setDone.mutate({ messageId: message.id, done: !done })}
       className={cn(
-        // tap-target: the 16px icon + p-1 is 24px; extend the hit area to
-        // ≥44px on mobile (§7), where this is the subtle-always action.
-        "tap-target shrink-0 rounded-full p-1 transition-[color,opacity] duration-150 ease-out",
+        "tap-target hidden shrink-0 rounded-full p-1 opacity-0 transition-[color,opacity] duration-150 ease-out md:block",
         "hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "group-hover/message:opacity-100 group-focus-within/message:opacity-100 focus-visible:opacity-100",
         done ? "text-primary" : "text-foreground-tertiary",
-        // Mobile: subtle-always. Desktop: revealed on hover/focus of the group.
-        !done &&
-          "md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100 md:focus-visible:opacity-100",
       )}
     >
       <Icon ref={iconRef} aria-hidden className="size-4" strokeWidth={1.75} />
@@ -157,8 +154,11 @@ function DoneToggle({
  */
 export interface MessageActionsInput {
   t: Translate;
-  message: Pick<Message, "body" | "direction"> & { pinned: boolean };
+  message: Pick<Message, "body" | "direction"> & { pinned: boolean; done: boolean };
+  /** A never-sent outbound has no delivered work to complete. */
+  completable: boolean;
   canDelete: boolean;
+  canWriteNotes: boolean;
   /** A promoted message can't be re-promoted (server 409), and a never-sent one has nothing to track. */
   promotable: boolean;
   retryable: boolean;
@@ -168,7 +168,9 @@ export interface MessageActionsInput {
     copyText: () => void | Promise<void>;
     retry: () => void;
     makeTask: () => void;
+    toggleDone: (next: boolean) => void;
     togglePin: (next: boolean) => void;
+    changeFiles: () => void;
     remove: () => void;
   };
 }
@@ -194,6 +196,15 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       onSelect: run.retry,
     },
     {
+      id: "done",
+      label: t("thread.done"),
+      icon: CircleCheck,
+      group: "state",
+      allowed: input.completable,
+      checked: message.done,
+      onSelect: () => run.toggleDone(!message.done),
+    },
+    {
       id: "make-task",
       label: t("thread.makeATask"),
       icon: ListChecks,
@@ -210,6 +221,14 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       allowed: true,
       checked: message.pinned,
       onSelect: () => run.togglePin(!message.pinned),
+    },
+    {
+      id: "note-files",
+      label: t("thread.changeNoteFiles"),
+      icon: Paperclip,
+      group: "attachments",
+      allowed: message.direction === "note" && input.canWriteNotes,
+      onSelect: run.changeFiles,
     },
     {
       id: "delete",
@@ -246,11 +265,14 @@ export function MessageMenuScope({
 }) {
   const t = useT();
   const retry = useRetryMessage(conversationId);
+  const setDone = useSetMessageDone(conversationId);
   const setPinned = useSetMessagePinned(conversationId);
   const canDelete = useCanDeleteRecords();
+  const canWriteNotes = roleHasCapability(useActiveCompany().role, "conversations.note");
   const deleteMessage = useDeleteMessage();
   const announceDeleted = useDeletedToast();
   const [taskFormOpen, setTaskFormOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const deleteSource = (includeTasks: boolean) => {
@@ -269,8 +291,11 @@ export function MessageMenuScope({
       body: message.body,
       direction: message.direction,
       pinned: message.pinned_at !== null,
+      done: isDone(message),
     },
+    completable: !isUnsentOutbound(message),
     canDelete,
+    canWriteNotes,
     // A promoted message can't be re-promoted (server 409); hide the
     // affordance when we already know it's a task. Promoting a never-sent
     // outbound is nonsensical, so it is withheld as well.
@@ -292,8 +317,10 @@ export function MessageMenuScope({
       makeTask: () => {
         setTimeout(() => setTaskFormOpen(true), 0);
       },
+      toggleDone: (next) => setDone.mutate({ messageId: message.id, done: next }),
       togglePin: (next) =>
         setPinned.mutate({ messageId: message.id, pinned: next }),
+      changeFiles: () => setTimeout(() => setFilesOpen(true), 0),
       remove: () => setTimeout(() => setDeleteOpen(true), 0),
     },
   });
@@ -310,6 +337,9 @@ export function MessageMenuScope({
           />
         </MakeTaskDialogContent>
       </Dialog>
+      {filesOpen && (
+        <NoteFilesDialog noteId={message.id} onClose={() => setFilesOpen(false)} />
+      )}
       {deleteOpen && (
         <TrashSourceDialog
           id={message.id}
@@ -324,9 +354,8 @@ export function MessageMenuScope({
 }
 
 /**
- * §4.1 overflow (⋯): holds the rest so the bubble edge stays calm (two
- * controls max — done + overflow). Renders the message's action list; the
- * button is absent when nothing is allowed. Same reveal rules as the done toggle.
+ * §4.1 overflow (⋯): holds the message's action list, so the bubble edge stays
+ * calm. The button is absent when nothing is allowed.
  */
 function MessageOverflow({ describedBy }: { describedBy: string }) {
   const t = useT();
@@ -335,7 +364,7 @@ function MessageOverflow({ describedBy }: { describedBy: string }) {
     <RecordOverflowMenu
       actions={actions}
       label={t("thread.moreActions")}
-      contentClassName="w-44"
+      contentClassName="min-w-44"
       trigger={
         <button
           type="button"
@@ -344,7 +373,7 @@ function MessageOverflow({ describedBy }: { describedBy: string }) {
           className={cn(
             "tap-target shrink-0 rounded-full p-1 text-foreground-tertiary transition-[color,opacity] duration-150 ease-out",
             "hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            // Match the done toggle's reveal — subtle-always mobile, hover desktop.
+            // A phone has no hover, so there it always shows.
             "data-[state=open]:opacity-100 md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100 md:focus-visible:opacity-100",
           )}
         >

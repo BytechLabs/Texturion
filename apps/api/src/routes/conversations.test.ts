@@ -640,9 +640,13 @@ describe("GET /v1/conversations/:id (embedded first message page)", () => {
 
   const NUMBER_ID = "eeeeeeee-1111-4222-8333-444444444444";
   const MESSAGE_ID = "99999999-1111-4222-8333-444444444444";
+  const INBOUND = { direction: "inbound", status: "received" };
 
   /** A member opening a thread with one message and an unclaimed page on it. */
-  function threadWorld(levels: { phone_number_id: string; level: string }[]) {
+  function threadWorld(
+    levels: { phone_number_id: string; level: string }[],
+    message: { direction: string; status: string | null } = INBOUND,
+  ) {
     const sb = supabaseStub(env);
     sb.on(
       "POST",
@@ -663,11 +667,10 @@ describe("GET /v1/conversations/:id (embedded first message page)", () => {
       {
         id: MESSAGE_ID,
         conversation_id: CONV_ID,
-        direction: "inbound",
         body: "hi",
-        status: "received",
         created_at: "2026-07-01T10:00:00+00:00",
         message_attachments: [],
+        ...message,
       },
     ]);
     sb.on("GET", "/rest/v1/conversation_snoozes", () => []);
@@ -712,6 +715,23 @@ describe("GET /v1/conversations/:id (embedded first message page)", () => {
       (seen.get(a) ?? []).includes(b) || (seen.get(b) ?? []).includes(a);
     return { route: probed, together };
   }
+
+  it.each([
+    [`/v1/conversations/${CONV_ID}`, (body: { messages: { data: unknown[] } }) => body.messages.data],
+    [`/v1/conversations/${CONV_ID}/pinned`, (body: { data: unknown[] }) => body.data],
+  ])("GET %s shows a note with its files", async (path, messagesOf) => {
+    const sb = threadWorld([], { direction: "note", status: null });
+    const file = { id: "f1", file_name: "gauge.jpg", content_type: "image/jpeg", size_bytes: 9 };
+    sb.on("GET", "/rest/v1/attachments", () => [{ ...file, owner_id: MESSAGE_ID }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), path, {
+      companyId: COMPANY_ID,
+    });
+
+    expect(response.status).toBe(200);
+    expect(messagesOf(await response.json())).toMatchObject([{ id: MESSAGE_ID, attachments: [file] }]);
+  });
 
   it("reads the thread in two waves: everything keyed on the id, then what the page needs", async () => {
     const sb = threadWorld([]);

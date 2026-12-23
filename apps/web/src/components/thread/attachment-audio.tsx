@@ -85,14 +85,14 @@ export function AttachmentAudio({
       <div className="flex items-center gap-2 text-muted-foreground">
         <FileMusic className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
         <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-          {t("thread.audioMessage")}
+          {attachment.file_name ?? t("thread.audioMessage")}
         </span>
         {size && (
           <span className="shrink-0 text-[11px] tabular-nums">{size}</span>
         )}
         {href && (
           <a
-            href={attachmentDownloadUrl(href, attachmentFileName(attachment.content_type))}
+            href={attachmentDownloadUrl(href, attachmentFileName(attachment))}
             aria-label={t("thread.downloadAudioAria", { from: fromLabel })}
             className="shrink-0 rounded-md p-0.5 transition-colors duration-150 ease-out hover:text-foreground"
           >

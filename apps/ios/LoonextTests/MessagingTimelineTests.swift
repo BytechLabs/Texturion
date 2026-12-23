@@ -175,6 +175,18 @@ final class MessagingTimelineTests: XCTestCase {
         XCTAssertEqual(timeline.map(\.key), ["m:m1", "d:2026-07-15"])
     }
 
+    func testAFileAddedToANoteHasNoLineOfItsOwn() {
+        let shown = visibleEvents(
+            [
+                event("removed", at: "2026-07-15T11:00:00Z", type: "note_attachment_removed"),
+                event("added", at: "2026-07-15T10:00:00Z", type: "note_attachment_added"),
+            ],
+            oldestLoadedMessageAt: nil,
+            allMessagesLoaded: true
+        )
+        XCTAssertEqual(shown.map(\.id), ["removed"])
+    }
+
     func testEventsOlderThanTheLoadedMessageWindowStayHidden() {
         let hidden = build(
             messages: [message("m1", at: "2026-07-15T10:00:00Z")],

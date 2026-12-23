@@ -505,6 +505,13 @@ describe("/contacts/[id] sections (#740)", () => {
     }
   });
 
+  it("opens the timezone picker when a link asks for it", () => {
+    const picker = 'id="contact-timezone"';
+    expect(render("c-1")).not.toContain(picker);
+    state.query = "edit=timezone";
+    expect(render("c-1")).toContain(picker);
+  });
+
   it("identifies call consent on the contact", () => {
     state.contact = contact({ consent_source: "inbound_call" });
     expect(render()).toContain("Called you first");

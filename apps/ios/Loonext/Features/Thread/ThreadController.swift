@@ -126,9 +126,6 @@ final class ThreadController {
     private(set) var paymentChangedTick = 0
     private(set) var quoteChangedTick = 0
 
-    /// Per-note generic file attachments, fetched lazily per bubble.
-    private(set) var noteFiles: [String: LoadState<[Attachment]>] = [:]
-
     // MARK: Contact-panel state — loaded lazily when the sheet opens.
 
     /// Prior conversations with this contact (current thread excluded).
@@ -1013,24 +1010,18 @@ final class ThreadController {
                     continue
                 }
                 do {
-                    _ = try await uploader.upload(
+                    let landed = try await uploader.upload(
                         companyId: companyId,
                         noteId: note.id,
                         fileName: file.name,
                         contentType: file.contentType,
                         bytes: bytes
                     )
+                    showFile(landed, onNote: note.id)
                 } catch {
                     failedCount += 1
                 }
                 Task.detached { discardStagedFile(file) }
-            }
-            // Show the note's Files section with whatever landed.
-            do {
-                let landed = try await repo.noteAttachments(companyId: companyId, noteId: note.id)
-                noteFiles[note.id] = .ready(landed.data)
-            } catch {
-                noteFiles[note.id] = .failed(error.userMessage)
             }
             if failedCount > 0 {
                 notify(
@@ -1046,6 +1037,21 @@ final class ThreadController {
                 )
             }
         }
+    }
+
+    private func showFile(_ file: Attachment, onNote noteId: String) {
+        guard var note = messages.first(where: { $0.id == noteId }) else { return }
+        // The live update may have brought the file in already.
+        if note.attachments.contains(where: { $0.id == file.id }) { return }
+        note.attachments.append(
+            AttachmentSummary(
+                id: file.id,
+                content_type: file.content_type ?? "application/octet-stream",
+                size_bytes: file.size_bytes,
+                file_name: file.file_name
+            )
+        )
+        replaceMessage(note)
     }
 
     // MARK: - Per-message facets
@@ -1719,20 +1725,7 @@ final class ThreadController {
         }
     }
 
-    // MARK: - Note files + pinned jump
-
-    func loadNoteFiles(_ noteId: String) {
-        if noteFiles[noteId] != nil { return }
-        noteFiles[noteId] = .loading
-        Task {
-            do {
-                let page = try await repo.noteAttachments(companyId: companyId, noteId: noteId)
-                noteFiles[noteId] = .ready(page.data)
-            } catch {
-                noteFiles[noteId] = .failed(error.userMessage)
-            }
-        }
-    }
+    // MARK: - Pinned jump
 
     /// #718: make `messageId` present. Already loaded is a yes; otherwise the
     /// server returns the window around it (never the whole history), and a

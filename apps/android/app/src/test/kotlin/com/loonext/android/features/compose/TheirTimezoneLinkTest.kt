@@ -1,0 +1,69 @@
+package com.loonext.android.features.compose
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performFirstLinkClick
+import com.loonext.android.core.model.DestinationClock
+import com.loonext.android.features.thread.PickedMention
+import com.loonext.android.ui.theme.LoonextTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class TheirTimezoneLinkTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private object NoDrafts : ComposerDrafts {
+        override suspend fun load(conversationId: String) = ""
+        override suspend fun save(conversationId: String, text: String) = Unit
+        override suspend fun clear(conversationId: String) = Unit
+        override suspend fun loadMentions(conversationId: String) = emptyList<PickedMention>()
+        override suspend fun saveMentions(conversationId: String, mentions: List<PickedMention>) = Unit
+    }
+
+    private fun show(source: String, onSetTheirTimezone: () -> Unit) {
+        compose.setContent {
+            LoonextTheme {
+                ThreadComposer(
+                    state = ComposerState("timezone", NoDrafts),
+                    noteOnly = false,
+                    banner = null,
+                    contactName = "Dana Whitcomb",
+                    businessName = "Loonext Fencing",
+                    loadTemplates = { emptyList() },
+                    onSendText = { _, _, _, _ -> true },
+                    onSaveNote = { _, _, _, _ -> },
+                    onNotice = {},
+                    destinationClock = DestinationClock(
+                        timezone = "America/Toronto",
+                        source = source,
+                        local_hour = 21,
+                        quiet = true,
+                    ),
+                    onSetTheirTimezone = onSetTheirTimezone,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `a guessed time opens the contact to be corrected`() {
+        var opened = 0
+        show("area_code") { opened++ }
+        compose.onNodeWithText("Set their timezone", substring = true).performFirstLinkClick()
+        compose.runOnIdle { assertEquals(1, opened) }
+    }
+
+    @Test
+    fun `a time somebody set offers no correction`() {
+        show("contact") {}
+        compose.onNodeWithText("It's about 9pm where they are.").assertExists()
+    }
+}

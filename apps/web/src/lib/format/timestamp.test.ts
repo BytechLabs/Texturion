@@ -27,6 +27,11 @@ describe("#720 formatTimestamp", () => {
     expect(label("2026-11-09T20:42:00Z", "clock")).toBe("Yesterday 3:42 PM");
   });
 
+  it("TS-1c: a time under a day heading leaves the day out", () => {
+    expect(label("2026-11-10T19:48:00Z", "timeOnly")).toBe("2:48 PM");
+    expect(label("2025-09-09T19:42:00Z", "timeOnly")).toBe("3:42 PM");
+  });
+
   it("TS-2: yesterday and tomorrow say so, with the time when there is room", () => {
     expect(label("2026-11-09T20:42:00Z")).toBe("Yesterday");
     expect(label("2026-11-09T20:42:00Z", "long")).toBe("Yesterday 3:42 PM");

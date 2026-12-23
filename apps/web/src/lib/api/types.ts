@@ -797,6 +797,8 @@ export interface ConversationListItem
 
 export interface AttachmentSummary {
   id: string;
+  /** Only a note's files have a name: a text's photos and clips arrive without one. */
+  file_name?: string | null;
   content_type: string;
   size_bytes: number | null;
 }

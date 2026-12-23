@@ -27,9 +27,7 @@ struct MessageBubble: View {
     let message: Message
     let authorName: String?
     let doneByName: String?
-    let noteFilesState: LoadState<[Attachment]>?
-    let onLoadNoteFiles: @MainActor () -> Void
-    let onOpenFile: @MainActor (Attachment) -> Void
+    let onOpenFile: @MainActor (AttachmentSummary) -> Void
     /// #240: (attachmentId, variant) — see AttachmentMedia.
     let mintAttachmentUrl: @MainActor (String, String) async throws -> String
     let actions: MessageBubbleActions
@@ -142,26 +140,7 @@ struct MessageBubble: View {
                 }
             }
 
-            // Inline MMS images — signed URL minted per view, never cached.
-            ForEach(imageAttachments, id: \.id) { attachment in
-                SignedAttachmentImage(attachment: attachment, mintUrl: mintAttachmentUrl)
-            }
-
-            // Audio plays inline. Everything else that is not an image gets a
-            // chip that opens it. Before this, the bubble rendered images only,
-            // so a voice message or a PDF a customer sent showed as an empty
-            // bubble with nothing in it at all.
-            ForEach(audioAttachments, id: \.id) { attachment in
-                SignedAudioAttachment(
-                    attachmentId: attachment.id,
-                    sizeBytes: attachment.size_bytes,
-                    contentType: attachment.content_type,
-                    mintUrl: mintAttachmentUrl
-                )
-            }
-            ForEach(otherAttachments, id: \.id) { attachment in
-                AttachmentFileChip(attachment: attachment, mintUrl: mintAttachmentUrl)
-            }
+            if !note { media }
 
             if !message.body.isBlank {
                 if note {
@@ -192,12 +171,7 @@ struct MessageBubble: View {
             }
 
             if note {
-                NoteFilesSection(
-                    noteId: message.id,
-                    state: noteFilesState,
-                    onLoad: onLoadNoteFiles,
-                    onOpenFile: onOpenFile
-                )
+                media
                 if let taskLink = message.task ?? message.promoted_task {
                     Button {
                         actions.onOpenTask(taskLink.id)
@@ -230,6 +204,24 @@ struct MessageBubble: View {
         .background(bubbleBackground)
         .frame(maxWidth: note ? 340 : 300, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Photos, then recordings, then other files, each with its own way to open.
+    @ViewBuilder
+    private var media: some View {
+        ForEach(imageAttachments, id: \.id) { attachment in
+            SignedAttachmentImage(attachment: attachment, mintUrl: mintAttachmentUrl)
+        }
+        ForEach(audioAttachments, id: \.id) { attachment in
+            SignedAudioAttachment(attachment: attachment, mintUrl: mintAttachmentUrl)
+        }
+        ForEach(otherAttachments, id: \.id) { attachment in
+            AttachmentFileChip(
+                attachment: attachment,
+                mintUrl: mintAttachmentUrl,
+                onOpen: { onOpenFile(attachment) }
+            )
+        }
     }
 
     private var imageAttachments: [AttachmentSummary] {
@@ -703,8 +695,9 @@ struct SignedAttachmentImage: View {
                         .accessibilityLabel(AppStrings.translate(appLocale, "thread.openPhoto"))
                         .fullScreenCover(isPresented: $open) {
                             AttachmentViewer(
-                                label: AppStrings.translate(appLocale, "thread.photo"),
+                                label: attachment.file_name ?? AppStrings.translate(appLocale, "thread.photo"),
                                 contentType: attachment.content_type,
+                                fileName: attachment.file_name,
                                 previewImage: image,
                                 mintOriginal: { try await mintUrl(attachment.id, "original") }
                             )
@@ -749,52 +742,6 @@ struct SignedAttachmentImage: View {
     }
 }
 
-/// The Files section on a note bubble (D19 generic attachments).
-struct NoteFilesSection: View {
-    let noteId: String
-    let state: LoadState<[Attachment]>?
-    let onLoad: @MainActor () -> Void
-    let onOpenFile: @MainActor (Attachment) -> Void
-
-    @Environment(\.appLocale) private var appLocale
-
-    var body: some View {
-        Group {
-            switch state {
-            case .ready(let files) where !files.isEmpty:
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(files, id: \.id) { file in
-                        Button {
-                            onOpenFile(file)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "doc")
-                                    .font(.scaled(IconSize.small, weight: .medium))
-                                    .foregroundStyle(BrandColor.olive)
-                                Text(
-                                    file.file_name
-                                        ?? AppStrings.translate(
-                                            appLocale, "thread.file"
-                                        )
-                                )
-                                .font(.golos(11.5, weight: .medium))
-                                .foregroundStyle(BrandColor.olive)
-                                .lineLimit(1)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.top, 6)
-            default:
-                // Loading/failed stay quiet: the note body is the content.
-                EmptyView()
-            }
-        }
-        .onAppear { onLoad() }
-    }
-}
-
 // MARK: - Accessibility audit fixture
 
 #if DEBUG
@@ -817,8 +764,6 @@ func threadTimelineFixture() -> some View {
             message: message,
             authorName: author,
             doneByName: nil,
-            noteFilesState: nil,
-            onLoadNoteFiles: {},
             onOpenFile: { _ in },
             mintAttachmentUrl: { _, _ in throw URLError(.badURL) },
             actions: actions

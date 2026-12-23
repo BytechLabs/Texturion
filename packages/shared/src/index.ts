@@ -1135,14 +1135,11 @@ export {
   CLOCK_CHOICE_LABELS,
   CLOCK_HERE,
   CLOCK_THERE,
-  CLOCK_AREA_CODE_FIX,
-  CLOCK_AREA_CODE_NOTE,
   type ClockChoice,
   instantForWallClock,
   sameClock,
   type WallClock,
   wallClockInZone,
-  type TwoClocksKey,
 } from "./two-clocks";
 
 // #538: taking powers away from yourself, said out loud first. An admin who

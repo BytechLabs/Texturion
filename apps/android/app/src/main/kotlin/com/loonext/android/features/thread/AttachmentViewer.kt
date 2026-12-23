@@ -60,6 +60,7 @@ import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.features.compose.MmsKind
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.ui.common.IconSize
@@ -84,6 +85,9 @@ internal fun attachmentFileName(contentType: String): String {
     }
     return if (extension == null) "attachment" else "attachment.$extension"
 }
+
+internal fun attachmentFileName(attachment: AttachmentSummary): String =
+    attachment.file_name ?: attachmentFileName(attachment.content_type)
 
 @Composable
 internal fun AttachmentViewer(

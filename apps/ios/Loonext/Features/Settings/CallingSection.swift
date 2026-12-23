@@ -35,6 +35,7 @@ struct CallingSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
+    let onOpenHours: @MainActor () -> Void
 
     @State private var recordings: [VoicemailGreeting] = []
 
@@ -79,11 +80,11 @@ struct CallingSectionView: View {
             company: company,
             recordings: recordings,
             reloadGreetings: reloadGreetings,
-            onCompanyUpdated: onCompanyUpdated
+            onCompanyUpdated: onCompanyUpdated,
+            onOpenHours: onOpenHours
         )
         ScreeningCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         CallerIdCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        MinutesFooter(scope: scope)
     }
 }
 
@@ -158,8 +159,7 @@ private struct TextBackCard: View {
 
     var body: some View {
         SettingsCard(
-            title: t("settings.textBackTitle"), anchor: "missed-call-text-back",
-            description: t("settings.textBackIntro")
+            title: t("settings.textBackTitle"), anchor: "missed-call-text-back"
         ) {
             // The toggle alone decides WHETHER the text-back fires; a blank
             // message means the default ships. The flip is optimistic, reverted
@@ -446,9 +446,9 @@ private struct VoicemailCard: View {
    like a call centre, so ring-all stays the recommended shape and is first.
  - **Each option states its CONSEQUENCE.** "On-call only" is a label;
    "everyone else's phone stays quiet" is the decision being made.
- - **A setting that cannot fire says so.** With no business hours there is no
-   after-hours, and an owner who picks "take a message" and watches nothing
-   happen has been failed silently — the worst way to fail somebody.
+ - **No hours, no choices.** With no business hours set there is no "after
+   hours", so a choice here would do nothing. The card says what happens to
+   calls and leads to the hours instead.
  */
 private struct AfterHoursCard: View {
     let scope: SettingsScope
@@ -456,6 +456,7 @@ private struct AfterHoursCard: View {
     let recordings: [VoicemailGreeting]
     let reloadGreetings: @MainActor () async throws -> Void
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
+    let onOpenHours: @MainActor () -> Void
 
     @State private var saving = false
     @State private var error: String?
@@ -467,40 +468,48 @@ private struct AfterHoursCard: View {
     }
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var hoursSet: Bool { hasBusinessHours(company.business_hours) }
 
     var body: some View {
         SettingsCard(
-            title: t("settings.afterHoursTitle"), anchor: "after-hours-calls",
-            description: t("settings.afterHoursIntro")
+            title: t("settings.afterHoursTitle"), anchor: "after-hours-calls"
         ) {
-            if !hoursSet {
+            if hasBusinessHours(company.business_hours) {
+                routingChoice
+            } else {
                 Text(t("settings.afterHoursNoHours"))
-                    .font(.footnote)
-                    .padding(.bottom, 8)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button(t("settings.afterHoursSetHours"), action: onOpenHours)
+                    .buttonStyle(.bordered)
+                    .tint(BrandColor.olive)
+                    .padding(.top, 8)
             }
-            ChoiceCards(
-                options: afterHoursChoices.map {
-                    ChoiceOption($0.value, title: t($0.labelKey), detail: t($0.detailKey))
-                },
-                selected: company.after_hours_calls,
-                enabled: canEdit && !saving,
-                onSelect: { save("after_hours_calls", $0) }
-            )
-            if company.after_hours_calls != "ring_everyone" { greetingChoice }
-            SettingChoiceNote(
-                scope: scope,
-                settingKey: "after_hours_calls",
-                current: .string(company.after_hours_calls),
-                defaultLabel: t("settings.afterHoursRingEveryone")
-            )
-            InlineError(error)
-            if !canEdit {
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settings.afterHoursReadOnly"))
-            }
-            CallEffectNote(scope: scope, reason: "after_hours")
         }
+    }
+
+    @ViewBuilder
+    private var routingChoice: some View {
+        ChoiceCards(
+            options: afterHoursChoices.map {
+                ChoiceOption($0.value, title: t($0.labelKey), detail: t($0.detailKey))
+            },
+            selected: company.after_hours_calls,
+            enabled: canEdit && !saving,
+            onSelect: { save("after_hours_calls", $0) }
+        )
+        if company.after_hours_calls != "ring_everyone" { greetingChoice }
+        SettingChoiceNote(
+            scope: scope,
+            settingKey: "after_hours_calls",
+            current: .string(company.after_hours_calls),
+            defaultLabel: t("settings.afterHoursRingEveryone")
+        )
+        InlineError(error)
+        if !canEdit {
+            Spacer().frame(height: 4)
+            ReadOnlyLine(t("settings.afterHoursReadOnly"))
+        }
+        CallEffectNote(scope: scope, reason: "after_hours")
     }
 
     private var greetingOptions: [SelectOption<String?>] {
@@ -685,12 +694,6 @@ private struct ScreeningCard: View {
 
 // MARK: - Caller ID
 
-/// #193: the change awaiting confirmation — value nil = back to the
-/// company-name default.
-private struct CallerIdChange {
-    let value: String?
-}
-
 /// #193 mirror of the server's sanitizer (telnyx/voice.ts): the company name
 /// reduced to the carrier CNAM alphabet — punctuation drops, whitespace
 /// collapses, 15-char cut, no trailing space. Empty when nothing survives.
@@ -714,10 +717,9 @@ func cnamChangePending(submittedAt: String?, now: Date = Date()) -> Bool {
 }
 
 /// #193: caller ID defaults to the company name platform-wide. The card shows
-/// the server-resolved EFFECTIVE name; changing it is an explicit Change flow
-/// with a confirmation step, because CNAM changes crawl through carrier
-/// databases for days with no completion signal. The inbound name dip stays a
-/// switch that saves on flip.
+/// the server-resolved EFFECTIVE name, edited in place and saved with a button:
+/// carriers take days to pick up a name, so half-typed ones must not be sent.
+/// The inbound name dip stays a switch that saves on flip.
 private struct CallerIdCard: View {
     let scope: SettingsScope
     let company: CompanyView
@@ -725,7 +727,6 @@ private struct CallerIdCard: View {
 
     @State private var editing = false
     @State private var draft = ""
-    @State private var confirming: CallerIdChange?
     @State private var saving = false
     @State private var error: String?
 
@@ -736,140 +737,22 @@ private struct CallerIdCard: View {
     }
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var usingCompanyName: Bool { company.caller_id_source == "company_name" }
-    private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var draftInvalid: Bool { !trimmedDraft.isEmpty && !isValidCnam(trimmedDraft) }
+    private var newName: String? {
+        customMessage(draft, defaultText: cnamFromCompanyName(company.name))
+    }
+    private var draftInvalid: Bool { newName.map { !isValidCnam($0) } ?? false }
 
     var body: some View {
         SettingsCard(
-            title: t("settings.callerIdTitle"), anchor: "caller-id",
-            description: t("settings.callerIdIntro")
+            title: t("settings.callerIdTitle"), anchor: "caller-id"
         ) {
             Text(t("settings.callerIdOutboundHeading"))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.primary)
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(company.caller_id_effective ?? t("settings.callerIdNone"))
-                        .font(.body)
-                    Text(
-                        t(
-                            usingCompanyName
-                                ? "settings.callerIdUsingCompanyName"
-                                : "settings.callerIdCustom"
-                        )
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                if canEdit && !editing {
-                    Button(t("settings.callerIdChange")) {
-                        draft = company.cnam_display_name ?? ""
-                        error = nil
-                        confirming = nil
-                        editing = true
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(BrandColor.olive)
-                    .disabled(saving)
-                }
-            }
-            .padding(.top, 4)
-            if cnamChangePending(submittedAt: company.cnam_submitted_at) {
-                Text(t("settings.callerIdPending"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-            }
-
-            if editing && confirming == nil {
-                TextField(cnamFromCompanyName(company.name), text: Binding(
-                    get: { draft },
-                    set: { next in
-                        if next.count <= 15 { draft = next }
-                    }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .disabled(saving)
-                .padding(.top, 10)
-                Text(
-                    t(
-                        draftInvalid
-                            ? "settings.callerIdInvalid"
-                            : "settings.callerIdNewNameHelp"
-                    )
-                )
-                .font(.caption)
-                .foregroundStyle(draftInvalid ? AnyShapeStyle(BrandColor.destructive) : AnyShapeStyle(.secondary))
-                .padding(.top, 2)
-                if !usingCompanyName {
-                    Button(t("settings.callerIdUseCompanyName")) {
-                        confirming = CallerIdChange(value: nil)
-                    }
-                    .buttonStyle(.borderless)
-                    .tint(BrandColor.olive)
-                    .disabled(saving)
-                }
-                HStack(spacing: 8) {
-                    Button(t("settings.callerIdReview")) {
-                        if draftInvalid || trimmedDraft.isEmpty {
-                            error = t("settings.callerIdInvalidError")
-                            return
-                        }
-                        if trimmedDraft == company.cnam_display_name {
-                            editing = false
-                            return
-                        }
-                        error = nil
-                        confirming = CallerIdChange(value: trimmedDraft)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
-                    .disabled(saving)
-                    Button(t("common.cancel")) { editing = false }
-                        .buttonStyle(.bordered)
-                        .disabled(saving)
-                }
-                .padding(.top, 4)
-            }
-
-            if let change = confirming {
-                let target = change.value ?? cnamFromCompanyName(company.name)
-                VStack(alignment: .leading, spacing: 2) {
-                    // Two whole questions rather than a stem plus a suffix: the
-                    // parenthetical lands in a different place in French, and a
-                    // concatenation would nail it to where English puts it.
-                    Text(
-                        AppStrings.translate(
-                            appLocale,
-                            change.value == nil
-                                ? "settings.callerIdConfirmCompanyName"
-                                : "settings.callerIdConfirm",
-                            ["name": target]
-                        )
-                    )
-                    .font(.body)
-                    Text(t("settings.callerIdConfirmNote"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 2)
-                    HStack(spacing: 8) {
-                        Button(
-                            saving
-                                ? t("settings.callerIdSubmitting")
-                                : t("settings.callerIdSubmit")
-                        ) { submit(change) }
-                            .buttonStyle(.borderedProminent)
-                            .tint(BrandColor.olive)
-                            .disabled(saving)
-                        Button(t("settings.callerIdGoBack")) { confirming = nil }
-                            .buttonStyle(.bordered)
-                            .disabled(saving)
-                    }
-                    .padding(.top, 8)
-                }
-                .padding(.top, 10)
+            if editing {
+                nameEditor
+            } else {
+                currentName
             }
 
             LabeledToggleRow(
@@ -886,19 +769,75 @@ private struct CallerIdCard: View {
         }
     }
 
-    private func submit(_ change: CallerIdChange) {
+    private var currentName: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(company.caller_id_effective ?? t("settings.callerIdNone"))
+                    .font(.body)
+                if cnamChangePending(submittedAt: company.cnam_submitted_at) {
+                    Text(t("settings.callerIdPending"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if canEdit {
+                Button(t("settings.callerIdChange")) {
+                    draft = company.caller_id_effective ?? ""
+                    error = nil
+                    editing = true
+                }
+                .buttonStyle(.bordered)
+                .tint(BrandColor.olive)
+                .disabled(saving)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private var nameEditor: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TextField(t("settings.callerIdOutboundHeading"), text: Binding(
+                get: { draft },
+                set: { next in
+                    if next.count <= 15 { draft = next }
+                }
+            ))
+            .textFieldStyle(.roundedBorder)
+            .disabled(saving)
+            Text(t(draftInvalid ? "settings.callerIdInvalid" : "settings.callerIdNewNameHelp"))
+                .font(.caption)
+                .foregroundStyle(draftInvalid ? AnyShapeStyle(BrandColor.destructive) : AnyShapeStyle(.secondary))
+            HStack(spacing: 8) {
+                Button(saving ? t("common.saving") : t("common.save"), action: saveName)
+                    .buttonStyle(.borderedProminent)
+                    .tint(BrandColor.olive)
+                    .disabled(saving || draftInvalid)
+                Button(t("common.cancel")) { editing = false }
+                    .buttonStyle(.bordered)
+                    .disabled(saving)
+            }
+            .padding(.top, 6)
+        }
+        .padding(.top, 4)
+    }
+
+    private func saveName() {
         error = nil
+        if newName == company.cnam_display_name {
+            editing = false
+            return
+        }
         saving = true
         let locale = appLocale
         let body = JSONValue.object([
-            "cnam_display_name": change.value.map { JSONValue.string($0) } ?? .null,
+            "cnam_display_name": newName.map(JSONValue.string) ?? .null,
         ])
         Task {
             do {
                 let updated = try await scope.repo.updateCompany(scope.companyId, patch: body)
                 onCompanyUpdated(updated)
                 editing = false
-                confirming = nil
                 scope.showMessage(
                     AppStrings.translate(locale, "settings.callerIdSubmitted")
                 )
@@ -923,44 +862,6 @@ private struct CallerIdCard: View {
                 self.error = error.userMessage
             }
             saving = false
-        }
-    }
-}
-
-// MARK: - Minutes footer
-
-/// The quiet fair-use line — live figures from GET /v1/usage, hidden if it fails.
-private struct MinutesFooter: View {
-    let scope: SettingsScope
-
-    @State private var usage: Usage?
-
-    @Environment(\.appLocale) private var appLocale
-
-    var body: some View {
-        Group {
-            if let voice = usage?.voice, voice.included_minutes > 0 {
-                // Two whole sentences rather than one with a clause spliced into
-                // the middle: French does not put "Past that…" where English
-                // does, and gluing it between two halves would fix the word
-                // order of the translation to the word order of the original.
-                Text(
-                    AppStrings.translate(
-                        appLocale,
-                        voice.overage_billed
-                            ? "settings.minutesFooterOverage"
-                            : "settings.minutesFooter",
-                        ["minutes": groupDigits(voice.included_minutes)]
-                    )
-                )
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
-            }
-        }
-        .task(id: scope.companyId) {
-            usage = try? await scope.repo.usage(scope.companyId)
         }
     }
 }

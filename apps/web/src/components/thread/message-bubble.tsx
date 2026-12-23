@@ -28,12 +28,11 @@ import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import { CallButton } from "@/components/calls/call-button";
 import { useRetryMessage } from "@/lib/api/messages";
-import type { Message, MessageTaskLink } from "@/lib/api/types";
+import type { AttachmentSummary, Message, MessageTaskLink } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
 import { requestSendAgain } from "@/lib/messaging/composer-drafts";
 import { cn } from "@/lib/utils";
 
-import { NoteAttachments } from "@/components/attachments/note-attachments";
 import { ReferenceText } from "@/components/tasks/reference-text";
 
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
@@ -156,7 +155,7 @@ export function DeliveryState({
   return (
     <span className="text-[12px] text-muted-foreground">
       <span aria-hidden>
-        <Timestamp at={message.created_at} style="long" elsewhere={elsewhere} />
+        <Timestamp at={message.created_at} style="timeOnly" elsewhere={elsewhere} />
       </span>
       {state !== null && (
         <>
@@ -268,6 +267,66 @@ function NoteTaskChip({ task }: { task: { id: string; title: string } }) {
 }
 
 /**
+ * What came with a message: photos as thumbnails, then clips that play in
+ * place, then every other file as a chip (#189).
+ */
+function MessageMedia({
+  message,
+  author,
+  contactName,
+}: {
+  message: Message;
+  author: string;
+  contactName: string;
+}) {
+  const t = useT();
+  const outbound = message.direction === "outbound";
+  const photos: AttachmentSummary[] = [];
+  const clips: AttachmentSummary[] = [];
+  const files: AttachmentSummary[] = [];
+  for (const attachment of message.attachments ?? []) {
+    const kind = mmsMediaKind(attachment.content_type);
+    (kind === "image" ? photos : (kind === "audio" ? clips : files)).push(attachment);
+  }
+  const photoName = (photo: AttachmentSummary) => {
+    if (message.direction === "note") return photo.file_name ?? t("thread.photo");
+    return t(outbound ? "thread.photoSentTo" : "thread.photoFrom", { name: contactName });
+  };
+
+  return (
+    <div
+      className={cn(
+        "flex max-w-full flex-col gap-1.5 transition-opacity duration-150 ease-out",
+        outbound ? "items-end" : "items-start",
+        isDone(message) && "opacity-55",
+      )}
+    >
+      {photos.length > 0 && (
+        <div className={cn("flex max-w-full flex-wrap gap-1.5", outbound && "justify-end")}>
+          {photos.map((photo) => (
+            <AttachmentImage key={photo.id} attachment={photo} alt={photoName(photo)} />
+          ))}
+        </div>
+      )}
+      {clips.map((clip) => (
+        <AttachmentAudio
+          key={clip.id}
+          attachment={clip}
+          fromLabel={
+            outbound
+              ? t("thread.audioSentToLabel", { name: contactName })
+              : t("thread.audioFromLabel", { name: author })
+          }
+        />
+      ))}
+      {files.map((file) => (
+        <AttachmentFileChip key={file.id} attachment={file} />
+      ))}
+    </div>
+  );
+}
+
+/**
  * One message bubble (G5): inbound = white card + stone border, left;
  * outbound = teal-50/teal-900 (dark teal-950/teal-100), right; note =
  * amber-50 dashed border + lock + "Internal note". Max width 65% (85%
@@ -321,20 +380,6 @@ function MessageBubbleView({
   const bodyId = useId();
   const hasBody = message.body.trim() !== "";
   const attachments = message.attachments ?? [];
-  // #189: MMS carries more than pictures now — images keep their thumbnail
-  // grid; audio/video/vCard/calendar/PDF/text render as tappable file chips.
-  const imageAttachments = attachments.filter(
-    (attachment) => mmsMediaKind(attachment.content_type) === "image",
-  );
-  // Audio is playable IN the thread (a voice message is a message, not a
-  // download); everything else that is not an image stays a file chip.
-  const audioAttachments = attachments.filter(
-    (attachment) => mmsMediaKind(attachment.content_type) === "audio",
-  );
-  const fileAttachments = attachments.filter((attachment) => {
-    const kind = mmsMediaKind(attachment.content_type);
-    return kind !== "image" && kind !== "audio";
-  });
   const failed = message.status === "failed";
   const hasVisibleTime = (isLastOfCluster || failed) && !(outbound && failed);
   const done = isDone(message);
@@ -368,65 +413,10 @@ function MessageBubbleView({
           {t("thread.messageAuthorPrefix", { name: author })}
           {!hasBody && attachments.length > 0 && `${t("thread.attachments")}. `}
         </span>
-        {imageAttachments.length > 0 && (
-          <div
-            className={cn(
-              "flex max-w-full flex-wrap gap-1.5 transition-opacity duration-150 ease-out",
-              outbound ? "justify-end" : "justify-start",
-              done && "opacity-55",
-            )}
-          >
-            {imageAttachments.map((attachment) => (
-              <AttachmentImage
-                key={attachment.id}
-                attachment={attachment}
-                alt={
-                  outbound
-                    ? t("thread.photoSentTo", { name: contactName })
-                    : t("thread.photoFrom", { name: contactName })
-                }
-              />
-            ))}
-          </div>
+        {!note && attachments.length > 0 && (
+          <MessageMedia message={message} author={author} contactName={contactName} />
         )}
-        {/* Audio plays inline, right where the message is. */}
-        {audioAttachments.length > 0 && (
-          <div
-            className={cn(
-              "flex max-w-full flex-col gap-1.5 transition-opacity duration-150 ease-out",
-              outbound ? "items-end" : "items-start",
-              done && "opacity-55",
-            )}
-          >
-            {audioAttachments.map((attachment) => (
-              <AttachmentAudio
-                key={attachment.id}
-                attachment={attachment}
-                fromLabel={
-                  outbound
-                    ? t("thread.audioSentToLabel", { name: contactName })
-                    : t("thread.audioFromLabel", { name: contactName })
-                }
-              />
-            ))}
-          </div>
-        )}
-        {/* #189 non-image MMS media: one calm file chip per item — kind icon,
-            kind label, size, tap opens the signed URL. */}
-        {fileAttachments.length > 0 && (
-          <div
-            className={cn(
-              "flex max-w-full flex-col gap-1.5 transition-opacity duration-150 ease-out",
-              outbound ? "items-end" : "items-start",
-              done && "opacity-55",
-            )}
-          >
-            {fileAttachments.map((attachment) => (
-              <AttachmentFileChip key={attachment.id} attachment={attachment} />
-            ))}
-          </div>
-        )}
-        {hasBody && (
+        {(hasBody || note) && (
           <div
             className={cn(
               // APP-SHELL-REDESIGN bubbles (mockup): 16px radius with the inner
@@ -462,25 +452,30 @@ function MessageBubbleView({
             )}
             {/* D14 done: strikethrough in the muted text token, 150ms ease-out.
                 Fading it with opacity dropped it below 4.5:1. */}
-            <span
-              id={bodyId}
-              className={cn(
-                "transition-colors duration-150 ease-out",
-                done && "text-app-muted-2 line-through",
-              )}
-            >
-              {/* #690: only a note's words are read for references. */}
-              {note ? <ReferenceText text={message.body} /> : (
-                <MessagePhoneText body={message.body} onSelect={onSelectPhone} />
-              )}
-            </span>
+            {hasBody && (
+              <span
+                id={bodyId}
+                className={cn(
+                  "transition-colors duration-150 ease-out",
+                  done && "line-through",
+                  // The muted grey is unreadable on a sent bubble's dark fill.
+                  done && !outbound && "text-app-muted-2",
+                )}
+              >
+                {/* #690: only a note's words are read for references. */}
+                {note ? <ReferenceText text={message.body} /> : (
+                  <MessagePhoneText body={message.body} onSelect={onSelectPhone} />
+                )}
+              </span>
+            )}
+            {/* Inside the card, so an internal photo never looks like one the customer got. */}
+            {note && attachments.length > 0 && (
+              <div className={cn(hasBody && "mt-2")}>
+                <MessageMedia message={message} author={author} contactName={contactName} />
+              </div>
+            )}
           </div>
         )}
-        {/* D19: internal-note attachment area — a quiet "Files" disclosure
-            under the note bubble (any file type, 25 MB). Notes are the only
-            generic-attachment owner shown in-thread; MMS media on real messages
-            still renders via AttachmentImage above. */}
-        {note && <NoteAttachments noteId={message.id} />}
         {reaction && (
           <span className="rounded-full border border-border bg-card px-2 py-0.5 text-sm">
             {reaction}
@@ -514,7 +509,7 @@ function MessageBubbleView({
               (note || !outbound ? (
                 <Timestamp
                   at={message.created_at}
-                  style="long"
+                  style="timeOnly"
                   elsewhere={elsewhere}
                   className="text-[12px] text-muted-foreground"
                 />

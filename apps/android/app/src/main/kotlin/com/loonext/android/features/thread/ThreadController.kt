@@ -11,6 +11,7 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.data.MeRepository
 import com.loonext.android.core.data.StoreCache
 import com.loonext.android.core.model.Attachment
+import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.BlockedSender
 import com.loonext.android.core.snooze.DeferralKind
 import com.loonext.android.core.snooze.SnoozeLead
@@ -231,10 +232,6 @@ class ThreadController(
 
     /** Bumps when an inbound message lands while this thread is open. */
     var newInboundTick by mutableStateOf(0)
-        private set
-
-    /** Per-note generic file attachments, fetched lazily per bubble. */
-    var noteFiles by mutableStateOf<Map<String, LoadState<List<Attachment>>>>(emptyMap())
         private set
 
     // --- Contact panel state (#165) — loaded lazily when the sheet opens. ---
@@ -1063,17 +1060,11 @@ class ThreadController(
                     continue
                 }
                 try {
-                    uploader.upload(companyId, note.id, file.name, file.contentType, bytes)
+                    showFileOnNote(note.id, uploader.upload(companyId, note.id, file.name, file.contentType, bytes))
                 } catch (_: Exception) {
                     failedCount++
                 }
             }
-            // Show the note's Files section with whatever landed.
-            val landed = runCatching { repo.noteAttachments(companyId, note.id).data }
-            noteFiles = noteFiles + (note.id to landed.fold(
-                { LoadState.Ready(it) },
-                { LoadState.Failed(it.userMessageForReader()) },
-            ))
             if (failedCount > 0) {
                 notify(
                     if (failedCount == files.size) {
@@ -1088,6 +1079,19 @@ class ThreadController(
                 )
             }
         }
+    }
+
+    private fun showFileOnNote(noteId: String, file: Attachment) {
+        val note = messages.find { it.id == noteId } ?: return
+        // The live update may have brought the file in already.
+        if (note.attachments.any { it.id == file.id }) return
+        val shown = AttachmentSummary(
+            id = file.id,
+            content_type = file.content_type ?: "application/octet-stream",
+            size_bytes = file.size_bytes,
+            file_name = file.file_name,
+        )
+        replaceMessage(note.copy(attachments = note.attachments + shown))
     }
 
     // --- Per-message facets ----------------------------------------------------------
@@ -1607,19 +1611,7 @@ class ThreadController(
         }
     }
 
-    // --- Note files + pinned jump --------------------------------------------------------
-
-    fun loadNoteFiles(noteId: String) {
-        if (noteFiles.containsKey(noteId)) return
-        noteFiles = noteFiles + (noteId to LoadState.Loading)
-        scope.launch {
-            val result = runCatching { repo.noteAttachments(companyId, noteId).data }
-            noteFiles = noteFiles + (noteId to result.fold(
-                { LoadState.Ready(it) },
-                { LoadState.Failed(it.userMessageForReader()) },
-            ))
-        }
-    }
+    // --- Pinned jump ---------------------------------------------------------------------
 
     /**
      * #718: make [messageId] present. Already loaded is a yes; otherwise the
