@@ -24,7 +24,14 @@ class SetupRefreshTest {
         var refreshes = 0
         compose.setContent {
             MaterialTheme {
-                RegistrationSetup(onRefresh = { refreshes++ }, onSignOut = {})
+                ExternalStep(
+                    headline = "Finish setup",
+                    body = "",
+                    cta = "Open",
+                    url = "https://example.com",
+                    onRefresh = { refreshes++ },
+                    onSignOut = {},
+                )
             }
         }
 

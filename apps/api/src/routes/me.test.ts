@@ -169,7 +169,7 @@ describe("GET /v1/me", () => {
         subscription_status: string;
         numbers: unknown[];
         billing_writes_enabled: boolean;
-        registration: { brand: unknown; campaign: unknown; awaiting_first_approval: boolean };
+        registration: { brand: unknown; campaign: unknown };
       };
     }>();
     expect(body.company.plan).toBe("starter");
@@ -186,7 +186,8 @@ describe("GET /v1/me", () => {
       kind: "campaign",
       status: "pending",
     });
-    expect(body.company.registration.awaiting_first_approval).toBe(true);
+    // Installed phone apps keep people out while this field is true.
+    expect(body.company.registration).not.toHaveProperty("awaiting_first_approval");
   });
 
   it("flips billing_writes_enabled to false under the BILLING_WRITES_DISABLED kill-switch (#163)", async () => {

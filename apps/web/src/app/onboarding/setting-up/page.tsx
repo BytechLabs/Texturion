@@ -444,11 +444,10 @@ function SettingUp() {
   // before the phone_numbers row's first status UPDATE. Poll until an ACTIVE
   // number exists so a missed broadcast (or a local dev provisioning nudge)
   // still converges the checklist; realtime drives everything else.
-  const awaitingRegistration = company?.registration.awaiting_first_approval === true;
   const needsNudge =
     state.status === "ready" &&
     company !== null &&
-    (confirming || awaitingRegistration || !company.numbers.some((n) => n.status === "active"));
+    (confirming || !company.numbers.some((n) => n.status === "active"));
   const { companyId } = state;
   useEffect(() => {
     if (!needsNudge || !companyId) return;
@@ -546,7 +545,7 @@ function SettingUp() {
   } else {
     registrationStatus = "working";
   }
-  const inboxStatus: RowStatus = activeNumber && !awaitingRegistration ? "done" : "waiting";
+  const inboxStatus: RowStatus = activeNumber ? "done" : "waiting";
 
   // The §3.4 peak: once the number lands, the heading carries the app's ONE
   // exclamation mark (G10) and the number reveals below. Until then it stays a
@@ -728,18 +727,14 @@ function SettingUp() {
           order={2}
           title={t("onboarding.rowInboxReady")}
         >
-          {awaitingRegistration ? (
-            <p className="text-sm text-muted-foreground">{t("onboarding.inboxWaitingForApproval")}</p>
-          ) : (
-            <div className={cn("space-y-3", activeNumber && "animate-in fade-in duration-300 ease-out")}>
-              <p className="text-sm text-muted-foreground">
-                {t(activeNumber ? "onboarding.inboxReadyHint" : "onboarding.inboxWaitingHint")}
-              </p>
-              <Button asChild size={activeNumber ? "lg" : "sm"} variant={activeNumber ? "default" : "outline"}>
-                <Link href="/inbox">{t("onboarding.openInbox")}</Link>
-              </Button>
-            </div>
-          )}
+          <div className={cn("space-y-3", activeNumber && "animate-in fade-in duration-300 ease-out")}>
+            <p className="text-sm text-muted-foreground">
+              {t(activeNumber ? "onboarding.inboxReadyHint" : "onboarding.inboxWaitingHint")}
+            </p>
+            <Button asChild size={activeNumber ? "lg" : "sm"} variant={activeNumber ? "default" : "outline"}>
+              <Link href="/inbox">{t("onboarding.openInbox")}</Link>
+            </Button>
+          </div>
         </ChecklistRow>
       </ul>
     </div>

@@ -176,8 +176,7 @@ export const onboardingEn = {
   portingTimelineTitle: "Bringing your number over",
   afterYouPayTitle: "What happens after you pay",
   afterYouPayRegistration: "Enter your business and texting details so we can submit them for carrier approval.",
-  afterYouPayNumberReceives: "Your number starts receiving texts as soon as it’s ready.",
-  afterYouPayInbox: "Your inbox opens after carrier approval, typically in 3 to 7 business days. We’ll email you when it’s ready.",
+  afterYouPayNumberReceives: "Calls and incoming texts work as soon as your number is ready, usually in minutes.",
   sendingToCheckout: "Sending you to checkout…",
   continueToCheckout: "Continue to checkout",
   textDefinition:
@@ -289,7 +288,6 @@ export const onboardingEn = {
   fixMemberNote:
     "Ask an owner or admin to fix the flagged details and resubmit.",
   inboxReadyHint: "Text your new number from your phone and watch it land.",
-  inboxWaitingForApproval: "Your inbox opens after carriers approve your US texting registration.",
   inboxWaitingHint:
     "You can start using Loonext now. Your inbox fills in the moment your " +
     "number is ready, and we'll keep you posted at the top of every screen.",
@@ -837,8 +835,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   portingTimelineTitle: "Transfert de votre numéro",
   afterYouPayTitle: "Ce qui se passe après le paiement",
   afterYouPayRegistration: "Fournissez les renseignements sur votre entreprise et vos textos pour que nous puissions les soumettre aux opérateurs.",
-  afterYouPayNumberReceives: "Votre numéro commence à recevoir des textos dès son activation.",
-  afterYouPayInbox: "Votre boîte de réception s’ouvrira après l’approbation des opérateurs, généralement dans un délai de 3 à 7 jours ouvrables. Nous vous aviserons par courriel.",
+  afterYouPayNumberReceives: "Les appels et les textos entrants fonctionnent dès que votre numéro est prêt, généralement en quelques minutes.",
   sendingToCheckout: "Redirection vers le paiement…",
   continueToCheckout: "Continuer vers le paiement",
   textDefinition:
@@ -959,7 +956,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Demandez au propriétaire ou à un administrateur de corriger les renseignements signalés et de renvoyer le tout.",
   inboxReadyHint:
     "Textez votre nouveau numéro depuis votre téléphone et regardez le message arriver.",
-  inboxWaitingForApproval: "Votre boîte de réception s’ouvrira après l’approbation de votre inscription par les opérateurs.",
   inboxWaitingHint:
     "Vous pouvez commencer à utiliser Loonext dès maintenant. Votre boîte de " +
     "réception se remplit dès que votre numéro est prêt, et nous vous " +

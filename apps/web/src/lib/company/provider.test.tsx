@@ -180,7 +180,7 @@ describe("CompanyProvider boot reads", () => {
     );
   });
 
-  it("redirects a workspace awaiting first carrier approval before mounting the shell", async () => {
+  it("opens the app for a paid US workspace whose texting registration is still pending", async () => {
     const hydrated = deferred<Me>();
     api.mockImplementation((_path, options) => options?.companyId ? hydrated.promise : Promise.resolve(me));
     mount();
@@ -188,10 +188,10 @@ describe("CompanyProvider boot reads", () => {
 
     await act(async () => hydrated.resolve({
       ...me,
-      company: { ...company, registration: { brand: null, campaign: null, awaiting_first_approval: true } },
+      company: { ...company, country: "US", registration: { brand: null, campaign: null } },
     }));
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/onboarding"));
-    expect(screen.queryByText(`shell for ${COMPANY}`)).toBeNull();
+    await expect(screen.findByText(`shell for ${COMPANY}`)).resolves.toBeInstanceOf(Element);
+    expect(nav.replace).not.toHaveBeenCalledWith("/onboarding");
   });
 
   it("ignores a refusal of the hydrated read for a stale workspace", async () => {

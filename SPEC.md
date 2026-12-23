@@ -161,7 +161,7 @@ loonext/
    Before payment, explain when the number can receive texts, which registration
    details are needed after checkout, and that first US carrier approval
    typically takes 3 to 7 business days. The inbox stays available during US
-   registration for Canadian workspaces.
+   registration.
 
 4. checkout.session.completed webhook (payment_status == 'paid') — THE ONLY
    provisioning trigger. Never provision from the redirect/success page.
@@ -190,8 +190,7 @@ loonext/
 
 7. Customer lands on the setup checklist, which live-renders the states:
    number provisioning → number active; US registration pending → approved.
-   A US workspace opens its inbox after its first campaign approval. Canadian
-   workspaces can open the inbox while US registration is pending.
+   The app opens as soon as the workspace has paid, in both countries (D177).
 ```
 
 ### 4.2 Country/registration branches

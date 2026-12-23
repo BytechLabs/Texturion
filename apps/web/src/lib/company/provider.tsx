@@ -20,8 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { publicEnv } from "@/env";
 import { LocaleProvider, useT } from "@/i18n/provider";
 import { meCompanyQueryOptions, useMe } from "@/lib/api/me";
-import { keys } from "@/lib/api/keys";
-import type { CompanyView, MemberRole, Membership } from "@/lib/api/types";
+import type { MemberRole, Membership } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/use-session-ready";
 
 import {
@@ -207,15 +206,11 @@ export function CompanyProvider({
   // An owner/admin whose checkout never completed belongs back in onboarding to
   // finish paying (SPEC §4.1). Members can't pay, so they stay in the app and
   // see the "ask your owner" workspace banner instead of a dead redirect loop.
-  const needsCheckout =
+  const needsSetup =
     value !== null &&
     value.role !== "member" &&
     (value.membership.subscription_status === "incomplete" ||
       value.membership.subscription_status === "incomplete_expired");
-  const company = workspaceId === null ? undefined : queryClient.getQueryData<CompanyView>(keys.company(workspaceId));
-  const canFixRegistration = pathname === "/settings" || pathname.startsWith("/settings/");
-  const awaitingRegistration = !canFixRegistration && company?.registration?.awaiting_first_approval === true;
-  const needsSetup = needsCheckout || awaitingRegistration;
   useEffect(() => {
     if (needsSetup) router.replace("/onboarding");
   }, [needsSetup, router]);

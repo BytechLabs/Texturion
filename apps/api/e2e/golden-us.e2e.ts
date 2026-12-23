@@ -269,7 +269,7 @@ describe("D31 golden path 1: US sole-prop full spine", () => {
     expect(h.telnyx.callsTo("POST", /\/v2\/10dlc\/brand$/)).toHaveLength(0);
     const start = await h.call("GET", "/v1/company", { token, companyId: COMPANY_ID });
     expect(start.json).toMatchObject({
-      registration: { completion_step: "business", awaiting_first_approval: true },
+      registration: { completion_step: "business" },
     });
     const brandSave = await h.call("PUT", "/v1/registration", {
       token,
@@ -280,7 +280,7 @@ describe("D31 golden path 1: US sole-prop full spine", () => {
     expect(h.telnyx.callsTo("POST", /\/v2\/10dlc\/brand$/)).toHaveLength(0);
     const next = await h.call("GET", "/v1/company", { token, companyId: COMPANY_ID });
     expect(next.json).toMatchObject({
-      registration: { completion_step: "texting", awaiting_first_approval: true },
+      registration: { completion_step: "texting" },
     });
     const campaignSave = await h.call("PUT", "/v1/registration", {
       token,
@@ -410,7 +410,7 @@ describe("D31 golden path 1: US sole-prop full spine", () => {
     expect(approvedCampaign.status).toBe("approved");
     const ready = await h.call("GET", "/v1/company", { token, companyId: COMPANY_ID });
     expect(ready.json).toMatchObject({
-      registration: { completion_step: null, awaiting_first_approval: false },
+      registration: { completion_step: null },
     });
 
     // The SAME US-destined send now succeeds (one more POST /v2/messages).

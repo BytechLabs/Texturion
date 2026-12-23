@@ -150,7 +150,7 @@ function PlanStep() {
   if (porting) {
     numberTimeline = PORT_CHECKOUT_TIMELINE_KEYS.map((key) => t(key));
   } else if (company.country === "US" && company.subscription_status !== "canceled") {
-    numberTimeline = [t("onboarding.afterYouPayNumberReceives"), t("onboarding.afterYouPayInbox")];
+    numberTimeline = [t("onboarding.afterYouPayNumberReceives"), t("shell.regHonestTimelineUs")];
   }
   const timeline = needsRegistrationDetails
     ? [t("onboarding.afterYouPayRegistration"), ...numberTimeline]

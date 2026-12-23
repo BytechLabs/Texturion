@@ -222,8 +222,6 @@ object ShellStrings : AppStrings.Section {
         "shell.regBusinessDetailsNeeded" to "Enter your business details for US texting",
         "shell.regTextingDetailsNeeded" to "Finish your US texting setup",
         "shell.regFinishRegistration" to "Continue setup",
-        "shell.regInboxWaitingForApproval" to "Your inbox opens after carriers approve your US texting registration.",
-        "shell.regViewSetup" to "View setup",
         "shell.externalStepDone" to "I've done this — refresh",
 
         /*
@@ -538,8 +536,6 @@ object ShellStrings : AppStrings.Section {
         "shell.regBusinessDetailsNeeded" to "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
         "shell.regTextingDetailsNeeded" to "Terminez la configuration des textos vers les États-Unis",
         "shell.regFinishRegistration" to "Continuer la configuration",
-        "shell.regInboxWaitingForApproval" to "Votre boîte de réception s’ouvrira après l’approbation de votre inscription par les opérateurs.",
-        "shell.regViewSetup" to "Voir la configuration",
         "shell.externalStepDone" to "C'est fait — actualiser",
 
         // ── The update notice, and the floor (#339) ───────────────────────────
