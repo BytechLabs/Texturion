@@ -130,7 +130,7 @@ vi.mock("@/lib/api/voicemail-greetings", async () => {
     ...actual,
     useVoicemailGreetings: () => ({ data: { data: [] } }),
     useRecordGreeting: () => ({ isPending: false, mutateAsync: vi.fn() }),
-    useDeleteGreeting: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useDeleteGreeting: () => ({ isPending: false, mutate: vi.fn() }),
     useGreetingCaptureCall: () => ({ isPending: false, mutateAsync: vi.fn() }),
   };
 });
@@ -287,9 +287,6 @@ describe("/settings/missed-calls — #192 text-back settings contract", () => {
     setTextBack(true, null);
     const html = render();
     expect(html).not.toContain("Save text-back");
-    // The other cards keep their explicit saves — only the text-back card
-    // moved to autosave.
-    expect(html).toContain("Save greeting");
   });
 });
 

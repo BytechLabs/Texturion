@@ -31,7 +31,7 @@ import { captureException } from "../observability/capture";
 import { isDefiniteRefusal, telnyxRequest } from "../telnyx/client";
 
 import { GREETING_CAPTURE_MAX_SECONDS, GREETING_CAPTURE_MIN_SECONDS, GREETING_CAPTURE_SILENCE_SECS, greetingCapturePrompt, parseGreetingCaptureState } from './greeting-capture';
-import type { GreetingCaptureTag } from './greeting-capture';
+import type { GreetingCaptureTag, GreetingUse } from './greeting-capture';
 import { speechVoice } from "./speech";
 
 /** The private bucket recorded greetings live in (20260804360000). */
@@ -48,6 +48,11 @@ const CAPTURE_MIME = "audio/mpeg";
 /** 2 MB, the bucket's own limit. Two minutes of speech is far under it; this
  *  refuses the degenerate case before it reaches storage. */
 const MAX_GREETING_BYTES = 2 * 1024 * 1024;
+
+const GREETING_USE_COLUMN: Record<GreetingUse, string> = {
+  voicemail: "voicemail_greeting_id",
+  after_hours: "after_hours_greeting_id",
+};
 
 export interface CaptureLegPayload {
   call_control_id?: string;
@@ -127,6 +132,20 @@ export async function handleGreetingCaptureEvent(
   // call.initiated / call.hangup / anything else: verified as ours, nothing to
   // do. An abandoned capture call is a no-op by design.
   return true;
+}
+
+/** Make a saved recording the one the business's callers hear. */
+export async function playGreetingToCallers(
+  db: SupabaseClient,
+  companyId: string,
+  greetingId: string,
+  useFor: GreetingUse,
+): Promise<void> {
+  const { error } = await db
+    .from("companies")
+    .update({ [GREETING_USE_COLUMN[useFor]]: greetingId })
+    .eq("id", companyId);
+  if (error) throw new Error(`greeting selection failed: ${error.message}`);
 }
 
 /** Speak the prompt, naming the business so the owner knows what picked up. */
@@ -213,7 +232,7 @@ async function storeCapturedGreeting(
     );
   }
 
-  const { error } = await db.from("voicemail_greetings").insert({
+  const { data, error } = await db.from("voicemail_greetings").insert({
     company_id: tag.companyId,
     name: tag.name,
     storage_path: `${GREETING_BUCKET}/${objectPath}`,
@@ -222,7 +241,7 @@ async function storeCapturedGreeting(
     byte_size: audio.byteLength,
     // No `created_by`: the leg is a webhook, and the member who asked for the
     // call is recorded on the audit row the route wrote before dialing.
-  });
+  }).select("id").limit(1);
 
   if (error) {
     // Take the bytes back out — an object nothing references is waste, and
@@ -247,6 +266,11 @@ async function storeCapturedGreeting(
       return;
     }
     throw new Error(`greeting capture insert failed: ${error.message}`);
+  }
+
+  const greetingId = (data?.[0] as { id: string } | undefined)?.id;
+  if (tag.useFor && greetingId) {
+    await playGreetingToCallers(db, tag.companyId, greetingId, tag.useFor);
   }
 
   // Only once the row is durable. Until then the Telnyx copy is the only

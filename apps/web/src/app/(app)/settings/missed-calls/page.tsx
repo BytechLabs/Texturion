@@ -11,14 +11,14 @@
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { SettingChoiceNote } from "@/components/settings/setting-choice-note";
 import { CallEffectNote } from "@/components/settings/call-effect-note";
-import { copyForContact, resolveLocale } from "@loonext/shared";
+import { copyForContact } from "@loonext/shared";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AfterHoursCallsCard } from "@/components/settings/after-hours-calls-card";
 import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
 import { RingCard } from "@/components/settings/ring-card";
-import { VoiceGreetingCard } from "@/components/settings/voice-greeting-card";
+import { VoicemailCard } from "@/components/settings/voicemail-card";
 
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
@@ -32,7 +32,7 @@ import {
   usSendApproved,
   usTextingOff,
 } from "@/components/thread/composer-banner";
-import { makeTranslate, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
@@ -42,21 +42,6 @@ import { previewMissedCallText } from "@/lib/settings/away-preview";
 import type { CompanyView } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useDebouncedAutosave } from "@/lib/hooks/use-debounced-autosave";
-
-/**
- * Mirrors the server's spoken default (inbound-ring.ts `defaultGreeting`).
- *
- * In the WORKSPACE's language, not the reader's. This is the one sentence on
- * this screen aimed at somebody who is not looking at it — the caller — and the
- * server picks their words from `companies.locale`. A French workspace whose
- * owner reads English used to be shown an English preview of a French greeting,
- * which is a screen quietly lying about what the product does.
- */
-function defaultGreeting(businessName: string, locale: string | null | undefined): string {
-  return makeTranslate(resolveLocale(null, locale))("settings.defaultVoicemailGreeting", {
-    name: businessName,
-  });
-}
 
 /** The carrier CNAM alphabet: 1–15 letters, digits, or spaces. */
 const CNAM_RE = /^[A-Za-z0-9 ]{1,15}$/;
@@ -215,82 +200,6 @@ function TextBackCard({
         {!canEdit && (
           <p className="text-xs text-muted-foreground">
             {t("appShell.mctbOwnersOnly")}
-          </p>
-        )}
-      </div>
-    </SettingsCard>
-  );
-}
-
-/** D43: the voicemail greeting — owner-authored TTS text, spoken default. */
-function VoicemailCard({
-  company,
-  canEdit,
-}: {
-  company: CompanyView;
-  canEdit: boolean;
-}) {
-  const t = useT();
-  const update = useUpdateCompany();
-  const defaultText = defaultGreeting(company.name, company.locale);
-  const saved = company.voicemail_greeting ?? defaultText;
-  const [greeting, setGreeting] = useState(saved);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => setGreeting(saved), [saved]);
-
-  const dirty = customMessage(greeting, defaultText) !== customMessage(saved, defaultText);
-
-  function save() {
-    setError(null);
-    update.mutate(
-      { voicemail_greeting: customMessage(greeting, defaultText) },
-      {
-        onSuccess: () => toast.success(t("appShell.voicemailGreetingSaved")),
-        onError: (cause) =>
-          setError(
-            cause instanceof ApiError
-              ? cause.message
-              : t("appShell.saveFailed"),
-          ),
-      },
-    );
-  }
-
-  return (
-    <SettingsCard id="voicemail"
-      title={t("appShell.voicemailTitle")}
-      description={t("appShell.voicemailDescription")}
-      footer={
-        canEdit ? (
-          <div className="flex items-center justify-end">
-            <Button onClick={save} disabled={!dirty || update.isPending}>
-              {update.isPending
-                ? t("common.saving")
-                : t("appShell.voicemailSaveAction")}
-            </Button>
-          </div>
-        ) : undefined
-      }
-    >
-      <div className="space-y-4">
-        <AutoMessageField
-          id="vm-greeting"
-          label={t("appShell.voicemailGreetingLabel")}
-          value={greeting}
-          defaultText={defaultText}
-          maxLength={500}
-          disabled={!canEdit || update.isPending}
-          onChange={setGreeting}
-        />
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {!canEdit && (
-          <p className="text-xs text-muted-foreground">
-            {t("appShell.voicemailOwnersOnly")}
           </p>
         )}
       </div>
@@ -690,10 +599,6 @@ export default function CallingSettingsPage() {
           )}
           <TextBackCard company={company.data} canEdit={canEdit} />
           <VoicemailCard company={company.data} canEdit={canEdit} />
-      {/* #309: directly under the written greeting, because it answers
-          the same question in a better way. The written one stays as the
-          zero-setup default and the fallback. */}
-      <VoiceGreetingCard canEdit={canEdit} />
           {/* #278: after the voicemail cards, before screening — it is a
               routing decision about the SAME calls the cards above describe,
               and it reads as a qualifier on them rather than a new subject. */}

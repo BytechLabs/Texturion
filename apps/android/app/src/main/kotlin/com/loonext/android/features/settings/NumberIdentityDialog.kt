@@ -273,10 +273,16 @@ internal fun NumberIdentityDialog(
 
                     is LoadState.Ready -> {
                         if (greetings.isNotEmpty()) {
+                            val inherited = state.value.voicemail_greeting_id.inherited
                             val selectedId = state.value.voicemail_greeting_id.value
-                            val selectedName = greetings
-                                .firstOrNull { it.id == selectedId }?.name
-                                ?: t("settingsMore.writtenGreeting")
+                                .takeUnless { inherited }
+                            // Its own written words win over the workspace's recording.
+                            val followedId = knownWorkspaceValue(
+                                inherited,
+                                state.value.voicemail_greeting_id.value,
+                                scope.me.company?.voicemail_greeting_id,
+                            ).takeIf { state.value.voicemail_greeting.inherited }
+                            val followed = greetings.firstOrNull { it.id == followedId }
                             Row(
                                 Modifier.fillMaxWidth().padding(top = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -286,7 +292,7 @@ internal fun NumberIdentityDialog(
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                                 Spacer(Modifier.weight(1f))
-                                if (state.value.voicemail_greeting_id.inherited) {
+                                if (inherited) {
                                     Text(
                                         t("settingsMore.inheritSame"),
                                         style = MaterialTheme.typography.bodySmall,
@@ -305,14 +311,18 @@ internal fun NumberIdentityDialog(
                                 }
                             }
                             SelectField<String?>(
-                                // The written words FIRST: the only option guaranteed to exist, what
-                                // every line does until somebody chooses otherwise, and what the runtime
-                                // falls back to anyway.
-                                options = listOf(SelectOption<String?>(null, t("settingsMore.writtenGreeting"))) +
-                                    greetings.map { SelectOption<String?>(it.id, it.name) },
+                                options = listOf(
+                                    SelectOption<String?>(
+                                        null,
+                                        followed?.let { inheritChoiceLabel(it.name) }
+                                            ?: t("settingsMore.writtenGreeting"),
+                                    ),
+                                ) + choicesBesideDefault(greetings.map { it.id }, followedId, selectedId)
+                                    .map { id ->
+                                        SelectOption<String?>(id, greetings.first { it.id == id }.name)
+                                    },
                                 selected = selectedId,
                                 enabled = !pending,
-                                placeholder = selectedName,
                                 label = t("settingsMore.voicemailVoice"),
                                 onSelect = { selectGreeting(it) },
                             )

@@ -73,6 +73,7 @@ class GreetingUploader(private val api: ApiClient, private val baseUrl: String) 
         name: String,
         durationMs: Int,
         audio: ByteArray,
+        use: GreetingUse,
         locale: String? = null,
     ): VoicemailGreeting {
         val session = api.freshSession() ?: throw ApiException(
@@ -83,6 +84,7 @@ class GreetingUploader(private val api: ApiClient, private val baseUrl: String) 
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("name", name)
             .addFormDataPart("duration_ms", durationMs.toString())
+            .addFormDataPart("use_for", use.wire)
             .addFormDataPart(
                 "file",
                 GREETING_FILE_NAME,
