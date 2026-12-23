@@ -512,7 +512,12 @@ struct A11ySettingsSurface: View {
             }
         case .calling:
             if let loaded = company {
-                CallingSectionView(scope: scope, company: loaded) { company = $0 }
+                CallingSectionView(
+                    scope: scope,
+                    company: loaded,
+                    onCompanyUpdated: { company = $0 },
+                    onOpenHours: {}
+                )
             }
         }
     }
