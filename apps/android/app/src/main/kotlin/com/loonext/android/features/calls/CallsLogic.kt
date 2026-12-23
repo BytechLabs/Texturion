@@ -22,25 +22,26 @@ import kotlinx.serialization.json.booleanOrNull
  * Android/Compose imports so they unit-test on the JVM.
  */
 
-/** Display resolution order: contact > CNAM dip > formatted number. */
-fun callerDisplayName(call: Call): String {
-    call.contact_name?.takeIf { it.isNotBlank() }?.let { return it }
-    call.caller_name?.takeIf { it.isNotBlank() }?.let { return it }
-    call.caller_e164?.takeIf { it.isNotBlank() }?.let { return formatPhone(it) }
-    return "Unknown caller"
-}
+/** Who called: contact > CNAM dip > formatted number, else null. */
+fun knownCaller(call: Call): String? =
+    call.contact_name?.takeIf { it.isNotBlank() }
+        ?: call.caller_name?.takeIf { it.isNotBlank() }
+        ?: call.caller_e164?.takeIf { it.isNotBlank() }?.let { formatPhone(it) }
+
+/** [knownCaller], or "Unknown caller" in the reader's language. */
+fun callerDisplayName(call: Call, locale: String?): String =
+    knownCaller(call) ?: AppStrings.translate(locale, "contactsTasks.callUnknownCaller")
 
 /**
  * The caller HERO line for the ring / connecting surfaces (#212): the trusted
- * name when we have one, else the formatted number, else a stable "Unknown
- * caller". Never a bare +1XXXXXXXXXX — a raw E.164 as the hero reads as a bug,
+ * name when we have one, else the formatted number, else null.
+ * Never a bare +1XXXXXXXXXX — a raw E.164 as the hero reads as a bug,
  * not a caller. The name/number values themselves are exactly what the caller-id
  * plumbing resolved; this only decides which to show and how it is formatted.
  */
-fun callerHeroLine(name: String, number: String): String {
+fun callerHeroLine(name: String, number: String): String? {
     name.trim().takeIf { it.isNotBlank() }?.let { return it }
-    number.takeIf { it.isNotBlank() }?.let { return formatPhone(it) }
-    return "Unknown caller"
+    return number.takeIf { it.isNotBlank() }?.let { formatPhone(it) }
 }
 
 /**

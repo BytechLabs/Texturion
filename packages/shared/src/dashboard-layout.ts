@@ -73,7 +73,7 @@ const QUEUE_PANEL_FOR_TILE: Record<DashboardTileId, LayoutPanelId> = {
  * The page nobody has arranged: "Chase these" (only there because the member
  * asked to be reminded), then the queues in the order the urgency rule gives
  * with the first one wide, then quotes and recent calls. The measures come
- * last: on a phone they pushed the first waiting customer below the fold.
+ * last, so the first waiting customer is not pushed below the fold.
  */
 export function defaultDashboardLayout(
   queueOrder: readonly DashboardTileId[],

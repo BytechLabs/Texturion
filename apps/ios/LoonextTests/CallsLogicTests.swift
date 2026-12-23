@@ -40,7 +40,7 @@ final class CallsLogicTests: XCTestCase {
     func testCallerResolutionOrderIsContactThenCnamThenNumber() {
         XCTAssertEqual(
             "Dana Fix-It",
-            callerDisplayName(call(
+            knownCaller(call(
                 contactName: "Dana Fix-It",
                 callerName: "DANA F",
                 callerE164: "+14155550134"
@@ -48,13 +48,15 @@ final class CallsLogicTests: XCTestCase {
         )
         XCTAssertEqual(
             "DANA F",
-            callerDisplayName(call(callerName: "DANA F", callerE164: "+14155550134"))
+            knownCaller(call(callerName: "DANA F", callerE164: "+14155550134"))
         )
         XCTAssertEqual(
             "(415) 555-0134",
-            callerDisplayName(call(callerE164: "+14155550134"))
+            knownCaller(call(callerE164: "+14155550134"))
         )
-        XCTAssertEqual("Unknown caller", callerDisplayName(call()))
+        XCTAssertNil(knownCaller(call()))
+        XCTAssertEqual("Unknown caller", callerDisplayName(call(), locale: "en"))
+        XCTAssertEqual("Appelant inconnu", callerDisplayName(call(), locale: "fr-CA"))
     }
 
     func testVoIPPushHidesTheWorkspaceNumberBeforeTheInvite() {

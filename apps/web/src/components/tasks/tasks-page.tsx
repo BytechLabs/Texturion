@@ -17,10 +17,11 @@ import type { SavedView } from "@/lib/api/saved-views";
 import { useActiveCompany } from "@/lib/company/provider";
 import { viewToTaskState } from "./task-saved-views";
 import { replaceSearch } from "@/lib/url/search-state";
+import { cn } from "@/lib/utils";
 
 import { NewTaskButton } from "./new-task";
 import { TaskFilterBar } from "./task-filter-bar";
-import { ExportTasks, ExportTasksMenuItem } from "./export-tasks";
+import { ExportTasksMenuItem, useCanExportTasks } from "./export-tasks";
 import { parseTaskSearchParams, serializeTaskState, TASK_VIEWS, toTaskFilters } from './task-view-url';
 import type { TaskPageState, TaskView } from './task-view-url';
 import { BoardView } from "./views/board-view";
@@ -62,6 +63,7 @@ export function TasksPage({ saved }: { saved?: SavedView } = {}) {
   const searchParams = useSearchParams();
 
   const { userId } = useActiveCompany();
+  const canExport = useCanExportTasks();
   const state = useMemo(() => {
     const query = new URLSearchParams(searchParams.toString());
     const parsed = parseTaskSearchParams(query);
@@ -86,27 +88,17 @@ export function TasksPage({ saved }: { saved?: SavedView } = {}) {
           title={saved?.name ?? t("tasks.pageTitle")}
           views={<ViewSwitcher view={state.view} onChange={(view) => changeState({ ...state, view })} />}
           secondary={
-            <>
-              <Button variant="outline" size="sm" asChild className="hidden md:inline-flex">
-                <Link href="/tasks/planner"><CalendarClock aria-hidden />{t("tasks.planner")}</Link>
-              </Button>
-              <HeaderMoreMenu>
-                <DropdownMenuItem asChild>
-                  <Link href="/tasks/planner"><CalendarClock strokeWidth={1.75} aria-hidden />{t("tasks.planner")}</Link>
-                </DropdownMenuItem>
-                <ExportTasksMenuItem filters={toTaskFilters(state)} />
-              </HeaderMoreMenu>
-            </>
+            // From `lg` up the sidebar has the planner, which leaves only the export.
+            <HeaderMoreMenu className={cn(!canExport && "lg:hidden")}>
+              <DropdownMenuItem asChild className="lg:hidden">
+                <Link href="/tasks/planner"><CalendarClock strokeWidth={1.75} aria-hidden />{t("tasks.planner")}</Link>
+              </DropdownMenuItem>
+              <ExportTasksMenuItem filters={toTaskFilters(state)} />
+            </HeaderMoreMenu>
           }
           primary={<NewTaskButton variant="default" size="sm" />}
         />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <TaskFilterBar state={state} onChange={changeState} />
-          {/* #304: quiet, beside the filters that already say what it covers.
-              Absent for anybody without `contacts.bulk` — every task names a
-              customer. Downloads the current view at once (#745). */}
-          <ExportTasks filters={toTaskFilters(state)} />
-        </div>
+        <TaskFilterBar state={state} onChange={changeState} />
       </header>
 
       <ViewBody state={state} />

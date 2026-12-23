@@ -145,7 +145,7 @@ export function ContactsActions({
         )}
       </div>
 
-      <HeaderMoreMenu>
+      <HeaderMoreMenu className="md:hidden">
         <DropdownMenuItem onSelect={runExport} disabled={exportContacts.isPending}>
           <Download strokeWidth={1.75} aria-hidden />
           {exportLabel}

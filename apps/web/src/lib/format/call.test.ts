@@ -8,7 +8,13 @@ import { describe, expect, it } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
-import { callEndReason, callOutcomeLabel, formatCallDuration } from "./call";
+import {
+  callEndReason,
+  callerName,
+  callOutcomeLabel,
+  formatCallDuration,
+  knownCaller,
+} from "./call";
 
 describe(formatCallDuration, () => {
   it("renders seconds-only under a minute", () => {
@@ -169,6 +175,29 @@ describe(callOutcomeLabel, () => {
     expect(callOutcomeLabel({ outcome: null, forward_seconds: 0 })).toBe(
       "In progress",
     );
+  });
+});
+
+describe(knownCaller, () => {
+  const nobody = { contact_name: null, caller_name: null, caller_e164: null };
+
+  it("prefers the contact, then the carrier's name, then the number", () => {
+    const caller = {
+      contact_name: "Dana Fix-It",
+      caller_name: "DANA F",
+      caller_e164: "+14155550134",
+    };
+    expect(knownCaller(caller)).toBe("Dana Fix-It");
+    expect(knownCaller({ ...caller, contact_name: null })).toBe("DANA F");
+    expect(knownCaller({ ...nobody, caller_e164: "+14155550134" })).toBe(
+      "(415) 555-0134",
+    );
+  });
+
+  it("is null when nothing is known, and named in the reader's language", () => {
+    expect(knownCaller(nobody)).toBeNull();
+    expect(callerName(nobody, makeTranslate("en"))).toBe("Unknown caller");
+    expect(callerName(nobody, makeTranslate("fr-CA"))).toBe("Appelant inconnu");
   });
 });
 

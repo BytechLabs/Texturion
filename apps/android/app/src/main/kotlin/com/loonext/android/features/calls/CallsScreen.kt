@@ -822,7 +822,7 @@ fun CallsScreen(
                 graph = graph,
                 companyId = companyId,
                 conversationId = conversationId,
-                callerName = callerDisplayName(picked),
+                callerName = callerDisplayName(picked, logLocale),
                 callId = picked.id,
                 sessionId = null,
                 onDismiss = { taskCall = null },
@@ -937,7 +937,7 @@ private fun OngoingCallRow(
 ) {
     val haptics = rememberHaptics()
     val coral = if (isSystemInDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
-    val name = callerDisplayName(call)
+    val name = callerDisplayName(call, LocalAppLocale.current)
     val phase = ongoingPhase(call)
     val status = ongoingStatusLabel(
         phase,
@@ -963,7 +963,7 @@ private fun OngoingCallRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        InitialsAvatar(name, size = 38.dp)
+        InitialsAvatar(knownCaller(call), size = 38.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 name,
@@ -1076,7 +1076,7 @@ internal fun CallRow(
     } else {
         null
     }
-    val name = callerDisplayName(call)
+    val name = callerDisplayName(call, LocalAppLocale.current)
     val haptics = rememberHaptics()
     val coral = if (isSystemInDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
     var menuOpen by remember { mutableStateOf(false) }
@@ -1145,7 +1145,7 @@ internal fun CallRow(
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
                 // Level with the name line, which the 44dp menu button makes tall.
-                InitialsAvatar(name, size = 38.dp, modifier = Modifier.padding(top = 5.dp))
+                InitialsAvatar(knownCaller(call), size = 38.dp, modifier = Modifier.padding(top = 5.dp))
                 Column(Modifier.weight(1f)) {
                     // Name left; the date and the menu trail on the same line, as on
                     // the web, so the outcome line below runs the full width.

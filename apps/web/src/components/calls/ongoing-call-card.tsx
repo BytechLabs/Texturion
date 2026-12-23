@@ -24,7 +24,6 @@
  */
 import { useEffect, useState } from "react";
 
-import { callerName } from "@/components/calls/call-row";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { avatarColorClass } from "@/components/shell/avatar-color";
 import { useT } from '@/i18n/provider';
@@ -32,6 +31,7 @@ import type { Translate } from '@/i18n/provider';
 import { useNumbers } from "@/lib/api/numbers";
 import { useMembers } from "@/lib/api/team";
 import type { Call } from "@/lib/api/types";
+import { callerName, knownCaller } from "@/lib/format/call";
 import { formatPhone } from "@/lib/format/phone";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { cn } from "@/lib/utils";
@@ -144,7 +144,7 @@ function OngoingCallRow({
           avatarColorClass(call.contact_id || name),
         )}
       >
-        {avatarInitials(name)}
+        {avatarInitials(knownCaller(call) ?? "")}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14px] font-medium text-app-ink">
