@@ -63,6 +63,16 @@ describe("#307 when this line is open", () => {
     ).toBe("17:00");
   });
 
+  it("NH-1b: says a line with no hours counts as open, not closed all week", () => {
+    identity.current = {
+      timezone: { value: "America/Toronto", inherited: true },
+      business_hours: { value: {}, inherited: true },
+      business_hours_exceptions: { value: [], inherited: true },
+    };
+    open();
+    expect(screen.queryByText(/you count as open at any time/)).not.toBeNull();
+  });
+
   it("NH-2: an inherited clock says so, per setting", () => {
     // Two settings, two statements — the timezone and the week are separate
     // columns and a line can override one without the other.

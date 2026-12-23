@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import com.loonext.android.ui.common.InlineError
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -24,6 +24,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.loonext.android.features.compose.usSendApproved
 import com.loonext.android.features.compose.usTextingOff
@@ -31,13 +33,18 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.DayHours
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.userMessage
+import java.time.LocalTime
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+
+private val WEEKEND = setOf("sat", "sun")
 
 /**
  * One weekday row's editable state.
@@ -59,10 +66,14 @@ internal fun toFormState(hours: Map<String, DayHours?>): List<DayForm> =
         DayForm(
             weekday = key,
             enabled = window != null,
-            open = window?.open ?: "09:00",
+            open = window?.open ?: "08:00",
             close = window?.close ?: "17:00",
         )
     }
+
+/** Monday to Friday at the default times: the week offered before any hours are saved. */
+internal fun usualWeek(): List<DayForm> =
+    toFormState(emptyMap()).map { it.copy(enabled = it.weekday !in WEEKEND) }
 
 /**
  * Business hours & away reply (#157): the per-weekday open/close grid with
@@ -104,15 +115,16 @@ private fun BusinessHoursCard(
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
     val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
-    val initial = remember(company.business_hours) { toFormState(company.business_hours) }
-    var days by remember(initial) { mutableStateOf(initial) }
+    val saved = remember(company.business_hours) { toFormState(company.business_hours) }
+    val hoursSet = hasBusinessHours(company.business_hours)
+    var days by remember(saved) { mutableStateOf(if (hoursSet) saved else usualWeek()) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
 
-    val dirty = days != initial
+    val dirty = days != saved
     val allValid = days.all { !it.enabled || isValidDayWindow(it.open, it.close) }
     // Reported from the coroutine the Save press starts, so it is read here.
     val savedMessage = t("settings.hoursSaved")
@@ -129,13 +141,19 @@ private fun BusinessHoursCard(
             "timezone" to company.timezone.replace('_', ' '),
         ),
     ) {
-        days.forEach { day ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        if (!hoursSet) {
+            Text(
+                if (canEdit) {
+                    t("settings.hoursNotSet") + " " + t("settings.hoursUsualWeek")
+                } else {
+                    t("settings.hoursNotSet")
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+        if (hoursSet || canEdit) {
+            days.forEach { day ->
                 WeekdayRow(
                     day = day,
                     enabled = canEdit && !saving,
@@ -186,27 +204,6 @@ private fun BusinessHoursCard(
             ReadOnlyLine(t("settings.hoursReadOnly"))
         }
     }
-}
-
-@Composable
-private fun TimeField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { next -> if (next.length <= 5) onValueChange(next) },
-        modifier = modifier,
-        singleLine = true,
-        enabled = enabled,
-        isError = !isValidHhmm(value),
-        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-        placeholder = { Text("09:00") },
-        textStyle = MaterialTheme.typography.bodyMedium,
-    )
 }
 
 @Composable
@@ -279,7 +276,7 @@ private fun AwayReplyCard(
         // US customer gets silence is the first week of every US workspace.
         // #721: the reply fires outside the hours; with none set, only a
         // closed date sends it.
-        if (enabled && company.business_hours.values.none { it != null && it.open != it.close }) {
+        if (enabled && !hasBusinessHours(company.business_hours)) {
             ReachNote(t("settings.awayNoHours"))
         }
         if (enabled && !usSendApproved(company)) {
@@ -421,48 +418,85 @@ fun PreviewBubble(label: String, text: String, modifier: Modifier = Modifier) {
  * saves through its own. This only knows how to show a day.
  */
 @Composable
-internal fun RowScope.WeekdayRow(
+internal fun WeekdayRow(
     day: DayForm,
     enabled: Boolean,
     onChange: (DayForm) -> Unit,
 ) {
-    Switch(
-        checked = day.enabled,
-        onCheckedChange = { onChange(day.copy(enabled = it)) },
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(
+                checked = day.enabled,
+                onCheckedChange = { onChange(day.copy(enabled = it)) },
+                enabled = enabled,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                weekdayLabel(day.weekday, LocalAppLocale.current),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (!day.enabled) {
+                Text(
+                    t("settings.hoursClosed"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (day.enabled) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TimeButton(
+                    label = t("settings.hoursOpen"),
+                    value = day.open,
+                    enabled = enabled,
+                    onChange = { onChange(day.copy(open = it)) },
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    t("settings.hoursTo"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+                TimeButton(
+                    label = t("settings.hoursClose"),
+                    value = day.close,
+                    enabled = enabled,
+                    onChange = { onChange(day.copy(close = it)) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** One end of a day's hours. [label] says which end to a screen reader. */
+@Composable
+private fun TimeButton(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var picking by remember { mutableStateOf(false) }
+    val time = LocalTime.parse(value)
+    val clock = TimestampFormat.clock(time, LocalAppLocale.current)
+    OutlinedButton(
+        onClick = { picking = true },
         enabled = enabled,
-    )
-    Spacer(Modifier.width(10.dp))
-    Text(
-        WEEKDAY_LABELS[day.weekday] ?: day.weekday,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.width(86.dp),
-    )
-    if (day.enabled) {
-        TimeField(
-            value = day.open,
-            onValueChange = { onChange(day.copy(open = it)) },
-            label = t("settings.hoursOpen"),
-            enabled = enabled,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            t("settings.hoursTo"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
-        TimeField(
-            value = day.close,
-            onValueChange = { onChange(day.copy(close = it)) },
-            label = t("settings.hoursClose"),
-            enabled = enabled,
-            modifier = Modifier.weight(1f),
-        )
-    } else {
-        Text(
-            t("settings.hoursClosed"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.semantics { contentDescription = "$label $clock" },
+    ) { Text(clock) }
+    if (picking) {
+        TimePickerSheet(
+            title = label,
+            initial = time,
+            onDismiss = { picking = false },
+            onPick = {
+                picking = false
+                onChange(it.toString())
+            },
         )
     }
 }

@@ -817,8 +817,10 @@ private val HOURS_EN = mapOf(
         "When you're open, in {timezone}. Texts that arrive outside these hours can " +
         "get your away reply. This is separate from each customer's texting quiet " +
         "hours.",
-    "settings.hoursInvalid" to
-        "Times are 24-hour HH:MM, and open and close can't match.",
+    "settings.hoursNotSet" to "No hours are set, so you count as open at any time.",
+    "settings.hoursUsualWeek" to
+        "Here is a usual week to start from. Change what differs, then save.",
+    "settings.hoursInvalid" to "A day can't open and close at the same time.",
     "settings.hoursSaveAction" to "Save hours",
     "settings.hoursSaved" to "Business hours saved.",
     "settings.hoursReadOnly" to "Only owners and admins can change business hours.",
@@ -860,9 +862,13 @@ private val HOURS_FR = mapOf(
         "Vos heures d'ouverture, selon {timezone}. Les textos qui arrivent en dehors " +
         "de ces heures peuvent recevoir votre réponse d'absence. C'est distinct des " +
         "heures de silence propres à chaque client.",
+    "settings.hoursNotSet" to
+        "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
+    "settings.hoursUsualWeek" to
+        "Voici une semaine courante pour commencer. Changez ce qui diffère, puis " +
+        "enregistrez.",
     "settings.hoursInvalid" to
-        "Les heures s'écrivent HH:MM sur 24 heures, et l'ouverture ne peut pas être " +
-        "identique à la fermeture.",
+        "L'heure d'ouverture ne peut pas être identique à l'heure de fermeture.",
     "settings.hoursSaveAction" to "Enregistrer les heures",
     "settings.hoursSaved" to "Heures d'ouverture enregistrées.",
     "settings.hoursReadOnly" to

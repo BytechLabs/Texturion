@@ -172,6 +172,7 @@ export const settingsMoreEn = {
     "and it follows your workspace.",
   timezoneLabel: "Timezone",
   numberOpenHoursLabel: "Open hours",
+  hoursNotSet: "No hours are set, so you count as open at any time.",
   numberHoursSaved: "Saved. This number keeps these hours from now on.",
 
   /* How this number answers (#307) */
@@ -1402,6 +1403,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "horaire. Laissez-le tel quel et il suit votre espace de travail.",
   timezoneLabel: "Fuseau horaire",
   numberOpenHoursLabel: "Heures d'ouverture",
+  hoursNotSet:
+    "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
   numberHoursSaved:
     "Enregistré. Cette ligne conserve ces heures à partir de maintenant.",
 

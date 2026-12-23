@@ -1,5 +1,6 @@
 "use client";
 
+import { hasBusinessHours } from "@loonext/shared";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -174,6 +175,9 @@ export function NumberHoursDialog({
                   </Button>
                 )}
               </div>
+              {!hasBusinessHours(identity.data.business_hours.value) && (
+                <p className="text-sm">{t("settingsMore.hoursNotSet")}</p>
+              )}
               <WeeklyHoursGrid
                 days={days}
                 disabled={save.isPending}

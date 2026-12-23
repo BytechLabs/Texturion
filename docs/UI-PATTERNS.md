@@ -55,6 +55,7 @@ Every select, dropdown, picker and combobox, and where it landed. Chip rows (`Ch
 | Member types, hand-over and backup teammate | `SimpleSelect` | `SearchablePicker` (ownership) | `SelectField` |
 | On-call member | `SearchablePicker` | `SearchablePicker` | `SearchablePicker` |
 | Number access mode and level | `ChoiceCards`, `SegmentedControl` | `ChoiceCards` | `ChoiceCards` |
+| A time of day (business hours, daily summary) | time `Input` | `TimePickerSheet` | time-only `DatePicker` |
 | Time zones | `SearchablePicker` (workspace, number hours, contact) | `SearchablePickerSheet` | `SearchablePickerSheet` |
 | Countries | `CountryPicker` | `CountryField` (typable, named) | `CountryField` (typable, named) |
 | Languages | `SegmentedControl` (workspace); chips (contact, named) | `ChoiceCards`, `SelectField` (contact) | `ChoiceCards`; `SelectField` (contact) |

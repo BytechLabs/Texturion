@@ -376,10 +376,32 @@ func failedNumberCopy(_ number: PhoneNumberSummary, locale: String? = nil) -> St
 
 let weekdayKeys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
-let weekdayLabels: [String: String] = [
-    "mon": "Monday", "tue": "Tuesday", "wed": "Wednesday", "thu": "Thursday",
-    "fri": "Friday", "sat": "Saturday", "sun": "Sunday",
-]
+func weekdayLabel(_ key: String, locale: String?) -> String {
+    let dayIndex = weekdayKeys.firstIndex(of: key) ?? 0
+    // 5 January 1970 is a Monday.
+    let date = Date(timeIntervalSince1970: Double(4 + dayIndex) * 86_400)
+    return TimestampFormat.weekday(date, locale: locale, timeZone: .gmt).capitalized
+}
+
+/// False for a week with no open day, which the server reads as "hours not set".
+func hasBusinessHours(_ hours: [String: DayHours?]) -> Bool {
+    hours.values.contains { day in
+        guard let day else { return false }
+        return day.open != day.close
+    }
+}
+
+/// "09:00" as that time on 1 January 1970, GMT, for a time-only `DatePicker`.
+func wallClockDate(_ hhmm: String) -> Date {
+    let parts = hhmm.split(separator: ":").compactMap { Int($0) }
+    guard parts.count == 2 else { return Date(timeIntervalSince1970: 0) }
+    return Date(timeIntervalSince1970: Double(parts[0] * 3600 + parts[1] * 60))
+}
+
+func wallClockHhmm(_ date: Date) -> String {
+    let minutes = Int(date.timeIntervalSince1970) / 60 % (24 * 60)
+    return String(format: "%02d:%02d", minutes / 60, minutes % 60)
+}
 
 func isValidHhmm(_ value: String) -> Bool {
     wholeMatch(value, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$")
@@ -390,22 +412,6 @@ func isValidHhmm(_ value: String) -> Bool {
 /// as closed all day — an enabled row saying that would lie, so block it here.
 func isValidDayWindow(open: String, close: String) -> Bool {
     isValidHhmm(open) && isValidHhmm(close) && open != close
-}
-
-/// "09:00" → "9:00 AM" for the grid's human labels.
-func formatHhmm(_ value: String) -> String {
-    guard isValidHhmm(value), let hour = Int(value.prefix(2)) else { return value }
-    let minute = String(value.suffix(2))
-    let suffix = hour < 12 ? "AM" : "PM"
-    let display: Int
-    if hour == 0 {
-        display = 12
-    } else if hour > 12 {
-        display = hour - 12
-    } else {
-        display = hour
-    }
-    return "\(display):\(minute) \(suffix)"
 }
 
 // MARK: - Number picker digit filter (client-side "contains" over national digits)

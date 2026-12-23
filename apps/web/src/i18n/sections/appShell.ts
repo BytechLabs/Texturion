@@ -345,6 +345,7 @@ export const appShellEn = {
     "When you're open, in {timezone}. Texts that arrive outside these hours " +
     "can get your away reply. This is separate from each customer's texting " +
     "quiet hours.",
+  hoursUsualWeek: "Here is a usual week to start from. Change what differs, then save.",
   hoursSaveAction: "Save hours",
   hoursSaved: "Business hours saved.",
   hoursSaveFailed: "Couldn't save your hours. Try again.",
@@ -1415,6 +1416,9 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Quand vous êtes ouvert, en {timezone}. Les textos qui arrivent hors de " +
     "ces heures peuvent recevoir votre réponse d'absence. C'est distinct des " +
     "heures de silence propres à chaque client.",
+  hoursUsualWeek:
+    "Voici une semaine courante pour commencer. Changez ce qui diffère, puis " +
+    "enregistrez.",
   hoursSaveAction: "Enregistrer les heures",
   hoursSaved: "Heures d'ouverture enregistrées.",
   hoursSaveFailed: "Impossible d'enregistrer vos heures. Réessayez.",

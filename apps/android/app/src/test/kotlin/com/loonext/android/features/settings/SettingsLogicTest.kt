@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import com.loonext.android.BuildConfig
+import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
@@ -348,11 +349,23 @@ class SettingsLogicTest {
     }
 
     @Test
-    fun `formatHhmm renders 12-hour labels`() {
-        assertEquals("9:00 AM", formatHhmm("09:00"))
-        assertEquals("12:30 AM", formatHhmm("00:30"))
-        assertEquals("12:00 PM", formatHhmm("12:00"))
-        assertEquals("5:45 PM", formatHhmm("17:45"))
+    fun `the usual week is Monday to Friday, eight to five`() {
+        val week = usualWeek()
+        assertEquals(listOf("mon", "tue", "wed", "thu", "fri"), week.filter { it.enabled }.map { it.weekday })
+        assertTrue(week.all { it.open == "08:00" && it.close == "17:00" })
+    }
+
+    @Test
+    fun `a week with no open day means hours are not set`() {
+        assertFalse(hasBusinessHours(emptyMap()))
+        assertFalse(hasBusinessHours(mapOf("mon" to null, "tue" to DayHours("09:00", "09:00"))))
+        assertTrue(hasBusinessHours(mapOf("mon" to DayHours("09:00", "17:00"))))
+    }
+
+    @Test
+    fun `days are named in the reader's language`() {
+        assertEquals("Monday", weekdayLabel("mon", MessageLocale.EN))
+        assertEquals("Dimanche", weekdayLabel("sun", MessageLocale.FR_CA))
     }
 
     // -- number picker digit filter ----------------------------------------------

@@ -396,13 +396,7 @@ private struct AfterHoursCard: View {
     }
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var hoursSet: Bool {
-        // #721: the server rule, hasBusinessHours: a zero-length window is not hours.
-        company.business_hours.values.contains { day in
-            guard let day else { return false }
-            return day.open != day.close
-        }
-    }
+    private var hoursSet: Bool { hasBusinessHours(company.business_hours) }
 
     var body: some View {
         SettingsCard(

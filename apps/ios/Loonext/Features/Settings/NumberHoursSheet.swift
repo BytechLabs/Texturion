@@ -67,6 +67,10 @@ struct NumberHoursSheet: View {
                             inherited: identity.business_hours.inherited,
                             restore: { restore("business_hours") }
                         )
+                        if !hasBusinessHours(identity.business_hours.value ?? [:]) {
+                            Text(AppStrings.translate(appLocale, "settings.hoursNotSet"))
+                                .font(.callout)
+                        }
                         ForEach($days, id: \.weekday) { $day in
                             WeekdayRow(day: $day, enabled: !pending)
                         }

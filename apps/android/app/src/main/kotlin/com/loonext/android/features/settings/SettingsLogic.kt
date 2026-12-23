@@ -3,14 +3,17 @@ package com.loonext.android.features.settings
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.Usage
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.push.APP_ORIGIN
 import com.loonext.android.ui.common.absoluteTime
+import java.time.DayOfWeek
 import java.time.Instant
 import java.util.Locale
 
@@ -511,10 +514,13 @@ fun failedNumberCopy(number: PhoneNumberSummary, locale: String? = null): String
 
 val WEEKDAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
-val WEEKDAY_LABELS = mapOf(
-    "mon" to "Monday", "tue" to "Tuesday", "wed" to "Wednesday", "thu" to "Thursday",
-    "fri" to "Friday", "sat" to "Saturday", "sun" to "Sunday",
-)
+fun weekdayLabel(key: String, locale: String?): String =
+    TimestampFormat.weekday(DayOfWeek.of(WEEKDAY_KEYS.indexOf(key) + 1), locale)
+        .replaceFirstChar { it.uppercase() }
+
+/** False for a week with no open day, which the server reads as "hours not set". */
+fun hasBusinessHours(hours: Map<String, DayHours?>): Boolean =
+    hours.values.any { it != null && it.open != it.close }
 
 private val HHMM = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
 
@@ -527,20 +533,6 @@ fun isValidHhmm(value: String): Boolean = HHMM.matches(value)
  */
 fun isValidDayWindow(open: String, close: String): Boolean =
     isValidHhmm(open) && isValidHhmm(close) && open != close
-
-/** "09:00" → "9:00 AM" for the grid's human labels. */
-fun formatHhmm(value: String): String {
-    if (!isValidHhmm(value)) return value
-    val hour = value.substring(0, 2).toInt()
-    val minute = value.substring(3)
-    val suffix = if (hour < 12) "AM" else "PM"
-    val display = when {
-        hour == 0 -> 12
-        hour > 12 -> hour - 12
-        else -> hour
-    }
-    return "$display:$minute $suffix"
-}
 
 // ---------------------------------------------------------------------------
 // Number picker digit filter (client-side "contains" over national digits)
