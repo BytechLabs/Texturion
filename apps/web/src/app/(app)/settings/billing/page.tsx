@@ -448,33 +448,6 @@ export default function BillingSettingsPage() {
                 {canManage && company.data.pending_plan === "starter" && company.data.pending_plan_effective_at && (
                   <PendingStarterNotice effectiveAt={company.data.pending_plan_effective_at} />
                 )}
-                {/* #400/D107: the prepaid year, below the plan it applies to. Gated
-              on an owner/admin with a healthy subscription — the server checks
-              the rest (activated, no plan change pending, no year already
-              running, catalog provisioned) and the card renders nothing until
-              all of it says yes. */}
-          {canManage &&
-            company.data.plan !== null &&
-            company.data.subscription_status === "active" && (
-              <PrepaidYearCard show />
-            )}
-
-          {/* #399: the referral link. On the billing screen because the reward
-              is a month off the invoice, and behind the same owner/admin gate
-              for the same reason. */}
-          {canManage &&
-            company.data.plan !== null &&
-            company.data.subscription_status === "active" && (
-              <ReferralCard
-                plan={company.data.plan}
-                // #522: the reward is a month of THIS workspace's plan, so the
-                // figure naming it comes from the same currency the plan card
-                // above is quoted in.
-                currency={billingCurrencyOf(company.data.billing_currency)}
-                show
-              />
-            )}
-
           {/* #277: only on a plan we have been TOLD is running. `POST
               /v1/billing/change-plan` answers 409 while `paused_at` is set and
               names the two steps instead ("resume first, then switch plans"),
@@ -523,6 +496,17 @@ export default function BillingSettingsPage() {
             }
           />
 
+          {/* #400/D107: the prepaid year, below the plan it applies to. Gated
+              on an owner/admin with a healthy subscription — the server checks
+              the rest (activated, no plan change pending, no year already
+              running, catalog provisioned) and the card renders nothing until
+              all of it says yes. */}
+          {canManage &&
+            company.data.plan !== null &&
+            company.data.subscription_status === "active" && (
+              <PrepaidYearCard show />
+            )}
+
           {/* Add-ons wait for the read, the same as the plan switch above. A
               pause leaves `subscription_status` genuinely "active" (it is a
               price swap, not a cancellation), so this gate cannot see one on
@@ -561,6 +545,21 @@ export default function BillingSettingsPage() {
                   <CancelSubscriptionCard
                     isOwner={role === "owner"}
                     company={company.data}
+                  />
+                )}
+
+              {/* #399: the referral link. On the billing screen because the
+                  reward is a month off the invoice. Below the cancel card, as on
+                  the phones, so it never stands between an owner and leaving. */}
+              {company.data.plan !== null &&
+                company.data.subscription_status === "active" && (
+                  <ReferralCard
+                    plan={company.data.plan}
+                    // #522: the reward is a month of THIS workspace's plan, so
+                    // the figure naming it comes from the same currency the plan
+                    // card above is quoted in.
+                    currency={billingCurrencyOf(company.data.billing_currency)}
+                    show
                   />
                 )}
             </>
