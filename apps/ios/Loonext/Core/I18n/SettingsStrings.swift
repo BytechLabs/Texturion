@@ -899,18 +899,14 @@ private let settingsCallingEn: [String: String] = [
     "settings.emergencyCallingDisclosure":
         "Loonext does not provide 911 or E911. Use a mobile phone or landline to call emergency services.",
     "settings.callingHostedOnly":
-        "In-app calling needs a number whose calls come through Loonext. Calls to "
-        + "your text-enabled landline stay with your existing carrier, so these "
-        + "settings won't apply until you add or transfer a Loonext number.",
+        "Calls to your text-enabled landline stay with your carrier. These settings apply "
+        + "once you add or transfer a Loonext number.",
 
-    "settings.textBackTitle": "Text back a missed call",
-    "settings.textBackIntro":
-        "When a call to your business number goes unanswered, we send the caller "
-        + "one text so they can book by reply, instead of calling the next number on "
-        + "their list.",
+    "settings.textBackTitle": "Missed calls",
     "settings.textBackSwitch": "Text back missed calls",
     "settings.textBackSwitchHelp":
-        "Fires once per caller when a call goes unanswered.",
+        "When nobody answers, we text the caller so they can reply instead of calling "
+        + "someone else.",
     "settings.textBackUsTextingOff":
         "Callers with US numbers won't get this text: US texting isn't on for this "
         + "workspace. Canadian callers get it now.",
@@ -933,90 +929,48 @@ private let settingsCallingEn: [String: String] = [
         "Only owners and admins can change the voicemail greeting.",
 
     "settings.screeningTitle": "Call screening",
-    "settings.screeningIntro":
-        "What happens when the carrier thinks an incoming call is spam.",
-    "settings.screeningOff": "Off",
-    "settings.screeningOffDetail": "Every call rings the team, no carrier verdict shown.",
-    "settings.screeningFlag": "Label suspicious calls",
-    "settings.screeningFlagDetail":
-        "The carrier's verdict shows on the call as “Spam likely”, but every call "
-        + "still rings the team.",
-    "settings.screeningDivert": "Send suspicious calls to voicemail",
+    "settings.screeningIntro": "What happens when the phone network flags a call as likely spam.",
+    "settings.screeningOff": "Ring as usual",
+    "settings.screeningOffDetail": "No warning is shown.",
+    "settings.screeningFlag": "Ring with a warning",
+    "settings.screeningFlagDetail": "The call shows “Spam likely”.",
+    "settings.screeningDivert": "Send to voicemail",
     "settings.screeningDivertDetail":
-        "Flagged callers skip the ring and go straight to voicemail. A real customer "
-        + "who gets misflagged can still leave a message.",
+        "A real customer flagged by mistake can still leave a message.",
     "settings.screeningUpdated": "Call screening updated.",
     "settings.screeningReadOnly": "Only owners and admins can change call screening.",
 
     "settings.afterHoursTitle": "After hours",
-    "settings.afterHoursIntro":
-        "Outside your business hours a call can ring everyone, ring only whoever's "
-        + "on call, or go straight to a message. Most small crews are best on the "
-        + "first one.",
     "settings.afterHoursNoHours":
-        "You haven't set business hours yet, so nothing here can happen — every hour "
-        + "is a working hour until you do. Set them under Hours.",
-    "settings.afterHoursRingEveryone": "Ring everyone, day or night",
-    "settings.afterHoursRingEveryoneDetail":
-        "What happens today. Every call rings the whole crew whatever the clock says.",
+        "Calls ring your team at any time, because your business hours aren't set.",
+    "settings.afterHoursSetHours": "Set business hours",
+    "settings.afterHoursRingEveryone": "Ring everyone",
+    "settings.afterHoursRingEveryoneDetail": "Same as during business hours.",
     "settings.afterHoursOnCallOnly": "Ring only whoever's on call",
-    "settings.afterHoursOnCallOnlyDetail":
-        "After hours, the phone rings for the person holding the on-call shift and "
-        + "nobody else. With no shift set, everyone rings — we never leave a call "
-        + "reaching nobody.",
-    "settings.afterHoursVoicemail": "Take a message",
-    "settings.afterHoursVoicemailDetail":
-        "After hours, the caller goes straight to your greeting instead of ringing "
-        + "out first — unless somebody is on call, who still rings.",
+    "settings.afterHoursOnCallOnlyDetail": "If nobody is on call, everyone's phone rings.",
+    "settings.afterHoursVoicemail": "Send to voicemail",
+    "settings.afterHoursVoicemailDetail": "If someone is on call, their phone still rings.",
     "settings.afterHoursUpdated": "After-hours calling updated.",
     "settings.afterHoursUsualGreeting": "Your usual greeting",
     "settings.afterHoursReadOnly":
         "Only owners and admins can change after-hours calling.",
 
     "settings.callerIdTitle": "Caller ID",
-    "settings.callerIdIntro":
-        "What people see when you call them, and what you see when they call you.",
-    "settings.callerIdOutboundHeading": "Your outbound display name",
-    "settings.callerIdNone": "No display name",
-    "settings.callerIdUsingCompanyName": "Using your company name",
-    "settings.callerIdCustom": "Custom display name",
+    "settings.callerIdOutboundHeading": "Name customers see when you call",
+    "settings.callerIdNone": "Not set",
     "settings.callerIdChange": "Change",
-    "settings.callerIdPending":
-        "Caller ID update submitted. Carriers usually show the new name within 1 to "
-        + "3 days.",
+    "settings.callerIdPending": "A new name can take up to 3 days to show.",
     "settings.callerIdNewNameHelp":
-        "Shown on US caller ID when you call customers. Letters, digits, and spaces, "
-        + "15 characters max. Canadian display names are set by the receiving carrier, "
-        + "so this mainly helps your US calls.",
-    "settings.callerIdInvalid": "1 to 15 letters, digits, or spaces.",
-    "settings.callerIdInvalidError":
-        "The display name must be 1 to 15 letters, digits, or spaces.",
-    "settings.callerIdUseCompanyName": "Use company name instead",
-    "settings.callerIdReview": "Review change",
-    "settings.callerIdConfirm": "Update your caller ID to \"{name}\"?",
-    "settings.callerIdConfirmCompanyName":
-        "Update your caller ID to \"{name}\" (your company name)?",
-    "settings.callerIdConfirmNote":
-        "Carriers refresh their name databases on their own schedule, so the new "
-        + "name can take a few days to show on calls.",
-    "settings.callerIdSubmit": "Update caller ID",
-    "settings.callerIdSubmitting": "Submitting…",
-    "settings.callerIdSubmitted": "Caller ID update submitted to carriers.",
-    "settings.callerIdGoBack": "Go back",
+        "Up to 15 letters, numbers and spaces. Shows on calls to US numbers within 3 days. "
+        + "Clear it to use your business name.",
+    "settings.callerIdInvalid": "Use only letters, numbers and spaces, up to 15 characters.",
+    "settings.callerIdSubmitted": "Caller ID saved.",
     "settings.callerIdLookup": "Look up who's calling",
     "settings.callerIdLookupHelp":
-        "Shows the caller's network-registered name on incoming calls when they "
-        + "aren't in your contacts yet.",
+        "Shows the registered name of callers who aren't in your contacts.",
     "settings.callerIdReadOnly":
         "Only owners and admins can change caller ID settings.",
 
-    "settings.minutesFooter":
-        "Your plan includes {minutes} calling minutes a month, both directions. "
-        + "Details live in Settings › Usage.",
-    "settings.minutesFooterOverage":
-        "Your plan includes {minutes} calling minutes a month, both directions. Past "
-        + "that, extra minutes bill at 1¢ each up to your spending cap. Details live "
-        + "in Settings › Usage.",
 ]
 
 private let settingsCallingFr: [String: String] = [
@@ -1026,19 +980,15 @@ private let settingsCallingFr: [String: String] = [
     "settings.emergencyCallingDisclosure":
         "Loonext ne fournit pas de service 911 ou E911. Utilisez un téléphone mobile ou fixe pour joindre les services d’urgence.",
     "settings.callingHostedOnly":
-        "Les appels dans l'application exigent un numéro dont les appels passent par "
-        + "Loonext. Les appels vers votre ligne fixe compatible texto restent chez "
-        + "votre fournisseur actuel : ces réglages ne s'appliqueront donc pas tant que "
-        + "vous n'aurez pas ajouté ou transféré un numéro Loonext.",
+        "Les appels vers votre ligne fixe activée pour les textos restent chez votre "
+        + "fournisseur. Ces réglages s'appliqueront dès que vous ajouterez ou transférerez "
+        + "un numéro Loonext.",
 
-    "settings.textBackTitle": "Répondre par texto à un appel manqué",
-    "settings.textBackIntro":
-        "Quand un appel à votre numéro d'entreprise reste sans réponse, nous "
-        + "envoyons un seul texto à l'appelant pour qu'il puisse réserver en "
-        + "répondant, au lieu d'appeler le numéro suivant sur sa liste.",
+    "settings.textBackTitle": "Appels manqués",
     "settings.textBackSwitch": "Répondre par texto aux appels manqués",
     "settings.textBackSwitchHelp":
-        "Part une seule fois par appelant lorsqu'un appel reste sans réponse.",
+        "Quand personne ne répond, nous textons l'appelant pour qu'il réponde au lieu "
+        + "d'appeler ailleurs.",
     "settings.textBackUsTextingOff":
         "Les appelants avec un numéro américain ne recevront pas ce texto : les "
         + "textos vers les États-Unis ne sont pas activés pour cet espace de travail. "
@@ -1066,47 +1016,33 @@ private let settingsCallingFr: [String: String] = [
 
     "settings.screeningTitle": "Filtrage des appels",
     "settings.screeningIntro":
-        "Ce qui se passe quand le fournisseur juge qu'un appel entrant est du "
-        + "pourriel.",
-    "settings.screeningOff": "Désactivé",
-    "settings.screeningOffDetail":
-        "Chaque appel fait sonner l'équipe, sans verdict du fournisseur.",
-    "settings.screeningFlag": "Signaler les appels suspects",
-    "settings.screeningFlagDetail":
-        "Le verdict du fournisseur s'affiche sur l'appel comme « Pourriel probable », "
-        + "mais chaque appel fait quand même sonner l'équipe.",
-    "settings.screeningDivert": "Envoyer les appels suspects à la boîte vocale",
+        "Ce qui se passe quand le réseau téléphonique signale un appel comme du pourriel "
+        + "probable.",
+    "settings.screeningOff": "Faire sonner normalement",
+    "settings.screeningOffDetail": "Aucun avertissement n'est affiché.",
+    "settings.screeningFlag": "Faire sonner avec un avertissement",
+    "settings.screeningFlagDetail": "L'appel affiche « Probablement du pourriel ».",
+    "settings.screeningDivert": "Envoyer à la messagerie vocale",
     "settings.screeningDivertDetail":
-        "Les appelants signalés ne font pas sonner et vont directement à la boîte "
-        + "vocale. Un vrai client signalé par erreur peut quand même laisser un message.",
+        "Un vrai client signalé par erreur peut quand même laisser un message.",
     "settings.screeningUpdated": "Filtrage des appels mis à jour.",
     "settings.screeningReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier le filtrage "
         + "des appels.",
 
     "settings.afterHoursTitle": "Après les heures",
-    "settings.afterHoursIntro":
-        "En dehors de vos heures d'ouverture, un appel peut faire sonner tout le "
-        + "monde, ne faire sonner que la personne de garde, ou aller directement à un "
-        + "message. La première option convient à la plupart des petites équipes.",
     "settings.afterHoursNoHours":
-        "Vous n'avez pas encore défini d'heures d'ouverture : rien ici ne peut donc "
-        + "se produire — chaque heure est une heure de travail tant que ce n'est pas "
-        + "fait. Définissez-les sous Heures d'ouverture.",
-    "settings.afterHoursRingEveryone": "Faire sonner tout le monde, jour et nuit",
-    "settings.afterHoursRingEveryoneDetail":
-        "Ce qui se passe aujourd'hui. Chaque appel fait sonner toute l'équipe, peu "
-        + "importe l'heure.",
-    "settings.afterHoursOnCallOnly": "Ne faire sonner que la personne de garde",
+        "Les appels font sonner votre équipe à toute heure, car vos heures d'ouverture ne "
+        + "sont pas définies.",
+    "settings.afterHoursSetHours": "Définir les heures d'ouverture",
+    "settings.afterHoursRingEveryone": "Faire sonner tout le monde",
+    "settings.afterHoursRingEveryoneDetail": "Comme pendant vos heures d'ouverture.",
+    "settings.afterHoursOnCallOnly": "Faire sonner seulement la personne de garde",
     "settings.afterHoursOnCallOnlyDetail":
-        "Après les heures, le téléphone sonne pour la personne qui assure la garde "
-        + "et pour personne d'autre. Sans garde définie, tout le monde sonne — nous ne "
-        + "laissons jamais un appel n'atteindre personne.",
-    "settings.afterHoursVoicemail": "Prendre un message",
+        "Si personne n'est de garde, le téléphone de tout le monde sonne.",
+    "settings.afterHoursVoicemail": "Envoyer à la messagerie vocale",
     "settings.afterHoursVoicemailDetail":
-        "Après les heures, l'appelant entend directement votre message d'accueil au "
-        + "lieu de faire sonner d'abord — sauf si quelqu'un est de garde, auquel cas "
-        + "son téléphone sonne.",
+        "Si quelqu'un est de garde, son téléphone sonne quand même.",
     "settings.afterHoursUpdated": "Appels après les heures mis à jour.",
     "settings.afterHoursUsualGreeting": "Votre message d'accueil habituel",
     "settings.afterHoursReadOnly":
@@ -1114,54 +1050,25 @@ private let settingsCallingFr: [String: String] = [
         + "après les heures.",
 
     "settings.callerIdTitle": "Afficheur",
-    "settings.callerIdIntro":
-        "Ce que les gens voient quand vous les appelez, et ce que vous voyez quand "
-        + "ils vous appellent.",
-    "settings.callerIdOutboundHeading": "Votre nom d'affichage sortant",
-    "settings.callerIdNone": "Aucun nom d'affichage",
-    "settings.callerIdUsingCompanyName": "Le nom de votre entreprise est utilisé",
-    "settings.callerIdCustom": "Nom d'affichage personnalisé",
+    "settings.callerIdOutboundHeading": "Nom que vos clients voient quand vous appelez",
+    "settings.callerIdNone": "Non défini",
     "settings.callerIdChange": "Modifier",
-    "settings.callerIdPending":
-        "Mise à jour de l'afficheur soumise. Les fournisseurs affichent "
-        + "habituellement le nouveau nom en 1 à 3 jours.",
+    "settings.callerIdPending": "Un nouveau nom peut prendre jusqu'à 3 jours à apparaître.",
     "settings.callerIdNewNameHelp":
-        "Affiché sur l'afficheur américain quand vous appelez des clients. Lettres, "
-        + "chiffres et espaces, 15 caractères au maximum. Les noms d'affichage "
-        + "canadiens sont fixés par le fournisseur qui reçoit l'appel : ceci aide donc "
-        + "surtout vos appels vers les États-Unis.",
-    "settings.callerIdInvalid": "De 1 à 15 lettres, chiffres ou espaces.",
-    "settings.callerIdInvalidError":
-        "Le nom d'affichage doit compter de 1 à 15 lettres, chiffres ou espaces.",
-    "settings.callerIdUseCompanyName": "Utiliser plutôt le nom de l'entreprise",
-    "settings.callerIdReview": "Réviser la modification",
-    "settings.callerIdConfirm": "Remplacer votre afficheur par « {name} » ?",
-    "settings.callerIdConfirmCompanyName":
-        "Remplacer votre afficheur par « {name} » (le nom de votre entreprise) ?",
-    "settings.callerIdConfirmNote":
-        "Les fournisseurs actualisent leurs bases de noms selon leur propre horaire : "
-        + "le nouveau nom peut donc mettre quelques jours à apparaître sur les appels.",
-    "settings.callerIdSubmit": "Mettre l'afficheur à jour",
-    "settings.callerIdSubmitting": "Envoi…",
-    "settings.callerIdSubmitted":
-        "Mise à jour de l'afficheur soumise aux fournisseurs.",
-    "settings.callerIdGoBack": "Revenir",
+        "Jusqu'à 15 lettres, chiffres et espaces. S'affiche sur les appels vers les "
+        + "États-Unis d'ici 3 jours. Videz le champ pour utiliser le nom de votre "
+        + "entreprise.",
+    "settings.callerIdInvalid":
+        "Utilisez seulement des lettres, des chiffres et des espaces, 15 caractères au "
+        + "maximum.",
+    "settings.callerIdSubmitted": "Afficheur enregistré.",
     "settings.callerIdLookup": "Chercher qui appelle",
     "settings.callerIdLookupHelp":
-        "Affiche le nom enregistré au réseau de l'appelant sur les appels entrants "
-        + "quand il n'est pas encore dans vos clients.",
+        "Affiche le nom enregistré des appelants qui ne font pas partie de vos clients.",
     "settings.callerIdReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier les "
         + "réglages de l'afficheur.",
 
-    "settings.minutesFooter":
-        "Votre forfait comprend {minutes} minutes d'appel par mois, dans les deux "
-        + "sens. Les détails se trouvent dans Paramètres › Utilisation.",
-    "settings.minutesFooterOverage":
-        "Votre forfait comprend {minutes} minutes d'appel par mois, dans les deux "
-        + "sens. Au-delà, les minutes supplémentaires sont facturées 1 ¢ chacune "
-        + "jusqu'à votre plafond de dépenses. Les détails se trouvent dans "
-        + "Paramètres › Utilisation.",
 ]
 
 // ---------------------------------------------------------------------------

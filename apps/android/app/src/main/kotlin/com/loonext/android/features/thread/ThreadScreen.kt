@@ -119,7 +119,6 @@ import com.loonext.android.AppGraph
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.Attachment
 import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.diag.RecentErrors
 import com.loonext.android.core.model.Capability
@@ -416,36 +415,7 @@ fun ThreadScreen(
                         onDialPhone = onDialPhone,
                         onTextPhone = onTextPhone,
                         onBack = onBack,
-                        onOpenFile = { attachment ->
-                            scope.launch {
-                                try {
-                                    // #240: handing the file to another app
-                                    // means handing over the FILE, not a
-                                    // picture of it.
-                                    //
-                                    // #289: which is exactly why it waits for
-                                    // Wi-Fi when somebody has asked it to. The
-                                    // thread above already rendered from a
-                                    // 200 KB preview; this is the 25 MB one.
-                                    openOriginal(
-                                        context = context,
-                                        wifiOnlyOriginals = wifiOnlyOriginals,
-                                        snackbar = snackbar,
-                                        locale = readerLocale,
-                                        mint = {
-                                            repo.attachmentUrl(
-                                                companyId,
-                                                attachment.id,
-                                                "original",
-                                            ).url
-                                        },
-                                    )
-                                } catch (cause: Exception) {
-                                    snackbar.showSnackbar(cause.userMessage(readerLocale))
-                                }
-                            }
-                        },
-                        // #189 non-image MMS chips: mint a signed URL, open.
+                        // #189 file chips: mint a signed URL, open.
                         onOpenAttachment = { attachment ->
                             scope.launch {
                                 try {
@@ -512,7 +482,6 @@ private fun ThreadLoaded(
     onBack: () -> Unit,
     onDialPhone: (String) -> Unit,
     onTextPhone: (String) -> Unit,
-    onOpenFile: (Attachment) -> Unit,
     onOpenAttachment: (AttachmentSummary) -> Unit,
     onNotice: (String) -> Unit,
     onOpenGallery: () -> Unit,
@@ -1002,13 +971,6 @@ private fun ThreadLoaded(
                                         else -> contactName
                                     },
                                     doneByName = message.done_by_user_id?.let { names[it] },
-                                    noteFilesState =
-                                        if (message.direction == MessageDirection.NOTE) {
-                                            controller.noteFiles[message.id]
-                                        } else {
-                                            null
-                                        },
-                                    onLoadNoteFiles = { controller.loadNoteFiles(message.id) },
                                     // combinedClickable already performs the
                                     // long-press haptic — no manual heavy()
                                     // here or it would double-fire.
@@ -1030,7 +992,6 @@ private fun ThreadLoaded(
                                     mintOriginalAttachmentUrl = { id ->
                                         repo.attachmentUrl(companyId, id, "original").url
                                     },
-                                    onOpenFile = onOpenFile,
                                     onOpenAttachment = onOpenAttachment,
                                     onOpenTask = onOpenTask,
                                 )
@@ -1460,6 +1421,11 @@ private fun ThreadLoaded(
                 ?.number_e164,
             // Reuse drafts already paid for until a message moves the thread.
             destinationClock = detail.destination_clock,
+            onSetTheirTimezone = if (viewerReadOnly) {
+                null
+            } else {
+                onOpenContact?.let { open -> { open(detail.contact.id) } }
+            },
             draftCacheKey = DraftSuggestionsCache.keyOf(
                 controller.conversationId,
                 detail.last_message_at,

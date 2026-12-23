@@ -379,14 +379,14 @@ private let settingsMorePortFr: [String: String] = [
 private let settingsMoreIdentityEn: [String: String] = [
     "settingsMore.afterHoursCalls": "After-hours calls",
     "settingsMore.afterHoursHint":
-        "Outside this number's hours. With nobody on call, the last two still "
-        + "differ — one rings the crew anyway, the other takes a message.",
+        "Outside this number's hours. If nobody is on call, “Ring only whoever's "
+        + "on call” rings everyone.",
     "settingsMore.afterHoursOnCallOnly": "Ring only whoever's on call",
     "settingsMore.afterHoursReplyHint":
         "The text sent when somebody messages this number outside your hours.",
     "settingsMore.afterHoursReplyTitle": "After-hours reply",
-    "settingsMore.afterHoursRingEveryone": "Ring everyone, day or night",
-    "settingsMore.afterHoursVoicemail": "Take a message",
+    "settingsMore.afterHoursRingEveryone": "Ring everyone",
+    "settingsMore.afterHoursVoicemail": "Send to voicemail",
     "settingsMore.lineNameHint":
         "Used in the greeting, on missed-call texts, and wherever this number "
         + "introduces itself.",
@@ -404,6 +404,9 @@ private let settingsMoreIdentityEn: [String: String] = [
         "A recording that will not play falls back to the words below, so a "
         + "caller never hears silence.",
     "settingsMore.ringAll": "All at once",
+    "settingsMore.ringCeilingLine":
+        "{targets} people can answer this number, but each call rings only {limit} of "
+        + "them. They take turns.",
     "settingsMore.ringHow": "How the phones ring",
     "settingsMore.ringHowLong": "How long they ring",
     "settingsMore.ringInTurn": "One at a time",
@@ -417,16 +420,15 @@ private let settingsMoreIdentityEn: [String: String] = [
 private let settingsMoreIdentityFr: [String: String] = [
     "settingsMore.afterHoursCalls": "Appels hors des heures",
     "settingsMore.afterHoursHint":
-        "En dehors des heures de cette ligne. Sans personne de garde, les "
-        + "deux derniers choix diffèrent encore : l'un fait sonner l'équipe "
-        + "quand même, l'autre prend un message.",
+        "En dehors des heures de cette ligne. Si personne n'est de garde, « Faire "
+        + "sonner seulement la personne de garde » fait sonner tout le monde.",
     "settingsMore.afterHoursOnCallOnly": "Faire sonner seulement la personne de garde",
     "settingsMore.afterHoursReplyHint":
         "Le texto envoyé quand quelqu'un écrit à cette ligne en dehors de vos "
         + "heures.",
     "settingsMore.afterHoursReplyTitle": "Réponse hors des heures",
-    "settingsMore.afterHoursRingEveryone": "Faire sonner tout le monde, jour et nuit",
-    "settingsMore.afterHoursVoicemail": "Prendre un message",
+    "settingsMore.afterHoursRingEveryone": "Faire sonner tout le monde",
+    "settingsMore.afterHoursVoicemail": "Envoyer à la messagerie vocale",
     "settingsMore.lineNameHint":
         "Utilisé dans le message d'accueil, dans les textos d'appel manqué et "
         + "partout où cette ligne se présente.",
@@ -446,6 +448,9 @@ private let settingsMoreIdentityFr: [String: String] = [
         "Un enregistrement qui ne joue pas est remplacé par les mots "
         + "ci-dessous : un appelant n'entend jamais le silence.",
     "settingsMore.ringAll": "Tous en même temps",
+    "settingsMore.ringCeilingLine":
+        "{targets} personnes peuvent répondre à ce numéro, mais chaque appel n'en fait "
+        + "sonner que {limit}. Elles se relaient.",
     "settingsMore.ringHow": "Comment les téléphones sonnent",
     "settingsMore.ringHowLong": "Combien de temps ils sonnent",
     "settingsMore.ringInTurn": "Un à la fois",

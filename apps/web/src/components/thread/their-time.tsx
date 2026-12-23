@@ -1,18 +1,17 @@
 "use client";
 
 import { Moon } from "lucide-react";
-
-import { CLOCK_AREA_CODE_NOTE } from "@loonext/shared";
+import Link from "next/link";
 
 import { useT } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/provider";
 import type { DestinationClock } from "@/lib/api/types";
 import { formatCompactWallHour } from "@/lib/format/time";
 
-const CLOCK_SOURCES = {
-  contact: "thread.clockFromContact",
-  area_code: "thread.clockFromAreaCode",
-  company: "thread.clockFromWorkspace",
+const LINES = {
+  contact: "thread.theirTimeSet",
+  area_code: "thread.theirTimeAreaCode",
+  company: "thread.theirTimeUnknown",
 } as const satisfies Record<DestinationClock["source"], MessageKey>;
 
 /**
@@ -29,12 +28,18 @@ const CLOCK_SOURCES = {
  * day is furniture, and furniture is not read. This appears when the answer
  * would change what somebody does, and is absent the rest of the time.
  *
- * The provenance matters as much as the time. "From their area code" is a
- * guess that can be wrong — a mobile keeps its code when its owner moves — so
- * the line says which rung answered rather than presenting an inference as a
- * fact, and the contact screen is where somebody corrects it.
+ * #539: an area code is a guess that can be wrong, because a mobile keeps its
+ * code when its owner moves. So the line says when it is guessing and links to
+ * the contact, where the guess is corrected.
  */
-export function TheirTime({ clock }: { clock: DestinationClock | null }) {
+export function TheirTime({
+  clock,
+  contactId,
+}: {
+  clock: DestinationClock | null;
+  /** The contact to correct, or null for somebody who can't edit contacts. */
+  contactId: string | null;
+}) {
   const t = useT();
   if (!clock?.quiet) return null;
 
@@ -47,22 +52,15 @@ export function TheirTime({ clock }: { clock: DestinationClock | null }) {
           aria-hidden
         />
         <span>
-          {t("thread.theirTimeAbout", {
-            time: formatCompactWallHour(clock.local_hour, t.locale),
-            source: t(CLOCK_SOURCES[clock.source]),
-          })}{" "}
-          {/* #539: WHY theirs is the clock that counts, and that a wrong guess is
-              correctable. The issue asked "why are we deriving time from customers
-              area codes even? what if i bought my phone number in quebec but now
-              live in alberta?" and the answer was on no screen — the line said
-              where the guess came from without saying what it decides or how to
-              fix it.
-
-              Only on the GUESSED rung. Somebody who already set the zone on the
-              contact does not need telling they can, and offering to correct a
-              non-geographic number would be offering to fix an inference we never
-              made. */}
-          {clock.source === "area_code" && <span>{t(CLOCK_AREA_CODE_NOTE)}</span>}
+          {t(LINES[clock.source], { time: formatCompactWallHour(clock.local_hour, t.locale) })}
+          {clock.source !== "contact" && contactId !== null && (
+            <>
+              {" "}
+              <Link href={`/contacts/${contactId}?edit=timezone`} className="tap-target underline underline-offset-2">
+                {t("thread.setTheirTimezone")}
+              </Link>
+            </>
+          )}
         </span>
       </p>
     </div>

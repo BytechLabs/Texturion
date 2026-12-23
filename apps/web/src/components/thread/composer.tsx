@@ -1180,9 +1180,9 @@ export function Composer({
         files: draftFiles.map((staged) => staged.file),
       });
       if (failed.length === 0) return;
-      // Partial failure: the note saved — the bubble's Files section is the
-      // retry surface (re-attach there), so keep it plain. The global sonner
-      // toaster fires this even if the composer already unmounted.
+      // Partial failure: the note saved, and its menu is where files are added
+      // again, so keep it plain. The global sonner toaster fires this even if
+      // the composer already unmounted.
       toast.error(
         failed.length === draftFiles.length
           ? t("thread.noteFilesAllFailed")

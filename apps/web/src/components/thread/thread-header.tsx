@@ -91,8 +91,7 @@ export function ThreadHeader({
   panelOpen: boolean;
   /** Open the attachments gallery — §5.2 single entry point. */
   onOpenGallery: () => void;
-  /** #76: the in-thread view filter. On a phone the segmented bar is hidden and
-   *  filtering lives in the overflow "Show" menu; desktop keeps the visible bar. */
+  /** #76: which kinds the thread shows, picked in the ⋯ menu's "Show" group. */
   filter: ThreadFilter;
   onFilterChange: (next: ThreadFilter) => void;
   /** #716: ask Lou for a catch-up. Absent when the thread does not offer one. */
@@ -122,11 +121,8 @@ export function ThreadHeader({
   const members = useMembers();
   const memberNames = useMemberNames();
   const { userId } = useActiveCompany();
-  // #76: the phone-only "Show" filter items are MOUNTED conditionally (not just
-  // md:hidden) — a display:none menu item still lives in Radix's menu collection
-  // and can silently capture typeahead ("m" → hidden "Messages" instead of "Mark
-  // as spam") on a mouse-opened desktop menu. Mounting them only below md keeps
-  // the desktop overflow menu byte-identical.
+  // The phone-only info item is left out of the wide menu, not hidden with CSS:
+  // a hidden menu item can still be picked by typing its first letter.
   const isBelowMd = useIsBelowMd();
 
   const name = contactDisplayName(conversation.contact);
@@ -487,9 +483,9 @@ export function ThreadHeader({
         </Button>
 
         {/* #712: the overflow renders the conversation's one action list, the
-            same one the inbox row's right-click menu opens. The phone-only
-            Show filter and info item are VIEW controls, not record actions,
-            so they ride in front of it. */}
+            same one the inbox row's right-click menu opens. Find, the
+            phone-only info item and the Show group are VIEW controls, not
+            record actions, so they ride in front of it. */}
         <RecordOverflowMenu
           actions={actions}
           label={t("thread.moreActions")}
@@ -505,16 +501,16 @@ export function ThreadHeader({
           before={
             <>
               {onFind && <DropdownMenuItem onSelect={onFind}>{t("thread.findInThread")}</DropdownMenuItem>}
-              {isBelowMd && (
-                <>
               {/* #89: the dedicated contact-info button is desktop-only
                   (`hidden md:inline-flex`), so on a phone opening the contact
                   panel (bottom sheet) lives here at the top of the menu. */}
-              <DropdownMenuItem onSelect={onToggleContactPanel}>
-                <Info className="size-4" strokeWidth={1.75} aria-hidden />
-                {t("thread.conversationInfo")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {isBelowMd && (
+                <DropdownMenuItem onSelect={onToggleContactPanel}>
+                  <Info className="size-4" strokeWidth={1.75} aria-hidden />
+                  {t("thread.conversationInfo")}
+                </DropdownMenuItem>
+              )}
+              {(onFind !== undefined || isBelowMd) && <DropdownMenuSeparator />}
               <DropdownMenuLabel>{t("thread.showLabel")}</DropdownMenuLabel>
               {/* #89: each kind is an independent toggle (mix-and-match), all
                   on by default. `onSelect`-preventDefault keeps the menu open
@@ -532,8 +528,6 @@ export function ThreadHeader({
                 </DropdownMenuToggleItem>
               ))}
               <DropdownMenuSeparator />
-                </>
-              )}
             </>
           }
         />

@@ -250,6 +250,8 @@ struct ThreadComposerView: View {
     /// Declared after `onScheduleSend` for the memberwise-init reason it gives.
     var searchReferences: (@MainActor (String) async -> [ReferencePick])?
     var onNewQuote: (@MainActor () -> Void)?
+    /// Opens the contact, where a wrong guess at their timezone is corrected.
+    var onSetTheirTimezone: (@MainActor () -> Void)?
 
     /// #294: the staged photo open in the markup editor, with its decoded bitmap.
     @State private var markingUp: (file: StagedFile, image: UIImage)?
@@ -405,7 +407,7 @@ struct ThreadComposerView: View {
             // #225: above the box, below any banner. Never for a notes-only
             // member — an internal note has no recipient to wake up.
             if !noteOnly, let line = theirTimeLine(destinationClock, locale: appLocale) {
-                Text(line)
+                theirTime(line)
                     .font(.golos(11))
                     .foregroundStyle(BrandColor.muted600)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -651,6 +653,19 @@ struct ThreadComposerView: View {
                     DraftSuggestionsCache.write(draftCacheKey, suggestions: drafted.suggestions)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func theirTime(_ line: String) -> some View {
+        if let onSetTheirTimezone, destinationClock?.rung != "contact" {
+            Button(action: onSetTheirTimezone) {
+                Text("\(line) \(Text(t("thread.setTheirTimezone")).underline())")
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Text(line)
         }
     }
 

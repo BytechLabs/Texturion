@@ -19,6 +19,10 @@ func attachmentFileName(_ contentType: String) -> String {
     return fileExtension.map { "attachment.\($0)" } ?? "attachment"
 }
 
+func attachmentFileName(_ attachment: AttachmentSummary) -> String {
+    attachment.file_name ?? attachmentFileName(attachment.content_type)
+}
+
 @MainActor
 struct AttachmentViewer: View {
     let label: String

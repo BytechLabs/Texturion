@@ -214,6 +214,8 @@ data class AttachmentSummary(
     val id: String,
     val content_type: String,
     val size_bytes: Long? = null,
+    /** Set on a note's files. A customer's photo or file arrives without one. */
+    val file_name: String? = null,
 )
 
 /** The linked-task chip a promoted message / task-linked note carries. */

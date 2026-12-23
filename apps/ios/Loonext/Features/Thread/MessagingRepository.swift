@@ -1053,15 +1053,6 @@ struct MessagingRepository: Sendable {
         try await api.post("/v1/attachments/\(attachmentId)/report", companyId: companyId)
     }
 
-    /// One note's live file attachments (renders the note bubble Files section).
-    func noteAttachments(companyId: String, noteId: String) async throws -> Page<Attachment> {
-        try await api.get(
-            "/v1/attachments",
-            query: ["owner_type": "note", "owner_id": noteId],
-            companyId: companyId
-        )
-    }
-
     /// The conversation gallery (D21): MMS + note/task attachments merged,
     /// newest first, cursor-paged. Every item carries a freshly-minted
     /// short-lived signed URL — fetched per view, NEVER cached (each visit to
@@ -1082,8 +1073,8 @@ struct MessagingRepository: Sendable {
 
 // MARK: - The destination clock (#225 / D49)
 
-/// "It's about 9pm where they are (from their area code)." — the line above
-/// the composer, and only when it would change what somebody does.
+/// "It's about 9pm where they are." The line above the composer, and only when
+/// it would change what somebody does.
 ///
 /// A reply inside a thread the customer started is reply-exempt and never
 /// blocked: a trade owner texting their own customer back at 9:15pm is their
@@ -1093,43 +1084,20 @@ struct MessagingRepository: Sendable {
 /// Returns nil when it is daytime there, because a clock that sits on screen
 /// all day is furniture and furniture is not read.
 ///
-/// Hand-ported to three clients, so it has a test: the failure mode is one app
-/// telling somebody a different hour than another, which is worse than no hint.
-/// #228: `locale` is defaulted and last, so the vector table above is untouched
-/// and nil still reads English.
+/// It says when the time is a guess: a phone keeps its area code when its owner
+/// moves, and a clock read off our own workspace is not theirs at all.
 func theirTimeLine(_ clock: DestinationClock?, locale: String? = nil) -> String? {
     guard let clock, clock.isQuiet else { return nil }
-    let line = AppStrings.translate(
-        locale,
-        "thread.theirTimeAbout",
-        [
-            "time": TimestampFormat.compactWallHour(clock.hour, locale: locale),
-            "source": clockProvenance(clock.rung, locale: locale),
-        ]
-    )
-    // #539: WHY theirs is the clock that counts, and that a wrong guess is
-    // correctable. The issue asked "why are we deriving time from customers area
-    // codes even? what if i bought my phone number in quebec but now live in
-    // alberta?" and the answer was on no screen.
-    //
-    // Only on the GUESSED rung: somebody who already set the zone on the contact
-    // does not need telling they can, and offering to correct a non-geographic
-    // number would be offering to fix an inference we never made.
-    guard clock.rung == "area_code" else { return line }
-    return "\(line) \(AppStrings.translate(locale, TwoClocks.areaCodeNoteKey))"
-}
-
-/// Which rung answered, said plainly.
-///
-/// The weakest one admits itself outright: showing our own timezone as though
-/// it were the customer's would be the quiet lie, and the whole value of the
-/// ladder is that a screen can say how much to trust it.
-func clockProvenance(_ source: String, locale: String? = nil) -> String {
-    switch source {
-    case "contact": AppStrings.translate(locale, "thread.clockFromContact")
-    case "area_code": AppStrings.translate(locale, "thread.clockFromAreaCode")
-    default: AppStrings.translate(locale, "thread.clockFromWorkspace")
+    let key = switch clock.rung {
+    case "contact": "thread.theirTimeSet"
+    case "area_code": "thread.theirTimeAreaCode"
+    default: "thread.theirTimeUnknown"
     }
+    return AppStrings.translate(
+        locale,
+        key,
+        ["time": TimestampFormat.compactWallHour(clock.hour, locale: locale)]
+    )
 }
 
 /// The query of a thread read: older by default, around an anchor, or toward

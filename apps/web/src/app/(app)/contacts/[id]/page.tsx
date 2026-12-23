@@ -206,8 +206,17 @@ function RecordFacts({ contact }: { contact: ContactDetail }) {
  */
 function DestinationClock({ contact }: { contact: ContactDetail }) {
   const t = useT();
-  const [editing, setEditing] = useState(false);
+  // The link above a conversation's reply box asks for this setting by name.
+  const linkedHere = useSearchParams().get("edit") === "timezone";
+  const [editing, setEditing] = useState(linkedHere);
   const update = useUpdateContact(contact.id);
+
+  useEffect(() => {
+    if (!linkedHere) return;
+    const picker = document.querySelector<HTMLElement>("#contact-timezone");
+    picker?.scrollIntoView({ block: "center" });
+    picker?.focus({ preventScroll: true });
+  }, [linkedHere]);
 
   const reading = new Intl.DateTimeFormat(t.locale, {
     hour: "numeric",

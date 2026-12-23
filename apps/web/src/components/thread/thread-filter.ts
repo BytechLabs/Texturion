@@ -8,8 +8,7 @@ import type { ThreadItem } from "./clusters";
 /**
  * In-thread filter model (APP-LAYOUT-V2 §5.1): a cheap client-side view over
  * already-built thread items (D21) — it filters, it never refetches. Pure, so
- * it is unit-tested directly; the toggle control lives in
- * `thread-filter-bar.tsx`.
+ * it is unit-tested directly; the toggles are in the header's ⋯ menu.
  *
  * #89: the timeline shows three content kinds — messages, notes, events — and
  * each is an INDEPENDENT toggle (mix-and-match), all on by default. There is no
@@ -130,20 +129,28 @@ function itemCategory(item: ThreadItem): ThreadCategory | null {
 
 /**
  * §5.1 view semantics over the built timeline items. Keep any item whose kind
- * is toggled on. All-on returns the untouched stream (dividers + clusters +
- * events); any subset drops day dividers so a filtered view stays a clean list
- * (a divider with nothing under it would read as a stray date). Pure and cheap
- * to run inside a useMemo.
+ * is toggled on, and the day divider above it, because a message only says its
+ * time. A day with nothing left under it loses its divider.
  */
 export function filterThreadItems(
   items: readonly ThreadItem[],
   filter: ThreadFilter,
 ): ThreadItem[] {
   if (isAllOn(filter)) return items as ThreadItem[];
-  return items.filter((item) => {
+  const shown: ThreadItem[] = [];
+  let day: ThreadItem | null = null;
+  for (const item of items) {
+    if (item.kind === "divider") {
+      day = item;
+      continue;
+    }
     const category = itemCategory(item);
-    return category !== null && filter[category];
-  });
+    if (category === null || !filter[category]) continue;
+    if (day) shown.push(day);
+    day = null;
+    shown.push(item);
+  }
+  return shown;
 }
 
 /** The §5.1 empty-view copy for a filter that matched nothing. */

@@ -351,12 +351,9 @@ class AccessibilityAuditTest(private val fontScale: Float) {
             message = message,
             authorName = "Dana",
             doneByName = null,
-            noteFilesState = null,
-            onLoadNoteFiles = {},
             onLongPress = {},
             onRetry = {},
             mintAttachmentUrl = { "" },
-            onOpenFile = {},
             onOpenAttachment = {},
         )
     }

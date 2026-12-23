@@ -56,17 +56,6 @@ object TwoClocks {
     val HERE: String get() = AppStrings.translate(null, HERE_KEY)
 
     /**
-     * #539 — why the CUSTOMER'S clock decides, and how to fix a wrong guess.
-     *
-     * The rule about when a business may text somebody keys on where the RECIPIENT
-     * is, not the sender, so their clock governs whether a send is allowed. The area
-     * code is how we guess it when nobody has told us, and it goes wrong exactly the
-     * way the issue describes: a mobile keeps its code when its owner moves.
-     */
-    const val AREA_CODE_NOTE_KEY = "domain.twoClocksAreaCodeNote"
-    val AREA_CODE_NOTE: String get() = AppStrings.translate(null, AREA_CODE_NOTE_KEY)
-
-    /**
      * Are these two rendered wall clocks the same moment on the same clock face?
      *
      * Takes the FORMATTED strings rather than the zones, so the comparison is

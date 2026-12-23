@@ -1,11 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+import type { ThreadData } from "./cache";
 import { keys } from "./keys";
+import type { Attachment, AttachmentSummary, ConversationDetail, Message } from "./types";
 
 /**
  * The read surfaces a new note file touches, invalidated as one set so both
  * upload paths (`useUploadAttachment`, `useUploadNoteFiles`) stay in lockstep:
- *   1. the note's own attachment list (the bubble's Files section);
+ *   1. the note's own attachment list (the note files dialog);
  *   2. the tasks root — a task-linked note's files feed the D28 derived task
  *      union (drawer list + checklist attachment_count);
  *   3. the conversation attachments gallery root (§5.2) — a note file is one
@@ -33,4 +35,61 @@ export function invalidateAfterNoteUpload(
   void queryClient.invalidateQueries({
     queryKey: [companyId, "conversations", "attachments"],
   });
+}
+
+/** Rewrites the files of every cached message. `update` returns the same list when nothing changes. */
+function updateMessageFiles(
+  queryClient: QueryClient,
+  companyId: string,
+  update: (files: AttachmentSummary[], messageId: string) => AttachmentSummary[],
+) {
+  const patch = (messages: Message[]) =>
+    messages.map((message) => {
+      const files = message.attachments ?? [];
+      const attachments = update(files, message.id);
+      return attachments === files ? message : { ...message, attachments };
+    });
+  queryClient.setQueriesData<ThreadData>(
+    { queryKey: keys.threads(companyId) },
+    (thread) =>
+      thread && {
+        ...thread,
+        pages: thread.pages.map((page) => ({ ...page, data: patch(page.data) })),
+      },
+  );
+  queryClient.setQueriesData<ConversationDetail>(
+    { queryKey: [companyId, "conversations", "detail"] },
+    (detail) =>
+      detail && {
+        ...detail,
+        messages: { ...detail.messages, data: patch(detail.messages.data) },
+      },
+  );
+}
+
+/** Puts an uploaded file on its note in the thread, without waiting for a refetch. */
+export function showFileOnNote(
+  queryClient: QueryClient,
+  companyId: string,
+  noteId: string,
+  { id, file_name, content_type, size_bytes }: Attachment,
+) {
+  updateMessageFiles(queryClient, companyId, (files, messageId) =>
+    messageId !== noteId || files.some((file) => file.id === id)
+      ? files
+      : [...files, { id, file_name, content_type: content_type ?? "", size_bytes }],
+  );
+}
+
+/** Takes a deleted or reported file off its note in the thread. */
+export function hideFileFromThread(
+  queryClient: QueryClient,
+  companyId: string,
+  attachmentId: string,
+) {
+  updateMessageFiles(queryClient, companyId, (files) =>
+    files.some((file) => file.id === attachmentId)
+      ? files.filter((file) => file.id !== attachmentId)
+      : files,
+  );
 }

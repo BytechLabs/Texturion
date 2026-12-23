@@ -17,14 +17,13 @@ import { toast } from "sonner";
 
 import { AfterHoursCallsCard } from "@/components/settings/after-hours-calls-card";
 import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
+import { CallerIdCard } from "@/components/settings/caller-id-card";
 import { RingCard } from "@/components/settings/ring-card";
 import { VoicemailCard } from "@/components/settings/voicemail-card";
 
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
 import { onlyHostedNumbers } from "@/components/settings/text-enable-state";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -36,15 +35,10 @@ import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
-import { useUsage } from "@/lib/api/usage";
-import { formatAbsoluteDateTime } from "@/lib/format/time";
 import { previewMissedCallText } from "@/lib/settings/away-preview";
 import type { CompanyView } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useDebouncedAutosave } from "@/lib/hooks/use-debounced-autosave";
-
-/** The carrier CNAM alphabet: 1–15 letters, digits, or spaces. */
-const CNAM_RE = /^[A-Za-z0-9 ]{1,15}$/;
 
 function CallingSkeleton() {
   const t = useT();
@@ -128,7 +122,6 @@ function TextBackCard({
   return (
     <SettingsCard id="missed-call-text-back"
       title={t("appShell.mctbTitle")}
-      description={t("appShell.mctbDescription")}
     >
       <div className="space-y-5">
         <div className="flex items-start justify-between gap-4">
@@ -314,275 +307,14 @@ function ScreeningCard({
   );
 }
 
-/** #193: how long a submitted CNAM change is surfaced as "on its way". The
- *  carrier side reports no completion, so this mirrors the 1 to 3 business
- *  days carriers typically take, nothing more. */
-const CNAM_PROPAGATION_MS = 3 * 24 * 60 * 60 * 1000;
-
-function cnamChangePending(submittedAt: string | null): boolean {
-  if (!submittedAt) return false;
-  const at = Date.parse(submittedAt);
-  return Number.isFinite(at) && Date.now() - at < CNAM_PROPAGATION_MS;
-}
-
-/** Client mirror of the server's company-name sanitizer (telnyx/voice.ts). */
-function cnamFromCompanyName(name: string): string {
-  return name
-    .replaceAll(/[^A-Za-z0-9 ]+/g, " ")
-    .replaceAll(/\s+/g, " ")
-    .trim()
-    .slice(0, 15)
-    .trim();
-}
-
-/**
- * #193: caller ID defaults to the company name platform-wide. The card shows
- * the EFFECTIVE outbound name (server-resolved), and changing it is a
- * deliberate two-step action because CNAM changes crawl through carrier
- * databases for days with no completion signal. The inbound name dip stays a
- * simple switch that saves on flip.
- */
-function CallerIdCard({
-  company,
-  canEdit,
-}: {
-  company: CompanyView;
-  canEdit: boolean;
-}) {
-  const t = useT();
-  const update = useUpdateCompany();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  // The value awaiting confirmation: a string = explicit name; null = back
-  // to the company name; undefined = no confirmation open.
-  const [confirming, setConfirming] = useState<string | null | undefined>(
-    undefined,
-  );
-  const [error, setError] = useState<string | null>(null);
-
-  const usingCompanyName = company.caller_id_source === "company_name";
-  const pending = cnamChangePending(company.cnam_submitted_at);
-  const confirmTarget =
-    confirming === undefined
-      ? ""
-      : (confirming ?? cnamFromCompanyName(company.name));
-
-  function beginEdit() {
-    setDraft(company.cnam_display_name ?? "");
-    setError(null);
-    setConfirming(undefined);
-    setEditing(true);
-  }
-
-  function review(next: string | null) {
-    setError(null);
-    if (next !== null && !CNAM_RE.test(next)) {
-      setError(t("appShell.cnamInvalid"));
-      return;
-    }
-    if (next === company.cnam_display_name) {
-      setEditing(false);
-      return;
-    }
-    setConfirming(next);
-  }
-
-  function confirmChange() {
-    if (confirming === undefined) return;
-    update.mutate(
-      { cnam_display_name: confirming },
-      {
-        onSuccess: () => {
-          setEditing(false);
-          setConfirming(undefined);
-          toast.success(t("appShell.cnamSubmitted"));
-        },
-        onError: (cause) =>
-          setError(
-            cause instanceof ApiError
-              ? cause.message
-              : t("appShell.saveFailed"),
-          ),
-      },
-    );
-  }
-
-  function toggleLookup(next: boolean) {
-    setError(null);
-    update.mutate(
-      { caller_id_lookup: next },
-      {
-        onError: (cause) =>
-          setError(
-            cause instanceof ApiError
-              ? cause.message
-              : t("appShell.saveFailed"),
-          ),
-      },
-    );
-  }
-
-  return (
-    <SettingsCard id="caller-id"
-      title={t("appShell.cnamTitle")}
-      description={t("appShell.cnamDescription")}
-    >
-      <div className="space-y-5">
-        <div className="space-y-2">
-          <p className="text-sm font-medium">
-            {t("appShell.cnamOutboundHeading")}
-          </p>
-          <div className="flex items-center justify-between gap-4 rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">
-                {company.caller_id_effective ?? t("appShell.cnamNoDisplayName")}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {usingCompanyName
-                  ? t("appShell.cnamUsingCompanyName")
-                  : t("appShell.cnamCustomName")}
-              </p>
-            </div>
-            {canEdit && !editing && (
-              <Button variant="outline" size="sm" onClick={beginEdit}>
-                {t("appShell.cnamChange")}
-              </Button>
-            )}
-          </div>
-          {pending && company.cnam_submitted_at && (
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              {t("appShell.cnamPendingNotice", {
-                when: formatAbsoluteDateTime(company.cnam_submitted_at, undefined, t.locale),
-              })}
-            </p>
-          )}
-        </div>
-
-        {editing && confirming === undefined && (
-          <div className="space-y-2">
-            <Label htmlFor="cnam-name" className="text-sm font-medium">
-              {t("appShell.cnamNewNameLabel")}
-            </Label>
-            <Input
-              id="cnam-name"
-              value={draft}
-              disabled={update.isPending}
-              maxLength={15}
-              placeholder={cnamFromCompanyName(company.name)}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("appShell.cnamNewNameHint")}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                disabled={update.isPending || draft.trim().length === 0}
-                onClick={() => review(draft.trim())}
-              >
-                {t("appShell.cnamReviewChange")}
-              </Button>
-              {!usingCompanyName && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={update.isPending}
-                  onClick={() => review(null)}
-                >
-                  {t("appShell.cnamUseCompanyName")}
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={update.isPending}
-                onClick={() => setEditing(false)}
-              >
-                {t("common.cancel")}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {confirming !== undefined && (
-          <div
-            role="alertdialog"
-            aria-label={t("appShell.cnamConfirmAria")}
-            className="space-y-3 rounded-md border border-border-subtle px-3 py-2.5"
-          >
-            <p className="text-sm">
-              {t("appShell.cnamConfirmBefore")}{" "}
-              <span className="font-medium">&quot;{confirmTarget}&quot;</span>
-              {confirming === null
-                ? t("appShell.cnamConfirmCompanyNameAside")
-                : ""}
-              {t("appShell.cnamConfirmAfter")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("appShell.cnamConfirmHint")}
-            </p>
-            <div className="flex items-center gap-2">
-              <Button size="sm" disabled={update.isPending} onClick={confirmChange}>
-                {update.isPending
-                  ? t("appShell.cnamSubmitting")
-                  : t("appShell.cnamUpdateAction")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={update.isPending}
-                onClick={() => setConfirming(undefined)}
-              >
-                {t("appShell.cnamGoBack")}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-0.5">
-            <Label htmlFor="cnam-lookup" className="text-sm font-medium">
-              {t("appShell.cnamLookupLabel")}
-            </Label>
-            <p className="text-sm text-muted-foreground">
-              {t("appShell.cnamLookupBody")}
-            </p>
-          </div>
-          <Switch
-            id="cnam-lookup"
-            checked={company.caller_id_lookup}
-            disabled={!canEdit || update.isPending}
-            onCheckedChange={toggleLookup}
-          />
-        </div>
-
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {!canEdit && (
-          <p className="text-xs text-muted-foreground">
-            {t("appShell.cnamOwnersOnly")}
-          </p>
-        )}
-      </div>
-    </SettingsCard>
-  );
-}
-
 export default function CallingSettingsPage() {
   const t = useT();
   const company = useCompany();
-  const usage = useUsage();
   const { role } = useActiveCompany();
   const canEdit = role === "owner" || role === "admin";
 
   return (
-    <SettingsPage
-      title={t("appShell.callingTitle")}
-      description={t("appShell.callingDescription")}
-    >
+    <SettingsPage title={t("appShell.callingTitle")}>
       <p className="text-sm text-muted-foreground">{t("appShell.emergencyCallingDisclosure")}</p>
       {company.isPending ? (
         <CallingSkeleton />
@@ -608,18 +340,6 @@ export default function CallingSettingsPage() {
           <AfterHoursCallsCard company={company.data} canEdit={canEdit} />
           <ScreeningCard company={company.data} canEdit={canEdit} />
           <CallerIdCard company={company.data} canEdit={canEdit} />
-          {/* D36/D38 fair use, one quiet line — the detail lives in Usage. */}
-          {usage.data && (
-            <p className="px-1 text-xs text-muted-foreground">
-              {t("appShell.callingMinutesIncluded", {
-                minutes: usage.data.voice.included_minutes.toLocaleString(t.locale),
-              })}
-              {usage.data.voice.overage_billed
-                ? t("appShell.callingMinutesOverage")
-                : ""}{" "}
-              {t("appShell.callingMinutesDetails")}
-            </p>
-          )}
         </div>
       ))}
     </SettingsPage>

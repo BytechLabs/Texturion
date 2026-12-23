@@ -14,6 +14,8 @@ import { browserTimezone, getFormatter } from "@/lib/format/time";
 
 export const CLUSTER_GAP_MS = 3 * 60_000;
 const english = makeTranslate("en");
+// The note itself shows its files, so a line per file would only repeat it.
+const SHOWN_ON_THE_NOTE = "note_attachment_added";
 
 export interface DividerItem {
   kind: "divider";
@@ -85,7 +87,7 @@ export function buildThreadItems(
       id: message.id,
       message,
     })),
-    ...events.map((event) => ({
+    ...events.filter((event) => event.type !== SHOWN_ON_THE_NOTE).map((event) => ({
       at: Date.parse(event.created_at),
       id: event.id,
       event,

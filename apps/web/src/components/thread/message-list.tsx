@@ -40,7 +40,6 @@ import {
   sortPinned,
 } from "./pinned-banner";
 import { DayDivider, SystemLine } from "./system-line";
-import { ThreadFilterBar } from "./thread-filter-bar";
 import { ThreadSummaryCard } from "./thread-summary-card";
 import { ALL_CATEGORIES_ON, enabledCategories, filterThreadItems, isAllOn, threadCategoryLabel, threadFilterEmptyCopy } from './thread-filter';
 import type { ThreadFilter } from './thread-filter';
@@ -559,20 +558,10 @@ export function MessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* §5.1: in-thread filter, pinned above the scroll region, inside the
-          same 42rem reading track (§1.2) as the messages and composer.
-          #76: the segmented bar is desktop/tablet only — on a phone it never
-          docks above the thread; filtering lives in the header's "Show" menu. */}
-      <div className="hidden shrink-0 px-4 pb-1 pt-2 md:block md:px-6">
-        <div className="mx-auto flex max-w-[42rem] justify-center md:justify-start">
-          <ThreadFilterBar value={filter} onChange={onFilterChange} />
-        </div>
-      </div>
-      {/* #76: on a phone, a narrowed filter shows only as a slim removable
-          chip — so a filtered view is never a silent one (messages never look
-          deleted) — while the default all-on view shows no filter chrome at all. */}
+      {/* #76: what to show is picked in the header's "Show" menu. A narrowed
+          view says so here, so hidden messages never look deleted. */}
       {!isAllOn(filter) && (
-        <div className="shrink-0 px-4 pb-1 pt-2 md:hidden">
+        <div className="shrink-0 px-4 pb-1 pt-2 md:px-6">
           <div className="mx-auto flex max-w-[42rem] justify-center">
             <button
               type="button"

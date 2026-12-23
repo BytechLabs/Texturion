@@ -306,11 +306,13 @@ export const threadEn = {
     "Couldn't send that recording. Check your connection, or type the note.",
   noteSaveFailed: "That note didn't save. Try again.",
   noteFilesAllFailed:
-    "The note saved, but its files didn't upload. Re-attach them from the " +
-    "note's Files section.",
+    "Your note was saved, but its files didn't upload. Add them again from " +
+    "the note's menu.",
   noteFilesSomeFailed:
-    "The note saved, but {failed} of {total} files didn't upload. Re-attach " +
-    "them from the note's Files section.",
+    "Your note was saved, but {failed} of {total} files didn't upload. Add " +
+    "them again from the note's menu.",
+  changeNoteFiles: "Add or remove files",
+  noteFilesTitle: "Files on this note",
   fileReadFailed: "Couldn't read that file. Try attaching it again.",
   sendFailedConnection: "That didn't send. Check your connection and try again.",
   scheduledFor: "Scheduled for {when}. You can cancel it any time before it goes.",
@@ -449,10 +451,10 @@ export const threadEn = {
   landsLateTitle: "That lands late where they are",
   quietHoursNoHour: "That time is inside this customer's quiet hours.",
   quietHoursAround: "That is around {hour} for this customer.",
-  theirTimeAbout: "It's about {time} where they are ({source}).",
-  clockFromContact: "set on their contact",
-  clockFromAreaCode: "from their area code",
-  clockFromWorkspace: "your workspace's timezone — we don't know theirs",
+  theirTimeSet: "It's about {time} where they are.",
+  theirTimeAreaCode: "It's about {time} where they are, going by their area code.",
+  theirTimeUnknown: "It's about {time} at your business. We don't know their timezone.",
+  setTheirTimezone: "Set their timezone",
   quietHoursTail: "You can send it anyway, or pick a time in their morning.",
   pickAnotherTime: "Pick another time",
   scheduleItAnyway: "Schedule it anyway",
@@ -582,8 +584,7 @@ export const threadEn = {
   panelWidthDefault: "Default",
   panelWidthWide: "Wide",
 
-  // --- In-thread filter (thread-filter-bar.tsx) -----------------------------
-  showInConversationAria: "Show in conversation",
+  // --- In-thread filter (thread-filter.ts) ----------------------------------
   categoryMessages: "Messages",
   categoryNotes: "Notes",
   categoryEvents: "Events",
@@ -1127,12 +1128,13 @@ export const threadFr: Translated<typeof threadEn> = {
     "tapez la note.",
   noteSaveFailed: "Cette note n'a pas été enregistrée. Réessayez.",
   noteFilesAllFailed:
-    "La note est enregistrée, mais ses fichiers n'ont pas été téléversés. " +
-    "Joignez-les de nouveau depuis la section Fichiers de la note.",
+    "Votre note est enregistrée, mais ses fichiers n'ont pas été " +
+    "téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
   noteFilesSomeFailed:
-    "La note est enregistrée, mais {failed} fichiers sur {total} n'ont pas " +
-    "été téléversés. Joignez-les de nouveau depuis la section Fichiers de la " +
-    "note.",
+    "Votre note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
+    "pas été téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
+  changeNoteFiles: "Ajouter ou retirer des fichiers",
+  noteFilesTitle: "Fichiers de cette note",
   fileReadFailed: "Impossible de lire ce fichier. Joignez-le de nouveau.",
   sendFailedConnection:
     "L'envoi a échoué. Vérifiez votre connexion et réessayez.",
@@ -1278,10 +1280,10 @@ export const threadFr: Translated<typeof threadEn> = {
   quietHoursNoHour:
     "Cette heure tombe dans les heures de silence de ce client.",
   quietHoursAround: "Il sera environ {hour} chez ce client.",
-  theirTimeAbout: "Il est environ {time} chez lui ({source}).",
-  clockFromContact: "inscrit à sa fiche de contact",
-  clockFromAreaCode: "d'après son indicatif régional",
-  clockFromWorkspace: "le fuseau horaire de votre espace de travail — nous ne connaissons pas le sien",
+  theirTimeSet: "Il est environ {time} chez lui.",
+  theirTimeAreaCode: "Il est environ {time} chez lui, d'après son indicatif régional.",
+  theirTimeUnknown: "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
+  setTheirTimezone: "Régler son fuseau horaire",
   quietHoursTail:
     "Vous pouvez l'envoyer quand même, ou choisir une heure le matin chez eux.",
   pickAnotherTime: "Choisir une autre heure",
@@ -1401,7 +1403,6 @@ export const threadFr: Translated<typeof threadEn> = {
   panelWidthWide: "Large",
 
   // --- In-thread filter -----------------------------------------------------
-  showInConversationAria: "Afficher dans la conversation",
   categoryMessages: "Messages",
   categoryNotes: "Notes",
   categoryEvents: "Événements",

@@ -1,5 +1,8 @@
 import Foundation
 
+// The note itself shows its files, so a line per file would only repeat it.
+private let shownOnTheNote = "note_attachment_added"
+
 func foldTapbacks(_ messages: [Message]) -> (messages: [Message], reactions: [String: String]) {
     let loaded = Set(messages.map(\.id))
     var reactions: [String: String] = [:]
@@ -133,11 +136,12 @@ func visibleEvents(
     /// stray lines floating above a gap.
     newestLoadedMessageAt: String? = nil
 ) -> [ConversationEvent] {
+    let lines = events.filter { $0.type != shownOnTheNote }
     let inWindow: [ConversationEvent]
     if allMessagesLoaded {
-        inWindow = events
+        inWindow = lines
     } else if let oldestLoadedMessageAt {
-        inWindow = events.filter { $0.created_at >= oldestLoadedMessageAt }
+        inWindow = lines.filter { $0.created_at >= oldestLoadedMessageAt }
     } else {
         return []
     }

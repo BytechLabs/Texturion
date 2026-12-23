@@ -482,30 +482,15 @@ export const appShellEn = {
 
   // ── Settings › Calling ────────────────────────────────────────────────────
   callingTitle: "Calling",
-  callingDescription:
-    "Calls ring right in the app for your whole team. Unanswered calls take a " +
-    "voicemail, and the caller gets your text-back.",
   callingLoading: "Loading calling settings",
   emergencyCallingDisclosure: "Loonext does not provide 911 or E911. Use a mobile phone or landline to call emergency services.",
   callingHostedOnly:
-    "In-app calling needs a number whose calls come through Loonext. Calls to " +
-    "your text-enabled landline stay with your existing carrier, so these " +
-    "settings won't apply until you add or transfer a Loonext number.",
-  callingMinutesIncluded:
-    "Your plan includes {minutes} calling minutes a month, both directions.",
-  callingMinutesOverage:
-    " Past that, extra minutes bill at 1¢ each up to your spending cap.",
-  callingMinutesDetails: "Details live in Settings › Usage.",
-  mctbTitle: "Text back a missed call",
-  mctbDescription:
-    "When a call to your business number goes unanswered, we send the caller " +
-    "one text so they can book by reply, instead of calling the next number " +
-    "on their list.",
+    "Calls to your text-enabled landline stay with your carrier. These settings apply once " +
+    "you add or transfer a Loonext number.",
+  mctbTitle: "Missed calls",
   mctbEnabledLabel: "Text back missed calls",
   mctbEnabledBody:
-    "Fires once per caller when a call goes unanswered. A caller who dials " +
-    "you started the conversation, so this reply is always allowed. " +
-    "Opted-out numbers are never texted.",
+    "When nobody answers, we text the caller so they can reply instead of calling someone else.",
   mctbUsTextingOff:
     "Callers with US numbers won't get this text: US texting isn't on for " +
     "this workspace. Canadian callers get it now.",
@@ -526,57 +511,27 @@ export const appShellEn = {
   voicemailGreetingHint: "Read aloud to callers.",
   voicemailOwnersOnly: "Only owners and admins can change the voicemail greeting.",
   screeningTitle: "Call screening",
-  screeningDescription:
-    "The phone network scores incoming calls for spam and fraud. Choose what " +
-    "happens with that verdict.",
-  screeningOffLabel: "Off",
-  screeningOffDetail: "Every call rings the team, no labels.",
-  screeningFlagLabel: "Label suspicious calls",
-  screeningFlagDetail:
-    "The carrier's verdict shows on the call — “Spam likely” — but every call " +
-    "still rings the team.",
-  screeningDivertLabel: "Send suspicious calls to voicemail",
-  screeningDivertDetail:
-    "Flagged callers skip the ring and go straight to voicemail. A real " +
-    "customer who gets misflagged can still leave a message.",
+  screeningDescription: "What happens when the phone network flags a call as likely spam.",
+  screeningOffLabel: "Ring as usual",
+  screeningOffDetail: "No warning is shown.",
+  screeningFlagLabel: "Ring with a warning",
+  screeningFlagDetail: "The call shows “Spam likely”.",
+  screeningDivertLabel: "Send to voicemail",
+  screeningDivertDetail: "A real customer flagged by mistake can still leave a message.",
   screeningUpdated: "Call screening updated.",
   screeningOwnersOnly: "Only owners and admins can change call screening.",
   cnamTitle: "Caller ID",
-  cnamDescription:
-    "What people see when you call them, and what you see when they call you.",
-  cnamOutboundHeading: "Your outbound display name",
-  cnamNoDisplayName: "No display name",
-  cnamUsingCompanyName: "Using your company name",
-  cnamCustomName: "Custom display name",
+  cnamOutboundHeading: "Name customers see when you call",
+  cnamNoDisplayName: "Not set",
   cnamChange: "Change",
-  cnamPendingNotice:
-    "Update submitted {when}. Carriers usually show the new name within 1 to " +
-    "3 days.",
-  cnamNewNameLabel: "New display name",
+  cnamPendingNotice: "A new name can take up to 3 days to show.",
   cnamNewNameHint:
-    "Shown on US caller ID when you call customers. Letters, digits, and " +
-    "spaces, 15 characters max. Canadian display names are set by the " +
-    "receiving carrier, so this mainly helps your US calls.",
-  cnamInvalid:
-    "The display name can use letters, digits, and spaces, 15 characters max " +
-    "(a carrier rule).",
-  cnamReviewChange: "Review change",
-  cnamUseCompanyName: "Use company name instead",
-  cnamConfirmAria: "Confirm caller ID change",
-  cnamConfirmBefore: "Update your caller ID to",
-  cnamConfirmCompanyNameAside: " (your company name)",
-  cnamConfirmAfter: "?",
-  cnamConfirmHint:
-    "Carriers refresh their name databases on their own schedule, so the new " +
-    "name can take a few days to show on calls.",
-  cnamSubmitting: "Submitting…",
-  cnamUpdateAction: "Update caller ID",
-  cnamGoBack: "Go back",
-  cnamSubmitted: "Caller ID update submitted to carriers.",
+    "Up to 15 letters, numbers and spaces. Shows on calls to US numbers within 3 days. Clear " +
+    "it to use your business name.",
+  cnamInvalid: "Use only letters, numbers and spaces, up to 15 characters.",
+  cnamSubmitted: "Caller ID saved.",
   cnamLookupLabel: "Look up who's calling",
-  cnamLookupBody:
-    "Shows the caller's network-registered name on incoming calls when they " +
-    "aren't in your contacts yet.",
+  cnamLookupBody: "Shows the registered name of callers who aren't in your contacts.",
   cnamOwnersOnly: "Only owners and admins can change caller ID settings.",
 
   // ── Settings › Notifications ──────────────────────────────────────────────
@@ -866,6 +821,7 @@ export const appShellEn = {
   usageOf: "of",
   usageIncludedMinutesUsed: "included minutes used, both directions.",
   usageExtraMinutes: "extra minutes so far at 1¢ each.",
+  usageExtraMinutesRate: "Extra minutes are 1¢ each.",
   usageCallingPausesAt: "Calling pauses at",
   usageMinutesSameCap: "minutes, the same cap.",
   usageLouTitle: "Lou this month",
@@ -1488,37 +1444,17 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Appels ───────────────────────────────────────────────────
   callingTitle: "Appels",
-  callingDescription:
-    "Les appels sonnent directement dans l'application pour toute votre " +
-    "équipe. Les appels sans réponse prennent un message vocal, et l'appelant " +
-    "reçoit votre texto de rappel.",
   callingLoading: "Chargement des paramètres d'appel",
   emergencyCallingDisclosure: "Loonext ne fournit pas de service 911 ou E911. Utilisez un téléphone mobile ou fixe pour joindre les services d’urgence.",
   callingHostedOnly:
-    "Les appels dans l'application exigent un numéro dont les appels passent " +
-    "par Loonext. Les appels vers votre ligne fixe activée pour les textos " +
-    "restent chez votre fournisseur actuel, donc ces réglages ne " +
-    "s'appliqueront pas tant que vous n'aurez pas ajouté ou transféré un " +
+    "Les appels vers votre ligne fixe activée pour les textos restent chez votre " +
+    "fournisseur. Ces réglages s'appliqueront dès que vous ajouterez ou transférerez un " +
     "numéro Loonext.",
-  callingMinutesIncluded:
-    "Votre forfait inclut {minutes} minutes d'appel par mois, dans les deux " +
-    "sens.",
-  callingMinutesOverage:
-    " Au-delà, les minutes supplémentaires sont facturées 1 ¢ chacune jusqu'à " +
-    "votre plafond de dépenses.",
-  callingMinutesDetails:
-    "Les détails se trouvent dans Paramètres › Utilisation.",
-  mctbTitle: "Texter après un appel manqué",
-  mctbDescription:
-    "Quand un appel à votre numéro d'entreprise reste sans réponse, nous " +
-    "envoyons un texto à l'appelant pour qu'il puisse réserver en répondant, " +
-    "au lieu d'appeler le numéro suivant sur sa liste.",
+  mctbTitle: "Appels manqués",
   mctbEnabledLabel: "Texter après les appels manqués",
   mctbEnabledBody:
-    "Se déclenche une fois par appelant quand un appel reste sans réponse. " +
-    "Un appelant qui vous téléphone a lancé la conversation, donc cette " +
-    "réponse est toujours permise. Les numéros désabonnés ne sont jamais " +
-    "textés.",
+    "Quand personne ne répond, nous textons l'appelant pour qu'il réponde au lieu d'appeler " +
+    "ailleurs.",
   mctbUsTextingOff:
     "Les appelants avec un numéro américain ne recevront pas ce texto : la " +
     "messagerie vers les États-Unis n'est pas activée pour cet espace de " +
@@ -1548,64 +1484,30 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "message d'accueil.",
   screeningTitle: "Filtrage des appels",
   screeningDescription:
-    "Le réseau téléphonique évalue les appels entrants pour le pourriel et la " +
-    "fraude. Choisissez ce qui arrive avec ce verdict.",
-  screeningOffLabel: "Désactivé",
-  screeningOffDetail:
-    "Chaque appel sonne pour l'équipe, sans aucune étiquette.",
-  screeningFlagLabel: "Étiqueter les appels suspects",
-  screeningFlagDetail:
-    "Le verdict du fournisseur s'affiche sur l'appel — « pourriel probable » " +
-    "— mais chaque appel sonne quand même pour l'équipe.",
-  screeningDivertLabel:
-    "Envoyer les appels suspects à la messagerie vocale",
-  screeningDivertDetail:
-    "Les appelants signalés ne font pas sonner et vont directement à la " +
-    "messagerie vocale. Un vrai client mal signalé peut quand même laisser un " +
-    "message.",
+    "Ce qui se passe quand le réseau téléphonique signale un appel comme du pourriel probable.",
+  screeningOffLabel: "Faire sonner normalement",
+  screeningOffDetail: "Aucun avertissement n'est affiché.",
+  screeningFlagLabel: "Faire sonner avec un avertissement",
+  screeningFlagDetail: "L'appel affiche « Probablement du pourriel ».",
+  screeningDivertLabel: "Envoyer à la messagerie vocale",
+  screeningDivertDetail: "Un vrai client signalé par erreur peut quand même laisser un message.",
   screeningUpdated: "Filtrage des appels mis à jour.",
   screeningOwnersOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier le " +
     "filtrage des appels.",
   cnamTitle: "Afficheur",
-  cnamDescription:
-    "Ce que les gens voient quand vous les appelez, et ce que vous voyez " +
-    "quand ils vous appellent.",
-  cnamOutboundHeading: "Votre nom affiché en sortie",
-  cnamNoDisplayName: "Aucun nom affiché",
-  cnamUsingCompanyName: "Utilise le nom de votre entreprise",
-  cnamCustomName: "Nom affiché personnalisé",
+  cnamOutboundHeading: "Nom que vos clients voient quand vous appelez",
+  cnamNoDisplayName: "Non défini",
   cnamChange: "Modifier",
-  cnamPendingNotice:
-    "Mise à jour soumise {when}. Les fournisseurs affichent habituellement le " +
-    "nouveau nom en 1 à 3 jours.",
-  cnamNewNameLabel: "Nouveau nom affiché",
+  cnamPendingNotice: "Un nouveau nom peut prendre jusqu'à 3 jours à apparaître.",
   cnamNewNameHint:
-    "Affiché sur l'afficheur américain quand vous appelez des clients. " +
-    "Lettres, chiffres et espaces, 15 caractères au maximum. Les noms " +
-    "affichés au Canada sont fixés par le fournisseur qui reçoit, donc ceci " +
-    "aide surtout vos appels aux États-Unis.",
+    "Jusqu'à 15 lettres, chiffres et espaces. S'affiche sur les appels vers les États-Unis " +
+    "d'ici 3 jours. Videz le champ pour utiliser le nom de votre entreprise.",
   cnamInvalid:
-    "Le nom affiché peut contenir des lettres, des chiffres et des espaces, " +
-    "15 caractères au maximum (une règle des fournisseurs).",
-  cnamReviewChange: "Réviser le changement",
-  cnamUseCompanyName: "Utiliser plutôt le nom de l'entreprise",
-  cnamConfirmAria: "Confirmer le changement d'afficheur",
-  cnamConfirmBefore: "Changer votre afficheur pour",
-  cnamConfirmCompanyNameAside: " (le nom de votre entreprise)",
-  cnamConfirmAfter: " ?",
-  cnamConfirmHint:
-    "Les fournisseurs actualisent leurs bases de noms selon leur propre " +
-    "horaire, donc le nouveau nom peut prendre quelques jours à apparaître " +
-    "sur les appels.",
-  cnamSubmitting: "Soumission…",
-  cnamUpdateAction: "Mettre à jour l'afficheur",
-  cnamGoBack: "Revenir",
-  cnamSubmitted: "Mise à jour de l'afficheur soumise aux fournisseurs.",
+    "Utilisez seulement des lettres, des chiffres et des espaces, 15 caractères au maximum.",
+  cnamSubmitted: "Afficheur enregistré.",
   cnamLookupLabel: "Chercher qui appelle",
-  cnamLookupBody:
-    "Affiche le nom enregistré au réseau de l'appelant sur les appels " +
-    "entrants quand il n'est pas encore dans vos clients.",
+  cnamLookupBody: "Affiche le nom enregistré des appelants qui ne font pas partie de vos clients.",
   cnamOwnersOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier les " +
     "réglages de l'afficheur.",
@@ -1901,6 +1803,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   usageOf: "sur",
   usageIncludedMinutesUsed: "minutes incluses utilisées, dans les deux sens.",
   usageExtraMinutes: "minutes supplémentaires jusqu'ici, à 1 ¢ chacune.",
+  usageExtraMinutesRate: "Les minutes supplémentaires coûtent 1 ¢ chacune.",
   usageCallingPausesAt: "Les appels s'arrêtent à",
   usageMinutesSameCap: "minutes, le même plafond.",
   usageLouTitle: "Lou ce mois-ci",

@@ -311,7 +311,6 @@ func messageActions(_ message: Message, viewer: RecordViewer) -> [RecordAction] 
             id: MessageActionId.selectText, labelKey: "thread.selectMessageText",
             group: .primary, allowed: !message.body.isBlank
         ),
-        // Phones only: the web bubble keeps "done" as its own check at the edge.
         RecordAction(
             id: MessageActionId.done, labelKey: "recordMenu.done",
             group: .state, checked: message.done_at != nil

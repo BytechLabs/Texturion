@@ -461,7 +461,10 @@ function ThreadLoaded({
   const threadNotices = (
     <>
       {!banner && conversation.viewer_level === "text" && (
-        <TheirTime clock={conversation.destination_clock} />
+        <TheirTime
+          clock={conversation.destination_clock}
+          contactId={role === "read_only" ? null : conversation.contact.id}
+        />
       )}
       <AlertBanner
         conversationId={conversationId}

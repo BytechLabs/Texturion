@@ -290,7 +290,6 @@ fun messageActions(message: Message, viewer: RecordViewer): List<RecordAction> {
             MessageActionId.RETRY, "recordMenu.retry", ActionGroup.PRIMARY,
             allowed = message.retryable,
         ),
-        // Phones only: the web bubble keeps "done" as its own check at the edge.
         RecordAction(
             MessageActionId.DONE, "recordMenu.done", ActionGroup.STATE,
             checked = message.done_at != null,

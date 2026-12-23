@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -43,7 +44,6 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.NumberStatus
-import com.loonext.android.core.model.Usage
 import com.loonext.android.ui.common.rememberDebouncedTextSave
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -51,7 +51,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.util.Locale
 
 /**
  * The default missed-call text-back, which the message box starts from.
@@ -92,6 +91,7 @@ fun CallingSection(
     scope: SettingsScope,
     company: CompanyView,
     onCompanyUpdated: (CompanyView) -> Unit,
+    onOpenHours: () -> Unit,
 ) {
     Text(
         t("settings.emergencyCallingDisclosure"),
@@ -131,10 +131,9 @@ fun CallingSection(
     // #278: after the voicemail cards, before screening — it is a routing
     // decision about the SAME calls those describe, so it reads as a qualifier
     // on them rather than a new subject.
-    AfterHoursCard(scope, company, recordings, ::reloadGreetings, onCompanyUpdated)
+    AfterHoursCard(scope, company, recordings, ::reloadGreetings, onCompanyUpdated, onOpenHours)
     ScreeningCard(scope, company, onCompanyUpdated)
     CallerIdCard(scope, company, onCompanyUpdated)
-    MinutesFooter(scope)
 }
 
 @Composable
@@ -205,7 +204,6 @@ private fun TextBackCard(
     SettingsCard(
         anchor = "missed-call-text-back",
         title = t("settings.textBackTitle"),
-        description = t("settings.textBackIntro"),
     ) {
         LabeledSwitchRow(
             label = t("settings.textBackSwitch"),
@@ -414,12 +412,11 @@ private fun VoicemailCard(
 private data class ScreeningChoice(
     val value: String,
     val labelKey: String,
-    /** Null for the option whose label is the whole explanation. */
-    val detailKey: String?,
+    val detailKey: String,
 )
 
 private val SCREENING_CHOICES = listOf(
-    ScreeningChoice(CallScreening.OFF, "settings.screeningOff", null),
+    ScreeningChoice(CallScreening.OFF, "settings.screeningOff", "settings.screeningOffDetail"),
     ScreeningChoice(
         CallScreening.FLAG,
         "settings.screeningFlag",
@@ -455,7 +452,7 @@ private fun ScreeningCard(
     ) {
         ChoiceCards(
             choices = SCREENING_CHOICES.map { choice ->
-                Choice(choice.value, t(choice.labelKey), choice.detailKey?.let { key -> t(key) })
+                Choice(choice.value, t(choice.labelKey), t(choice.detailKey))
             },
             selected = company.call_screening,
             enabled = canEdit && !saving,
@@ -543,7 +540,6 @@ private fun RingCard(
     SettingsCard(
         anchor = "phone-ringing",
         title = t("settings.ringTitle"),
-        description = t("settings.ringIntro"),
     ) {
         ChoiceCards(
             choices = RING_CHOICES.map { choice ->
@@ -584,11 +580,11 @@ private fun RingCard(
                 },
             )
         }
-        Text(
-            if (company.ring_strategy == "in_turn") {
-                val reached = phonesReached(company.ring_seconds)
+        if (company.ring_strategy == "in_turn") {
+            val reached = phonesReached(company.ring_seconds)
+            Text(
                 // One whole sentence per count: French agrees the verb with the
-                // number, so "phone gets"/"phones get" cannot be a swappable tail.
+                // number, so "phone rings"/"phones ring" cannot be a swappable tail.
                 if (reached == 1) {
                     t(
                         "settings.ringInTurnNoteOne",
@@ -600,13 +596,11 @@ private fun RingCard(
                         "seconds" to company.ring_seconds.toString(),
                         "phones" to reached.toString(),
                     )
-                }
-            } else {
-                t("settings.ringAllNote")
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         InlineError(error)
         if (!canEdit) {
@@ -671,12 +665,37 @@ private val RING_CHOICES = listOf(
  *   first in the list.
  * - **Each option states its CONSEQUENCE.** "On-call only" is a label;
  *   "everyone else's phone stays quiet" is the decision being made.
- * - **A setting that cannot fire says so.** With no business hours there is no
- *   after-hours, and an owner who picks "take a message" and watches nothing
- *   happen has been failed silently — which is the worst way to fail somebody.
+ * - **No hours, no choices.** With no business hours set there is no "after
+ *   hours", so a choice here would do nothing. The card says what happens to
+ *   calls and leads to the hours instead.
  */
 @Composable
 private fun AfterHoursCard(
+    scope: SettingsScope,
+    company: CompanyView,
+    recordings: List<VoicemailGreeting>,
+    reloadGreetings: suspend () -> Unit,
+    onCompanyUpdated: (CompanyView) -> Unit,
+    onOpenHours: () -> Unit,
+) {
+    SettingsCard(anchor = "after-hours-calls", title = t("settings.afterHoursTitle")) {
+        if (hasBusinessHours(company.business_hours)) {
+            AfterHoursRouting(scope, company, recordings, reloadGreetings, onCompanyUpdated)
+        } else {
+            Text(
+                t("settings.afterHoursNoHours"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = onOpenHours, modifier = Modifier.padding(top = 10.dp)) {
+                Text(t("settings.afterHoursSetHours"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AfterHoursRouting(
     scope: SettingsScope,
     company: CompanyView,
     recordings: List<VoicemailGreeting>,
@@ -690,7 +709,6 @@ private fun AfterHoursCard(
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
-    val hoursSet = hasBusinessHours(company.business_hours)
 
     val afterHoursUpdated = t("settings.afterHoursUpdated")
 
@@ -710,61 +728,48 @@ private fun AfterHoursCard(
         }
     }
 
-    SettingsCard(
-        anchor = "after-hours-calls",
-        title = t("settings.afterHoursTitle"),
-        description = t("settings.afterHoursIntro"),
-    ) {
-        if (!hoursSet) {
+    ChoiceCards(
+        choices = AFTER_HOURS_CHOICES.map { choice ->
+            Choice(choice.value, t(choice.labelKey), t(choice.detailKey))
+        },
+        selected = company.after_hours_calls,
+        enabled = canEdit && !saving,
+        onSelect = { save("after_hours_calls", it) },
+    )
+    if (company.after_hours_calls != "ring_everyone") {
+        if (recordings.isNotEmpty()) {
             Text(
-                t("settings.afterHoursNoHours"),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = 8.dp),
+                t("settings.voicemailPreviewLabel"),
+                modifier = Modifier.padding(top = 12.dp),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            SelectField<String?>(
+                options = listOf(
+                    SelectOption<String?>(null, t("settings.afterHoursUsualGreeting")),
+                ) + recordings.map { SelectOption<String?>(it.id, it.name) },
+                selected = company.after_hours_greeting_id,
+                onSelect = { save("after_hours_greeting_id", it) },
+                enabled = canEdit && !saving,
+                label = t("settings.voicemailPreviewLabel"),
+                fillWidth = true,
             )
         }
-        ChoiceCards(
-            choices = AFTER_HOURS_CHOICES.map { choice ->
-                Choice(choice.value, t(choice.labelKey), t(choice.detailKey))
-            },
-            selected = company.after_hours_calls,
-            enabled = canEdit && !saving,
-            onSelect = { save("after_hours_calls", it) },
-        )
-        if (company.after_hours_calls != "ring_everyone") {
-            if (recordings.isNotEmpty()) {
-                Text(
-                    t("settings.voicemailPreviewLabel"),
-                    modifier = Modifier.padding(top = 12.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                SelectField<String?>(
-                    options = listOf(
-                        SelectOption<String?>(null, t("settings.afterHoursUsualGreeting")),
-                    ) + recordings.map { SelectOption<String?>(it.id, it.name) },
-                    selected = company.after_hours_greeting_id,
-                    onSelect = { save("after_hours_greeting_id", it) },
-                    enabled = canEdit && !saving,
-                    label = t("settings.voicemailPreviewLabel"),
-                    fillWidth = true,
-                )
-            }
-            if (canEdit) {
-                GreetingRecorderControls(scope, GreetingUse.AFTER_HOURS, recordings, reloadGreetings)
-            }
+        if (canEdit) {
+            GreetingRecorderControls(scope, GreetingUse.AFTER_HOURS, recordings, reloadGreetings)
         }
-        InlineError(error)
-        if (!canEdit) {
-            Spacer(Modifier.height(4.dp))
-            ReadOnlyLine(t("settings.afterHoursReadOnly"))
-        }
-        SettingChoiceNote(
-            scope,
-            "after_hours_calls",
-            JsonPrimitive(company.after_hours_calls),
-            t("settings.afterHoursRingEveryone"),
-        )
-        CallEffectNote(scope, "after_hours")
     }
+    InlineError(error)
+    if (!canEdit) {
+        Spacer(Modifier.height(4.dp))
+        ReadOnlyLine(t("settings.afterHoursReadOnly"))
+    }
+    SettingChoiceNote(
+        scope,
+        "after_hours_calls",
+        JsonPrimitive(company.after_hours_calls),
+        t("settings.afterHoursRingEveryone"),
+    )
+    CallEffectNote(scope, "after_hours")
 }
 
 /**
@@ -798,16 +803,11 @@ private val AFTER_HOURS_CHOICES = listOf(
     ),
 )
 
-/** #193: the change awaiting confirmation — value null = back to the
- *  company-name default. */
-private data class CallerIdChange(val value: String?)
-
 /**
  * #193: caller ID defaults to the company name platform-wide. The card shows
- * the server-resolved EFFECTIVE name; changing it is an explicit Change flow
- * with a confirmation step, because CNAM changes crawl through carrier
- * databases for days with no completion signal. The inbound name dip stays a
- * switch that saves on flip.
+ * the server-resolved EFFECTIVE name, edited in place and saved with a button:
+ * carriers take days to pick up a name, so half-typed ones must not be sent.
+ * The inbound name dip stays a switch that saves on flip.
  */
 @Composable
 private fun CallerIdCard(
@@ -821,32 +821,27 @@ private fun CallerIdCard(
     val locale = LocalAppLocale.current
     var editing by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
-    var confirming by remember { mutableStateOf<CallerIdChange?>(null) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
 
-    val usingCompanyName = company.caller_id_source == "company_name"
-    val trimmedDraft = draft.trim()
-    val draftInvalid = trimmedDraft.isNotEmpty() && !isValidCnam(trimmedDraft)
-    // Both are reported from press handlers, so they are read in composition.
-    val cnamSubmitted = t("settings.callerIdSubmitted")
-    val cnamInvalid = t("settings.callerIdInvalidError")
+    val newName = customMessage(draft, cnamFromCompanyName(company.name))
+    val draftInvalid = newName != null && !isValidCnam(newName)
+    val nameSaved = t("settings.callerIdSubmitted")
 
-    fun submit(change: CallerIdChange) {
+    fun saveName() {
         error = null
+        if (newName == company.cnam_display_name) {
+            editing = false
+            return
+        }
         saving = true
         coroutines.launch {
             try {
-                val body = buildJsonObject {
-                    if (change.value == null) put("cnam_display_name", JsonNull)
-                    else put("cnam_display_name", change.value)
-                }
-                val updated = scope.repo.updateCompany(scope.companyId, body)
-                onCompanyUpdated(updated)
+                val body = buildJsonObject { put("cnam_display_name", newName) }
+                onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
                 editing = false
-                confirming = null
-                scope.showMessage(cnamSubmitted)
+                scope.showMessage(nameSaved)
             } catch (cause: Exception) {
                 error = cause.userMessage(locale)
             } finally {
@@ -876,66 +871,16 @@ private fun CallerIdCard(
     SettingsCard(
         anchor = "caller-id",
         title = t("settings.callerIdTitle"),
-        description = t("settings.callerIdIntro"),
     ) {
-        Text(
-            t("settings.callerIdOutboundHeading"),
-            style = MaterialTheme.typography.labelLarge,
-        )
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    company.caller_id_effective ?: t("settings.callerIdNone"),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    if (usingCompanyName) {
-                        t("settings.callerIdUsingCompanyName")
-                    } else {
-                        t("settings.callerIdCustom")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (canEdit && !editing) {
-                LinkButton(
-                    onClick = {
-                        draft = company.cnam_display_name.orEmpty()
-                        error = null
-                        confirming = null
-                        editing = true
-                    },
-                    enabled = !saving,
-                ) { Text(t("settings.callerIdChange")) }
-            }
-        }
-        if (cnamChangePending(company.cnam_submitted_at)) {
-            Text(
-                t("settings.callerIdPending"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-
-        if (editing && confirming == null) {
+        if (editing) {
             OutlinedTextField(
                 value = draft,
                 onValueChange = { if (it.length <= 15) draft = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
+                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = !saving,
                 isError = draftInvalid,
-                label = { Text(t("settings.callerIdNewNameLabel")) },
-                placeholder = { Text(cnamFromCompanyName(company.name)) },
+                label = { Text(t("settings.callerIdOutboundHeading")) },
                 supportingText = {
                     Text(
                         if (draftInvalid) {
@@ -946,74 +891,44 @@ private fun CallerIdCard(
                     )
                 },
             )
-            if (!usingCompanyName) {
-                LinkButton(
-                    onClick = { confirming = CallerIdChange(null) },
-                    enabled = !saving,
-                ) { Text(t("settings.callerIdUseCompanyName")) }
-            }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = {
-                        if (draftInvalid || trimmedDraft.isEmpty()) {
-                            error = cnamInvalid
-                            return@Button
-                        }
-                        if (trimmedDraft == company.cnam_display_name) {
-                            editing = false
-                            return@Button
-                        }
-                        error = null
-                        confirming = CallerIdChange(trimmedDraft)
-                    },
-                    enabled = !saving,
-                ) { Text(t("settings.callerIdReview")) }
+                Button(onClick = ::saveName, enabled = !saving && !draftInvalid) {
+                    Text(if (saving) t("common.saving") else t("common.save"))
+                }
                 Spacer(Modifier.width(8.dp))
                 LinkButton(
                     onClick = { editing = false },
                     enabled = !saving,
                 ) { Text(t("common.cancel")) }
             }
-        }
-
-        confirming?.let { change ->
-            val target = change.value ?: cnamFromCompanyName(company.name)
-            Column(Modifier.padding(top = 10.dp)) {
-                Text(
-                    if (change.value == null) {
-                        t("settings.callerIdConfirmCompanyName", "name" to target)
-                    } else {
-                        t("settings.callerIdConfirm", "name" to target)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    t("settings.callerIdConfirmNote"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-                Row(
-                    Modifier.padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Button(
-                        onClick = { submit(change) },
-                        enabled = !saving,
-                    ) {
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        t("settings.callerIdOutboundHeading"),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        company.caller_id_effective ?: t("settings.callerIdNone"),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (cnamChangePending(company.cnam_submitted_at)) {
                         Text(
-                            if (saving) {
-                                t("settings.callerIdSubmitting")
-                            } else {
-                                t("settings.callerIdSubmit")
-                            },
+                            t("settings.callerIdPending"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
+                }
+                if (canEdit) {
                     LinkButton(
-                        onClick = { confirming = null },
+                        onClick = {
+                            draft = company.caller_id_effective.orEmpty()
+                            error = null
+                            editing = true
+                        },
                         enabled = !saving,
-                    ) { Text(t("settings.callerIdGoBack")) }
+                    ) { Text(t("settings.callerIdChange")) }
                 }
             }
         }
@@ -1031,33 +946,4 @@ private fun CallerIdCard(
             ReadOnlyLine(t("settings.callerIdReadOnly"))
         }
     }
-}
-
-/** The quiet fair-use line — live figures from GET /v1/usage, hidden if it fails. */
-@Composable
-private fun MinutesFooter(scope: SettingsScope) {
-    var usage by remember(scope.companyId) { mutableStateOf<Usage?>(null) }
-    LaunchedEffect(scope.companyId) {
-        usage = try {
-            scope.repo.usage(scope.companyId)
-        } catch (_: Exception) {
-            null
-        }
-    }
-    val voice = usage?.voice ?: return
-    if (voice.included_minutes <= 0) return
-    val minutes = String.format(Locale.US, "%,d", voice.included_minutes)
-    Text(
-        // Two whole sentences rather than a clause spliced into the middle of
-        // one: the overage sentence sits between the allowance and the pointer,
-        // and a French translator cannot place a fragment they never see whole.
-        if (voice.overage_billed) {
-            t("settings.minutesFooterOverage", "minutes" to minutes)
-        } else {
-            t("settings.minutesFooter", "minutes" to minutes)
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-    )
 }

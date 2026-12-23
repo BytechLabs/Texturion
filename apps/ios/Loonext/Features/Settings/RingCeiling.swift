@@ -13,12 +13,12 @@ import Foundation
 /// being hard-coded here, so a client can never disagree with the engine.
 ///
 /// Same words as web and Android, deliberately.
-func ringCeilingLine(_ number: PhoneNumberSummary) -> String? {
+func ringCeilingLine(_ number: PhoneNumberSummary, locale: String) -> String? {
     guard let targets = number.ring_targets,
           let limit = number.ring_target_limit,
           targets > limit
     else { return nil }
-    return "\(targets) people could be rung by a call to this number, and one "
-        + "call rings \(limit). Everyone still takes turns — a different "
-        + "\(limit) ring each time — but nobody is rung on every call."
+    return AppStrings.translate(
+        locale, "settingsMore.ringCeilingLine", ["targets": "\(targets)", "limit": "\(limit)"]
+    )
 }
