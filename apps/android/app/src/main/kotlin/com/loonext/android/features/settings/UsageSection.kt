@@ -436,7 +436,7 @@ private fun CapCard(
  * is a hard stop rather than a fair-use line.
  */
 @Composable
-internal fun AiUsageSummary(features: List<AiFeatureUsage>) {
+private fun AiUsageSummary(features: List<AiFeatureUsage>) {
     Column {
         DetailHeader(t("settingsMore.louThisMonth"))
         DetailLine(t("settingsMore.louThisMonthLine"))
