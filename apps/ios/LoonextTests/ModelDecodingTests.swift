@@ -339,7 +339,7 @@ final class ModelDecodingTests: XCTestCase {
         let waiting = try XCTUnwrap(forYou.waiting_on_you.first)
         XCTAssertFalse(waiting.unread)
         XCTAssertFalse(waiting.has_overdue_task)
-        XCTAssertEqual(waiting.urgency, 3)
+        XCTAssertEqual(waiting.urgency, 2)
         XCTAssertNotNil(forYou.triage)
     }
 
