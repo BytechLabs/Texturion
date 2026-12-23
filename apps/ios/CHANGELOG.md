@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.30.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.29.2...ios-v0.30.0) (2026-12-23)
+
+
+### Features
+
+* **clients:** change your caller ID name in one step ([#1325](https://github.com/BytechLabs/Texturion/issues/1325)) ([1713449](https://github.com/BytechLabs/Texturion/commit/1713449ed6d1a8e0cec7a8fb1f1d7529b5ff9b8a))
+* **clients:** choose how often you are notified in one step ([#1326](https://github.com/BytechLabs/Texturion/issues/1326)) ([6f90775](https://github.com/BytechLabs/Texturion/commit/6f90775c8b5f041757d2673c5621f2be6eb4ffdf))
+* **clients:** edit automatic messages instead of retyping them ([#1323](https://github.com/BytechLabs/Texturion/issues/1323)) ([57810de](https://github.com/BytechLabs/Texturion/commit/57810de537f514cb75a8fde3e32c70ae3397fe89))
+* **clients:** list only customers who need an answer in For you ([#1335](https://github.com/BytechLabs/Texturion/issues/1335)) ([1611a29](https://github.com/BytechLabs/Texturion/commit/1611a298242027cf7ff517f71553ffcf1ed969ec))
+* **clients:** put everything about a customer in one card ([#1334](https://github.com/BytechLabs/Texturion/issues/1334)) ([6267cd8](https://github.com/BytechLabs/Texturion/commit/6267cd89185158c174000672e77e1bbb01e6923c))
+* **clients:** put your business details in one short card ([#1333](https://github.com/BytechLabs/Texturion/issues/1333)) ([c6b0aa0](https://github.com/BytechLabs/Texturion/commit/c6b0aa02029a8b85898eb5bc8e34022ba8c0b57b))
+* **clients:** set hours, days off and emergency texts in fewer steps ([#1328](https://github.com/BytechLabs/Texturion/issues/1328)) ([369be1e](https://github.com/BytechLabs/Texturion/commit/369be1eaa32f7fc8a4865846cc838de1e4eedeb2))
+* **clients:** show photos and files on notes in the conversation ([#1329](https://github.com/BytechLabs/Texturion/issues/1329)) ([0ba12d5](https://github.com/BytechLabs/Texturion/commit/0ba12d53bb7c743ca58be68854c059185ba2ab8b))
+* **clients:** show what Lou does and where to find it ([#1317](https://github.com/BytechLabs/Texturion/issues/1317)) ([0bd2f02](https://github.com/BytechLabs/Texturion/commit/0bd2f02cb586de79843d2cdec3a2c8513b150a98))
+* **clients:** start business hours from a usual week ([#1321](https://github.com/BytechLabs/Texturion/issues/1321)) ([24ab163](https://github.com/BytechLabs/Texturion/commit/24ab1637b17e7ffaf71dcaffa6a78896779f401f))
+* **clients:** use a recorded voicemail greeting right away ([#1324](https://github.com/BytechLabs/Texturion/issues/1324)) ([d1603b3](https://github.com/BytechLabs/Texturion/commit/d1603b31ec65a196ded11c4de26694dc24f19601))
+
+
+### Bug Fixes
+
+* **clients:** let team members leave a workspace from their account ([#1332](https://github.com/BytechLabs/Texturion/issues/1332)) ([ff21514](https://github.com/BytechLabs/Texturion/commit/ff215141d1a9ce5becb3fcbc6c7be7cca053a74e))
+* **clients:** put waiting customers at the top of For you ([#1313](https://github.com/BytechLabs/Texturion/issues/1313)) ([6e50757](https://github.com/BytechLabs/Texturion/commit/6e507576f6e6e70157450d9f2342c189189637a2))
+* **clients:** say a customer's local time in one plain sentence ([#1331](https://github.com/BytechLabs/Texturion/issues/1331)) ([81cdb41](https://github.com/BytechLabs/Texturion/commit/81cdb416a0c932ff72006b214de6efec14a8a2f6))
+* **clients:** show unknown callers in the reader's language ([#1320](https://github.com/BytechLabs/Texturion/issues/1320)) ([9f9a01a](https://github.com/BytechLabs/Texturion/commit/9f9a01a3804c77fe63a89b1e8ca5f02a14256971))
+
 ## [0.29.2](https://github.com/BytechLabs/Texturion/compare/ios-v0.29.1...ios-v0.29.2) (2026-12-22)
 
 

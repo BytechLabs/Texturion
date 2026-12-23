@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.26.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.25.3...shared-v0.26.0) (2026-12-23)
+
+
+### Features
+
+* **clients:** change your caller ID name in one step ([#1325](https://github.com/BytechLabs/Texturion/issues/1325)) ([1713449](https://github.com/BytechLabs/Texturion/commit/1713449ed6d1a8e0cec7a8fb1f1d7529b5ff9b8a))
+* **clients:** choose how often you are notified in one step ([#1326](https://github.com/BytechLabs/Texturion/issues/1326)) ([6f90775](https://github.com/BytechLabs/Texturion/commit/6f90775c8b5f041757d2673c5621f2be6eb4ffdf))
+* **clients:** list only customers who need an answer in For you ([#1335](https://github.com/BytechLabs/Texturion/issues/1335)) ([1611a29](https://github.com/BytechLabs/Texturion/commit/1611a298242027cf7ff517f71553ffcf1ed969ec))
+* **clients:** put your business details in one short card ([#1333](https://github.com/BytechLabs/Texturion/issues/1333)) ([c6b0aa0](https://github.com/BytechLabs/Texturion/commit/c6b0aa02029a8b85898eb5bc8e34022ba8c0b57b))
+* **clients:** set hours, days off and emergency texts in fewer steps ([#1328](https://github.com/BytechLabs/Texturion/issues/1328)) ([369be1e](https://github.com/BytechLabs/Texturion/commit/369be1eaa32f7fc8a4865846cc838de1e4eedeb2))
+* **clients:** use a recorded voicemail greeting right away ([#1324](https://github.com/BytechLabs/Texturion/issues/1324)) ([d1603b3](https://github.com/BytechLabs/Texturion/commit/d1603b31ec65a196ded11c4de26694dc24f19601))
+* **web:** show what each customer wrote on For you ([#1312](https://github.com/BytechLabs/Texturion/issues/1312)) ([aa1e0cc](https://github.com/BytechLabs/Texturion/commit/aa1e0cc319f6b4eb7b2e0e54a0ad07a74e95d2ff))
+
+
+### Bug Fixes
+
+* **clients:** let team members leave a workspace from their account ([#1332](https://github.com/BytechLabs/Texturion/issues/1332)) ([ff21514](https://github.com/BytechLabs/Texturion/commit/ff215141d1a9ce5becb3fcbc6c7be7cca053a74e))
+* **clients:** put waiting customers at the top of For you ([#1313](https://github.com/BytechLabs/Texturion/issues/1313)) ([6e50757](https://github.com/BytechLabs/Texturion/commit/6e507576f6e6e70157450d9f2342c189189637a2))
+* **clients:** say a customer's local time in one plain sentence ([#1331](https://github.com/BytechLabs/Texturion/issues/1331)) ([81cdb41](https://github.com/BytechLabs/Texturion/commit/81cdb416a0c932ff72006b214de6efec14a8a2f6))
+
 ## [0.25.3](https://github.com/BytechLabs/Texturion/compare/shared-v0.25.2...shared-v0.25.3) (2026-12-22)
 
 
