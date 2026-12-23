@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CalendarAttentionItem } from "@/lib/api/calendar";
-import type { Call, ForYou, SpamReviewItem } from "@/lib/api/types";
+import type { Call, ConversationSnippet, ForYou, SpamReviewItem } from "@/lib/api/types";
 import { countDistinctWork, ForYouView } from "./for-you-view";
 
 // Hoisted mock state the hooks read; tests seed it before rendering.
@@ -465,6 +465,76 @@ describe(countDistinctWork, () => {
         triage: null,
       }),
     ).toBe(0);
+  });
+});
+
+describe("a waiting customer's row says what they want", () => {
+  const said = (over: Partial<ConversationSnippet> = {}): ConversationSnippet => ({
+    id: "m-1",
+    direction: "inbound",
+    body: "Water is coming through the ceiling",
+    created_at: new Date().toISOString(),
+    has_attachments: false,
+    attachment_count: 0,
+    attachment_kind: null,
+    ...over,
+  });
+
+  it("shows the message in every queue", () => {
+    state.calls = [];
+    state.forYou = queue({
+      waiting_on_you: [{ ...waitingItem, last_message: said() }],
+      unread: [
+        { ...waitingItem, conversation_id: "conv-u", last_message: said({ body: "Any time Friday?" }) },
+      ],
+      triage: {
+        conversations: [
+          { ...waitingItem, conversation_id: "conv-t", last_message: said({ body: "Need a quote" }) },
+        ],
+        tasks: [],
+      },
+    });
+    const html = render();
+    expect(html).toContain("Water is coming through the ceiling");
+    expect(html).toContain("Any time Friday?");
+    expect(html).toContain("Need a quote");
+  });
+
+  it("marks the crew's own last word, and names a message with no words by what it carries", () => {
+    state.forYou = queue({
+      waiting_on_you: [
+        { ...waitingItem, last_message: said({ direction: "outbound", body: "On my way" }) },
+        {
+          ...waitingItem,
+          conversation_id: "conv-v",
+          last_message: said({
+            body: "",
+            has_attachments: true,
+            attachment_count: 1,
+            attachment_kind: "audio",
+          }),
+        },
+      ],
+    });
+    const html = render();
+    expect(html).toContain("You: On my way");
+    expect(html).toContain("Audio message");
+  });
+
+  it("keeps the overdue task and the follow-up note, which the message cannot say", () => {
+    state.forYou = queue({
+      waiting_on_you: [{ ...waitingItem, has_overdue_task: true, last_message: said() }],
+      follow_ups: [{ ...followUpItem, last_message: said({ body: "Let me think about it" }) }],
+    });
+    const html = render();
+    expect(html).toContain("Overdue task");
+    expect(html).toContain("chase the quote");
+    expect(html).toContain("Let me think about it");
+  });
+
+  it("still names the customer when the server sends no message", () => {
+    state.forYou = queue({ waiting_on_you: [waitingItem] });
+    expect(render()).toContain("Wendy Lead");
   });
 });
 

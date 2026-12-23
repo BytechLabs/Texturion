@@ -1,7 +1,7 @@
 "use client";
 
 import { ListSkeleton } from "@/components/ui/list-skeleton";
-import { ArrowRight, Check, LayoutGrid, Plus, RotateCcw, Search } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid, Lock, Plus, RotateCcw, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -41,13 +41,14 @@ import {
 } from "@/lib/api/me-company";
 import type {
   Call,
+  ContactSummary,
+  ConversationSnippet,
   ForYou,
   ForYouFollowUp,
   ForYouTask,
   ForYouTextAlert,
   ForYouTriageConversation,
   ForYouTriageTask,
-  ForYouUnread,
   ForYouWaiting,
   SpamReviewItem,
 } from "@/lib/api/types";
@@ -76,6 +77,7 @@ import { SatisfactionCard } from "@/components/for-you/satisfaction-card";
 import { WhileYouWait } from "@/components/for-you/while-you-wait";
 import { addPanel, avatarInitials, DASHBOARD_PANEL_IDS, DASHBOARD_TILE_LABELS, dashboardTiles, defaultDashboardLayout, LAYOUT_PANEL_IDS, movePanel, movePanelTo, nextPanelSize, normaliseHiddenPanels, QUEUE_PANEL_IDS, removePanel, resizePanel } from '@loonext/shared';
 import type { DashboardLayout, DashboardPanelId, DashboardTile, DashboardTileId, LayoutPanelId } from '@loonext/shared';
+import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import { cn } from "@/lib/utils";
 import { headlineWork } from "@/lib/for-you/headline";
 import { LoadError } from "@/components/ui/load-error";
@@ -173,46 +175,89 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
   );
 }
 
-// --- Waiting on you — my open/waiting threads, urgency-sorted server-side. ---
+/**
+ * One conversation in any queue: who, when, and what they said, so a member can
+ * decide what to answer first without opening each thread. `reason` adds only
+ * what the section's own heading does not already say.
+ */
+function ConversationQueueRow({
+  item,
+  unread = false,
+  tag,
+  reason,
+  warn,
+}: {
+  item: {
+    conversation_id: string;
+    contact: ContactSummary | null;
+    last_message_at: string;
+    last_message?: ConversationSnippet | null;
+  };
+  unread?: boolean;
+  tag?: string;
+  reason?: string;
+  warn?: boolean;
+}) {
+  const t = useT();
+  const name = contactDisplayName(item.contact);
+  const preview = item.last_message ? previewLine(previewFromSnippet(item.last_message), t) : "";
+  return (
+    <Card href={`/inbox/${item.conversation_id}`}>
+      <Avatar name={name} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="min-w-0 truncate text-[13.5px] font-semibold text-app-ink">{name}</span>
+          {tag && (
+            <span className="shrink-0 rounded-full bg-app-tint px-2 py-[2px] text-[10.5px] font-semibold text-app-olive-deep">
+              {tag}
+            </span>
+          )}
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            {unread && (
+              <>
+                <span aria-hidden className="size-1.5 rounded-full bg-app-olive" />
+                <span className="sr-only">{t("inbox.forYouSectionUnread")}</span>
+              </>
+            )}
+            <Timestamp at={item.last_message_at} style="short" className="text-[11.5px] text-app-muted-2" />
+          </span>
+        </span>
+        {preview && (
+          <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-app-ink-soft">
+            {item.last_message?.direction === "note" && (
+              <Lock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={1.75} aria-hidden />
+            )}
+            {preview}
+          </span>
+        )}
+        {reason && (
+          <span className="mt-0.5 block">
+            <Why text={reason} warn={warn} />
+          </span>
+        )}
+      </span>
+    </Card>
+  );
+}
 
 function WaitingRow({ item }: { item: ForYouWaiting }) {
   const t = useT();
-  const name = contactDisplayName(item.contact);
-  const why = item.has_overdue_task
-    ? t("inbox.forYouWhyOverdueTask")
-    : (item.unread
-      ? t("inbox.forYouWhyUnread", {
-          when: formatTimestamp(item.last_message_at, { style: "long", t }),
-        })
-      : t("inbox.forYouWhyWaiting", {
-          when: formatTimestamp(item.last_message_at, { style: "long", t }),
-        }));
   return (
-    <Card href={`/inbox/${item.conversation_id}`}>
-      {item.unread && (
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-app-olive" />
-      )}
-      <Avatar name={name} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-semibold text-app-ink">
-          {name}
-        </span>
-        <span className="mt-0.5 block">
-          <Why text={why} warn={item.has_overdue_task} />
-        </span>
-      </span>
-    </Card>
+    <ConversationQueueRow
+      item={item}
+      unread={item.unread}
+      reason={item.has_overdue_task ? t("inbox.forYouWhyOverdueTask") : undefined}
+      warn
+    />
   );
 }
 
 /**
  * #293 — a follow-up reminder that has come due.
  *
- * The row leads with the REASON, not the contact's last message time, because
- * that is what the member wrote down and the only thing that makes the card
- * actionable three days later: "chase the quote" is a job, "Chase this" is a
- * chore. Falls back to the naming the queue uses everywhere else when no
- * reason was given.
+ * The reason is what the member wrote down, and the only thing that makes the
+ * card actionable three days later: "chase the quote" is a job, "Chase this" is
+ * a chore. Falls back to naming the silence when no reason was given.
  *
  * `warn` is deliberately off. An overdue task is somebody late on their own
  * commitment; this is a customer who has not answered yet, which is ordinary.
@@ -221,8 +266,7 @@ function WaitingRow({ item }: { item: ForYouWaiting }) {
  */
 function FollowUpRow({ item }: { item: ForYouFollowUp }) {
   const t = useT();
-  const name = contactDisplayName(item.contact);
-  const why = item.note
+  const reason = item.note
     ? t("inbox.forYouWhyFollowUpNote", {
         note: item.note,
         when: formatTimestamp(item.due_at, { style: "long", t }),
@@ -230,19 +274,7 @@ function FollowUpRow({ item }: { item: ForYouFollowUp }) {
     : t("inbox.forYouWhyNoReply", {
         when: formatTimestamp(item.last_message_at, { style: "long", t }),
       });
-  return (
-    <Card href={`/inbox/${item.conversation_id}`}>
-      <Avatar name={name} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-semibold text-app-ink">
-          {name}
-        </span>
-        <span className="mt-0.5 block">
-          <Why text={why} />
-        </span>
-      </span>
-    </Card>
-  );
+  return <ConversationQueueRow item={item} unread={item.unread} reason={reason} />;
 }
 
 // --- My tasks — overdue/soon; inline complete (optimistic + undo). ---
@@ -341,56 +373,16 @@ function TaskRow({ task }: { task: ForYouTask }) {
   );
 }
 
-// --- Unread — my conversations with unread inbound. ---
-
-function UnreadRow({ item }: { item: ForYouUnread }) {
-  const t = useT();
-  const name = contactDisplayName(item.contact);
-  return (
-    <Card href={`/inbox/${item.conversation_id}`}>
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-app-olive" />
-      <Avatar name={name} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-semibold text-app-ink">
-          {name}
-        </span>
-        <span className="mt-0.5 block">
-          <Why
-            text={t("inbox.forYouWhyUnread", {
-              when: formatTimestamp(item.last_message_at, { style: "long", t }),
-            })}
-          />
-        </span>
-      </span>
-    </Card>
-  );
-}
-
-// --- Triage (owner/admin) — unassigned leads + tasks to dispatch. ---
+// --- Triage — unassigned leads + tasks to dispatch. ---
 
 function TriageConvRow({ item }: { item: ForYouTriageConversation }) {
   const t = useT();
-  const name = contactDisplayName(item.contact);
   return (
-    <Card href={`/inbox/${item.conversation_id}`}>
-      {item.unread && (
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-app-olive" />
-      )}
-      <Avatar name={name} />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2">
-          <span className="min-w-0 truncate text-[13.5px] font-semibold text-app-ink">
-            {name}
-          </span>
-          <span className="shrink-0 rounded-full bg-app-tint px-2 py-[2px] text-[10.5px] font-semibold text-app-olive-deep">
-            {t("inbox.forYouNewLead")}
-          </span>
-        </span>
-        <span className="mt-0.5 block">
-          <Why text={formatTimestamp(item.last_message_at, { style: "long", t })} />
-        </span>
-      </span>
-    </Card>
+    <ConversationQueueRow
+      item={item}
+      unread={item.unread}
+      tag={item.status === "new" ? t("inbox.forYouNewLead") : undefined}
+    />
   );
 }
 
@@ -1263,7 +1255,7 @@ function ForYouSections({
     unread: unread.length > 0 && (
       <Section id="for-you-unread" label={t("inbox.forYouSectionUnread")} count={unreadTotal}>
         {unread.map((item) => (
-          <UnreadRow key={item.conversation_id} item={item} />
+          <ConversationQueueRow key={item.conversation_id} item={item} unread />
         ))}
         <Overflow
           shown={unread.length}

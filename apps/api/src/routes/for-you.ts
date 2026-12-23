@@ -22,9 +22,15 @@
  *        p_company_id + p_user_id + the caller's lead flag (owner/admin). No
  *        cursor — each section is a small bounded card list (D23); the Worker
  *        injects the clock so "overdue" is testable.
+ *
+ *        Every conversation row carries `last_message`, the same preview the
+ *        inbox list embeds, so a member can tell what somebody wants without
+ *        opening the thread.
  */
 import { Hono } from "hono";
 import { z } from "zod";
+
+import { mmsMediaKind } from "@loonext/shared";
 
 import { requireCapability } from "../auth/company";
 import { resolveNumberAccess } from "../auth/number-access";
@@ -42,6 +48,88 @@ export const forYouRoutes = new Hono<AppEnv>();
  */
 const SECTION_LIMIT = 20;
 const lineQuery = z.uuid().optional();
+
+/** The inbox list's preview length (api_list_conversations). */
+const PREVIEW_CHARS = 160;
+
+/** Which kind names a mixed set of attachments, in the inbox list's order. */
+const NAMED_KINDS = ["image", "audio", "video"] as const;
+
+interface QueueRow {
+  conversation_id: string;
+}
+
+interface Queue {
+  follow_ups?: QueueRow[];
+  waiting_on_you: QueueRow[];
+  unread: QueueRow[];
+  triage: { conversations: QueueRow[] } | null;
+}
+
+interface NewestMessage {
+  id: string;
+  direction: string;
+  body: string;
+  created_at: string;
+  message_attachments: { content_type: string | null }[];
+}
+
+function toPreview(message: NewestMessage) {
+  const kinds = message.message_attachments.map((a) => mmsMediaKind(a.content_type));
+  return {
+    id: message.id,
+    direction: message.direction,
+    body: message.body.slice(0, PREVIEW_CHARS),
+    created_at: message.created_at,
+    has_attachments: kinds.length > 0,
+    attachment_count: kinds.length,
+    attachment_kind:
+      kinds.length === 0 ? null : (NAMED_KINDS.find((kind) => kinds.includes(kind)) ?? "file"),
+  };
+}
+
+/** Adds each row's newest message. The queue has already dropped hidden numbers. */
+async function withPreviews<T extends Queue>(
+  db: ReturnType<typeof getDb>,
+  companyId: string,
+  queue: T,
+): Promise<T> {
+  const sections = [
+    queue.follow_ups ?? [],
+    queue.waiting_on_you,
+    queue.unread,
+    queue.triage?.conversations ?? [],
+  ];
+  const ids = [...new Set(sections.flat().map((row) => row.conversation_id))];
+  if (ids.length === 0) return queue;
+
+  const rows = unwrap<{ id: string; messages: NewestMessage[] }[]>(
+    await db
+      .from("conversations")
+      .select("id,messages(id,direction,body,created_at,message_attachments(content_type))")
+      .eq("company_id", companyId)
+      .in("id", ids)
+      .is("messages.deleted_at", null)
+      .order("created_at", { referencedTable: "messages", ascending: false })
+      .order("id", { referencedTable: "messages", ascending: false })
+      .limit(1, { referencedTable: "messages" }),
+    "for-you previews",
+  );
+  const newest = new Map(rows.map((row) => [row.id, row.messages[0]]));
+  const add = <R extends QueueRow>(row: R) => {
+    const message = newest.get(row.conversation_id);
+    return { ...row, last_message: message ? toPreview(message) : null };
+  };
+  return {
+    ...queue,
+    ...(queue.follow_ups ? { follow_ups: queue.follow_ups.map(add) } : {}),
+    waiting_on_you: queue.waiting_on_you.map(add),
+    unread: queue.unread.map(add),
+    triage: queue.triage
+      ? { ...queue.triage, conversations: queue.triage.conversations.map(add) }
+      : null,
+  };
+}
 
 forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) => {
   const lineId = parseWith(lineQuery, c.req.query("phone_number_id"));
@@ -63,7 +151,7 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
     role,
   });
 
-  const result = unwrap<Record<string, unknown>>(
+  const queue = unwrap<Queue>(
     await db.rpc(lineId ? "api_for_you_by_line" : "api_for_you", {
       p_company_id: c.get("companyId"),
       p_user_id: c.get("userId"),
@@ -75,5 +163,5 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
     "for-you read-model",
   );
 
-  return c.json(result);
+  return c.json(await withPreviews(db, c.get("companyId"), queue));
 });
