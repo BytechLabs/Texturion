@@ -38,26 +38,14 @@ import { NewContactDialog } from "@/components/contacts/new-contact-dialog";
 import { VoicemailTranscript } from "@/components/calls/voicemail-transcript";
 import { avatarColorClass } from "@/components/shell/avatar-color";
 import { useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/provider';
 import type { Call } from "@/lib/api/types";
 import { useAiSettings } from "@/lib/api/ai-settings";
 import { useActiveCompany } from "@/lib/company/provider";
-import { callOutcomeLabel } from "@/lib/format/call";
-import { formatPhone } from "@/lib/format/phone";
+import { callerName, callOutcomeLabel, knownCaller } from "@/lib/format/call";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
-
-/** The one caller-identity resolution (#210 reuses it on the Ongoing card):
- *  linked contact name, else the CNAM dip, else the formatted number. */
-export function callerName(call: Call, t: Translate): string {
-  if (call.contact_name) return call.contact_name;
-  // D43: the CNAM-dipped carrier name, when the owner enabled the lookup.
-  if (call.caller_name) return call.caller_name;
-  if (call.caller_e164) return formatPhone(call.caller_e164);
-  return t("shell.unknownCaller");
-}
 
 /** #133: a small muted direction glyph on the meta line — at a glance,
  *  who called whom. Inbound misses get PhoneMissed, every other inbound
@@ -141,7 +129,7 @@ export function CallRow({ call }: { call: Call }) {
           avatarColorClass(call.contact_id || name),
         )}
       >
-        {avatarInitials(name)}
+        {avatarInitials(knownCaller(call) ?? "")}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">

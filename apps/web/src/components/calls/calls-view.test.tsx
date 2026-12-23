@@ -193,6 +193,8 @@ describe("CallsView (#129)", () => {
     ];
     const html = render();
     expect(html).toContain("Unknown caller");
+    // The avatar has nobody to picture, so it is not "UC".
+    expect(html).toContain(">?</span>");
     // Scheduled is a tab above the log, not a link from the call.
     expect(html.replaceAll('href="/inbox/scheduled"', "")).not.toContain('href="/inbox/');
   });
