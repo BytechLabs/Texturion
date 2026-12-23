@@ -1218,9 +1218,10 @@ private struct ThreadBody: View {
             ? contactName
             : bubbleAuthorName(message, names: names)
         let doneByName: String? = message.done_by_user_id.flatMap { names[$0] }
-        let onSelectPhone: (@MainActor (String) -> Void)? = canLinkPhones
-            ? { messagePhone = MessagePhoneSelection(number: $0) }
-            : nil
+        var onSelectPhone: (@MainActor (String) -> Void)?
+        if canLinkPhones {
+            onSelectPhone = { messagePhone = MessagePhoneSelection(number: $0) }
+        }
         return MessageBubble(
             message: message,
             authorName: authorName,
