@@ -156,8 +156,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 
   // Calling
   entry("calling", "missed-call-text-back",
-    ["Text back a missed call", "missed call", "text back", "auto text missed", "mctb"],
-    ["Texto après un appel manqué", "appel manqué", "texto de rappel", "rappeler"]),
+    ["Text back missed calls", "missed call", "text back", "auto text missed", "mctb"],
+    ["Texter après les appels manqués", "appel manqué", "texto de rappel", "rappeler"]),
   entry("calling", "voicemail",
     ["Voicemail", "greeting", "transcript", "message box", "answering machine", "record greeting", "custom greeting", "recording", "own voice"],
     ["Messagerie vocale", "message d'accueil", "transcription", "boîte vocale", "répondeur", "enregistrer un message", "message d'accueil personnalisé", "enregistrement", "votre propre voix"]),

@@ -84,13 +84,12 @@ object SettingsMoreStrings : AppStrings.Section {
             "A recording that will not play falls back to the " +
             "words below, so a caller never hears silence.",
         "settingsMore.afterHoursCalls" to "After-hours calls",
-        "settingsMore.afterHoursRingEveryone" to "Ring everyone, day or night",
+        "settingsMore.afterHoursRingEveryone" to "Ring everyone",
         "settingsMore.afterHoursOnCallOnly" to "Ring only whoever's on call",
-        "settingsMore.afterHoursVoicemail" to "Take a message",
+        "settingsMore.afterHoursVoicemail" to "Send to voicemail",
         "settingsMore.afterHoursHint" to
-            "Outside this number's hours. With nobody on call, the " +
-            "last two still differ — one rings the crew anyway, " +
-            "the other takes a message.",
+            "Outside this number's hours. If nobody is on call, “Ring only " +
+            "whoever's on call” rings everyone.",
         "settingsMore.ringHow" to "How the phones ring",
         "settingsMore.ringAll" to "All at once",
         "settingsMore.ringInTurn" to "One at a time",
@@ -1192,9 +1191,8 @@ object SettingsMoreStrings : AppStrings.Section {
         // turn are the same number, and a translation that let them drift would
         // be telling a tech two different things about their own phone.
         "settingsMore.ringCeilingLine" to
-            "{targets} people could be rung by a call to this number, and one " +
-            "call rings {limit}. Everyone still takes turns — a different {limit} " +
-            "ring each time — but nobody is rung on every call.",
+            "{targets} people can answer this number, but each call rings only {limit} of " +
+            "them. They take turns.",
 
         // -- What the app calls itself inside an authenticator (#228) ---------
         // Web translates its own factor name (`tfaAuthenticatorFactorName`), so
@@ -1328,13 +1326,12 @@ object SettingsMoreStrings : AppStrings.Section {
             "Un enregistrement qui ne joue pas est remplacé par les mots " +
             "ci-dessous : un appelant n'entend jamais le silence.",
         "settingsMore.afterHoursCalls" to "Appels hors des heures",
-        "settingsMore.afterHoursRingEveryone" to "Faire sonner tout le monde, jour et nuit",
+        "settingsMore.afterHoursRingEveryone" to "Faire sonner tout le monde",
         "settingsMore.afterHoursOnCallOnly" to "Faire sonner seulement la personne de garde",
-        "settingsMore.afterHoursVoicemail" to "Prendre un message",
+        "settingsMore.afterHoursVoicemail" to "Envoyer à la messagerie vocale",
         "settingsMore.afterHoursHint" to
-            "En dehors des heures de cette ligne. Sans personne de garde, les " +
-            "deux derniers choix diffèrent encore : l'un fait sonner l'équipe " +
-            "quand même, l'autre prend un message.",
+            "En dehors des heures de cette ligne. Si personne n'est de garde, « Faire " +
+            "sonner seulement la personne de garde » fait sonner tout le monde.",
         "settingsMore.ringHow" to "Comment les téléphones sonnent",
         "settingsMore.ringAll" to "Tous en même temps",
         "settingsMore.ringInTurn" to "Un à la fois",
@@ -2500,10 +2497,8 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- #366: a crew bigger than one call can ring ----------------------
         "settingsMore.ringCeilingLine" to
-            "{targets} personnes pourraient être jointes par un appel à ce numéro, " +
-            "et un appel en fait sonner {limit}. Tout le monde passe à tour de " +
-            "rôle — {limit} personnes différentes à chaque appel — mais personne " +
-            "n'est joint à tous les appels.",
+            "{targets} personnes peuvent répondre à ce numéro, mais chaque appel n'en fait " +
+            "sonner que {limit}. Elles se relaient.",
 
         "settingsMore.tfaFactorName" to "Loonext sur Android",
 

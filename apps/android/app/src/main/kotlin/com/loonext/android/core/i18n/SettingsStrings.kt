@@ -924,11 +924,10 @@ private val CALLING_EN = mapOf(
     "settings.emergencyCallingDisclosure" to
         "Loonext does not provide 911 or E911. Use a mobile phone or landline to call emergency services.",
     "settings.callingHostedOnly" to
-        "In-app calling needs a number whose calls come through Loonext. Calls to " +
-        "your text-enabled landline stay with your existing carrier, so these " +
-        "settings won't apply until you add or transfer a Loonext number.",
+        "Calls to your text-enabled landline stay with your carrier. These settings apply " +
+        "once you add or transfer a Loonext number.",
 
-    "settings.textBackTitle" to "Text back a missed call",
+    "settings.textBackTitle" to "Missed calls",
     // THE MESSAGE ITSELF, not a description of it: this is the placeholder
     // AND the preview of what the caller receives. Both languages are copied
     // character for character out of `packages/shared/src/locale.ts`, which
@@ -940,13 +939,10 @@ private val CALLING_EN = mapOf(
     "settings.textBackDefault" to
         "Sorry we missed your call! This is {business_name}. Reply here with your " +
         "address and what you need, and we'll get you booked in.",
-    "settings.textBackIntro" to
-        "When a call to your business number goes unanswered, we send the caller " +
-        "one text so they can book by reply, instead of calling the next number on " +
-        "their list.",
     "settings.textBackSwitch" to "Text back missed calls",
     "settings.textBackSwitchHelp" to
-        "Fires once per caller when a call goes unanswered.",
+        "When nobody answers, we text the caller so they can reply instead of calling " +
+        "someone else.",
     "settings.textBackUsTextingOff" to
         "Callers with US numbers won't get this text: US texting isn't on for this " +
         "workspace. Canadian callers get it now.",
@@ -969,117 +965,62 @@ private val CALLING_EN = mapOf(
         "Only owners and admins can change the voicemail greeting.",
 
     "settings.screeningTitle" to "Call screening",
-    "settings.screeningIntro" to
-        "What happens when the carrier thinks an incoming call is spam.",
-    "settings.screeningOff" to "Off",
-    "settings.screeningFlag" to "Label suspicious calls",
-    "settings.screeningFlagDetail" to
-        "The carrier's verdict shows on the call as “Spam likely”, but every call " +
-        "still rings the team.",
-    "settings.screeningDivert" to "Send suspicious calls to voicemail",
+    "settings.screeningIntro" to "What happens when the phone network flags a call as likely spam.",
+    "settings.screeningOff" to "Ring as usual",
+    "settings.screeningOffDetail" to "No warning is shown.",
+    "settings.screeningFlag" to "Ring with a warning",
+    "settings.screeningFlagDetail" to "The call shows “Spam likely”.",
+    "settings.screeningDivert" to "Send to voicemail",
     "settings.screeningDivertDetail" to
-        "Flagged callers skip the ring and go straight to voicemail. A real customer " +
-        "who gets misflagged can still leave a message.",
+        "A real customer flagged by mistake can still leave a message.",
     "settings.screeningUpdated" to "Call screening updated.",
     "settings.screeningReadOnly" to "Only owners and admins can change call screening.",
 
     "settings.ringTitle" to "How the phones ring",
-    "settings.ringIntro" to
-        "When a call comes in, every phone on the crew can ring together, or they " +
-        "can join one at a time so whoever answers most gets first refusal.",
     "settings.ringAll" to "All at once",
-    "settings.ringAllDetail" to
-        "What happens today. Every phone on the crew rings for the whole time, and " +
-        "the first to pick up takes the call.",
+    "settings.ringAllDetail" to "The first person to pick up takes the call.",
     "settings.ringInTurn" to "One at a time",
     "settings.ringInTurnDetail" to
-        "The longest-serving member's phone rings first, alone. Twelve seconds later " +
-        "the next joins them, then the next — nobody's phone is ever cut off mid-reach.",
+        "The longest-serving person's phone rings first. Another joins every 12 seconds.",
     "settings.ringHowLong" to "How long they ring",
-    "settings.ringSecondsLabel" to "{seconds} seconds · about {rings} rings",
-    "settings.ringInTurnNoteOne" to
-        "Then the caller gets your greeting. In {seconds} seconds, 1 phone gets a " +
-        "turn — anyone after that never rings on this number.",
-    "settings.ringInTurnNote" to
-        "Then the caller gets your greeting. In {seconds} seconds, {phones} phones " +
-        "get a turn — anyone after that never rings on this number.",
-    "settings.ringAllNote" to
-        "Then the caller gets your greeting. Longer than 45 seconds isn't offered: " +
-        "the call legs themselves end there, so it would be ringing nobody could hear.",
+    "settings.ringSecondsLabel" to "{seconds} seconds (about {rings} rings)",
+    "settings.ringInTurnNoteOne" to "In {seconds} seconds, only one phone rings.",
+    "settings.ringInTurnNote" to "In {seconds} seconds, up to {phones} phones ring.",
     "settings.ringUpdated" to "Ringing updated.",
     "settings.ringLengthUpdated" to "Ring length updated.",
     "settings.ringReadOnly" to "Only owners and admins can change how the phones ring.",
 
     "settings.afterHoursTitle" to "After hours",
-    "settings.afterHoursIntro" to
-        "Outside your business hours a call can ring everyone, ring only whoever's " +
-        "on call, or go straight to a message. Most small crews are best on the " +
-        "first one.",
     "settings.afterHoursNoHours" to
-        "You haven't set business hours yet, so nothing here can happen — every hour " +
-        "is a working hour until you do. Set them under Hours.",
-    "settings.afterHoursRingEveryone" to "Ring everyone, day or night",
-    "settings.afterHoursRingEveryoneDetail" to
-        "What happens today. Every call rings the whole crew whatever the clock says.",
+        "Calls ring your team at any time, because your business hours aren't set.",
+    "settings.afterHoursSetHours" to "Set business hours",
+    "settings.afterHoursRingEveryone" to "Ring everyone",
+    "settings.afterHoursRingEveryoneDetail" to "Same as during business hours.",
     "settings.afterHoursOnCallOnly" to "Ring only whoever's on call",
-    "settings.afterHoursOnCallOnlyDetail" to
-        "After hours, the phone rings for the person holding the on-call shift and " +
-        "nobody else. With no shift set, everyone rings — we never leave a call " +
-        "reaching nobody.",
-    "settings.afterHoursVoicemail" to "Take a message",
-    "settings.afterHoursVoicemailDetail" to
-        "After hours, the caller goes straight to your greeting instead of ringing " +
-        "out first — unless somebody is on call, who still rings.",
+    "settings.afterHoursOnCallOnlyDetail" to "If nobody is on call, everyone's phone rings.",
+    "settings.afterHoursVoicemail" to "Send to voicemail",
+    "settings.afterHoursVoicemailDetail" to "If someone is on call, their phone still rings.",
     "settings.afterHoursUpdated" to "After-hours calling updated.",
     "settings.afterHoursUsualGreeting" to "Your usual greeting",
     "settings.afterHoursReadOnly" to
         "Only owners and admins can change after-hours calling.",
 
     "settings.callerIdTitle" to "Caller ID",
-    "settings.callerIdIntro" to
-        "What people see when you call them, and what you see when they call you.",
-    "settings.callerIdOutboundHeading" to "Your outbound display name",
-    "settings.callerIdNone" to "No display name",
-    "settings.callerIdUsingCompanyName" to "Using your company name",
-    "settings.callerIdCustom" to "Custom display name",
+    "settings.callerIdOutboundHeading" to "Name customers see when you call",
+    "settings.callerIdNone" to "Not set",
     "settings.callerIdChange" to "Change",
-    "settings.callerIdPending" to
-        "Caller ID update submitted. Carriers usually show the new name within 1 to " +
-        "3 days.",
-    "settings.callerIdNewNameLabel" to "New display name",
+    "settings.callerIdPending" to "A new name can take up to 3 days to show.",
     "settings.callerIdNewNameHelp" to
-        "Shown on US caller ID when you call customers. Letters, digits, and spaces, " +
-        "15 characters max. Canadian display names are set by the receiving carrier, " +
-        "so this mainly helps your US calls.",
-    "settings.callerIdInvalid" to "1 to 15 letters, digits, or spaces.",
-    "settings.callerIdInvalidError" to
-        "The display name must be 1 to 15 letters, digits, or spaces.",
-    "settings.callerIdUseCompanyName" to "Use company name instead",
-    "settings.callerIdReview" to "Review change",
-    "settings.callerIdConfirm" to "Update your caller ID to \"{name}\"?",
-    "settings.callerIdConfirmCompanyName" to
-        "Update your caller ID to \"{name}\" (your company name)?",
-    "settings.callerIdConfirmNote" to
-        "Carriers refresh their name databases on their own schedule, so the new " +
-        "name can take a few days to show on calls.",
-    "settings.callerIdSubmit" to "Update caller ID",
-    "settings.callerIdSubmitting" to "Submitting…",
-    "settings.callerIdSubmitted" to "Caller ID update submitted to carriers.",
-    "settings.callerIdGoBack" to "Go back",
+        "Up to 15 letters, numbers and spaces. Shows on calls to US numbers within 3 days. " +
+        "Clear it to use your business name.",
+    "settings.callerIdInvalid" to "Use only letters, numbers and spaces, up to 15 characters.",
+    "settings.callerIdSubmitted" to "Caller ID saved.",
     "settings.callerIdLookup" to "Look up who's calling",
     "settings.callerIdLookupHelp" to
-        "Shows the caller's network-registered name on incoming calls when they " +
-        "aren't in your contacts yet.",
+        "Shows the registered name of callers who aren't in your contacts.",
     "settings.callerIdReadOnly" to
         "Only owners and admins can change caller ID settings.",
 
-    "settings.minutesFooter" to
-        "Your plan includes {minutes} calling minutes a month, both directions. " +
-        "Details live in Settings › Usage.",
-    "settings.minutesFooterOverage" to
-        "Your plan includes {minutes} calling minutes a month, both directions. Past " +
-        "that, extra minutes bill at 1¢ each up to your spending cap. Details live " +
-        "in Settings › Usage.",
 )
 
 private val CALLING_FR = mapOf(
@@ -1102,25 +1043,21 @@ private val CALLING_FR = mapOf(
     "settings.emergencyCallingDisclosure" to
         "Loonext ne fournit pas de service 911 ou E911. Utilisez un téléphone mobile ou fixe pour joindre les services d’urgence.",
     "settings.callingHostedOnly" to
-        "Les appels dans l'application exigent un numéro dont les appels passent par " +
-        "Loonext. Les appels vers votre ligne fixe compatible texto restent chez " +
-        "votre fournisseur actuel : ces réglages ne s'appliqueront donc pas tant que " +
-        "vous n'aurez pas ajouté ou transféré un numéro Loonext.",
+        "Les appels vers votre ligne fixe activée pour les textos restent chez votre " +
+        "fournisseur. Ces réglages s'appliqueront dès que vous ajouterez ou transférerez un " +
+        "numéro Loonext.",
 
-    "settings.textBackTitle" to "Répondre par texto à un appel manqué",
+    "settings.textBackTitle" to "Appels manqués",
     // `FR_CA_COPY.missedCallTextBack` in `packages/shared/src/locale.ts`,
     // character for character — accents and all left as the wire has them.
     "settings.textBackDefault" to
         "Desole, nous avons manque votre appel. Ici {business_name}. " +
         "Repondez ici avec votre adresse et ce dont vous avez besoin, " +
         "et nous vous trouverons une place.",
-    "settings.textBackIntro" to
-        "Quand un appel à votre numéro d'entreprise reste sans réponse, nous " +
-        "envoyons un seul texto à l'appelant pour qu'il puisse réserver en " +
-        "répondant, au lieu d'appeler le numéro suivant sur sa liste.",
     "settings.textBackSwitch" to "Répondre par texto aux appels manqués",
     "settings.textBackSwitchHelp" to
-        "Part une seule fois par appelant lorsqu'un appel reste sans réponse.",
+        "Quand personne ne répond, nous textons l'appelant pour qu'il réponde au lieu " +
+        "d'appeler ailleurs.",
     "settings.textBackUsTextingOff" to
         "Les appelants avec un numéro américain ne recevront pas ce texto : les " +
         "textos vers les États-Unis ne sont pas activés pour cet espace de travail. " +
@@ -1148,49 +1085,31 @@ private val CALLING_FR = mapOf(
 
     "settings.screeningTitle" to "Filtrage des appels",
     "settings.screeningIntro" to
-        "Ce qui se passe quand le fournisseur juge qu'un appel entrant est du " +
-        "pourriel.",
-    "settings.screeningOff" to "Désactivé",
-    "settings.screeningFlag" to "Signaler les appels suspects",
-    "settings.screeningFlagDetail" to
-        "Le verdict du fournisseur s'affiche sur l'appel comme « Pourriel probable », " +
-        "mais chaque appel fait quand même sonner l'équipe.",
-    "settings.screeningDivert" to "Envoyer les appels suspects à la boîte vocale",
+        "Ce qui se passe quand le réseau téléphonique signale un appel comme du pourriel " +
+        "probable.",
+    "settings.screeningOff" to "Faire sonner normalement",
+    "settings.screeningOffDetail" to "Aucun avertissement n'est affiché.",
+    "settings.screeningFlag" to "Faire sonner avec un avertissement",
+    "settings.screeningFlagDetail" to "L'appel affiche « Probablement du pourriel ».",
+    "settings.screeningDivert" to "Envoyer à la messagerie vocale",
     "settings.screeningDivertDetail" to
-        "Les appelants signalés ne font pas sonner et vont directement à la boîte " +
-        "vocale. Un vrai client signalé par erreur peut quand même laisser un message.",
+        "Un vrai client signalé par erreur peut quand même laisser un message.",
     "settings.screeningUpdated" to "Filtrage des appels mis à jour.",
     "settings.screeningReadOnly" to
         "Seuls les propriétaires et les administrateurs peuvent modifier le filtrage " +
         "des appels.",
 
     "settings.ringTitle" to "Comment les téléphones sonnent",
-    "settings.ringIntro" to
-        "Quand un appel entre, tous les téléphones de l'équipe peuvent sonner " +
-        "ensemble, ou se joindre un à la fois pour que la personne qui répond le " +
-        "plus souvent ait le premier choix.",
     "settings.ringAll" to "Tous en même temps",
-    "settings.ringAllDetail" to
-        "Ce qui se passe aujourd'hui. Chaque téléphone de l'équipe sonne pendant " +
-        "toute la durée, et la première personne à décrocher prend l'appel.",
+    "settings.ringAllDetail" to "La première personne qui décroche prend l'appel.",
     "settings.ringInTurn" to "Un à la fois",
     "settings.ringInTurnDetail" to
-        "Le téléphone du membre le plus ancien sonne en premier, seul. Douze " +
-        "secondes plus tard, le suivant se joint à lui, puis le suivant — le " +
-        "téléphone de personne n'est jamais coupé en pleine sonnerie.",
+        "Le téléphone de la personne la plus ancienne sonne en premier. Un autre s'ajoute " +
+        "toutes les 12 secondes.",
     "settings.ringHowLong" to "Durée de la sonnerie",
-    "settings.ringSecondsLabel" to "{seconds} secondes · environ {rings} sonneries",
-    "settings.ringInTurnNoteOne" to
-        "Ensuite, l'appelant entend votre message d'accueil. En {seconds} secondes, " +
-        "1 téléphone a son tour — les suivants ne sonnent jamais sur cette ligne.",
-    "settings.ringInTurnNote" to
-        "Ensuite, l'appelant entend votre message d'accueil. En {seconds} secondes, " +
-        "{phones} téléphones ont leur tour — les suivants ne sonnent jamais sur " +
-        "cette ligne.",
-    "settings.ringAllNote" to
-        "Ensuite, l'appelant entend votre message d'accueil. Au-delà de 45 secondes, " +
-        "ce n'est pas offert : les segments d'appel se terminent là, la sonnerie ne " +
-        "serait donc entendue par personne.",
+    "settings.ringSecondsLabel" to "{seconds} secondes (environ {rings} sonneries)",
+    "settings.ringInTurnNoteOne" to "En {seconds} secondes, un seul téléphone sonne.",
+    "settings.ringInTurnNote" to "En {seconds} secondes, jusqu'à {phones} téléphones sonnent.",
     "settings.ringUpdated" to "Sonnerie mise à jour.",
     "settings.ringLengthUpdated" to "Durée de sonnerie mise à jour.",
     "settings.ringReadOnly" to
@@ -1198,28 +1117,18 @@ private val CALLING_FR = mapOf(
         "dont les téléphones sonnent.",
 
     "settings.afterHoursTitle" to "Après les heures",
-    "settings.afterHoursIntro" to
-        "En dehors de vos heures d'ouverture, un appel peut faire sonner tout le " +
-        "monde, ne faire sonner que la personne de garde, ou aller directement à un " +
-        "message. La première option convient à la plupart des petites équipes.",
     "settings.afterHoursNoHours" to
-        "Vous n'avez pas encore défini d'heures d'ouverture : rien ici ne peut donc " +
-        "se produire — chaque heure est une heure de travail tant que ce n'est pas " +
-        "fait. Définissez-les sous Heures d'ouverture.",
-    "settings.afterHoursRingEveryone" to "Faire sonner tout le monde, jour et nuit",
-    "settings.afterHoursRingEveryoneDetail" to
-        "Ce qui se passe aujourd'hui. Chaque appel fait sonner toute l'équipe, peu " +
-        "importe l'heure.",
-    "settings.afterHoursOnCallOnly" to "Ne faire sonner que la personne de garde",
+        "Les appels font sonner votre équipe à toute heure, car vos heures d'ouverture ne " +
+        "sont pas définies.",
+    "settings.afterHoursSetHours" to "Définir les heures d'ouverture",
+    "settings.afterHoursRingEveryone" to "Faire sonner tout le monde",
+    "settings.afterHoursRingEveryoneDetail" to "Comme pendant vos heures d'ouverture.",
+    "settings.afterHoursOnCallOnly" to "Faire sonner seulement la personne de garde",
     "settings.afterHoursOnCallOnlyDetail" to
-        "Après les heures, le téléphone sonne pour la personne qui assure la garde " +
-        "et pour personne d'autre. Sans garde définie, tout le monde sonne — nous ne " +
-        "laissons jamais un appel n'atteindre personne.",
-    "settings.afterHoursVoicemail" to "Prendre un message",
+        "Si personne n'est de garde, le téléphone de tout le monde sonne.",
+    "settings.afterHoursVoicemail" to "Envoyer à la messagerie vocale",
     "settings.afterHoursVoicemailDetail" to
-        "Après les heures, l'appelant entend directement votre message d'accueil au " +
-        "lieu de faire sonner d'abord — sauf si quelqu'un est de garde, auquel cas " +
-        "son téléphone sonne.",
+        "Si quelqu'un est de garde, son téléphone sonne quand même.",
     "settings.afterHoursUpdated" to "Appels après les heures mis à jour.",
     "settings.afterHoursUsualGreeting" to "Votre message d'accueil habituel",
     "settings.afterHoursReadOnly" to
@@ -1227,55 +1136,24 @@ private val CALLING_FR = mapOf(
         "après les heures.",
 
     "settings.callerIdTitle" to "Afficheur",
-    "settings.callerIdIntro" to
-        "Ce que les gens voient quand vous les appelez, et ce que vous voyez quand " +
-        "ils vous appellent.",
-    "settings.callerIdOutboundHeading" to "Votre nom d'affichage sortant",
-    "settings.callerIdNone" to "Aucun nom d'affichage",
-    "settings.callerIdUsingCompanyName" to "Le nom de votre entreprise est utilisé",
-    "settings.callerIdCustom" to "Nom d'affichage personnalisé",
+    "settings.callerIdOutboundHeading" to "Nom que vos clients voient quand vous appelez",
+    "settings.callerIdNone" to "Non défini",
     "settings.callerIdChange" to "Modifier",
-    "settings.callerIdPending" to
-        "Mise à jour de l'afficheur soumise. Les fournisseurs affichent " +
-        "habituellement le nouveau nom en 1 à 3 jours.",
-    "settings.callerIdNewNameLabel" to "Nouveau nom d'affichage",
+    "settings.callerIdPending" to "Un nouveau nom peut prendre jusqu'à 3 jours à apparaître.",
     "settings.callerIdNewNameHelp" to
-        "Affiché sur l'afficheur américain quand vous appelez des clients. Lettres, " +
-        "chiffres et espaces, 15 caractères au maximum. Les noms d'affichage " +
-        "canadiens sont fixés par le fournisseur qui reçoit l'appel : ceci aide donc " +
-        "surtout vos appels vers les États-Unis.",
-    "settings.callerIdInvalid" to "De 1 à 15 lettres, chiffres ou espaces.",
-    "settings.callerIdInvalidError" to
-        "Le nom d'affichage doit compter de 1 à 15 lettres, chiffres ou espaces.",
-    "settings.callerIdUseCompanyName" to "Utiliser plutôt le nom de l'entreprise",
-    "settings.callerIdReview" to "Réviser la modification",
-    "settings.callerIdConfirm" to "Remplacer votre afficheur par « {name} » ?",
-    "settings.callerIdConfirmCompanyName" to
-        "Remplacer votre afficheur par « {name} » (le nom de votre entreprise) ?",
-    "settings.callerIdConfirmNote" to
-        "Les fournisseurs actualisent leurs bases de noms selon leur propre horaire : " +
-        "le nouveau nom peut donc mettre quelques jours à apparaître sur les appels.",
-    "settings.callerIdSubmit" to "Mettre l'afficheur à jour",
-    "settings.callerIdSubmitting" to "Envoi…",
-    "settings.callerIdSubmitted" to
-        "Mise à jour de l'afficheur soumise aux fournisseurs.",
-    "settings.callerIdGoBack" to "Revenir",
+        "Jusqu'à 15 lettres, chiffres et espaces. S'affiche sur les appels vers les " +
+        "États-Unis d'ici 3 jours. Videz le champ pour utiliser le nom de votre entreprise.",
+    "settings.callerIdInvalid" to
+        "Utilisez seulement des lettres, des chiffres et des espaces, 15 caractères au " +
+        "maximum.",
+    "settings.callerIdSubmitted" to "Afficheur enregistré.",
     "settings.callerIdLookup" to "Chercher qui appelle",
     "settings.callerIdLookupHelp" to
-        "Affiche le nom enregistré au réseau de l'appelant sur les appels entrants " +
-        "quand il n'est pas encore dans vos clients.",
+        "Affiche le nom enregistré des appelants qui ne font pas partie de vos clients.",
     "settings.callerIdReadOnly" to
         "Seuls les propriétaires et les administrateurs peuvent modifier les " +
         "réglages de l'afficheur.",
 
-    "settings.minutesFooter" to
-        "Votre forfait comprend {minutes} minutes d'appel par mois, dans les deux " +
-        "sens. Les détails se trouvent dans Paramètres › Utilisation.",
-    "settings.minutesFooterOverage" to
-        "Votre forfait comprend {minutes} minutes d'appel par mois, dans les deux " +
-        "sens. Au-delà, les minutes supplémentaires sont facturées 1 ¢ chacune " +
-        "jusqu'à votre plafond de dépenses. Les détails se trouvent dans " +
-        "Paramètres › Utilisation.",
 )
 
 // ---------------------------------------------------------------------------

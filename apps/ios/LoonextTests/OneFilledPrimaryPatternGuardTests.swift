@@ -25,7 +25,6 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
         Allowed(file: "Features/Onboarding/MemberOrientation.swift", extra: 1, reason: "Start working and Next are the last step and every other step of one sheet."),
         Allowed(file: "Features/Settings/BillingSection.swift", extra: 1, reason: "Resubscribe (a cancelled plan) and Resume (a paused plan) are different states of the plan card."),
         Allowed(file: "Features/Settings/CalendarFeedCard.swift", extra: 1, reason: "Create (no feed yet) and Done (the link is showing) are two states of one card."),
-        Allowed(file: "Features/Settings/CallingSection.swift", extra: 1, reason: "Review and Confirm are two steps of one change; the editor hides while the confirmation shows."),
         Allowed(file: "Features/Settings/PortCards.swift", extra: 2, reason: "Submit and Fix-and-resubmit belong to different port statuses, and the sheet's Check and Start are two steps of one sheet."),
         Allowed(file: "Features/Settings/ReminderRulesCard.swift", extra: 1, reason: "Set up the usual shows only when nothing is unsaved and there are no rules; Save shows only when there are rules or something to save."),
         Allowed(file: "Features/Settings/TwoFactorCard.swift", extra: 1, reason: "The passkey branch and the authenticator-only branch are alternatives; the other action is outline."),

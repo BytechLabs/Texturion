@@ -5,9 +5,11 @@ import { CallEffectNote } from "@/components/settings/call-effect-note";
 import { GreetingRecorder } from "@/components/settings/greeting-recorder";
 import { SettingChoiceNote } from "@/components/settings/setting-choice-note";
 import { hasBusinessHours } from "@loonext/shared";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { SettingsCard } from "@/components/settings/section";
@@ -40,11 +42,9 @@ import { useVoicemailGreetings } from "@/lib/api/voicemail-greetings";
  *   nothing to somebody deciding; "only whoever's on call — everyone else's
  *   phone stays quiet" is the actual thing they are choosing.
  *
- * - **A setting that cannot fire says so.** With no business hours set there is
- *   no "after hours", so this whole card is inert — and an owner who picks
- *   "take a message" and sees nothing ever happen has been failed silently,
- *   which is the worst kind. The warning sits at the top, before the choice,
- *   and names where to fix it. *Applying: Meaningful Highlights & Context.*
+ * - **No hours, no choices.** With no business hours set there is no "after
+ *   hours", so a choice here would do nothing. The card says what happens to
+ *   calls and leads to the hours instead. *Applying: Zen of Clarity.*
  *
  * - **The greeting picker only appears once it can matter.** A recording for a
  *   situation that never routes anywhere is a control with no effect.
@@ -81,8 +81,6 @@ export function AfterHoursCallsCard({
   const greetings = useVoicemailGreetings(canEdit && active !== "ring_everyone");
   const recordings = greetings.data?.data ?? [];
 
-  const hoursSet = hasBusinessHours(company.business_hours);
-
   function choose(value: CompanyView["after_hours_calls"]) {
     if (value === active) return;
     setError(null);
@@ -115,20 +113,19 @@ export function AfterHoursCallsCard({
     );
   }
 
-  return (
-    <SettingsCard id="after-hours-calls"
-      title={t("settings.afterHoursTitle")}
-      description={t("settings.afterHoursDescription")}
-    >
-      {!hoursSet && (
-        <p
-          role="status"
-          className="mb-3 rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5 text-xs"
-        >
-          {t("settings.afterHoursNoHours")}
-        </p>
-      )}
+  if (!hasBusinessHours(company.business_hours)) {
+    return (
+      <SettingsCard id="after-hours-calls" title={t("settings.afterHoursTitle")}>
+        <p className="text-sm text-muted-foreground">{t("settings.afterHoursNoHours")}</p>
+        <Button asChild variant="outline" size="sm" className="mt-3">
+          <Link href="/settings/away-reply#business-hours">{t("settings.afterHoursSetHours")}</Link>
+        </Button>
+      </SettingsCard>
+    );
+  }
 
+  return (
+    <SettingsCard id="after-hours-calls" title={t("settings.afterHoursTitle")}>
       <ChoiceCards
         ariaLabel={t("settings.afterHoursGroupAria")}
         value={active}

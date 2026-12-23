@@ -449,7 +449,7 @@ private struct NumberCard: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-        } else if let ceiling = ringCeilingLine(number) {
+        } else if let ceiling = ringCeilingLine(number, locale: appLocale) {
             // #366: a crew bigger than one call can ring. Shown to EVERY
             // member, not only owners, because the person who most needs it is
             // the tech wondering why their phone rings less than a

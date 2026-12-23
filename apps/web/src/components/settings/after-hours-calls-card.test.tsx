@@ -67,23 +67,12 @@ describe("#278 after-hours calling", () => {
     expect(chosen.textContent).toMatch(/ring everyone/i);
   });
 
-  it("AH-C2: with no hours set, the card says nothing here can happen", () => {
-    // THE ONE THAT MATTERS. Without hours there is no after-hours, so the
-    // whole card is inert — and the failure is invisible unless it is said.
-    render(
-      <AfterHoursCallsCard company={company({ business_hours: {} })} canEdit />,
+  it("AH-C2: with no hours set, it offers the hours instead of choices that would do nothing", () => {
+    render(<AfterHoursCallsCard company={company({ business_hours: {} })} canEdit />);
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByRole("link", { name: "Set business hours" }).getAttribute("href")).toBe(
+      "/settings/away-reply#business-hours",
     );
-    const notice = screen.getByRole("status");
-    expect(notice.textContent).toMatch(/haven't set business hours/i);
-    // And it names where to fix it, rather than leaving them to hunt.
-    expect(notice.textContent).toMatch(/hours/i);
-  });
-
-  it("AH-C2b: with hours set, the warning is gone", () => {
-    // The pair matters more than either half: a notice that always shows is
-    // furniture, and furniture is not read.
-    render(<AfterHoursCallsCard company={company()} canEdit />);
-    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("AH-C3: each option says what a caller and a crew actually get", () => {
@@ -96,8 +85,8 @@ describe("#278 after-hours calling", () => {
     // The widen-on-uncertainty rule is stated where it is chosen, because a
     // crew that believes nobody rings when no shift is set would set one they
     // do not need.
-    expect(options[1].textContent).toMatch(/everyone rings|no shift/i);
-    expect(options[2].textContent).toMatch(/straight to your greeting/i);
+    expect(options[1].textContent).toMatch(/everyone's phone rings/i);
+    expect(options[2].textContent).toMatch(/voicemail/i);
   });
 
   it("AH-C4: choosing sends exactly the one field", () => {

@@ -23,7 +23,6 @@ class RetiredWordsTest {
         "contactsTasks.labelField" to "the name of a custom field's label",
         "contactsTasks.importPropertiesLead" to "a vCard label typed beside a number, a file-format term",
         "contactsTasks.importParameterNote" to "a vCard property parameter, a file-format term",
-        "settings.screeningFlag" to "call screening flags a call with a caller-ID label",
     )
 
     /** "Thread" is retired for "conversation", the record the menus already name. */
