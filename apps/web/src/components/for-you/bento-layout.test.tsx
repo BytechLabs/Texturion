@@ -7,7 +7,7 @@
  * ResizeObserver has said anything (happy-dom's never does), with every panel
  * measured at the width it is drawn at.
  */
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BENTO_GAP, BentoLayout } from './bento-layout';
@@ -57,7 +57,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("BentoLayout first paint", () => {
   it("is packed into columns in the first commit, with no ResizeObserver report", () => {
@@ -95,5 +98,32 @@ describe("BentoLayout first paint", () => {
 
     await waitFor(() => expect(frame.className).toContain("transition-[top,left]"));
     expect(frame.className).not.toContain("width");
+  });
+
+  it("puts a panel that fills in late straight into its place", async () => {
+    const reports = new Map<Element, (height: number) => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        disconnect = vi.fn();
+        observe: (element: Element) => void;
+        constructor(callback: (entries: unknown[]) => void) {
+          this.observe = (element) => {
+            reports.set(element, (height) =>
+              callback([{ contentRect: { width: CONTAINER_WIDTH, height } }]),
+            );
+          };
+        }
+      },
+    );
+    const root = render(<BentoLayout cells={cells()} />).container;
+    const late = frameOf(root, "pipeline");
+    await waitFor(() => expect(frameOf(root, "tasks").className).toContain("transition-[top,left]"));
+    expect(late.style.visibility).toBe("hidden");
+
+    act(() => reports.get(late)!(80));
+    expect(late.style.visibility).toBe("");
+    expect(late.className).not.toContain("transition");
+    await waitFor(() => expect(late.className).toContain("transition-[top,left]"));
   });
 });
