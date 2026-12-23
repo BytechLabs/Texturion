@@ -90,10 +90,10 @@ describe.each(["signup", "login", "reset-password"] as const)(
       expect(submitButton(html)).not.toContain('disabled=""');
     });
 
-    it("renders the widget container and blocks submit until a token exists", async () => {
+    it("renders the widget container and leaves submit live, since pressing it waits for the check", async () => {
       const html = await renderPage(page, FAKE_SITE_KEY);
       expect(html).toContain('data-slot="turnstile"');
-      expect(submitButton(html)).toContain('disabled=""');
+      expect(submitButton(html)).not.toContain('disabled=""');
     });
   },
 );

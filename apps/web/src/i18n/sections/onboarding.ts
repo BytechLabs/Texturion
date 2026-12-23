@@ -559,8 +559,10 @@ export const onboardingEn = {
 
   // ── The front door's captcha ──────────────────────────────────────────────
   securityCheckAria: "Security check",
+  securityCheckRunning: "Running a quick security check…",
+  securityCheckNeedsYou: "Complete the check above to continue.",
   securityCheckFailed:
-    "We couldn't load the security check. Refresh the page and try again.",
+    "The security check didn't finish. Check your connection and try again.",
   captchaNotConfigured: "Captcha isn't configured in this environment.",
 
   // ── Help on the front door (WCAG 3.2.6) ────────────────────────────────────
@@ -1181,8 +1183,10 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── The front door's captcha ──────────────────────────────────────────────
   securityCheckAria: "Vérification de sécurité",
+  securityCheckRunning: "Vérification de sécurité en cours…",
+  securityCheckNeedsYou: "Terminez la vérification ci-dessus pour continuer.",
   securityCheckFailed:
-    "Nous n'avons pas pu charger la vérification de sécurité. Actualisez la page et réessayez.",
+    "La vérification de sécurité n'a pas abouti. Vérifiez votre connexion et réessayez.",
   captchaNotConfigured:
     "Le captcha n'est pas configuré dans cet environnement.",
 
