@@ -492,12 +492,9 @@ export const settingsEn = {
   emergencyReplyHelp:
     "Sent once per hour, at most, to a customer who texts one of these words. " +
     "Say what is true for your business.",
-  emergencyUsingDefault: " · using the default",
-  emergencyPreviewLabel: "What the customer receives",
-  emergencySafetyNote:
-    "“{line}” is always added and can't be edited. You decide what is " +
-    "promised; whether someone in danger is told where else to turn isn't " +
-    "ours to leave out.",
+  emergencyMessageLabel: "Your emergency reply",
+  autoMessageClear: "Clear the box to go back to the default.",
+  emergencySafetyNote: "“{line}” is always added after it and can't be edited.",
   emergencySaved: "Emergency settings saved.",
   emergencySaveFailed: "Couldn't save your emergency settings. Try again.",
   emergencyToggleFailed: "Couldn't change that. Try again.",
@@ -1262,12 +1259,10 @@ export const settingsFr: Translated<typeof settingsEn> = {
   emergencyReplyHelp:
     "Envoyée au plus une fois par heure à un client qui texte l'un de ces " +
     "mots. Dites ce qui est vrai pour votre entreprise.",
-  emergencyUsingDefault: " · valeur par défaut utilisée",
-  emergencyPreviewLabel: "Ce que le client reçoit",
+  emergencyMessageLabel: "Votre réponse d'urgence",
+  autoMessageClear: "Videz le champ pour revenir au texte par défaut.",
   emergencySafetyNote:
-    "« {line} » est toujours ajouté et ne peut pas être modifié. Vous décidez " +
-    "de ce qui est promis ; dire à une personne en danger où s'adresser " +
-    "ailleurs n'est pas à nous de l'omettre.",
+    "« {line} » est toujours ajouté à la suite et ne peut pas être modifié.",
   emergencySaved: "Réglages d'urgence enregistrés.",
   emergencySaveFailed:
     "Impossible d'enregistrer vos réglages d'urgence. Réessayez.",

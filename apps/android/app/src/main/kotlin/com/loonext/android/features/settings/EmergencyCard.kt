@@ -32,7 +32,6 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
@@ -76,9 +75,16 @@ fun EmergencyCard(
     // to make somebody think the feature is broken.
     var words by remember(savedWords) { mutableStateOf(savedWords) }
     var draft by remember { mutableStateOf("") }
-    var message by remember(company.emergency_message) {
-        mutableStateOf(company.emergency_message.orEmpty())
-    }
+    // The line every reply ends with, in the language the customer is sent.
+    val safetyLine = AppStrings.translate(company.locale, EMERGENCY_SAFETY_LINE_KEY)
+    val defaultText = defaultMessage(
+        company.locale,
+        "settings.emergencyDefault",
+        company.emergency_message,
+        company.emergency_effective_message.removeSuffix(" $safetyLine"),
+    )
+    val savedMessage = company.emergency_message ?: defaultText
+    var message by remember(savedMessage) { mutableStateOf(savedMessage) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -110,22 +116,12 @@ fun EmergencyCard(
             }
         }
     }
-    val trimmedMessage = message.trim()
     val dirty = words != savedWords ||
-        trimmedMessage != company.emergency_message.orEmpty().trim()
-
-    // The composed preview: the owner's body (or the product default) followed
-    // by the sentence no setting removes. The server's composed message is the
-    // truth whenever nothing is unsaved, which is why it shows when empty.
-    val safetyLine = t(EMERGENCY_SAFETY_LINE_KEY)
-    val previewBody = trimmedMessage.ifEmpty { company.emergency_effective_message }
-    val preview =
-        if (previewBody.contains(safetyLine)) previewBody
-        else "$previewBody $safetyLine"
+        customMessage(message, defaultText) != customMessage(savedMessage, defaultText)
 
     val tooManyWords = t("settings.emergencyTooManyWords")
     val keepOneWord = t("settings.emergencyKeepOneWord")
-    val savedMessage = t("settings.emergencySaved")
+    val savedNotice = t("settings.emergencySaved")
 
     fun addWord() {
         val raw = draft.trim()
@@ -266,37 +262,15 @@ fun EmergencyCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp),
         )
-        OutlinedTextField(
+        // An owner has to see that one sentence follows whatever they write, or
+        // they will believe they removed it and find out from a customer.
+        AutoMessageField(
             value = message,
-            onValueChange = { if (it.length <= 1000) message = it },
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            minLines = 3,
+            defaultText = defaultText,
+            maxLength = 1000,
             enabled = canEdit && !saving,
-            placeholder = { Text(company.emergency_effective_message) },
-            supportingText = {
-                Text(
-                    if (company.emergency_message_is_custom) {
-                        t("settings.emergencyCount", "count" to message.length.toString())
-                    } else {
-                        t(
-                            "settings.emergencyCountDefault",
-                            "count" to message.length.toString(),
-                        )
-                    },
-                )
-            },
-        )
-
-        // The honest part of this screen. An owner editing the body needs to see
-        // that one sentence follows it whatever they write — otherwise they will
-        // believe they removed it, and find out from a customer.
-        Spacer(Modifier.height(12.dp))
-        PreviewBubble(label = t("settings.emergencyPreviewLabel"), text = preview)
-        Text(
-            t("settings.emergencySafetyLineNote", "line" to safetyLine),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
+            onChange = { message = it },
+            hint = t("settings.emergencySafetyLineNote", "line" to safetyLine),
         )
 
         InlineError(error)
@@ -321,15 +295,11 @@ fun EmergencyCard(
                                         buildJsonArray { words.forEach { add(it) } },
                                     )
                                 }
-                                if (trimmedMessage.isEmpty()) {
-                                    put("emergency_message", JsonNull)
-                                } else {
-                                    put("emergency_message", trimmedMessage)
-                                }
+                                put("emergency_message", customMessage(message, defaultText))
                             }
                             val updated = scope.repo.updateCompany(scope.companyId, body)
                             onCompanyUpdated(updated)
-                            scope.showMessage(savedMessage)
+                            scope.showMessage(savedNotice)
                         } catch (cause: Exception) {
                             error = cause.userMessage(locale)
                         } finally {
@@ -351,9 +321,7 @@ fun EmergencyCard(
 
 /**
  * The one sentence appended to every emergency reply, mirroring
- * `EMERGENCY_SAFETY_LINE` in shared. Read from the catalogue because this
- * screen has to PREVIEW the composed message while the owner is still typing —
- * the server's composed value is a round trip behind.
+ * `EMERGENCY_SAFETY_LINE` in shared.
  *
  * BOTH LANGUAGES ARE THE SERVER'S OWN, copied character for character from
  * `packages/shared/src/locale.ts`. This is the one sentence in the product with

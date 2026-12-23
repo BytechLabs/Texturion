@@ -2356,18 +2356,26 @@ final class SettingsLogicTests: XCTestCase {
 
     // MARK: - #192 text-back (a blank message is legal, sends the default)
 
-    func testBlankTextBackResolvesToTheDefaultNeverBlocksEnabling() {
-        // A blank local edit falls back to the server's effective template.
+    func testTheDefaultAndABlankBoxStoreNothing() {
+        let text = "Thanks for texting us."
+        XCTAssertNil(customMessage(text, defaultText: text))
+        XCTAssertNil(customMessage(" \(text)\n", defaultText: text))
+        XCTAssertNil(customMessage("   ", defaultText: text))
+        XCTAssertEqual(customMessage(" Back at 8. ", defaultText: text), "Back at 8.")
+    }
+
+    func testTheDefaultMessageIsTheServersInTheWorkspacesLanguage() {
+        let key = "settings.awayDefault"
         XCTAssertEqual(
-            mctbSendTemplate(message: "   ", effectiveMessage: "Custom from server"),
-            "Custom from server"
+            defaultMessage(locale: "en", key: key, custom: nil, effective: "From the server"),
+            "From the server"
         )
-        // Blank with no server hint falls back to the bundled default.
-        XCTAssertEqual(mctbSendTemplate(message: "", effectiveMessage: nil), defaultMctbMessage)
-        // A real edit wins and is trimmed.
-        XCTAssertEqual(
-            mctbSendTemplate(message: "  Text us back  ", effectiveMessage: "ignored"),
-            "Text us back"
+        // The server names the owner's words once there are some, so the
+        // default is the app's copy.
+        XCTAssertTrue(
+            defaultMessage(
+                locale: "fr-CA", key: key, custom: "Back at 8.", effective: "Back at 8."
+            ).hasPrefix("Merci de nous avoir ecrit.")
         )
     }
 
