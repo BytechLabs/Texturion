@@ -1,6 +1,8 @@
 import SwiftUI
 
 
+private let weekendKeys: Set<String> = ["sat", "sun"]
+
 /// One weekday row's editable state.
 struct DayForm: Equatable, Sendable {
     let weekday: String
@@ -15,9 +17,18 @@ func toFormState(_ hours: [String: DayHours?]) -> [DayForm] {
         return DayForm(
             weekday: key,
             enabled: window != nil,
-            open: window?.open ?? "09:00",
+            open: window?.open ?? "08:00",
             close: window?.close ?? "17:00"
         )
+    }
+}
+
+/// Monday to Friday at the default times: the week offered before any hours are saved.
+func usualWeek() -> [DayForm] {
+    toFormState([:]).map { day in
+        var day = day
+        day.enabled = !weekendKeys.contains(day.weekday)
+        return day
     }
 }
 
@@ -70,7 +81,11 @@ private struct BusinessHoursCard: View {
         self.scope = scope
         self.company = company
         self.onCompanyUpdated = onCompanyUpdated
-        _days = State(initialValue: toFormState(company.business_hours))
+        _days = State(
+            initialValue: hasBusinessHours(company.business_hours)
+                ? toFormState(company.business_hours)
+                : usualWeek()
+        )
     }
 
     @Environment(\.appLocale) private var appLocale
@@ -80,6 +95,7 @@ private struct BusinessHoursCard: View {
     }
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
+    private var hoursSet: Bool { hasBusinessHours(company.business_hours) }
     private var dirty: Bool { days != toFormState(company.business_hours) }
     private var allValid: Bool {
         days.allSatisfy { !$0.enabled || isValidDayWindow(open: $0.open, close: $0.close) }
@@ -93,8 +109,19 @@ private struct BusinessHoursCard: View {
                 ["timezone": company.timezone.replacingOccurrences(of: "_", with: " ")]
             )
         ) {
-            ForEach($days, id: \.weekday) { $day in
-                WeekdayRow(day: $day, enabled: canEdit && !saving)
+            if !hoursSet {
+                Text(
+                    canEdit
+                        ? t("settings.hoursNotSet") + " " + t("settings.hoursUsualWeek")
+                        : t("settings.hoursNotSet")
+                )
+                .font(.callout)
+                .padding(.bottom, 6)
+            }
+            if hoursSet || canEdit {
+                ForEach($days, id: \.weekday) { $day in
+                    WeekdayRow(day: $day, enabled: canEdit && !saving)
+                }
             }
             if !allValid {
                 ReadOnlyLine(t("settings.hoursInvalid"))
@@ -135,27 +162,6 @@ private struct BusinessHoursCard: View {
             }
             saving = false
         }
-    }
-}
-
-private struct TimeField: View {
-    let label: String
-    @Binding var value: String
-    let enabled: Bool
-
-    var body: some View {
-        TextField(label, text: Binding(
-            get: { value },
-            set: { next in
-                if next.count <= 5 { value = next }
-            }
-        ))
-        .textFieldStyle(.roundedBorder)
-        .font(.callout)
-        .keyboardType(.numbersAndPunctuation)
-        .disabled(!enabled)
-        .foregroundStyle(isValidHhmm(value) ? Color.primary : BrandColor.destructive)
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -238,10 +244,7 @@ private struct AwayReplyCard: View {
             // US workspace.
             // #721: the reply fires outside the hours; with none set, only a
             // closed date sends it.
-            if enabled, !company.business_hours.values.contains(where: { day in
-                guard let day else { return false }
-                return day.open != day.close
-            }) {
+            if enabled, !hasBusinessHours(company.business_hours) {
                 ReachNote(text: t("settings.awayNoHours"))
             }
             if enabled, !usSendApproved(company) {
@@ -382,27 +385,47 @@ struct WeekdayRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Toggle("", isOn: $day.enabled)
-                .labelsHidden()
-                .tint(BrandColor.olive)
-                .disabled(!enabled)
-            Text(weekdayLabels[day.weekday] ?? day.weekday)
-                .font(.callout)
-                .frame(width: 86, alignment: .leading)
-            if day.enabled {
-                TimeField(label: t("settings.hoursOpen"), value: $day.open, enabled: enabled)
-                Text(t("settings.hoursTo"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                TimeField(label: t("settings.hoursClose"), value: $day.close, enabled: enabled)
-            } else {
-                Text(t("settings.hoursClosed"))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Toggle(dayName, isOn: $day.enabled)
+                    .labelsHidden()
+                    .tint(BrandColor.olive)
+                    .disabled(!enabled)
+                Text(dayName).font(.callout)
                 Spacer()
+                if !day.enabled {
+                    Text(t("settings.hoursClosed"))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if day.enabled {
+                HStack(spacing: 10) {
+                    timePicker(t("settings.hoursOpen"), value: $day.open)
+                    Text(t("settings.hoursTo"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    timePicker(t("settings.hoursClose"), value: $day.close)
+                }
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private var dayName: String { weekdayLabel(day.weekday, locale: appLocale) }
+
+    private func timePicker(_ label: String, value: Binding<String>) -> some View {
+        DatePicker(
+            label,
+            selection: Binding(
+                get: { wallClockDate(value.wrappedValue) },
+                set: { value.wrappedValue = wallClockHhmm($0) }
+            ),
+            displayedComponents: .hourAndMinute
+        )
+        .labelsHidden()
+        .disabled(!enabled)
+        .environment(\.timeZone, .gmt)
+        .environment(\.locale, Locale(identifier: appLocale))
     }
 }

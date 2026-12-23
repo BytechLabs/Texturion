@@ -56,14 +56,14 @@ export function WeeklyHoursGrid({
               </Label>
             </div>
             {day.enabled ? (
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex w-full items-center gap-2 text-sm sm:w-auto">
                 <Input
                   type="time"
                   aria-label={t("settingsMore.hoursOpenAria", { day: label })}
                   value={day.open}
                   disabled={disabled}
                   onChange={(e) => onChange(day.weekday, { open: e.target.value })}
-                  className="w-[7.5rem]"
+                  className="min-w-0 flex-1 sm:w-36 sm:flex-none"
                 />
                 <span className="text-muted-foreground">
                   {t("settingsMore.quietTo")}
@@ -74,7 +74,7 @@ export function WeeklyHoursGrid({
                   value={day.close}
                   disabled={disabled}
                   onChange={(e) => onChange(day.weekday, { close: e.target.value })}
-                  className="w-[7.5rem]"
+                  className="min-w-0 flex-1 sm:w-36 sm:flex-none"
                 />
               </div>
             ) : (

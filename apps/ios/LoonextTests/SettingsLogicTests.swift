@@ -2157,11 +2157,28 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertFalse(isValidDayWindow(open: "24:00", close: "17:00"))
     }
 
-    func testFormatHhmmRendersTwelveHourLabels() {
-        XCTAssertEqual(formatHhmm("09:00"), "9:00 AM")
-        XCTAssertEqual(formatHhmm("00:30"), "12:30 AM")
-        XCTAssertEqual(formatHhmm("12:00"), "12:00 PM")
-        XCTAssertEqual(formatHhmm("17:45"), "5:45 PM")
+    func testTheUsualWeekIsMondayToFridayEightToFive() {
+        let week = usualWeek()
+        XCTAssertEqual(week.filter(\.enabled).map(\.weekday), ["mon", "tue", "wed", "thu", "fri"])
+        XCTAssertTrue(week.allSatisfy { $0.open == "08:00" && $0.close == "17:00" })
+    }
+
+    func testAWeekWithNoOpenDayMeansHoursAreNotSet() {
+        let closed: [String: DayHours?] = ["mon": nil, "tue": DayHours(open: "09:00", close: "09:00")]
+        XCTAssertFalse(hasBusinessHours([:]))
+        XCTAssertFalse(hasBusinessHours(closed))
+        XCTAssertTrue(hasBusinessHours(["mon": DayHours(open: "09:00", close: "17:00")]))
+    }
+
+    func testDaysAreNamedInTheReadersLanguage() {
+        XCTAssertEqual(weekdayLabel("mon", locale: MessageLocale.en), "Monday")
+        XCTAssertEqual(weekdayLabel("sun", locale: MessageLocale.frCA), "Dimanche")
+    }
+
+    func testAPickedTimeKeepsItsHourAndMinute() {
+        for time in ["00:00", "08:05", "17:30", "23:59"] {
+            XCTAssertEqual(wallClockHhmm(wallClockDate(time)), time)
+        }
     }
 
     // MARK: - Number picker digit filter

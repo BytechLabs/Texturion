@@ -34,6 +34,7 @@ export const WEEKDAY_ORDER: Weekday[] = [
 
 const DEFAULT_OPEN = "08:00";
 const DEFAULT_CLOSE = "17:00";
+const WEEKEND = new Set<Weekday>(["sat", "sun"]);
 
 /** Build the editor grid (Mon..Sun) from the stored BusinessHours map. */
 export function toFormState(hours: BusinessHours): DayFormState[] {
@@ -44,6 +45,14 @@ export function toFormState(hours: BusinessHours): DayFormState[] {
     }
     return { weekday, enabled: false, open: DEFAULT_OPEN, close: DEFAULT_CLOSE };
   });
+}
+
+/** Monday to Friday at the default times: the week offered before any hours are saved. */
+export function usualWeek(): DayFormState[] {
+  return toFormState({}).map((day) => ({
+    ...day,
+    enabled: !WEEKEND.has(day.weekday),
+  }));
 }
 
 /** Convert the editor grid back to the API BusinessHours map. */

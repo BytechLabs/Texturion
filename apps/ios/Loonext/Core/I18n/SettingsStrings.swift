@@ -872,8 +872,10 @@ private let settingsHoursEn: [String: String] = [
         "When you're open, in {timezone}. Texts that arrive outside these hours can "
         + "get your away reply. This is separate from each customer's texting quiet "
         + "hours.",
-    "settings.hoursInvalid":
-        "Times are 24-hour HH:MM, and open and close can't match.",
+    "settings.hoursNotSet": "No hours are set, so you count as open at any time.",
+    "settings.hoursUsualWeek":
+        "Here is a usual week to start from. Change what differs, then save.",
+    "settings.hoursInvalid": "A day can't open and close at the same time.",
     "settings.hoursSaveAction": "Save hours",
     "settings.hoursSaved": "Business hours saved.",
     "settings.hoursReadOnly": "Only owners and admins can change business hours.",
@@ -915,9 +917,13 @@ private let settingsHoursFr: [String: String] = [
         "Vos heures d'ouverture, selon {timezone}. Les textos qui arrivent en dehors "
         + "de ces heures peuvent recevoir votre réponse d'absence. C'est distinct des "
         + "heures de silence propres à chaque client.",
+    "settings.hoursNotSet":
+        "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
+    "settings.hoursUsualWeek":
+        "Voici une semaine courante pour commencer. Changez ce qui diffère, puis "
+        + "enregistrez.",
     "settings.hoursInvalid":
-        "Les heures s'écrivent HH:MM sur 24 heures, et l'ouverture ne peut pas être "
-        + "identique à la fermeture.",
+        "L'heure d'ouverture ne peut pas être identique à l'heure de fermeture.",
     "settings.hoursSaveAction": "Enregistrer les heures",
     "settings.hoursSaved": "Heures d'ouverture enregistrées.",
     "settings.hoursReadOnly":

@@ -48,21 +48,11 @@ struct DeliveryModesCard: View {
     }
 
     private var summaryTime: Binding<Date> {
-        let clock: Calendar = {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = .gmt
-            return calendar
-        }()
-        let time = (prefs.summary_at ?? OnCall.defaultSummaryTime).split(separator: ":")
-        let hour = time.first.flatMap { Int($0) } ?? 17
-        let minute = time.dropFirst().first.flatMap { Int($0) } ?? 0
-        return Binding(
-            get: { Date(timeIntervalSince1970: Double(hour * 3600 + minute * 60)) },
+        Binding(
+            get: { wallClockDate(prefs.summary_at ?? OnCall.defaultSummaryTime) },
             set: { selected in
-                let components = clock.dateComponents([.hour, .minute], from: selected)
-                guard let hour = components.hour, let minute = components.minute else { return }
                 var updated = prefs
-                updated.summary_at = String(format: "%02d:%02d", hour, minute)
+                updated.summary_at = wallClockHhmm(selected)
                 onSave(updated)
             }
         )

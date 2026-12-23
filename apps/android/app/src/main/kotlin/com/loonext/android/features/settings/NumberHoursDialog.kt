@@ -174,21 +174,22 @@ internal fun NumberHoursDialog(
                             enabled = !pending,
                             onUseWorkspace = { clear("business_hours") },
                         )
+                        if (!hasBusinessHours(state.value.business_hours.value.orEmpty())) {
+                            Text(
+                                t("settings.hoursNotSet"),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                         days.forEach { day ->
-                            Row(
-                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                WeekdayRow(
-                                    day = day,
-                                    enabled = !pending,
-                                    onChange = { updated ->
-                                        days = days.map {
-                                            if (it.weekday == updated.weekday) updated else it
-                                        }
-                                    },
-                                )
-                            }
+                            WeekdayRow(
+                                day = day,
+                                enabled = !pending,
+                                onChange = { updated ->
+                                    days = days.map {
+                                        if (it.weekday == updated.weekday) updated else it
+                                    }
+                                },
+                            )
                         }
                     }
                 }

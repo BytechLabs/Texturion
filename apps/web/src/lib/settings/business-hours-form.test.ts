@@ -7,6 +7,7 @@ import {
   summarizeDay,
   toBusinessHours,
   toFormState,
+  usualWeek,
   WEEKDAY_ORDER,
 } from "./business-hours-form";
 
@@ -31,6 +32,19 @@ describe(toFormState, () => {
     expect(wed.enabled).toBe(false);
     expect(wed.open).toBe("08:00");
     expect(wed.close).toBe("17:00");
+  });
+});
+
+describe(usualWeek, () => {
+  it("is Monday to Friday, eight to five", () => {
+    const hours = { open: "08:00", close: "17:00" };
+    expect(toBusinessHours(usualWeek())).toEqual({
+      mon: hours,
+      tue: hours,
+      wed: hours,
+      thu: hours,
+      fri: hours,
+    });
   });
 });
 

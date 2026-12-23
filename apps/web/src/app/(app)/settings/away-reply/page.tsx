@@ -31,7 +31,12 @@ import { ApiError } from "@/lib/api/error";
 
 import { useT } from "@/i18n/provider";
 import { previewAwayMessage } from "@/lib/settings/away-preview";
-import { isDirty, toBusinessHours, toFormState } from "@/lib/settings/business-hours-form";
+import {
+  isDirty,
+  toBusinessHours,
+  toFormState,
+  usualWeek,
+} from "@/lib/settings/business-hours-form";
 import type { DayFormState } from "@/lib/settings/business-hours-form";
 import type { CompanyView } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -56,16 +61,21 @@ function BusinessHoursCard({
 }) {
   const t = useT();
   const update = useUpdateCompany();
-  const initial = useMemo(
+  const saved = useMemo(
     () => toFormState(company.business_hours),
     [company.business_hours],
   );
-  const [days, setDays] = useState<DayFormState[]>(initial);
+  const hoursSet = hasBusinessHours(company.business_hours);
+  const starting = useMemo(
+    () => (hoursSet ? saved : usualWeek()),
+    [hoursSet, saved],
+  );
+  const [days, setDays] = useState<DayFormState[]>(starting);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => setDays(initial), [initial]);
+  useEffect(() => setDays(starting), [starting]);
 
-  const dirty = isDirty(days, initial);
+  const dirty = isDirty(days, saved);
 
   function patchDay(weekday: string, patch: Partial<DayFormState>) {
     setDays((prev) =>
@@ -108,16 +118,24 @@ function BusinessHoursCard({
       }
     >
       <div className="space-y-3">
+        {!hoursSet && (
+          <p className="text-sm">
+            {t("settingsMore.hoursNotSet")}
+            {canEdit && ` ${t("appShell.hoursUsualWeek")}`}
+          </p>
+        )}
         {/*
           #307: the same grid a single number's hours use. Two copies would
           have drifted the first time either was touched.
         */}
-        <WeeklyHoursGrid
-          days={days}
-          disabled={!canEdit || update.isPending}
-          idPrefix="open"
-          onChange={patchDay}
-        />
+        {(hoursSet || canEdit) && (
+          <WeeklyHoursGrid
+            days={days}
+            disabled={!canEdit || update.isPending}
+            idPrefix="open"
+            onChange={patchDay}
+          />
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

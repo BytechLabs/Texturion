@@ -8,16 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,9 +29,9 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.NotificationPrefs
 import com.loonext.android.core.oncall.OnCall
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
+import com.loonext.android.ui.common.TimePickerSheet
 import java.time.LocalTime
 
 /**
@@ -58,7 +54,6 @@ import java.time.LocalTime
  * Mirrors the web and iOS cards; `OnCallCopyTest` keeps the words identical.
  */
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun DeliveryModesCard(
     prefs: NotificationPrefs,
     onSave: (NotificationPrefs) -> Unit,
@@ -198,20 +193,14 @@ fun DeliveryModesCard(
     }
 
     if (summaryPickerOpen) {
-        val timeState = rememberTimePickerState(initialHour = summaryTime.hour, initialMinute = summaryTime.minute)
-        AppSheet(onDismissRequest = { summaryPickerOpen = false }) {
-            Column(
-                Modifier.fillMaxWidth().padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(t("domain.deliverySummaryAt"), style = MaterialTheme.typography.titleMedium)
-                TimePicker(state = timeState)
-                Button(onClick = {
-                    summaryPickerOpen = false
-                    onSave(prefs.copy(summary_at = LocalTime.of(timeState.hour, timeState.minute).toString()))
-                }) { Text(t("common.save")) }
-            }
-        }
+        TimePickerSheet(
+            title = t("domain.deliverySummaryAt"),
+            initial = summaryTime,
+            onDismiss = { summaryPickerOpen = false },
+            onPick = { time ->
+                summaryPickerOpen = false
+                onSave(prefs.copy(summary_at = time.toString()))
+            },
+        )
     }
 }
