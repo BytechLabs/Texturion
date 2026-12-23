@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { TasksPage } from "@/components/tasks/tasks-page";
+import { PageFrame } from "@/components/ui/page-frame";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata = {
@@ -25,13 +26,13 @@ export default function TasksRoute() {
 
 function TasksLoading() {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-6 md:px-6 md:py-8">
+    <PageFrame className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <Skeleton className="h-8 w-24" />
         <Skeleton className="h-9 w-56" />
       </div>
       <Skeleton className="h-9 w-full max-w-md" />
       <ListSkeleton rows={5} className="pt-2" />
-    </div>
+    </PageFrame>
   );
 }

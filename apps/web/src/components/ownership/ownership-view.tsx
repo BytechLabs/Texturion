@@ -132,7 +132,7 @@ export function OwnershipView() {
   const workspace = membership.name?.trim() || t("misc.ownershipThisWorkspace");
 
   return (
-    // Narrower than the working surfaces (max-w-2xl, not 5xl): one decision
+    // Narrower than the working surfaces (max-w-2xl, not PageFrame): one decision
     // per page, and a paragraph somebody has to actually read before they
     // press anything. Zen of Clarity.
     <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6 md:px-6 md:py-8">
