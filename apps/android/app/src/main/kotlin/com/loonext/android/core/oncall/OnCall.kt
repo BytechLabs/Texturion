@@ -58,20 +58,15 @@ object OnCall {
         Preset("week", say(PRESET_WEEK_KEY, locale), say(PRESET_WEEK_DETAIL_KEY, locale)),
     )
 
-    val PRESETS: List<Preset> get() = presets()
-
     /** Nobody holding it — states the CONSEQUENCE, which is the decision. */
     const val NOBODY_KEY = "domain.onCallNobody"
-    val NOBODY: String get() = say(NOBODY_KEY)
 
     const val UNTIL_KEY = "domain.onCallUntil"
     val UNTIL: String get() = say(UNTIL_KEY)
 
     const val ESCALATION_KEY = "domain.onCallEscalation"
-    val ESCALATION: String get() = say(ESCALATION_KEY)
 
     const val READ_ONLY_KEY = "domain.onCallReadOnly"
-    val READ_ONLY: String get() = say(READ_ONLY_KEY)
 
     /**
      * One whole sentence rather than a name glued to a fragment: the verb sits

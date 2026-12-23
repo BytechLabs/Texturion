@@ -585,7 +585,9 @@
    "anchor": "emergency-words",
    "page": "away-reply",
    "en": [
-    "Emergency words and reply",
+    "Emergency texts",
+    "emergency words",
+    "emergency reply",
     "urgent",
     "keywords",
     "emergency",
@@ -593,7 +595,9 @@
     "burst pipe"
    ],
    "fr": [
-    "Mots d'urgence et réponse",
+    "Textos d'urgence",
+    "mots d'urgence",
+    "réponse d'urgence",
     "urgence",
     "mots-clés",
     "urgent"

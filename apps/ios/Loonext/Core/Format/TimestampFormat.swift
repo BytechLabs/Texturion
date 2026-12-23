@@ -95,6 +95,13 @@ enum TimestampFormat {
         formatter(locale, timeZone, english: english, french: french).string(from: date)
     }
 
+    /// "Eastern Time" for "America/Toronto"; a zone this phone does not know stays as it is.
+    static func timezoneName(_ identifier: String, locale: String? = nil) -> String {
+        let reader = Locale(identifier: isFrench(locale) ? "fr_CA" : "en_US")
+        return TimeZone(identifier: identifier)?.localizedName(for: .generic, locale: reader)
+            ?? identifier
+    }
+
     static func monthAndYear(_ month: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
         draw(month, locale, timeZone, english: "MMMM yyyy", french: "MMMM yyyy")
     }

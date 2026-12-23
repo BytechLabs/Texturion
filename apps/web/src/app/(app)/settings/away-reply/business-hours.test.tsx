@@ -45,8 +45,7 @@ function company(businessHours: CompanyView["business_hours"]) {
   } as unknown as CompanyView;
 }
 
-const saveButton = () =>
-  screen.getByRole<HTMLButtonElement>("button", { name: "Save hours" });
+const SAVE_HOURS = { name: "Save hours" };
 
 beforeEach(() => {
   save.mockReset();
@@ -60,7 +59,7 @@ describe("business hours before any are saved", () => {
     render(<AwayReplySettingsPage />);
     expect(screen.queryByText(NOT_SET)).not.toBeNull();
 
-    fireEvent.click(saveButton());
+    fireEvent.click(screen.getByRole("button", SAVE_HOURS));
 
     expect(save.mock.calls[0][0]).toEqual({
       business_hours: {
@@ -88,6 +87,49 @@ describe("business hours once saved", () => {
     expect(screen.queryByText(NOT_SET)).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>("Saturday open time").value).toBe("10:00");
     expect(screen.getByRole("switch", { name: "Monday" }).getAttribute("aria-checked")).toBe("false");
-    expect(saveButton().disabled).toBe(true);
+    expect(screen.queryByRole("button", SAVE_HOURS)).toBeNull();
+  });
+
+  it("names the time zone the way people say it", () => {
+    render(<AwayReplySettingsPage />);
+    expect(screen.queryByText("Time zone: Eastern Time.")).not.toBeNull();
+  });
+});
+
+describe("the away reply", () => {
+  const AWAY_MESSAGE = "Your away message";
+
+  it("saves the moment it is switched on", () => {
+    render(<AwayReplySettingsPage />);
+    expect(screen.queryByLabelText(AWAY_MESSAGE)).toBeNull();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Text customers back when you're closed" }));
+
+    expect(save.mock.calls[0][0]).toEqual({ away_enabled: true });
+  });
+
+  it("offers to save the message only once its words change", () => {
+    state.company = { ...company({ mon: WEEKDAY }), away_enabled: true };
+    render(<AwayReplySettingsPage />);
+    expect(screen.queryByRole("button", { name: "Save away reply" })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(AWAY_MESSAGE), {
+      target: { value: "Back at eight. In an emergency, reply URGENT." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save away reply" }));
+
+    expect(save.mock.calls[0][0]).toEqual({
+      away_message: "Back at eight. In an emergency, reply URGENT.",
+    });
+  });
+
+  it("warns while a word nothing watches for is being typed", () => {
+    state.company = { ...company({ mon: WEEKDAY }), away_enabled: true };
+    render(<AwayReplySettingsPage />);
+    fireEvent.change(screen.getByLabelText(AWAY_MESSAGE), {
+      target: { value: "For a burst pipe, reply ASAP." },
+    });
+    const warning = screen.getAllByRole("alert").find((row) => row.textContent.includes("reply ASAP"));
+    expect(warning).toBeDefined();
   });
 });

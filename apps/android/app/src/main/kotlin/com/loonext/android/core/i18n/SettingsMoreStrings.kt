@@ -54,6 +54,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.onCallChecking" to "Checking the rota…",
         "settingsMore.onCallEndShift" to "End shift",
         "settingsMore.onCallPut" to "Put somebody on call",
+        "settingsMore.onCallAlone" to "It's only you here, so every call comes to you.",
+        "settingsMore.onCallUpcoming" to "{name}, {start} to {end}",
         "settingsMore.onCallNowOn" to "{name} is on call",
         "settingsMore.someone" to "Someone",
         "settingsMore.remove" to "Remove",
@@ -557,16 +559,12 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Appointment reminders -------------------------------------------
         "settingsMore.remindersTitle" to "Appointment reminders",
-        "settingsMore.remindersDesc" to "A text before the appointment, so fewer people forget.",
-        "settingsMore.remindersOffBody" to
-            "Reminders are off. Nothing goes out automatically until you set " +
-            "one up — a task booked for tomorrow gets no text from us today.",
+        "settingsMore.remindersDesc" to "A text to the customer before each appointment.",
+        "settingsMore.remindersOffBody" to "Reminders are off.",
         "settingsMore.remindersRemovedUnsaved" to
             "You removed every reminder. They still go out until you save.",
-        "settingsMore.remindersSetUpUsual" to "Set up the usual two",
+        "settingsMore.remindersSetUp" to "Set up reminders",
         "settingsMore.remindersAddAnother" to "Add another",
-        "settingsMore.remindersCap" to
-            "Two is the most we send. Past that, customers stop reading them.",
         "settingsMore.remindersSave" to "Save reminders",
         "settingsMore.discard" to "Discard",
         "settingsMore.remindersBodyLabel" to "What it says",
@@ -1299,6 +1297,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.onCallChecking" to "Vérification du tour de garde…",
         "settingsMore.onCallEndShift" to "Terminer le quart",
         "settingsMore.onCallPut" to "Mettre quelqu'un de garde",
+        "settingsMore.onCallAlone" to
+            "Il n'y a que vous ici, alors tous les appels vous parviennent.",
+        "settingsMore.onCallUpcoming" to "{name}, de {start} à {end}",
         "settingsMore.onCallNowOn" to "{name} est de garde",
         "settingsMore.someone" to "Quelqu'un",
         "settingsMore.remove" to "Retirer",
@@ -1813,19 +1814,12 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Appointment reminders -------------------------------------------
         "settingsMore.remindersTitle" to "Rappels de rendez-vous",
-        "settingsMore.remindersDesc" to
-            "Un texto avant le rendez-vous, pour que moins de gens oublient.",
-        "settingsMore.remindersOffBody" to
-            "Les rappels sont désactivés. Rien ne part automatiquement tant que " +
-            "vous n'en créez pas un — une tâche prévue demain ne reçoit aucun " +
-            "texto de notre part aujourd'hui.",
+        "settingsMore.remindersDesc" to "Un texto au client avant chaque rendez-vous.",
+        "settingsMore.remindersOffBody" to "Les rappels sont désactivés.",
         "settingsMore.remindersRemovedUnsaved" to
             "Vous avez retiré tous les rappels. Ils partent encore tant que vous n'enregistrez pas.",
-        "settingsMore.remindersSetUpUsual" to "Créer les deux rappels habituels",
+        "settingsMore.remindersSetUp" to "Configurer les rappels",
         "settingsMore.remindersAddAnother" to "Ajouter un autre rappel",
-        "settingsMore.remindersCap" to
-            "Deux, c'est le maximum que nous envoyons. Au-delà, les clients " +
-            "cessent de les lire.",
         "settingsMore.remindersSave" to "Enregistrer les rappels",
         "settingsMore.discard" to "Abandonner",
         "settingsMore.remindersBodyLabel" to "Ce que dit le rappel",

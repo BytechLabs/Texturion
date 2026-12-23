@@ -304,19 +304,20 @@ private fun TimezoneCard(
     }
     val zone = runCatching { ZoneId.of(company.timezone) }.getOrNull()
     val localTime = zone?.let { TimestampFormat.clock(now.withZoneSameInstant(it), locale) }
+    val timezoneName = TimestampFormat.timezoneName(company.timezone, locale)
 
     SettingsCard(
         anchor = "time-zone",
         title = t("settingsMore.timezone"),
         description = t("settingsMore.timezoneDesc"),
     ) {
-        Text(company.timezone, style = MaterialTheme.typography.bodyLarge)
+        Text(timezoneName, style = MaterialTheme.typography.bodyLarge)
         if (localTime != null) {
             Text(
                 t(
                     "settingsMore.localTimeNow",
                     "time" to localTime,
-                    "zone" to company.timezone,
+                    "zone" to timezoneName,
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

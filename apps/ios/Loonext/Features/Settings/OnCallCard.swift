@@ -47,10 +47,12 @@ struct OnCallCard: View {
         shifts.filter { $0.id != live?.id }
     }
 
+    private var isAlone: Bool { roster.count == 1 }
+
     var body: some View {
         SettingsCard(
             title: AppStrings.translate(appLocale, "settingsMore.onCallTitle"), anchor: "on-call",
-            description: AppStrings.translate(appLocale, OnCall.escalationKey)
+            description: isAlone ? nil : AppStrings.translate(appLocale, OnCall.escalationKey)
         ) {
             if !loaded, let loadError {
                 LoadError(message: loadError, variant: .inline) {
@@ -80,7 +82,11 @@ struct OnCallCard: View {
                 }
             } else {
                 // Not "no shifts". The sentence says what the state costs.
-                Text(AppStrings.translate(appLocale, OnCall.nobodyKey))
+                Text(
+                    AppStrings.translate(
+                        appLocale, isAlone ? "settingsMore.onCallAlone" : OnCall.nobodyKey
+                    )
+                )
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -90,8 +96,15 @@ struct OnCallCard: View {
                 ForEach(upcoming) { shift in
                     HStack {
                         Text(
-                            "\(name(of: shift.user_id)) · \(until(shift.starts_at)) → "
-                                + until(shift.ends_at)
+                            AppStrings.translate(
+                                appLocale,
+                                "settingsMore.onCallUpcoming",
+                                [
+                                    "name": name(of: shift.user_id),
+                                    "start": until(shift.starts_at),
+                                    "end": until(shift.ends_at),
+                                ]
+                            )
                         )
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -107,7 +120,7 @@ struct OnCallCard: View {
                 }
             }
 
-            if canEdit {
+            if canEdit, !isAlone {
                 Divider().padding(.vertical, 8)
                 Text(AppStrings.translate(appLocale, "settingsMore.onCallPut"))
                     .font(.caption.weight(.medium))
@@ -118,22 +131,22 @@ struct OnCallCard: View {
                     enabled: !roster.isEmpty,
                     onSelect: { chosen = $0 }
                 )
-                HStack(spacing: 6) {
-                    ForEach(OnCall.localisedPresets(appLocale), id: \.key) { preset in
-                        Button(preset.label) { put(preset.key) }
-                            .font(.footnote)
-                            .buttonStyle(.bordered)
-                            .disabled(busy || roster.isEmpty)
+                ForEach(OnCall.localisedPresets(appLocale), id: \.key) { preset in
+                    Button { put(preset.key) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(preset.label)
+                                .font(.callout)
+                            Text(preset.detail)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .buttonStyle(.bordered)
+                    .disabled(busy || roster.isEmpty)
+                    .padding(.top, 6)
                 }
-                Text(
-                    OnCall.localisedPresets(appLocale)
-                        .map { "\($0.label): \($0.detail)" }
-                        .joined(separator: " · ")
-                )
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            } else {
+            } else if !canEdit {
                 Text(AppStrings.translate(appLocale, OnCall.readOnlyKey))
                     .font(.caption)
                     .foregroundStyle(.secondary)

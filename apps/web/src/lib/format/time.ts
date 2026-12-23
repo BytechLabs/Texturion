@@ -50,6 +50,15 @@ function readBrowserTimezone(): string | undefined {
   }
 }
 
+/** "Pacific Time" for "America/Vancouver", in the reader's language. */
+export function timezoneName(timeZone: string, locale: string): string {
+  return (
+    getFormatter(locale, timeZone, { timeZoneName: "longGeneric" })
+      .formatToParts(new Date())
+      .find((part) => part.type === "timeZoneName")?.value ?? timeZone
+  );
+}
+
 /** Read back as numbers: a day key and the time on a zone's wall clock. */
 const WALL_CLOCK_PARTS = {
   year: "numeric",

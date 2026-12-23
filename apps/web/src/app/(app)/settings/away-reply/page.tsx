@@ -4,13 +4,13 @@ import {
   awayEmergencyNotice,
   copyForContact,
   effectiveEmergencyKeywords,
-  emergencyWordList,
   hasBusinessHours,
 } from "@loonext/shared";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
+import { AutoMessageForm } from "@/components/settings/auto-message-form";
+import { CompanySwitchRow } from "@/components/settings/company-switch-row";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
 import {
@@ -19,16 +19,15 @@ import {
 } from "@/components/thread/composer-banner";
 import { ClosedDatesCard } from "@/components/settings/closed-dates-card";
 import { EmergencyCard } from "@/components/settings/emergency-card";
+import { EmergencyNotice } from "@/components/settings/emergency-notice";
 import { OnCallCard } from "@/components/settings/on-call-card";
 import { ReminderRulesCard } from "@/components/settings/reminder-rules-card";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { useCompany, useUpdateCompany } from "@/lib/api/companies";
-import { SettingChoiceNote } from "@/components/settings/setting-choice-note";
 import { WeeklyHoursGrid } from "@/components/settings/weekly-hours-grid";
 import { ApiError } from "@/lib/api/error";
+import { timezoneName } from "@/lib/format/time";
 
 import { useT } from "@/i18n/provider";
 import { previewAwayMessage } from "@/lib/settings/away-preview";
@@ -104,12 +103,12 @@ function BusinessHoursCard({
     <SettingsCard id="business-hours"
       title={t("appShell.hoursTitle")}
       description={t("appShell.hoursDescription", {
-        timezone: company.timezone.replaceAll('_', " "),
+        timezone: timezoneName(company.timezone, t.locale),
       })}
       footer={
-        canEdit ? (
+        canEdit && dirty ? (
           <div className="flex items-center justify-end">
-            <Button onClick={save} disabled={!dirty || update.isPending}>
+            <Button onClick={save} disabled={update.isPending}>
               {update.isPending
                 ? t("common.saving")
                 : t("appShell.hoursSaveAction")}
@@ -152,8 +151,8 @@ function BusinessHoursCard({
   );
 }
 
-/** The away-reply toggle + owner-authored message + live preview (Step 1). */
-function AwayMessageCard({
+/** Whether customers are texted back while the business is closed, and with what. */
+function AwayReplyCard({
   company,
   canEdit,
 }: {
@@ -161,205 +160,73 @@ function AwayMessageCard({
   canEdit: boolean;
 }) {
   const t = useT();
-  const update = useUpdateCompany();
-  const defaultText = copyForContact(null, company.locale).awayReply;
-  const saved = company.away_message ?? defaultText;
-  const [enabled, setEnabled] = useState(company.away_enabled);
-  const [message, setMessage] = useState(saved);
-  const [emergency, setEmergency] = useState(company.emergency_keyword_enabled);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setEnabled(company.away_enabled);
-    setMessage(saved);
-    setEmergency(company.emergency_keyword_enabled);
-  }, [company.away_enabled, saved, company.emergency_keyword_enabled]);
-
-  const dirty =
-    enabled !== company.away_enabled ||
-    customMessage(message, defaultText) !== customMessage(saved, defaultText) ||
-    emergency !== company.emergency_keyword_enabled;
-
-  // Both the preview and the emergency check read this, so the screen never
-  // approves of a message that isn't the one sending.
-  const effectiveMessage = customMessage(message, defaultText) ?? defaultText;
-  const notice = awayEmergencyNotice({
-    say: t,
-    emergencyEnabled: emergency,
-    awayMessage: effectiveMessage,
-    // #460: THIS workspace's words. Warning against the product list when the
-    // owner watches for their own would be the product arguing with a setting
-    // it offers, and a warning that survives the fix teaches people to ignore
-    // warnings.
-    // Through the shared resolver, which treats a missing or empty list as the
-    // product's. A response from an API that predates #460 has no list at all,
-    // and a settings page that throws on an older server is a worse bug than
-    // the copy this replaces.
-    keywords: effectiveEmergencyKeywords(company.emergency_effective_keywords),
-  });
-
-  function save() {
-    setError(null);
-    update.mutate(
-      {
-        away_enabled: enabled,
-        away_message: customMessage(message, defaultText),
-        emergency_keyword_enabled: emergency,
-      },
-      {
-        onSuccess: () => toast.success(t("appShell.awaySaved")),
-        onError: (cause) =>
-          setError(
-            cause instanceof ApiError
-              ? cause.message
-              : t("appShell.awaySaveFailed"),
-          ),
-      },
-    );
-  }
 
   return (
-    <SettingsCard id="away-reply"
-      title={t("appShell.awayTitle")}
-      description={t("appShell.awayDescription")}
-      footer={
-        canEdit ? (
-          <div className="flex items-center justify-end">
-            <Button onClick={save} disabled={!dirty || update.isPending}>
-              {update.isPending
-                ? t("common.saving")
-                : t("appShell.awaySaveAction")}
-            </Button>
-          </div>
-        ) : undefined
-      }
-    >
-      <div className="space-y-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-0.5">
-            <Label htmlFor="away-enabled" className="text-sm font-medium">
-              {t("appShell.awayEnabledLabel")}
-            </Label>
-            <p className="text-sm text-muted-foreground">
-              {t("appShell.awayEnabledBody")}
-            </p>
-          </div>
-          <Switch
-            id="away-enabled"
-            checked={enabled}
-            disabled={!canEdit || update.isPending}
-            onCheckedChange={setEnabled}
-          />
-        </div>
-        <SettingChoiceNote
-          settingKey="away_enabled"
-          defaultLabel={t("settings.choiceDefaultOff")}
-        />
-
-        {/* The send gates refuse a US destination until the campaign is
-            approved, and the away reply is best-effort: it is skipped without
-            a trace. Turning the switch on and hearing nothing more is the
-            first week of every US workspace, so say it at the switch. */}
-        {/* #721: the reply fires outside the hours, and with none set there
-            is no outside; only a closed date sends it. */}
-        {enabled && !hasBusinessHours(company.business_hours) ? (
-          <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">
-            {t("appShell.awayNoHours")}
-          </p>
-        ) : null}
-
-        {!usSendApproved(company) && enabled ? (
-          <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">
-            {usTextingOff(company)
-              ? t("appShell.awayUsTextingOff")
-              : t("appShell.awayUsPendingApproval")}
-          </p>
-        ) : null}
-
-        <AutoMessageField
-          id="away-message"
-          label={t("appShell.awayMessageLabel")}
-          value={message}
-          defaultText={defaultText}
-          maxLength={1000}
-          disabled={!canEdit || update.isPending}
-          hint={t("appShell.awayMergeHint")}
-          sent={{
-            label: t("appShell.awayPreview"),
-            text: previewAwayMessage(effectiveMessage, company.name),
-          }}
-          onChange={setMessage}
-        />
-
-        {/* #414: the switch sits directly under the message that makes the
-            offer, not on a separate notifications page. They are one decision
-            — a message inviting URGENT with the mechanism off is the exact
-            defect this issue is about, and an owner can only notice it if
-            both are on screen at once. */}
-        <div className="space-y-3 border-t border-border-subtle pt-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-0.5">
-              <Label htmlFor="emergency-enabled" className="text-sm font-medium">
-                {t("appShell.awayEmergencyLabel")}
-              </Label>
-              {/* #460: names the words THIS workspace watches for. Hardcoding
-                  the product's four was fine until an owner could change them,
-                  at which point a switch label naming words nothing matches is
-                  the #414 defect in a different place. */}
-              <p className="text-sm text-muted-foreground">
-                {t("appShell.awayEmergencyBody", {
-                  words: emergencyWordList(
-                    effectiveEmergencyKeywords(
-                      company.emergency_effective_keywords,
-                    ),
-                    t,
-                  ),
+    <SettingsCard id="away-reply" title={t("appShell.awayTitle")}>
+      <CompanySwitchRow
+        settingKey="away_enabled"
+        saved={company.away_enabled}
+        onByDefault={false}
+        canEdit={canEdit}
+        label={t("appShell.awayEnabledLabel")}
+      >
+        {(on) =>
+          on && (
+            <>
+              {/* #721: with no hours set, only a closed date sends the reply. */}
+              {!hasBusinessHours(company.business_hours) && (
+                <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">
+                  {t("appShell.awayNoHours")}
+                </p>
+              )}
+              {/* A reply to a US number is dropped without a trace until US
+                  texting is approved, so the switch has to say so. */}
+              {!usSendApproved(company) && (
+                <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">
+                  {usTextingOff(company)
+                    ? t("appShell.awayUsTextingOff")
+                    : t("appShell.awayUsPendingApproval")}
+                </p>
+              )}
+              <AutoMessageForm
+                settingKey="away_message"
+                label={t("appShell.awayMessageLabel")}
+                hint={t("appShell.awayMergeHint")}
+                saved={company.away_message}
+                defaultText={copyForContact(null, company.locale).awayReply}
+                canEdit={canEdit}
+                saveLabel={t("appShell.awaySaveAction")}
+                savedNotice={t("appShell.awaySaved")}
+                sent={(message) => ({
+                  label: t("appShell.awayPreview"),
+                  text: previewAwayMessage(message, company.name),
                 })}
-              </p>
-            </div>
-            <Switch
-              id="emergency-enabled"
-              checked={emergency}
-              disabled={!canEdit || update.isPending}
-              onCheckedChange={setEmergency}
-            />
-          </div>
-          <SettingChoiceNote
-            settingKey="emergency_keyword_enabled"
-            defaultLabel={t("settings.choiceDefaultOn")}
-          />
-
-          {/* #453: which sentence appears is decided in `shared`, so this
-              screen, Android and iOS cannot drift into three wordings of the
-              same warning. Only the tone-to-colour mapping is ours. A `warn`
-              gets amber and role="alert"; a `hint` stays a quiet aside,
-              because an owner who does not offer emergency service has done
-              nothing wrong. */}
-          {notice ? (
-            notice.tone === "warn" ? (
-              <p
-                role="alert"
-                className="rounded-md bg-warning/10 px-3 py-2 text-sm"
               >
-                {notice.text}
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">{notice.text}</p>
-            )
-          ) : null}
-        </div>
-
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {!canEdit && (
-          <p className="text-xs text-muted-foreground">
-            {t("appShell.awayOwnersOnly")}
-          </p>
-        )}
-      </div>
+                {/* With the emergency alert off, the Emergency card says so. */}
+                {(message) =>
+                  company.emergency_keyword_enabled && (
+                    <EmergencyNotice
+                      notice={awayEmergencyNotice({
+                        say: t,
+                        emergencyEnabled: true,
+                        awayMessage: message,
+                        keywords: effectiveEmergencyKeywords(
+                          company.emergency_effective_keywords,
+                        ),
+                      })}
+                    />
+                  )
+                }
+              </AutoMessageForm>
+            </>
+          )
+        }
+      </CompanySwitchRow>
+      {!canEdit && (
+        <p className="mt-4 text-xs text-muted-foreground">
+          {t("appShell.awayOwnersOnly")}
+        </p>
+      )}
     </SettingsCard>
   );
 }
@@ -371,10 +238,7 @@ export default function AwayReplySettingsPage() {
   const canEdit = role === "owner" || role === "admin";
 
   return (
-    <SettingsPage
-      title={t("appShell.awayPageTitle")}
-      description={t("appShell.awayPageDescription")}
-    >
+    <SettingsPage title={t("settingsMore.navHours")}>
       {company.isPending ? (
         <AwaySkeleton />
       ) : (company.isError ? (
@@ -382,37 +246,12 @@ export default function AwayReplySettingsPage() {
       ) : (
         <div className="space-y-6">
           <BusinessHoursCard company={company.data} canEdit={canEdit} />
-
-          {/* #402: directly under the weekly schedule it overrides. These
-              dates only mean anything as an exception to it, and an owner
-              looking for "we're shut on Boxing Day" looks where they set
-              their hours.
-              *Applying: Relationship Strength.* */}
           <ClosedDatesCard company={company.data} canEdit={canEdit} />
-          <AwayMessageCard company={company.data} canEdit={canEdit} />
-
-          {/* #460: directly beneath the away message, which is the sentence
-              that TELLS a customer the word. An owner changing the word has to
-              see the offer in the same scroll — the same adjacency argument
-              #414 used to put the switch on the away card.
-              *Applying: Relationship Strength & Chunking.* */}
+          <AwayReplyCard company={company.data} canEdit={canEdit} />
+          {/* #460: under the away reply, whose words tell a customer what to text. */}
           <EmergencyCard company={company.data} canEdit={canEdit} />
-
-          {/* #237: last, and on this page rather than a seventeenth settings
-              row. Every card above it answers "what do we send automatically,
-              and in whose words" — the away reply, the closed dates, the
-              emergency reply. A reminder is the same question with a different
-              trigger, and a section list already sixteen rows long does not
-              hold another for a two-rule form.
-              *Applying: Chunking & Zen of Clarity.* */}
-          <ReminderRulesCard canEdit={canEdit} />
-          {/* #244: on this page for the same reason as everything above it —
-              every card here answers "what happens outside working hours". The
-              away reply is what the CUSTOMER gets; this is who on the crew is
-              woken, and the two are read together or not at all.
-              *Applying: Relationship Strength — a strong semantic relationship
-              gets tight grouping, not a seventeenth settings row.* */}
           <OnCallCard canEdit={canEdit} />
+          <ReminderRulesCard canEdit={canEdit} />
         </div>
       ))}
     </SettingsPage>

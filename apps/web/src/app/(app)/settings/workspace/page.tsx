@@ -33,6 +33,7 @@ import type { Translate } from "@/i18n/provider";
 import { companyAllows } from "@/lib/api/company-actions";
 import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
+import { timezoneName } from "@/lib/format/time";
 import { useRegistration } from "@/lib/api/registration";
 import type { CompanyView } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -330,12 +331,12 @@ function TimezoneCard({ company }: { company: CompanyView }) {
             disabled={update.isPending}
           />
         ) : (
-          <p className="text-sm">{timezone.replaceAll('_', " ")}</p>
+          <p className="text-sm">{timezoneName(timezone, t.locale)}</p>
         )}
         <p className="text-xs text-muted-foreground">
           {t("appShell.workspaceLocalTimeNote", {
             time: localTime,
-            timezone: timezone.replaceAll('_', " "),
+            timezone: timezoneName(timezone, t.locale),
           })}
         </p>
         {!canEdit && (

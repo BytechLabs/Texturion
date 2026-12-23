@@ -1,13 +1,10 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -106,6 +103,7 @@ fun OnCallCard(scope: SettingsScope) {
         parseIso(it.starts_at) <= now && parseIso(it.ends_at) > now
     }
     val upcoming = shifts.filter { it !== live }
+    val alone = roster.size == 1
 
     fun put(preset: String) {
         val target = chosen ?: roster.firstOrNull()?.user_id ?: return
@@ -160,7 +158,11 @@ fun OnCallCard(scope: SettingsScope) {
         }
     }
 
-    SettingsCard(title = t("settingsMore.onCallTitle"), anchor = "on-call", description = OnCall.ESCALATION) {
+    SettingsCard(
+        title = t("settingsMore.onCallTitle"),
+        anchor = "on-call",
+        description = if (alone) null else t(OnCall.ESCALATION_KEY),
+    ) {
         val failure = loadError
         when {
             !loaded && failure != null ->
@@ -186,7 +188,7 @@ fun OnCallCard(scope: SettingsScope) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        OnCall.line(nameOf(live.user_id), until(live.ends_at)),
+                        OnCall.line(nameOf(live.user_id), until(live.ends_at), locale),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
@@ -200,7 +202,7 @@ fun OnCallCard(scope: SettingsScope) {
             // Not "no shifts". The sentence says what the current state costs.
             else ->
                 Text(
-                    OnCall.NOBODY,
+                    t(if (alone) "settingsMore.onCallAlone" else OnCall.NOBODY_KEY),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -217,8 +219,12 @@ fun OnCallCard(scope: SettingsScope) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "${nameOf(shift.user_id)} · ${until(shift.starts_at)} → " +
-                            until(shift.ends_at),
+                        t(
+                            "settingsMore.onCallUpcoming",
+                            "name" to nameOf(shift.user_id),
+                            "start" to until(shift.starts_at),
+                            "end" to until(shift.ends_at),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -234,13 +240,14 @@ fun OnCallCard(scope: SettingsScope) {
 
         if (!canEdit) {
             Text(
-                OnCall.READ_ONLY,
+                t(OnCall.READ_ONLY_KEY),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
             return@SettingsCard
         }
+        if (alone) return@SettingsCard
 
         HorizontalDivider(
             Modifier.padding(vertical = 10.dp),
@@ -257,25 +264,24 @@ fun OnCallCard(scope: SettingsScope) {
             enabled = roster.isNotEmpty(),
             onSelect = { chosen = it },
         )
-        FlowRow(
-            Modifier.fillMaxWidth().padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            for (preset in OnCall.PRESETS) {
-                OutlinedButton(
-                    onClick = { put(preset.key) },
-                    enabled = !busy && roster.isNotEmpty(),
-                ) {
+        for (preset in OnCall.presets(locale)) {
+            OutlinedButton(
+                onClick = { put(preset.key) },
+                enabled = !busy && roster.isNotEmpty(),
+                shape = MaterialTheme.shapes.medium,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            ) {
+                Column(Modifier.fillMaxWidth()) {
                     Text(preset.label)
+                    Text(
+                        preset.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
-        Text(
-            OnCall.PRESETS.joinToString(" · ") { "${it.label}: ${it.detail}" },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp),
-        )
     }
 }
 

@@ -88,6 +88,11 @@ object TimestampFormat {
     fun monthAndDay(date: LocalDate, locale: String? = null, dayFirstInEnglish: Boolean = false): String =
         draw(date, tagOf(locale), if (dayFirstInEnglish) "d MMMM" else "MMMM d", "d MMMM")
 
+    /** "Eastern Time" for "America/Toronto"; a zone this phone does not know stays as it is. */
+    fun timezoneName(timezone: String, locale: String? = null): String =
+        runCatching { ZoneId.of(timezone).getDisplayName(TextStyle.FULL, tagOf(locale)) }
+            .getOrDefault(timezone)
+
     /** "Aug 12", or "12 août": a day near enough that its year goes without saying. */
     fun shortDate(date: LocalDate, locale: String? = null): String =
         draw(date, tagOf(locale), "MMM d", "d MMM")

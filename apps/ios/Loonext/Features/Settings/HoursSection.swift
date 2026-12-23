@@ -48,21 +48,10 @@ struct HoursSectionView: View {
         // "we're shut on Boxing Day" looks where they set their hours.
         ClosedDatesCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         AwayReplyCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        // #460: directly beneath the away message, which is the sentence that
-        // TELLS a customer the word. An owner changing the word has to see the
-        // offer in the same scroll.
+        // #460: under the away reply, whose words tell a customer what to text.
         EmergencyCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        // #237: last, and on this screen rather than a section of its own.
-        // Every card above answers "what do we send automatically, and in whose
-        // words" — the away reply, the closed dates, the emergency reply. A
-        // reminder is the same question with a different trigger, and the
-        // settings list is already long enough that a two-rule form does not
-        // earn another row.
-        ReminderRulesCard(scope: scope)
-        // #244: with the reminder card and everything above it — every card on
-        // this screen answers "what happens outside working hours". The away
-        // reply is what the CUSTOMER gets; this is who on the crew is woken.
         OnCallCard(scope: scope)
+        ReminderRulesCard(scope: scope)
     }
 }
 
@@ -106,7 +95,7 @@ private struct BusinessHoursCard: View {
             title: t("settings.hoursTitle"), anchor: "business-hours",
             description: t(
                 "settings.hoursIntro",
-                ["timezone": company.timezone.replacingOccurrences(of: "_", with: " ")]
+                ["timezone": TimestampFormat.timezoneName(company.timezone, locale: appLocale)]
             )
         ) {
             if !hoursSet {
@@ -167,199 +156,113 @@ private struct BusinessHoursCard: View {
 
 // MARK: - Away reply
 
+/// Whether customers are texted back while the business is closed, and with what.
 private struct AwayReplyCard: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
-    @State private var enabled: Bool
-    @State private var message: String
-    @State private var emergency: Bool
-    @State private var saving = false
-    @State private var error: String?
-
-    init(scope: SettingsScope, company: CompanyView, onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void) {
-        self.scope = scope
-        self.company = company
-        self.onCompanyUpdated = onCompanyUpdated
-        _enabled = State(initialValue: company.away_enabled)
-        _message = State(initialValue: company.away_message ?? Self.defaultText(company))
-        _emergency = State(initialValue: company.emergency_keyword_enabled)
-    }
-
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
-    }
-
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
-    private static func defaultText(_ company: CompanyView) -> String {
-        defaultMessage(
-            locale: company.locale,
-            key: "settings.awayDefault",
-            custom: company.away_message,
-            effective: company.away_effective_message
-        )
-    }
-
-    private var defaultText: String { Self.defaultText(company) }
-    private var custom: String? { customMessage(message, defaultText: defaultText) }
-    private var dirty: Bool {
-        enabled != company.away_enabled
-            || custom != customMessage(company.away_message ?? "", defaultText: defaultText)
-            || emergency != company.emergency_keyword_enabled
-    }
-
-    /// The preview and the #414 emergency check both read this, so the screen
-    /// never approves of a message that isn't the one sending.
-    private var effectiveMessage: String { custom ?? defaultText }
-
-    /// The preview reuses the wire's drop-empty semantics: {first_name} resolves
-    /// to a sample name here because the away reply DOES carry the contact.
-    private var preview: String {
-        applyMergeFields(
-            effectiveMessage,
-            contactName: sampleFirstName,
-            businessName: company.name
-        )
-    }
-
-    private var emergencyNotice: AwayEmergencyNotice? {
-        // #460: THIS workspace's words, resolved by the server. Warning against
-        // the product list when the owner watches for their own would be the
-        // product arguing with a setting it offers.
-        awayEmergencyNotice(
-            emergencyEnabled: emergency,
-            awayMessage: effectiveMessage,
-            keywords: company.effectiveEmergencyWords,
-            locale: appLocale
-        )
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 
     var body: some View {
-        SettingsCard(
-            title: t("settings.awayTitle"), anchor: "away-reply",
-            description: t("settings.awayIntro")
-        ) {
-            LabeledToggleRow(
-                label: t("settings.awayEnable"),
-                supporting: t("settings.awayEnableHelp"),
-                isOn: enabled,
-                enabled: canEdit && !saving
-            ) { enabled = $0 }
-            SettingChoiceNote(
+        SettingsCard(title: t("settings.awayTitle"), anchor: "away-reply") {
+            CompanySwitchRow(
                 scope: scope,
                 settingKey: "away_enabled",
-                current: .bool(company.away_enabled),
-                defaultLabel: settingOnOffLabel(false, locale: appLocale)
-            )
-            // The send gates refuse a US destination until the campaign is
-            // approved, and the away reply is best-effort: a refusal is
-            // swallowed so it never breaks inbound ingest. A switch reading ON
-            // while every US customer gets silence is the first week of every
-            // US workspace.
-            // #721: the reply fires outside the hours; with none set, only a
-            // closed date sends it.
-            if enabled, !hasBusinessHours(company.business_hours) {
-                ReachNote(text: t("settings.awayNoHours"))
-            }
-            if enabled, !usSendApproved(company) {
-                ReachNote(
-                    text: t(
-                        usTextingOff(company)
-                            ? "settings.awayUsTextingOff"
-                            : "settings.awayUsPending"
-                    )
-                )
-            }
-            if canEdit {
-                AutoMessageField(
-                    label: t("settings.awayTitle"),
-                    text: $message,
-                    defaultText: defaultText,
-                    maxLength: 1000,
-                    enabled: !saving,
-                    hint: t("settings.awayHint")
-                )
-            }
-            if !canEdit || preview != message.trimmingCharacters(in: .whitespacesAndNewlines) {
-                PreviewBubble(label: t("settings.awayPreviewLabel"), text: preview)
-            }
-            // #414: the switch sits with the message that makes the offer, not
-            // on a separate notifications screen. They are one decision — a
-            // message inviting URGENT with the mechanism off is the exact
-            // defect this issue is about, and an owner can only see it if the
-            // two are on screen together.
-            LabeledToggleRow(
-                label: t("settings.awayEmergencySwitch"),
-                // #460: names the words THIS workspace watches for. Hardcoding
-                // the product's four was fine until an owner could change them,
-                // at which point a switch naming words nothing matches is the
-                // #414 defect in a different place.
-                supporting: t(
-                    "settings.awayEmergencySwitchHelp",
-                    [
-                        "words": emergencyWordList(
-                            company.effectiveEmergencyWords, locale: appLocale
-                        )
-                    ]
-                ),
-                isOn: emergency,
-                enabled: canEdit && !saving
-            ) { emergency = $0 }
-            SettingChoiceNote(
-                scope: scope,
-                settingKey: "emergency_keyword_enabled",
-                current: .bool(company.emergency_keyword_enabled),
-                defaultLabel: settingOnOffLabel(true, locale: appLocale)
-            )
-            // #453: which sentence appears is decided in SettingsLogic,
-            // mirroring shared, so this screen, web and Android cannot drift
-            // into three wordings of the same warning. Only the tone-to-colour
-            // mapping is ours.
-            if let notice = emergencyNotice {
-                ReachNote(
-                    text: notice.text,
-                    tone: notice.tone == .warn ? .warn : .neutral
-                )
-            }
-            InlineError(error)
-            if canEdit {
-                if dirty {
-                    Button(
-                        saving ? t("common.saving") : t("settings.awaySaveAction")
-                    ) { save() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
-                        .disabled(saving)
-                        .padding(.top, 10)
+                saved: company.away_enabled,
+                onByDefault: false,
+                label: t("settings.awayEnable"),
+                onCompanyUpdated: onCompanyUpdated
+            ) { on in
+                if on {
+                    reach
+                    form
                 }
-            } else {
+            }
+            if !SettingsRoleGate.canEditWorkspace(scope.role) {
                 Spacer().frame(height: 4)
                 ReadOnlyLine(t("settings.awayReadOnly"))
             }
         }
     }
 
-    private func save() {
-        error = nil
-        saving = true
-        let body = JSONValue.object([
-            "away_enabled": .bool(enabled),
-            "away_message": custom.map(JSONValue.string) ?? .null,
-            "emergency_keyword_enabled": .bool(emergency),
-        ])
-        Task {
-            do {
-                let updated = try await scope.repo.updateCompany(scope.companyId, patch: body)
-                onCompanyUpdated(updated)
-                scope.showMessage(t("settings.awaySaved"))
-            } catch {
-                self.error = error.userMessage
+    /// Why the reply may reach nobody yet.
+    @ViewBuilder
+    private var reach: some View {
+        // #721: with no hours set, only a closed date sends the reply.
+        if !hasBusinessHours(company.business_hours) {
+            ReachNote(text: t("settings.awayNoHours"))
+        }
+        // A reply to a US number is dropped without a trace until US texting is
+        // approved, so the switch has to say so.
+        if !usSendApproved(company) {
+            ReachNote(
+                text: t(
+                    usTextingOff(company)
+                        ? "settings.awayUsTextingOff"
+                        : "settings.awayUsPending"
+                )
+            )
+        }
+    }
+
+    private var form: some View {
+        AutoMessageForm(
+            scope: scope,
+            settingKey: "away_message",
+            label: t("settings.awayMessageLabel"),
+            hint: t("settings.awayHint"),
+            saved: company.away_message,
+            defaultText: awayDefaultText(company),
+            saveLabel: t("settings.awaySaveAction"),
+            savedNotice: t("settings.awaySaved"),
+            onCompanyUpdated: onCompanyUpdated
+        ) { message in
+            // {first_name} gets a sample name: the away reply does carry the contact's.
+            let preview = applyMergeFields(
+                message,
+                contactName: sampleFirstName,
+                businessName: company.name
+            )
+            if preview != message {
+                PreviewBubble(label: t("settings.awayPreviewLabel"), text: preview)
             }
-            saving = false
+            // With the emergency alert off, the Emergency card says so.
+            if company.emergency_keyword_enabled {
+                EmergencyNotice(
+                    notice: awayEmergencyNotice(
+                        emergencyEnabled: true,
+                        awayMessage: message,
+                        keywords: company.effectiveEmergencyWords,
+                        locale: appLocale
+                    )
+                )
+            }
+        }
+    }
+}
+
+/// The product's own away message, in the language the business works in.
+func awayDefaultText(_ company: CompanyView) -> String {
+    defaultMessage(
+        locale: company.locale,
+        key: "settings.awayDefault",
+        custom: company.away_message,
+        effective: company.away_effective_message
+    )
+}
+
+/// Where the away message and the emergency alert disagree.
+struct EmergencyNotice: View {
+    let notice: AwayEmergencyNotice?
+
+    var body: some View {
+        if let notice {
+            ReachNote(text: notice.text, tone: notice.tone == .warn ? .warn : .neutral)
         }
     }
 }

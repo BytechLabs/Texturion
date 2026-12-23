@@ -656,13 +656,13 @@ class SettingsLogicTest {
         assertEquals(AwayNoticeTone.Warn, unknown?.tone)
         assertTrue(unknown!!.text.contains("ASAP"))
 
-        assertEquals(
-            AwayNoticeTone.Hint,
-            awayEmergencyNotice(
-                emergencyEnabled = true,
-                awayMessage = "Thanks for texting. We're closed and will reply Monday.",
-            )?.tone,
+        val hint = awayEmergencyNotice(
+            emergencyEnabled = true,
+            awayMessage = "Thanks for texting. We're closed and will reply Monday.",
+            keywords = listOf("FLOOD", "SOS"),
         )
+        assertEquals(AwayNoticeTone.Hint, hint?.tone)
+        assertTrue(hint!!.text.contains("they can text FLOOD"))
 
         assertEquals(
             null,

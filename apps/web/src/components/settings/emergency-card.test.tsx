@@ -1,5 +1,9 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   EMERGENCY_KEYWORDS,
@@ -38,6 +42,7 @@ function companyWith(overrides: Partial<CompanyView>): CompanyView {
   return {
     name: "Ace Locksmith",
     emergency_keyword_enabled: true,
+    emergency_reply_enabled: true,
     emergency_keywords: null,
     emergency_message: null,
     emergency_effective_keywords: [...EMERGENCY_KEYWORDS],
@@ -58,7 +63,6 @@ describe("EmergencyCard — #460", () => {
     for (const word of EMERGENCY_KEYWORDS) {
       expect(html).toContain(word);
     }
-    expect(html).toContain("These are the defaults");
   });
 
   it("shows the owner's own words once they have set them", () => {
@@ -70,10 +74,7 @@ describe("EmergencyCard — #460", () => {
       }),
     );
     expect(html).toContain("LOCKEDOUT");
-    // The "these are the defaults" aside is gone — it would be false now, and a
-    // screen that keeps saying "default" after you changed it reads as a failed
-    // save.
-    expect(html).not.toContain("These are the defaults");
+    expect(html).not.toContain("URGENT");
   });
 
   it("shows the safety line under the reply, whatever the owner wrote", () => {
@@ -88,7 +89,7 @@ describe("EmergencyCard — #460", () => {
       }),
     );
     expect(html).toContain(EMERGENCY_SAFETY_LINE);
-    expect(html).toContain("can&#x27;t be edited");
+    expect(html).toContain("always added at the end");
   });
 
   it("starts from the default reply, without the line nobody can edit", () => {
@@ -113,6 +114,7 @@ describe("EmergencyCard — #460", () => {
     const stale = {
       name: "Ace Locksmith",
       emergency_keyword_enabled: true,
+      emergency_reply_enabled: true,
     } as unknown as CompanyView;
     const html = render(stale);
     expect(html).toContain(EMERGENCY_SAFETY_LINE);
@@ -123,10 +125,55 @@ describe("EmergencyCard — #460", () => {
 
   it("hides the editing affordances from a member", () => {
     const html = render(companyWith({}), false);
-    expect(html).not.toContain("Save emergency settings");
+    expect(html).not.toContain("Add an emergency word");
     expect(html).not.toContain("Remove URGENT");
     // But they can still READ what the workspace does, which is the point of
     // showing the card at all.
     expect(html).toContain("URGENT");
+  });
+});
+
+describe("changing what counts as an emergency", () => {
+  const ALERT = { name: "Alert everyone about an emergency" };
+
+  afterEach(() => {
+    cleanup();
+    mutate.mockReset();
+  });
+
+  it("saves a word as soon as it is added or removed", () => {
+    mount(<EmergencyCard company={companyWith({ emergency_effective_keywords: ["URGENT", "SOS"] })} canEdit />);
+
+    fireEvent.change(screen.getByLabelText("Add an emergency word"), { target: { value: "flood" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove SOS" }));
+
+    expect(mutate.mock.calls.map(([patch]) => patch as unknown)).toEqual([
+      { emergency_keywords: ["URGENT", "SOS", "FLOOD"] },
+      { emergency_keywords: ["URGENT"] },
+    ]);
+  });
+
+  it("keeps the last word and says how to turn the alert off", () => {
+    mount(<EmergencyCard company={companyWith({ emergency_effective_keywords: ["URGENT"] })} canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: "Remove URGENT" }));
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("turn off the switch above");
+  });
+
+  it("saves the alert switch at once", () => {
+    mount(<EmergencyCard company={companyWith({})} canEdit />);
+    fireEvent.click(screen.getByRole("switch", ALERT));
+    expect(mutate.mock.calls[0][0]).toEqual({ emergency_keyword_enabled: false });
+  });
+
+  it("with the alert off, hides the words and warns if the away reply still offers one", () => {
+    const off = { emergency_keyword_enabled: false, away_message: "Reply URGENT and we'll call you." };
+    const view = mount(<EmergencyCard company={companyWith({ ...off, away_enabled: true })} canEdit />);
+    expect(screen.queryByText("SOS")).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeNull();
+
+    view.rerender(<EmergencyCard company={companyWith({ ...off, away_enabled: false })} canEdit />);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

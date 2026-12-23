@@ -1,18 +1,16 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,18 +20,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.HoursException
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.userMessage
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+private const val NOTE_MAX_LENGTH = 200
+
+private enum class ClosureDay { FIRST, LAST }
 
 /**
  * #402 — the dates the weekly schedule cannot know about.
@@ -58,28 +66,23 @@ fun ClosedDatesCard(
     company: CompanyView,
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
-    val canEdit = scope.role == "owner" || scope.role == "admin"
+    val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
     val coroutines = rememberCoroutineScope()
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var from by remember { mutableStateOf("") }
-    var to by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
 
-    val existing = company.business_hours_exceptions
+    val saved = company.business_hours_exceptions
+    val today = todayIn(company.timezone)
+    // A closure that is over stays saved for the record, and off the list.
+    val upcoming = saved.filter { it.to >= today.toString() }.sortedBy { it.from }
 
-    // Read in composition and used from the press handlers below. `t` is a
-    // @Composable read of the reader's locale, and an onClick lambda runs long
-    // after composition has finished — so the words are resolved here, where the
-    // locale is actually in scope.
     val removedMessage = t("settings.closedDatesRemoved")
     val addedMessage = t("settings.closedDatesAdded")
-    val needsDate = t("settings.closedDatesNeedDate")
-    val backwardsRange = t("settings.closedDatesBackwards")
 
-    fun commit(next: List<HoursException>, message: String) {
+    fun commit(next: List<HoursException>, message: String, onSaved: () -> Unit = {}) {
         error = null
         saving = true
         coroutines.launch {
@@ -103,6 +106,9 @@ fun ClosedDatesCard(
                 }
                 onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
                 scope.showMessage(message)
+                onSaved()
+            } catch (cause: CancellationException) {
+                throw cause
             } catch (cause: Exception) {
                 error = cause.userMessage(locale)
             } finally {
@@ -116,113 +122,162 @@ fun ClosedDatesCard(
         title = t("settings.closedDatesTitle"),
         description = t("settings.closedDatesIntro"),
     ) {
-        if (existing.isEmpty()) {
-            Text(
-                t("settings.closedDatesEmpty"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            existing.forEachIndexed { index, entry ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
+        for (entry in upcoming) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        closureLabel(entry, today, locale),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    entry.note?.takeIf { it.isNotBlank() }?.let {
                         Text(
-                            closedDatesLabel(entry),
-                            style = MaterialTheme.typography.bodyMedium,
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        entry.note?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
-                    if (canEdit) {
-                        LinkButton(
-                            enabled = !saving,
-                            onClick = {
-                                commit(
-                                    existing.filterIndexed { i, _ -> i != index },
-                                    removedMessage,
-                                )
-                            },
-                        ) { Text(t("settings.closedDatesRemove")) }
-                    }
+                }
+                if (canEdit) {
+                    LinkButton(
+                        enabled = !saving,
+                        onClick = { commit(saved.filter { it !== entry }, removedMessage) },
+                    ) { Text(t("settings.closedDatesRemove")) }
                 }
             }
         }
 
-        if (canEdit) {
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = from,
-                    onValueChange = { from = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    enabled = !saving,
-                    label = { Text(t("settings.closedDatesFirstDay")) },
-                    placeholder = { Text("2026-12-25") },
-                )
-                Spacer(Modifier.width(8.dp))
-                OutlinedTextField(
-                    value = to,
-                    onValueChange = { to = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    enabled = !saving,
-                    label = { Text(t("settings.closedDatesLastDay")) },
-                    // Empty means one day, which is what most of these are.
-                    placeholder = { Text(t("settings.closedDatesSameDay")) },
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = note,
-                onValueChange = { if (it.length <= 200) note = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                enabled = !saving,
-                label = { Text(t("settings.closedDatesNoteLabel")) },
-                placeholder = { Text(t("settings.closedDatesNotePlaceholder")) },
-            )
-            Spacer(Modifier.height(10.dp))
-            Button(
-                enabled = !saving,
-                onClick = {
-                    val start = from.trim()
-                    // Only the first box filled means one day. Making somebody
-                    // type the same date twice is busywork on the common case.
-                    val end = to.trim().ifEmpty { start }
-                    when {
-                        start.isEmpty() -> error = needsDate
-                        end < start -> error = backwardsRange
-                        else -> {
-                            commit(
-                                existing + HoursException(
-                                    from = start,
-                                    to = end,
-                                    hours = null,
-                                    note = note.trim().ifEmpty { null },
-                                ),
-                                addedMessage,
-                            )
-                            from = ""
-                            to = ""
-                            note = ""
-                        }
-                    }
+        when {
+            adding -> ClosureForm(
+                today = today,
+                saving = saving,
+                onSave = { commit(saved + it, addedMessage) { adding = false } },
+                onCancel = {
+                    error = null
+                    adding = false
                 },
+            )
+
+            canEdit -> OutlinedButton(
+                onClick = { adding = true },
+                enabled = !saving,
             ) { Text(t("settings.closedDatesAdd")) }
+
+            upcoming.isEmpty() -> ReadOnlyLine(t("settings.closedDatesEmpty"))
         }
         InlineError(error)
     }
 }
 
-/** "2026-12-25" alone, or "2026-12-25 — 2026-12-26" for a range. */
-internal fun closedDatesLabel(entry: HoursException): String =
-    if (entry.from == entry.to) entry.from else "${entry.from} — ${entry.to}"
+/** One closure. It starts as today only, and the last day follows the first. */
+@Composable
+private fun ClosureForm(
+    today: LocalDate,
+    saving: Boolean,
+    onSave: (HoursException) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val locale = LocalAppLocale.current
+    var first by remember { mutableStateOf(today) }
+    var last by remember { mutableStateOf(today) }
+    var note by remember { mutableStateOf("") }
+    var picking by remember { mutableStateOf<ClosureDay?>(null) }
+
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DayField(
+            label = t("settings.closedDatesFirstDay"),
+            day = closureDay(first, today, locale),
+            enabled = !saving,
+            modifier = Modifier.weight(1f),
+            onClick = { picking = ClosureDay.FIRST },
+        )
+        DayField(
+            label = t("settings.closedDatesLastDay"),
+            day = closureDay(last, today, locale),
+            enabled = !saving,
+            modifier = Modifier.weight(1f),
+            onClick = { picking = ClosureDay.LAST },
+        )
+    }
+    OutlinedTextField(
+        value = note,
+        onValueChange = { if (it.length <= NOTE_MAX_LENGTH) note = it },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        singleLine = true,
+        enabled = !saving,
+        label = { Text(t("settings.closedDatesNoteLabel")) },
+        placeholder = { Text(t("settings.closedDatesNotePlaceholder")) },
+        supportingText = { Text(t("settings.closedDatesNoteHint")) },
+    )
+    Row(
+        Modifier.padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            enabled = !saving,
+            onClick = {
+                onSave(
+                    HoursException(
+                        from = first.toString(),
+                        to = last.toString(),
+                        note = note.trim().ifEmpty { null },
+                    ),
+                )
+            },
+        ) { Text(if (saving) t("common.saving") else t("settings.closedDatesAdd")) }
+        TextButton(onClick = onCancel, enabled = !saving) { Text(t("common.cancel")) }
+    }
+
+    when (picking) {
+        null -> Unit
+        ClosureDay.FIRST -> DayPicker(
+            day = first.toString(),
+            earliest = today,
+            onDismiss = { picking = null },
+            onPick = {
+                val day = LocalDate.parse(it)
+                last = lastDayAfter(day, first, last)
+                first = day
+                picking = null
+            },
+        )
+
+        ClosureDay.LAST -> DayPicker(
+            day = last.toString(),
+            earliest = first,
+            onDismiss = { picking = null },
+            onPick = {
+                last = LocalDate.parse(it)
+                picking = null
+            },
+        )
+    }
+}
+
+/** The last day once the first one moves: a one-day closure stays one day. */
+internal fun lastDayAfter(newFirst: LocalDate, first: LocalDate, last: LocalDate): LocalDate =
+    if (last == first || last.isBefore(newFirst)) newFirst else last
+
+/** "Fri Dec 25", or "Fri Dec 25 to Mon Dec 28". The year shows only when it is not this one. */
+internal fun closureLabel(entry: HoursException, today: LocalDate, locale: String?): String {
+    fun day(value: String) =
+        runCatching { closureDay(LocalDate.parse(value), today, locale) }.getOrDefault(value)
+    if (entry.from == entry.to) return day(entry.from)
+    return AppStrings.translate(
+        locale,
+        "settings.closedDatesRange",
+        mapOf("from" to day(entry.from), "to" to day(entry.to)),
+    )
+}
+
+private fun closureDay(date: LocalDate, today: LocalDate, locale: String?): String =
+    TimestampFormat.weekdayDate(date, includeYear = date.year != today.year, locale = locale)
+
+private fun todayIn(timezone: String): LocalDate =
+    runCatching { LocalDate.now(ZoneId.of(timezone)) }.getOrElse { LocalDate.now() }

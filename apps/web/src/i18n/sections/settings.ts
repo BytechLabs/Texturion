@@ -77,7 +77,8 @@ export const settingsEn = {
   awayEmergencyUnknownWord:
     "Your away message tells customers to reply {word}, which nothing watches for. Use {words} instead, add {word} to your emergency words, or take the offer out of the message.",
   awayEmergencyNotMentioned:
-    "Nobody has been told they can. Mention it in your away message if you want customers to know.",
+    "This message doesn't tell customers they can text {word} in an " +
+    "emergency.",
   wordListNothing: "nothing",
   /* The spaces belong to the word: French joins the last pair with "ou". */
   wordListOr: " or ",
@@ -336,16 +337,15 @@ export const settingsEn = {
   /* Closed dates (#402). */
   closedDatesTitle: "Closed dates",
   closedDatesDescription:
-    "Holidays, a week off, a day for a funeral. On these dates your away reply " +
-    "goes out even if the weekly schedule says you're open — so a customer " +
-    "texting on Christmas morning hears something back instead of nothing.",
-  closedDatesEmpty: "No closed dates yet. Your weekly hours apply every week.",
+    "Holidays and days off. You're closed all day on these dates.",
+  closedDatesEmpty: "No closed dates yet.",
   closedDatesRemoveAria: "Remove {range}",
   closedDatesFirstDay: "First day",
   closedDatesLastDay: "Last day",
-  closedDatesSameDay: "Same day",
   closedDatesNoteLabel: "What to tell customers (optional)",
   closedDatesNotePlaceholder: "Closed for the holiday, back Monday",
+  closedDatesNoteHint: "Your away reply starts with this.",
+  closedDatesAdd: "Add closed dates",
   closedDatesPickDate: "Pick the date you're closed.",
   closedDatesBadRange: "The last day can't be before the first day.",
   closedDatesAdded: "Closed date added.",
@@ -450,39 +450,26 @@ export const settingsEn = {
   emailRetryFailed: "Couldn't do that. Try again.",
 
   /* The emergency words and reply (#460). */
-  emergencyTitle: "Emergency words and reply",
-  emergencyDescription:
-    "Which words a customer can text to reach the whole crew straight away, " +
-    "and what goes back to them automatically.",
-  emergencySave: "Save emergency settings",
-  emergencyWordsLabel: "Words that count as an emergency",
-  emergencyWordsHelp:
-    "Matched on the first word a customer sends, so “URGENT no heat” counts. " +
-    "Use the words your customers would actually reach for.",
+  emergencyTitle: "Emergency texts",
+  emergencyAlertLabel: "Alert everyone about an emergency",
+  emergencyAlertHelp:
+    "When a customer's text starts with an emergency word, everyone on the " +
+    "crew is alerted right away, day or night.",
+  emergencySave: "Save emergency reply",
+  emergencyWordsLabel: "Emergency words",
   emergencyWordRemoveAria: "Remove {word}",
   emergencyWordAddAria: "Add an emergency word",
-  emergencyWordsAreDefaults:
-    "These are the defaults. Change them and only your words are watched for.",
   emergencyWordDuplicate: "{word} is already on the list.",
-  emergencyWordLimit:
-    "Ten words is the limit — past that it stops being an emergency.",
+  emergencyWordLimit: "You can have up to ten words.",
   emergencyWordLastOne:
-    "Keep at least one word. To stop treating replies as emergencies, turn " +
-    "the switch off above.",
-  emergencyReplyLabel: "Automatic reply",
+    "Keep at least one word. To stop these alerts, turn off the switch " +
+    "above.",
   emergencyReplySwitch: "Text the customer back",
-  emergencyReplySwitchHelp:
-    "Off means we still alert the crew and flag the conversation — we just don't " +
-    "message the customer for you.",
-  emergencyReplyHelp:
-    "Sent once per hour, at most, to a customer who texts one of these words. " +
-    "Say what is true for your business.",
+  emergencyReplySwitchHelp: "At most once an hour.",
   emergencyMessageLabel: "Your emergency reply",
   autoMessageClear: "Clear the box to go back to the default.",
-  emergencySafetyNote: "“{line}” is always added after it and can't be edited.",
-  emergencySaved: "Emergency settings saved.",
-  emergencySaveFailed: "Couldn't save your emergency settings. Try again.",
-  emergencyToggleFailed: "Couldn't change that. Try again.",
+  emergencySafetyNote: "“{line}” is always added at the end.",
+  emergencySaved: "Emergency reply saved.",
 
   /* Taking a copy of the workspace (#227). */
   exportDataTitle: "Export your data",
@@ -837,7 +824,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
   awayEmergencyUnknownWord:
     "Votre message d'absence dit aux clients de répondre {word}, un mot que rien ne surveille. Utilisez plutôt {words}, ajoutez {word} à vos mots d'urgence, ou retirez cette offre du message.",
   awayEmergencyNotMentioned:
-    "Personne n'a été informé qu'il le pouvait. Mentionnez-le dans votre message d'absence si vous voulez que les clients le sachent.",
+    "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas " +
+    "d'urgence.",
   wordListNothing: "rien",
   wordListOr: " ou ",
 
@@ -1063,19 +1051,15 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   closedDatesTitle: "Dates de fermeture",
   closedDatesDescription:
-    "Congés, une semaine de vacances, une journée pour des funérailles. À ces " +
-    "dates, votre réponse d'absence est envoyée même si l'horaire hebdomadaire " +
-    "vous dit ouvert — ainsi un client qui écrit le matin de Noël reçoit " +
-    "quelque chose plutôt que rien.",
-  closedDatesEmpty:
-    "Aucune date de fermeture pour l'instant. Vos heures hebdomadaires " +
-    "s'appliquent chaque semaine.",
+    "Jours fériés et congés. Vous êtes fermé toute la journée à ces dates.",
+  closedDatesEmpty: "Aucune date de fermeture pour l'instant.",
   closedDatesRemoveAria: "Retirer {range}",
   closedDatesFirstDay: "Premier jour",
   closedDatesLastDay: "Dernier jour",
-  closedDatesSameDay: "Même jour",
   closedDatesNoteLabel: "Quoi dire aux clients (facultatif)",
   closedDatesNotePlaceholder: "Fermé pour le congé, de retour lundi",
+  closedDatesNoteHint: "Votre réponse d'absence commence par ce texte.",
+  closedDatesAdd: "Ajouter des dates de fermeture",
   closedDatesPickDate: "Choisissez la date de fermeture.",
   closedDatesBadRange:
     "Le dernier jour ne peut pas précéder le premier jour.",
@@ -1184,43 +1168,26 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Nous réessaierons cette adresse à votre prochaine notification.",
   emailRetryFailed: "Impossible de faire cela. Réessayez.",
 
-  emergencyTitle: "Mots d'urgence et réponse",
-  emergencyDescription:
-    "Les mots qu'un client peut texter pour joindre toute l'équipe " +
-    "immédiatement, et ce qui lui est renvoyé automatiquement.",
-  emergencySave: "Enregistrer les réglages d'urgence",
-  emergencyWordsLabel: "Les mots qui comptent comme une urgence",
-  emergencyWordsHelp:
-    "La correspondance se fait sur le premier mot envoyé par le client, alors " +
-    "« URGENT pas de chauffage » compte. Utilisez les mots que vos clients " +
-    "emploieraient vraiment.",
+  emergencyTitle: "Textos d'urgence",
+  emergencyAlertLabel: "Alerter tout le monde en cas d'urgence",
+  emergencyAlertHelp:
+    "Quand le texto d'un client commence par un mot d'urgence, toute " +
+    "l'équipe est alertée immédiatement, de jour comme de nuit.",
+  emergencySave: "Enregistrer la réponse d'urgence",
+  emergencyWordsLabel: "Mots d'urgence",
   emergencyWordRemoveAria: "Retirer {word}",
   emergencyWordAddAria: "Ajouter un mot d'urgence",
-  emergencyWordsAreDefaults:
-    "Ce sont les mots par défaut. Changez-les et seuls vos mots seront " +
-    "surveillés.",
   emergencyWordDuplicate: "{word} est déjà dans la liste.",
-  emergencyWordLimit:
-    "Dix mots, c'est la limite — au-delà, ce n'est plus une urgence.",
+  emergencyWordLimit: "Vous pouvez avoir jusqu'à dix mots.",
   emergencyWordLastOne:
-    "Gardez au moins un mot. Pour cesser de traiter les réponses comme des " +
-    "urgences, désactivez l'interrupteur ci-dessus.",
-  emergencyReplyLabel: "Réponse automatique",
+    "Gardez au moins un mot. Pour arrêter ces alertes, désactivez " +
+    "l'interrupteur ci-dessus.",
   emergencyReplySwitch: "Répondre au client par texto",
-  emergencyReplySwitchHelp:
-    "Désactivé, nous alertons quand même l'équipe et signalons la " +
-    "conversation — nous n'écrivons simplement pas au client pour vous.",
-  emergencyReplyHelp:
-    "Envoyée au plus une fois par heure à un client qui texte l'un de ces " +
-    "mots. Dites ce qui est vrai pour votre entreprise.",
+  emergencyReplySwitchHelp: "Au plus une fois par heure.",
   emergencyMessageLabel: "Votre réponse d'urgence",
   autoMessageClear: "Videz le champ pour revenir au texte par défaut.",
-  emergencySafetyNote:
-    "« {line} » est toujours ajouté à la suite et ne peut pas être modifié.",
-  emergencySaved: "Réglages d'urgence enregistrés.",
-  emergencySaveFailed:
-    "Impossible d'enregistrer vos réglages d'urgence. Réessayez.",
-  emergencyToggleFailed: "Impossible de changer cela. Réessayez.",
+  emergencySafetyNote: "« {line} » est toujours ajouté à la fin.",
+  emergencySaved: "Réponse d'urgence enregistrée.",
 
   exportDataTitle: "Exporter vos données",
   exportDataDescription:

@@ -1,0 +1,287 @@
+package com.loonext.android.features.settings
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import com.loonext.android.AppGraph
+import com.loonext.android.core.auth.SupabaseAuth
+import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.HoursException
+import com.loonext.android.core.model.Me
+import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.model.SubscriptionStatus
+import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionSource
+import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The cards under "Business hours & away reply": what saves, when, and what stays hidden. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class HoursCardsTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var server: MockWebServer
+    private lateinit var graph: AppGraph
+    private val patches = CopyOnWriteArrayList<String>()
+    private var company by mutableStateOf(
+        CompanyView(
+            id = "c1",
+            name = "Northside Plumbing",
+            country = "CA",
+            us_texting_enabled = false,
+            requested_area_code = "416",
+            timezone = "America/Toronto",
+            subscription_status = SubscriptionStatus.ACTIVE,
+            emergency_effective_keywords = listOf("URGENT", "SOS"),
+            created_at = "2026-01-01T00:00:00Z",
+            updated_at = "2026-01-01T00:00:00Z",
+        ),
+    )
+
+    private fun router() = object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+            when ("${request.method} ${request.url.encodedPath}") {
+                "PATCH /v1/company" -> {
+                    val patch = request.body?.utf8().orEmpty()
+                    patches += patch
+                    MockResponse(body = JsonObject(companyJson() + Json.parseToJsonElement(patch).jsonObject).toString())
+                }
+                "GET /v1/members" -> MockResponse(
+                    body = """{"data":[{"id":"m-1","user_id":"user-1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Dana"}]}""",
+                )
+                "GET /v1/on-call" -> MockResponse(body = """{"data":[]}""")
+                else -> MockResponse(code = 404, body = "{}")
+            }
+    }
+
+    private fun companyJson(): JsonObject =
+        Json.encodeToJsonElement(CompanyView.serializer(), company).jsonObject
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.dispatcher = router()
+        server.start()
+        graph = AppGraph(ApplicationProvider.getApplicationContext())
+    }
+
+    @After
+    fun tearDown() {
+        server.close()
+    }
+
+    private class FakeSessions : SessionSource {
+        private val flow = MutableStateFlow<Session?>(
+            Session(
+                accessToken = "token-1",
+                refreshToken = "refresh-1",
+                expiresAt = System.currentTimeMillis() / 1000 + 3600,
+                userId = "user-1",
+                email = "owner@example.com",
+            ),
+        )
+
+        override val session = flow
+        override suspend fun current(): Session? = flow.value
+        override suspend fun save(session: Session) {
+            flow.value = session
+        }
+
+        override suspend fun clear() {
+            flow.value = null
+        }
+    }
+
+    private fun render(
+        role: String = MemberRole.OWNER,
+        card: @Composable (SettingsScope) -> Unit = { HoursSection(it, company) { next -> company = next } },
+    ) {
+        val scope = SettingsScope(
+            graph = graph,
+            repo = SettingsRepository(
+                ApiClient(
+                    http = OkHttpClient(),
+                    baseUrl = server.url("/").toString().trimEnd('/'),
+                    sessionStore = FakeSessions(),
+                    supabaseAuth = SupabaseAuth(
+                        client = OkHttpClient(),
+                        supabaseUrl = server.url("/gotrue").toString(),
+                        publishableKey = "pk",
+                    ),
+                ),
+            ),
+            companyId = "c1",
+            me = Me(user_id = "user-1", display_name = "Dana", memberships = emptyList()),
+            role = role,
+            showMessage = {},
+        )
+        compose.setContent {
+            MaterialTheme {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { card(scope) }
+            }
+        }
+    }
+
+    private fun en(key: String) = AppStrings.translate(MessageLocale.EN, key)
+
+    private fun count(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
+
+    /** Wall-clock wait: the network here is real, and off the compose clock. */
+    private fun awaitUntil(what: String, check: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < deadline) {
+            compose.waitForIdle()
+            if (check()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("timed out waiting for $what")
+    }
+
+    private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    private fun awaitPatch(expected: String) {
+        awaitUntil("a save") { patches.isNotEmpty() }
+        assertEquals(listOf(expected), patches.toList())
+    }
+
+    @Test
+    fun `the away reply saves as soon as it is switched on, then shows its message`() {
+        render()
+        assertEquals(0, count(en("settings.awayMessageLabel")))
+
+        press(en("settings.awayEnable"))
+
+        awaitPatch("""{"away_enabled":true}""")
+        assertEquals(1, count(en("settings.awayMessageLabel")))
+    }
+
+    @Test
+    fun `the away message can be saved only once its words change`() {
+        company = company.copy(away_enabled = true, away_message = "Back at eight. In an emergency, reply URGENT.")
+        render()
+        assertEquals(0, count(en("settings.awaySaveAction")))
+
+        compose.onNodeWithText(company.away_message!!).performScrollTo()
+            .performTextReplacement("Back at nine. In an emergency, reply URGENT.")
+        press(en("settings.awaySaveAction"))
+
+        awaitPatch("""{"away_message":"Back at nine. In an emergency, reply URGENT."}""")
+    }
+
+    @Test
+    fun `an emergency word saves as soon as it is added`() {
+        render { EmergencyCard(it, company) { next -> company = next } }
+        compose.onNodeWithText(en("settings.emergencyAddWordLabel")).performTextInput("flood")
+        press(en("settings.emergencyAddWordAction"))
+        awaitPatch("""{"emergency_keywords":["URGENT","SOS","FLOOD"]}""")
+    }
+
+    @Test
+    fun `an emergency word goes when it is pressed, but never the last one`() {
+        company = company.copy(emergency_effective_keywords = listOf("URGENT"))
+        render { EmergencyCard(it, company) { next -> company = next } }
+        press("URGENT")
+        awaitUntil("the reason") { count(en("settings.emergencyKeepOneWord")) == 1 }
+        assertEquals(0, patches.size)
+
+        company = company.copy(emergency_effective_keywords = listOf("URGENT", "SOS"))
+        awaitUntil("both words") { count("SOS") == 1 }
+        press("SOS")
+        awaitPatch("""{"emergency_keywords":["URGENT"]}""")
+    }
+
+    @Test
+    fun `with alerts off the words go, and an away reply that offers one is flagged`() {
+        company = company.copy(
+            emergency_keyword_enabled = false,
+            away_enabled = true,
+            away_message = "Reply URGENT and we'll call you.",
+        )
+        render { EmergencyCard(it, company) { next -> company = next } }
+        assertEquals(0, count("SOS"))
+        assertEquals(1, count(en("settings.awayEmergencyOff")))
+
+        company = company.copy(away_enabled = false)
+        awaitUntil("the warning to go") { count(en("settings.awayEmergencyOff")) == 0 }
+    }
+
+    @Test
+    fun `a closure starts as today and leaves the ones that are over saved but unlisted`() {
+        val over = HoursException(from = "2020-07-01", to = "2020-07-01", note = "Long ago")
+        company = company.copy(business_hours_exceptions = listOf(over))
+        render { ClosedDatesCard(it, company) { next -> company = next } }
+        assertEquals(0, count("Long ago"))
+
+        press(en("settings.closedDatesAdd"))
+        press(en("settings.closedDatesAdd"))
+
+        awaitUntil("the save") { company.business_hours_exceptions.size == 2 }
+        val (kept, added) = company.business_hours_exceptions
+        assertEquals(over, kept)
+        assertEquals(added.from, added.to)
+    }
+
+    @Test
+    fun `somebody alone in the workspace is not asked who is on call`() {
+        render { OnCallCard(it) }
+        awaitUntil("the on-call line") { count(en("settingsMore.onCallAlone")) == 1 }
+        assertEquals(0, count(en("settingsMore.onCallPut")))
+    }
+
+    @Test
+    fun `a closure reads as days, with the year only when it is another one`() {
+        val today = LocalDate.of(2026, 12, 23)
+        fun label(from: String, to: String, locale: String) =
+            closureLabel(HoursException(from = from, to = to), today, locale)
+        assertEquals("Fri Dec 25", label("2026-12-25", "2026-12-25", "en"))
+        assertEquals("Thu Dec 24 to Fri Jan 1 2027", label("2026-12-24", "2027-01-01", "en"))
+    }
+
+    @Test
+    fun `the last day follows the first`() {
+        val monday = LocalDate.of(2026, 12, 21)
+        val friday = LocalDate.of(2026, 12, 25)
+        assertEquals(friday, lastDayAfter(newFirst = friday, first = monday, last = monday))
+        assertEquals(friday, lastDayAfter(newFirst = friday, first = monday, last = monday.plusDays(2)))
+        assertEquals(friday, lastDayAfter(newFirst = monday.plusDays(1), first = monday, last = friday))
+    }
+}
