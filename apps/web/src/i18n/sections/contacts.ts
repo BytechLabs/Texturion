@@ -83,10 +83,7 @@ export const contactsEn = {
   optOutFailed: "Couldn't opt out the contact.",
 
   // ── The language this customer hears from us in ─────────────────────────
-  languageGroup: "Language",
-  languageGroupLabel: "Language for this customer",
-  languageNote:
-    "Automatic texts only. What you type is sent exactly as you type it.",
+  languageGroup: "Language of automatic texts",
   sameAsWorkspace: "Workspace default",
   sameAsWorkspaceNamed: "Workspace default ({language})",
   languageSaved: "Language saved.",
@@ -260,9 +257,6 @@ export const contactsEn = {
 
   // ── Tags on a customer ──────────────────────────────────────────────────
   contactTagsCard: "Tags",
-  contactTagsBlurb:
-    "Group customers your own way, like property managers or warranty work. " +
-    "The tags are the same ones your conversations use.",
   tagFilterLabel: "Filter by tag",
   tagFilterAll: "All tags",
   tagFilterClear: "Show every customer",
@@ -295,15 +289,12 @@ export const contactsEn = {
 
   // ── This customer's history, as a document ──────────────────────────────
   exportHistoryAction: "Export their messages",
-  exportHistoryBlurb:
-    "A document of everything said with this customer, for an insurer, a lawyer " +
-    "or your own records.",
   exportHistoryNote:
     "Leave the dates empty for the whole history. It is put together in the " +
     "background, and the owner is told an export was taken.",
   exportFrom: "From",
   exportTo: "To",
-  exportStart: "Start it",
+  exportStart: "Export",
   exportAlreadyBuilding:
     "One is already being put together. It will appear in Settings › Data export.",
   exportBuilding:
@@ -570,11 +561,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   optOutFailed: "Impossible de désabonner ce client.",
 
   // ── La langue dans laquelle ce client nous lit ──────────────────────────
-  languageGroup: "Langue",
-  languageGroupLabel: "Langue de ce client",
-  languageNote:
-    "Textos automatiques seulement. Ce que vous écrivez est envoyé exactement " +
-    "tel quel.",
+  languageGroup: "Langue des textos automatiques",
   sameAsWorkspace: "Langue de l'espace de travail",
   sameAsWorkspaceNamed: "Langue de l'espace de travail ({language})",
   languageSaved: "Langue enregistrée.",
@@ -754,10 +741,6 @@ export const contactsFr: Translated<typeof contactsEn> = {
 
   // ── Étiquettes sur un client ────────────────────────────────────────────
   contactTagsCard: "Étiquettes",
-  contactTagsBlurb:
-    "Regroupez vos clients à votre façon, comme les gestionnaires " +
-    "immobiliers ou les travaux sous garantie. Ce sont les mêmes étiquettes " +
-    "que celles de vos conversations.",
   tagFilterLabel: "Filtrer par étiquette",
   tagFilterAll: "Toutes les étiquettes",
   tagFilterClear: "Afficher tous les clients",
@@ -793,15 +776,12 @@ export const contactsFr: Translated<typeof contactsEn> = {
 
   // ── L'historique de ce client, en document ──────────────────────────────
   exportHistoryAction: "Exporter ses messages",
-  exportHistoryBlurb:
-    "Un document de tout ce qui s'est dit avec ce client, pour un assureur, un " +
-    "avocat ou vos propres dossiers.",
   exportHistoryNote:
     "Laissez les dates vides pour tout l'historique. Le document est préparé en " +
     "arrière-plan, et le propriétaire est avisé qu'une exportation a été faite.",
   exportFrom: "Du",
   exportTo: "Au",
-  exportStart: "Lancer",
+  exportStart: "Exporter",
   exportAlreadyBuilding:
     "Une exportation est déjà en préparation. Elle apparaîtra dans Paramètres › " +
     "Exportation de données.",

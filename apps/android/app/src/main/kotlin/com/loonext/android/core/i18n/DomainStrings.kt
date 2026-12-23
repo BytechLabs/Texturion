@@ -73,7 +73,7 @@ object DomainStrings : AppStrings.Section {
         "domain.contactClockSetByCrew" to "Set by your crew",
         "domain.contactClockFromAreaCode" to "From their area code",
         "domain.contactClockUnknown" to
-            "Their area code doesn't say — using your timezone",
+            "Their area code doesn't say, so this is your time",
 
         // ── Following the workspace's language (#228) ────────────────────────
         // Names the language when it is known, because "same as workspace" on
@@ -673,7 +673,7 @@ object DomainStrings : AppStrings.Section {
         "domain.contactClockSetByCrew" to "Défini par votre équipe",
         "domain.contactClockFromAreaCode" to "D'après son indicatif régional",
         "domain.contactClockUnknown" to
-            "Son indicatif régional ne le dit pas — nous utilisons votre fuseau",
+            "Son indicatif régional ne le dit pas, voici donc votre heure",
 
         // ── Following the workspace's language (#228) ────────────────────────
         "domain.localeSameAsWorkspace" to "Langue de l'espace de travail",

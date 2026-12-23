@@ -90,7 +90,6 @@ describe("#746 one ChoiceCards", () => {
         "app/onboarding/number/page.tsx",
         "app/onboarding/name/page.tsx",
         "components/settings/cancel-subscription-card.tsx",
-        "components/contact-panel/contact-language.tsx",
       ]),
     );
   });

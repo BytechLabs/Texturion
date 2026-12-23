@@ -481,7 +481,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.adding" to "Adding…",
         "contactsTasks.add" to "Add",
         "contactsTasks.done" to "Done",
-        "contactsTasks.doneEditing" to "Done",
         "contactsTasks.change" to "Change",
         "contactsTasks.working" to "Working…",
         "contactsTasks.saveFailed" to "Couldn't save. Check your connection.",
@@ -500,7 +499,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.emailPlaceholder" to "For quotes and receipts",
         "contactsTasks.notesPlaceholder" to
             "Gate code, dog's name, preferred arrival window…",
-        "contactsTasks.notesCaption" to "Saves automatically · visible to the crew",
         "contactsTasks.searchNameOrNumber" to "Search name, number or address",
         "contactsTasks.searchNameOrNumberHint" to "Search name, number or address…",
         "contactsTasks.sort" to "Sort contacts",
@@ -543,14 +541,11 @@ object ContactsTasksStrings : AppStrings.Section {
             "Someone recorded this by hand, so undoing it here is all it takes.",
         "contactsTasks.markOptedInAgain" to "Mark opted in again",
         "contactsTasks.optOut" to "Opt out",
-        "contactsTasks.optOutContact" to "Opt out this contact",
-        "contactsTasks.optOutCaption" to "Blocks all texting to this number",
         "contactsTasks.optOutTitle" to "Opt out this contact?",
         "contactsTasks.optOutBody" to
             "All texting to {number} is blocked until they're opted back in. Use " +
             "this when a customer asks you to stop texting them.",
-        "contactsTasks.deleteContact" to "Delete contact",
-        "contactsTasks.customerErasureAction" to "Erase customer",
+        "contactsTasks.customerErasureAction" to "Erase all their data",
         "contactsTasks.customerErasureHint" to "Permanently erase this customer's profile, conversations, calls, tasks and files.",
         "contactsTasks.customerErasureConfirm" to "Type ERASE to confirm",
         "contactsTasks.customerErasureCounts" to "Conversations {conversations}, messages {messages}, calls {calls}, tasks {tasks}",
@@ -558,15 +553,13 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.customerErasureDone" to "Customer data erased",
         "contactsTasks.customerErasureKept" to "We keep the number and consent record, opt-outs and billing totals.",
         "contactsTasks.customerErasureHeld" to "This workspace is under a legal hold. Erasure is paused.",
-        "contactsTasks.deleteContactCaption" to
-            "Texting history stays. They reappear if they text you again",
         "contactsTasks.deleteContactTitle" to "Delete this contact?",
         "contactsTasks.deleteContactBody" to
             "They disappear from your contact list. Conversations and messages " +
             "stay, and the contact comes back automatically if they text you again.",
         "contactsTasks.keepContact" to "Keep contact",
         "contactsTasks.theirTime" to "Their time",
-        "contactsTasks.theirLanguage" to "Their language",
+        "contactsTasks.theirLanguage" to "Language of automatic texts",
         // #228: "Same as workspace", not "your" — web and iOS both render
         // the shorter one, and one control should not have two names. The
         // named variant is what the option is FOR: an inherit option that does
@@ -574,12 +567,7 @@ object ContactsTasksStrings : AppStrings.Section {
         // understand.
         "contactsTasks.sameAsWorkspace" to "Workspace default",
         "contactsTasks.sameAsWorkspaceNamed" to "Workspace default ({language})",
-        "contactsTasks.setByCrew" to "Set by your crew",
         "contactsTasks.useAreaCode" to "Use their area code",
-        "contactsTasks.localeCaveat" to
-            "Automated texts only: the away reply, the missed-call text back, the " +
-            "urgent reply, and the rating ask. Anything you type is sent exactly " +
-            "as you wrote it.",
 
         // The phone's own address book (#459)
         "contactsTasks.onThisPhone" to "On this phone",
@@ -771,10 +759,10 @@ object ContactsTasksStrings : AppStrings.Section {
         // the same card, in the same words, so a crew reading it on the phone
         // and then on the laptop is not told two things about one customer.
         "contactsTasks.consentNone" to
-            "No consent recorded yet. It's recorded when they text you first, " +
-            "or when you send them their first text, which attests they asked for it.",
-        "contactsTasks.consentTextedFirst" to "Texted you first",
-        "contactsTasks.consentCalledFirst" to "Called you first",
+            "No consent recorded yet. Texting them first records that they " +
+            "asked for it.",
+        "contactsTasks.consentTextedFirst" to "Consent: they texted you first",
+        "contactsTasks.consentCalledFirst" to "Consent: they called you first",
         "contactsTasks.consentRecorded" to "Consent recorded",
         "contactsTasks.consentRecordedBy" to "Consent recorded by {name}",
 
@@ -1492,7 +1480,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.adding" to "Ajout…",
         "contactsTasks.add" to "Ajouter",
         "contactsTasks.done" to "Terminé",
-        "contactsTasks.doneEditing" to "Terminé",
         "contactsTasks.change" to "Modifier",
         "contactsTasks.working" to "Traitement…",
         "contactsTasks.saveFailed" to
@@ -1513,8 +1500,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.emailPlaceholder" to "Pour les devis et les reçus",
         "contactsTasks.notesPlaceholder" to
             "Code de portail, nom du chien, plage d'arrivée préférée…",
-        "contactsTasks.notesCaption" to
-            "Enregistrement automatique · visible par l'équipe",
         "contactsTasks.searchNameOrNumber" to "Rechercher un nom, un numéro ou une adresse",
         "contactsTasks.searchNameOrNumberHint" to "Rechercher un nom, un numéro ou une adresse…",
         "contactsTasks.sort" to "Trier les contacts",
@@ -1555,14 +1540,11 @@ object ContactsTasksStrings : AppStrings.Section {
             "Quelqu'un l'a inscrit à la main, alors il suffit de l'annuler ici.",
         "contactsTasks.markOptedInAgain" to "Marquer comme réabonné",
         "contactsTasks.optOut" to "Désabonner",
-        "contactsTasks.optOutContact" to "Désabonner ce client",
-        "contactsTasks.optOutCaption" to "Bloque tous les textos vers ce numéro",
         "contactsTasks.optOutTitle" to "Désabonner ce client ?",
         "contactsTasks.optOutBody" to
             "Tous les textos vers {number} sont bloqués jusqu'au réabonnement. " +
             "Utilisez ceci quand un client vous demande d'arrêter de lui texter.",
-        "contactsTasks.deleteContact" to "Supprimer le client",
-        "contactsTasks.customerErasureAction" to "Effacer les données du client",
+        "contactsTasks.customerErasureAction" to "Effacer toutes ses données",
         "contactsTasks.customerErasureHint" to "Effacez définitivement le profil, les conversations, les appels, les tâches et les fichiers de ce client.",
         "contactsTasks.customerErasureConfirm" to "Tapez ERASE pour confirmer",
         "contactsTasks.customerErasureCounts" to "Conversations {conversations}, messages {messages}, appels {calls}, tâches {tasks}",
@@ -1570,8 +1552,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.customerErasureDone" to "Données du client effacées",
         "contactsTasks.customerErasureKept" to "Nous gardons le numéro et la preuve de consentement, les désabonnements et les totaux de facturation.",
         "contactsTasks.customerErasureHeld" to "Cet espace de travail est soumis à une obligation de conservation. L’effacement est suspendu.",
-        "contactsTasks.deleteContactCaption" to
-            "L'historique des textos reste. Il réapparaît s'il vous texte de nouveau",
         "contactsTasks.deleteContactTitle" to "Supprimer ce client ?",
         "contactsTasks.deleteContactBody" to
             "Il disparaît de votre liste de clients. Les conversations et les " +
@@ -1579,16 +1559,11 @@ object ContactsTasksStrings : AppStrings.Section {
             "de nouveau.",
         "contactsTasks.keepContact" to "Conserver le client",
         "contactsTasks.theirTime" to "Son heure",
-        "contactsTasks.theirLanguage" to "Sa langue",
+        "contactsTasks.theirLanguage" to "Langue des textos automatiques",
         "contactsTasks.sameAsWorkspace" to "Langue de l'espace de travail",
         "contactsTasks.sameAsWorkspaceNamed" to
             "Langue de l'espace de travail ({language})",
-        "contactsTasks.setByCrew" to "Défini par votre équipe",
         "contactsTasks.useAreaCode" to "Utiliser son indicatif régional",
-        "contactsTasks.localeCaveat" to
-            "Textos automatisés seulement : la réponse d'absence, le texto après " +
-            "un appel manqué, la réponse urgente et la demande d'évaluation. Tout " +
-            "ce que vous tapez est envoyé exactement comme vous l'avez écrit.",
 
         // Le carnet d'adresses du téléphone (#459)
         "contactsTasks.onThisPhone" to "Sur ce téléphone",
@@ -1788,11 +1763,12 @@ object ContactsTasksStrings : AppStrings.Section {
         // ── La carte de consentement (#226) ──────────────────────────────
         // Copié CARACTÈRE POUR CARACTÈRE de `appShell.ts` sur le web.
         "contactsTasks.consentNone" to
-            "Aucun consentement enregistré pour l'instant. Il est enregistré quand le " +
-            "client vous texte en premier, ou quand vous lui envoyez son premier " +
-            "texto, ce qui atteste qu'il l'a demandé.",
-        "contactsTasks.consentTextedFirst" to "Vous a texté en premier",
-        "contactsTasks.consentCalledFirst" to "Vous a appelé en premier",
+            "Aucun consentement enregistré. Texter ce client en premier " +
+            "atteste qu'il l'a demandé.",
+        "contactsTasks.consentTextedFirst" to
+            "Consentement : vous a texté en premier",
+        "contactsTasks.consentCalledFirst" to
+            "Consentement : vous a appelé en premier",
         "contactsTasks.consentRecorded" to "Consentement enregistré",
         "contactsTasks.consentRecordedBy" to "Consentement enregistré par {name}",
 

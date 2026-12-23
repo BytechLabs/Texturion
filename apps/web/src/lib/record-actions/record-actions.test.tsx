@@ -326,17 +326,17 @@ describe("#712 contact", () => {
   };
   expectOneList(
     "owner",
-    buildContactActions({ ...base, viewer: { canBlock: true, canDelete: true } }),
+    buildContactActions({ ...base, viewer: { canBlock: true, canDelete: true, canExport: true } }),
     ["open", "text", "call", "block", "opt-out", "delete"],
   );
   expectOneList(
     "member",
-    buildContactActions({ ...base, viewer: { canBlock: true, canDelete: false } }),
+    buildContactActions({ ...base, viewer: { canBlock: true, canDelete: false, canExport: false } }),
     ["open", "text", "call", "block", "opt-out"],
   );
   expectOneList(
     "read-only",
-    buildContactActions({ ...base, viewer: { canBlock: false, canDelete: false } }),
+    buildContactActions({ ...base, viewer: { canBlock: false, canDelete: false, canExport: false } }),
     ["open", "text", "call", "opt-out"],
   );
   expectOneList(
@@ -345,7 +345,7 @@ describe("#712 contact", () => {
       ...base,
       optedOut: true,
       carrierEnforced: true,
-      viewer: { canBlock: true, canDelete: true },
+      viewer: { canBlock: true, canDelete: true, canExport: true },
     }),
     ["open", "text", "call", "block", "carrier-stop", "delete"],
   );
@@ -354,9 +354,27 @@ describe("#712 contact", () => {
     buildContactActions({
       ...base,
       optedOut: true,
-      viewer: { canBlock: true, canDelete: true },
+      viewer: { canBlock: true, canDelete: true, canExport: true },
     }),
     ["open", "text", "call", "block", "opt-in", "delete"],
+  );
+  expectOneList(
+    "owner on the contact's own page: the header has Text and Call",
+    buildContactActions({
+      ...base,
+      openHref: undefined,
+      viewer: { canBlock: true, canDelete: true, canExport: true },
+    }),
+    ["export", "block", "opt-out", "delete", "erase"],
+  );
+  expectOneList(
+    "member on the contact's own page: no export, delete or erase",
+    buildContactActions({
+      ...base,
+      openHref: undefined,
+      viewer: { canBlock: true, canDelete: false, canExport: false },
+    }),
+    ["block", "opt-out"],
   );
 });
 

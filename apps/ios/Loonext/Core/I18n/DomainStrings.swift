@@ -83,7 +83,8 @@ enum DomainStrings {
             // ── Whose clock a contact is on (#539) — Model/Contacts.swift ───────────
             "domain.contactClockSetByCrew": "Set by your crew",
             "domain.contactClockFromAreaCode": "From their area code",
-            "domain.contactClockUnknown": "Their area code doesn't say — using your timezone",
+            "domain.contactClockUnknown":
+                "Their area code doesn't say, so this is your time",
             // ── Numbers on the account this reader cannot see (#286) — Model/HiddenNumbersNotice.swift ───
             "domain.hiddenNumbersOne":
                 "One more number is on this account that is not shared with you. Ask "
@@ -563,7 +564,7 @@ enum DomainStrings {
             "domain.contactClockSetByCrew": "Défini par votre équipe",
             "domain.contactClockFromAreaCode": "D'après son indicatif régional",
             "domain.contactClockUnknown":
-                "Son indicatif régional ne le dit pas — nous utilisons votre fuseau",
+                "Son indicatif régional ne le dit pas, voici donc votre heure",
             // ── Numbers on the account this reader cannot see (#286) — Model/HiddenNumbersNotice.swift ───
             "domain.hiddenNumbersOne":
                 "Un autre numéro se trouve sur ce compte sans être partagé avec vous. "

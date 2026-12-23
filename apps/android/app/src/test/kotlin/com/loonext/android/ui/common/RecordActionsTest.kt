@@ -223,10 +223,16 @@ class RecordActionsTest {
         assertEquals(listOf("copy-link"), task(MemberRole.MEMBER, canOpen = false, hasAccess = false))
     }
 
-    private fun contact(role: String, optedOut: Boolean = false, carrier: Boolean = false, blocked: Boolean? = false) =
+    private fun contact(
+        role: String,
+        optedOut: Boolean = false,
+        carrier: Boolean = false,
+        blocked: Boolean? = false,
+        canOpen: Boolean = true,
+    ) =
         contactActions(
             ContactActionsInput(
-                canOpen = true, optedOut = optedOut, carrierEnforced = carrier, blocked = blocked,
+                canOpen = canOpen, optedOut = optedOut, carrierEnforced = carrier, blocked = blocked,
                 canBlock = viewer(role).canWrite, canDelete = viewer(role).canDelete,
             ),
         ).visibleIds()
@@ -242,6 +248,15 @@ class RecordActionsTest {
             contact(MemberRole.MEMBER),
         )
         assertEquals(listOf("open", "text", "call", "opt-out"), contact(MemberRole.READ_ONLY))
+    }
+
+    @Test
+    fun `a contact's own screen offers what its header does not`() {
+        assertEquals(
+            listOf("block", "opt-out", "delete", "erase"),
+            contact(MemberRole.OWNER, canOpen = false),
+        )
+        assertEquals(listOf("block", "opt-out"), contact(MemberRole.MEMBER, canOpen = false))
     }
 
     @Test

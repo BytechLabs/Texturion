@@ -474,9 +474,11 @@ enum ContactActionId {
     static let carrierStop = "carrier-stop"
     static let optOut = "opt-out"
     static let delete = "delete"
+    static let erase = "erase"
 }
 
 struct ContactActionsInput: Sendable {
+    /// False on the contact's own screen, whose header already has Text and Call.
     let canOpen: Bool
     let optedOut: Bool
     let carrierEnforced: Bool
@@ -492,8 +494,14 @@ func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
             id: ContactActionId.open, labelKey: "recordMenu.open",
             group: .primary, allowed: input.canOpen
         ),
-        RecordAction(id: ContactActionId.text, labelKey: "recordMenu.text", group: .primary),
-        RecordAction(id: ContactActionId.call, labelKey: "recordMenu.call", group: .primary),
+        RecordAction(
+            id: ContactActionId.text, labelKey: "recordMenu.text",
+            group: .primary, allowed: input.canOpen
+        ),
+        RecordAction(
+            id: ContactActionId.call, labelKey: "recordMenu.call",
+            group: .primary, allowed: input.canOpen
+        ),
         input.blocked == true
             ? RecordAction(
                 id: ContactActionId.unblock, labelKey: "recordMenu.unblock",
@@ -518,6 +526,10 @@ func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
         RecordAction(
             id: ContactActionId.delete, labelKey: "recordMenu.deleteContact",
             group: .danger, allowed: input.canDelete, destructive: true
+        ),
+        RecordAction(
+            id: ContactActionId.erase, labelKey: "contactsTasks.customerErasureAction",
+            group: .danger, allowed: input.canDelete && !input.canOpen, destructive: true
         ),
     ]
 }

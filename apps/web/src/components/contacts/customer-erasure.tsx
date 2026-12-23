@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,51 +12,47 @@ import { useCustomerErasure, useEraseCustomer } from "@/lib/api/contacts";
 import type { CustomerErasure } from "@/lib/api/contacts";
 import { formatAbsoluteDateTime } from "@/lib/format/time";
 
-export function CustomerErasureAction({ contactId }: { contactId: string }) {
+export function CustomerErasureDialog({
+  contactId,
+  open,
+  onOpenChange,
+}: {
+  contactId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useT();
-  const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const preview = useCustomerErasure(contactId, open);
   const erase = useEraseCustomer(contactId);
   const allowed = preview.data?.state === "ready" && !preview.data.legal_hold;
 
-  function changeOpen(value: boolean) {
-    if (erase.isPending) return;
-    setOpen(value);
-    setConfirmation("");
-    erase.reset();
-  }
-
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-sm text-muted-foreground">{t("appShell.customerErasureHint")}</p>
-      <Button variant="ghost" size="sm" className="text-destructive" onClick={() => changeOpen(true)}>
-        {t("appShell.customerErasureAction")}
-      </Button>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={changeOpen}
-        title={t("appShell.customerErasureAction")}
-        description={t("appShell.customerErasureHint")}
-        confirmLabel={t("appShell.customerErasureAction")}
-        confirmDisabled={!allowed || confirmation !== "ERASE"}
-        pending={erase.isPending}
-        onConfirm={() => erase.mutate(confirmation)}
-      >
-        {preview.isPending && <p role="status">{t("appShell.contactLoading")}</p>}
-        {preview.isError && <LoadError onRetry={() => void preview.refetch()} />}
-        {preview.data && <ErasureCounts status={preview.data} />}
-        {preview.data?.legal_hold && <p role="status">{t("appShell.customerErasureHeld")}</p>}
-        {allowed && (
-          <div className="space-y-2">
-            <Label htmlFor="customer-erasure-confirmation">{t("appShell.customerErasureConfirm")}</Label>
-            <Input id="customer-erasure-confirmation" value={confirmation} disabled={erase.isPending}
-              autoComplete="off" onChange={(event) => setConfirmation(event.target.value)} />
-          </div>
-        )}
-        {erase.isError && <p role="alert" className="text-sm text-destructive">{erase.error.message}</p>}
-      </ConfirmDialog>
-    </div>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!erase.isPending) onOpenChange(next);
+      }}
+      title={t("appShell.customerErasureAction")}
+      description={t("appShell.customerErasureHint")}
+      confirmLabel={t("appShell.customerErasureAction")}
+      confirmDisabled={!allowed || confirmation !== "ERASE"}
+      pending={erase.isPending}
+      onConfirm={() => erase.mutate(confirmation)}
+    >
+      {preview.isPending && <p role="status">{t("appShell.contactLoading")}</p>}
+      {preview.isError && <LoadError onRetry={() => void preview.refetch()} />}
+      {preview.data && <ErasureCounts status={preview.data} />}
+      {preview.data?.legal_hold && <p role="status">{t("appShell.customerErasureHeld")}</p>}
+      {allowed && (
+        <div className="space-y-2">
+          <Label htmlFor="customer-erasure-confirmation">{t("appShell.customerErasureConfirm")}</Label>
+          <Input id="customer-erasure-confirmation" value={confirmation} disabled={erase.isPending}
+            autoComplete="off" onChange={(event) => setConfirmation(event.target.value)} />
+        </div>
+      )}
+      {erase.isError && <p role="alert" className="text-sm text-destructive">{erase.error.message}</p>}
+    </ConfirmDialog>
   );
 }
 

@@ -42,7 +42,14 @@ import { cn } from "@/lib/utils";
  *   nothing has been sent anywhere. *Applying: Ethical Friction, on the
  *   irreversible edge only.*
  */
-export function AddressList({ contact }: { contact: ContactDetail }) {
+export function AddressList({
+  contact,
+  canAdd,
+}: {
+  contact: ContactDetail;
+  /** Offer the first one. A list that has any always offers another. */
+  canAdd: boolean;
+}) {
   const t = useT();
   const addresses = contact.addresses ?? [];
   const add = useAddContactAddress(contact.id);
@@ -73,10 +80,7 @@ export function AddressList({ contact }: { contact: ContactDetail }) {
     }
   }
 
-  // No early return for the empty case: the list below is already conditional
-  // on having rows, so an extra branch rendered the same button twice and
-  // looked load-bearing without being it. Found by breaking it and watching
-  // nothing fail.
+  if (addresses.length === 0 && !canAdd) return null;
 
   return (
     <div className="space-y-2">
@@ -94,7 +98,7 @@ export function AddressList({ contact }: { contact: ContactDetail }) {
               />
               <span className="flex-1 text-[13px] text-app-ink">
                 {entry.label ? (
-                  <span className="text-app-muted-2">{entry.label} · </span>
+                  <span className="mr-1.5 text-app-muted-2">{entry.label}</span>
                 ) : null}
                 {entry.address}
               </span>

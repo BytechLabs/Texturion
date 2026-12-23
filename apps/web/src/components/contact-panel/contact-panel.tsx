@@ -25,6 +25,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { Label } from "@/components/ui/label";
 import {
   Popover,
   PopoverContent,
@@ -431,10 +432,10 @@ function Preferences({
       {open && (
         <div className="space-y-4 px-2 pt-1">
           <div className="space-y-1.5">
-            <p className="text-[12px] font-medium text-app-ink">
+            <Label htmlFor="panel-language" className="text-[12px]">
               {t("contacts.languageGroup")}
-            </p>
-            <ContactLanguage contact={contact} />
+            </Label>
+            <ContactLanguage id="panel-language" contact={contact} />
           </div>
           {withSource && (
             <div className="space-y-1.5">

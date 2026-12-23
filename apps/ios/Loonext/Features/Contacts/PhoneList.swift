@@ -150,7 +150,7 @@ struct PhoneList: View {
     private func line(for entry: ContactPhone) -> String {
         let number = formatPhone(entry.phone_e164)
         guard let label = entry.label, !label.isEmpty else { return number }
-        return "\(label) · \(number)"
+        return "\(label) \(number)"
     }
 }
 

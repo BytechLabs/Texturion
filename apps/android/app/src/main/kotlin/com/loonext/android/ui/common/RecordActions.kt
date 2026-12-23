@@ -446,9 +446,11 @@ object ContactActionId {
     const val CARRIER_STOP = "carrier-stop"
     const val OPT_OUT = "opt-out"
     const val DELETE = "delete"
+    const val ERASE = "erase"
 }
 
 data class ContactActionsInput(
+    /** False on the contact's own screen, whose header already has Text and Call. */
     val canOpen: Boolean,
     val optedOut: Boolean,
     val carrierEnforced: Boolean,
@@ -460,8 +462,8 @@ data class ContactActionsInput(
 
 fun contactActions(input: ContactActionsInput): List<RecordAction> = listOf(
     RecordAction(ContactActionId.OPEN, "recordMenu.open", ActionGroup.PRIMARY, allowed = input.canOpen),
-    RecordAction(ContactActionId.TEXT, "recordMenu.text", ActionGroup.PRIMARY),
-    RecordAction(ContactActionId.CALL, "recordMenu.call", ActionGroup.PRIMARY),
+    RecordAction(ContactActionId.TEXT, "recordMenu.text", ActionGroup.PRIMARY, allowed = input.canOpen),
+    RecordAction(ContactActionId.CALL, "recordMenu.call", ActionGroup.PRIMARY, allowed = input.canOpen),
     if (input.blocked == true) {
         RecordAction(ContactActionId.UNBLOCK, "recordMenu.unblock", ActionGroup.DANGER, allowed = input.canBlock)
     } else {
@@ -485,6 +487,10 @@ fun contactActions(input: ContactActionsInput): List<RecordAction> = listOf(
     RecordAction(
         ContactActionId.DELETE, "recordMenu.deleteContact", ActionGroup.DANGER,
         allowed = input.canDelete, destructive = true,
+    ),
+    RecordAction(
+        ContactActionId.ERASE, "contactsTasks.customerErasureAction", ActionGroup.DANGER,
+        allowed = input.canDelete && !input.canOpen, destructive = true,
     ),
 )
 

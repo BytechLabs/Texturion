@@ -42,8 +42,6 @@ export const blockedNumbersEn = {
   blockFailed: "Couldn't block that number.",
   unblocked: "Number unblocked",
   unblockFailed: "Couldn't unblock that number.",
-  manageNote: "Send this number's future texts and calls straight to spam.",
-  manageNoteBlocked: "This number's texts and calls go straight to spam.",
 };
 
 export const blockedNumbersFr: Translated<typeof blockedNumbersEn> = {
@@ -83,8 +81,4 @@ export const blockedNumbersFr: Translated<typeof blockedNumbersEn> = {
   blockFailed: "Impossible de bloquer ce numéro.",
   unblocked: "Numéro débloqué",
   unblockFailed: "Impossible de débloquer ce numéro.",
-  manageNote:
-    "Envoyer les prochains textos et appels de ce numéro directement aux pourriels.",
-  manageNoteBlocked:
-    "Les textos et appels de ce numéro vont directement aux pourriels.",
 };

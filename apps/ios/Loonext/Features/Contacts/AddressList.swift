@@ -134,7 +134,7 @@ struct AddressList: View {
 
     private func line(for entry: ContactAddress) -> String {
         guard let label = entry.label, !label.isEmpty else { return entry.address }
-        return "\(label) · \(entry.address)"
+        return "\(label) \(entry.address)"
     }
 }
 

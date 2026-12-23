@@ -161,7 +161,7 @@ internal fun SelectTrigger(
                 text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).copyPhoneNumberOnHold(copyValue, onClick),
+                modifier = Modifier.weight(1f, fill = fillWidth).copyPhoneNumberOnHold(copyValue, onClick),
             )
             Spacer(Modifier.width(8.dp))
             Icon(

@@ -187,8 +187,6 @@ enum ThreadStrings {
                 "This blocks future texts to this number and records the opt-out in the conversation.",
             "thread.optOut": "Opt out",
             "thread.optOutOfTexts": "Opt out of texts",
-            "thread.blockNumber": "Block number",
-            "thread.unblockNumber": "Unblock number",
             "thread.blockTitle": "Block this number?",
             "thread.blockBody":
                 "Future texts and calls from this number go straight to spam. "
@@ -210,8 +208,6 @@ enum ThreadStrings {
             "thread.follow": "Follow conversation",
             "thread.followedToast": "Following. You will hear about every new message.",
             "thread.unfollowedToast": "No longer following",
-            "thread.blockCaption": "Sends its future texts and calls to spam",
-            "thread.unblockCaption": "Its texts and calls go straight to spam",
             "thread.revokeTitle": "Remove the opt-out?",
             "thread.revokeBody":
                 "You'll be able to text this customer again. Only do this if they "
@@ -326,7 +322,6 @@ enum ThreadStrings {
             // --- Contact panel (#165 / #301) ---------------------------------------
             "thread.openContact": "Open contact",
             "thread.sectionPreferences": "Preferences",
-            "thread.sectionLanguage": "Language for this customer",
             "thread.numberCopied": "Number copied",
             "thread.sectionDetails": "Details",
             "thread.sectionConsent": "Consent",
@@ -1005,8 +1000,6 @@ enum ThreadStrings {
                 "Les prochains textos à ce numéro seront bloqués. Le désabonnement sera inscrit dans la conversation.",
             "thread.optOut": "Désabonner",
             "thread.optOutOfTexts": "Désabonner des textos",
-            "thread.blockNumber": "Bloquer ce numéro",
-            "thread.unblockNumber": "Débloquer ce numéro",
             "thread.blockTitle": "Bloquer ce numéro ?",
             "thread.blockBody":
                 "Les prochains textos et appels de ce numéro iront directement aux "
@@ -1028,8 +1021,6 @@ enum ThreadStrings {
             "thread.follow": "Suivre la conversation",
             "thread.followedToast": "Vous suivez cette conversation. Vous serez averti de chaque nouveau message.",
             "thread.unfollowedToast": "Vous ne suivez plus cette conversation",
-            "thread.blockCaption": "Envoie ses prochains textos et appels aux pourriels",
-            "thread.unblockCaption": "Ses textos et appels vont directement aux pourriels",
             "thread.revokeTitle": "Retirer le désabonnement ?",
             "thread.revokeBody":
                 "Vous pourrez de nouveau texter ce client. Ne faites ceci que s'il "
@@ -1144,7 +1135,6 @@ enum ThreadStrings {
             // --- Contact panel (#165 / #301) ---------------------------------------
             "thread.openContact": "Ouvrir la fiche",
             "thread.sectionPreferences": "Préférences",
-            "thread.sectionLanguage": "Langue de ce client",
             "thread.numberCopied": "Numéro copié",
             "thread.sectionDetails": "Coordonnées",
             "thread.sectionConsent": "Consentement",

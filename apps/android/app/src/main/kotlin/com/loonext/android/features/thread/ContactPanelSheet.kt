@@ -402,7 +402,7 @@ private fun PreferencesSection(
             ) {
                 Column {
                     Text(
-                        t("thread.sectionLanguage"),
+                        t("contactsTasks.theirLanguage"),
                         style = MaterialTheme.typography.labelLarge,
                     )
                     // #717: the workspace's own language is the inherit chip's
@@ -431,12 +431,6 @@ private fun PreferencesSection(
                             )
                         }
                     }
-                    Text(
-                        t("contactsTasks.localeCaveat"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
                 }
                 if (withSource && leadSources.any { it.archived_at == null }) {
                     Column {

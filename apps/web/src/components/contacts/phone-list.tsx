@@ -50,7 +50,14 @@ import { formatPhone } from "@/lib/format/phone";
  * catalogue for web and from the source for the phones — the sentence is still
  * pinned, it is just no longer spelled here.
  */
-export function PhoneList({ contact }: { contact: ContactDetail }) {
+export function PhoneList({
+  contact,
+  canAdd,
+}: {
+  contact: ContactDetail;
+  /** Offer the first one. A list that has any always offers another. */
+  canAdd: boolean;
+}) {
   const t = useT();
   const phones = contact.phones ?? [];
   const add = useAddContactPhone(contact.id);
@@ -79,6 +86,8 @@ export function PhoneList({ contact }: { contact: ContactDetail }) {
     }
   }
 
+  if (phones.length === 0 && !canAdd) return null;
+
   return (
     <div className="space-y-2">
       {phones.length > 0 ? (
@@ -95,7 +104,7 @@ export function PhoneList({ contact }: { contact: ContactDetail }) {
               />
               <span className="flex-1 text-[13px] text-app-ink">
                 {entry.label ? (
-                  <span className="text-app-muted-2">{entry.label} · </span>
+                  <span className="mr-1.5 text-app-muted-2">{entry.label}</span>
                 ) : null}
                 <CopyablePhoneNumber number={entry.phone_e164} label={formatPhone(entry.phone_e164)} />
                 {entry.opted_out && <span className="ml-2 text-app-muted-2">{t("contacts.phoneOptedOut")}</span>}

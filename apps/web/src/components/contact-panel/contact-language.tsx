@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { isLocale, LOCALE_LABELS, LOCALES } from '@loonext/shared';
 import type { Locale } from '@loonext/shared';
 
-import { ChoiceCards } from "@/components/ui/choice-cards";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { useCompany } from "@/lib/api/companies";
@@ -15,7 +15,7 @@ import { ApiError } from "@/lib/api/error";
 import type { ContactDetail } from "@/lib/api/types";
 import { offeredBesideDefault } from "@/lib/default-choice";
 
-/** The choice that follows the workspace: ChoiceCards values are strings, the stored one is null. */
+/** The choice that follows the workspace: a select's values are strings, the stored one is null. */
 const INHERIT = "inherit";
 
 function workspaceDefaultLabel(companyLocale: Locale | null, t: Translate) {
@@ -36,32 +36,17 @@ export function useContactLanguageLabel(locale: string | null | undefined): stri
 }
 
 /**
- * #228 - the language THIS customer hears from us in.
- *
- * # Three states, and the third one is the whole control
- *
- * `contacts.locale` is nullable and the null means "whatever the business
- * works in", not English. So a two-state control would be a broken one: a
- * dispatcher who set somebody to English by mistake could never put them back
- * to following the workspace, and the record would silently stop tracking a
- * later switch to French. The way back has to be a state you can choose, which
- * is why it is a chip and not the absence of one.
- *
- * # The inherit chip names the language it inherits
- *
- * "Same as workspace" alone is a promise to look somewhere else. Naming the
- * language inside it, "Same as workspace (English)", answers on the spot the
- * question the label otherwise creates. It falls back to the bare wording only
- * while the workspace answer is still loading, or against a server that
- * predates this field: naming a language we have not actually read would be a
- * guess presented as a fact, and English is exactly the guess this feature
- * exists to stop making.
- *
- * *Applying: Smart Defaults (the current answer is always the selected one),
- * and the panel's own honesty rule, that an inferred value is never dressed up
- * as a chosen one.*
+ * #228: the language this customer's automatic texts are written in. Following
+ * the workspace is a choice of its own (stored as null), so a customer set by
+ * mistake can go back to it, and it names the language it currently means.
  */
-export function ContactLanguage({ contact }: { contact: ContactDetail }) {
+export function ContactLanguage({
+  id,
+  contact,
+}: {
+  id: string;
+  contact: ContactDetail;
+}) {
   const t = useT();
   const company = useCompany();
   const update = useUpdateContact(contact.id);
@@ -72,12 +57,7 @@ export function ContactLanguage({ contact }: { contact: ContactDetail }) {
   const companyLocale = isLocale(company.data?.locale)
     ? company.data.locale
     : null;
-  // Optimistic selection, matching the workspace card next door and for the
-  // reason its comment gives: disabling the just-focused radio drops keyboard
-  // focus to <body>, so arrow-keying through the group would strand the caret
-  // on the first press. It also means the chip moves at the click rather than
-  // after a round trip, which is the difference between a control that
-  // responds and three greyed-out chips.
+  // Moves at the press rather than after a round trip.
   const stored = isLocale(contact.locale) ? contact.locale : null;
   const [pending, setPending] = useState<Locale | null | undefined>(undefined);
   const current = pending === undefined ? stored : pending;
@@ -121,26 +101,14 @@ export function ContactLanguage({ contact }: { contact: ContactDetail }) {
   }
 
   return (
-    // No padding or heading of its own: the panel supplies both from its quiet
-    // group, and the contact page from its field stack. Two callers, one
-    // control, so a language can be set from either place a contact is read.
-    <div className="space-y-1.5">
-      <ChoiceCards<Locale | typeof INHERIT>
-        value={current ?? INHERIT}
-        onChange={(value) => choose(value === INHERIT ? null : value)}
-        ariaLabel={t("contacts.languageGroupLabel")}
-        options={choices.map((choice) => ({
-          value: choice.value ?? INHERIT,
-          label: choice.label,
-        }))}
-      />
-      {/* The one sentence that stops this being read as a translator. Said here
-          rather than only in Settings, because this is where somebody picks
-          French for a customer and then waits for their own typing to arrive
-          in French. */}
-      <p className="text-xs text-muted-foreground">
-        {t("contacts.languageNote")}
-      </p>
-    </div>
+    <SimpleSelect
+      id={id}
+      value={current ?? INHERIT}
+      onValueChange={(value) => choose(isLocale(value) ? value : null)}
+      options={choices.map((choice) => ({
+        value: choice.value ?? INHERIT,
+        label: choice.label,
+      }))}
+    />
   );
 }
