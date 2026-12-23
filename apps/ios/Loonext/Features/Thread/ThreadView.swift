@@ -1165,26 +1165,12 @@ private struct ThreadBody: View {
     ) -> some View {
         switch item {
         case .message(let message):
-            MessageBubble(
-                message: message,
-                // #101 shared-inbox attribution: in a shared inbox the first
-                // question about an outbound text is who already answered this
-                // customer, so sends carry the teammate's name like the web.
-                authorName: message.direction == MessageDirection.inbound
-                    ? contactName
-                    : bubbleAuthorName(message, names: names),
-                doneByName: message.done_by_user_id.flatMap { names[$0] },
-                onOpenFile: { openFile($0) },
-                mintAttachmentUrl: {
-                    try await controller.mintAttachmentUrl($0, variant: $1)
-                },
-                actions: messageActions(
-                    for: message,
-                    contactName: contactName,
-                    allowFailureActions: allowFailureActions
-                ),
-                onSelectPhone: canLinkPhones ? { messagePhone = MessagePhoneSelection(number: $0) } : nil,
-                reaction: reactions[message.id]
+            messageBubble(
+                message,
+                names: names,
+                contactName: contactName,
+                reaction: reactions[message.id],
+                allowFailureActions: allowFailureActions
             )
         case .pending(let pending):
             PendingBubble(
@@ -1216,6 +1202,41 @@ private struct ThreadBody: View {
         case .dayDivider(let label, _):
             DayDividerLine(label: label)
         }
+    }
+
+    private func messageBubble(
+        _ message: Message,
+        names: [String: String],
+        contactName: String,
+        reaction: String?,
+        allowFailureActions: Bool
+    ) -> MessageBubble {
+        // #101 shared-inbox attribution: in a shared inbox the first question
+        // about an outbound text is who already answered this customer, so
+        // sends carry the teammate's name like the web.
+        let authorName: String? = message.direction == MessageDirection.inbound
+            ? contactName
+            : bubbleAuthorName(message, names: names)
+        let doneByName: String? = message.done_by_user_id.flatMap { names[$0] }
+        let onSelectPhone: (@MainActor (String) -> Void)? = canLinkPhones
+            ? { messagePhone = MessagePhoneSelection(number: $0) }
+            : nil
+        return MessageBubble(
+            message: message,
+            authorName: authorName,
+            doneByName: doneByName,
+            onOpenFile: { openFile($0) },
+            mintAttachmentUrl: {
+                try await controller.mintAttachmentUrl($0, variant: $1)
+            },
+            actions: messageActions(
+                for: message,
+                contactName: contactName,
+                allowFailureActions: allowFailureActions
+            ),
+            onSelectPhone: onSelectPhone,
+            reaction: reaction
+        )
     }
 
     private func messageActions(
