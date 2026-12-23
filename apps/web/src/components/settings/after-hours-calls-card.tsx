@@ -2,6 +2,7 @@
 
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { CallEffectNote } from "@/components/settings/call-effect-note";
+import { GreetingRecorder } from "@/components/settings/greeting-recorder";
 import { SettingChoiceNote } from "@/components/settings/setting-choice-note";
 import { hasBusinessHours } from "@loonext/shared";
 import { useEffect, useState } from "react";
@@ -77,7 +78,8 @@ export function AfterHoursCallsCard({
 
   // Only asked once the setting could use one. A workspace on "ring everyone"
   // never plays an after-hours greeting, so it never pays for this list.
-  const greetings = useVoicemailGreetings(active !== "ring_everyone");
+  const greetings = useVoicemailGreetings(canEdit && active !== "ring_everyone");
+  const recordings = greetings.data?.data ?? [];
 
   const hoursSet = hasBusinessHours(company.business_hours);
 
@@ -143,28 +145,27 @@ export function AfterHoursCallsCard({
         defaultLabel={t("settings.afterHoursRingEveryone")}
       />
 
-      {active !== "ring_everyone" && (greetings.data?.data.length ?? 0) > 0 && (
-        <div className="mt-4 space-y-1.5">
-          <Label htmlFor="after-hours-greeting">
-            {t("settings.afterHoursVoiceLabel")}
-          </Label>
-          <SimpleSelect
-            id="after-hours-greeting"
-            className="w-fit"
-            disabled={!canEdit || update.isPending}
-            value={company.after_hours_greeting_id ?? ORDINARY}
-            onValueChange={chooseGreeting}
-            options={[
-              { value: ORDINARY, label: t("settings.afterHoursSameGreeting") },
-              ...(greetings.data?.data ?? []).map((row) => ({
-                value: row.id,
-                label: row.name,
-              })),
-            ]}
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("settings.afterHoursGreetingNote")}
-          </p>
+      {active !== "ring_everyone" && (
+        <div className="mt-4 space-y-3">
+          {recordings.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor="after-hours-greeting">
+                {t("settings.afterHoursVoiceLabel")}
+              </Label>
+              <SimpleSelect
+                id="after-hours-greeting"
+                className="w-full sm:w-80"
+                disabled={!canEdit || update.isPending}
+                value={company.after_hours_greeting_id ?? ORDINARY}
+                onValueChange={chooseGreeting}
+                options={[
+                  { value: ORDINARY, label: t("settings.afterHoursSameGreeting") },
+                  ...recordings.map((row) => ({ value: row.id, label: row.name })),
+                ]}
+              />
+            </div>
+          )}
+          {canEdit && <GreetingRecorder useFor="after_hours" />}
         </div>
       )}
 

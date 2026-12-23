@@ -1843,113 +1843,82 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
 ]
 
 private let settingsMoreIosGreetingEn: [String: String] = [
-    "settingsMore.answerAndListen": "Answer, and you'll hear what to do.",
     "settingsMore.callMe": "Call me",
     "settingsMore.calling": "Calling…",
     "settingsMore.callingNow": "Calling {number} now",
-    "settingsMore.captureOnTheWay": "On the way",
-    "settingsMore.captureStep1": "1. Wait for the beep.",
-    "settingsMore.captureStep2": "2. Say what you want your callers to hear.",
-    "settingsMore.captureStep3": "3. Hang up. It saves itself.",
-    "settingsMore.captureWillAppear":
-        "It'll appear above as \"{name}\" when it lands. You can close "
-        + "this.",
+    "settingsMore.captureSteps":
+        "Answer, speak after the beep, then hang up. You can close this window.",
+    "settingsMore.deleteGreeting": "Delete {name}",
     "settingsMore.deleteGreetingBody":
         "Any number using it goes back to the written words, read aloud. "
         + "Callers hear the change on the next call.",
     "settingsMore.deleteGreetingTitle": "Delete \"{name}\"?",
-    "settingsMore.exactlyWhatCallerGets": "This is exactly what a caller gets.",
+    "settingsMore.greetingDefaultName": "Voicemail greeting",
+    "settingsMore.greetingDefaultNameAfterHours": "After-hours greeting",
+    "settingsMore.greetingDeleted": "Deleted.",
     "settingsMore.greetingOnACall": "You are on a call. End it and try again.",
-    "settingsMore.haveUsCallYou": "Have us call you instead",
-    "settingsMore.hearItBack": "Hear it back",
+    "settingsMore.greetingSaved": "Callers now hear your recording.",
+    "settingsMore.greetingSavedAfterHours": "Callers now hear your recording after hours.",
+    "settingsMore.hearItBack": "Play",
     "settingsMore.micRefused":
-        "Loonext needs the microphone to record a greeting. Allow it in iOS "
-        + "Settings, then try again.",
+        "Allow the microphone in iOS Settings and try again, or record by phone.",
     "settingsMore.micUnavailable":
         "The microphone is not available. Close any call and try again.",
-    "settingsMore.nameIt": "Name it",
-    "settingsMore.noGreetingsYet":
-        "Nothing recorded yet — callers hear the written greeting, read "
-        + "aloud.",
+    "settingsMore.nameIt": "Name",
     "settingsMore.nothingRecorded": "Nothing was recorded. Try holding the phone closer.",
-    "settingsMore.ownVoiceDesc":
-        "Record the greeting yourself instead of having it read aloud. "
-        + "Callers hear a person, which is the thing you are actually "
-        + "selling.",
-    "settingsMore.ownVoiceTitle": "Your own voice",
-    "settingsMore.pickGreetingOnNumber":
-        "Pick one on a number under Numbers to use it. Anything you have "
-        + "not chosen stays unused.",
-    "settingsMore.ratherOnThePhone": "Rather do it on the phone?",
-    "settingsMore.record": "Record",
+    "settingsMore.record": "Record your own voice",
+    "settingsMore.recordAfterHours": "Record an after-hours greeting",
     "settingsMore.recordAgain": "Record again",
-    "settingsMore.recordOnPhone": "Record it on the phone",
-    "settingsMore.recordOnPhoneBody":
-        "We'll ring you, you speak after the beep, and you hang up. No "
-        + "microphone permission, nothing to hold.",
-    "settingsMore.recordedLength": "Recorded {length}",
-    "settingsMore.recordingNow": "Recording… speak now.",
-    "settingsMore.saveGreeting": "Save greeting",
+    "settingsMore.recordAnother": "Record another",
+    "settingsMore.recordOnPhone": "Record by phone",
+    "settingsMore.recordOnPhoneBody": "We'll call you. Speak after the beep, then hang up.",
+    "settingsMore.recordedLength": "Your recording ({length})",
+    "settingsMore.recordingNow": "Recording. Speak now, up to two minutes.",
+    "settingsMore.saveGreeting": "Use this recording",
     "settingsMore.stop": "Stop",
     "settingsMore.takeWontPlay": "That recording would not play back. Record it again.",
-    "settingsMore.upToTwoMinutes": "Up to two minutes.",
 ]
 
 private let settingsMoreIosGreetingFr: [String: String] = [
-    "settingsMore.answerAndListen": "Répondez, et vous entendrez quoi faire.",
     "settingsMore.callMe": "Appelez-moi",
-    "settingsMore.calling": "Appel…",
-    "settingsMore.callingNow": "Appel de {number} en cours",
-    "settingsMore.captureOnTheWay": "L'appel arrive",
-    "settingsMore.captureStep1": "1. Attendez le bip.",
-    "settingsMore.captureStep2": "2. Dites ce que vos appelants doivent entendre.",
-    "settingsMore.captureStep3": "3. Raccrochez. Ça s'enregistre tout seul.",
-    "settingsMore.captureWillAppear":
-        "Il apparaîtra ci-dessus sous « {name} » une fois reçu. Vous pouvez "
-        + "fermer cette fenêtre.",
+    "settingsMore.calling": "Appel en cours…",
+    "settingsMore.callingNow": "Appel en cours au {number}",
+    "settingsMore.captureSteps":
+        "Répondez, parlez après le bip, puis raccrochez. Vous pouvez fermer cette fenêtre.",
+    "settingsMore.deleteGreeting": "Supprimer {name}",
     "settingsMore.deleteGreetingBody":
         "Tout numéro qui l'utilise revient aux mots écrits, lus à voix "
         + "haute. Les appelants entendent le changement au prochain appel.",
     "settingsMore.deleteGreetingTitle": "Supprimer « {name} » ?",
-    "settingsMore.exactlyWhatCallerGets": "C'est exactement ce qu'un appelant entend.",
+    "settingsMore.greetingDefaultName": "Message d'accueil",
+    "settingsMore.greetingDefaultNameAfterHours": "Message d'accueil hors des heures",
+    "settingsMore.greetingDeleted": "Supprimé.",
     "settingsMore.greetingOnACall": "Vous êtes en appel. Terminez-le et réessayez.",
-    "settingsMore.haveUsCallYou": "Faites-nous plutôt vous appeler",
-    "settingsMore.hearItBack": "Réécouter",
+    "settingsMore.greetingSaved": "Vos appelants entendent maintenant votre enregistrement.",
+    "settingsMore.greetingSavedAfterHours":
+        "Vos appelants entendent maintenant votre enregistrement en dehors des heures.",
+    "settingsMore.hearItBack": "Écouter",
     "settingsMore.micRefused":
-        "Loonext a besoin du microphone pour enregistrer un message "
-        + "d'accueil. Autorisez-le dans les Réglages, puis réessayez.",
+        "Autorisez le microphone dans les Réglages et réessayez, ou enregistrez par téléphone.",
     "settingsMore.micUnavailable":
         "Le microphone n'est pas disponible. Terminez tout appel et "
         + "réessayez.",
-    "settingsMore.nameIt": "Nommez-le",
-    "settingsMore.noGreetingsYet":
-        "Rien d'enregistré pour l'instant — les appelants entendent le "
-        + "message écrit, lu à voix haute.",
+    "settingsMore.nameIt": "Nom",
     "settingsMore.nothingRecorded":
         "Rien n'a été enregistré. Essayez de tenir le téléphone plus près.",
-    "settingsMore.ownVoiceDesc":
-        "Enregistrez le message d'accueil vous-même au lieu de le faire "
-        + "lire à voix haute. Les appelants entendent une personne, et c'est "
-        + "justement ce que vous vendez.",
-    "settingsMore.ownVoiceTitle": "Votre propre voix",
-    "settingsMore.pickGreetingOnNumber":
-        "Choisissez-en un sur un numéro, sous Numéros, pour l'utiliser. "
-        + "Tout ce que vous n'avez pas choisi reste inutilisé.",
-    "settingsMore.ratherOnThePhone": "Vous préférez le faire au téléphone ?",
-    "settingsMore.record": "Enregistrer",
+    "settingsMore.record": "Enregistrer votre voix",
+    "settingsMore.recordAfterHours": "Enregistrer un message hors des heures",
     "settingsMore.recordAgain": "Enregistrer de nouveau",
-    "settingsMore.recordOnPhone": "L'enregistrer au téléphone",
-    "settingsMore.recordOnPhoneBody":
-        "Nous vous appelons, vous parlez après le bip, et vous raccrochez. "
-        + "Aucune permission de microphone, rien à tenir.",
-    "settingsMore.recordedLength": "Enregistré : {length}",
-    "settingsMore.recordingNow": "Enregistrement… parlez maintenant.",
-    "settingsMore.saveGreeting": "Enregistrer le message",
+    "settingsMore.recordAnother": "Enregistrer un autre message",
+    "settingsMore.recordOnPhone": "Enregistrer par téléphone",
+    "settingsMore.recordOnPhoneBody": "Nous vous appelons. Parlez après le bip, puis raccrochez.",
+    "settingsMore.recordedLength": "Votre enregistrement ({length})",
+    "settingsMore.recordingNow": "Enregistrement en cours. Parlez, jusqu'à deux minutes.",
+    "settingsMore.saveGreeting": "Utiliser cet enregistrement",
     "settingsMore.stop": "Arrêter",
     "settingsMore.takeWontPlay":
         "Cet enregistrement ne peut pas être joué. Enregistrez-le de "
         + "nouveau.",
-    "settingsMore.upToTwoMinutes": "Jusqu'à deux minutes.",
 ]
 
 private let settingsMoreIosTextEnableEn: [String: String] = [

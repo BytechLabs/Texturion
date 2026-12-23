@@ -29,7 +29,7 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
         Allowed(file: "Features/Settings/PortCards.swift", extra: 2, reason: "Submit and Fix-and-resubmit belong to different port statuses, and the sheet's Check and Start are two steps of one sheet."),
         Allowed(file: "Features/Settings/ReminderRulesCard.swift", extra: 1, reason: "Set up the usual shows only when nothing is unsaved and there are no rules; Save shows only when there are rules or something to save."),
         Allowed(file: "Features/Settings/TwoFactorCard.swift", extra: 1, reason: "The passkey branch and the authenticator-only branch are alternatives; the other action is outline."),
-        Allowed(file: "Features/Settings/VoiceGreetingCard.swift", extra: 2, reason: "Save, Stop and Record are the three states of one recorder; one shows at a time."),
+        Allowed(file: "Features/Settings/GreetingRecorderControls.swift", extra: 1, reason: "Stop and Use this recording are two states of one recorder; one shows at a time."),
         Allowed(file: "Features/Settings/WebsiteWidgetCard.swift", extra: 1, reason: "Copy stays while the inline confirmation to rotate the snippet shows; the confirmation is the step the person is on."),
     ]
 

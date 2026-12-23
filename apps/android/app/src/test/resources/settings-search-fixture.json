@@ -748,14 +748,22 @@
     "greeting",
     "transcript",
     "message box",
-    "answering machine"
+    "answering machine",
+    "record greeting",
+    "custom greeting",
+    "recording",
+    "own voice"
    ],
    "fr": [
     "Messagerie vocale",
     "message d'accueil",
     "transcription",
     "boîte vocale",
-    "répondeur"
+    "répondeur",
+    "enregistrer un message",
+    "message d'accueil personnalisé",
+    "enregistrement",
+    "votre propre voix"
    ]
   },
   {
@@ -812,25 +820,6 @@
     "Appels après les heures",
     "appels la nuit",
     "transfert après les heures"
-   ]
-  },
-  {
-   "id": "calling:voice-greeting",
-   "section": "calling",
-   "anchor": "voice-greeting",
-   "page": null,
-   "en": [
-    "Your own voice",
-    "record greeting",
-    "custom greeting",
-    "voicemail greeting",
-    "recording"
-   ],
-   "fr": [
-    "Votre propre voix",
-    "enregistrer un message",
-    "message d'accueil personnalisé",
-    "enregistrement"
    ]
   },
   {
@@ -2089,8 +2078,7 @@
    "visible": "all",
    "ids": [
     "calling:voicemail",
-    "ai:ai-voicemail",
-    "calling:voice-greeting"
+    "ai:ai-voicemail"
    ]
   },
   {

@@ -1475,7 +1475,7 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
       const [numberRes, companyRes] = await Promise.all([
         greetingsDb
           .from("phone_numbers")
-          .select("voicemail_greeting_id,after_hours_greeting_id")
+          .select("voicemail_greeting,voicemail_greeting_id,after_hours_greeting_id")
           .eq("id", machine.phoneNumberId)
           .limit(1),
         greetingsDb
@@ -1488,11 +1488,16 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
       // caller on the line gets words rather than an exception nobody can act
       // on before they hang up.
       type GreetingSelection = {
+        voicemail_greeting?: string | null;
         voicemail_greeting_id: string | null;
         after_hours_greeting_id: string | null;
       };
       const numberSel = (numberRes.data ?? [])[0] as GreetingSelection | undefined;
       const companySel = (companyRes.data ?? [])[0] as GreetingSelection | undefined;
+      const lineHasOwnWords = Boolean(numberSel?.voicemail_greeting?.trim());
+      const companyRecording = lineHasOwnWords
+        ? null
+        : companySel?.voicemail_greeting_id;
 
       // #278: after hours, the after-hours recording if there IS one, and the
       // ordinary one otherwise. Four values in one precedence, and the order
@@ -1506,9 +1511,8 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
           ? (numberSel?.after_hours_greeting_id ??
             numberSel?.voicemail_greeting_id ??
             companySel?.after_hours_greeting_id ??
-            companySel?.voicemail_greeting_id)
-          : (numberSel?.voicemail_greeting_id ??
-            companySel?.voicemail_greeting_id)) ?? null;
+            companyRecording)
+          : (numberSel?.voicemail_greeting_id ?? companyRecording)) ?? null;
       if (!selected) return null;
 
       const { data: rows } = await greetingsDb

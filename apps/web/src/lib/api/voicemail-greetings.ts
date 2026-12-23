@@ -6,7 +6,8 @@
  * outfit competing with a franchise is not a nicety, because a synthetic voice
  * is what a robocall sounds like.
  *
- * Selecting a greeting is NOT here. That lives on the identity route
+ * A new recording goes to work as it is saved (`useFor`). Choosing among
+ * recordings is NOT here. That lives on the identity route
  * (`useSetNumberIdentity`) and the company route, both of which already answer
  * "what does this line do".
  */
@@ -15,6 +16,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
+import { keys as apiKeys } from "./keys";
+
+/** Which calls a new recording answers as soon as it is saved. */
+export type GreetingUse = "voicemail" | "after_hours";
 
 export interface VoicemailGreeting {
   id: string;
@@ -59,6 +64,7 @@ export interface RecordGreetingInput {
   name: string;
   blob: Blob;
   durationMs: number;
+  useFor: GreetingUse;
 }
 
 /** POST /v1/voicemail-greetings — multipart, the same door attachments use. */
@@ -66,10 +72,11 @@ export function useRecordGreeting() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ name, blob, durationMs }: RecordGreetingInput) => {
+    mutationFn: ({ name, blob, durationMs, useFor }: RecordGreetingInput) => {
       const form = new FormData();
       form.set("name", name);
       form.set("duration_ms", String(Math.round(durationMs)));
+      form.set("use_for", useFor);
       // A filename is required by some servers' multipart parsers even when
       // nothing reads it; the extension follows the recorder's own MIME type.
       form.set("file", blob, `greeting.${extensionFor(blob.type)}`);
@@ -81,6 +88,7 @@ export function useRecordGreeting() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.all(companyId) });
+      void queryClient.invalidateQueries({ queryKey: apiKeys.company(companyId) });
     },
   });
 }
@@ -88,6 +96,7 @@ export function useRecordGreeting() {
 export interface CaptureCallInput {
   name: string;
   to: string;
+  useFor: GreetingUse;
 }
 
 /**
@@ -103,10 +112,10 @@ export interface CaptureCallInput {
 export function useGreetingCaptureCall() {
   const companyId = useCompanyId();
   return useMutation({
-    mutationFn: ({ name, to }: CaptureCallInput) =>
+    mutationFn: ({ name, to, useFor }: CaptureCallInput) =>
       apiFetch<{ to: string; from: string; name: string }>(
         "/v1/voicemail-greetings/capture-call",
-        { method: "POST", companyId, body: { name, to } },
+        { method: "POST", companyId, body: { name, to, use_for: useFor } },
       ),
   });
 }
@@ -123,9 +132,10 @@ export function useDeleteGreeting() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.all(companyId) });
-      // A number's identity carries its selection, and deleting the recording
-      // cleared it server-side (the FK's `on delete set null`). Anything
-      // showing that selection is now wrong.
+      // A number and the company carry their selection, and deleting the
+      // recording cleared it server-side (the FK's `on delete set null`).
+      // Anything showing that selection is now wrong.
+      void queryClient.invalidateQueries({ queryKey: apiKeys.company(companyId) });
       void queryClient.invalidateQueries({ queryKey: ["number-identity"] });
     },
   });
