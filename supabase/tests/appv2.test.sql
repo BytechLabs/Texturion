@@ -307,12 +307,14 @@ begin
     where table_schema='public' and table_name='attachments' and column_name='updated_at') into has_upd;
   if has_upd is distinct from false then raise exception 'A9 FAILED: attachments must be append-only (no updated_at, D19)'; end if;
 
+  -- The one trigger only tells open conversations that a note's files changed.
   select count(*) into n_trig from pg_trigger
-  where tgrelid='public.attachments'::regclass and not tgisinternal;
+  where tgrelid='public.attachments'::regclass and not tgisinternal
+    and tgname <> 'attachments_note_file_broadcast';
   if n_trig is distinct from 0 then
-    raise exception 'A9 FAILED: attachments must have no triggers (append-only; no moddatetime), found %', n_trig;
+    raise exception 'A9 FAILED: attachments must have no trigger that rewrites it (append-only; no moddatetime), found %', n_trig;
   end if;
-  raise notice 'A9 PASSED: attachments exists, RLS deny-by-default, append-only (no updated_at, no triggers)';
+  raise notice 'A9 PASSED: attachments exists, RLS deny-by-default, append-only (no updated_at, no rewriting trigger)';
 end $$;
 
 -- ===========================================================================
