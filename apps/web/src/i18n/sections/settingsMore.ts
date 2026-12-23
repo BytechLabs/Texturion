@@ -189,17 +189,17 @@ export const settingsMoreEn = {
     "A recording that will not play falls back to the words below, so a " +
     "caller never hears silence.",
   numberIdentityAfterHoursLabel: "After-hours calls",
-  numberIdentityRingEveryone: "Ring everyone, day or night",
+  numberIdentityRingEveryone: "Ring everyone",
   numberIdentityOnCallOnly: "Ring only whoever's on call",
-  numberIdentityTakeMessage: "Take a message",
+  numberIdentityTakeMessage: "Send to voicemail",
   numberIdentityAfterHoursHint:
-    "Outside this number's hours. With nobody on call, the last two still " +
-    "differ — one rings the crew anyway, the other takes a message.",
+    "Outside this number's hours. If nobody is on call, “Ring only whoever's on call” rings " +
+    "everyone.",
   numberIdentityRingLabel: "How the phones ring",
   numberIdentityRingAll: "All at once",
   numberIdentityRingInTurn: "One at a time",
   numberIdentityRingSecondsLabel: "How long they ring",
-  numberRingLength: "{seconds} seconds · about {rings} rings",
+  numberRingLength: "{seconds} seconds (about {rings} rings)",
   numberIdentityLeadSourceLabel: "Where this number is advertised",
   numberIdentityUntracked: "Not advertised anywhere",
   numberIdentityLeadSourceHint:
@@ -666,33 +666,17 @@ export const settingsMoreEn = {
 
   /* How the phones ring (#278, #366) */
   ringCardTitle: "How the phones ring",
-  ringCardDescription:
-    "When a call comes in, every phone on the crew can ring together, or they " +
-    "can join one at a time so whoever answers most gets first refusal.",
-  ringAllDetail:
-    "What happens today. Every phone on the crew rings for the whole time, " +
-    "and the first to pick up takes the call.",
+  ringAllDetail: "The first person to pick up takes the call.",
   ringInTurnDetail:
-    "The longest-serving member's phone rings first, alone. Twelve seconds " +
-    "later the next joins them, then the next — nobody's phone is ever cut " +
-    "off mid-reach.",
-  ringWindowOnePhone:
-    "Then the caller gets your greeting. In {seconds} seconds, 1 phone gets a " +
-    "turn — anyone after that never rings on this number.",
-  ringWindowManyPhones:
-    "Then the caller gets your greeting. In {seconds} seconds, {phones} " +
-    "phones get a turn — anyone after that never rings on this number.",
-  ringWindowAll:
-    "Then the caller gets your greeting. Longer than 45 seconds isn't " +
-    "offered: the call legs themselves end there, so it would be ringing " +
-    "nobody could hear.",
+    "The longest-serving person's phone rings first. Another joins every 12 seconds.",
+  ringWindowOnePhone: "In {seconds} seconds, only one phone rings.",
+  ringWindowManyPhones: "In {seconds} seconds, up to {phones} phones ring.",
   ringOwnersOnly: "Only owners and admins can change how the phones ring.",
   ringStrategySaved: "Ringing updated.",
   ringSecondsSaved: "Ring length updated.",
   ringCeilingLine:
-    "{targets} people could be rung by a call to this number, and one call " +
-    "rings {limit}. Everyone still takes turns — a different {limit} ring " +
-    "each time — but nobody is rung on every call.",
+    "{targets} people can answer this number, but each call rings only {limit} of them. They " +
+    "take turns.",
 
   /* Settings > Automatic texts: how the texts we send for the workspace behave. */
   navAutoTexts: "Automatic texts",
@@ -1405,18 +1389,17 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Un enregistrement qui ne joue pas revient aux mots ci-dessous, pour " +
     "qu'un appelant n'entende jamais le silence.",
   numberIdentityAfterHoursLabel: "Appels en dehors des heures d'ouverture",
-  numberIdentityRingEveryone: "Faire sonner tout le monde, jour et nuit",
+  numberIdentityRingEveryone: "Faire sonner tout le monde",
   numberIdentityOnCallOnly: "Faire sonner seulement la personne de garde",
-  numberIdentityTakeMessage: "Prendre un message",
+  numberIdentityTakeMessage: "Envoyer à la messagerie vocale",
   numberIdentityAfterHoursHint:
-    "En dehors des heures de cette ligne. Sans personne de garde, les deux " +
-    "derniers choix diffèrent encore — l'un fait sonner l'équipe quand même, " +
-    "l'autre prend un message.",
+    "En dehors des heures de cette ligne. Si personne n'est de garde, « Faire sonner " +
+    "seulement la personne de garde » fait sonner tout le monde.",
   numberIdentityRingLabel: "Comment les téléphones sonnent",
   numberIdentityRingAll: "Tous en même temps",
   numberIdentityRingInTurn: "Un à la fois",
   numberIdentityRingSecondsLabel: "Combien de temps ils sonnent",
-  numberRingLength: "{seconds} secondes · environ {rings} sonneries",
+  numberRingLength: "{seconds} secondes (environ {rings} sonneries)",
   numberIdentityLeadSourceLabel: "Où cette ligne est annoncée",
   numberIdentityUntracked: "Annoncée nulle part",
   numberIdentityLeadSourceHint:
@@ -1904,39 +1887,20 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   mfaOff: "La double authentification n'est plus exigée.",
 
   ringCardTitle: "Comment les téléphones sonnent",
-  ringCardDescription:
-    "Quand un appel entre, tous les téléphones de l'équipe peuvent sonner " +
-    "ensemble, ou ils peuvent se joindre un à la fois pour que la personne qui " +
-    "répond le plus souvent ait le premier choix.",
-  ringAllDetail:
-    "Ce qui se passe aujourd'hui. Tous les téléphones de l'équipe sonnent " +
-    "pendant toute la durée, et la première personne qui répond prend l'appel.",
+  ringAllDetail: "La première personne qui décroche prend l'appel.",
   ringInTurnDetail:
-    "Le téléphone du membre le plus ancien sonne en premier, seul. Douze " +
-    "secondes plus tard, le suivant se joint à lui, puis le suivant — le " +
-    "téléphone de personne n'est jamais coupé en cours de route.",
-  ringWindowOnePhone:
-    "Ensuite, l'appelant entend votre message d'accueil. En {seconds} " +
-    "secondes, 1 téléphone a son tour — toute personne après cela ne sonne " +
-    "jamais sur cette ligne.",
-  ringWindowManyPhones:
-    "Ensuite, l'appelant entend votre message d'accueil. En {seconds} " +
-    "secondes, {phones} téléphones ont leur tour — toute personne après cela " +
-    "ne sonne jamais sur cette ligne.",
-  ringWindowAll:
-    "Ensuite, l'appelant entend votre message d'accueil. Plus de 45 secondes " +
-    "n'est pas offert : les segments d'appel se terminent là, ce serait donc " +
-    "une sonnerie que personne ne pourrait entendre.",
+    "Le téléphone de la personne la plus ancienne sonne en premier. Un autre s'ajoute toutes " +
+    "les 12 secondes.",
+  ringWindowOnePhone: "En {seconds} secondes, un seul téléphone sonne.",
+  ringWindowManyPhones: "En {seconds} secondes, jusqu'à {phones} téléphones sonnent.",
   ringOwnersOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier la façon " +
     "dont les téléphones sonnent.",
   ringStrategySaved: "Sonnerie mise à jour.",
   ringSecondsSaved: "Durée de sonnerie mise à jour.",
   ringCeilingLine:
-    "{targets} personnes pourraient être jointes par un appel à ce numéro, et " +
-    "un appel en fait sonner {limit}. Tout le monde prend encore son tour — " +
-    "{limit} différentes personnes sonnent chaque fois — mais personne n'est " +
-    "joint à chaque appel.",
+    "{targets} personnes peuvent répondre à ce numéro, mais chaque appel n'en fait sonner " +
+    "que {limit}. Elles se relaient.",
 
   /* Paramètres > Textos automatiques */
   navAutoTexts: "Textos automatiques",

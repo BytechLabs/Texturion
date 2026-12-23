@@ -109,7 +109,6 @@ export function RingCard({
   return (
     <SettingsCard id="phone-ringing"
       title={t("settingsMore.ringCardTitle")}
-      description={t("settingsMore.ringCardDescription")}
     >
       <ChoiceCards
         ariaLabel={t("settingsMore.ringCardTitle")}
@@ -133,7 +132,7 @@ export function RingCard({
         </Label>
         <SimpleSelect
           id="ring-seconds"
-          className="w-full sm:w-64"
+          className="w-full sm:w-72"
           disabled={!canEdit || update.isPending}
           value={String(seconds)}
           onValueChange={chooseSeconds}
@@ -145,16 +144,16 @@ export function RingCard({
             }),
           }))}
         />
-        <p className="text-xs text-muted-foreground">
-          {active === "in_turn"
-            ? (phonesReached(seconds) === 1
+        {active === "in_turn" && (
+          <p className="text-xs text-muted-foreground">
+            {phonesReached(seconds) === 1
               ? t("settingsMore.ringWindowOnePhone", { seconds })
               : t("settingsMore.ringWindowManyPhones", {
                   seconds,
                   phones: phonesReached(seconds),
-                }))
-            : t("settingsMore.ringWindowAll")}
-        </p>
+                })}
+          </p>
+        )}
         <SettingChoiceNote
           settingKey="ring_seconds"
           defaultLabel={t("settingsMore.numberRingLength", {

@@ -328,6 +328,10 @@ describe("/settings/usage details content", () => {
     expect(html).toContain("7,500");
   });
 
+  it("states what extra minutes cost before anybody uses one", () => {
+    expect(render(baseUsage())).toContain("Extra minutes are 1¢ each.");
+  });
+
   it("names the 10x maximum, never 'sending never pauses', when cap_segments is null (#42)", () => {
     const html = render(baseUsage({ cap_segments: null }));
     expect(html).toContain("Sending pauses at");

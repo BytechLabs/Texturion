@@ -49,29 +49,18 @@ describe("#278 how the phones ring", () => {
     );
   });
 
-  it("RC-3: a short window with 'one at a time' says who never rings", () => {
-    // THE ONE THAT MATTERS. Fifteen seconds and a cascade means the third and
-    // fourth crew members are never dialled at all, and nothing else on this
-    // screen would ever tell them.
+  it("RC-3: a short window with 'one at a time' says how many phones ring", () => {
+    // Fifteen seconds and a cascade means the third and fourth crew members
+    // are never dialled at all, and nothing else on this screen tells them.
     render(
-      <RingCard
-        company={company({ ring_strategy: "in_turn", ring_seconds: 15 })}
-        canEdit
-      />,
+      <RingCard company={company({ ring_strategy: "in_turn", ring_seconds: 15 })} canEdit />,
     );
-    const note = screen.getByText(/phones get a turn/i);
-    expect(note.textContent).toMatch(/2 phones get a turn/i);
-    expect(note.textContent).toMatch(/never rings/i);
+    expect(screen.getByText("In 15 seconds, up to 2 phones ring.")).toBeInstanceOf(Element);
   });
 
-  it("RC-3b: 'all at once' says something different, because nobody is excluded", () => {
-    // The pair. A note that said the same thing in both modes would be
-    // furniture, and the point of RC-3 is that it is not.
+  it("RC-3b: 'all at once' says nothing about it, because nobody is left out", () => {
     render(<RingCard company={company()} canEdit />);
-    expect(screen.queryByText(/phones get a turn/i)).toBeNull();
-    // It explains the ceiling instead, which is the question "all at once"
-    // actually raises: why can't I ring for a minute?
-    expect(screen.getByText(/45 seconds isn't offered/i)).toBeInstanceOf(Element);
+    expect(screen.queryByText(/phones ring\./i)).toBeNull();
   });
 
   it("RC-4: the arithmetic behind both readings", () => {

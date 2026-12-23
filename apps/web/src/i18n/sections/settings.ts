@@ -168,13 +168,8 @@ export const settingsEn = {
 
   /* After-hours calling (#278). */
   afterHoursTitle: "After hours",
-  afterHoursDescription:
-    "Outside your business hours a call can ring everyone, ring only whoever's " +
-    "on call, or go straight to a message. Most small crews are best on the " +
-    "first one.",
-  afterHoursNoHours:
-    "You haven't set business hours yet, so nothing here can happen — every " +
-    "hour is a working hour until you do. Set them under Settings → Hours.",
+  afterHoursNoHours: "Calls ring your team at any time, because your business hours aren't set.",
+  afterHoursSetHours: "Set business hours",
   afterHoursGroupAria: "After-hours calling",
   afterHoursVoiceLabel: "Callers hear",
   afterHoursSameGreeting: "Your usual greeting",
@@ -186,18 +181,12 @@ export const settingsEn = {
   choiceChangedFromDefault: "Changed from the default, which is {default}.",
   choiceDefaultOn: "on",
   choiceDefaultOff: "off",
-  afterHoursRingEveryone: "Ring everyone, day or night",
-  afterHoursRingEveryoneDetail:
-    "What happens today. Every call rings the whole crew whatever the clock says.",
+  afterHoursRingEveryone: "Ring everyone",
+  afterHoursRingEveryoneDetail: "Same as during business hours.",
   afterHoursOnCallOnly: "Ring only whoever's on call",
-  afterHoursOnCallOnlyDetail:
-    "After hours, the phone rings for the person holding the on-call shift and " +
-    "nobody else. With no shift set, everyone rings — we never leave a call " +
-    "reaching nobody.",
-  afterHoursVoicemail: "Take a message",
-  afterHoursVoicemailDetail:
-    "After hours, the caller goes straight to your greeting instead of ringing " +
-    "out first — unless somebody is on call, who still rings.",
+  afterHoursOnCallOnlyDetail: "If nobody is on call, everyone's phone rings.",
+  afterHoursVoicemail: "Send to voicemail",
+  afterHoursVoicemailDetail: "If someone is on call, their phone still rings.",
 
   /* What Lou has done this month (#431). */
   aiUsageUsedOfCap: "{used} of {cap}",
@@ -924,15 +913,10 @@ export const settingsFr: Translated<typeof settingsEn> = {
   signInNotLinked: "Non lié",
 
   afterHoursTitle: "En dehors des heures",
-  afterHoursDescription:
-    "En dehors de vos heures d'ouverture, un appel peut sonner chez toute " +
-    "l'équipe, sonner uniquement chez la personne de garde, ou aller " +
-    "directement à la messagerie. La première option convient à la plupart des " +
-    "petites équipes.",
   afterHoursNoHours:
-    "Vous n'avez pas encore défini vos heures d'ouverture, alors rien ici ne " +
-    "peut se produire — chaque heure est une heure de travail tant que ce " +
-    "n'est pas fait. Définissez-les dans Paramètres → Heures.",
+    "Les appels font sonner votre équipe à toute heure, car vos heures d'ouverture ne sont " +
+    "pas définies.",
+  afterHoursSetHours: "Définir les heures d'ouverture",
   afterHoursGroupAria: "Appels en dehors des heures",
   afterHoursVoiceLabel: "L'appelant entend",
   afterHoursSameGreeting: "Votre message d'accueil habituel",
@@ -946,20 +930,12 @@ export const settingsFr: Translated<typeof settingsEn> = {
   choiceDefaultOff: "désactivé",
   afterHoursGreetingSaved:
     "Message d'accueil en dehors des heures mis à jour.",
-  afterHoursRingEveryone: "Sonner chez toute l'équipe, jour et nuit",
-  afterHoursRingEveryoneDetail:
-    "Ce qui se passe aujourd'hui. Chaque appel sonne chez toute l'équipe, peu " +
-    "importe l'heure.",
-  afterHoursOnCallOnly: "Sonner uniquement chez la personne de garde",
-  afterHoursOnCallOnlyDetail:
-    "En dehors des heures, le téléphone sonne chez la personne qui a le quart " +
-    "de garde et chez personne d'autre. Sans quart défini, tout le monde " +
-    "sonne — nous ne laissons jamais un appel sans destinataire.",
-  afterHoursVoicemail: "Prendre un message",
-  afterHoursVoicemailDetail:
-    "En dehors des heures, l'appelant est dirigé directement vers votre " +
-    "message d'accueil au lieu de sonner d'abord — sauf si quelqu'un est de " +
-    "garde, chez qui le téléphone sonne quand même.",
+  afterHoursRingEveryone: "Faire sonner tout le monde",
+  afterHoursRingEveryoneDetail: "Comme pendant vos heures d'ouverture.",
+  afterHoursOnCallOnly: "Faire sonner seulement la personne de garde",
+  afterHoursOnCallOnlyDetail: "Si personne n'est de garde, le téléphone de tout le monde sonne.",
+  afterHoursVoicemail: "Envoyer à la messagerie vocale",
+  afterHoursVoicemailDetail: "Si quelqu'un est de garde, son téléphone sonne quand même.",
 
   aiUsageUsedOfCap: "{used} sur {cap}",
   aiUsageOff: "Désactivé",

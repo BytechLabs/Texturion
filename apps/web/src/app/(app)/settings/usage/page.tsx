@@ -437,12 +437,18 @@ function UsageDetails({ usage }: { usage: Usage }) {
                 </span>{" "}
                 {t("appShell.usageIncludedMinutesUsed")}
               </p>
-              {voice.overage_minutes > 0 && voice.overage_billed && (
+              {voice.overage_billed && (
                 <p>
-                  <span className="tabular-nums">
-                    {voice.overage_minutes.toLocaleString(t.locale)}
-                  </span>{" "}
-                  {t("appShell.usageExtraMinutes")}
+                  {voice.overage_minutes > 0 ? (
+                    <>
+                      <span className="tabular-nums">
+                        {voice.overage_minutes.toLocaleString(t.locale)}
+                      </span>{" "}
+                      {t("appShell.usageExtraMinutes")}
+                    </>
+                  ) : (
+                    t("appShell.usageExtraMinutesRate")
+                  )}
                 </p>
               )}
               {voice.cap_minutes !== null && (

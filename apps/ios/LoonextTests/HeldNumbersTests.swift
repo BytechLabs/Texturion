@@ -858,7 +858,7 @@ final class HeldNumbersTests: XCTestCase {
     func testTheHoldNoteIsNotDisplacedByTheRingCeiling() throws {
         let source = try numbersSource()
         let hold = "} else if number.status == NumberStatus.suspended {"
-        let ceiling = "} else if let ceiling = ringCeilingLine(number) {"
+        let ceiling = "} else if let ceiling = ringCeilingLine(number, locale: appLocale) {"
         guard let holdAt = source.range(of: hold), let ceilingAt = source.range(of: ceiling) else {
             XCTFail("the status chain was rewritten — re-point this guard")
             return

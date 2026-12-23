@@ -9,12 +9,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
@@ -50,11 +53,12 @@ import org.robolectric.annotation.Config
 private const val GREETING =
     """{"id":"g1","name":"Voicemail greeting","duration_ms":8200}"""
 private const val WRITTEN_WORDS = "You've reached Northside Plumbing."
+private const val CALLER_NAME = "Name customers see when you call"
 
-/** Callers hear a recording as soon as it is saved, with nothing to choose afterwards (#309). */
+/** The Calling screen does the next step itself instead of asking for it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w400dp-h2400dp")
-class VoicemailCardTest {
+class CallingSectionTest {
 
     private class SignedIn : SessionSource {
         override val session = MutableStateFlow<Session?>(
@@ -70,6 +74,7 @@ class VoicemailCardTest {
 
     private val calls = CopyOnWriteArrayList<Pair<String, String>>()
     private var company by mutableStateOf(previewCompany())
+    private var hoursOpened = 0
 
     @Volatile private var isRecorded = false
 
@@ -86,6 +91,7 @@ class VoicemailCardTest {
                 val playing = if (isRecorded) "g1" else null
                 MockResponse(body = Json.encodeToString(previewCompany().copy(voicemail_greeting_id = playing)))
             }
+            "PATCH /v1/company" -> MockResponse(body = Json.encodeToString(company))
             "POST /v1/voicemail-greetings/capture-call" -> MockResponse(code = 202, body = "{}")
             "POST /v1/voicemail-greetings" -> MockResponse(code = 201, body = GREETING)
             "DELETE /v1/voicemail-greetings/g1" -> {
@@ -126,7 +132,7 @@ class VoicemailCardTest {
         compose.setContent {
             LoonextTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    CallingSection(scope, company, onCompanyUpdated = { company = it })
+                    CallingSection(scope, company, onCompanyUpdated = { company = it }, onOpenHours = { hoursOpened += 1 })
                 }
             }
         }
@@ -205,6 +211,38 @@ class VoicemailCardTest {
         compose.onNodeWithText("Delete").performClick()
         waitFor(hasText(WRITTEN_WORDS, substring = true))
         assertEquals(1, sent("DELETE /v1/voicemail-greetings/g1").size)
+    }
+
+    @Test
+    fun `the caller ID name starts from today's and saves in one step`() {
+        company = company.copy(name = "Ace Plumbing", caller_id_effective = "Ace Plumbing")
+        show()
+        compose.onNodeWithText("Change").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText(CALLER_NAME)).assert(hasText("Ace Plumbing"))
+        compose.onNode(hasSetTextAction() and hasText(CALLER_NAME)).performTextReplacement("Ace Plumbers")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 30_000) { sent("PATCH /v1/company").isNotEmpty() }
+        assertEquals(listOf("""{"cnam_display_name":"Ace Plumbers"}"""), sent("PATCH /v1/company"))
+    }
+
+    @Test
+    fun `clearing the caller ID name goes back to the business name`() {
+        company = company.copy(cnam_display_name = "ACE", caller_id_effective = "ACE")
+        show()
+        compose.onNodeWithText("Change").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText(CALLER_NAME)).performTextReplacement("")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 30_000) { sent("PATCH /v1/company").isNotEmpty() }
+        assertEquals(listOf("""{"cnam_display_name":null}"""), sent("PATCH /v1/company"))
+    }
+
+    @Test
+    fun `without business hours the after-hours card leads to setting them`() {
+        company = company.copy(business_hours = emptyMap())
+        show()
+        compose.onNodeWithText("Ring only whoever's on call").assertDoesNotExist()
+        compose.onNodeWithText("Set business hours").performScrollTo().performClick()
+        assertEquals(1, hoursOpened)
     }
 
     @Test

@@ -568,7 +568,15 @@ struct SettingsHome: View {
                         scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
                     )
                 case .calling:
-                    CallingSectionView(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
+                    CallingSectionView(
+                        scope: scope,
+                        company: company,
+                        onCompanyUpdated: onCompanyUpdated,
+                        onOpenHours: {
+                            settingAnchor = "business-hours"
+                            path.append(SettingsSection.hours)
+                        }
+                    )
                 case .templates:
                     TemplatesSectionView(
                         scope: scope,

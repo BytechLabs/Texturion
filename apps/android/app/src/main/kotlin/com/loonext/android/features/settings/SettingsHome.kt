@@ -453,6 +453,9 @@ fun SettingsHome(
 
                             SettingsSection.Calling -> CallingSection(
                                 settingsScope, company, onCompanyUpdated,
+                                onOpenHours = {
+                                    onOpenSetting(SettingsSection.Hours, "business-hours")
+                                },
                             )
 
                             SettingsSection.Templates -> TemplatesSection(

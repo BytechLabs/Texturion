@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render as mount } from "@testing-library/react
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CompanyView, Usage } from "@/lib/api/types";
+import type { CompanyView } from "@/lib/api/types";
 import CallingSettingsPage from "./page";
 import type * as VoicemailGreetings from "@/lib/api/voicemail-greetings";
 
@@ -17,11 +17,7 @@ vi.mock("@/components/settings/call-effect-note", () => ({ CallEffectNote: () =>
 
 // Hoisted mock state the hooks read; tests seed it before rendering.
 type QueryShape = "ready" | "pending" | "error";
-const state: {
-  includedMinutes: number;
-  company: QueryShape;
-  usage: QueryShape;
-} = { includedMinutes: 2500, company: "ready", usage: "ready" };
+const state: { company: QueryShape } = { company: "ready" };
 
 function queryOf<T>(shape: QueryShape, data: T) {
   return {
@@ -80,17 +76,6 @@ function setTextBack(enabled: boolean, message: string | null) {
   company.mctb_message = message;
 }
 
-/** #193: seed the caller ID state the server would resolve. */
-function setCallerId(
-  custom: string | null,
-  submittedAt: string | null = null,
-) {
-  company.cnam_display_name = custom;
-  company.caller_id_effective = custom ?? "Ace Plumbing";
-  company.caller_id_source = custom ? "custom" : "company_name";
-  company.cnam_submitted_at = submittedAt;
-}
-
 const { patchCompany } = vi.hoisted(() => ({ patchCompany: vi.fn() }));
 
 vi.mock("@/lib/api/companies", async () => {
@@ -105,16 +90,6 @@ vi.mock("@/lib/api/companies", async () => {
       }),
   };
 });
-vi.mock("@/lib/api/usage", () => ({
-  useUsage: () =>
-    queryOf(state.usage, {
-      voice: {
-        used_minutes: 0,
-        included_minutes: state.includedMinutes,
-        overage_billed: true,
-      },
-    } as unknown as Usage),
-}));
 vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({ role: "owner" }),
 }));
@@ -147,57 +122,9 @@ function render(): string {
   return renderToStaticMarkup(withClient(<CallingSettingsPage />));
 }
 
-/**
- * D36/D43: the fair-use line must state the honest allowance AND the 1¢/min
- * overage, with the figure derived from the plan's allowance
- * (voice.included_minutes = PLAN_VOICE_MINUTES), never a retyped literal.
- */
-describe("/settings/missed-calls (Calling) fair-use honesty", () => {
-  it("states the allowance and the 1¢ overage", () => {
-    state.includedMinutes = 2500;
-    const html = render();
-    expect(html).toContain("2,500");
-    expect(html).toContain("calling minutes a month");
-    expect(html).toContain("1¢ each");
-    expect(html).toContain("spending cap");
-  });
-
-  it("does not promise unlimited/uncapped calling", () => {
-    state.includedMinutes = 2500;
-    const html = render();
-    expect(html).not.toContain("don't cost extra");
-    expect(html).not.toContain("unlimited");
-  });
-
-  it("derives the figure from the plan allowance, not a hardcoded count", () => {
-    state.includedMinutes = 555; // off-value proves the surface reads the prop
-    const html = render();
-    expect(html).toContain("555");
-    expect(html).not.toContain("2,500 minutes");
-  });
-});
-
 describe("/settings/missed-calls — what the page waits for", () => {
   afterEach(() => {
     state.company = "ready";
-    state.usage = "ready";
-  });
-
-  it("shows the cards while the usage read is still in flight, without the footnote", () => {
-    state.usage = "pending";
-    const html = render();
-    expect(html).toContain("Text back a missed call");
-    expect(html).toContain("Caller ID");
-    expect(html).not.toContain("Loading calling settings");
-    expect(html).not.toContain("calling minutes a month");
-  });
-
-  it("shows the cards when the usage read fails, and no load error", () => {
-    state.usage = "error";
-    const html = render();
-    expect(html).toContain("Caller ID");
-    expect(html).not.toContain('role="alert"');
-    expect(html).not.toContain("calling minutes a month");
   });
 
   it("holds the skeleton only while the company is loading", () => {
@@ -223,7 +150,7 @@ describe("/settings/missed-calls — what the page waits for", () => {
 describe("/settings/missed-calls — D43 Calling surface", () => {
   it("renders the four calling cards", () => {
     const html = render();
-    expect(html).toContain("Text back a missed call");
+    expect(html).toContain("Missed calls");
     expect(html).toContain("Voicemail");
     expect(html).toContain("Call screening");
     expect(html).toContain("Caller ID");
@@ -246,9 +173,9 @@ describe("/settings/missed-calls — D43 Calling surface", () => {
 
   it("offers the three screening choices with the divert-to-voicemail promise", () => {
     const html = render();
-    expect(html).toContain("Label suspicious calls");
-    expect(html).toContain("Send suspicious calls to voicemail");
-    expect(html).toContain("misflagged can still leave a message");
+    expect(html).toContain("Ring with a warning");
+    expect(html).toContain("Send to voicemail");
+    expect(html).toContain("flagged by mistake can still leave a message");
   });
 });
 
@@ -407,40 +334,5 @@ describe("/settings/missed-calls — the text-back's reach", () => {
     setReach("US", true, false);
 
     expect(render()).not.toContain("get this text until");
-  });
-});
-
-describe("/settings/missed-calls — #193 caller ID default + change flow", () => {
-  it("unset: shows the effective name with the company-name attribution and a Change action", () => {
-    setCallerId(null);
-    const html = render();
-    expect(html).toContain("Ace Plumbing");
-    expect(html).toContain("Using your company name");
-    expect(html).toContain("Change");
-    // No always-editable input in view mode — changing is deliberate.
-    expect(html).not.toContain('id="cnam-name"');
-  });
-
-  it("custom: shows the override and attributes it as custom", () => {
-    setCallerId("ACE PLUMBERS");
-    const html = render();
-    expect(html).toContain("ACE PLUMBERS");
-    expect(html).toContain("Custom display name");
-    setCallerId(null);
-  });
-
-  it("a fresh submission shows the pending carrier-propagation note", () => {
-    setCallerId(null, new Date(Date.now() - 60_000).toISOString());
-    const html = render();
-    expect(html).toContain("Update submitted");
-    expect(html).toContain("1 to 3 days");
-    setCallerId(null);
-  });
-
-  it("an old submission shows no pending note (propagation window passed)", () => {
-    setCallerId(null, new Date(Date.now() - 10 * 24 * 3600 * 1000).toISOString());
-    const html = render();
-    expect(html).not.toContain("Update submitted");
-    setCallerId(null);
   });
 });

@@ -16,8 +16,6 @@ const LABEL_WORD = /\blabels?\b/i;
 
 /** `section.key` to why "label" is the right word there. */
 const OTHER_MEANINGS: Record<string, string> = {
-  "appShell.screeningOffDetail": "a caller-ID flag on a suspicious call, not a tag",
-  "appShell.screeningFlagLabel": "call screening flags a call with a caller-ID label",
   "contacts.fieldLabel": "the name of a custom field's label",
   "contacts.vcardParameterNote": "a vCard line carries a label parameter (TEL;TYPE), a file-format term",
 };

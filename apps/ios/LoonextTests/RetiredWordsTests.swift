@@ -15,7 +15,6 @@ final class RetiredWordsTests: XCTestCase {
     /// Key to why "label" is the right word there.
     private let otherMeanings: [String: String] = [
         "contactsTasks.labelField": "the name of a custom field's label",
-        "settings.screeningFlag": "call screening flags a call with a caller-ID label",
     ]
 
     /// The words a reader sees: `{name}` placeholders removed, then split on
