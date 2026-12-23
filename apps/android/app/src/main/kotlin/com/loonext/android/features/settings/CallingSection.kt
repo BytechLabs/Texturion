@@ -32,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import com.loonext.android.features.compose.usSendApproved
 import com.loonext.android.features.compose.usTextingOff
@@ -51,8 +50,7 @@ import kotlinx.serialization.json.put
 import java.util.Locale
 
 /**
- * The default missed-call text-back shown as the placeholder and previewed
- * below it.
+ * The default missed-call text-back, which the message box starts from.
  *
  * THE CATALOGUE ENTRY IS THE SENT MESSAGE, not a description of it. Both
  * languages are copied character for character out of
@@ -64,7 +62,7 @@ import java.util.Locale
  *
  * `{business_name}` is a merge field the send path fills in, not a catalogue
  * token: an unknown token survives interpolation untouched, which is why the
- * placeholder can show it and the preview can substitute it.
+ * box can show it and the preview can substitute it.
  */
 private const val MCTB_DEFAULT_KEY = "settings.textBackDefault"
 
@@ -135,25 +133,34 @@ private fun TextBackCard(
     // there is no composition left to read the reader's language out of.
     val locale = LocalAppLocale.current
     var enabled by remember(company.mctb_enabled) { mutableStateOf(company.mctb_enabled) }
+    val defaultText = defaultMessage(
+        company.locale,
+        MCTB_DEFAULT_KEY,
+        company.mctb_message,
+        company.mctb_effective_message,
+    )
     var message by remember(scope.companyId) {
-        mutableStateOf(company.mctb_message.orEmpty())
+        mutableStateOf(company.mctb_message ?: defaultText)
     }
     var error by remember { mutableStateOf<String?>(null) }
     // #192 autosave: null = idle, false = saving, true = saved.
     var savedState by remember { mutableStateOf<Boolean?>(null) }
     val coroutines = rememberCoroutineScope()
 
-    val trimmed = message.trim()
     // The server sends this with NO contact name (a missed call is usually a
     // brand-new caller) — the preview drops {first_name} exactly as the wire does.
-    val defaultMessage = t(MCTB_DEFAULT_KEY)
     val preview = applyMergeFields(
-        text = trimmed.ifEmpty { defaultMessage },
+        text = customMessage(message, defaultText) ?: defaultText,
         contactName = null,
         businessName = company.name,
     )
 
-    val autosave = rememberDebouncedTextSave(scope.companyId, scope.graph.appScope, message) { value ->
+    // Saved as "" while the default is in effect, whatever the box shows.
+    val autosave = rememberDebouncedTextSave(
+        scope.companyId,
+        scope.graph.appScope,
+        company.mctb_message.orEmpty(),
+    ) { value ->
         savedState = false
         try {
             val body = buildJsonObject {
@@ -173,7 +180,11 @@ private fun TextBackCard(
     }
     LaunchedEffect(company.mctb_message, autosave) {
         val serverValue = company.mctb_message.orEmpty()
-        if (autosave.acceptServerValue(serverValue)) message = serverValue
+        val accepted = autosave.acceptServerValue(serverValue)
+        // A box the owner has just cleared stays clear until they leave it.
+        if (accepted && serverValue != customMessage(message, defaultText).orEmpty()) {
+            message = serverValue.ifEmpty { defaultText }
+        }
     }
 
     SettingsCard(
@@ -218,35 +229,28 @@ private fun TextBackCard(
         }
         if (enabled) {
             if (canEdit) {
-                OutlinedTextField(
+                AutoMessageField(
                     value = message,
-                    onValueChange = {
-                        if (it.length <= 1000) {
-                            message = it
-                            savedState = null
-                            autosave.schedule(it)
-                        }
+                    defaultText = defaultText,
+                    maxLength = 1000,
+                    enabled = true,
+                    onChange = {
+                        message = it
+                        savedState = null
+                        autosave.schedule(customMessage(it, defaultText).orEmpty())
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { if (!it.isFocused) autosave.flush() }
-                        .padding(top = 6.dp),
-                    minLines = 3,
-                    placeholder = { Text(defaultMessage) },
-                    supportingText = {
-                        // `{business_name}` is a merge field the owner types, not
-                        // a catalogue token: it survives interpolation untouched
-                        // and reads the same in both languages.
-                        val status = when (savedState) {
-                            false -> t("settings.textBackStatusSaving")
-                            true -> t("settings.textBackStatusSaved")
-                            null -> ""
-                        }
-                        Text(t("settings.textBackHint") + status)
+                    hint = t("settings.textBackHint"),
+                    status = when (savedState) {
+                        false -> t("common.saving")
+                        true -> t("common.saved")
+                        null -> null
                     },
+                    onLeave = autosave::flush,
                 )
             }
-            PreviewBubble(label = t("settings.textBackPreviewLabel"), text = preview)
+            if (!canEdit || preview != message.trim()) {
+                PreviewBubble(label = t("settings.textBackPreviewLabel"), text = preview)
+            }
         }
         InlineError(error)
         if (!canEdit) {
@@ -266,16 +270,14 @@ private fun VoicemailCard(
     // #228: every save on this card reports its failure from a coroutine, where
     // there is no composition left to read the reader's language out of.
     val locale = LocalAppLocale.current
-    var greeting by remember(company.voicemail_greeting) {
-        mutableStateOf(company.voicemail_greeting.orEmpty())
-    }
+    val defaultText = defaultVoicemailGreeting(company.name, company.locale)
+    val saved = company.voicemail_greeting ?: defaultText
+    var greeting by remember(saved) { mutableStateOf(saved) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
 
-    val trimmed = greeting.trim()
-    val dirty = trimmed != company.voicemail_greeting.orEmpty().trim()
-    val spoken = trimmed.ifEmpty { defaultVoicemailGreeting(company.name, company.locale) }
+    val dirty = customMessage(greeting, defaultText) != customMessage(saved, defaultText)
 
     val greetingSaved = t("settings.voicemailSaved")
 
@@ -285,21 +287,16 @@ private fun VoicemailCard(
         description = t("settings.voicemailIntro"),
     ) {
         if (canEdit) {
-            OutlinedTextField(
+            AutoMessageField(
                 value = greeting,
-                onValueChange = { if (it.length <= 500) greeting = it },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
+                defaultText = defaultText,
+                maxLength = 500,
                 enabled = !saving,
-                placeholder = {
-                    Text(defaultVoicemailGreeting(company.name, company.locale))
-                },
-                supportingText = {
-                    Text(t("settings.voicemailCount", "count" to greeting.length.toString()))
-                },
+                onChange = { greeting = it },
             )
+        } else {
+            PreviewBubble(label = t("settings.voicemailPreviewLabel"), text = saved)
         }
-        PreviewBubble(label = t("settings.voicemailPreviewLabel"), text = spoken)
         InlineError(error)
         if (canEdit) {
             if (dirty) {
@@ -310,8 +307,7 @@ private fun VoicemailCard(
                         coroutines.launch {
                             try {
                                 val body = buildJsonObject {
-                                    if (trimmed.isEmpty()) put("voicemail_greeting", JsonNull)
-                                    else put("voicemail_greeting", trimmed)
+                                    put("voicemail_greeting", customMessage(greeting, defaultText))
                                 }
                                 val updated = scope.repo.updateCompany(scope.companyId, body)
                                 onCompanyUpdated(updated)

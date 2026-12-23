@@ -2,6 +2,7 @@
 
 import {
   awayEmergencyNotice,
+  copyForContact,
   effectiveEmergencyKeywords,
   emergencyWordList,
   hasBusinessHours,
@@ -9,6 +10,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
 import {
@@ -23,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { SettingChoiceNote } from "@/components/settings/setting-choice-note";
 import { WeeklyHoursGrid } from "@/components/settings/weekly-hours-grid";
@@ -161,35 +162,27 @@ function AwayMessageCard({
 }) {
   const t = useT();
   const update = useUpdateCompany();
+  const defaultText = copyForContact(null, company.locale).awayReply;
+  const saved = company.away_message ?? defaultText;
   const [enabled, setEnabled] = useState(company.away_enabled);
-  const [message, setMessage] = useState(company.away_message ?? "");
+  const [message, setMessage] = useState(saved);
   const [emergency, setEmergency] = useState(company.emergency_keyword_enabled);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setEnabled(company.away_enabled);
-    setMessage(company.away_message ?? "");
+    setMessage(saved);
     setEmergency(company.emergency_keyword_enabled);
-  }, [
-    company.away_enabled,
-    company.away_message,
-    company.emergency_keyword_enabled,
-  ]);
+  }, [company.away_enabled, saved, company.emergency_keyword_enabled]);
 
   const dirty =
     enabled !== company.away_enabled ||
-    message.trim() !== (company.away_message ?? "").trim() ||
+    customMessage(message, defaultText) !== customMessage(saved, defaultText) ||
     emergency !== company.emergency_keyword_enabled;
 
-  // What will actually go out — the owner's text if they wrote one, else the
-  // product default. Both the preview and the emergency check read THIS, so
-  // the screen can never approve of a message that isn't the one sending.
-  // #414 ask 5: the SERVER says what will actually send. This screen used to
-  // hold its own copy of the default and preview that, while the server sent
-  // nothing at all when the owner had not written one.
-  const effectiveMessage =
-    message.trim().length > 0 ? message : company.away_effective_message;
-  const preview = previewAwayMessage(effectiveMessage, company.name);
+  // Both the preview and the emergency check read this, so the screen never
+  // approves of a message that isn't the one sending.
+  const effectiveMessage = customMessage(message, defaultText) ?? defaultText;
   const notice = awayEmergencyNotice({
     say: t,
     emergencyEnabled: emergency,
@@ -207,15 +200,10 @@ function AwayMessageCard({
 
   function save() {
     setError(null);
-    const trimmed = message.trim();
-    if (enabled && trimmed.length === 0) {
-      setError(t("appShell.awayMessageRequired"));
-      return;
-    }
     update.mutate(
       {
         away_enabled: enabled,
-        away_message: trimmed.length > 0 ? trimmed : null,
+        away_message: customMessage(message, defaultText),
         emergency_keyword_enabled: emergency,
       },
       {
@@ -288,34 +276,20 @@ function AwayMessageCard({
           </p>
         ) : null}
 
-        <div className="space-y-2">
-          <Label htmlFor="away-message" className="text-sm font-medium">
-            {t("appShell.awayMessageLabel")}
-          </Label>
-          <Textarea
-            id="away-message"
-            value={message}
-            disabled={!canEdit || update.isPending}
-            maxLength={1000}
-            rows={4}
-            placeholder={company.away_effective_message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-          {/* Three fragments rather than one key: the two merge tokens are
-              literal code a customer's carrier never translates, and they sit
-              inside the sentence. */}
-          <p className="text-xs text-muted-foreground">
-            {t("appShell.awayMergeHintBefore")}{" "}
-            <code className="rounded bg-secondary px-1 py-0.5">
-              {"{first_name}"}
-            </code>{" "}
-            {t("appShell.awayMergeHintBetween")}{" "}
-            <code className="rounded bg-secondary px-1 py-0.5">
-              {"{business_name}"}
-            </code>
-            {t("appShell.awayMergeHintAfter")}
-          </p>
-        </div>
+        <AutoMessageField
+          id="away-message"
+          label={t("appShell.awayMessageLabel")}
+          value={message}
+          defaultText={defaultText}
+          maxLength={1000}
+          disabled={!canEdit || update.isPending}
+          hint={t("appShell.awayMergeHint")}
+          sent={{
+            label: t("appShell.awayPreview"),
+            text: previewAwayMessage(effectiveMessage, company.name),
+          }}
+          onChange={setMessage}
+        />
 
         {/* #414: the switch sits directly under the message that makes the
             offer, not on a separate notifications page. They are one decision
@@ -373,18 +347,6 @@ function AwayMessageCard({
               <p className="text-xs text-muted-foreground">{notice.text}</p>
             )
           ) : null}
-        </div>
-
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("appShell.awayPreview")}
-          </p>
-          <div
-            aria-live="polite"
-            className="rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5 text-sm whitespace-pre-wrap"
-          >
-            {preview}
-          </div>
         </div>
 
         {error && (

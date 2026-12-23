@@ -4,22 +4,21 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 
+import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
 import { SettingsCard } from "@/components/settings/section";
 import { SettingChoiceNote } from "@/components/settings/setting-choice-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import { useUpdateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import type { CompanyView } from "@/lib/api/types";
 import {
+  copyForContact,
   effectiveEmergencyKeywords,
-  EMERGENCY_SAFETY_LINE,
   emergencyKeywordError,
-  emergencyReplyBody,
 } from "@loonext/shared";
 
 /**
@@ -59,7 +58,9 @@ export function EmergencyCard({
     ...effectiveEmergencyKeywords(company.emergency_effective_keywords),
   ]);
   const [draft, setDraft] = useState("");
-  const [message, setMessage] = useState(company.emergency_message ?? "");
+  const copy = copyForContact(null, company.locale);
+  const savedMessage = company.emergency_message ?? copy.emergencyAck;
+  const [message, setMessage] = useState(savedMessage);
   const [error, setError] = useState<string | null>(null);
   // #553: local so the switch moves on the tap rather than a round trip later.
   const [replyEnabled, setReplyEnabled] = useState(
@@ -74,21 +75,8 @@ export function EmergencyCard({
   );
   const dirty =
     words.join("\u0000") !== savedWords.join("\u0000") ||
-    message.trim() !== (company.emergency_message ?? "").trim();
-
-  /*
-   * The composed preview: the owner's body (or the product default) followed by
-   * the sentence no setting removes. Composed locally ONLY while they are
-   * typing — the server's `emergency_effective_message` is the truth the moment
-   * nothing is unsaved, which is why it is what shows when the box is empty.
-   */
-  const preview =
-    message.trim().length > 0
-      ? emergencyReplyBody(message)
-      : // The server's composed message is the truth the moment nothing is
-        // unsaved. `emergencyReplyBody(null)` is the fallback for an older API
-        // that does not send one — never a bare undefined rendered as text.
-        (company.emergency_effective_message ?? emergencyReplyBody(null));
+    customMessage(message, copy.emergencyAck) !==
+      customMessage(savedMessage, copy.emergencyAck);
 
   function addWord() {
     const raw = draft.trim();
@@ -125,7 +113,6 @@ export function EmergencyCard({
 
   function save() {
     setError(null);
-    const trimmed = message.trim();
     update.mutate(
       {
         // Sending the product list back unchanged would freeze it — the column
@@ -135,7 +122,7 @@ export function EmergencyCard({
           !company.emergency_keywords_are_custom
             ? undefined
             : words,
-        emergency_message: trimmed.length > 0 ? trimmed : null,
+        emergency_message: customMessage(message, copy.emergencyAck),
       },
       {
         onSuccess: () => toast.success(t("settings.emergencySaved")),
@@ -220,9 +207,7 @@ export function EmergencyCard({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="emergency-message">
-            {t("settings.emergencyReplyLabel")}
-          </Label>
+          <p className="text-sm font-medium">{t("settings.emergencyReplyLabel")}</p>
           {/*
             #553: the switch lives NEXT TO the thing it governs.
 
@@ -280,40 +265,20 @@ export function EmergencyCard({
           <p className="text-muted-foreground text-sm">
             {t("settings.emergencyReplyHelp")}
           </p>
-          <Textarea
-            id="emergency-message"
-            value={message}
-            onChange={(event) => setMessage(event.target.value.slice(0, 1000))}
-            placeholder={
-              company.emergency_effective_message ?? emergencyReplyBody(null)
-            }
-            rows={3}
-            disabled={!canEdit}
-          />
-          <p className="text-muted-foreground text-xs">
-            {message.length}/1000
-            {company.emergency_message_is_custom
-              ? ""
-              : t("settings.emergencyUsingDefault")}
-          </p>
         </div>
 
-        {/*
-          The preview is the honest part of this screen. An owner editing the
-          body needs to see that one sentence follows it whatever they write —
-          otherwise they will believe they removed it, and find out from a
-          customer. Shown as the composed message rather than as a footnote,
-          because that is what the person on the other end reads.
-        */}
-        <div className="space-y-2">
-          <Label>{t("settings.emergencyPreviewLabel")}</Label>
-          <div className="bg-muted/50 rounded-lg border px-3 py-2 text-sm">
-            {preview}
-          </div>
-          <p className="text-muted-foreground text-xs">
-            {t("settings.emergencySafetyNote", { line: EMERGENCY_SAFETY_LINE })}
-          </p>
-        </div>
+        {/* An owner has to see that one sentence follows whatever they write, or
+            they will believe they removed it and find out from a customer. */}
+        <AutoMessageField
+          id="emergency-message"
+          label={t("settings.emergencyMessageLabel")}
+          value={message}
+          defaultText={copy.emergencyAck}
+          maxLength={1000}
+          disabled={!canEdit}
+          hint={t("settings.emergencySafetyNote", { line: copy.emergencySafetyLine })}
+          onChange={setMessage}
+        />
 
         {error ? (
           <p role="alert" className="text-destructive text-sm">

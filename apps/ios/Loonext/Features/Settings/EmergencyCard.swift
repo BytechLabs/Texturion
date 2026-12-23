@@ -45,7 +45,7 @@ struct EmergencyCard: View {
         // as "nothing is watched for" — the opposite of the truth, and the
         // fastest way to make somebody think the feature is broken.
         _words = State(initialValue: company.effectiveEmergencyWords)
-        _message = State(initialValue: company.emergency_message ?? "")
+        _message = State(initialValue: company.emergency_message ?? Self.defaultText(company))
         // #553: held locally so the switch moves on the tap rather than a round
         // trip later.
         _replyEnabled = State(initialValue: company.emergency_reply_enabled)
@@ -55,33 +55,31 @@ struct EmergencyCard: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
-    /// The sentence no setting removes, in the reader's language — resolved
-    /// here rather than held as a constant, exactly as `EmergencyCard.kt` does.
-    private var safetyLine: String { t(emergencySafetyLineKey) }
+    /// The line every reply ends with, in the language the customer is sent.
+    private static func safetyLine(_ company: CompanyView) -> String {
+        AppStrings.translate(company.locale, emergencySafetyLineKey)
+    }
+
+    private static func defaultText(_ company: CompanyView) -> String {
+        defaultMessage(
+            locale: company.locale,
+            key: "settings.emergencyDefault",
+            custom: company.emergency_message,
+            effective: company.emergency_effective_message
+                .replacingOccurrences(of: " \(safetyLine(company))", with: "")
+        )
+    }
+
+    private var defaultText: String { Self.defaultText(company) }
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
     private var savedWords: [String] { company.effectiveEmergencyWords }
-    private var trimmedMessage: String {
-        message.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    private var customReply: String? { customMessage(message, defaultText: defaultText) }
 
     private var dirty: Bool {
         words != savedWords
-            || trimmedMessage
-                != (company.emergency_message ?? "")
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// The composed preview: the owner's body (or the product default) followed
-    /// by the sentence no setting removes. The server's composed message is the
-    /// truth whenever nothing is unsaved, which is why it shows when empty.
-    private var preview: String {
-        let body = trimmedMessage.isEmpty
-            ? company.emergency_effective_message
-            : trimmedMessage
-        return body.contains(safetyLine)
-            ? body
-            : "\(body) \(safetyLine)"
+            || customReply
+                != customMessage(company.emergency_message ?? "", defaultText: defaultText)
     }
 
     var body: some View {
@@ -154,37 +152,20 @@ struct EmergencyCard: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            Spacer().frame(height: 6)
-            TextField(
-                company.emergency_effective_message,
+            // An owner has to see that one sentence follows whatever they
+            // write, or they will believe they removed it and find out from a
+            // customer.
+            AutoMessageField(
+                label: t("settings.emergencyReplyHeading"),
                 text: $message,
-                axis: .vertical
-            )
-            .lineLimit(3...6)
-            .textFieldStyle(.roundedBorder)
-            .disabled(!canEdit || saving)
-            .onChange(of: message) { _, value in
-                if value.count > 1000 { message = String(value.prefix(1000)) }
-            }
-            Text(
-                t(
-                    company.emergency_message_is_custom
-                        ? "settings.emergencyCount"
-                        : "settings.emergencyCountDefault",
-                    ["count": String(message.count)]
+                defaultText: defaultText,
+                maxLength: 1000,
+                enabled: canEdit && !saving,
+                hint: t(
+                    "settings.emergencySafetyLineNote",
+                    ["line": Self.safetyLine(company)]
                 )
             )
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-
-            // The honest part of this screen. An owner editing the body needs to
-            // see that one sentence follows it whatever they write — otherwise
-            // they will believe they removed it, and find out from a customer.
-            Spacer().frame(height: 12)
-            PreviewBubble(label: t("settings.emergencyPreviewLabel"), text: preview)
-            Text(t("settings.emergencySafetyLineNote", ["line": safetyLine]))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
 
             InlineError(error)
 
@@ -268,8 +249,7 @@ struct EmergencyCard: View {
         if words != savedWords || company.emergency_keywords_are_custom {
             fields["emergency_keywords"] = .array(words.map { .string($0) })
         }
-        fields["emergency_message"] =
-            trimmedMessage.isEmpty ? .null : .string(trimmedMessage)
+        fields["emergency_message"] = customReply.map(JSONValue.string) ?? .null
         let body = JSONValue.object(fields)
         Task {
             do {
@@ -285,9 +265,7 @@ struct EmergencyCard: View {
 }
 
 /// The one sentence appended to every emergency reply, mirroring
-/// `EMERGENCY_SAFETY_LINE` in shared. Read from the catalogue because this
-/// screen has to PREVIEW the composed message while the owner is still typing —
-/// the server's composed value is a round trip behind.
+/// `EMERGENCY_SAFETY_LINE` in shared.
 ///
 /// BOTH LANGUAGES ARE THE SERVER'S OWN, copied character for character from
 /// `packages/shared/src/locale.ts`. This is the one sentence in the product

@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalTime
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -214,9 +212,14 @@ private fun AwayReplyCard(
 ) {
     val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
     var enabled by remember(company.away_enabled) { mutableStateOf(company.away_enabled) }
-    var message by remember(company.away_message) {
-        mutableStateOf(company.away_message.orEmpty())
-    }
+    val defaultText = defaultMessage(
+        company.locale,
+        "settings.awayDefault",
+        company.away_message,
+        company.away_effective_message,
+    )
+    val saved = company.away_message ?: defaultText
+    var message by remember(saved) { mutableStateOf(saved) }
     var emergency by remember(company.emergency_keyword_enabled) {
         mutableStateOf(company.emergency_keyword_enabled)
     }
@@ -226,15 +229,12 @@ private fun AwayReplyCard(
     val locale = LocalAppLocale.current
     val coroutines = rememberCoroutineScope()
 
-    val trimmed = message.trim()
     val dirty = enabled != company.away_enabled ||
-        trimmed != company.away_message.orEmpty().trim() ||
+        customMessage(message, defaultText) != customMessage(saved, defaultText) ||
         emergency != company.emergency_keyword_enabled
-    // What actually goes out — the owner's text if they wrote one, else the
-    // product default. The preview and the #414 emergency check both read
-    // THIS, so the screen can never approve of a message that isn't sending.
-    // #414 ask 5: the SERVER says what will actually send.
-    val effectiveMessage = trimmed.ifEmpty { company.away_effective_message }
+    // The preview and the #414 emergency check both read this, so the screen
+    // never approves of a message that isn't the one sending.
+    val effectiveMessage = customMessage(message, defaultText) ?: defaultText
     // The preview reuses the wire's drop-empty semantics: {first_name} resolves
     // to a sample name here because the away reply DOES carry the contact.
     val preview = applyMergeFields(
@@ -289,23 +289,17 @@ private fun AwayReplyCard(
             )
         }
         if (canEdit) {
-            OutlinedTextField(
+            AutoMessageField(
                 value = message,
-                onValueChange = { if (it.length <= 1000) message = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-                minLines = 3,
+                defaultText = defaultText,
+                maxLength = 1000,
                 enabled = !saving,
-                placeholder = { Text(company.away_effective_message) },
-                // `{first_name}` and `{business_name}` survive the catalogue's
-                // interpolation untouched — an unknown token is left visible on
-                // purpose — and they are NOT translated in either language: they
-                // are the literal merge fields an owner types into the box.
-                supportingText = {
-                    Text(t("settings.awayCount", "count" to message.length.toString()))
-                },
+                onChange = { message = it },
+                hint = t("settings.awayHint"),
             )
+        }
+        if (!canEdit || preview != message.trim()) {
+            PreviewBubble(label = t("settings.awayPreviewLabel"), text = preview)
         }
         // #414: the switch sits with the message that makes the offer, not on
         // a separate notifications screen. They are one decision — a message
@@ -343,26 +337,19 @@ private fun AwayReplyCard(
                 },
             )
         }
-        PreviewBubble(label = t("settings.awayPreviewLabel"), text = preview)
         InlineError(error)
         if (canEdit) {
             if (dirty) {
-                val needsMessage = t("settings.awayNeedsMessage")
                 val awaySaved = t("settings.awaySaved")
                 Button(
                     onClick = {
-                        if (enabled && trimmed.isEmpty()) {
-                            error = needsMessage
-                            return@Button
-                        }
                         error = null
                         saving = true
                         coroutines.launch {
                             try {
                                 val body = buildJsonObject {
                                     put("away_enabled", enabled)
-                                    if (trimmed.isEmpty()) put("away_message", JsonNull)
-                                    else put("away_message", trimmed)
+                                    put("away_message", customMessage(message, defaultText))
                                     put("emergency_keyword_enabled", emergency)
                                 }
                                 val updated = scope.repo.updateCompany(scope.companyId, body)

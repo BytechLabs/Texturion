@@ -38,7 +38,7 @@ import { readFileSync } from "node:fs";
  * missing purely because it was too long to fit on one line — which is the
  * failure it produced the first time the Android sweep landed.
  */
-function joinWrappedLiterals(text: string): string {
+export function joinWrappedLiterals(text: string): string {
   return (
     text
       // Kotlin puts the `+` at the END of the line: `"It will go " +`

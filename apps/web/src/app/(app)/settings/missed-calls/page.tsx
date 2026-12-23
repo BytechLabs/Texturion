@@ -11,11 +11,12 @@
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { SettingChoiceNote } from "@/components/settings/setting-choice-note";
 import { CallEffectNote } from "@/components/settings/call-effect-note";
-import { DEFAULT_MCTB_MESSAGE, resolveLocale } from "@loonext/shared";
+import { copyForContact, resolveLocale } from "@loonext/shared";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AfterHoursCallsCard } from "@/components/settings/after-hours-calls-card";
+import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
 import { RingCard } from "@/components/settings/ring-card";
 import { VoiceGreetingCard } from "@/components/settings/voice-greeting-card";
 
@@ -31,7 +32,6 @@ import {
   usSendApproved,
   usTextingOff,
 } from "@/components/thread/composer-banner";
-import { Textarea } from "@/components/ui/textarea";
 import { makeTranslate, useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { useCompany, useUpdateCompany } from "@/lib/api/companies";
@@ -92,9 +92,10 @@ function TextBackCard({
   const updateMessage = useUpdateCompany();
   const [enabled, setEnabled] = useState(company.mctb_enabled);
   const [error, setError] = useState<string | null>(null);
+  const defaultText = copyForContact(null, company.locale).missedCallTextBack;
   const messageField = useDebouncedAutosave({
-    value: company.mctb_message ?? "",
-    normalize: (draft) => draft.trim(),
+    value: company.mctb_message ?? defaultText,
+    normalize: (draft) => customMessage(draft, defaultText) ?? "",
     save: (next) =>
       updateMessage.mutateAsync({ mctb_message: next.length > 0 ? next : null }),
   });
@@ -133,10 +134,9 @@ function TextBackCard({
   // previewMissedCallText, not previewAwayMessage: the server sends this with
   // no contact name (a missed call is usually a brand-new caller), so the
   // preview must drop {first_name} exactly as the wire does — never show a
-  // sample name that won't ship. Blank message → the product default, the
-  // same fallback the server applies at send time.
+  // sample name that won't ship.
   const preview = previewMissedCallText(
-    message.trim().length > 0 ? message : DEFAULT_MCTB_MESSAGE,
+    customMessage(message, defaultText) ?? defaultText,
     company.name,
   );
 
@@ -176,59 +176,35 @@ function TextBackCard({
         ) : null}
 
         {enabled && (
-          <>
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <Label htmlFor="mctb-message" className="text-sm font-medium">
-                  {t("appShell.mctbMessageLabel")}
-                </Label>
-                <p
-                  aria-live="polite"
-                  className={
-                    `text-[11px] text-muted-foreground transition-opacity duration-150 ${messageField.state === "saving" ||
-                    messageField.state === "saved"
-                      ? "opacity-100"
-                      : "opacity-0"}`
-                  }
-                >
-                  {messageField.state === "saving"
-                    ? t("common.saving")
-                    : (messageField.state === "saved"
-                      ? t("common.saved")
-                      : "")}
-                </p>
-              </div>
-              <Textarea
-                id="mctb-message"
-                value={message}
-                disabled={!canEdit}
-                maxLength={1000}
-                rows={4}
-                placeholder={DEFAULT_MCTB_MESSAGE}
-                onChange={(e) => messageField.setDraft(e.target.value)}
-                onBlur={() => messageField.onBlur()}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("appShell.mctbMergeHintBefore")}{" "}
-                <code className="rounded bg-secondary px-1 py-0.5">
-                  {"{business_name}"}
-                </code>
-                {t("appShell.mctbMergeHintAfter")}
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                {t("appShell.mctbPreviewLabel")}
-              </p>
-              <div
+          <AutoMessageField
+            id="mctb-message"
+            label={t("appShell.mctbMessageLabel")}
+            value={message}
+            defaultText={defaultText}
+            maxLength={1000}
+            disabled={!canEdit}
+            hint={t("appShell.mctbHint")}
+            status={
+              <p
                 aria-live="polite"
-                className="rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5 text-sm whitespace-pre-wrap"
+                className={
+                  `text-[11px] text-muted-foreground transition-opacity duration-150 ${messageField.state === "saving" ||
+                  messageField.state === "saved"
+                    ? "opacity-100"
+                    : "opacity-0"}`
+                }
               >
-                {preview}
-              </div>
-            </div>
-          </>
+                {messageField.state === "saving"
+                  ? t("common.saving")
+                  : (messageField.state === "saved"
+                    ? t("common.saved")
+                    : "")}
+              </p>
+            }
+            sent={{ label: t("appShell.mctbPreviewLabel"), text: preview }}
+            onChange={(next) => messageField.setDraft(next)}
+            onBlur={() => messageField.onBlur()}
+          />
         )}
 
         {(error ?? messageError) && (
@@ -256,24 +232,19 @@ function VoicemailCard({
 }) {
   const t = useT();
   const update = useUpdateCompany();
-  const [greeting, setGreeting] = useState(company.voicemail_greeting ?? "");
+  const defaultText = defaultGreeting(company.name, company.locale);
+  const saved = company.voicemail_greeting ?? defaultText;
+  const [greeting, setGreeting] = useState(saved);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setGreeting(company.voicemail_greeting ?? "");
-  }, [company.voicemail_greeting]);
+  useEffect(() => setGreeting(saved), [saved]);
 
-  const dirty = greeting.trim() !== (company.voicemail_greeting ?? "").trim();
-  const spoken =
-    greeting.trim().length > 0
-      ? greeting.trim()
-      : defaultGreeting(company.name, company.locale);
+  const dirty = customMessage(greeting, defaultText) !== customMessage(saved, defaultText);
 
   function save() {
     setError(null);
-    const trimmed = greeting.trim();
     update.mutate(
-      { voicemail_greeting: trimmed.length > 0 ? trimmed : null },
+      { voicemail_greeting: customMessage(greeting, defaultText) },
       {
         onSuccess: () => toast.success(t("appShell.voicemailGreetingSaved")),
         onError: (cause) =>
@@ -303,34 +274,15 @@ function VoicemailCard({
       }
     >
       <div className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="vm-greeting" className="text-sm font-medium">
-            {t("appShell.voicemailGreetingLabel")}
-          </Label>
-          <Textarea
-            id="vm-greeting"
-            value={greeting}
-            disabled={!canEdit || update.isPending}
-            maxLength={500}
-            rows={3}
-            placeholder={defaultGreeting(company.name, company.locale)}
-            onChange={(e) => setGreeting(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("appShell.voicemailGreetingHint")}
-          </p>
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("appShell.voicemailPreviewLabel")}
-          </p>
-          <div
-            aria-live="polite"
-            className="rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5 text-sm whitespace-pre-wrap"
-          >
-            {spoken}
-          </div>
-        </div>
+        <AutoMessageField
+          id="vm-greeting"
+          label={t("appShell.voicemailGreetingLabel")}
+          value={greeting}
+          defaultText={defaultText}
+          maxLength={500}
+          disabled={!canEdit || update.isPending}
+          onChange={setGreeting}
+        />
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

@@ -20,9 +20,9 @@ import { EmergencyCard } from "./emergency-card";
  *   - an owner who never opened this screen sees the words REALLY being matched,
  *     not an empty box (Smart Defaults; an empty box reads as "nothing is
  *     watched for", the opposite of the truth)
- *   - the safety line is in the preview whatever the owner wrote, because that
- *     is the one sentence they cannot remove and the only way they learn it is
- *     by seeing it
+ *   - the safety line is shown under the reply whatever the owner wrote, because
+ *     that is the one sentence they cannot remove and the only way they learn it
+ *     is by seeing it
  *   - the card survives a response from an API that predates #460
  */
 
@@ -76,8 +76,8 @@ describe("EmergencyCard — #460", () => {
     expect(html).not.toContain("These are the defaults");
   });
 
-  it("puts the safety line in the preview, whatever the owner wrote", () => {
-    // The whole reason the preview exists. An owner editing the body has to see
+  it("shows the safety line under the reply, whatever the owner wrote", () => {
+    // An owner editing the body has to see
     // that one sentence follows it, or they will believe they removed it and
     // find out from a customer.
     const html = render(
@@ -89,6 +89,13 @@ describe("EmergencyCard — #460", () => {
     );
     expect(html).toContain(EMERGENCY_SAFETY_LINE);
     expect(html).toContain("can&#x27;t be edited");
+  });
+
+  it("starts from the default reply, without the line nobody can edit", () => {
+    const html = render(companyWith({}));
+    const box = /<textarea[^>]*>([^<]*)</.exec(html)?.[1];
+    expect(box).toContain("Flagged as urgent");
+    expect(box).not.toContain("call 911");
   });
 
   it("names no trade in the default reply", () => {

@@ -357,8 +357,6 @@ export const appShellEn = {
   awaySaveAction: "Save away reply",
   awaySaved: "Away reply saved.",
   awaySaveFailed: "Couldn't save the away reply. Try again.",
-  awayMessageRequired:
-    "Write your away message before turning the away reply on.",
   awayEnabledLabel: "Send an away reply after hours",
   awayEnabledBody:
     "Fires once per conversation when a customer first texts outside your " +
@@ -372,10 +370,7 @@ export const appShellEn = {
   /** #721: with no hours there is no "outside your hours". */
   awayNoHours: "No business hours are set, so this reply only goes out on dates you've marked closed.",
   awayMessageLabel: "Your away message",
-  awayMergeHintBefore: "You can use",
-  awayMergeHintBetween: "and",
-  awayMergeHintAfter:
-    ". Write it so an emergency still reaches you, never just “we're closed.”",
+  awayMergeHint: "{first_name} and {business_name} fill in automatically.",
   awayEmergencyLabel: "Treat an emergency word as an emergency",
   awayEmergencyBody:
     "Texts back that start with {words} reach everyone on the crew straight " +
@@ -542,10 +537,7 @@ export const appShellEn = {
     "Callers with US numbers won't get this text until your registration is " +
     "approved. Canadian callers get it now.",
   mctbMessageLabel: "Your text-back message",
-  mctbMergeHintBefore:
-    "Saves as you type. Leave it empty to send the default, or write your own " +
-    "with",
-  mctbMergeHintAfter: ".",
+  mctbHint: "Saves as you type. {business_name} fills in automatically.",
   mctbPreviewLabel: "What the caller gets",
   mctbOwnersOnly: "Only owners and admins can change the missed-call text-back.",
   voicemailTitle: "Voicemail",
@@ -556,9 +548,6 @@ export const appShellEn = {
   voicemailSaveAction: "Save greeting",
   voicemailGreetingSaved: "Voicemail greeting saved.",
   voicemailGreetingLabel: "Your greeting",
-  voicemailGreetingHint:
-    "Spoken aloud to the caller. Leave it empty to use the default.",
-  voicemailPreviewLabel: "What callers hear",
   voicemailOwnersOnly: "Only owners and admins can change the voicemail greeting.",
   screeningTitle: "Call screening",
   screeningDescription:
@@ -1428,8 +1417,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   awaySaveAction: "Enregistrer la réponse d'absence",
   awaySaved: "Réponse d'absence enregistrée.",
   awaySaveFailed: "Impossible d'enregistrer la réponse d'absence. Réessayez.",
-  awayMessageRequired:
-    "Rédigez votre message d'absence avant d'activer la réponse d'absence.",
   awayEnabledLabel: "Envoyer une réponse d'absence après les heures",
   awayEnabledBody:
     "Se déclenche une fois par conversation quand un client texte pour la " +
@@ -1445,11 +1432,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "reçoivent dès maintenant.",
   awayNoHours: "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
   awayMessageLabel: "Votre message d'absence",
-  awayMergeHintBefore: "Vous pouvez utiliser",
-  awayMergeHintBetween: "et",
-  awayMergeHintAfter:
-    ". Rédigez-le pour qu'une urgence vous joigne quand même, jamais " +
-    "seulement « nous sommes fermés ».",
+  awayMergeHint: "{first_name} et {business_name} se remplissent automatiquement.",
   awayEmergencyLabel: "Traiter un mot d'urgence comme une urgence",
   awayEmergencyBody:
     "Les textos qui commencent par {words} rejoignent toute l'équipe " +
@@ -1637,10 +1620,8 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "que votre inscription n'est pas approuvée. Les appelants canadiens le " +
     "reçoivent dès maintenant.",
   mctbMessageLabel: "Votre texto de rappel",
-  mctbMergeHintBefore:
-    "Enregistré au fur et à mesure. Laissez-le vide pour envoyer le message " +
-    "par défaut, ou rédigez le vôtre avec",
-  mctbMergeHintAfter: ".",
+  mctbHint:
+    "Enregistré au fur et à mesure. {business_name} se remplit automatiquement.",
   mctbPreviewLabel: "Ce que l'appelant reçoit",
   mctbOwnersOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier le texto " +
@@ -1654,10 +1635,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   voicemailSaveAction: "Enregistrer le message d'accueil",
   voicemailGreetingSaved: "Message d'accueil enregistré.",
   voicemailGreetingLabel: "Votre message d'accueil",
-  voicemailGreetingHint:
-    "Lu à voix haute à l'appelant. Laissez-le vide pour utiliser celui par " +
-    "défaut.",
-  voicemailPreviewLabel: "Ce que les appelants entendent",
   voicemailOwnersOnly:
     "Seuls les propriétaires et les administrateurs peuvent modifier le " +
     "message d'accueil.",

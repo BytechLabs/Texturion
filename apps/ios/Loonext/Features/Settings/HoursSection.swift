@@ -183,7 +183,7 @@ private struct AwayReplyCard: View {
         self.company = company
         self.onCompanyUpdated = onCompanyUpdated
         _enabled = State(initialValue: company.away_enabled)
-        _message = State(initialValue: company.away_message ?? "")
+        _message = State(initialValue: company.away_message ?? Self.defaultText(company))
         _emergency = State(initialValue: company.emergency_keyword_enabled)
     }
 
@@ -194,20 +194,38 @@ private struct AwayReplyCard: View {
     }
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var trimmed: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private static func defaultText(_ company: CompanyView) -> String {
+        defaultMessage(
+            locale: company.locale,
+            key: "settings.awayDefault",
+            custom: company.away_message,
+            effective: company.away_effective_message
+        )
+    }
+
+    private var defaultText: String { Self.defaultText(company) }
+    private var custom: String? { customMessage(message, defaultText: defaultText) }
     private var dirty: Bool {
         enabled != company.away_enabled
-            || trimmed != (company.away_message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            || custom != customMessage(company.away_message ?? "", defaultText: defaultText)
             || emergency != company.emergency_keyword_enabled
     }
 
-    /// What actually goes out — the owner's text if they wrote one, else the
-    /// product default. The preview and the #414 emergency check both read
-    /// THIS, so the screen can never approve of a message that isn't sending.
-    // #414 ask 5: the SERVER says what will actually send.
-    private var effectiveMessage: String {
-        trimmed.isEmpty ? company.away_effective_message : trimmed
+    /// The preview and the #414 emergency check both read this, so the screen
+    /// never approves of a message that isn't the one sending.
+    private var effectiveMessage: String { custom ?? defaultText }
+
+    /// The preview reuses the wire's drop-empty semantics: {first_name} resolves
+    /// to a sample name here because the away reply DOES carry the contact.
+    private var preview: String {
+        applyMergeFields(
+            effectiveMessage,
+            contactName: sampleFirstName,
+            businessName: company.name
+        )
     }
+
     private var emergencyNotice: AwayEmergencyNotice? {
         // #460: THIS workspace's words, resolved by the server. Warning against
         // the product list when the owner watches for their own would be the
@@ -257,25 +275,17 @@ private struct AwayReplyCard: View {
                 )
             }
             if canEdit {
-                TextField(company.away_effective_message, text: Binding(
-                    get: { message },
-                    set: { next in
-                        if next.count <= 1000 { message = next }
-                    }
-                ), axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(3 ... 8)
-                .disabled(saving)
-                .padding(.top, 6)
-                // Only `{count}` is substituted. `{first_name}` and
-                // `{business_name}` are the MERGE FIELDS this sentence is
-                // teaching, so they have to survive into the rendered line —
-                // which `translate` does for free by only replacing what it is
-                // handed.
-                Text(t("settings.awayCount", ["count": String(message.count)]))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 2)
+                AutoMessageField(
+                    label: t("settings.awayTitle"),
+                    text: $message,
+                    defaultText: defaultText,
+                    maxLength: 1000,
+                    enabled: !saving,
+                    hint: t("settings.awayHint")
+                )
+            }
+            if !canEdit || preview != message.trimmingCharacters(in: .whitespacesAndNewlines) {
+                PreviewBubble(label: t("settings.awayPreviewLabel"), text: preview)
             }
             // #414: the switch sits with the message that makes the offer, not
             // on a separate notifications screen. They are one decision — a
@@ -315,17 +325,6 @@ private struct AwayReplyCard: View {
                     tone: notice.tone == .warn ? .warn : .neutral
                 )
             }
-            // The preview reuses the wire's drop-empty semantics: {first_name}
-            // resolves to a sample name here because the away reply DOES carry
-            // the contact.
-            PreviewBubble(
-                label: t("settings.awayPreviewLabel"),
-                text: applyMergeFields(
-                    effectiveMessage,
-                    contactName: sampleFirstName,
-                    businessName: company.name
-                )
-            )
             InlineError(error)
             if canEdit {
                 if dirty {
@@ -345,15 +344,11 @@ private struct AwayReplyCard: View {
     }
 
     private func save() {
-        if enabled && trimmed.isEmpty {
-            error = t("settings.awayNeedsMessage")
-            return
-        }
         error = nil
         saving = true
         let body = JSONValue.object([
             "away_enabled": .bool(enabled),
-            "away_message": trimmed.isEmpty ? .null : .string(trimmed),
+            "away_message": custom.map(JSONValue.string) ?? .null,
             "emergency_keyword_enabled": .bool(emergency),
         ])
         Task {
