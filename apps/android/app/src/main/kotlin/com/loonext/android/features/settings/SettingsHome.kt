@@ -438,6 +438,7 @@ fun SettingsHome(
                         when (active) {
                             SettingsSection.Workspace -> WorkspaceSection(
                                 settingsScope, company, onCompanyUpdated,
+                                onOpenNumbers = { onOpenSection(SettingsSection.Numbers) },
                             )
 
                             SettingsSection.Hours -> HoursSection(

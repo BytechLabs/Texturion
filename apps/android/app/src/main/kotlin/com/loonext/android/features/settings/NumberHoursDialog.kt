@@ -26,7 +26,6 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.userMessage
-import java.time.ZonedDateTime
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -61,7 +60,6 @@ internal fun NumberHoursDialog(
     var zone by remember { mutableStateOf("") }
     var days by remember { mutableStateOf(emptyList<DayForm>()) }
     var initialDays by remember { mutableStateOf(emptyList<DayForm>()) }
-    var picking by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
@@ -164,10 +162,7 @@ internal fun NumberHoursDialog(
                             enabled = !pending,
                             onUseWorkspace = { clear("timezone") },
                         )
-                        val chooseTimezone = t("settingsMore.chooseTimezone")
-                        TextButton(enabled = !pending, onClick = { picking = true }) {
-                            Text(zone.ifEmpty { chooseTimezone })
-                        }
+                        TimezoneSelect(value = zone, onSelect = { zone = it }, enabled = !pending)
                         InheritHeader(
                             title = t("settingsMore.openHours"),
                             inherited = state.value.business_hours.inherited,
@@ -232,18 +227,6 @@ internal fun NumberHoursDialog(
             TextButton(enabled = !pending, onClick = onDismiss) { Text(t("common.cancel")) }
         },
     )
-
-    if (picking) {
-        TimezonePickerDialog(
-            current = zone,
-            now = ZonedDateTime.now(),
-            onDismiss = { picking = false },
-            onPick = {
-                zone = it
-                picking = false
-            },
-        )
-    }
 }
 
 /** One setting's name, and whether this line follows the workspace for it. */

@@ -41,8 +41,8 @@ import kotlinx.coroutines.launch
  *
  * Design notes, and the principles behind them:
  *
- * - **Nobody types a key.** The label is the only thing worth asking for; the
- *   key is derived from it and shown, not edited. Asking a plumber to invent a
+ * - **Nobody sees a key.** The label is the only thing worth asking for; the
+ *   key is derived from it. Asking a plumber to invent a
  *   machine-readable identifier is asking them about our storage format.
  *   *Applying: Smart Defaults — a new row arrives as Text, not as an empty
  *   form with five unanswered questions.*
@@ -65,7 +65,6 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun ContactFieldsCard(scope: SettingsScope) {
-    val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
     val coroutines = rememberCoroutineScope()
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
@@ -100,7 +99,7 @@ fun ContactFieldsCard(scope: SettingsScope) {
     }
 
     fun commit() {
-        if (!canEdit || saving) return
+        if (saving) return
         if (draft.any { it.key.isEmpty() || it.label.isBlank() }) {
             scope.showMessage(nameEveryField)
             return
@@ -148,14 +147,6 @@ fun ContactFieldsCard(scope: SettingsScope) {
             return@SettingsCard
         }
 
-        if (draft.isEmpty()) {
-            Text(
-                t("settings.contactFieldsEmpty"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
         draft.forEachIndexed { index, field ->
             val isNew = freshKeys.contains(index)
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -189,40 +180,38 @@ fun ContactFieldsCard(scope: SettingsScope) {
                         },
                         label = { Text(t("settings.contactFieldsNameLabel")) },
                         placeholder = { Text(t("settings.contactFieldsNamePlaceholder")) },
-                        enabled = canEdit,
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
 
-                    SelectField(
-                        options = ContactFields.KINDS.map { SelectOption(it, ContactFields.kindLabel(it)) },
-                        selected = field.kind,
-                        // A saved field's TYPE cannot change: the values under it were entered
-                        // against the old one, and a text column reinterpreted as a date is a
-                        // column of errors.
-                        enabled = canEdit && isNew,
-                        onSelect = { kind ->
-                            draft = draft.mapIndexed { i, row ->
-                                if (i == index) {
-                                    row.copy(
-                                        kind = kind,
-                                        options = if (kind == "select") row.options.orEmpty() else null,
-                                    )
-                                } else {
-                                    row
+                    // Answers are stored by kind, so a saved field keeps the one it has.
+                    if (isNew) {
+                        SelectField(
+                            options = ContactFields.KINDS.map { SelectOption(it, ContactFields.kindLabel(it)) },
+                            selected = field.kind,
+                            onSelect = { kind ->
+                                draft = draft.mapIndexed { i, row ->
+                                    if (i == index) {
+                                        row.copy(
+                                            kind = kind,
+                                            options = if (kind == "select") row.options.orEmpty() else null,
+                                        )
+                                    } else {
+                                        row
+                                    }
                                 }
-                            }
-                        },
-                    )
-
-                    if (canEdit) {
-                        TextButton(onClick = {
-                            draft = draft.filterIndexed { i, _ -> i != index }
-                            freshKeys = freshKeys.filter { it != index }
-                                .map { if (it > index) it - 1 else it }
-                                .toSet()
-                        }) { Text(t("settings.contactFieldsRemove")) }
+                            },
+                        )
+                    } else {
+                        ReadOnlyLine(ContactFields.kindLabel(field.kind))
                     }
+
+                    TextButton(onClick = {
+                        draft = draft.filterIndexed { i, _ -> i != index }
+                        freshKeys = freshKeys.filter { it != index }
+                            .map { if (it > index) it - 1 else it }
+                            .toSet()
+                    }) { Text(t("settings.contactFieldsRemove")) }
                 }
 
                 // The choices editor, for the one type that has any.
@@ -239,29 +228,13 @@ fun ContactFieldsCard(scope: SettingsScope) {
                             }
                         },
                         label = { Text(t("settings.contactFieldsChoices")) },
-                        enabled = canEdit,
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
-                }
-
-                if (field.key.isNotEmpty()) {
-                    Text(
-                        // The key matters because it is the column head in an
-                        // export, and because a saved field's key is frozen.
-                        if (isNew) {
-                            t("settings.contactFieldsExportsAs", "key" to field.key)
-                        } else {
-                            t("settings.contactFieldsExportsAsFrozen", "key" to field.key)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
         }
 
-        if (canEdit && draft.size < cap) {
+        if (draft.size < cap) {
             OutlinedButton(
                 onClick = {
                     // Smart Defaults: a row arrives as Text with an empty name,
@@ -282,15 +255,12 @@ fun ContactFieldsCard(scope: SettingsScope) {
             )
         }
 
-        // Said where fields are DEFINED, which is the only moment it lands.
-        Text(
-            t(ContactFields.Copy.PRIVACY),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
+        // Said while somebody is deciding what a field is for.
+        if (freshKeys.isNotEmpty()) {
+            ReadOnlyLine(t(ContactFields.Copy.PRIVACY), Modifier.padding(top = 8.dp))
+        }
 
-        if (canEdit && draft != saved) {
+        if (draft != saved) {
             // What a removal actually does, said before it is committed.
             if (saved.any { field -> draft.none { it.key == field.key } }) {
                 Text(

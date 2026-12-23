@@ -143,7 +143,7 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: "A release date is a date with no time of day, pinned to UTC.",
   },
   {
-    file: "app/(app)/settings/workspace/page.tsx",
+    file: "components/settings/business-card.tsx",
     call: "Intl.DateTimeFormat(",
     reason: "Shows what the clock reads now in the workspace's zone while it is being chosen.",
   },

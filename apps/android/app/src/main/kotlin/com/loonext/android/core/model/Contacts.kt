@@ -237,18 +237,6 @@ fun timezoneProvenanceLabel(source: String?, locale: String? = null): String = w
 }
 
 /**
- * The zones worth offering when correcting a contact's clock. Taken from the
- * platform's own tz database rather than a list of ours, so it cannot go stale
- * when IANA renames one — and narrowed to North America because every number
- * this product can text is there. The server validates whatever is sent.
- */
-fun northAmericanTimeZoneIds(): List<String> =
-    java.util.TimeZone.getAvailableIDs()
-        .filter { it.startsWith("America/") || it.startsWith("Pacific/Honolulu") }
-        .distinct()
-        .sorted()
-
-/**
  * #246 — two contact records that look like the same customer.
  *
  * The `reason` is the server's, in its own words, and it is rendered verbatim:

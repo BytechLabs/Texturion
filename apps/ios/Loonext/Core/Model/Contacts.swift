@@ -283,16 +283,6 @@ func timezoneProvenanceLabel(_ source: String?, locale: String? = nil) -> String
     }
 }
 
-/// The zones worth offering when correcting a contact's clock. Taken from the
-/// platform's own tz database rather than a list of ours, so it cannot go stale
-/// when IANA renames one — and narrowed to North America because every number
-/// this product can text is there. The server validates whatever is sent.
-func northAmericanTimeZoneIdentifiers() -> [String] {
-    TimeZone.knownTimeZoneIdentifiers
-        .filter { $0.hasPrefix("America/") || $0 == "Pacific/Honolulu" }
-        .sorted()
-}
-
 /// #246 — two contact records that look like the same customer.
 ///
 /// The `reason` is the server's, in its own words, and it is rendered

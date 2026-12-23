@@ -1092,93 +1092,38 @@ object SettingsMoreStrings : AppStrings.Section {
         // `{business_name}` in the description below is a MERGE FIELD, not an
         // interpolation: it is what an owner types into a text, so it stays
         // spelled exactly that way in both languages.
-        "settingsMore.workspaceName" to "Workspace name",
-        "settingsMore.workspaceNameDesc" to
-            "The name your customers know you by, used on your carrier " +
-            "registration and available as {business_name} in your texts.",
-        "settingsMore.nameLength200" to "1 to 200 characters.",
-        "settingsMore.workspaceNameSaved" to "Workspace name saved.",
-        "settingsMore.onlyAdminsRename" to
-            "Only owners and admins can rename the workspace.",
+        "settingsMore.workspaceName" to "Company name",
+        "settingsMore.workspaceBusinessTitle" to "Your business",
+        "settingsMore.workspaceNameSaved" to "Company name saved.",
         "settingsMore.businessIdCard" to "Business identification",
         "settingsMore.businessIdCardDesc" to
-            "What carriers have on file for your business. " +
-            "It comes from your texting registration.",
-        "settingsMore.noRegistrationNeeded" to
-            "No registration needed. Canadian texting works without one. " +
-            "Enabling US texting adds it.",
-        "settingsMore.noRegistrationYet" to
-            "No registration details on file yet. Manage registration under Numbers.",
-        "settingsMore.changeRegistrationUnderNumbers" to
-            "Need to change something? Manage registration under Numbers.",
-        "settingsMore.registrationIs" to
-            "Registration is {state}. Owners and admins can see the full details.",
-        "settingsMore.registrationApproved" to "approved",
-        "settingsMore.registrationOnFile" to "on file",
+            "What phone carriers have on file for your business.",
+        "settingsMore.manageRegistration" to "Manage registration",
         "settingsMore.legalName" to "Legal name",
         "settingsMore.addressLabel" to "Address",
         "settingsMore.websiteLabel" to "Website",
         "settingsMore.contactLabel" to "Contact",
-        "settingsMore.registrationBeingPrepared" to
-            "Registration details are being prepared.",
         "settingsMore.timezoneDesc" to
-            "Dates in emails about your workspace are framed in your " +
-            "business's local time.",
-        "settingsMore.localTimeNow" to "It's {time} in {zone} right now.",
-        "settingsMore.quietHoursNote" to
-            "Texting quiet hours use each customer's local time, not this timezone.",
-        "settingsMore.changeTimezone" to "Change timezone",
-        "settingsMore.onlyAdminsTimezone" to
-            "Only owners and admins can change the timezone.",
-        "settingsMore.timezoneSaved" to "Timezone saved.",
-        "settingsMore.timezoneSearchHint" to "Search, e.g. Toronto",
+            "It's {time} now. Your business hours and reports use this time.",
         "settingsMore.noTimezoneMatch" to "No timezone matches \"{query}\".",
-        "settingsMore.signTextsTitle" to "Sign your texts",
-        "settingsMore.signTextsDesc" to
-            "Add your business name to the first text you send " +
-            "someone, so a message from an unknown number says who it is from.",
-        "settingsMore.signFirstText" to "Sign the first text to a new customer",
+        "settingsMore.signFirstText" to "Sign your first text",
+        "settingsMore.newCustomerTitle" to "Texting a new customer",
         "settingsMore.signFirstTextSupporting" to
-            "Once per customer. Replies and later texts are never signed.",
-        "settingsMore.whatGetsAdded" to "What gets added",
-        "settingsMore.signatureLength" to
-            "That is {count} characters, so a long first text can be sent in two " +
-            "parts instead of one.",
-        "settingsMore.onlyAdminsSigning" to
-            "Only owners and admins can change how texts are signed.",
-        "settingsMore.nightTextTitle" to "Texting a new customer at night",
+            "Adds your business name, so people who don't know your number can " +
+            "see who it's from.",
+        "settingsMore.signaturePreview" to
+            "Adds “{suffix}”. A long text can then count as two.",
+        "settingsMore.nightTextTitle" to "Ask before texting at night",
         "settingsMore.nightTextDesc" to
-            "Starting a brand-new conversation between 8pm and 8am " +
-            "the customer's time asks you to confirm first.",
-        "settingsMore.askMeToConfirm" to "Ask me to confirm",
-        "settingsMore.askMeToConfirmSupporting" to
-            "Only when you start the conversation. Replying to a " +
-            "customer who texted or called you is never interrupted.",
-        "settingsMore.withThisOff" to "With this off",
-        "settingsMore.withThisOffBody" to
-            "You will not be asked. A text you start at 2am goes " +
-            "straight out, and it is on you that the customer wanted to " +
-            "hear from you then.",
-        "settingsMore.nightTextAutomatedNote" to
-            "This does not change automated texts. Reminders and anything " +
-            "else we send on your behalf still wait for the customer's " +
-            "morning, whatever this is set to.",
-        "settingsMore.onlyAdminsThis" to "Only owners and admins can change this.",
-        "settingsMore.automatedLanguageTitle" to "Language for automated texts",
+            "From 8pm to 8am the customer's time, you confirm before it sends. " +
+            "Replies are never held up.",
+        "settingsMore.nightTextOff" to
+            "Your texts go out at any hour. Automatic texts still wait for the " +
+            "customer's morning.",
+        "settingsMore.automatedLanguageTitle" to "Language of automatic texts",
         "settingsMore.automatedLanguageDesc" to
-            "The language we write in when we text a customer for you: " +
-            "the after-hours away reply, the missed-call text-back, the emergency " +
-            "acknowledgment, and the rating ask after a task.",
-        "settingsMore.languageUpdated" to "Language updated.",
-        "settingsMore.automatedLanguageNotApp" to
-            "This does not change the app itself, and it never rewrites words " +
-            "somebody typed. An away message you wrote is sent exactly as " +
-            "you wrote it, in the language you wrote it in.",
-        "settingsMore.automatedLanguagePerContact" to
-            "One customer who should hear from you in the other language can be " +
-            "set on their own contact.",
-        "settingsMore.onlyAdminsLanguage" to
-            "Only owners and admins can change the language.",
+            "Messages you wrote yourself are never translated. A customer with " +
+            "a language set on their contact gets that one.",
 
         // -- The shared confirm dialog ---------------------------------------
         "settingsMore.working" to "Working…",
@@ -2390,101 +2335,41 @@ object SettingsMoreStrings : AppStrings.Section {
             "est, écrivez-nous depuis la page Aide.",
 
         // -- The workspace itself --------------------------------------------
-        "settingsMore.workspaceName" to "Nom de l'espace de travail",
-        "settingsMore.workspaceNameDesc" to
-            "Le nom sous lequel vos clients vous connaissent, utilisé pour votre " +
-            "inscription auprès des fournisseurs et offert comme {business_name} " +
-            "dans vos textos.",
-        "settingsMore.nameLength200" to "De 1 à 200 caractères.",
-        "settingsMore.workspaceNameSaved" to "Nom de l'espace de travail enregistré.",
-        "settingsMore.onlyAdminsRename" to
-            "Seuls les propriétaires et les admins peuvent renommer l'espace de travail.",
+        "settingsMore.workspaceName" to "Nom de l'entreprise",
+        "settingsMore.workspaceBusinessTitle" to "Votre entreprise",
+        "settingsMore.workspaceNameSaved" to "Nom de l'entreprise enregistré.",
         "settingsMore.businessIdCard" to "Identification de l'entreprise",
         "settingsMore.businessIdCardDesc" to
-            "Ce que les fournisseurs ont au dossier pour votre entreprise. Cela " +
-            "vient de votre inscription pour les textos.",
-        "settingsMore.noRegistrationNeeded" to
-            "Aucune inscription requise. Les textos au Canada fonctionnent sans. " +
-            "Activer les textos vers les États-Unis en ajoute une.",
-        "settingsMore.noRegistrationYet" to
-            "Aucun renseignement d'inscription au dossier pour l'instant. Gérez " +
-            "l'inscription sous Numéros.",
-        "settingsMore.changeRegistrationUnderNumbers" to
-            "Besoin de changer quelque chose ? Gérez l'inscription sous Numéros.",
-        "settingsMore.registrationIs" to
-            "L'inscription est {state}. Les propriétaires et les admins peuvent " +
-            "voir tous les détails.",
-        "settingsMore.registrationApproved" to "approuvée",
-        "settingsMore.registrationOnFile" to "au dossier",
+            "Ce que les fournisseurs de téléphonie ont au dossier pour votre " +
+            "entreprise.",
+        "settingsMore.manageRegistration" to "Gérer l'inscription",
         "settingsMore.legalName" to "Dénomination sociale",
         "settingsMore.addressLabel" to "Adresse",
         "settingsMore.websiteLabel" to "Site Web",
         "settingsMore.contactLabel" to "Contact",
-        "settingsMore.registrationBeingPrepared" to
-            "Les renseignements d'inscription sont en préparation.",
         "settingsMore.timezoneDesc" to
-            "Les dates dans les courriels au sujet de votre espace de travail sont " +
-            "exprimées dans l'heure locale de votre entreprise.",
-        "settingsMore.localTimeNow" to "Il est {time} à {zone} en ce moment.",
-        "settingsMore.quietHoursNote" to
-            "Les heures de silence des textos suivent l'heure locale de chaque " +
-            "client, pas ce fuseau horaire.",
-        "settingsMore.changeTimezone" to "Changer le fuseau horaire",
-        "settingsMore.onlyAdminsTimezone" to
-            "Seuls les propriétaires et les admins peuvent changer le fuseau horaire.",
-        "settingsMore.timezoneSaved" to "Fuseau horaire enregistré.",
-        "settingsMore.timezoneSearchHint" to "Rechercher, p. ex. Toronto",
+            "Il est {time}. Vos heures d'ouverture et vos rapports utilisent " +
+            "cette heure.",
         "settingsMore.noTimezoneMatch" to "Aucun fuseau horaire ne correspond à « {query} ».",
-        "settingsMore.signTextsTitle" to "Signer vos textos",
-        "settingsMore.signTextsDesc" to
-            "Ajoutez le nom de votre entreprise au premier texto que vous envoyez " +
-            "à quelqu'un, pour qu'un message venant d'un numéro inconnu dise de " +
-            "qui il vient.",
-        "settingsMore.signFirstText" to "Signer le premier texto à un nouveau client",
+        "settingsMore.signFirstText" to "Signer votre premier texto",
+        "settingsMore.newCustomerTitle" to "Texter un nouveau client",
         "settingsMore.signFirstTextSupporting" to
-            "Une fois par client. Les réponses et les textos suivants ne sont " +
-            "jamais signés.",
-        "settingsMore.whatGetsAdded" to "Ce qui est ajouté",
-        "settingsMore.signatureLength" to
-            "Cela fait {count} caractères : un premier texto long peut donc être " +
-            "envoyé en deux parties plutôt qu'une.",
-        "settingsMore.onlyAdminsSigning" to
-            "Seuls les propriétaires et les admins peuvent changer la signature des textos.",
-        "settingsMore.nightTextTitle" to "Écrire à un nouveau client la nuit",
+            "Ajoute le nom de votre entreprise, pour que les gens qui ne " +
+            "connaissent pas votre numéro voient qui leur écrit.",
+        "settingsMore.signaturePreview" to
+            "Ajoute « {suffix} ». Un long texto peut alors compter comme deux.",
+        "settingsMore.nightTextTitle" to "Demander avant de texter la nuit",
         "settingsMore.nightTextDesc" to
-            "Démarrer une toute nouvelle conversation entre 20 h et 8 h, heure du " +
-            "client, vous demande d'abord de confirmer.",
-        "settingsMore.askMeToConfirm" to "Me demander de confirmer",
-        "settingsMore.askMeToConfirmSupporting" to
-            "Seulement quand c'est vous qui démarrez la conversation. Répondre à " +
-            "un client qui vous a écrit ou appelé n'est jamais interrompu.",
-        "settingsMore.withThisOff" to "Avec ce réglage désactivé",
-        "settingsMore.withThisOffBody" to
-            "On ne vous demandera rien. Un texto que vous démarrez à 2 h part " +
-            "directement, et c'est à vous de juger que le client voulait avoir de " +
-            "vos nouvelles à ce moment-là.",
-        "settingsMore.nightTextAutomatedNote" to
-            "Cela ne change rien aux textos automatisés. Les rappels et tout ce " +
-            "que nous envoyons en votre nom attendent toujours le matin du client, " +
-            "quel que soit ce réglage.",
-        "settingsMore.onlyAdminsThis" to
-            "Seuls les propriétaires et les admins peuvent changer ce réglage.",
-        "settingsMore.automatedLanguageTitle" to "Langue des textos automatisés",
+            "De 20 h à 8 h, à l'heure du client, vous confirmez avant l'envoi. " +
+            "Les réponses ne sont jamais retardées.",
+        "settingsMore.nightTextOff" to
+            "Vos textos partent à toute heure. Les textos automatiques " +
+            "attendent quand même le matin du client.",
+        "settingsMore.automatedLanguageTitle" to "Langue des textos automatiques",
         "settingsMore.automatedLanguageDesc" to
-            "La langue dans laquelle nous écrivons quand nous textons un client " +
-            "pour vous : la réponse hors des heures, le texto d'appel manqué, " +
-            "l'accusé de réception d'urgence et la demande d'évaluation après une tâche.",
-        "settingsMore.languageUpdated" to "Langue mise à jour.",
-        "settingsMore.automatedLanguageNotApp" to
-            "Cela ne change pas l'application elle-même, et cela ne réécrit jamais " +
-            "les mots que quelqu'un a tapés. Un message d'absence que vous avez " +
-            "écrit est envoyé exactement tel quel, dans la langue où vous l'avez " +
-            "écrit.",
-        "settingsMore.automatedLanguagePerContact" to
-            "Un client qui devrait recevoir vos messages dans l'autre langue peut " +
-            "être réglé sur sa propre fiche.",
-        "settingsMore.onlyAdminsLanguage" to
-            "Seuls les propriétaires et les admins peuvent changer la langue.",
+            "Les messages que vous avez écrits vous-même ne sont jamais " +
+            "traduits. Un client dont la fiche indique une langue reçoit " +
+            "celle-là.",
 
         // -- The shared confirm dialog ---------------------------------------
         "settingsMore.working" to "En cours…",

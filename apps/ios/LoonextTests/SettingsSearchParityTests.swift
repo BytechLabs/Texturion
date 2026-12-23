@@ -122,7 +122,7 @@ final class SettingsSearchParityTests: XCTestCase {
         guard let walker = FileManager.default.enumerator(at: features, includingPropertiesForKeys: nil) else {
             return XCTFail("Features sources not found at \(features.path)")
         }
-        let pattern = try NSRegularExpression(pattern: #"SettingsCard\([^{]*?anchor: "([a-z0-9-]+)""#, options: [.dotMatchesLineSeparators])
+        let pattern = try NSRegularExpression(pattern: #"(?:SettingsCard|SettingsRowAnchor)\([^{]*?anchor: "([a-z0-9-]+)""#, options: [.dotMatchesLineSeparators])
         var used: [String] = []
         for case let file as URL in walker where file.pathExtension == "swift" {
             let source = try String(contentsOf: file, encoding: .utf8)

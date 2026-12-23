@@ -348,22 +348,19 @@ private let settingsContactFieldsEn: [String: String] = [
     "settings.contactFieldsLoading": "Loading…",
     // #228 — the five sentences that used to live in packages/shared.
     "settings.contactFieldsHeading": "Your own contact fields",
-    "settings.contactFieldsIntro": "Boiler model, gate code, warranty date — the things your crew needs before the truck leaves. They show on every customer and come back in search and exports.",
-    "settings.contactFieldsPrivacy": "Do not put card numbers, government IDs or health information here. These fields are stored and exported like a customer's name, which is not the handling those need.",
+    "settings.contactFieldsIntro":
+        "Extra details to keep on every customer, such as a gate code or a "
+        + "boiler model.",
+    "settings.contactFieldsPrivacy":
+        "Don't keep card numbers, government IDs or health information here.",
     "settings.contactFieldsCapReached": "That is all {count} fields. Remove one to add another.",
     "settings.contactFieldsDeleteWarning": "Removing a field hides it everywhere. What your crew typed into it stays on each customer until you edit them.",
-    "settings.contactFieldsEmpty":
-        "You have not added any yet. Your contacts show the standard fields — "
-        + "name, phone, email, address and notes.",
     "settings.contactFieldsNameLabel": "Field name",
     "settings.contactFieldsNamePlaceholder": "Boiler model",
     "settings.contactFieldsTypeLabel": "Type",
     "settings.contactFieldsRemove": "Remove",
     "settings.contactFieldsChoices": "The choices, one per line",
     "settings.contactFieldsChoicesPlaceholder": "Combi\nSystem\nHeat only",
-    "settings.contactFieldsExportsAs": "Exports as {key}",
-    "settings.contactFieldsExportsAsFrozen":
-        "Exports as {key} · the name can change, the type cannot",
     "settings.contactFieldsAdd": "Add a field",
     "settings.contactFieldsSave": "Save fields",
     "settings.contactFieldsDiscard": "Discard",
@@ -376,22 +373,20 @@ private let settingsContactFieldsEn: [String: String] = [
 private let settingsContactFieldsFr: [String: String] = [
     "settings.contactFieldsLoading": "Chargement…",
     "settings.contactFieldsHeading": "Vos propres champs de contact",
-    "settings.contactFieldsIntro": "Modèle de chaudière, code de portail, date de garantie — ce que votre équipe doit savoir avant que le camion parte. Ces champs apparaissent sur chaque client et reviennent dans la recherche et les exportations.",
-    "settings.contactFieldsPrivacy": "N'y mettez pas de numéros de carte, de pièces d'identité ni de renseignements médicaux. Ces champs sont stockés et exportés comme le nom d'un client, ce qui n'est pas le traitement que ces données exigent.",
+    "settings.contactFieldsIntro":
+        "Des détails de plus à garder pour chaque client, comme un code de "
+        + "portail ou un modèle de chaudière.",
+    "settings.contactFieldsPrivacy":
+        "N'y mettez pas de numéros de carte, de pièces d'identité ni de "
+        + "renseignements médicaux.",
     "settings.contactFieldsCapReached": "Vous avez vos {count} champs. Retirez-en un pour en ajouter un autre.",
     "settings.contactFieldsDeleteWarning": "Retirer un champ le masque partout. Ce que votre équipe y a inscrit reste sur chaque client jusqu'à ce que vous les modifiiez.",
-    "settings.contactFieldsEmpty":
-        "Vous n'en avez pas encore ajouté. Vos clients affichent les champs "
-        + "standards : nom, téléphone, courriel, adresse et notes.",
     "settings.contactFieldsNameLabel": "Nom du champ",
     "settings.contactFieldsNamePlaceholder": "Modèle de chaudière",
     "settings.contactFieldsTypeLabel": "Type",
     "settings.contactFieldsRemove": "Retirer",
     "settings.contactFieldsChoices": "Les choix, un par ligne",
     "settings.contactFieldsChoicesPlaceholder": "Mixte\nSystème\nChauffage seulement",
-    "settings.contactFieldsExportsAs": "Exporté sous {key}",
-    "settings.contactFieldsExportsAsFrozen":
-        "Exporté sous {key} · le nom peut changer, le type non",
     "settings.contactFieldsAdd": "Ajouter un champ",
     "settings.contactFieldsSave": "Enregistrer les champs",
     "settings.contactFieldsDiscard": "Abandonner",
@@ -1785,40 +1780,24 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.addressLabel": "Address",
     "settingsMore.aiNearLimit": "Close to this month's limit. It resets on the 1st.",
     "settingsMore.aiNoOutcomes": "Nothing recorded yet about whether these got used.",
-    "settingsMore.askMeToConfirm": "Ask me to confirm",
-    "settingsMore.askMeToConfirmSupporting":
-        "Only when you start the conversation. Replying to a customer who "
-            + "texted or called you is never interrupted.",
     "settingsMore.atCapBody":
         "You've reached the spending cap you set. Sending and calling are "
             + "paused until you raise the cap. Nothing bills past it.",
     "settingsMore.atCapTitle": "At your spending cap",
     "settingsMore.automatedLanguageDesc":
-        "The language we write in when we text a customer for you: the "
-            + "after-hours away reply, the missed-call text-back, the emergency "
-            + "acknowledgment, and the rating ask after a task.",
-    "settingsMore.automatedLanguageNotApp":
-        "This does not change the app itself, and it never rewrites words "
-            + "somebody typed. An away message you wrote is sent exactly as you "
-            + "wrote it, in the language you wrote it in.",
-    "settingsMore.automatedLanguagePerContact":
-        "One customer who should hear from you in the other language can "
-            + "be set on their own contact.",
-    "settingsMore.automatedLanguageTitle": "Language for automated texts",
+        "Messages you wrote yourself are never translated. A customer with a "
+        + "language set on their contact gets that one.",
+    "settingsMore.automatedLanguageTitle": "Language of automatic texts",
     "settingsMore.businessIdCard": "Business identification",
     "settingsMore.businessIdCardDesc":
-        "What carriers have on file for your business. It comes from your "
-            + "texting registration.",
-    "settingsMore.businessIdLoading": "Loading…",
+        "What phone carriers have on file for your business.",
+    "settingsMore.manageRegistration": "Manage registration",
     "settingsMore.callingMinutes": "Calling minutes",
     "settingsMore.capMax": "{cap} max",
     "settingsMore.capReadOnly":
         "Spending cap: {cap} your included usage. Only the account owner "
             + "can change it.",
     "settingsMore.capSetTo": "Spending cap set to {cap}.",
-    "settingsMore.changeRegistrationUnderNumbers":
-        "Need to change something? Manage registration under Numbers.",
-    "settingsMore.changeTimezone": "Change timezone",
     "settingsMore.commaRange": ", {range}",
     "settingsMore.contactLabel": "Contact",
     "settingsMore.countryCa": "Canada",
@@ -1858,11 +1837,9 @@ private let settingsCoreEn: [String: String] = [
         "A text up to 160 characters counts as one message; longer texts "
             + "split into 160-character segments (70 with emoji or accents). A "
             + "photo message counts as three. Incoming messages are always free.",
-    "settingsMore.languageUpdated": "Language updated.",
     "settingsMore.lastSixMonths": "Last 6 months",
     "settingsMore.lastSixMonthsLine": "Outbound messages by calendar month.",
     "settingsMore.legalName": "Legal name",
-    "settingsMore.localTimeNow": "It's {time} in {zone} right now.",
     "settingsMore.louThisMonth": "Lou this month",
     "settingsMore.louThisMonthLine":
         "What Lou has drafted, filled in, and written down. Each resets on "
@@ -1886,35 +1863,21 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.minutesOverage":
         "{extra} extra minutes so far: {amount} on your next invoice.",
     "settingsMore.minutesUsed": "{used} of {included} included minutes used.",
-    "settingsMore.nameLength200": "1 to 200 characters.",
     "settingsMore.nearCapBody":
         "You've used {percent}% of the spending cap you set. At the cap, "
             + "sending and calling pause until you raise it. Nothing bills past "
             + "it.",
     "settingsMore.nearCapTitle": "Approaching your spending cap",
-    "settingsMore.nightTextAutomatedNote":
-        "This does not change automated texts. Reminders and anything else "
-            + "we send on your behalf still wait for the customer's morning, "
-            + "whatever this is set to.",
     "settingsMore.nightTextDesc":
-        "Starting a brand-new conversation between 8pm and 8am the "
-            + "customer's time asks you to confirm first.",
-    "settingsMore.nightTextTitle": "Texting a new customer at night",
-    "settingsMore.noRegistrationNeeded":
-        "No registration needed. Canadian texting works without one. "
-            + "Enabling US texting adds it.",
-    "settingsMore.noRegistrationYet":
-        "No registration details on file yet. Manage registration under "
-            + "Numbers.",
+        "From 8pm to 8am the customer's time, you confirm before it sends. "
+        + "Replies are never held up.",
+    "settingsMore.nightTextOff":
+        "Your texts go out at any hour. Automatic texts still wait for the "
+        + "customer's morning.",
+    "settingsMore.nightTextTitle": "Ask before texting at night",
     "settingsMore.noTimezoneMatch": "No timezone matches \"{query}\".",
     "settingsMore.off": "Off",
     "settingsMore.oneTimesIncluded": "1x included",
-    "settingsMore.onlyAdminsLanguage": "Only owners and admins can change the language.",
-    "settingsMore.onlyAdminsRename": "Only owners and admins can rename the workspace.",
-    "settingsMore.onlyAdminsSigning":
-        "Only owners and admins can change how texts are signed.",
-    "settingsMore.onlyAdminsThis": "Only owners and admins can change this.",
-    "settingsMore.onlyAdminsTimezone": "Only owners and admins can change the timezone.",
     "settingsMore.ownershipAskedToTakeOver":
         "{name} has asked to take over this workspace.",
     "settingsMore.ownershipCompletesAt":
@@ -1939,29 +1902,17 @@ private let settingsCoreEn: [String: String] = [
         "This is the early flag, not a surprise bill. Your spending cap "
             + "below is the backstop: sending and calling pause there, and "
             + "nothing bills past it.",
-    "settingsMore.quietHoursNote":
-        "Texting quiet hours use each customer's local time, not this "
-            + "timezone.",
-    "settingsMore.registrationApproved": "approved",
-    "settingsMore.registrationBeingPrepared": "Registration details are being prepared.",
-    "settingsMore.registrationIs":
-        "Registration is {state}. Owners and admins can see the full "
-            + "details.",
-    "settingsMore.registrationOnFile": "on file",
     "settingsMore.saveCap": "Save cap",
     "settingsMore.seeFairUse": "See the fair use policy",
     "settingsMore.sendingPausesAt": "SENDING PAUSES AT",
     "settingsMore.showNumbers": "Show the numbers",
-    "settingsMore.signFirstText": "Sign the first text to a new customer",
+    "settingsMore.signFirstText": "Sign your first text",
+    "settingsMore.newCustomerTitle": "Texting a new customer",
     "settingsMore.signFirstTextSupporting":
-        "Once per customer. Replies and later texts are never signed.",
-    "settingsMore.signTextsDesc":
-        "Add your business name to the first text you send someone, so a "
-            + "message from an unknown number says who it is from.",
-    "settingsMore.signTextsTitle": "Sign your texts",
-    "settingsMore.signatureLength":
-        "That is {count} characters, so a long first text can be sent in "
-            + "two parts instead of one.",
+        "Adds your business name, so people who don't know your number can see "
+        + "who it's from.",
+    "settingsMore.signaturePreview":
+        "Adds “{suffix}”. A long text can then count as two.",
     "settingsMore.spendingCap": "Spending cap",
     "settingsMore.spendingCapDesc":
         "Your protection against surprise bills. The cap is a multiple of "
@@ -1975,10 +1926,7 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.storageVoicemail": "Voicemail recordings",
     "settingsMore.storedFree": "{size} stored. Free on every plan, no caps.",
     "settingsMore.timezoneDesc":
-        "Dates in emails about your workspace are framed in your "
-            + "business's local time.",
-    "settingsMore.timezoneSaved": "Timezone saved.",
-    "settingsMore.timezoneSearchHint": "Search, e.g. Toronto",
+        "It's {time} now. Your business hours and reports use this time.",
     "settingsMore.usRegPausedHeading": "You can start this while your plan is paused",
     "settingsMore.usRegPausedNote":
         "Carrier review takes days either way, and none of it needs your "
@@ -2008,16 +1956,9 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.usageTitle": "Usage",
     "settingsMore.usedOfCap": "{used} of {cap}",
     "settingsMore.websiteLabel": "Website",
-    "settingsMore.whatGetsAdded": "What gets added",
-    "settingsMore.withThisOff": "With this off",
-    "settingsMore.withThisOffBody":
-        "You will not be asked. A text you start at 2am goes straight out, "
-            + "and it is on you that the customer wanted to hear from you then.",
-    "settingsMore.workspaceName": "Workspace name",
-    "settingsMore.workspaceNameDesc":
-        "The name your customers know you by, used on your carrier "
-            + "registration and available as {business_name} in your texts.",
-    "settingsMore.workspaceNameSaved": "Workspace name saved.",
+    "settingsMore.workspaceName": "Company name",
+    "settingsMore.workspaceBusinessTitle": "Your business",
+    "settingsMore.workspaceNameSaved": "Company name saved.",
 ]
 
 /// The French for the block above. Same keys, same {tokens} — `AppStringsTests`
@@ -2336,43 +2277,26 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.aiNearLimit": "Proche de la limite du mois. Elle se réinitialise le 1er.",
     "settingsMore.aiNoOutcomes":
         "Rien n'est encore enregistré sur l'utilisation qui en a été faite.",
-    "settingsMore.askMeToConfirm": "Me demander de confirmer",
-    "settingsMore.askMeToConfirmSupporting":
-        "Seulement quand c'est vous qui démarrez la conversation. Répondre "
-            + "à un client qui vous a écrit ou appelé n'est jamais interrompu.",
     "settingsMore.atCapBody":
         "Vous avez atteint le plafond de dépenses que vous avez fixé. Les "
             + "envois et les appels sont en pause tant que vous ne l'augmentez "
             + "pas. Rien n'est facturé au-delà.",
     "settingsMore.atCapTitle": "À votre plafond de dépenses",
     "settingsMore.automatedLanguageDesc":
-        "La langue dans laquelle nous écrivons quand nous textons un "
-            + "client pour vous : la réponse hors des heures, le texto d'appel "
-            + "manqué, l'accusé de réception d'urgence et la demande d'évaluation après une tâche.",
-    "settingsMore.automatedLanguageNotApp":
-        "Cela ne change pas l'application elle-même, et cela ne réécrit "
-            + "jamais les mots que quelqu'un a tapés. Un message d'absence que "
-            + "vous avez écrit est envoyé exactement tel quel, dans la langue où "
-            + "vous l'avez écrit.",
-    "settingsMore.automatedLanguagePerContact":
-        "Un client qui devrait recevoir vos messages dans l'autre langue "
-            + "peut être réglé sur sa propre fiche.",
-    "settingsMore.automatedLanguageTitle": "Langue des textos automatisés",
+        "Les messages que vous avez écrits vous-même ne sont jamais traduits. "
+        + "Un client dont la fiche indique une langue reçoit celle-là.",
+    "settingsMore.automatedLanguageTitle": "Langue des textos automatiques",
     "settingsMore.businessIdCard": "Identification de l'entreprise",
     "settingsMore.businessIdCardDesc":
-        "Ce que les fournisseurs ont au dossier pour votre entreprise. "
-            + "Cela vient de votre inscription pour les textos.",
-    "settingsMore.businessIdLoading": "Chargement…",
+        "Ce que les fournisseurs de téléphonie ont au dossier pour votre "
+        + "entreprise.",
+    "settingsMore.manageRegistration": "Gérer l'inscription",
     "settingsMore.callingMinutes": "Minutes d'appel",
     "settingsMore.capMax": "{cap} max",
     "settingsMore.capReadOnly":
         "Plafond de dépenses : {cap} l'utilisation comprise. Seul le "
             + "propriétaire du compte peut le changer.",
     "settingsMore.capSetTo": "Plafond de dépenses fixé à {cap}.",
-    "settingsMore.changeRegistrationUnderNumbers":
-        "Besoin de changer quelque chose ? Gérez l'inscription sous "
-            + "Numéros.",
-    "settingsMore.changeTimezone": "Changer le fuseau horaire",
     "settingsMore.commaRange": ", {range}",
     "settingsMore.contactLabel": "Contact",
     "settingsMore.countryCa": "Canada",
@@ -2417,11 +2341,9 @@ private let settingsCoreFr: [String: String] = [
             + "textos plus longs se divisent en segments de 160 caractères (70 "
             + "avec des émojis ou des accents). Un message avec photo compte "
             + "pour trois. Les messages entrants sont toujours gratuits.",
-    "settingsMore.languageUpdated": "Langue mise à jour.",
     "settingsMore.lastSixMonths": "6 derniers mois",
     "settingsMore.lastSixMonthsLine": "Textos sortants par mois civil.",
     "settingsMore.legalName": "Dénomination sociale",
-    "settingsMore.localTimeNow": "Il est {time} à {zone} en ce moment.",
     "settingsMore.louThisMonth": "Lou ce mois-ci",
     "settingsMore.louThisMonthLine":
         "Ce que Lou a rédigé, rempli et transcrit. Chaque compteur se "
@@ -2451,42 +2373,21 @@ private let settingsCoreFr: [String: String] = [
         "{extra} minutes de plus jusqu'ici : {amount} sur votre prochaine "
             + "facture.",
     "settingsMore.minutesUsed": "{used} des {included} minutes comprises utilisées.",
-    "settingsMore.nameLength200": "De 1 à 200 caractères.",
     "settingsMore.nearCapBody":
         "Vous avez utilisé {percent} % du plafond de dépenses que vous "
             + "avez fixé. Au plafond, les envois et les appels s'arrêtent tant "
             + "que vous ne l'augmentez pas. Rien n'est facturé au-delà.",
     "settingsMore.nearCapTitle": "Proche de votre plafond de dépenses",
-    "settingsMore.nightTextAutomatedNote":
-        "Cela ne change rien aux textos automatisés. Les rappels et tout "
-            + "ce que nous envoyons en votre nom attendent toujours le matin du "
-            + "client, quel que soit ce réglage.",
     "settingsMore.nightTextDesc":
-        "Démarrer une toute nouvelle conversation entre 20 h et 8 h, heure "
-            + "du client, vous demande d'abord de confirmer.",
-    "settingsMore.nightTextTitle": "Écrire à un nouveau client la nuit",
-    "settingsMore.noRegistrationNeeded":
-        "Aucune inscription requise. Les textos au Canada fonctionnent "
-            + "sans. Activer les textos vers les États-Unis en ajoute une.",
-    "settingsMore.noRegistrationYet":
-        "Aucun renseignement d'inscription au dossier pour l'instant. "
-            + "Gérez l'inscription sous Numéros.",
+        "De 20 h à 8 h, à l'heure du client, vous confirmez avant l'envoi. Les "
+        + "réponses ne sont jamais retardées.",
+    "settingsMore.nightTextOff":
+        "Vos textos partent à toute heure. Les textos automatiques attendent "
+        + "quand même le matin du client.",
+    "settingsMore.nightTextTitle": "Demander avant de texter la nuit",
     "settingsMore.noTimezoneMatch": "Aucun fuseau horaire ne correspond à « {query} ».",
     "settingsMore.off": "Désactivé",
     "settingsMore.oneTimesIncluded": "1x compris",
-    "settingsMore.onlyAdminsLanguage":
-        "Seuls les propriétaires et les admins peuvent changer la langue.",
-    "settingsMore.onlyAdminsRename":
-        "Seuls les propriétaires et les admins peuvent renommer l'espace "
-            + "de travail.",
-    "settingsMore.onlyAdminsSigning":
-        "Seuls les propriétaires et les admins peuvent changer la "
-            + "signature des textos.",
-    "settingsMore.onlyAdminsThis":
-        "Seuls les propriétaires et les admins peuvent changer ce réglage.",
-    "settingsMore.onlyAdminsTimezone":
-        "Seuls les propriétaires et les admins peuvent changer le fuseau "
-            + "horaire.",
     "settingsMore.ownershipAskedToTakeOver":
         "{name} a demandé à reprendre cet espace de travail.",
     "settingsMore.ownershipCompletesAt":
@@ -2514,32 +2415,17 @@ private let settingsCoreFr: [String: String] = [
         "C'est un avertissement précoce, pas une facture-surprise. Votre "
             + "plafond de dépenses ci-dessous est le filet : les envois et les "
             + "appels s'arrêtent là, et rien n'est facturé au-delà.",
-    "settingsMore.quietHoursNote":
-        "Les heures de silence des textos suivent l'heure locale de chaque "
-            + "client, pas ce fuseau horaire.",
-    "settingsMore.registrationApproved": "approuvée",
-    "settingsMore.registrationBeingPrepared":
-        "Les renseignements d'inscription sont en préparation.",
-    "settingsMore.registrationIs":
-        "L'inscription est {state}. Les propriétaires et les admins "
-            + "peuvent voir tous les détails.",
-    "settingsMore.registrationOnFile": "au dossier",
     "settingsMore.saveCap": "Enregistrer le plafond",
     "settingsMore.seeFairUse": "Voir la politique d'usage raisonnable",
     "settingsMore.sendingPausesAt": "LES ENVOIS S'ARRÊTENT À",
     "settingsMore.showNumbers": "Afficher les chiffres",
-    "settingsMore.signFirstText": "Signer le premier texto à un nouveau client",
+    "settingsMore.signFirstText": "Signer votre premier texto",
+    "settingsMore.newCustomerTitle": "Texter un nouveau client",
     "settingsMore.signFirstTextSupporting":
-        "Une fois par client. Les réponses et les textos suivants ne sont "
-            + "jamais signés.",
-    "settingsMore.signTextsDesc":
-        "Ajoutez le nom de votre entreprise au premier texto que vous "
-            + "envoyez à quelqu'un, pour qu'un message venant d'un numéro "
-            + "inconnu dise de qui il vient.",
-    "settingsMore.signTextsTitle": "Signer vos textos",
-    "settingsMore.signatureLength":
-        "Cela fait {count} caractères : un premier texto long peut donc "
-            + "être envoyé en deux parties plutôt qu'une.",
+        "Ajoute le nom de votre entreprise, pour que les gens qui ne "
+        + "connaissent pas votre numéro voient qui leur écrit.",
+    "settingsMore.signaturePreview":
+        "Ajoute « {suffix} ». Un long texto peut alors compter comme deux.",
     "settingsMore.spendingCap": "Plafond de dépenses",
     "settingsMore.spendingCapDesc":
         "Votre protection contre les factures-surprises. Le plafond est un "
@@ -2555,10 +2441,8 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.storedFree":
         "{size} stockés. Gratuit sur tous les forfaits, sans plafond.",
     "settingsMore.timezoneDesc":
-        "Les dates dans les courriels au sujet de votre espace de travail "
-            + "sont exprimées dans l'heure locale de votre entreprise.",
-    "settingsMore.timezoneSaved": "Fuseau horaire enregistré.",
-    "settingsMore.timezoneSearchHint": "Rechercher, p. ex. Toronto",
+        "Il est {time}. Vos heures d'ouverture et vos rapports utilisent cette "
+        + "heure.",
     "settingsMore.usRegPausedHeading":
         "Vous pouvez commencer même si votre forfait est en pause",
     "settingsMore.usRegPausedNote":
@@ -2594,16 +2478,7 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.usageTitle": "Utilisation",
     "settingsMore.usedOfCap": "{used} sur {cap}",
     "settingsMore.websiteLabel": "Site Web",
-    "settingsMore.whatGetsAdded": "Ce qui est ajouté",
-    "settingsMore.withThisOff": "Avec ce réglage désactivé",
-    "settingsMore.withThisOffBody":
-        "On ne vous demandera rien. Un texto que vous démarrez à 2 h part "
-            + "directement, et c'est à vous de juger que le client voulait avoir "
-            + "de vos nouvelles à ce moment-là.",
-    "settingsMore.workspaceName": "Nom de l'espace de travail",
-    "settingsMore.workspaceNameDesc":
-        "Le nom sous lequel vos clients vous connaissent, utilisé pour "
-            + "votre inscription auprès des fournisseurs et offert comme "
-            + "{business_name} dans vos textos.",
-    "settingsMore.workspaceNameSaved": "Nom de l'espace de travail enregistré.",
+    "settingsMore.workspaceName": "Nom de l'entreprise",
+    "settingsMore.workspaceBusinessTitle": "Votre entreprise",
+    "settingsMore.workspaceNameSaved": "Nom de l'entreprise enregistré.",
 ]

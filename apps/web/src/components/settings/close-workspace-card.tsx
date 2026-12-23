@@ -28,18 +28,10 @@ import { formatAbsoluteDateTime } from "@/lib/format/time";
 import { endSessionOnThisDevice } from "@/lib/auth/end-session";
 
 /**
- * #341 / D48 — closing the workspace, and saying what that means first.
- *
- * The consequence copy here is the feature, not decoration. "Deleted now" and
- * "deleted in 30 days" are different promises and only the second one is
- * keepable, so this says which. It also says the two things that outlive the
- * workspace — a STOP stays on the do-not-text list, and a stripped record that
- * consent existed is kept for three years — because a deletion screen that
- * implies total erasure is making a promise the law does not let us keep.
- *
- * The name must be typed. This is the one place in the product where a
- * deliberate pause is right: it ends the business's account, releases their
- * number for good, and after 30 days nobody can undo it.
+ * #341 / D48: closing the workspace. The card says it in a sentence, and the
+ * dialog says what happens to the number and the data before the name is typed.
+ * It also says what outlives the workspace, because total erasure is not ours
+ * to promise.
  */
 export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
   const t = useT();
@@ -106,48 +98,9 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
       title={t("settings.closeWorkspaceTitle")}
       description={t("settings.closeWorkspaceDescription")}
     >
-      <div className="space-y-4 p-4 pt-0">
-        <ul className="space-y-1.5 text-sm text-muted-foreground">
-          {/* #413: "released" reads as "gone". It is not — the number goes back
-              to the phone company and can be given to another business, so the
-              customers who have it saved end up texting a stranger. Saying so is
-              the same standard DELETION.md sets for data, applied to numbers, and
-              it is the only version of this sentence somebody can act on. */}
-          <li>{t("settings.closeWorkspaceNumberReleased")}</li>
-          <li>
-            {t("settings.closeWorkspacePortLead")}{" "}
-            <span className="font-medium text-foreground">
-              {t("settings.closeWorkspacePortEmphasis")}
-            </span>
-            {t("settings.closeWorkspacePortTail")}
-          </li>
-          <li>{t("settings.closeWorkspaceBilling")}</li>
-          <li>
-            {t("settings.closeWorkspaceUndoLead")}{" "}
-            {/* #382: this sentence promised a human on the one screen with no
-                route to one. A high-stakes irreversible action has to offer a
-                genuine way back, not the description of one. */}
-            <a
-              className="font-medium underline underline-offset-2 hover:no-underline"
-              href={supportMailto({
-                companyId: company.id,
-                companyName: company.name,
-                plan: company.plan,
-                platform: "web",
-                subject: `Please undo the closure of ${company.name}`,
-              }, say, sayEnglish)}
-            >
-              {t("settings.closeWorkspaceEmailUs")}
-            </a>{" "}
-            {t("settings.closeWorkspaceUndoTail")}
-          </li>
-          <li>{t("settings.closeWorkspaceStopKept")}</li>
-          <li>{t("settings.closeWorkspaceConsentRecord")}</li>
-        </ul>
-        <Button variant="destructive" size="sm" onClick={() => setOpen(true)}>
-          {t("settings.closeWorkspaceAction")}
-        </Button>
-      </div>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        {t("settings.closeWorkspaceAction")}
+      </Button>
 
       <Dialog
         open={open}
@@ -165,6 +118,26 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
               {t("settings.closeWorkspaceConfirmDescription")}
             </DialogDescription>
           </DialogHeader>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm">
+            <li>{t("settings.closeWorkspaceNumberReleased")}</li>
+            <li>
+              {t("settings.closeWorkspaceUndoLead")}{" "}
+              <a
+                className="font-medium underline underline-offset-2 hover:no-underline"
+                href={supportMailto({
+                  companyId: company.id,
+                  companyName: company.name,
+                  plan: company.plan,
+                  platform: "web",
+                  subject: `Please undo the closure of ${company.name}`,
+                }, say, sayEnglish)}
+              >
+                {t("settings.closeWorkspaceEmailUs")}
+              </a>{" "}
+              {t("settings.closeWorkspaceUndoTail")}
+            </li>
+            <li>{t("settings.closeWorkspaceRecordsKept")}</li>
+          </ul>
           <a
             href="#export-data"
             className="text-sm font-medium underline underline-offset-2"

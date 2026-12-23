@@ -1034,13 +1034,7 @@ struct ContactDetailView: View {
                     )
                 }
                 if editingTimezone {
-                    SearchablePicker(
-                        options: timezoneOptions(including: zone),
-                        selected: zone,
-                        label: t("contactsTasks.changeTimezone"),
-                        enabled: !working,
-                        onSelect: { saveTimezone($0) }
-                    )
+                    TimezoneSelect(value: zone, enabled: !working) { saveTimezone($0) }
                     if contact.timezone != nil {
                         Button(t("contactsTasks.useAreaCode")) { saveTimezone(nil) }
                             .font(.golos(11))
@@ -1058,19 +1052,6 @@ struct ContactDetailView: View {
 
     private func localReading(_ zone: String) -> String {
         TimestampFormat.clock(Date(), timeZone: TimeZone(identifier: zone) ?? .current)
-    }
-
-    /// Every North American zone, found by typing a city or the full name. The zone in
-    /// force is added when the list does not hold it, so the field never goes blank.
-    private func timezoneOptions(including zone: String) -> [PickerOption<String>] {
-        var zones = northAmericanTimeZoneIdentifiers()
-        if !zones.contains(zone) { zones.append(zone) }
-        return zones.map { PickerOption($0, title: zoneLabel($0), searchText: $0) }
-    }
-
-    private func zoneLabel(_ zone: String) -> String {
-        (zone.split(separator: "/").last.map(String.init) ?? zone)
-            .replacingOccurrences(of: "_", with: " ")
     }
 
     private func saveTimezone(_ zone: String?) {

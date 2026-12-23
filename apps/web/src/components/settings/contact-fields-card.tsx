@@ -21,35 +21,8 @@ import { useContactFields, useSaveContactFields } from '@/lib/api/contact-fields
 import type { ContactFieldDef } from '@/lib/api/contact-fields';
 
 /**
- * #291 — the fields a workspace defines for itself.
- *
- * Design notes, and the principles behind them:
- *
- * - **Nobody types a key.** The label is the only thing worth asking for; the
- *   key is derived from it and shown, not edited. Asking a plumber to invent a
- *   machine-readable identifier is asking them a question about our storage
- *   format. *Applying: Smart Defaults — the field is never an empty form, it
- *   arrives as Text with the label focused.*
- *
- * - **The privacy line sits where the decision is made.** It is the one moment
- *   somebody is thinking about what goes in a field. On a help page it would
- *   never be read, and by the time a card number is in a text column it is too
- *   late to say so.
- *
- * - **The choices editor only exists for a dropdown.** Four of the five types
- *   have nothing to configure, so the fifth's editor appears when it is picked
- *   rather than sitting greyed out on every row. *Applying: Progressive
- *   Disclosure & Zen of Clarity.*
- *
- * - **Removing says what it does to the data.** A field disappears from every
- *   contact; what the crew typed into it stays. Saying so is the difference
- *   between an owner who tidies up and an owner who thinks they deleted
- *   something. *Applying: Ethical Friction on the edge that carries a
- *   misconception, not on every click.*
- *
- * - **The ceiling is shown, not enforced by a refusal at save.** Ten is plenty
- *   and the Add button goes away with a sentence explaining why. A 422 after
- *   filling in an eleventh row is a worse way to learn the same fact.
+ * #291: the fields a workspace adds to every contact. Only a name and a kind
+ * are asked for; the name in an export is made from the first one.
  */
 
 /** What each type is called on screen, and what it is for. */
@@ -70,7 +43,7 @@ interface DraftField extends ContactFieldDef {
   isNew?: boolean;
 }
 
-export function ContactFieldsCard({ canEdit }: { canEdit: boolean }) {
+export function ContactFieldsCard() {
   const t = useT();
   const KIND_LABELS = kindLabels(t);
   const query = useContactFields();
@@ -156,18 +129,12 @@ export function ContactFieldsCard({ canEdit }: { canEdit: boolean }) {
       description={t(CONTACT_FIELDS_COPY.intro)}
     >
       <div className="space-y-4">
-        {draft.length === 0 && (
-          <p className="text-[13px] text-app-muted">
-            {t("settings.contactFieldsEmpty")}
-          </p>
-        )}
-
         {draft.map((field, index) => (
           <div
             key={field.draftId ?? field.key}
-            className="space-y-2 rounded-app-ctrl border border-app-line p-3"
+            className="space-y-2"
           >
-            <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-[10rem] flex-1 space-y-1">
                 <Label className="sr-only" htmlFor={`field-label-${index}`}>
                   {t("settings.contactFieldLabelLabel")}
@@ -175,48 +142,51 @@ export function ContactFieldsCard({ canEdit }: { canEdit: boolean }) {
                 <Input
                   id={`field-label-${index}`}
                   value={field.label}
-                  disabled={!canEdit}
                   placeholder={t("settings.contactFieldLabelPlaceholder")}
                   onChange={(event) => relabel(index, event.target.value)}
                 />
               </div>
-              <div className="space-y-1">
-                <Label className="sr-only" htmlFor={`field-kind-${index}`}>
-                  {t("settings.contactFieldKindLabel")}
-                </Label>
-                <SimpleSelect
-                  id={`field-kind-${index}`}
-                  value={field.kind}
-                  disabled={!canEdit || !field.isNew}
-                  onValueChange={(next) =>
-                    update(index, {
-                      kind: next as ContactFieldKind,
-                      options: next === "select" ? field.options ?? [] : null,
-                    })
-                  }
-                  options={CONTACT_FIELD_KINDS.map((kind) => ({
-                    value: kind,
-                    label: KIND_LABELS[kind],
-                  }))}
-                  className="w-40"
-                />
-              </div>
-              {canEdit && (
-                <button
-                  type="button"
-                  aria-label={t("settings.contactFieldRemoveAria", {
-                    name: field.label || t("settings.contactFieldThisField"),
-                  })}
-                  onClick={() =>
-                    setDraft((current) =>
-                      (current ?? []).filter((_, i) => i !== index),
-                    )
-                  }
-                  className="tap-target rounded-app-ctrl px-2 py-2 text-[12px] text-app-muted transition-colors duration-150 hover:bg-app-line-soft hover:text-app-ink"
-                >
-                  <X className="size-3.5" strokeWidth={1.75} />
-                </button>
+              {/* Answers are stored by kind, so a saved field keeps the one it has. */}
+              {field.isNew ? (
+                <div className="space-y-1">
+                  <Label className="sr-only" htmlFor={`field-kind-${index}`}>
+                    {t("settings.contactFieldKindLabel")}
+                  </Label>
+                  <SimpleSelect
+                    id={`field-kind-${index}`}
+                    value={field.kind}
+                    onValueChange={(next) =>
+                      update(index, {
+                        kind: next as ContactFieldKind,
+                        options: next === "select" ? field.options ?? [] : null,
+                      })
+                    }
+                    options={CONTACT_FIELD_KINDS.map((kind) => ({
+                      value: kind,
+                      label: KIND_LABELS[kind],
+                    }))}
+                    className="w-40"
+                  />
+                </div>
+              ) : (
+                <p className="w-40 text-sm text-muted-foreground">
+                  {KIND_LABELS[field.kind]}
+                </p>
               )}
+              <button
+                type="button"
+                aria-label={t("settings.contactFieldRemoveAria", {
+                  name: field.label || t("settings.contactFieldThisField"),
+                })}
+                onClick={() =>
+                  setDraft((current) =>
+                    (current ?? []).filter((_, i) => i !== index),
+                  )
+                }
+                className="tap-target rounded-app-ctrl px-2 py-2 text-[12px] text-app-muted transition-colors duration-150 hover:bg-app-line-soft hover:text-app-ink"
+              >
+                <X className="size-3.5" strokeWidth={1.75} />
+              </button>
             </div>
 
             {/* The choices editor, for the one type that has any. */}
@@ -231,7 +201,6 @@ export function ContactFieldsCard({ canEdit }: { canEdit: boolean }) {
                 <textarea
                   id={`field-options-${index}`}
                   rows={3}
-                  disabled={!canEdit}
                   value={(field.options ?? []).join("\n")}
                   placeholder={t("settings.contactFieldChoicesPlaceholder")}
                   onChange={(event) =>
@@ -246,22 +215,10 @@ export function ContactFieldsCard({ canEdit }: { canEdit: boolean }) {
                 />
               </div>
             )}
-
-            {/*
-              The key, shown rather than asked for. It matters because it is the
-              column head in an export, and because a saved field's type and key
-              are frozen — values are stored under it.
-            */}
-            {field.key && (
-              <p className="text-[12px] text-app-muted-2">
-                {t("settings.contactFieldExportsAs")} <code>{field.key}</code>
-                {!field.isNew && t("settings.contactFieldFrozenType")}
-              </p>
-            )}
           </div>
         ))}
 
-        {canEdit && draft.length < cap && (
+        {draft.length < cap && (
           <Button
             variant="outline"
             size="sm"
@@ -282,20 +239,18 @@ export function ContactFieldsCard({ canEdit }: { canEdit: boolean }) {
 
         {draft.length >= cap && (
           <p className="text-[12px] text-app-muted-2">
-            {/* `cap`, not the constant: the server may send its own, and the
-                line right above this one gates on `cap`. A sentence naming a
-                different number from the rule that produced it is worse than
-                no sentence. */}
             {t(CONTACT_FIELDS_COPY.cap_reached, { count: String(cap) })}
           </p>
         )}
 
-        {/* Said where fields are DEFINED, which is the only moment it lands. */}
-        <p className="text-[12px] text-app-muted-2">
-          {t(CONTACT_FIELDS_COPY.privacy)}
-        </p>
+        {/* Said while somebody is deciding what a field is for. */}
+        {draft.some((field) => field.isNew) && (
+          <p className="text-sm text-muted-foreground">
+            {t(CONTACT_FIELDS_COPY.privacy)}
+          </p>
+        )}
 
-        {canEdit && dirty && (
+        {dirty && (
           <div className="space-y-2">
             {/* What a removal actually does, said before it is committed. */}
             {saved.some(

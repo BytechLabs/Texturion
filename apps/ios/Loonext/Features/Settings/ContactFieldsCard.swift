@@ -4,8 +4,8 @@ import SwiftUI
 ///
 /// Design notes, and the principles behind them:
 ///
-/// - **Nobody types a key.** The label is the only thing worth asking for; the
-///   key is derived from it and shown, not edited. Asking a plumber to invent
+/// - **Nobody sees a key.** The label is the only thing worth asking for; the
+///   key is derived from it. Asking a plumber to invent
 ///   a machine-readable identifier is asking them about our storage format.
 ///   *Applying: Smart Defaults — a new row arrives as Text, not as an empty
 ///   form with five unanswered questions.*
@@ -43,7 +43,6 @@ struct ContactFieldsCard: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
     private var dirty: Bool { draft != saved }
 
     private func t(_ key: String) -> String {
@@ -73,17 +72,11 @@ struct ContactFieldsCard: View {
 
     @ViewBuilder
     private var fields: some View {
-        if draft.isEmpty {
-            Text(t("settings.contactFieldsEmpty"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-
         ForEach(Array(draft.enumerated()), id: \.offset) { index, field in
             ContactFieldRow(
                 field: field,
                 isNew: freshKeys.contains(index),
-                canEdit: canEdit && !saving,
+                enabled: !saving,
                 onChange: { updated in draft[index] = updated },
                 onRemove: {
                     draft.remove(at: index)
@@ -94,7 +87,7 @@ struct ContactFieldsCard: View {
             )
         }
 
-        if canEdit, draft.count < cap {
+        if draft.count < cap {
             Spacer().frame(height: 8)
             Button(t("settings.contactFieldsAdd")) {
                 // Smart Defaults: a row arrives as Text with an empty name,
@@ -118,13 +111,13 @@ struct ContactFieldsCard: View {
                 .foregroundStyle(.secondary)
         }
 
-        // Said where fields are DEFINED, which is the only moment it lands.
-        Spacer().frame(height: 10)
-        Text(t(ContactFields.Copy.privacy))
-            .font(.caption)
-            .foregroundStyle(.secondary)
+        // Said while somebody is deciding what a field is for.
+        if !freshKeys.isEmpty {
+            Spacer().frame(height: 10)
+            ReadOnlyLine(t(ContactFields.Copy.privacy))
+        }
 
-        if canEdit, dirty {
+        if dirty {
             // What a removal actually does, said before it is committed.
             if saved.contains(where: { field in !draft.contains { $0.key == field.key } }) {
                 Spacer().frame(height: 10)
@@ -161,7 +154,7 @@ struct ContactFieldsCard: View {
     }
 
     private func commit() async {
-        guard canEdit, !saving else { return }
+        guard !saving else { return }
         if draft.contains(where: {
             $0.key.isEmpty || $0.label.trimmingCharacters(in: .whitespaces).isEmpty
         }) {
@@ -189,11 +182,11 @@ struct ContactFieldsCard: View {
     }
 }
 
-/// One defined field: what it is called, what it takes, and how it exports.
+/// One defined field: what it is called and what it takes.
 private struct ContactFieldRow: View {
     let field: ContactFieldDef
     let isNew: Bool
-    let canEdit: Bool
+    let enabled: Bool
     let onChange: (ContactFieldDef) -> Void
     let onRemove: () -> Void
 
@@ -220,29 +213,30 @@ private struct ContactFieldRow: View {
                     }
                 ))
                 .textFieldStyle(.roundedBorder)
-                .disabled(!canEdit)
+                .disabled(!enabled)
                 .accessibilityLabel(t("settings.contactFieldsNameLabel"))
 
-                // A saved field's TYPE cannot change: the values under it were entered
-                // against the old one, and a text column reinterpreted as a date is a column
-                // of errors.
-                SelectField(
-                    options: ContactFields.kinds.map { SelectOption($0, title: ContactFields.kindLabel($0)) },
-                    selected: field.kind,
-                    label: t("settings.contactFieldsTypeLabel"),
-                    enabled: canEdit && isNew,
-                    onSelect: { kind in
-                        var updated = field
-                        updated.kind = kind
-                        updated.options = kind == "select" ? (field.options ?? []) : nil
-                        onChange(updated)
-                    }
-                )
-                if canEdit {
-                    Button(t("settings.contactFieldsRemove"), action: onRemove)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(BrandColor.muted600)
+                // Answers are stored by kind, so a saved field keeps the one it has.
+                if isNew {
+                    SelectField(
+                        options: ContactFields.kinds.map { SelectOption($0, title: ContactFields.kindLabel($0)) },
+                        selected: field.kind,
+                        label: t("settings.contactFieldsTypeLabel"),
+                        enabled: enabled,
+                        onSelect: { kind in
+                            var updated = field
+                            updated.kind = kind
+                            updated.options = kind == "select" ? (field.options ?? []) : nil
+                            onChange(updated)
+                        }
+                    )
+                } else {
+                    ReadOnlyLine(ContactFields.kindLabel(field.kind))
                 }
+                Button(t("settings.contactFieldsRemove"), action: onRemove)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(BrandColor.muted600)
+                    .disabled(!enabled)
             }
 
             // The choices editor, for the one type that has any.
@@ -262,22 +256,8 @@ private struct ContactFieldRow: View {
                 ), axis: .vertical)
                 .lineLimit(3...6)
                 .textFieldStyle(.roundedBorder)
-                .disabled(!canEdit)
+                .disabled(!enabled)
                 .accessibilityLabel(t("settings.contactFieldsChoices"))
-            }
-
-            if !field.key.isEmpty {
-                // The key matters because it is the column head in an export,
-                // and because a saved field's key is frozen.
-                Text(AppStrings.translate(
-                    appLocale,
-                    isNew
-                        ? "settings.contactFieldsExportsAs"
-                        : "settings.contactFieldsExportsAsFrozen",
-                    ["key": field.key]
-                ))
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)

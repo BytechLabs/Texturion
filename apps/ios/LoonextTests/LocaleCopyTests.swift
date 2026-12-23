@@ -129,13 +129,11 @@ final class LocaleCopyTests: XCTestCase {
 
     // MARK: what the setting does, in both places
 
-    func testBothScreensSayItDoesNotTranslateTheAppOrWhatSomebodyTyped() {
-        // An owner who expects the whole app to change language and gets four
-        // texts is right to feel misled, so neither screen may omit this.
-        for copy in [localeScopeCaveat, localeContactScopeNote] {
-            XCTAssertTrue(copy.contains("app"), copy)
-            XCTAssertTrue(copy.contains("typed"), copy)
-        }
+    func testBothScreensSayWhatIsNeverTranslated() {
+        let workspace = AppStrings.translate(MessageLocale.en, "settingsMore.automatedLanguageDesc")
+        XCTAssertTrue(workspace.contains("never translated"), workspace)
+        XCTAssertTrue(localeContactScopeNote.contains("app"), localeContactScopeNote)
+        XCTAssertTrue(localeContactScopeNote.contains("typed"), localeContactScopeNote)
     }
 
     // MARK: the wire

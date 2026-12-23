@@ -1,8 +1,6 @@
 package com.loonext.android.features.contacts
 
 import com.loonext.android.ui.common.PaperIconButton
-import com.loonext.android.ui.common.PickerOption
-import com.loonext.android.ui.common.SearchablePicker
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.IconSize
@@ -53,7 +51,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Translate
 import com.loonext.android.core.model.MessageLocale
-import com.loonext.android.core.model.northAmericanTimeZoneIds
 import com.loonext.android.core.model.timezoneProvenanceLabel
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.LocalTextStyle
@@ -89,6 +86,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.isCarrierEnforcedOptOut
 import com.loonext.android.core.model.BlockedSender
+import com.loonext.android.features.settings.TimezoneSelect
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.ContactActionId
 import com.loonext.android.ui.common.ContactActionsInput
@@ -1515,13 +1513,7 @@ private fun DestinationClockRow(
 
         if (editing) {
             Spacer(Modifier.height(4.dp))
-            val zones = remember { northAmericanTimeZoneIds() }
-            SearchablePicker(
-                options = zones.map { PickerOption(it, it.substringAfter('/').replace('_', ' ')) },
-                selected = zone,
-                enabled = !saving,
-                onSelect = { apply(it) },
-            )
+            TimezoneSelect(value = zone, onSelect = { apply(it) }, enabled = !saving)
             if (contact.timezone != null) {
                 TextButton(onClick = { apply(null) }, enabled = !saving) {
                     Text(t("contactsTasks.useAreaCode"))

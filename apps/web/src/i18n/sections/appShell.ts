@@ -846,78 +846,38 @@ export const appShellEn = {
 
   // ── Settings › Workspace ──────────────────────────────────────────────────
   workspaceTitle: "Workspace",
-  workspaceDescription: "Your company as customers and carriers see it.",
   workspaceLoading: "Loading workspace settings",
-  /* The company-name field's two refusals, from its zod schema. */
-  workspaceNameRequired: "Enter your company name.",
-  workspaceNameTooLong: "Keep it under {max} characters.",
+  workspaceBusinessTitle: "Your business",
   workspaceNameTitle: "Company name",
-  workspaceNameDescription:
-    "The name your customers know you by, used on your carrier registration " +
-    "and available as a {business_name} field in your texts.",
   workspaceNameSaved: "Company name saved.",
   workspaceNameSaveFailed: "Couldn't save the name. Try again.",
-  workspaceRenameOwnersOnly: "Only owners and admins can rename the workspace.",
   workspaceIdentityTitle: "Business identification",
   workspaceIdentityDescription:
-    "What carriers have on file for your business. It comes from your texting " +
-    "registration.",
-  workspaceNoRegistrationNeeded:
-    "No registration needed. Canadian texting works without one. Enabling US " +
-    "texting adds it.",
-  workspaceNoRegistrationYet: "No registration details on file yet.",
-  workspaceSeeRegistration: "See registration",
+    "What phone carriers have on file for your business.",
   workspaceLegalName: "Legal name",
   workspaceIdEin: "EIN",
   workspaceIdBusinessNumber: "Business number",
   workspaceAddress: "Address",
   workspaceWebsite: "Website",
   workspaceContact: "Contact",
-  workspaceRegistrationSummary:
-    "Registration is {status}. Owners and admins can see the full details.",
-  workspaceRegistrationApproved: "approved",
-  workspaceRegistrationOnFile: "on file",
-  workspaceNeedChange: "Need to change something?",
   workspaceManageRegistration: "Manage registration",
   workspaceTimezoneTitle: "Timezone",
   workspaceTimezoneDescription:
-    "Dates in emails about your workspace are framed in your business's local " +
-    "time.",
-  workspaceTimezoneSaved: "Timezone saved.",
+    "It's {time} now. Your business hours and reports use this time.",
   workspaceTimezoneSaveFailed: "Couldn't save the timezone. Try again.",
-  workspaceLocalTimeNote:
-    "It's {time} in {timezone} right now. Texting quiet hours always use each " +
-    "customer's local time, not this one.",
-  workspaceTimezoneOwnersOnly: "Only owners and admins can change the timezone.",
-  workspaceSignTitle: "Sign your texts",
-  workspaceSignDescription:
-    "Add your business name to the first text you send someone, so a message " +
-    "from an unknown number says who it is from.",
-  workspaceSignLabel: "Sign the first text to a new customer",
+  workspaceNewCustomerTitle: "Texting a new customer",
+  workspaceSignLabel: "Sign your first text",
   workspaceSignBody:
-    "Once per customer. Replies and later texts are never signed.",
-  workspaceSignPreviewLabel: "What gets added",
-  workspaceSignLengthNote:
-    "That is {length} characters, so a long first text can be sent in two " +
-    "parts instead of one.",
-  workspaceSignOwnersOnly:
-    "Only owners and admins can change how texts are signed.",
-  workspaceNightTitle: "Texting a new customer at night",
-  workspaceNightDescription:
-    "Starting a brand-new conversation between 8pm and 8am the customer's " +
-    "time asks you to confirm first.",
-  workspaceNightLabel: "Ask me to confirm",
+    "Adds your business name, so people who don't know your number can see " +
+    "who it's from.",
+  workspaceSignPreview: "Adds “{suffix}”. A long text can then count as two.",
+  workspaceNightLabel: "Ask before texting at night",
   workspaceNightBody:
-    "Only when you start the conversation. Replying to a customer who texted " +
-    "or called you is never interrupted.",
-  workspaceNightOffConsequence:
-    "You will not be asked. A text you start at 2am goes straight out, and it " +
-    "is on you that the customer wanted to hear from you then.",
-  workspaceNightOffBoundary:
-    "This does not change automated texts. Reminders and anything else we " +
-    "send on your behalf still wait for the customer's morning, whatever this " +
-    "is set to.",
-  workspaceNightOwnersOnly: "Only owners and admins can change this.",
+    "From 8pm to 8am the customer's time, you confirm before it sends. " +
+    "Replies are never held up.",
+  workspaceNightOff:
+    "Your texts go out at any hour. Automatic texts still wait for the " +
+    "customer's morning.",
 
   /* ── Settings › History: one audit row as a sentence ──────────────────────
      `lib/settings/audit-sentence.ts` builds these. The reader is usually not
@@ -1875,90 +1835,42 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Espace de travail ────────────────────────────────────────
   workspaceTitle: "Espace de travail",
-  workspaceDescription:
-    "Votre entreprise telle que la voient vos clients et les fournisseurs.",
   workspaceLoading: "Chargement des paramètres de l'espace de travail",
-  workspaceNameRequired: "Entrez le nom de votre entreprise.",
-  workspaceNameTooLong: "Gardez-le sous {max} caractères.",
+  workspaceBusinessTitle: "Votre entreprise",
   workspaceNameTitle: "Nom de l'entreprise",
-  workspaceNameDescription:
-    "Le nom sous lequel vos clients vous connaissent, utilisé sur votre " +
-    "inscription auprès des fournisseurs et offert comme champ " +
-    "{business_name} dans vos textos.",
   workspaceNameSaved: "Nom de l'entreprise enregistré.",
   workspaceNameSaveFailed: "Impossible d'enregistrer le nom. Réessayez.",
-  workspaceRenameOwnersOnly:
-    "Seuls les propriétaires et les administrateurs peuvent renommer l'espace " +
-    "de travail.",
   workspaceIdentityTitle: "Identification de l'entreprise",
   workspaceIdentityDescription:
-    "Ce que les fournisseurs ont au dossier pour votre entreprise. Cela vient " +
-    "de votre inscription pour les textos.",
-  workspaceNoRegistrationNeeded:
-    "Aucune inscription nécessaire. La messagerie canadienne fonctionne sans " +
-    "inscription. Activer la messagerie américaine en ajoute une.",
-  workspaceNoRegistrationYet: "Aucun détail d'inscription au dossier pour l'instant.",
-  workspaceSeeRegistration: "Voir l'inscription",
+    "Ce que les fournisseurs de téléphonie ont au dossier pour votre " +
+    "entreprise.",
   workspaceLegalName: "Dénomination légale",
   workspaceIdEin: "EIN",
   workspaceIdBusinessNumber: "Numéro d'entreprise",
   workspaceAddress: "Adresse",
   workspaceWebsite: "Site Web",
   workspaceContact: "Contact",
-  workspaceRegistrationSummary:
-    "L'inscription est {status}. Les propriétaires et les administrateurs " +
-    "peuvent voir tous les détails.",
-  workspaceRegistrationApproved: "approuvée",
-  workspaceRegistrationOnFile: "au dossier",
-  workspaceNeedChange: "Besoin de changer quelque chose ?",
   workspaceManageRegistration: "Gérer l'inscription",
   workspaceTimezoneTitle: "Fuseau horaire",
   workspaceTimezoneDescription:
-    "Les dates dans les courriels au sujet de votre espace de travail sont " +
-    "exprimées à l'heure locale de votre entreprise.",
-  workspaceTimezoneSaved: "Fuseau horaire enregistré.",
+    "Il est {time}. Vos heures d'ouverture et vos rapports utilisent cette " +
+    "heure.",
   workspaceTimezoneSaveFailed:
     "Impossible d'enregistrer le fuseau horaire. Réessayez.",
-  workspaceLocalTimeNote:
-    "Il est {time} à {timezone} en ce moment. Les heures de silence pour les " +
-    "textos utilisent toujours l'heure locale de chaque client, pas celle-ci.",
-  workspaceTimezoneOwnersOnly:
-    "Seuls les propriétaires et les administrateurs peuvent modifier le " +
-    "fuseau horaire.",
-  workspaceSignTitle: "Signer vos textos",
-  workspaceSignDescription:
-    "Ajouter le nom de votre entreprise au premier texto que vous envoyez à " +
-    "quelqu'un, pour qu'un message venant d'un numéro inconnu dise de qui il " +
-    "vient.",
-  workspaceSignLabel: "Signer le premier texto à un nouveau client",
+  workspaceNewCustomerTitle: "Texter un nouveau client",
+  workspaceSignLabel: "Signer votre premier texto",
   workspaceSignBody:
-    "Une fois par client. Les réponses et les textos suivants ne sont jamais " +
-    "signés.",
-  workspaceSignPreviewLabel: "Ce qui est ajouté",
-  workspaceSignLengthNote:
-    "Cela fait {length} caractères, donc un premier texto long peut être " +
-    "envoyé en deux parties au lieu d'une.",
-  workspaceSignOwnersOnly:
-    "Seuls les propriétaires et les administrateurs peuvent modifier la " +
-    "façon dont les textos sont signés.",
-  workspaceNightTitle: "Texter un nouveau client le soir",
-  workspaceNightDescription:
-    "Commencer une toute nouvelle conversation entre 20 h et 8 h, à l'heure " +
-    "du client, vous demande d'abord de confirmer.",
-  workspaceNightLabel: "Me demander de confirmer",
+    "Ajoute le nom de votre entreprise, pour que les gens qui ne " +
+    "connaissent pas votre numéro voient qui leur écrit.",
+  workspaceSignPreview:
+    "Ajoute « {suffix} ». Un long texto peut alors compter comme deux.",
+  workspaceNightLabel: "Demander avant de texter la nuit",
   workspaceNightBody:
-    "Seulement quand c'est vous qui commencez la conversation. Répondre à un " +
-    "client qui vous a texté ou appelé n'est jamais interrompu.",
-  workspaceNightOffConsequence:
-    "On ne vous demandera rien. Un texto que vous commencez à 2 h part " +
-    "directement, et il vous revient de juger que le client voulait avoir de " +
-    "vos nouvelles à ce moment-là.",
-  workspaceNightOffBoundary:
-    "Cela ne change rien aux textos automatiques. Les rappels et tout ce que " +
-    "nous envoyons en votre nom attendent toujours le matin du client, quel " +
-    "que soit ce réglage.",
-  workspaceNightOwnersOnly:
-    "Seuls les propriétaires et les administrateurs peuvent modifier ceci.",
+    "De 20 h à 8 h, à l'heure du client, vous confirmez avant l'envoi. Les " +
+    "réponses ne sont jamais retardées.",
+  workspaceNightOff:
+    "Vos textos partent à toute heure. Les textos automatiques attendent " +
+    "quand même le matin du client.",
 
   // ── Paramètres › Journal d'audit : une entrée, en une phrase ─────────────
   auditActionInvited: "A invité quelqu'un",

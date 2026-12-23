@@ -61,6 +61,7 @@ vi.mock("@/lib/api/companies", () => ({
   }),
   useUpdateCompany: () => ({ isPending: false, mutate: vi.fn() }),
   useCloseWorkspace: () => ({ isPending: false, mutate: vi.fn() }),
+  useSettingChoices: () => ({ data: { data: [] } }),
 }));
 vi.mock("@/lib/api/registration", () => ({
   useRegistration: () => ({
@@ -148,7 +149,6 @@ describe("/settings/workspace data export gate (#595)", () => {
     // Absent, not disabled: no greyed-out control left behind to go asking
     // about, and no explanation of a rank they would have to be promoted to.
     expect(html).not.toContain("A copy of everything in this workspace");
-    expect(html).not.toContain("Only owners and admins can export");
     // The page itself still renders for them — the card is missing, not the
     // screen.
     expect(html).toContain("Northfield Plumbing");

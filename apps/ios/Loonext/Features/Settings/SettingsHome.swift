@@ -556,7 +556,8 @@ struct SettingsHome: View {
                     WorkspaceSectionView(
                         scope: scope,
                         company: company,
-                        onCompanyUpdated: onCompanyUpdated
+                        onCompanyUpdated: onCompanyUpdated,
+                        onOpenNumbers: { path.append(SettingsSection.numbers) }
                     )
                 case .hours:
                     HoursSectionView(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)

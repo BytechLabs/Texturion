@@ -25,7 +25,6 @@ struct NumberHoursSheet: View {
     @State private var zone = ""
     @State private var days: [DayForm] = []
     @State private var initialDays: [DayForm] = []
-    @State private var picking = false
     @State private var pending = false
     @State private var error: String?
 
@@ -53,14 +52,7 @@ struct NumberHoursSheet: View {
                             inherited: identity.timezone.inherited,
                             restore: { restore("timezone") }
                         )
-                        Button(
-                            zone.isEmpty
-                                ? AppStrings.translate(appLocale, "settingsMore.chooseTimezone")
-                                : zone
-                        ) {
-                            picking = true
-                        }
-                        .disabled(pending)
+                        TimezoneSelect(value: zone, enabled: !pending) { zone = $0 }
 
                         inheritHeader(
                             title: AppStrings.translate(appLocale, "settingsMore.openHours"),
@@ -100,14 +92,6 @@ struct NumberHoursSheet: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled(pending)
-        .sheet(isPresented: $picking) {
-            TimezonePickerSheet(current: zone) { picked in
-                zone = picked
-                picking = false
-            } onDismiss: {
-                picking = false
-            }
-        }
         .task(id: "\(number.id)|\(retryKey)") {
             loaded = .loading
             do {

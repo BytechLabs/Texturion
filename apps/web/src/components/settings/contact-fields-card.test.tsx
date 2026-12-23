@@ -36,21 +36,21 @@ afterEach(() => {
 describe("ContactFieldsCard first paint", () => {
   it("draws the saved fields on the first render when the cache already has them", () => {
     query.data = fields("Gate code", "gate_code");
-    const html = renderToStaticMarkup(<ContactFieldsCard canEdit />);
+    const html = renderToStaticMarkup(<ContactFieldsCard />);
     expect(html).toContain('value="Gate code"');
     expect(html).not.toContain('data-slot="skeleton"');
   });
 
   it("still shows the skeleton while the first read is in flight", () => {
-    const html = renderToStaticMarkup(<ContactFieldsCard canEdit />);
+    const html = renderToStaticMarkup(<ContactFieldsCard />);
     expect(html).toContain('data-slot="skeleton"');
   });
 
   it("re-seeds the draft when the server answers again", () => {
     query.data = fields("Gate code", "gate_code");
-    const view = render(<ContactFieldsCard canEdit />);
+    const view = render(<ContactFieldsCard />);
     query.data = fields("Dog name", "dog_name");
-    view.rerender(<ContactFieldsCard canEdit />);
+    view.rerender(<ContactFieldsCard />);
     expect(view.container.querySelector<HTMLInputElement>("#field-label-0")?.value).toBe(
       "Dog name",
     );
@@ -60,7 +60,7 @@ describe("ContactFieldsCard first paint", () => {
 describe("a failed load", () => {
   it("offers Try again and nothing to add to", () => {
     query.isError = true;
-    const view = render(<ContactFieldsCard canEdit />);
+    const view = render(<ContactFieldsCard />);
     expect(view.container.querySelector('[data-slot="skeleton"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
     expect(refetch).toHaveBeenCalledOnce();

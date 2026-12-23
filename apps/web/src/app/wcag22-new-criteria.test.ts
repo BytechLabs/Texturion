@@ -173,9 +173,9 @@ const where = (field: Field): string =>
 describe("#238 WCAG 2.2 criteria beyond the named three", () => {
   it("W-0: the scan looked at enough fields to mean something", () => {
     // A guard whose healthy state is "found nothing" is indistinguishable from
-    // one that read the wrong directory. Today's count is 58; the floor sits
+    // one that read the wrong directory. Today's count is 55; the floor sits
     // just under it so deleting a form's fields cannot go unremarked.
-    expect(identityFields.length).toBeGreaterThanOrEqual(56);
+    expect(identityFields.length).toBeGreaterThanOrEqual(53);
   });
 
   it("W-1 (1.3.5): every identity field states its purpose, or says it has none", () => {

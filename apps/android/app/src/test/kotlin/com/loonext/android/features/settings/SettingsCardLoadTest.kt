@@ -166,7 +166,6 @@ class SettingsCardLoadTest {
         render { ContactFieldsCard(it) }
         awaitText(en("common.retry"))
         assertEquals(0, count(en("settings.contactFieldsAdd")))
-        assertEquals(0, count(en("settings.contactFieldsEmpty")))
 
         failing = false
         press(en("common.retry"))

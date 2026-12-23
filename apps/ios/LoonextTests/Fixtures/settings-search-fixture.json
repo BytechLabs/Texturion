@@ -113,14 +113,16 @@
    "anchor": "signature",
    "page": null,
    "en": [
-    "Sign your texts",
+    "Sign your first text",
+    "sign your texts",
     "signature",
     "sign off",
     "company name in texts",
     "name on texts"
    ],
    "fr": [
-    "Signer vos textos",
+    "Signer votre premier texto",
+    "signer vos textos",
     "signature",
     "nom dans les textos"
    ]
@@ -131,7 +133,8 @@
    "anchor": "night-texting",
    "page": null,
    "en": [
-    "Texting a new customer at night",
+    "Ask before texting at night",
+    "texting a new customer",
     "night",
     "quiet hours",
     "after hours",
@@ -139,7 +142,8 @@
     "overnight"
    ],
    "fr": [
-    "Textos aux nouveaux clients la nuit",
+    "Demander avant de texter la nuit",
+    "texter un nouveau client",
     "nuit",
     "heures de silence",
     "après les heures",
@@ -152,7 +156,8 @@
    "anchor": "language",
    "page": null,
    "en": [
-    "Language",
+    "Language of automatic texts",
+    "language",
     "french",
     "english",
     "locale",
@@ -160,7 +165,8 @@
     "francais"
    ],
    "fr": [
-    "Langue",
+    "Langue des textos automatiques",
+    "langue",
     "français",
     "anglais",
     "traduire",
