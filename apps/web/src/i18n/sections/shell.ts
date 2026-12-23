@@ -180,13 +180,6 @@ export const shellEn = {
   regWaitStill:
     "Still setting up your number — this is taking a little longer than usual. Hang tight.",
   /* The honest timeline shown before payment (SPEC §4.1 step 4). */
-  regHonestTimelineReceiving:
-    "Receiving texts works the moment your number is ready (minutes).",
-  regHonestTimelineCanada: "Texting Canadian numbers works immediately.",
-  regHonestTimelineUs:
-    "Texting US numbers activates after carrier approval, typically 3 to 7 business days. We'll email you the moment you're approved.",
-  regHonestTimelineUsOff:
-    "US texting is off for your account. You can turn it on any time in Settings.",
   /* The strip's own action links, and the two stand-ins for a fact we do not
      have: the mobile number the code went to, and the carrier's reason. */
   regBannerUpdateBilling: "Update billing",
@@ -605,14 +598,6 @@ export const shellFr: Translated<typeof shellEn> = {
     "Votre numéro prend un peu plus de temps que d'habitude. Nous nous en occupons — vous n'avez pas à attendre ici.",
   regWaitStill:
     "Configuration de votre numéro en cours — cela prend un peu plus de temps que d'habitude. Patientez un instant.",
-  regHonestTimelineReceiving:
-    "La réception de textos fonctionne dès que votre numéro est prêt (quelques minutes).",
-  regHonestTimelineCanada:
-    "Les textos vers les numéros canadiens fonctionnent immédiatement.",
-  regHonestTimelineUs:
-    "Les textos vers les numéros américains s'activent après l'approbation du fournisseur, généralement de 3 à 7 jours ouvrables. Nous vous écrirons dès que vous serez approuvé.",
-  regHonestTimelineUsOff:
-    "Les textos vers les États-Unis sont désactivés pour votre compte. Vous pouvez les activer à tout moment dans les Paramètres.",
   regBannerUpdateBilling: "Mettre la facturation à jour",
   regBannerEnterCode: "Entrer le code",
   regBannerFixResubmit: "Corriger et renvoyer",

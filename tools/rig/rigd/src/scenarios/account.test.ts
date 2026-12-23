@@ -1019,13 +1019,13 @@ describe("S32, sign-up through Checkout and the portal", () => {
 
   it("reports a guard without the search allowance as the rig's, and any other stop at the number step as a fail", async () => {
     const undeployed = signUpWorld("S32");
-    undeployed.browser.publicScript.numberChoice = { inventory: "failed", refreshes: 2, continued: false };
+    undeployed.browser.publicScript.numberChoice = { inventory: "failed", retries: 2, continued: false };
     undeployed.guard.log = { "rig-api GET /v2/available_phone_numbers provisioning.search_needs_lease": 3 };
     await expect(S32.run(undeployed.ctx)).resolves.toMatchObject({ outcome: "infra", component: "guard", detail: "search allowance not deployed" });
     expect(undeployed.undo).toHaveLength(1);
 
     const empty = signUpWorld("S32");
-    empty.browser.publicScript.numberChoice = { inventory: "none", refreshes: 0, continued: false };
+    empty.browser.publicScript.numberChoice = { inventory: "none", retries: 0, continued: false };
     await expect(S32.run(empty.ctx)).resolves.toMatchObject({ failure_class: "number_step" });
 
     const stalled = signUpWorld("S32");

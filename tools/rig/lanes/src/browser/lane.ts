@@ -56,20 +56,16 @@ export const SELECTORS = {
   /** The onboarding wizard (apps/web/src/app/onboarding, English): its name step's field and the shared Continue button. */
   companyName: 'input[name="name"]',
   wizardContinue: { role: "button", name: "Continue" },
-  numberStepTitle: "How do you want your business number?",
+  numberStepTitle: "Pick your business number",
   numbersLoadFailed: "Couldn't load numbers",
-  /** The number step's country and US-texting radios (i18n/sections/onboarding.ts). */
-  canada: { role: "radio", name: "Canada" },
-  canadianCustomersOnly: { role: "radio", name: "No, Canadian customers only" },
   /** The number picker (components/numbers/number-picker.tsx, i18n/sections/misc.ts). */
-  areaCode: "Area code (optional)",
-  numbersRefresh: { role: "button", name: "Refresh" },
-  numbersNone: /^No numbers (available )?(in|near) area code/,
-  areaCodeChange: { role: "button", name: "Change area code" },
-  /** Canada's masked inventory: one choice for the whole area code. */
-  maskedNumber: (code: string) => ({ role: "radio" as const, name: `Get a number in area code ${code}` }),
-  /** The picker's rows; the step's other radios are its mode and country. */
-  listedNumber: 'ul button[role="radio"]',
+  areaCode: "City or area code",
+  numbersRetry: { role: "button", name: "Try again" },
+  numbersNone: /^No numbers /,
+  /** Canada's masked inventory: the area code itself is picked, with nothing to click. */
+  maskedNumber: (code: string) => `You'll get a (${code}) number`,
+  maskedNearby: (code: string) => `No (${code}) numbers right now, so you'll get one nearby`,
+  listedNumber: '[role="radiogroup"] button[role="radio"]',
   /** The plan step's commit, and setting-up's way out (i18n/sections/onboarding.ts). */
   continueToCheckout: { role: "button", name: "Continue to checkout" },
   openInbox: { role: "link", name: "Open your inbox" },
@@ -97,9 +93,9 @@ export const STRIPE_HOSTS = ["checkout.stripe.com", "billing.stripe.com"] as con
 export const LOGIN_PATH = "/login";
 const WIZARD_PATH = /^\/onboarding\/([a-z-]+)$/;
 const WIZARD_STEP_TIMEOUT_MS = 15_000;
-/** Refresh is pressed at most this often on a picker that could not load, this far apart. */
-const NUMBER_REFRESHES = 2;
-const NUMBER_REFRESH_GAP_MS = 2000;
+/** Try again is pressed at most this often on a picker that could not load, this far apart. */
+const NUMBER_RETRIES = 2;
+const NUMBER_RETRY_GAP_MS = 2000;
 /** A little over the guard's spacing between one lease's number searches. */
 const SEARCH_SPACING_MS = 1200;
 /** The inbox must still show this long after it opens: an unfinished setup sends the owner back to onboarding. */
@@ -152,19 +148,17 @@ export function profileName(member: string, chrome: boolean): string {
   return chrome ? `${member}.chrome` : member;
 }
 
-/** Where the onboarding wizard took a new owner, and what its number step's picker did. */
+/** Where the onboarding wizard took a new owner. */
 export interface OnboardingWalk {
   /** The wizard steps the page was on, in order; the last is where it stopped. */
   steps: string[];
-  /** "listed" numbers to pick from, "failed" to load them, or neither within the wait. */
-  numberSearch: "listed" | "failed" | "pending";
 }
 
 /** What the number step did: which inventory the picker offered and whether the plan step followed. */
 export interface NumberChoice {
-  /** masked: Canada's area-code choice; revealed: a list of numbers; failed: never loaded, Refresh included. */
+  /** masked: Canada's area code; revealed: a list of numbers; failed: never loaded, Try again included. */
   inventory: "masked" | "revealed" | "failed" | "none";
-  refreshes: number;
+  retries: number;
   /** The area code the number was picked in, or the last one tried. */
   areaCode?: string;
   /** True once the plan step showed. */
@@ -288,8 +282,8 @@ export class PublicPage {
 
   /**
    * Fills in the wizard's name step and continues, then stops on the number
-   * step, recording whether its picker listed numbers. Null when the page is
-   * not on the name step, or the name step never reaches the number step.
+   * step. Null when the page is not on the name step, or the name step never
+   * reaches the number step.
    */
   async walkOnboarding(args: { business: string }): Promise<OnboardingWalk | null> {
     const wizardStep = () => WIZARD_PATH.exec(new URL(this.page.url()).pathname)?.[1];
@@ -304,37 +298,28 @@ export class PublicPage {
     if (wizardStep() !== "number") return null;
     steps.push("number");
     await this.page.getByText(SELECTORS.numberStepTitle).waitFor({ timeout: WIZARD_STEP_TIMEOUT_MS });
-    const failed = this.page.getByText(SELECTORS.numbersLoadFailed);
-    const listed = this.page.locator(SELECTORS.listedNumber);
-    await failed.or(listed.first()).first().waitFor({ timeout: WIZARD_STEP_TIMEOUT_MS }).catch(() => undefined);
-    const numberSearch = (await failed.count()) > 0 ? "failed" : ((await listed.count()) > 0 ? "listed" : "pending");
-    return { steps, numberSearch };
+    return { steps };
   }
 
   /**
-   * The number step for a Canadian workspace: Canada, an area code, a number
-   * in it, Canadian customers only, then Continue, which creates the
-   * workspace. An area code with no numbers moves on to the next, as a
-   * customer would; a picker that could not load is refreshed before giving up.
+   * The number step for a Canadian workspace: a Canadian area code, a number in
+   * it, then Continue, which creates the workspace. An area code with no
+   * numbers moves on to the next, as a customer would; a picker that could not
+   * load is tried again before giving up.
    */
   async chooseCanadianNumber(args: { areaCodes: readonly string[] }): Promise<NumberChoice> {
     if (args.areaCodes.length === 0 || !args.areaCodes.every((code) => /^[2-9]\d{2}$/.test(code))) {
       throw new Error("browser lane: area codes are three digits");
     }
-    // Each click below starts a search, and the guard spaces S32's searches a second apart.
-    await this.page.waitForTimeout(SEARCH_SPACING_MS);
-    await this.page.getByRole(SELECTORS.canada.role, { name: SELECTORS.canada.name, exact: true }).click();
-    let picked: Omit<NumberChoice, "continued"> = { inventory: "none", refreshes: 0 };
-    for (const [index, areaCode] of args.areaCodes.entries()) {
-      if (index > 0) await this.page.getByRole(SELECTORS.areaCodeChange.role, { name: SELECTORS.areaCodeChange.name, exact: true }).click();
-      await this.page.getByLabel(SELECTORS.areaCode).fill(areaCode);
+    let picked: Omit<NumberChoice, "continued"> = { inventory: "none", retries: 0 };
+    for (const areaCode of args.areaCodes) {
+      // Each code starts a search, and the guard spaces S32's searches a second apart.
       await this.page.waitForTimeout(SEARCH_SPACING_MS);
-      await this.page.getByRole("button", { name: new RegExp(`^\\(${areaCode}\\)`) }).first().click({ timeout: WIZARD_STEP_TIMEOUT_MS });
+      await this.page.getByLabel(SELECTORS.areaCode).fill(areaCode);
       picked = { ...(await pickNumber(this.page, areaCode)), areaCode };
       if (picked.inventory !== "none") break;
     }
     if (picked.inventory === "failed" || picked.inventory === "none") return { ...picked, continued: false };
-    await this.page.getByRole(SELECTORS.canadianCustomersOnly.role, { name: SELECTORS.canadianCustomersOnly.name, exact: true }).click();
     await this.page.getByRole(SELECTORS.wizardContinue.role, { name: SELECTORS.wizardContinue.name, exact: true }).click();
     try {
       await this.page.waitForURL((url) => url.pathname === "/onboarding/plan", { timeout: WIZARD_STEP_TIMEOUT_MS });
@@ -407,33 +392,31 @@ export class PublicPage {
 
 /**
  * Picks a number on the number step's picker once it has loaded: the area
- * code's one choice for masked inventory, else the first listed number.
- * Refresh is pressed when it could not load. Only the picker's own "no numbers"
+ * code itself for masked inventory, else the first listed number. Try again
+ * is pressed when it could not load. Only the picker's own "no numbers"
  * text is an empty area code: a picker that shows nothing within `settleMs`
  * (still loading, or stalled) is "failed", so a slow search is never filed as dry.
  */
 export async function pickNumber(page: Page, areaCode: string, settleMs = WIZARD_STEP_TIMEOUT_MS): Promise<Omit<NumberChoice, "continued">> {
-  // The choice's name runs on into its hint, so it is matched from its start.
-  const masked = page.getByRole("radio", { name: new RegExp(`^${SELECTORS.maskedNumber(areaCode).name}(?!\\d)`) });
+  const masked = page
+    .getByText(SELECTORS.maskedNumber(areaCode), { exact: true })
+    .or(page.getByText(SELECTORS.maskedNearby(areaCode), { exact: true }));
   const listed = page.locator(SELECTORS.listedNumber);
   const failed = page.getByText(SELECTORS.numbersLoadFailed);
   const none = page.getByText(SELECTORS.numbersNone);
-  let refreshes = 0;
+  let retries = 0;
   for (;;) {
     await masked.or(listed.first()).or(failed).or(none).first().waitFor({ timeout: settleMs }).catch(() => undefined);
-    if (await masked.count()) {
-      await masked.click();
-      return { inventory: "masked", refreshes };
-    }
+    if (await masked.count()) return { inventory: "masked", retries };
     if (await listed.count()) {
       await listed.first().click();
-      return { inventory: "revealed", refreshes };
+      return { inventory: "revealed", retries };
     }
-    if (await none.count()) return { inventory: "none", refreshes };
-    if (!(await failed.count()) || refreshes >= NUMBER_REFRESHES) return { inventory: "failed", refreshes };
-    await page.waitForTimeout(NUMBER_REFRESH_GAP_MS);
-    await page.getByRole(SELECTORS.numbersRefresh.role, { name: SELECTORS.numbersRefresh.name, exact: true }).click();
-    refreshes += 1;
+    if (await none.count()) return { inventory: "none", retries };
+    if (!(await failed.count()) || retries >= NUMBER_RETRIES) return { inventory: "failed", retries };
+    await page.waitForTimeout(NUMBER_RETRY_GAP_MS);
+    await page.getByRole(SELECTORS.numbersRetry.role, { name: SELECTORS.numbersRetry.name, exact: true }).click();
+    retries += 1;
     await failed.waitFor({ state: "detached", timeout: WIZARD_STEP_TIMEOUT_MS }).catch(() => undefined);
   }
 }

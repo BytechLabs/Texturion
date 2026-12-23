@@ -154,46 +154,22 @@ export const miscEn = {
   pushTurningOff: "Turning off…",
 
   /* Choosing a number (#86, components/numbers/number-picker.tsx) */
-  areaCodeLabel: "Area code (optional)",
-  areaCodeSearchUs: "Denver or 720, or leave blank to browse all",
+  areaCodeLabel: "City or area code",
+  areaCodeSearchUs: "Denver or 720",
   areaCodeSearchCa: "Toronto or 416",
-  areaCodeNoMatchUs: "No US area codes match that.",
-  areaCodeNoMatchCa: "No Canadian area codes match that.",
-  areaCodeNamed: "Area code {code}",
-  areaCodeChange: "Change area code",
+  areaCodeNoMatch: "No US or Canadian area code matches that.",
   digitsPlaceholder: "Digits you'd like",
-  digitsFilterAria: "Filter by digits",
-  digitsWhereAria: "Where those digits appear",
-  digitsAnywhere: "anywhere",
-  digitsAtStart: "at start",
-  digitsAtEnd: "at end",
-  numbersLoadFailed: "Couldn't load numbers. Try Refresh in a moment.",
+  digitsAction: "Search by digits",
+  numbersAvailable: "Available numbers",
+  numbersLoadFailed: "Couldn't load numbers.",
   numbersFinding: "Finding available numbers…",
-  numbersGetInAreaCode: "Get a number in area code {code}",
+  numbersGetInAreaCode: "You'll get a ({code}) number",
   numbersMaskedInAreaCode:
-    "Canadian numbers are assigned the moment you finish setup, so the exact " +
-    "number isn't shown here — we'll give you a local {code} number (or a " +
-    "nearby one).",
-  numbersMaskedPickAreaCode:
-    "Canadian numbers are assigned at setup, so pick an area code above and " +
-    "we'll give you a local number in it.",
-  numbersNoneMatchDigits:
-    "None of the available numbers {match} {digits}. Try fewer digits, " +
-    "Refresh for a new batch, or turn on nearby numbers.",
-  numbersMatchStart: "start with",
-  numbersMatchEnd: "end in",
-  numbersMatchAnywhere: "contain",
-  numbersNoneNearAreaCode:
-    "No numbers available near area code {code} right now. Try a different " +
-    "area code.",
-  numbersNoneInAreaCode:
-    "No numbers in area code {code} right now. Turn on nearby numbers, or " +
-    "try a different area code.",
-  numbersNoneAtAll:
-    "No numbers available right now. Refresh for a new batch, or turn on " +
-    "nearby numbers.",
-  numbersShowNearby: "Show nearby numbers",
-  numbersRefresh: "Refresh",
+    "Canadian carriers show the exact number once it's yours. If ({code}) runs out, you'll get one nearby.",
+  numbersGetNearAreaCode: "No ({code}) numbers right now, so you'll get one nearby",
+  numbersNearby: "No ({code}) numbers right now. These are nearby.",
+  numbersNoneWithDigits: "No numbers with {digits} right now. Try fewer digits.",
+  numbersNoneAtAll: "No numbers here right now. Try another city or area code.",
 
   /* Ownership (#515) — /ownership and the banner that points at it */
   ownershipTitle: "Ownership",
@@ -508,49 +484,23 @@ export const miscFr: Translated<typeof miscEn> = {
   pushTurningOn: "Activation…",
   pushTurningOff: "Désactivation…",
 
-  areaCodeLabel: "Indicatif régional (facultatif)",
-  areaCodeSearchUs: "Denver ou 720, ou laissez vide pour tout parcourir",
+  areaCodeLabel: "Ville ou indicatif régional",
+  areaCodeSearchUs: "Denver ou 720",
   areaCodeSearchCa: "Toronto ou 416",
-  areaCodeNoMatchUs: "Aucun indicatif régional américain ne correspond.",
-  areaCodeNoMatchCa: "Aucun indicatif régional canadien ne correspond.",
-  areaCodeNamed: "Indicatif régional {code}",
-  areaCodeChange: "Changer l'indicatif régional",
+  areaCodeNoMatch: "Aucun indicatif régional américain ou canadien ne correspond.",
   digitsPlaceholder: "Chiffres souhaités",
-  digitsFilterAria: "Filtrer par chiffres",
-  digitsWhereAria: "Où ces chiffres apparaissent",
-  digitsAnywhere: "n'importe où",
-  digitsAtStart: "au début",
-  digitsAtEnd: "à la fin",
-  numbersLoadFailed:
-    "Impossible de charger les numéros. Essayez Actualiser dans un moment.",
+  digitsAction: "Chercher par chiffres",
+  numbersAvailable: "Numéros disponibles",
+  numbersLoadFailed: "Impossible de charger les numéros.",
   numbersFinding: "Recherche de numéros disponibles…",
-  numbersGetInAreaCode: "Obtenir un numéro dans l'indicatif régional {code}",
+  numbersGetInAreaCode: "Vous aurez un numéro en ({code})",
   numbersMaskedInAreaCode:
-    "Les numéros canadiens sont attribués dès que vous terminez la " +
-    "configuration, alors le numéro exact n'est pas affiché ici — nous vous " +
-    "donnerons un numéro local en {code} (ou tout près).",
-  numbersMaskedPickAreaCode:
-    "Les numéros canadiens sont attribués à la configuration, alors " +
-    "choisissez un indicatif régional ci-dessus et nous vous donnerons un " +
-    "numéro local dans celui-ci.",
-  numbersNoneMatchDigits:
-    "Aucun des numéros disponibles ne {match} {digits}. Essayez moins de " +
-    "chiffres, faites Actualiser pour un nouveau lot, ou activez les numéros " +
-    "à proximité.",
-  numbersMatchStart: "commence par",
-  numbersMatchEnd: "se termine par",
-  numbersMatchAnywhere: "contient",
-  numbersNoneNearAreaCode:
-    "Aucun numéro disponible près de l'indicatif régional {code} en ce " +
-    "moment. Essayez un autre indicatif régional.",
-  numbersNoneInAreaCode:
-    "Aucun numéro dans l'indicatif régional {code} en ce moment. Activez les " +
-    "numéros à proximité, ou essayez un autre indicatif régional.",
+    "Les opérateurs canadiens montrent le numéro exact une fois qu'il est à vous. S'il n'y en a plus en ({code}), vous en aurez un tout près.",
+  numbersGetNearAreaCode: "Aucun numéro en ({code}) en ce moment, vous en aurez donc un tout près",
+  numbersNearby: "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
+  numbersNoneWithDigits: "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
   numbersNoneAtAll:
-    "Aucun numéro disponible en ce moment. Faites Actualiser pour un nouveau " +
-    "lot, ou activez les numéros à proximité.",
-  numbersShowNearby: "Afficher les numéros à proximité",
-  numbersRefresh: "Actualiser",
+    "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
 
   ownershipTitle: "Propriété",
   ownershipSubtitle:

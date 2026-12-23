@@ -10,10 +10,8 @@ import { browserTimezone } from "@/lib/format/time";
 import type {
   AutomaticTextSettings,
   CompanySettingKey,
-  CrewSizeBucket,
   HoursException,
   Locale,
-  SignupSource,
 } from "@loonext/shared";
 
 import { apiFetch } from "./client";
@@ -87,14 +85,6 @@ export interface CreateCompanyInput {
   /** CA only — US companies always have US texting enabled. */
   us_texting_enabled?: boolean;
   locale?: Locale;
-  /**
-   * #370: how big the crew is, as answered on the name step. Omitted when the
-   * question was skipped — "not asked" and "solo" are different answers and the
-   * reporting depends on telling them apart.
-   */
-  crew_size?: CrewSizeBucket;
-  /** #288: how they say they heard about us. Absent when they skipped it. */
-  signup_source?: SignupSource;
   /**
    * #501: the code from the `?ref=` link this signup arrived through, if any.
    * Read from storage at the call site, never typed.

@@ -28,6 +28,9 @@
  * crews to refer, keep writing for search, keep posting, or go and read the free
  * text.
  *
+ * Asked after payment, while the number is being set up (D178), so it never
+ * stands between a visitor and signing up.
+ *
  * OPTIONAL, always, and absent is a real answer. A signup that skips this is a
  * signup we still want, and "never asked" has to stay distinguishable from
  * "declined to say" in the reporting — the same rule #370's crew size follows.
@@ -62,28 +65,15 @@ export type SignupSourceKey =
   | "onboarding.signupSourceSearch"
   | "onboarding.signupSourceSocial"
   | "onboarding.signupSourceOther"
-  | "onboarding.signupSourcePrompt"
-  | "onboarding.signupSourceHint";
+  | "onboarding.signupSourcePrompt";
 
 /**
  * The question itself.
  *
  * #228: web-only, unlike most of this sweep — there is no signup flow on
- * either phone, because you sign a business up on a keyboard. So these six
+ * either phone, because you sign a business up on a keyboard. So these five
  * keys live in the web's onboarding section and have no Kotlin or Swift twin
  * to keep in step.
  */
 export const SIGNUP_SOURCE_PROMPT: SignupSourceKey =
   "onboarding.signupSourcePrompt";
-
-/**
- * Said out loud, because an optional question in a signup flow reads as required
- * unless it says otherwise — and a required one here would be friction on the
- * screen that can least afford it.
- */
-export const SIGNUP_SOURCE_HINT: SignupSourceKey =
-  "onboarding.signupSourceHint";
-
-export function isSignupSource(value: string): value is SignupSource {
-  return (SIGNUP_SOURCES as readonly string[]).includes(value);
-}

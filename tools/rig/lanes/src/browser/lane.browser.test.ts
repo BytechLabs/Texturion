@@ -47,64 +47,45 @@ window.answerThenEnd = (talkMs) => {
 
 /**
  * The number step as the wizard renders it (app/onboarding/number/page.tsx and
- * components/numbers/number-picker.tsx): Radix radios named by their labels,
- * the area-code search and its suggestions, then the picker's inventory.
+ * components/numbers/number-picker.tsx): the area-code search, then the picker's
+ * inventory.
  * `?inventory=` picks masked, revealed, a first load that fails, or none in 416.
  */
 const NUMBER_STEP_PAGE = `<!doctype html><meta charset="utf-8"><title>number step</title>
-<label><button type="button" role="radio" aria-checked="true" id="us"></button>United States</label>
-<label><button type="button" role="radio" aria-checked="false" id="ca"></button>Canada</label>
-<div id="search"><label for="np-area">Area code (optional)</label><input id="np-area"></div>
-<button type="button" id="change" hidden>Change area code</button>
-<ul id="suggestions"></ul>
+<label for="np-area">City or area code</label><input id="np-area">
 <div id="picker"></div>
-<label><button type="button" role="radio" aria-checked="true" id="us-yes"></button>Yes, I text US customers too</label>
-<label><button type="button" role="radio" aria-checked="false" id="us-no"></button>No, Canadian customers only</label>
 <button type="button" id="continue">Continue</button>
 <script>
 const inventory = new URLSearchParams(location.search).get("inventory");
 let loads = 0;
 window.picked = null;
 const picker = document.getElementById("picker");
-const check = (id) => document.getElementById(id).setAttribute("aria-checked", "true");
-document.getElementById("ca").onclick = () => check("ca");
-document.getElementById("us-no").onclick = () => check("us-no");
-const search = document.getElementById("search");
-const change = document.getElementById("change");
-change.onclick = () => { search.hidden = false; change.hidden = true; picker.innerHTML = ""; };
 document.getElementById("np-area").oninput = (event) => {
-  const code = event.target.value;
-  if (!/^[0-9]{3}$/.test(code)) return;
-  document.getElementById("suggestions").innerHTML = '<li><button type="button" id="npa">(' + code + ') · Ontario<span>Ontario</span></button></li>';
-  document.getElementById("npa").onclick = () => {
-    document.getElementById("suggestions").innerHTML = "";
-    search.hidden = true;
-    change.hidden = false;
-    event.target.value = "";
-    load(code);
-  };
+  window.picked = null;
+  picker.innerHTML = "";
+  if (/^[0-9]{3}$/.test(event.target.value)) load(event.target.value);
 };
 function load(code) {
   loads++;
   if (inventory === "dry" && code === "416") {
-    picker.innerHTML = '<p>No numbers in area code 416 right now. Turn on nearby numbers, or try a different area code.</p>';
+    picker.innerHTML = '<p>No numbers here right now. Try another city or area code.</p>';
     return;
   }
   if (inventory === "flaky" && loads === 1) {
-    picker.innerHTML = '<p>Couldn&#39;t load numbers. Try Refresh in a moment.</p><button type="button" id="refresh">Refresh</button>';
-    document.getElementById("refresh").onclick = () => setTimeout(() => load(code), 200);
+    picker.innerHTML = '<p>Couldn&#39;t load numbers.</p><button type="button" id="retry">Try again</button>';
+    document.getElementById("retry").onclick = () => setTimeout(() => load(code), 200);
     return;
   }
   if (inventory === "revealed") {
-    picker.innerHTML = '<ul><li><button type="button" role="radio" aria-checked="false" data-n="+14165550123">(416) 555-0123</button></li><li><button type="button" role="radio" aria-checked="false" data-n="+14165550124">(416) 555-0124</button></li></ul>';
+    picker.innerHTML = '<div role="radiogroup"><button type="button" role="radio" aria-checked="false" data-n="+14165550123">(416) 555-0123</button><button type="button" role="radio" aria-checked="false" data-n="+14165550124">(416) 555-0124</button></div>';
     for (const row of picker.querySelectorAll("[data-n]")) row.onclick = () => { window.picked = row.dataset.n; };
     return;
   }
-  picker.innerHTML = '<button type="button" role="radio" aria-checked="false" id="masked"><span style="display:block">Get a number in area code ' + code + '</span><span style="display:block">We assign the exact number when your account is set up.</span></button>';
-  document.getElementById("masked").onclick = () => { window.picked = code; };
+  window.picked = code;
+  picker.innerHTML = '<div role="status"><p>You&#39;ll get a (' + code + ') number</p><p>Canadian carriers show the exact number once it&#39;s yours.</p></div>';
 }
 document.getElementById("continue").onclick = () => {
-  if (window.picked && document.getElementById("us-no").getAttribute("aria-checked") === "true") location.href = "/onboarding/plan?picked=" + encodeURIComponent(window.picked);
+  if (window.picked) location.href = "/onboarding/plan?picked=" + encodeURIComponent(window.picked);
 };
 </script>`;
 
@@ -245,14 +226,14 @@ describe("the browser lane in Chromium", () => {
     }
   });
 
-  it("picks Canada's masked choice or a revealed number, refreshing a failed load and moving past a dry area code, then continues", async () => {
+  it("takes Canada's masked area code or a revealed number, retrying a failed load and moving past a dry area code, then continues", async () => {
     const lane = new BrowserLane({ appOrigin: origin, profilesDir: join(dir, "profiles"), fakeMicDir: join(dir, "mic"), numbers: numberBook({}) });
     try {
       for (const [inventory, expected, picked] of [
-        ["masked", { inventory: "masked", refreshes: 0, areaCode: "416" }, "416"],
-        ["revealed", { inventory: "revealed", refreshes: 0, areaCode: "416" }, "+14165550123"],
-        ["flaky", { inventory: "masked", refreshes: 1, areaCode: "416" }, "416"],
-        ["dry", { inventory: "masked", refreshes: 0, areaCode: "647" }, "647"],
+        ["masked", { inventory: "masked", retries: 0, areaCode: "416" }, "416"],
+        ["revealed", { inventory: "revealed", retries: 0, areaCode: "416" }, "+14165550123"],
+        ["flaky", { inventory: "masked", retries: 1, areaCode: "416" }, "416"],
+        ["dry", { inventory: "masked", retries: 0, areaCode: "647" }, "647"],
       ] as const) {
         const page = await lane.openPublic(`/onboarding/number?inventory=${inventory}`);
         await expect(page.chooseCanadianNumber({ areaCodes: ["416", "647"] })).resolves.toEqual({ ...expected, continued: true });
@@ -268,10 +249,10 @@ describe("the browser lane in Chromium", () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
-      await page.setContent('<div id="picker"><p>No numbers in area code 416 right now.</p></div>');
-      await expect(pickNumber(page, "416", 1000)).resolves.toEqual({ inventory: "none", refreshes: 0 });
+      await page.setContent('<div id="picker"><p>No numbers here right now.</p></div>');
+      await expect(pickNumber(page, "416", 1000)).resolves.toEqual({ inventory: "none", retries: 0 });
       await page.setContent('<div id="picker"></div>');
-      await expect(pickNumber(page, "416", 1000)).resolves.toEqual({ inventory: "failed", refreshes: 0 });
+      await expect(pickNumber(page, "416", 1000)).resolves.toEqual({ inventory: "failed", retries: 0 });
     } finally {
       await browser.close();
     }

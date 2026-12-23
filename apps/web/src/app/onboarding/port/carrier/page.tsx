@@ -12,7 +12,8 @@ import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 import { formatPhone } from "@/lib/format/phone";
 
 import { StepError, StepLoading, StepShell } from "../../step-shell";
-import { portStepProgress, usePortWizardGuard } from "../use-port-wizard";
+import { stepProgress } from "../../steps";
+import { usePortWizardGuard } from "../use-port-wizard";
 
 /**
  * Port sub-step 2 (PORTING.md §8.1 step 2): the losing-carrier account details
@@ -47,7 +48,7 @@ export default function PortCarrierPage() {
   if (!ready || !onboarding.snapshot) return <StepLoading />;
 
   const isWireless = port.isWireless === true;
-  const progress = portStepProgress(onboarding.snapshot);
+  const progress = stepProgress("number");
 
   function onContinue() {
     setError(null);

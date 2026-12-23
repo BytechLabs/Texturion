@@ -90,24 +90,24 @@ export function areaCodesForCountry(
  * starts-with → either-language region-name / region-code match →
  * timezone-city match.
  * Empty/whitespace queries return [] (the picker shows its own prompt instead
- * of 300+ rows).
+ * of 300+ rows). A null country searches both; `first` breaks ties between them.
  */
 export function searchAreaCodes(
   query: string,
-  country: NanpCountry,
+  country: NanpCountry | null,
   locale: Locale,
-  limit = 8,
+  { limit = 8, first }: { limit?: number; first?: NanpCountry } = {},
 ): AreaCodeHint[] {
   const q = normalizePlaceSearch(query);
   if (q.length === 0) return [];
 
   const digits = /^\d{1,3}$/.test(q) ? q : null;
-  // Curated metro-name → NPA hits, constrained to the chosen country.
+  // Curated metro-name → NPA hits.
   const cityCodes = digits ? new Set<string>() : new Set(cityNpaMatches(q));
   const ranked: { hint: AreaCodeHint; rank: number }[] = [];
 
   for (const [code, entry] of Object.entries(NANP_AREA_CODES)) {
-    if (!entry.geographic || entry.country !== country) continue;
+    if (!entry.geographic || (country !== null && entry.country !== country)) continue;
     const localizedName = normalizePlaceSearch(
       regionName(entry.country, entry.region, locale),
     );
@@ -137,19 +137,24 @@ export function searchAreaCodes(
     }
   }
 
+  const away = (hint: AreaCodeHint) => Number(hint.country !== first);
   ranked.sort(
-    (a, b) => a.rank - b.rank || a.hint.code.localeCompare(b.hint.code),
+    (a, b) =>
+      a.rank - b.rank ||
+      away(a.hint) - away(b.hint) ||
+      a.hint.code.localeCompare(b.hint.code),
   );
   return ranked.slice(0, limit).map((r) => r.hint);
 }
 
-/** Lookup a picked code, constrained to the wizard's chosen country. */
+/** Lookup a picked code, in one country or (null) in either. */
 export function areaCodeHint(
   code: string,
-  country: NanpCountry,
+  country: NanpCountry | null,
   locale: Locale,
 ): AreaCodeHint | null {
   const entry = NANP_AREA_CODES[code];
-  if (!entry || !entry.geographic || entry.country !== country) return null;
+  if (!entry?.geographic) return null;
+  if (country !== null && entry.country !== country) return null;
   return toHint(code, entry, locale);
 }

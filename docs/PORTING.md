@@ -716,10 +716,9 @@ as a single fused gate:
 
 ### 8.1 Onboarding fork (amends SPEC §4.1)
 
-After `POST /v1/companies`, the wizard presents **"How do you want your business number?"**:
-
-- **"Get a new number"** (default) → existing area-code picker → existing flow, unchanged.
-- **"Bring my existing number"** → the **port wizard**:
+The number step offers new numbers first. **"Already have a business number?"** under them
+opens the **port wizard**. The company is created on its first screen, and the number's area
+code decides the country (D178):
   1. **Number + portability check** — enter the number → `POST /v1/port-requests/check`. Green "Yes, this
      number can move to Loonext" or a plain rejection (toll-free / not US/CA / not portable) with the
      fallback offer to get a new number instead. **No commitment yet.**

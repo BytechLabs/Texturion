@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  isSignupSource,
-  SIGNUP_SOURCE_HINT,
   SIGNUP_SOURCE_LABELS,
   SIGNUP_SOURCE_PROMPT,
   SIGNUP_SOURCES,
@@ -70,22 +68,10 @@ describe("#288 signup source", () => {
     }
   });
 
-  it("says out loud that answering is optional", () => {
-    // An optional question in a signup flow reads as required unless it says
-    // otherwise, and a required one here is friction on the screen that can
-    // least afford it.
-    expect(look(WEB_EN, SIGNUP_SOURCE_HINT).toLowerCase()).toContain("optional");
-    expect(look(WEB_FR, SIGNUP_SOURCE_HINT).toLowerCase()).toContain("facultatif");
+  it("asks a question", () => {
     // A question mark in both. French puts a space before it, which is why
     // this checks the last CHARACTER rather than the last two.
     expect(look(WEB_EN, SIGNUP_SOURCE_PROMPT).endsWith("?")).toBe(true);
     expect(look(WEB_FR, SIGNUP_SOURCE_PROMPT).endsWith("?")).toBe(true);
-  });
-
-  it("rejects a value it does not know rather than storing it", () => {
-    expect(isSignupSource("another_business")).toBe(true);
-    expect(isSignupSource("Another_Business")).toBe(false);
-    expect(isSignupSource("")).toBe(false);
-    expect(isSignupSource("billboard")).toBe(false);
   });
 });

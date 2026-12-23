@@ -91,20 +91,3 @@ export function provisioningWaitCopy(
   }
   return t("shell.regNumberProvisioning");
 }
-
-/**
- * SPEC §4.1 step 4 checkout copy (verbatim, shown before payment) — rendered
- * as the honest-timeline card on the plan step (DESIGN.md G7 step 4).
- */
-export const HONEST_TIMELINE = [
-  EN("shell.regHonestTimelineReceiving"),
-  EN("shell.regHonestTimelineCanada"),
-  EN("shell.regHonestTimelineUs"),
-] as const;
-
-/** The CA-only variant: no US registration happens for this company. */
-export const HONEST_TIMELINE_CA_ONLY = [
-  HONEST_TIMELINE[0],
-  HONEST_TIMELINE[1],
-  EN("shell.regHonestTimelineUsOff"),
-] as const;

@@ -225,7 +225,7 @@ export default function BusinessIdentityPage() {
   if (!ready || !state.snapshot || !state.company || !state.companyId) return <StepLoading />;
 
   const { company, companyId } = state;
-  const progress = stepProgress("business", state.snapshot);
+  const progress = stepProgress("business");
   const hasEin = form.watch("hasEin");
   const einName =
     country === "US" ? t("onboarding.einNameUs") : t("onboarding.einNameCa");

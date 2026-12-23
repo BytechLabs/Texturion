@@ -19,7 +19,8 @@ import type { CreatePortRequestInput } from "@/lib/api/types";
 import { formatPhone } from "@/lib/format/phone";
 
 import { StepError, StepLoading, StepShell } from "../../step-shell";
-import { portStepProgress, usePortWizardGuard } from "../use-port-wizard";
+import { stepProgress } from "../../steps";
+import { usePortWizardGuard } from "../use-port-wizard";
 
 /**
  * Port sub-step 4 (PORTING.md §8.1 steps 5–6): an optional requested switch-over
@@ -68,7 +69,7 @@ export default function PortTimingPage() {
   if (!ready || !onboarding.snapshot) return <StepLoading />;
 
   const { companyId } = onboarding;
-  const progress = portStepProgress(onboarding.snapshot);
+  const progress = stepProgress("number");
 
   async function onSubmit() {
     setError(null);

@@ -1,5 +1,3 @@
-import type { CrewSizeBucket, SignupSource } from "@loonext/shared";
-
 import type {
   CompanyView,
   RegistrationRow,
@@ -13,7 +11,7 @@ import type {
  *
  * The wizard is resumable: steps `name` and `number` live only in the local
  * draft (the company does not exist yet — POST /v1/companies needs name +
- * country + area code + AUP in one call), everything after company creation
+ * area code in one call), everything after company creation
  * is server state (GET /v1/me hydration + GET /v1/registration).
  */
 
@@ -60,30 +58,9 @@ export interface PortDraft {
 /** Local (pre-company) wizard draft — persisted by local-draft.ts. */
 export interface OnboardingDraft {
   name?: string;
-  country?: "US" | "CA";
-  /**
-   * #370 — how big the crew is, asked on the name step.
-   *
-   * Optional the whole way down, and absent is a real answer: the column keeps
-   * "never asked" distinguishable from "solo", so a skipped question must not
-   * arrive as a bucket. Lives in the draft rather than going straight to the
-   * server because the question is asked before the company exists, and the
-   * number and port creation paths each carry it through.
-   */
-  crewSize?: CrewSizeBucket;
-  /**
-   * #288 — how they say they heard about us, asked on the name step.
-   *
-   * Optional the whole way down like the crew size above, and absent is a real
-   * answer: the column keeps "never asked" distinguishable from every reply, so
-   * a skipped question must not be reported as "somewhere else".
-   */
-  signupSource?: SignupSource;
   areaCode?: string;
   /** Choose-your-number: the specific E.164 picked in the number step (new mode). */
   chosenNumber?: string;
-  /** CA only — "Do you also text US customers?"; undefined = default yes. */
-  usTexting?: boolean;
   /** New-number vs. bring-my-number fork (D16). Defaults to "new". */
   mode?: NumberMode;
   /** Port intake, present only while `mode === "port"`. */
@@ -120,13 +97,6 @@ export function owesUsRegistration(company: {
     company.country === "US" ||
     (company.country === "CA" && company.us_texting_enabled)
   );
-}
-
-/** Same rule evaluated on the pre-company local draft. */
-export function draftOwesUsRegistration(draft: OnboardingDraft): boolean {
-  if (draft.country === "US") return true;
-  // CA defaults to US texting on (DB default) until explicitly declined.
-  return draft.country === "CA" && draft.usTexting !== false;
 }
 
 const BRAND_COMMON_KEYS = [
@@ -222,14 +192,12 @@ export function hasPaid(status: SubscriptionStatus): boolean {
   return PAID_STATUSES.has(status);
 }
 
-/** The steps this signup actually walks (CA-no-US skips the registration pair). */
-export function applicableSteps(snapshot: OnboardingSnapshot): WizardStep[] {
-  const owes = snapshot.company
-    ? owesUsRegistration(snapshot.company)
-    : draftOwesUsRegistration(snapshot.draft);
-  return owes
-    ? ["name", "number", "plan", "business", "texting"]
-    : ["name", "number", "plan"];
+/** Before payment, and after it: each half has its own dots. */
+const SIGNUP_STEPS: readonly WizardStep[] = ["name", "number", "plan"];
+const REGISTRATION_STEPS: readonly WizardStep[] = ["business", "texting"];
+
+function stepsAround(step: WizardStep): readonly WizardStep[] {
+  return REGISTRATION_STEPS.includes(step) ? REGISTRATION_STEPS : SIGNUP_STEPS;
 }
 
 /** Post-payment setup is finished: number live + US gate open (or N/A). */
@@ -308,14 +276,10 @@ export function stepAllowed(
   return step === (rejectedStep ?? "plan");
 }
 
-/** Progress-dots position: 1-based index within the applicable steps. */
-export function stepProgress(
-  step: WizardStep,
-  snapshot: OnboardingSnapshot,
-): { index: number; total: number } {
-  const steps = applicableSteps(snapshot);
-  const at = steps.indexOf(step);
-  return { index: at === -1 ? steps.length : at + 1, total: steps.length };
+/** Progress-dots position: 1-based, within the half this step belongs to. */
+export function stepProgress(step: WizardStep): { index: number; total: number } {
+  const steps = stepsAround(step);
+  return { index: steps.indexOf(step) + 1, total: steps.length };
 }
 
 export function pathForLocation(location: OnboardingLocation): string {
@@ -325,7 +289,7 @@ export function pathForLocation(location: OnboardingLocation): string {
 }
 
 /**
- * The destination for a step's Back link: the nearest PRECEDING applicable step
+ * The destination for a step's Back link: the nearest PRECEDING step
  * the guard would actually let the user render, or null when nothing editable
  * sits behind this one.
  *
@@ -341,9 +305,8 @@ export function previousStepHref(
   step: WizardStep,
   snapshot: OnboardingSnapshot,
 ): string | null {
-  const steps = applicableSteps(snapshot);
+  const steps = stepsAround(step);
   const at = steps.indexOf(step);
-  if (at <= 0) return null;
   for (let i = at - 1; i >= 0; i -= 1) {
     if (stepAllowed(steps[i], snapshot)) return `/onboarding/${steps[i]}`;
   }

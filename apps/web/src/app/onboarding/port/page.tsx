@@ -1,5 +1,6 @@
 "use client";
 
+import { NANP_AREA_CODES } from "@loonext/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, X } from "lucide-react";
 import Link from "next/link";
@@ -29,8 +30,9 @@ import {
 } from "@/lib/marketing/first-touch";
 
 import { StepError, StepLoading, StepShell } from "../step-shell";
+import { stepProgress } from "../steps";
 import { apiFetchCheck, areaCodeOf, toE164 } from "./port-shared";
-import { portStepProgress, usePortWizardGuard } from "./use-port-wizard";
+import { usePortWizardGuard } from "./use-port-wizard";
 
 /**
  * Port sub-step 1 (PORTING.md §8.1 step 1): enter the number and confirm it can
@@ -71,16 +73,21 @@ export default function PortNumberPage() {
   }
   if (!ready || !onboarding.snapshot) return <StepLoading />;
 
-  const country = draft.country ?? "US";
   const e164 = toE164(raw);
   const { companyId } = onboarding;
-  const progress = portStepProgress(onboarding.snapshot);
+  const progress = stepProgress("number");
 
   async function checkAndContinue() {
     setError(null);
     setResult(null);
     if (!e164) {
       setError(t("onboarding.portEnterNumberError"));
+      return;
+    }
+    const areaCode = areaCodeOf(e164);
+    const area = NANP_AREA_CODES[areaCode];
+    if (!area?.geographic) {
+      setError(t("onboarding.portTollFreeNote"));
       return;
     }
     setBusy(true);
@@ -93,13 +100,9 @@ export default function PortNumberPage() {
         const company = await createCompany.mutateAsync({
           locale: t.locale,
           name: (draft.name ?? "").trim(),
-          country,
-          requested_area_code: areaCodeOf(e164),
-          us_texting_enabled: country === "CA" ? draft.usTexting !== false : true,
-          // #370: the crew size answered back on the name step.
-          ...(draft.crewSize ? { crew_size: draft.crewSize } : {}),
-          // #288: and how they say they heard about us.
-          ...(draft.signupSource ? { signup_source: draft.signupSource } : {}),
+          country: area.country,
+          requested_area_code: areaCode,
+          us_texting_enabled: area.country === "US",
           // #501: the link this signup arrived through, if it arrived through one.
           ...referralCodeForCreate(),
           // #296: which marketing page started this, if we recorded one.
@@ -164,7 +167,7 @@ export default function PortNumberPage() {
             className="h-12 text-base tabular-nums"
           />
           <p className="text-[13px] text-muted-foreground">
-            {t("onboarding.portTollFreeNote")}
+            {t("onboarding.landlineNote")}
           </p>
         </div>
 

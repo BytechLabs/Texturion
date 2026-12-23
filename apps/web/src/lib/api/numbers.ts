@@ -35,19 +35,20 @@ export function useNumbers() {
 /**
  * GET /v1/available-numbers — the number-picker feed (choose-your-number).
  * Company-EXEMPT (no X-Company-Id): the US onboarding number step runs before
- * the company exists. Fires immediately with a broad country-wide search; an
- * area code, when set, is just an optional narrowing filter (#86), not a
- * precondition. `staleTime: 0` and the returned `refetch` back the picker's
- * Refresh button (Telnyx inventory rotates). `bestEffort` is the user's "show
- * nearby numbers" toggle.
+ * the company exists. An area code narrows the search and is never required
+ * (#86). `bestEffort` also returns numbers near it. `staleTime: 0` because
+ * Telnyx inventory rotates.
  */
-export function useAvailableNumbers(params: {
-  country: "US" | "CA";
-  areaCode: string | null;
-  bestEffort: boolean;
-  /** #513: digits the number must contain, honoured by the SEARCH. */
-  contains?: string;
-}) {
+export function useAvailableNumbers(
+  params: {
+    country: "US" | "CA";
+    areaCode: string | null;
+    bestEffort: boolean;
+    /** #513: digits the number must contain, honoured by the SEARCH. */
+    contains?: string;
+  },
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: keys.availableNumbers(
       params.country,
@@ -67,11 +68,10 @@ export function useAvailableNumbers(params: {
           // picker was throwing away most of every batch because of a belief
           // nobody had rechecked.
           contains: params.contains,
-          // A fuller batch still helps: the visible list filters instantly on
-          // every keystroke, before any round trip.
           limit: 50,
         },
       }),
+    enabled,
     staleTime: 0,
   });
 }

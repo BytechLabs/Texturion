@@ -1,10 +1,16 @@
 "use client";
 
+import {
+  SIGNUP_SOURCE_LABELS,
+  SIGNUP_SOURCE_PROMPT,
+  SIGNUP_SOURCES,
+} from "@loonext/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Circle, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { PORT_STATE_COPY } from "@/components/porting/copy";
@@ -24,6 +30,7 @@ import { keys } from "@/lib/api/keys";
 import {
   useConfirmCheckout,
   useOnboardingResendOtp,
+  useOnboardingUpdateCompany,
   useOnboardingVerifyOtp,
 } from "@/lib/api/onboarding";
 import { usePortRequestsForCompany } from "@/lib/api/porting";
@@ -737,7 +744,40 @@ function SettingUp() {
           </div>
         </ChecklistRow>
       </ul>
+
+      {paid && state.role === "owner" && company.signup_source === null ? (
+        <SourceQuestion companyId={companyId} />
+      ) : null}
     </div>
+  );
+}
+
+/** #288: one tap, once. It goes away as soon as it is answered. */
+function SourceQuestion({ companyId }: { companyId: string }) {
+  const t = useT();
+  const update = useOnboardingUpdateCompany();
+  return (
+    <fieldset className="space-y-3" disabled={update.isPending}>
+      <legend className="text-sm font-medium">{t(SIGNUP_SOURCE_PROMPT)}</legend>
+      <div className="flex flex-wrap gap-2">
+        {SIGNUP_SOURCES.map((source) => (
+          <Button
+            key={source}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              update.mutate(
+                { companyId, signup_source: source },
+                { onError: () => toast.error(t("onboarding.saveChangeFailed")) },
+              )
+            }
+          >
+            {t(SIGNUP_SOURCE_LABELS[source])}
+          </Button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

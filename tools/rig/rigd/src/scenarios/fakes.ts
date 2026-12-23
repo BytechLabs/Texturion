@@ -611,8 +611,8 @@ export class FakeBrowser implements BrowserApi {
   /** What the public flows answer. */
   publicScript = {
     signUp: { ok: true } as { ok: boolean; alert?: string },
-    onboarding: { steps: ["name", "number"], numberSearch: "listed" } as OnboardingWalk | null,
-    numberChoice: { inventory: "masked", refreshes: 0, continued: true } as NumberChoice,
+    onboarding: { steps: ["name", "number"] } as OnboardingWalk | null,
+    numberChoice: { inventory: "masked", retries: 0, continued: true } as NumberChoice,
     checkoutOpens: true,
     checkout: { returned: true, challenged: false, submitted: true } as CheckoutRun,
     inbox: true,

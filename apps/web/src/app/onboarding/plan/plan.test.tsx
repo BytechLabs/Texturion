@@ -1,30 +1,117 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// @vitest-environment happy-dom
 
-import { formatMoney, PLAN_PRICE_CENTS } from "@loonext/shared";
-import { describe, expect, it } from "vitest";
+import { formatMoney, PLAN_PRICE_CENTS, US_REGISTRATION_FEE_CENTS } from "@loonext/shared";
+import type { BillingCurrency } from "@loonext/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { makeTranslate } from "@/i18n/translate";
 import { PLAN_PRICING } from "@/lib/api/types";
+import type { CompanyView } from "@/lib/api/types";
 
-import { planCards, PLANS } from "./plans";
+import PlanStepPage from "./page";
+import { planCards } from "./plans";
 
-describe("onboarding plan cards trace to PLAN_PRICING (finding 7)", () => {
-  const starter = PLANS.find((p) => p.id === "starter")!;
-  const pro = PLANS.find((p) => p.id === "pro")!;
+const MONEY_BACK = "Not for you? Tell us within 30 days and get your whole first payment back.";
 
-  it("derives each plan's price from the shared constant", () => {
-    expect(starter.price).toBe(`$${PLAN_PRICING.starter.monthlyDollars}`);
-    expect(pro.price).toBe(`$${PLAN_PRICING.pro.monthlyDollars}`);
-  });
+const { update, wizard } = vi.hoisted(() => ({
+  update: vi.fn(),
+  wizard: { company: {}, currency: "usd" } as { company: unknown; currency: string },
+}));
 
-  it("shows CAD monthly and daily prices in both languages", () => {
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock("@/lib/analytics/events", () => ({
+  trackCheckoutStarted: vi.fn(),
+  trackOnboardingStepViewed: vi.fn(),
+  trackPlanBuilderViewed: vi.fn(),
+  trackPlanModuleToggled: vi.fn(),
+  trackPlanSelected: vi.fn(),
+  trackPlanTierChanged: vi.fn(),
+}));
+
+vi.mock("@/lib/api/onboarding", () => ({
+  useOnboardingCheckout: () => ({ mutateAsync: vi.fn() }),
+  useOnboardingCheckoutCurrencies: () => ({
+    data: { starter: wizard.currency, pro: wizard.currency },
+    isError: false,
+  }),
+  useOnboardingUpdateCompany: () => ({ mutateAsync: update, isPending: false }),
+}));
+
+vi.mock("@/lib/api/porting", () => ({
+  usePortRequestsForCompany: () => ({ data: { data: [] }, isPending: false }),
+}));
+
+vi.mock("../use-onboarding-state", () => ({
+  useWizardStepGuard: () => ({
+    ready: true,
+    state: {
+      status: "ready",
+      draft: {},
+      registration: null,
+      company: wizard.company,
+      companyId: "company-1",
+      snapshot: {
+        company: wizard.company,
+        registration: null,
+        canManageRegistration: true,
+        draft: {},
+      },
+    },
+  }),
+}));
+
+const US_COMPANY = {
+  name: "Harbour Painting",
+  country: "US",
+  us_texting_enabled: true,
+  requested_area_code: "512",
+  chosen_number_e164: "+15125550121",
+  subscription_status: "incomplete",
+  registration_fee_paid_at: null,
+  numbers: [],
+  registration: { brand: null, campaign: null },
+} satisfies Partial<CompanyView>;
+
+const CANADIAN_COMPANY = {
+  ...US_COMPANY,
+  country: "CA",
+  us_texting_enabled: false,
+  requested_area_code: "416",
+  chosen_number_e164: null,
+} satisfies Partial<CompanyView>;
+
+function renderPlan(company: Partial<CompanyView>, currency: BillingCurrency = "usd") {
+  wizard.company = company;
+  wizard.currency = currency;
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TooltipProvider>
+        <PlanStepPage />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.sessionStorage.clear();
+  update.mockResolvedValue({});
+});
+afterEach(cleanup);
+
+describe(planCards, () => {
+  it("prices both plans in the workspace's currency, in both languages", () => {
     const currencies = { starter: "cad", pro: "cad" } as const;
     for (const locale of ["en", "fr-CA"] as const) {
       for (const plan of planCards(makeTranslate(locale), currencies, "cad")) {
-        const monthlyCents = PLAN_PRICE_CENTS.cad[plan.id];
-        expect(plan.price).toBe(formatMoney(monthlyCents, "cad", "cad", locale));
-        expect(plan.daily).toContain(formatMoney(Math.round(monthlyCents / 30), "cad", "cad", locale));
+        expect(plan.price).toBe(formatMoney(PLAN_PRICE_CENTS.cad[plan.id], "cad", "cad", locale));
       }
     }
   });
@@ -37,56 +124,59 @@ describe("onboarding plan cards trace to PLAN_PRICING (finding 7)", () => {
     ]);
   });
 
-  it("frames texting as fair use, not a hard message count (#85)", () => {
-    expect(starter.lines).toContain("Texting included, bound by fair use");
-    expect(pro.lines).toContain("Texting included, bound by fair use");
-  });
-
-  it("derives the seat counts in each plan's crew line", () => {
-    expect(starter.lines.join(" ")).toContain(
-      `${PLAN_PRICING.starter.seats} teammates`,
-    );
-    expect(pro.lines.join(" ")).toContain(
-      `${PLAN_PRICING.pro.seats} teammates`,
-    );
-  });
-
-  it("derives the business-number count, pluralized", () => {
-    expect(starter.lines).toContain(
-      `${PLAN_PRICING.starter.numbers} business number`,
-    );
-    expect(pro.lines).toContain(`${PLAN_PRICING.pro.numbers} business numbers`);
-  });
-
-  it("keeps overage copy number-free (#121: rates live in the fair-use policy)", () => {
-    for (const plan of PLANS) {
-      expect(plan.lines).toContain(
-        "Busy month? Extra texts bill under fair use, capped by you",
-      );
-      for (const line of plan.lines) {
-        expect(line, line).not.toMatch(/¢/);
-      }
-    }
-  });
-
-  it("keeps customer-facing plan copy free of em-dashes (Law 6)", () => {
-    for (const plan of PLANS) {
-      for (const line of plan.lines) {
-        expect(line, line).not.toMatch(/[—–]/);
-      }
-    }
+  it("says how many people and numbers each plan fits", () => {
+    const { starter, pro } = PLAN_PRICING;
+    expect(planCards().map(({ fits }) => fits)).toEqual([
+      `Up to ${starter.seats} people, ${starter.numbers} phone number`,
+      `Up to ${pro.seats} people, ${pro.numbers} phone numbers`,
+    ]);
   });
 });
 
-describe("#522: one fee, one currency, on the screen before payment", () => {
-  const page = readFileSync(join(import.meta.dirname, "page.tsx"), "utf8");
+describe("the plan step", () => {
+  it("shows a US business the fee it owes and the guarantee under the button", () => {
+    renderPlan(US_COMPANY);
+    const fee = formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd", "usd");
+    expect(screen.getByText(new RegExp(`\\+ \\${fee} one-time fee`))).toBeInstanceOf(HTMLElement);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const button = screen.getByRole("button", { name: "Continue to checkout" });
+    expect(button.nextElementSibling?.textContent).toBe(MONEY_BACK);
+  });
 
-  it("quotes and labels the same USD fee on the number and plan steps", () => {
-    const summary = readFileSync(join(import.meta.dirname, "workspace-summary.tsx"), "utf8");
-    const number = readFileSync(join(import.meta.dirname, "../number/page.tsx"), "utf8");
-    for (const source of [page, summary, number]) {
-      expect(source).toMatch(/formatMoney\(\s*US_REGISTRATION_FEE_CENTS\.usd,\s*"usd",/);
-      expect(source).toContain("currencyForCountry");
-    }
+  it("lets a Canadian business add US texting, with its fee, and leaves it off", async () => {
+    renderPlan(CANADIAN_COMPANY, "cad");
+    const usTexting = screen.getByRole("checkbox", { name: /Text customers with US numbers/ });
+    const fee = formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd", "cad");
+    expect(usTexting.getAttribute("aria-checked")).toBe("false");
+    expect(usTexting.closest("label")?.textContent).toContain(fee);
+    fireEvent.click(usTexting);
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({ companyId: "company-1", us_texting_enabled: true }),
+    );
+  });
+
+  it("links to the number step for the number that can still change", () => {
+    renderPlan(US_COMPANY);
+    expect(screen.getByText("(512) 555-0121")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByRole("link", { name: "Change" }).getAttribute("href")).toBe("/onboarding/number");
+  });
+
+  it("offers nothing that is settled to someone coming back", () => {
+    renderPlan({ ...US_COMPANY, subscription_status: "canceled" });
+    expect(screen.queryByRole("link", { name: "Change" })).toBeNull();
+    expect(screen.queryByText(MONEY_BACK)).toBeNull();
+  });
+
+  it("remembers the plan while the number is changed", () => {
+    const first = renderPlan(US_COMPANY);
+    fireEvent.click(screen.getByRole("radio", { name: /Pro/ }));
+    first.unmount();
+    renderPlan(US_COMPANY);
+    expect(screen.getByRole("radio", { name: /Pro/ }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("gives no price per text (#121)", () => {
+    const { container } = renderPlan(US_COMPANY);
+    expect(container.textContent).not.toContain("¢");
   });
 });

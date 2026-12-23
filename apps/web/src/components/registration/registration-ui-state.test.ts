@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HONEST_TIMELINE, REGISTRATION_COPY } from "./copy";
+import { REGISTRATION_COPY } from "./copy";
 import { deriveRegistrationUiState, hostedReviewOnly } from './registration-ui-state';
 import type { RegistrationRowInput, RegistrationUiInput } from './registration-ui-state';
 
@@ -66,14 +66,6 @@ describe("SPEC §4.4 banner copy — exact strings", () => {
       "Text-enabling your existing number. Carrier review usually takes a few business days. Calls keep working the whole time.",
     );
     expect(REGISTRATION_COPY.hostedReview).not.toMatch(/under a minute/);
-  });
-
-  it("keeps the SPEC §4.1 checkout copy verbatim on the timeline card", () => {
-    expect(HONEST_TIMELINE).toEqual([
-      "Receiving texts works the moment your number is ready (minutes).",
-      "Texting Canadian numbers works immediately.",
-      "Texting US numbers activates after carrier approval, typically 3 to 7 business days. We'll email you the moment you're approved.",
-    ]);
   });
 });
 

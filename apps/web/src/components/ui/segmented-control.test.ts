@@ -45,6 +45,7 @@ describe("nextOptionIndex (#11, #733 keyboard)", () => {
  */
 const RADIO_CARD_LISTS: Record<string, string> = {
   "app/onboarding/plan/page.tsx": "radio cards: the plan choice",
+  "components/numbers/number-picker.tsx": "rows of live numbers",
 };
 
 /** The one place a stack of described radio cards is drawn (#746). */
