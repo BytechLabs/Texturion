@@ -655,23 +655,13 @@ export const settingsEn = {
   /* Leaving a workspace yourself (#406). */
   leaveWorkspaceTitle: "Leave this workspace",
   leaveWorkspaceDescription:
-    "End your own access to this workspace. You can do this yourself — you " +
-    "don't need to ask an owner.",
-  leaveWorkspaceAccessEnds:
-    "Your access ends straight away, on every device you’re signed in on.",
-  leaveWorkspaceHandoff:
-    "Anything you were working on goes back to the team, so nothing is left " +
-    "pointing at someone who has gone.",
-  leaveWorkspaceRecordStays:
-    "Messages you sent stay on the record under your name. Leaving doesn’t " +
-    "erase your work, and isn’t meant to.",
-  leaveWorkspaceComeBack:
-    "To come back, someone in the workspace has to invite you again.",
+    "End your own access to {name}. Your open work goes back to the team.",
   leaveWorkspaceAction: "Leave workspace",
   leaveWorkspaceConfirmTitle: "Leave {name}?",
   leaveWorkspaceConfirmDescription:
-    "Your access ends now and your open work goes back to the team. To come " +
-    "back, someone will need to invite you again.",
+    "Your access ends now, on every device. Messages you sent stay, and " +
+    "your open work goes back to the team. To come back, someone will need " +
+    "to invite you again.",
   leaveWorkspaceStay: "Stay",
   leaveWorkspaceLeaving: "Leaving…",
   leaveWorkspaceDone: "You've left the workspace.",
@@ -1430,23 +1420,13 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   leaveWorkspaceTitle: "Quitter cet espace de travail",
   leaveWorkspaceDescription:
-    "Mettez fin à votre propre accès à cet espace de travail. Vous pouvez le " +
-    "faire vous-même — vous n'avez pas à demander à un propriétaire.",
-  leaveWorkspaceAccessEnds:
-    "Votre accès prend fin immédiatement, sur chaque appareil où vous êtes " +
-    "connecté.",
-  leaveWorkspaceHandoff:
-    "Tout ce sur quoi vous travailliez retourne à l'équipe, pour que rien ne " +
-    "reste rattaché à quelqu'un qui est parti.",
-  leaveWorkspaceRecordStays:
-    "Les textos que vous avez envoyés restent au dossier sous votre nom. " +
-    "Partir n'efface pas votre travail, et ce n'est pas le but.",
-  leaveWorkspaceComeBack:
-    "Pour revenir, quelqu'un de l'espace de travail doit vous réinviter.",
+    "Mettez fin à votre accès à {name}. Votre travail en cours retourne à " +
+    "l'équipe.",
   leaveWorkspaceAction: "Quitter l'espace de travail",
   leaveWorkspaceConfirmTitle: "Quitter {name} ?",
   leaveWorkspaceConfirmDescription:
-    "Votre accès prend fin maintenant et votre travail en cours retourne à " +
+    "Votre accès prend fin maintenant, sur tous vos appareils. Les textos " +
+    "que vous avez envoyés restent, et votre travail en cours retourne à " +
     "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
   leaveWorkspaceStay: "Rester",
   leaveWorkspaceLeaving: "Départ…",

@@ -90,6 +90,8 @@ final class SettingsSearchParityTests: XCTestCase {
         XCTAssertTrue(zone.allSatisfy { $0.entry.section != "workspace" && $0.entry.section != "hours" })
         // Their own settings are still found.
         XCTAssertFalse(searchPhoneSettings("password", locale: "en", visible: member).isEmpty)
+        let leave = searchPhoneSettings("leave", locale: "en", visible: member)
+        XCTAssertTrue(leave.contains { $0.entry.anchor == "leave-workspace" })
         // An owner finds the workspace one.
         let owner = searchPhoneSettings("time zone", locale: "en", visible: visible(for: "owner"))
         XCTAssertTrue(owner.contains { $0.entry.id == "workspace:time-zone" })

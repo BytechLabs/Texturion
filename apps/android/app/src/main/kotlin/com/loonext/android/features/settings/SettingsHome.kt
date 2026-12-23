@@ -438,9 +438,6 @@ fun SettingsHome(
                         when (active) {
                             SettingsSection.Workspace -> WorkspaceSection(
                                 settingsScope, company, onCompanyUpdated,
-                                // #406: leaving ends the session, so it lands
-                                // exactly where signing out does.
-                                onLeft = onSignOut,
                             )
 
                             SettingsSection.Hours -> HoursSection(
@@ -494,7 +491,7 @@ fun SettingsHome(
                             SettingsSection.Ai -> AiSection(settingsScope)
 
                             SettingsSection.Profile -> ProfileSection(
-                                settingsScope, onSignOut = onSignOut,
+                                settingsScope, workspaceName = company.name, onSignOut = onSignOut,
                             )
 
                             SettingsSection.Devices -> DevicesSection(settingsScope)

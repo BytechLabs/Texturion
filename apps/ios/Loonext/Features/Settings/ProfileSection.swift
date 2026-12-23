@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 struct ProfileSectionView: View {
     let scope: SettingsScope
+    let workspaceName: String
     let onSignOut: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -32,6 +33,12 @@ struct ProfileSectionView: View {
             ) { onSignOut() }
                 .buttonStyle(.bordered)
                 .tint(BrandColor.destructive)
+        }
+        // #406: here because every role can open this screen. Workspace settings
+        // are for owners and admins only. An owner leaving would strand a
+        // workspace nobody can run (#332).
+        if scope.role != "owner" {
+            LeaveWorkspaceCard(scope: scope, workspaceName: workspaceName, onLeft: onSignOut)
         }
         // #346: last — leaving is not one of the everyday account settings.
         DeleteAccountCard(scope: scope, onDeleted: onSignOut)
