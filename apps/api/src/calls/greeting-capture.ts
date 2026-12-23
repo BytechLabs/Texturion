@@ -101,10 +101,15 @@ const SIG_BYTES = 16;
 /** Matches the `voicemail_greetings.name` column and the upload route. */
 export const GREETING_NAME_MAX_CHARS = 60;
 
+/** Which of the business's calls a new recording answers as soon as it is saved. */
+export const GREETING_USES = ["voicemail", "after_hours"] as const;
+export type GreetingUse = (typeof GREETING_USES)[number];
+
 export interface GreetingCaptureTag {
   companyId: string;
   name: string;
   locale?: Locale;
+  useFor?: GreetingUse;
 }
 
 const UUID =
@@ -166,6 +171,10 @@ async function sign(
   return toHex(mac.slice(0, SIG_BYTES));
 }
 
+function isGreetingUse(value: string): value is GreetingUse {
+  return (GREETING_USES as readonly string[]).includes(value);
+}
+
 /**
  * Length-independent comparison. Both operands are fixed-width hex, so the
  * length check leaks nothing an attacker does not already know.
@@ -185,9 +194,12 @@ export async function buildGreetingCaptureState(
   name: string,
   nowMs: number,
   locale?: Locale,
+  useFor?: GreetingUse,
 ): Promise<string> {
   const expiresAtMs = nowMs + GREETING_CAPTURE_TAG_TTL_MS;
-  const expiry = locale ? `${expiresAtMs}:${locale}` : String(expiresAtMs);
+  let expiry = String(expiresAtMs);
+  if (locale) expiry += `:${locale}`;
+  if (locale && useFor) expiry += `:${useFor}`;
   const encodedName = locale ? encodeURIComponent(name) : name;
   const sig = await sign(env, companyId, expiry, encodedName);
   return btoa(
@@ -219,8 +231,9 @@ export async function parseGreetingCaptureState(
   if (prefix !== GREETING_CAPTURE_STATE) return null;
   if (!sig || !companyId || !UUID.test(companyId) || !expiry) return null;
 
-  const [timestamp, locale] = expiry.split(":");
+  const [timestamp, locale, useFor] = expiry.split(":");
   if (locale !== undefined && !isLocale(locale)) return null;
+  if (useFor !== undefined && !isGreetingUse(useFor)) return null;
   const expiresAtMs = Number(timestamp);
   if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs <= nowMs) return null;
   // A tag valid for longer than one could ever have been ISSUED for is a tag
@@ -235,7 +248,12 @@ export async function parseGreetingCaptureState(
 
   const name = (locale ? decodeURIComponent(encodedName) : encodedName).trim();
   if (!name || name.length > GREETING_NAME_MAX_CHARS) return null;
-  return { companyId, name, ...(locale ? { locale } : {}) };
+  return {
+    companyId,
+    name,
+    ...(locale ? { locale } : {}),
+    ...(useFor ? { useFor } : {}),
+  };
 }
 
 /**

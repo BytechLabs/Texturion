@@ -40,7 +40,7 @@ class OneFilledPrimaryGuardTest {
             GuardException("features/settings/PortCards.kt", perFunction, 2, "Submit and Fix-and-resubmit belong to different port statuses, and the dialog's Check and Start are two steps of one dialog."),
             GuardException("features/settings/RegistrationFixForm.kt", perFunction, 1, "Edit details is what shows before the form opens; Save is what shows after. They never share the screen."),
             GuardException("features/settings/TwoFactorCard.kt", perFunction, 1, "The passkey branch and the authenticator-only branch are alternatives; the other action is outline."),
-            GuardException("features/settings/VoiceGreetingCard.kt", perFunction, 2, "Save, Stop and Record are the three states of one recorder; one shows at a time."),
+            GuardException("features/settings/GreetingRecorderControls.kt", perFunction, 1, "Stop and Use this recording are two states of one recorder; one shows at a time."),
             GuardException("features/settings/WebsiteWidgetCard.kt", perFunction, 1, "Copy stays while the inline confirmation to rotate the snippet shows; the confirmation is the step the person is on."),
         ),
     )

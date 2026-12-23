@@ -15,7 +15,7 @@ import SwiftUI
 /// confirms, because one tap in a truck should not end somebody's access.
 struct LeaveWorkspaceCard: View {
     let scope: SettingsScope
-    let company: CompanyView
+    let workspaceName: String
     let onLeft: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -27,21 +27,18 @@ struct LeaveWorkspaceCard: View {
     var body: some View {
         SettingsCard(
             title: t("settings.leaveTitle"), anchor: "leave-workspace",
-            description: t("settings.leaveIntro")
+            description: AppStrings.translate(
+                appLocale, "settings.leaveIntro", ["workspace": workspaceName]
+            )
         ) {
-            ReadOnlyLine(t("settings.leaveAccessEnds"))
-            ReadOnlyLine(t("settings.leaveWorkReturns"))
-            ReadOnlyLine(t("settings.leaveHistoryStays"))
-            ReadOnlyLine(t("settings.leaveComeBack"))
-            InlineError(error)
-            Spacer().frame(height: 10)
             Button(t("settings.leaveAction")) { confirming = true }
                 .buttonStyle(.bordered)
                 .disabled(leaving)
+            InlineError(error)
         }
         .confirmDialog(
             AppStrings.translate(
-                appLocale, "settings.leaveConfirmTitle", ["workspace": company.name]
+                appLocale, "settings.leaveConfirmTitle", ["workspace": workspaceName]
             ),
             isPresented: $confirming,
             message: t("settings.leaveConfirmBody"),

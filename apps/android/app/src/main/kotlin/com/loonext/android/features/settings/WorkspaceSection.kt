@@ -71,7 +71,6 @@ fun WorkspaceSection(
     scope: SettingsScope,
     company: CompanyView,
     onCompanyUpdated: (CompanyView) -> Unit,
-    onLeft: () -> Unit = {},
 ) {
     NameCard(scope, company, onCompanyUpdated)
     // #393: directly under the name, because it is the name this adds to a
@@ -90,12 +89,6 @@ fun WorkspaceSection(
     // those are about when we contact people, this is about what we know
     // about them.
     ContactFieldsCard(scope)
-    // #406: everyone except the owner can end their own access. An owner
-    // leaving would strand a workspace nobody can administer (#332), which is
-    // why they are the one person this is not offered to.
-    if (scope.role != "owner") {
-        LeaveWorkspaceCard(scope, company, onLeft)
-    }
 }
 
 @Composable

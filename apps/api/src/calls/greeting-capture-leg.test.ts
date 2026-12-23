@@ -196,6 +196,22 @@ describe("#309 the greeting-capture leg", () => {
     expect(harness.telnyx.some((call) => call.path.endsWith("/hangup"))).toBe(true);
   });
 
+  it("plays a recording made by phone to callers as soon as it lands", async () => {
+    const harness = buildHarness();
+    const tag = await buildGreetingCaptureState(
+      harness.env, COMPANY_ID, "Greeting", Date.now(), "en", "voicemail",
+    );
+    await handleGreetingCaptureEvent(
+      harness.env,
+      getDb(harness.env),
+      "call.recording.saved",
+      savedPayload(tag, 9),
+    );
+    const [greeting] = harness.rest.rows("voicemail_greetings");
+    expect(greeting.id).toBeTypeOf("string");
+    expect(harness.rest.rows("companies")[0].voicemail_greeting_id).toBe(greeting.id);
+  });
+
   it("GL-4: a leg we did not authorize is not served", async () => {
     // THE ONE THAT MATTERS. Returning false is what hands this leg back to the
     // outgoing-leg gate, which hangs up a PSTN leg nobody authorized. Serving

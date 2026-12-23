@@ -556,10 +556,7 @@ struct SettingsHome: View {
                     WorkspaceSectionView(
                         scope: scope,
                         company: company,
-                        onCompanyUpdated: onCompanyUpdated,
-                        // #406: leaving ends the session, so it lands exactly
-                        // where signing out does.
-                        onLeft: onSignOut
+                        onCompanyUpdated: onCompanyUpdated
                     )
                 case .hours:
                     HoursSectionView(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
@@ -596,7 +593,7 @@ struct SettingsHome: View {
                         scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
                     )
                 case .profile:
-                    ProfileSectionView(scope: scope, onSignOut: onSignOut)
+                    ProfileSectionView(scope: scope, workspaceName: company.name, onSignOut: onSignOut)
                 case .devices:
                     DevicesSectionView(scope: scope)
                 case .help:

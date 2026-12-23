@@ -43,6 +43,7 @@ function awayCompanyStub(overrides: {
   away_enabled?: boolean;
   away_message?: string | null;
   business_hours?: unknown;
+  business_hours_exceptions?: unknown;
   auto_reply_cooldown_minutes?: number;
 } = {}): Stub {
   return stubRoute(
@@ -56,6 +57,7 @@ function awayCompanyStub(overrides: {
       {
         timezone: "America/Toronto",
         business_hours: overrides.business_hours ?? BUSINESS_HOURS,
+        business_hours_exceptions: overrides.business_hours_exceptions ?? null,
         away_enabled: overrides.away_enabled ?? true,
         away_message:
           "away_message" in overrides
@@ -248,6 +250,42 @@ describe("maybeSendAwayReply — fires after hours", () => {
     // The product default went out, merged — and it still carries the
     // emergency invitation, which is only honest because URGENT is handled.
     expect(String(claimBody?.p_body)).toContain("reply URGENT");
+  });
+});
+
+describe("a closed date with a note", () => {
+  const HOLIDAY_NOTE = "Closed for the holiday, back Monday.";
+  const AWAY_MESSAGE =
+    "Hi Dana, thanks for texting Ace Plumbing. For an emergency reply URGENT.";
+
+  async function sentBody(closedOn: string): Promise<unknown> {
+    const company = awayCompanyStub({
+      business_hours_exceptions: [
+        { from: closedOn, to: closedOn, hours: null, note: HOLIDAY_NOTE },
+      ],
+    });
+    let claimBody: Record<string, unknown> | undefined;
+    const claim = stubRoute(rpcMatch(env, "claim_auto_reply"), (c) => {
+      claimBody = c.body as Record<string, unknown>;
+      return { message: messageRow({ status: "queued" }) };
+    });
+    const persist = stubRoute(
+      (url, request) =>
+        request.method === "PATCH" && url.pathname === "/rest/v1/messages",
+      () => [messageRow({ telnyx_message_id: "telnyx-away-1" })],
+    );
+    serve(company, convStub(), ...sendGateStubs(), claim, telnyxStub(), persist);
+
+    await call();
+    return claimBody?.p_body;
+  }
+
+  it("opens the reply with the note on that date", async () => {
+    await expect(sentBody("2026-06-30")).resolves.toBe(`${HOLIDAY_NOTE}\n\n${AWAY_MESSAGE}`);
+  });
+
+  it("leaves the note out on every other evening", async () => {
+    await expect(sentBody("2026-12-26")).resolves.toBe(AWAY_MESSAGE);
   });
 });
 

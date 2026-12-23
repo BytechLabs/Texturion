@@ -326,48 +326,29 @@ private val CONTACT_FIELDS_FR = mapOf(
 private val LEAVE_EN = mapOf(
     "settings.leaveTitle" to "Leave this workspace",
     "settings.leaveIntro" to
-        "End your own access to this workspace. You can do this yourself — you " +
-        "don't need to ask an owner.",
-    "settings.leaveAccessEnds" to
-        "Your access ends straight away, on every device you're signed in on.",
-    "settings.leaveWorkReturns" to
-        "Anything you were working on goes back to the team, so nothing is left " +
-        "pointing at someone who has gone.",
-    "settings.leaveHistoryStays" to
-        "Messages you sent stay on the record under your name. Leaving doesn't " +
-        "erase your work, and isn't meant to.",
-    "settings.leaveComeBack" to
-        "To come back, someone in the workspace has to invite you again.",
+        "End your own access to {workspace}. Your open work goes back to the " +
+        "team.",
     "settings.leaveAction" to "Leave workspace",
     "settings.leavePending" to "Leaving…",
     "settings.leaveConfirmTitle" to "Leave {workspace}?",
     "settings.leaveConfirmBody" to
-        "Your access ends now and your open work goes back to the team. To come " +
-        "back, someone will need to invite you again.",
+        "Your access ends now, on every device. Messages you sent stay, and " +
+        "your open work goes back to the team. To come back, someone will need " +
+        "to invite you again.",
     "settings.leaveStay" to "Stay",
 )
 
 private val LEAVE_FR = mapOf(
     "settings.leaveTitle" to "Quitter cet espace de travail",
     "settings.leaveIntro" to
-        "Mettez fin vous-même à votre accès à cet espace de travail. Vous pouvez " +
-        "le faire vous-même — vous n'avez pas à le demander à un propriétaire.",
-    "settings.leaveAccessEnds" to
-        "Votre accès prend fin immédiatement, sur chaque appareil où vous êtes " +
-        "connecté.",
-    "settings.leaveWorkReturns" to
-        "Tout ce sur quoi vous travailliez retourne à l'équipe : rien ne reste " +
-        "rattaché à quelqu'un qui est parti.",
-    "settings.leaveHistoryStays" to
-        "Les textos que vous avez envoyés restent au dossier sous votre nom. " +
-        "Partir n'efface pas votre travail, et ce n'est pas le but.",
-    "settings.leaveComeBack" to
-        "Pour revenir, quelqu'un de l'espace de travail doit vous réinviter.",
+        "Mettez fin à votre accès à {workspace}. Votre travail en cours " +
+        "retourne à l'équipe.",
     "settings.leaveAction" to "Quitter l'espace de travail",
     "settings.leavePending" to "Départ en cours…",
     "settings.leaveConfirmTitle" to "Quitter {workspace} ?",
     "settings.leaveConfirmBody" to
-        "Votre accès prend fin maintenant et votre travail en cours retourne à " +
+        "Votre accès prend fin maintenant, sur tous vos appareils. Les textos " +
+        "que vous avez envoyés restent, et votre travail en cours retourne à " +
         "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay" to "Rester",
 )
@@ -916,12 +897,11 @@ private val CALLING_EN = mapOf(
     "settings.textBackReadOnly" to
         "Only owners and admins can change the missed-call text-back.",
 
-    "settings.voicemailTitle" to "Voicemail greeting",
+    "settings.voicemailTitle" to "Voicemail",
     "settings.voicemailIntro" to
-        "When nobody answers in the app, the caller hears this greeting and can " +
-        "leave a message up to two minutes. Voicemails land in the call log and the " +
-        "caller's conversation, ready to play.",
-    "settings.voicemailPreviewLabel" to "What callers hear",
+        "When nobody answers, callers hear your greeting and can leave a message.",
+    "settings.voicemailPreviewLabel" to "Callers hear",
+    "settings.voicemailReadAloud" to "Read aloud to callers.",
     "settings.voicemailSaveAction" to "Save greeting",
     "settings.voicemailSaved" to "Voicemail greeting saved.",
     "settings.voicemailReadOnly" to
@@ -990,6 +970,7 @@ private val CALLING_EN = mapOf(
         "After hours, the caller goes straight to your greeting instead of ringing " +
         "out first — unless somebody is on call, who still rings.",
     "settings.afterHoursUpdated" to "After-hours calling updated.",
+    "settings.afterHoursUsualGreeting" to "Your usual greeting",
     "settings.afterHoursReadOnly" to
         "Only owners and admins can change after-hours calling.",
 
@@ -1093,13 +1074,11 @@ private val CALLING_FR = mapOf(
         "Seuls les propriétaires et les administrateurs peuvent modifier la réponse " +
         "aux appels manqués.",
 
-    "settings.voicemailTitle" to "Message d'accueil de la boîte vocale",
+    "settings.voicemailTitle" to "Messagerie vocale",
     "settings.voicemailIntro" to
-        "Quand personne ne répond dans l'application, l'appelant entend ce message " +
-        "d'accueil et peut laisser un message d'au plus deux minutes. Les messages " +
-        "vocaux arrivent dans le journal d'appels et dans la conversation de " +
-        "l'appelant, prêts à être écoutés.",
-    "settings.voicemailPreviewLabel" to "Ce que les appelants entendent",
+        "Quand personne ne répond, l'appelant entend votre message et peut en laisser un.",
+    "settings.voicemailPreviewLabel" to "L'appelant entend",
+    "settings.voicemailReadAloud" to "Lu à voix haute aux appelants.",
     "settings.voicemailSaveAction" to "Enregistrer le message d'accueil",
     "settings.voicemailSaved" to "Message d'accueil enregistré.",
     "settings.voicemailReadOnly" to
@@ -1181,6 +1160,7 @@ private val CALLING_FR = mapOf(
         "lieu de faire sonner d'abord — sauf si quelqu'un est de garde, auquel cas " +
         "son téléphone sonne.",
     "settings.afterHoursUpdated" to "Appels après les heures mis à jour.",
+    "settings.afterHoursUsualGreeting" to "Votre message d'accueil habituel",
     "settings.afterHoursReadOnly" to
         "Seuls les propriétaires et les administrateurs peuvent modifier les appels " +
         "après les heures.",

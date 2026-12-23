@@ -94,6 +94,7 @@ class SettingsSearchParityTest {
         assertTrue(results.none { it.entry.section == "workspace" || it.entry.section == "hours" })
         // Their own settings are still found.
         assertTrue(searchPhoneSettings("password", "en", "member").isNotEmpty())
+        assertTrue(searchPhoneSettings("leave", "en", "member").any { it.entry.anchor == "leave-workspace" })
         // An owner finds the workspace one.
         assertTrue(searchPhoneSettings("time zone", "en", "owner").any { it.entry.id == "workspace:time-zone" })
     }

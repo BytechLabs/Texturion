@@ -9,7 +9,6 @@ struct WorkspaceSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
-    var onLeft: @MainActor () -> Void = {}
 
     var body: some View {
         NameCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
@@ -30,12 +29,6 @@ struct WorkspaceSectionView: View {
         // those are about when we contact people, this is about what we know
         // about them.
         ContactFieldsCard(scope: scope)
-        // #406: everyone except the owner can end their own access. An owner
-        // leaving would strand a workspace nobody can administer (#332), which
-        // is why they are the one person this is not offered to.
-        if scope.role != "owner" {
-            LeaveWorkspaceCard(scope: scope, company: company, onLeft: onLeft)
-        }
     }
 }
 
