@@ -52,8 +52,8 @@ import type {
   SpamReviewItem,
 } from "@/lib/api/types";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
-import { callOutcomeLabel } from "@/lib/format/call";
-import { contactDisplayName, formatPhone } from "@/lib/format/phone";
+import { callerName, callOutcomeLabel, knownCaller } from "@/lib/format/call";
+import { contactDisplayName } from "@/lib/format/phone";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { formatTimestamp } from "@/lib/format/time";
@@ -428,16 +428,9 @@ function TriageTaskRow({ task }: { task: ForYouTriageTask }) {
 
 const RECENT_CALLS_LIMIT = 3;
 
-/** Caller display, /calls vocabulary: name → formatted number → unknown. */
-function recentCallerName(call: Call, unknown: string): string {
-  if (call.contact_name) return call.contact_name;
-  if (call.caller_e164) return formatPhone(call.caller_e164);
-  return unknown;
-}
-
 function RecentCallRow({ call }: { call: Call }) {
   const t = useT();
-  const name = recentCallerName(call, t("inbox.forYouUnknownCaller"));
+  const name = callerName(call, t);
   // The /calls accent rule (#64): INBOUND misses are the one warning-tinted
   // element; everything else (answered, voicemail, outbound) stays quiet.
   const missedInbound =
@@ -447,7 +440,7 @@ function RecentCallRow({ call }: { call: Call }) {
       href={call.conversation_id ? `/inbox/${call.conversation_id}` : "/calls"}
       copyNumber={call.contact_name ? null : call.caller_e164}
     >
-      <Avatar name={name} />
+      <Avatar name={knownCaller(call) ?? ""} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <span className="min-w-0 truncate text-[13.5px] font-semibold text-app-ink">

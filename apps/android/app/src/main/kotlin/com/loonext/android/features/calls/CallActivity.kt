@@ -524,10 +524,10 @@ internal fun RingingSurface(
         Spacer(Modifier.weight(0.5f))
         CallPhaseBadge(CallPhase.RINGING)
         Spacer(Modifier.height(30.dp))
-        CallerAvatar(hero, size = 128.dp, ringing = true)
+        CallerAvatar(hero.orEmpty(), size = 128.dp, ringing = true)
         Spacer(Modifier.height(28.dp))
         Text(
-            hero,
+            hero ?: t("contactsTasks.callUnknownCaller"),
             style = MaterialTheme.typography.headlineMedium.copy(fontSize = 33.sp),
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,

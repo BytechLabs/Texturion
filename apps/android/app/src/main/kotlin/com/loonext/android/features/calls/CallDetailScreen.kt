@@ -104,9 +104,9 @@ private fun CallDetailBody(
     onOpenContact: (String) -> Unit,
     onOpenTask: (String) -> Unit,
 ) {
-    val who = callerDisplayName(call)
-    val transcript = callTranscriptState(call)
     val locale = LocalAppLocale.current
+    val who = callerDisplayName(call, locale)
+    val transcript = callTranscriptState(call)
     val routingReason = callRoutingReason(call.routing, locale)
     val endReason = callEndReason(call.ended_reason, locale)
     var linked by remember(call.id) { mutableStateOf(emptyList<LinkedSourceTask>()) }
