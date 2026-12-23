@@ -40,8 +40,7 @@ export default function NativeCaptchaPage() {
   const t = useT();
   const siteKey = publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
-  const handleToken = useCallback((token: string | null) => {
-    if (!token) return;
+  const handleToken = useCallback((token: string) => {
     window.LoonextCaptcha?.postToken(token);
     window.webkit?.messageHandlers?.loonextCaptcha?.postMessage(token);
   }, []);
