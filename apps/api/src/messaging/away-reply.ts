@@ -21,7 +21,7 @@
  * inbound ingest (the message is already stored + threaded). The guard's own
  * throttle makes a sweeper replay safe (a re-run within the window is throttled).
  */
-import { copyForContact, effectiveAwayMessage, isAfterHours, resolveNumberIdentity } from "@loonext/shared";
+import { closureReason, copyForContact, effectiveAwayMessage, resolveNumberIdentity } from "@loonext/shared";
 import type { BusinessHours, HoursException } from '@loonext/shared';
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -204,16 +204,13 @@ export async function maybeSendAwayReply(
   // This is the case the away-reply matters MOST for — on an ordinary evening
   // the customer knows why nobody replied; on a holiday, silence is ambiguous
   // and they resolve it by calling somebody else.
-  if (
-    !isAfterHours(
-      identity.timezone.value,
-      (identity.businessHours.value as BusinessHours | null) ?? {},
-      args.atUtc,
-      identity.businessHoursExceptions.value as HoursException[] | null,
-    )
-  ) {
-    return;
-  }
+  const closure = closureReason(
+    identity.timezone.value,
+    (identity.businessHours.value as BusinessHours | null) ?? {},
+    args.atUtc,
+    identity.businessHoursExceptions.value as HoursException[] | null,
+  );
+  if (!closure) return;
 
   // §7 send gates (subscription active, US/CA destination registration-clear).
   // These are per-destination and would 403/402 a not-ready send; a throw here
@@ -221,7 +218,9 @@ export async function maybeSendAwayReply(
   const clearance = await runPreSendGates(env, args.companyId, slice.to);
 
   // Merge fields into the owner-authored away message at send time.
-  const body = applySendMergeFields(identity.awayMessage.value ?? message, {
+  const awayMessage = identity.awayMessage.value ?? message;
+  const template = closure.note ? `${closure.note}\n\n${awayMessage}` : awayMessage;
+  const body = applySendMergeFields(template, {
     contactName: slice.contactName,
     businessName: identity.label.value,
   });
