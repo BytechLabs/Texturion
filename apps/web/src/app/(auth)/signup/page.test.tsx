@@ -3,6 +3,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { stubTurnstile } from "@/test/turnstile";
+
 import SignupPage from "./page";
 
 const auth = vi.hoisted(() => ({
@@ -18,30 +20,23 @@ vi.mock("@/lib/analytics/events", () => ({
   trackSignupCompleted: () => {},
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
-vi.mock("@/components/auth/turnstile", () => ({
-  Turnstile: ({ onToken }: { onToken: (token: string) => void }) => (
-    <>
-      <button type="button" onClick={() => onToken("signup-token")}>Verify signup</button>
-      <button type="button" onClick={() => onToken("resend-token")}>Verify resend</button>
-    </>
-  ),
-}));
-
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   window.history.replaceState(null, "", "/");
   window.sessionStorage.clear();
+  delete window.turnstile;
 });
 
 it("requires a fresh captcha and keeps the plan when resending after a minute", async () => {
   vi.useFakeTimers();
+  const widget = stubTurnstile();
   window.history.replaceState(null, "", "/signup?plan=pro");
-  render(<SignupPage />);
+  await act(async () => { render(<SignupPage />); });
   fireEvent.change(screen.getByLabelText(/name/i), { target: { value: "Ana" } });
   fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "ana@example.test" } });
   fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: "example-password" } });
-  fireEvent.click(screen.getByRole("button", { name: "Verify signup" }));
+  await widget.pass("signup-token");
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   });
@@ -50,14 +45,15 @@ it("requires a fresh captcha and keeps the plan when resending after a minute", 
   const resend = screen.getByRole("button", { name: "Resend confirmation email" });
   expect(resend.hasAttribute("disabled")).toBe(true);
   await act(async () => { await vi.advanceTimersByTimeAsync(59_999); });
-  expect(screen.queryByRole("button", { name: "Verify resend" })).toBeNull();
+  expect(widget.render).toHaveBeenCalledOnce();
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-  expect(resend.hasAttribute("disabled")).toBe(true);
+  expect(widget.render).toHaveBeenCalledTimes(2);
 
-  fireEvent.click(screen.getByRole("button", { name: "Verify resend" }));
   await act(async () => {
     fireEvent.click(resend);
   });
+  expect(auth.resend).not.toHaveBeenCalled();
+  await widget.pass("resend-token");
 
   expect(auth.resend).toHaveBeenCalledExactlyOnceWith({
     type: "signup",

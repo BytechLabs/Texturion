@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronsUpDown, Phone } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, Copy, Phone } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -9,9 +9,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
+import { CopyablePhoneNumber, phoneCopyOnHover, useCopyPhoneNumber } from "@/components/ui/copyable-phone-number";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/i18n/provider";
 import { useMeCompany } from "@/lib/api/me-company";
@@ -83,16 +85,11 @@ export function usePhoneLine() {
   return useContext(PhoneLineContext);
 }
 
-export function PhoneLineNavigation({ children, rail = false }: { children: ReactNode; rail?: boolean }) {
-  const t = useT();
+/** The company's lines, for the sidebar's switcher and the phone's menu. */
+function LineMenuItems() {
   const pathname = usePathname();
   const router = useRouter();
   const { lines, selected, select } = usePhoneLine();
-  const groupId = useId();
-  const [closedOn, setClosedOn] = useState<string | null>(null);
-  const open = closedOn !== pathname;
-
-  if (!selected) return children;
 
   function choose(id: string) {
     if (id === selected?.id) return;
@@ -108,6 +105,67 @@ export function PhoneLineNavigation({ children, rail = false }: { children: Reac
     }
   }
 
+  return lines.map((line) => (
+    <DropdownMenuItem key={line.id} onSelect={() => choose(line.id)} aria-current={line.id === selected?.id ? "true" : undefined}>
+      <LineName line={line} />
+      {line.id === selected?.id && <Check className="size-4" aria-hidden />}
+    </DropdownMenuItem>
+  ));
+}
+
+function LineName({ line }: { line: PhoneLine }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate">{line.name}</span>
+      {line.name !== line.number && <span className="block truncate text-xs text-muted-foreground">{line.number}</span>}
+    </span>
+  );
+}
+
+/**
+ * The phone's version of the line switcher: one button at the end of the
+ * Inbox, Calls and Scheduled row. A crew with one number still needs it, to
+ * read that number out or copy it for a customer.
+ */
+export function PhoneLineMenu() {
+  const t = useT();
+  const { lines, selected } = usePhoneLine();
+  const copyPhoneNumber = useCopyPhoneNumber();
+  if (!selected) return null;
+  const several = lines.length > 1;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${t("shell.phoneLine")}: ${selected.name}`}
+        className="tap-target flex h-9 min-w-11 shrink-[999] items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-app-muted hover:bg-app-line-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Phone className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+        {several && <span className="min-w-0 truncate">{selected.name}</span>}
+        <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        {several ? <LineMenuItems /> : <DropdownMenuLabel><LineName line={selected} /></DropdownMenuLabel>}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => { void copyPhoneNumber(selected.e164); }}>
+          <Copy className="size-4" strokeWidth={1.75} aria-hidden />
+          {t("recordMenu.copyNumber")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function PhoneLineNavigation({ children, rail = false }: { children: ReactNode; rail?: boolean }) {
+  const t = useT();
+  const pathname = usePathname();
+  const { lines, selected } = usePhoneLine();
+  const groupId = useId();
+  const [closedOn, setClosedOn] = useState<string | null>(null);
+  const open = closedOn !== pathname;
+
+  if (!selected) return children;
+
   const switchLabel = t("shell.switchNumber");
   const switcher = (
     <DropdownMenu>
@@ -116,8 +174,8 @@ export function PhoneLineNavigation({ children, rail = false }: { children: Reac
           <DropdownMenuTrigger
             aria-label={switchLabel}
             className={cn(
-              "tap-target grid shrink-0 place-items-center rounded-lg text-app-muted hover:bg-app-line-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              rail ? "h-10 w-full" : "size-11 lg:h-9 lg:w-7",
+              "grid shrink-0 place-items-center rounded-lg text-app-muted hover:bg-app-line-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              rail ? "h-10 w-full" : "h-9 w-7",
             )}
           >
             {rail ? <Phone className="size-5" aria-hidden /> : <ChevronsUpDown className="size-4" aria-hidden />}
@@ -126,15 +184,7 @@ export function PhoneLineNavigation({ children, rail = false }: { children: Reac
         <TooltipContent side={rail ? "right" : "top"}>{rail ? `${switchLabel} · ${selected.name}` : switchLabel}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent side={rail ? "right" : "bottom"} align="start" className="w-56">
-        {lines.map((line) => (
-          <DropdownMenuItem key={line.id} onSelect={() => choose(line.id)} aria-current={line.id === selected.id ? "true" : undefined}>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{line.name}</span>
-              {line.name !== line.number && <span className="block truncate text-xs text-muted-foreground">{line.number}</span>}
-            </span>
-            {line.id === selected.id && <Check className="size-4" aria-hidden />}
-          </DropdownMenuItem>
-        ))}
+        <LineMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -149,9 +199,8 @@ export function PhoneLineNavigation({ children, rail = false }: { children: Reac
           aria-expanded={open}
           aria-controls={groupId}
           onClick={() => setClosedOn(open ? pathname : null)}
-          className="tap-target flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[9px] px-2.5 text-left text-app-ink-soft hover:bg-app-line-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-10 lg:gap-1.5 lg:px-2"
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-[9px] px-2 text-left text-app-ink-soft hover:bg-app-line-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Phone className="size-4 shrink-0 text-app-muted lg:hidden" strokeWidth={1.75} aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-semibold">{selected.name}</span>
             {selected.name !== selected.number && <span className="block truncate text-[11px] text-app-muted">{selected.number}</span>}
@@ -161,7 +210,7 @@ export function PhoneLineNavigation({ children, rail = false }: { children: Reac
         <CopyablePhoneNumber
           number={selected.e164}
           iconOnly
-          className={cn("grid size-11 shrink-0 place-items-center rounded-lg text-app-muted hover:bg-app-line-soft lg:h-9 lg:w-7", phoneCopyOnHover)}
+          className={cn("grid h-9 w-7 shrink-0 place-items-center rounded-lg text-app-muted hover:bg-app-line-soft", phoneCopyOnHover)}
         />
         {lines.length > 1 && switcher}
       </div>

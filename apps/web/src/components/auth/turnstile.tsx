@@ -1,38 +1,49 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import type { Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { Ref } from "react";
 
 import { useT } from "@/i18n/provider";
+import { cn } from "@/lib/utils";
 
 /**
  * Cloudflare Turnstile widget (SPEC §10 front door). Rendered on the auth
  * screens only when NEXT_PUBLIC_TURNSTILE_SITE_KEY is configured; Supabase
- * Auth verifies the token server-side, so the pages block submit until the
- * widget hands one over.
+ * Auth verifies the token server-side, so no attempt is sent without one.
  *
- * The challenge script is loaded here with the explicit render API — no npm
+ * The check runs by itself while somebody fills in the form and takes no room
+ * unless Cloudflare needs them to do something. The form's button stays live:
+ * pressing it before the check is done waits for the token, so nobody faces a
+ * greyed-out button with no reason beside it.
+ *
+ * The challenge script is loaded here with the explicit render API: no npm
  * dependency, one shared script tag per session.
  */
 
-/** Imperative surface for parents: Supabase consumes a captcha token on every
- *  auth attempt (they're single-use), so a failed submit must reset the widget
- *  to mint a fresh token before the user retries. */
 export interface TurnstileHandle {
+  /** The token for one attempt, once the check passes. Null when it could not
+   *  pass, which the widget itself explains. Tokens are single-use. */
+  takeToken: () => Promise<string | null>;
+  /** Runs the check again, after a refused attempt spent the last token. */
   reset: () => void;
 }
+
+type CheckStatus = "checking" | "needs_visitor" | "passed" | "failed";
 
 interface TurnstileApi {
   render: (
     container: HTMLElement,
     options: {
       sitekey: string;
+      appearance: "interaction-only";
       callback: (token: string) => void;
       "expired-callback": () => void;
-      "error-callback": () => void;
+      "error-callback": () => boolean;
+      "before-interactive-callback": () => void;
+      "after-interactive-callback": () => void;
+      "unsupported-callback": () => void;
     },
   ) => string;
-  reset: (widgetId: string) => void;
   remove: (widgetId: string) => void;
 }
 
@@ -42,6 +53,9 @@ declare global {
   }
 }
 
+/** How long a pressed button waits on a silent check before saying so. */
+const STALLED_AFTER_MS = 20_000;
+
 const SCRIPT_SRC =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
@@ -50,6 +64,7 @@ const SCRIPT_SRC =
 let scriptPromise: Promise<void> | null = null;
 
 function loadTurnstileScript(): Promise<void> {
+  if (window.turnstile) return Promise.resolve();
   scriptPromise ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = SCRIPT_SRC;
@@ -70,15 +85,18 @@ export function Turnstile({
   ref,
 }: {
   siteKey: string;
-  /** Called with a fresh token, and with null when the token expires or the
-   *  challenge errors — the parent must re-block submit on null. */
-  onToken: (token: string | null) => void;
+  /** For a page with no form of its own, which passes each token straight on. */
+  onToken?: (token: string) => void;
   ref?: Ref<TurnstileHandle>;
 }) {
   const t = useT();
+  const [status, setStatus] = useState<CheckStatus>("checking");
+  const [waiting, setWaiting] = useState(false);
+  /** A new number draws a new widget. */
+  const [run, setRun] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
-  const widgetIdRef = useRef<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const tokenRef = useRef<string | null>(null);
+  const waiterRef = useRef<((token: string | null) => void) | null>(null);
 
   // Track the latest callback without re-rendering the widget when the parent
   // re-renders with a new function identity.
@@ -87,56 +105,115 @@ export function Turnstile({
     onTokenRef.current = onToken;
   });
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      reset() {
-        if (widgetIdRef.current !== null) {
-          window.turnstile?.reset(widgetIdRef.current);
-        }
-      },
-    }),
-    [],
+  /** Answers a waiting button, if there is one. */
+  const answer = useCallback((token: string | null) => {
+    const waiter = waiterRef.current;
+    waiterRef.current = null;
+    setWaiting(false);
+    waiter?.(token);
+    return waiter !== null;
+  }, []);
+
+  const pass = useCallback(
+    (token: string) => {
+      setStatus("passed");
+      onTokenRef.current?.(token);
+      if (!answer(token)) tokenRef.current = token;
+    },
+    [answer],
   );
+
+  const fail = useCallback(() => {
+    tokenRef.current = null;
+    setStatus("failed");
+    answer(null);
+  }, [answer]);
+
+  const restart = () => {
+    tokenRef.current = null;
+    setStatus("checking");
+    setRun((previous) => previous + 1);
+  };
+
+  useImperativeHandle(ref, () => ({
+    takeToken() {
+      const token = tokenRef.current;
+      if (token !== null) {
+        tokenRef.current = null;
+        return Promise.resolve(token);
+      }
+      if (status === "failed") restart();
+      setWaiting(true);
+      return new Promise((resolve) => {
+        waiterRef.current = resolve;
+      });
+    },
+    reset: restart,
+  }));
 
   useEffect(() => {
     let cancelled = false;
+    let widgetId: string | null = null;
     loadTurnstileScript()
       .then(() => {
         if (cancelled || !containerRef.current || !window.turnstile) return;
-        widgetIdRef.current = window.turnstile.render(containerRef.current, {
+        widgetId = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
-          callback: (token) => onTokenRef.current(token),
-          "expired-callback": () => onTokenRef.current(null),
-          "error-callback": () => onTokenRef.current(null),
+          appearance: "interaction-only",
+          callback: pass,
+          // Turnstile replaces an expired token by itself.
+          "expired-callback": () => {
+            tokenRef.current = null;
+            setStatus("checking");
+          },
+          // It also retries by itself, so a later pass clears the message.
+          "error-callback": () => {
+            fail();
+            return true;
+          },
+          "before-interactive-callback": () => setStatus("needs_visitor"),
+          "after-interactive-callback": () => setStatus("checking"),
+          "unsupported-callback": fail,
         });
       })
       .catch(() => {
-        // Script blocked or offline: no widget means no token, so submit
-        // stays gated — surface why instead of a silently dead button.
-        if (!cancelled) setFailed(true);
+        // Script blocked or offline.
+        if (!cancelled) fail();
       });
     return () => {
       cancelled = true;
-      if (widgetIdRef.current !== null) {
-        window.turnstile?.remove(widgetIdRef.current);
-        widgetIdRef.current = null;
-      }
+      if (widgetId !== null) window.turnstile?.remove(widgetId);
     };
-  }, [siteKey]);
+  }, [siteKey, run, pass, fail]);
 
+  useEffect(() => {
+    if (!waiting || status !== "checking") return;
+    const timer = window.setTimeout(fail, STALLED_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, status, fail]);
+
+  useEffect(() => () => { answer(null); }, [answer]);
+
+  const needsVisitor = status === "needs_visitor";
+  const silent = !needsVisitor && !waiting && status !== "failed";
   return (
-    <div data-slot="turnstile" className="space-y-2">
-      {/* min-height matches the normal-size widget (65px) to avoid the form
-          jumping when the challenge iframe appears. Named as a group so the
-          injected challenge iframe has context in the accessibility tree. */}
+    // Out of the form's flow while it has nothing to show, so the form's
+    // spacing leaves no gap where the check is running.
+    <div data-slot="turnstile" className={cn("space-y-2", silent && "absolute")}>
+      {/* Named as a group so the injected challenge iframe has context in the
+          accessibility tree. 65px is the widget's own height. */}
       <div
         ref={containerRef}
         role="group"
         aria-label={t("onboarding.securityCheckAria")}
-        className="min-h-[65px]"
+        className={cn(needsVisitor && "min-h-[65px]")}
       />
-      {failed && (
+      {(needsVisitor || (waiting && status === "checking")) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t(needsVisitor ? "onboarding.securityCheckNeedsYou" : "onboarding.securityCheckRunning")}
+        </p>
+      )}
+      {status === "failed" && (
         <p role="alert" className="text-sm text-destructive">
           {t("onboarding.securityCheckFailed")}
         </p>

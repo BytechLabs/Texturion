@@ -70,14 +70,12 @@ export default function SignupPage() {
     return () => window.clearTimeout(timeout);
   }, [resendAvailableAt]);
 
-  // Optional Turnstile gate (SPEC §10 front door). When the site key is
-  // configured, Supabase Auth verifies the token server-side, so submit stays
-  // blocked until the widget hands one over; when it isn't, signup behaves
-  // exactly as before.
+  // Optional Turnstile check (SPEC §10 front door). When the site key is
+  // configured, Supabase Auth verifies the token server-side, so submitting
+  // waits for one; when it isn't, there is no check.
   const siteKey = publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
-  const canResend = !resendSending && resendAvailableAt === null && (!siteKey || captchaToken !== null);
+  const canResend = !resendSending && resendAvailableAt === null;
 
   // The /pricing plan builder lands here with ?plan=…&modules=… and promises
   // "what you build here is exactly what checkout starts from". Validate +
@@ -110,6 +108,8 @@ export default function SignupPage() {
 
   async function onSubmit(values: FormValues) {
     setServerError(null);
+    const captchaToken = await turnstileRef.current?.takeToken();
+    if (captchaToken === null) return;
     trackSignupStarted("email", planIntent);
     const { data, error } = await getSupabaseBrowser().auth.signUp({
       email: values.email,
@@ -120,13 +120,12 @@ export default function SignupPage() {
         // Carries the plan intent through the confirm-email round trip — the
         // onboarding dispatcher re-stashes it from the URL on landing.
         emailRedirectTo: `${window.location.origin}${onboardingPath}`,
-        captchaToken: captchaToken ?? undefined,
+        captchaToken,
       },
     });
     if (error) {
       // Captcha tokens are single-use — mint a fresh one before a retry.
       turnstileRef.current?.reset();
-      setCaptchaToken(null);
       setServerError(authErrorMessage(error, t));
       return;
     }
@@ -137,8 +136,6 @@ export default function SignupPage() {
       router.refresh();
       return;
     }
-    // The token was consumed; "Start over" remounts the widget for a new one.
-    setCaptchaToken(null);
     setResendAvailableAt(Date.now() + RESEND_COOLDOWN_MS);
     setConfirmationEmail(values.email);
   }
@@ -148,8 +145,11 @@ export default function SignupPage() {
     setResendSending(true);
     setServerError(null);
     setResent(false);
-    const token = captchaToken;
-    setCaptchaToken(null);
+    const captchaToken = await turnstileRef.current?.takeToken();
+    if (captchaToken === null) {
+      setResendSending(false);
+      return;
+    }
     setResendAvailableAt(Date.now() + RESEND_COOLDOWN_MS);
     try {
       const { error } = await getSupabaseBrowser().auth.resend({
@@ -157,7 +157,7 @@ export default function SignupPage() {
         email: confirmationEmail,
         options: {
           emailRedirectTo: `${window.location.origin}${onboardingPath}`,
-          captchaToken: token ?? undefined,
+          captchaToken,
         },
       });
       if (error) setServerError(authErrorMessage(error, t));
@@ -184,7 +184,7 @@ export default function SignupPage() {
         </p>
         <p className="text-sm text-muted-foreground">{t("onboarding.confirmationCheckSpam")}</p>
         {siteKey && resendAvailableAt === null && (
-          <Turnstile siteKey={siteKey} onToken={setCaptchaToken} />
+          <Turnstile ref={turnstileRef} siteKey={siteKey} />
         )}
         <Button
           type="button"
@@ -207,7 +207,6 @@ export default function SignupPage() {
             onClick={() => {
               setConfirmationEmail(null);
               setResendAvailableAt(null);
-              setCaptchaToken(null);
               setResent(false);
               setServerError(null);
             }}
@@ -304,26 +303,13 @@ export default function SignupPage() {
               </FormItem>
             )}
           />
-          {siteKey && (
-            <Turnstile
-              ref={turnstileRef}
-              siteKey={siteKey}
-              onToken={setCaptchaToken}
-            />
-          )}
+          {siteKey && <Turnstile ref={turnstileRef} siteKey={siteKey} />}
           {serverError && (
             <p role="alert" className="text-sm text-destructive">
               {serverError}
             </p>
           )}
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={
-              form.formState.isSubmitting ||
-              (siteKey !== undefined && captchaToken === null)
-            }
-          >
+          <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t("onboarding.creatingAccount")
               : t("onboarding.createAccountAction")}

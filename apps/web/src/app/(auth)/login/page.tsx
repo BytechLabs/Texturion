@@ -63,7 +63,6 @@ function LoginForm() {
   // Supabase's captcha setting gates signInWithPassword too, so login carries
   // the same optional Turnstile token as signup (SPEC §10 front door).
   const siteKey = publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
 
   // Surface a failed OAuth sign-in (the /auth/callback route redirects here with
@@ -93,16 +92,17 @@ function LoginForm() {
 
   async function onSubmit(values: FormValues) {
     setServerError(null);
+    const captchaToken = await turnstileRef.current?.takeToken();
+    if (captchaToken === null) return;
     const supabase = getSupabaseBrowser();
     const { error } = await supabase.auth.signInWithPassword({
       email: values.email,
       password: values.password,
-      options: { captchaToken: captchaToken ?? undefined },
+      options: { captchaToken },
     });
     if (error) {
       // Captcha tokens are single-use — mint a fresh one before a retry.
       turnstileRef.current?.reset();
-      setCaptchaToken(null);
       setServerError(authErrorMessage(error, t));
       return;
     }
@@ -214,26 +214,13 @@ function LoginForm() {
               </FormItem>
             )}
           />
-          {siteKey && (
-            <Turnstile
-              ref={turnstileRef}
-              siteKey={siteKey}
-              onToken={setCaptchaToken}
-            />
-          )}
+          {siteKey && <Turnstile ref={turnstileRef} siteKey={siteKey} />}
           {serverError && (
             <p role="alert" className="text-sm text-destructive">
               {serverError}
             </p>
           )}
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={
-              form.formState.isSubmitting ||
-              (siteKey !== undefined && captchaToken === null)
-            }
-          >
+          <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t("onboarding.loggingIn")
               : t("onboarding.logIn")}

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLeaveTransition } from "@/components/ui/motion";
 import { undoableToast } from "@/components/ui/optimistic-undo";
+import { PageFrame } from "@/components/ui/page-frame";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { formatDue } from "@/components/tasks/task-format";
@@ -772,7 +773,7 @@ export function ForYouView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-6 md:px-6 md:py-8 lg:max-w-5xl xl:max-w-7xl">
+    <PageFrame>
       <PageHeader
         className="mb-6"
         title={t("inbox.forYouTitle")}
@@ -870,7 +871,7 @@ export function ForYouView() {
           lineFiltered={selectedLineId !== undefined}
         />
       ))}
-    </div>
+    </PageFrame>
   );
 }
 

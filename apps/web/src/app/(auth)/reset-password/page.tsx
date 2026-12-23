@@ -46,7 +46,6 @@ export default function ResetPasswordPage() {
   // Supabase's captcha setting gates resetPasswordForEmail too, so this form
   // carries the same optional Turnstile token as signup (SPEC §10 front door).
   const siteKey = publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
 
   const schema = useMemo(() => makeSchema(t), [t]);
@@ -57,17 +56,18 @@ export default function ResetPasswordPage() {
 
   async function onSubmit(values: FormValues) {
     setServerError(null);
+    const captchaToken = await turnstileRef.current?.takeToken();
+    if (captchaToken === null) return;
     const { error } = await getSupabaseBrowser().auth.resetPasswordForEmail(
       values.email,
       {
         redirectTo: `${window.location.origin}/update-password`,
-        captchaToken: captchaToken ?? undefined,
+        captchaToken,
       },
     );
     if (error) {
       // Captcha tokens are single-use — mint a fresh one before a retry.
       turnstileRef.current?.reset();
-      setCaptchaToken(null);
       setServerError(authErrorMessage(error, t));
       return;
     }
@@ -130,26 +130,13 @@ export default function ResetPasswordPage() {
               </FormItem>
             )}
           />
-          {siteKey && (
-            <Turnstile
-              ref={turnstileRef}
-              siteKey={siteKey}
-              onToken={setCaptchaToken}
-            />
-          )}
+          {siteKey && <Turnstile ref={turnstileRef} siteKey={siteKey} />}
           {serverError && (
             <p role="alert" className="text-sm text-destructive">
               {serverError}
             </p>
           )}
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={
-              form.formState.isSubmitting ||
-              (siteKey !== undefined && captchaToken === null)
-            }
-          >
+          <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t("onboarding.sending")
               : t("onboarding.sendResetLink")}
