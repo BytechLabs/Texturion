@@ -88,8 +88,8 @@ fun NewTaskSheet(
     val tags = rememberCacheFirst(graph.storeCache, CacheKeys.inboxTags(companyId)) {
         mutations.tags(companyId).data
     }.valueOrNull().orEmpty()
-    val meUserId by produceState("", companyId) {
-        value = attempt { graph.meRepo.me(companyId).user_id }.orEmpty()
+    val meUserId by produceState("") {
+        value = graph.sessionStore.current()?.userId.orEmpty()
     }
 
     val madeAlready by produceState(emptyList<LinkedSourceTask>(), start) {
@@ -143,7 +143,11 @@ fun NewTaskSheet(
                 if (open) onDismiss()
             }
             try {
-                val made = mutations.createNew(companyId, task, start, state.customer, links, now.zone)
+                // The server gives a customer's task to nobody unless told, and the form says "You".
+                val assigneeIds = task.assigneeIds ?: listOfNotNull(graph.sessionStore.current()?.userId)
+                val made = mutations.createNew(
+                    companyId, task.copy(assigneeIds = assigneeIds), start, state.customer, links, now.zone,
+                )
                 created(made)
                 suggestionOutcome(state.suggestion, task, state.address)?.let {
                     graph.aiRepo.reportAiOutcome(companyId, AiOutcome.FEATURE_ENRICH, it)
