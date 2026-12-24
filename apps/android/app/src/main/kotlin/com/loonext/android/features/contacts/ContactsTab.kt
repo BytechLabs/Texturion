@@ -4,7 +4,6 @@ import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.IconSize
-import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.ActiveFilterChip
 import androidx.compose.material.icons.outlined.People
 import com.loonext.android.ui.common.EmptyStateSize
@@ -21,6 +20,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -111,6 +111,8 @@ import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactFieldDef
 import com.loonext.android.core.model.ImportResult
 import com.loonext.android.core.model.Me
+import com.loonext.android.core.model.Capability
+import com.loonext.android.core.model.DuplicatePair
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Tag
@@ -128,15 +130,17 @@ import com.loonext.android.features.contacts.device.ContentResolverDeviceContact
 import com.loonext.android.features.contacts.device.DeviceContactListRow
 import com.loonext.android.features.contacts.device.deviceContactRows
 import com.loonext.android.features.contacts.device.filterDeviceContacts
+import com.loonext.android.core.data.RecordDeletionRepository
+import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.pressScale
+import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -239,6 +243,7 @@ fun ContactsTab(
         mutations = mutations,
         companyId = companyId,
         canImport = canImport,
+        canTag = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
         canDelete = canDeleteRecords(role),
         callerIdName = resolvedMe?.display_name.orEmpty(),
         refreshKey = listRefresh,
@@ -256,6 +261,7 @@ private fun ContactListScreen(
     mutations: ContactMutations,
     companyId: String,
     canImport: Boolean,
+    canTag: Boolean,
     canDelete: Boolean,
     callerIdName: String,
     refreshKey: Int,
@@ -447,6 +453,25 @@ private fun ContactListScreen(
         else -> LoadState.Loading
     }
 
+    val selection = remember(companyId, locale) {
+        ContactSelection(
+            mutations = mutations,
+            deletion = RecordDeletionRepository(graph.api),
+            companyId = companyId,
+            scope = scope,
+            snackbar = snackbar,
+            locale = locale,
+            onChanged = onRefresh,
+        )
+    }
+    // Only what is on screen: a contact that a new search or filter hid is not changed.
+    val picked = rows.filter { it.id in selection.ids }
+    val selecting = picked.isNotEmpty()
+    var mergingPicked by remember { mutableStateOf<DuplicatePair?>(null) }
+    // Saved, because the system's file screen can close this app behind it.
+    var exportingIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    BackHandler(enabled = selecting && LocalShellPageActive.current, onBack = selection::clear)
+
     // Load-more appends into the cached snapshot (or the live search one) so
     // a return visit restores every loaded page.
     fun appendPage(page: Page<Contact>) {
@@ -496,7 +521,11 @@ private fun ContactListScreen(
         exporting = true
         scope.launch {
             try {
-                val csv = mutations.exportCsv(companyId, debouncedQ.ifEmpty { null })
+                val csv = if (exportingIds.isEmpty()) {
+                    mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter)
+                } else {
+                    mutations.exportPicked(companyId, exportingIds)
+                }
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
                         stream.write(csvExportBytes(csv))
@@ -779,6 +808,45 @@ private fun ContactListScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
             Spacer(Modifier.height(14.dp))
+            if (selecting) {
+                ContactSelectionBar(
+                    selection = selection,
+                    picked = picked,
+                    shown = rows,
+                    tags = workspaceTags,
+                    canTag = canTag,
+                    canMerge = canImport,
+                    canDelete = canDelete,
+                    exporting = exporting,
+                    onExport = {
+                        exportingIds = picked.map { it.id }
+                        exportLauncher.launch("contacts.csv")
+                    },
+                    onMerge = { mergingPicked = it },
+                    menuForOne = { contact, expanded, onDismiss ->
+                        ContactRecordMenu(
+                            contact = contact,
+                            expanded = expanded,
+                            onDismiss = onDismiss,
+                            graph = graph,
+                            mutations = mutations,
+                            companyId = companyId,
+                            canDelete = canDelete,
+                            callerIdName = callerIdName,
+                            onOpen = onOpenContact,
+                            onText = onComposeTo,
+                            onChanged = onRefresh,
+                            onMessage = { scope.launch { snackbar.showSnackbar(it) } },
+                            onDeleted = {
+                                selection.clear()
+                                scope.launch {
+                                    snackbar.showContactTrashUndo(graph, companyId, contact.id, locale, onRefresh)
+                                }
+                            },
+                        )
+                    },
+                )
+            }
 
             when (val current = state) {
                 is LoadState.Loading ->
@@ -846,51 +914,7 @@ private fun ContactListScreen(
                                         repo = mutations,
                                         companyId = companyId,
                                         canMerge = canImport,
-                                        onMerged = { result, foldedId ->
-                                            onRefresh()
-                                            // The opt-out union is said out
-                                            // loud: a merge can leave the
-                                            // survivor opted out when the
-                                            // record the user kept was not,
-                                            // and nothing else on screen
-                                            // would tell them.
-                                            //
-                                            // #695: and a merge removes a record
-                                            // from view, so the snackbar offers
-                                            // Undo (docs/UNDO-AUDIT.md). Undo is
-                                            // the unmerge of the record that was
-                                            // folded in.
-                                            scope.launch {
-                                                snackbar.showUndo(
-                                                    AppStrings.translate(
-                                                        locale,
-                                                        if (result.opted_out) {
-                                                            "contactsTasks.mergedOptedOut"
-                                                        } else {
-                                                            "contactsTasks.merged"
-                                                        },
-                                                    ),
-                                                    AppStrings.translate(locale, "inbox.undo"),
-                                                ) {
-                                                    try {
-                                                        mutations.unmerge(companyId, foldedId)
-                                                        onRefresh()
-                                                        snackbar.showSnackbar(
-                                                            AppStrings.translate(
-                                                                locale,
-                                                                "contactsTasks.mergedUndone",
-                                                            ),
-                                                        )
-                                                    } catch (cause: CancellationException) {
-                                                        throw cause
-                                                    } catch (cause: Exception) {
-                                                        snackbar.showSnackbar(
-                                                            cause.userMessage(locale),
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        },
+                                        onMerged = selection::merged,
                                     )
                                 }
                                 itemsIndexed(rows, key = { _, contact -> contact.id }) { index, contact ->
@@ -898,8 +922,13 @@ private fun ContactListScreen(
                                     // outer corners so dividers read as hairlines.
                                     val top = if (index == 0) 22.dp else 0.dp
                                     val bottom = if (index == rows.lastIndex) 22.dp else 0.dp
+                                    val isPicked = contact.id in selection.ids
                                     Surface(
-                                        color = MaterialTheme.colorScheme.surface,
+                                        color = if (isPicked) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        },
                                         shape = RoundedCornerShape(
                                             topStart = top,
                                             topEnd = top,
@@ -911,31 +940,15 @@ private fun ContactListScreen(
                                         Column {
                                             ContactRow(
                                                 contact,
-                                                onClick = { onOpenContact(contact.id) },
-                                                // #712: long-press is the contact's own action menu.
-                                                menu = { expanded, dismiss ->
-                                                    ContactRecordMenu(
-                                                        contact = contact,
-                                                        expanded = expanded,
-                                                        onDismiss = dismiss,
-                                                        graph = graph,
-                                                        mutations = mutations,
-                                                        companyId = companyId,
-                                                        canDelete = canDelete,
-                                                        callerIdName = callerIdName,
-                                                        onOpen = onOpenContact,
-                                                        onText = onComposeTo,
-                                                        onChanged = onRefresh,
-                                                        onMessage = { scope.launch { snackbar.showSnackbar(it) } },
-                                                        onDeleted = {
-                                                            scope.launch {
-                                                                snackbar.showContactTrashUndo(
-                                                                    graph, companyId, contact.id, locale, onRefresh,
-                                                                )
-                                                            }
-                                                        },
-                                                    )
+                                                onClick = {
+                                                    if (selecting) {
+                                                        selection.toggle(contact.id)
+                                                    } else {
+                                                        onOpenContact(contact.id)
+                                                    }
                                                 },
+                                                onHold = { selection.toggle(contact.id) },
+                                                modifier = Modifier.selectableRow(selecting, isPicked),
                                             )
                                             if (index != rows.lastIndex) {
                                                 RowDivider(Modifier.padding(horizontal = 15.dp))
@@ -1082,7 +1095,10 @@ private fun ContactListScreen(
                                             importMenuOpen = importMenuOpen,
                                             onImportMenuOpenChange = { importMenuOpen = it },
                                             onImport = { attestingImport = it },
-                                            onExport = { exportLauncher.launch("contacts.csv") },
+                                            onExport = {
+                                                exportingIds = emptyList()
+                                                exportLauncher.launch("contacts.csv")
+                                            },
                                         )
                                     }
                                 }
@@ -1132,6 +1148,19 @@ private fun ContactListScreen(
             onDismiss = { addFromDevice = null },
             prefillPhone = row.number,
             prefillName = row.name,
+        )
+    }
+
+    mergingPicked?.let { pair ->
+        MergeContactsDialog(
+            repo = mutations,
+            companyId = companyId,
+            pair = pair,
+            onDismiss = { mergingPicked = null },
+            onMerged = { result, foldedId ->
+                mergingPicked = null
+                selection.merged(result, foldedId)
+            },
         )
     }
 
@@ -1302,22 +1331,21 @@ private fun DeviceContactRowItem(
 internal fun ContactRow(
     contact: Contact,
     onClick: () -> Unit,
-    menu: @Composable (expanded: Boolean, onDismiss: () -> Unit) -> Unit,
+    onHold: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val name = contact.name?.ifBlank { null } ?: formatPhone(contact.phone_e164)
     val haptics = rememberHaptics()
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
                     haptics.tick()
-                    menuOpen = true
+                    onHold()
                 },
-                onLongClickLabel = t("recordMenu.moreActions"),
+                onLongClickLabel = t("contactsTasks.selectContact"),
             )
             .padding(horizontal = 15.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1376,8 +1404,6 @@ internal fun ContactRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-    menu(menuOpen) { menuOpen = false }
     }
 }
 

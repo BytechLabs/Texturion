@@ -71,6 +71,14 @@ private struct CsvShareSheet: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
+/// What Undo does while `notice` is on screen. A later notice never wears it.
+private struct NoticeUndo {
+    let notice: String
+    /// What to say once it is undone, when the list coming back does not say it.
+    var doneNotice: String?
+    let run: @MainActor () async throws -> Void
+}
+
 /// Contacts: debounced name/phone search over the cursor-paginated list,
 /// create-contact sheet (NANP-validated), row tap → `ContactDetailView`,
 /// CSV export (respecting the live search, handed to the system share sheet
@@ -110,11 +118,9 @@ struct ContactsTab: View {
     /// #695: narrow to one workspace tag, and the tags the chips come from.
     @State private var tagFilter: String?
     @State private var workspaceTags: [Tag] = []
-    /// #695: the record the last merge folded in, while its Undo is on offer.
-    @State private var undoableMerge: String?
-    /// The notice the Undo belongs to, so a later, unrelated notice never wears
-    /// a button that would unmerge something else.
-    @State private var mergeNotice: String?
+    @State private var noticeUndo: NoticeUndo?
+    @State private var pickedIds: Set<String> = []
+    @State private var mergingPicked: DuplicatePair?
 
     /// The filter, flattened for the `.task(id:)` key. Two nils and two empty
     /// strings all have to be distinguishable, or changing an answer would not
@@ -309,11 +315,8 @@ struct ContactsTab: View {
                         .font(.golos(11.5))
                         .foregroundStyle(BrandColor.muted600)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    // #695: a merge removes a record from view, so it offers
-                    // Undo (docs/UNDO-AUDIT.md). Undo is the unmerge of the
-                    // record that was folded in.
-                    if let folded = undoableMerge, notice == mergeNotice {
-                        Button(Toast.undoLabel(appLocale)) { undoMerge(folded) }
+                    if let noticeUndo, notice == noticeUndo.notice {
+                        Button(Toast.undoLabel(appLocale)) { takeBack(noticeUndo) }
                             .buttonStyle(.plain)
                             .font(.golos(11.5, weight: .semibold))
                             .foregroundStyle(BrandColor.muted700)
@@ -322,6 +325,7 @@ struct ContactsTab: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 2)
             }
+            if isSelecting { selectionBar }
             content
             actionsRow
         }
@@ -380,7 +384,7 @@ struct ContactsTab: View {
             // itself; a new notice restarts the clock.
             guard notice != nil else { return }
             // #295: an undoable notice stays up longer (UNDO-AUDIT §3).
-            try? await Task.sleep(for: .seconds(Toast.seconds(undoable: notice == mergeNotice)))
+            try? await Task.sleep(for: .seconds(Toast.seconds(undoable: notice == noticeUndo?.notice)))
             if Task.isCancelled { return }
             notice = nil
         }
@@ -413,6 +417,7 @@ struct ContactsTab: View {
             Task {
                 do {
                     try await mutations.delete(companyId: companyId, contactId: contact.id)
+                    pickedIds = []
                     refreshKey += 1
                     onContactDeleted?(contact.id)
                 } catch {
@@ -461,7 +466,7 @@ struct ContactsTab: View {
         .sheet(item: $exportedCsv) { export in
             CsvShareSheet(url: export.url) { completed in
                 if completed {
-                    notice = "Contacts exported."
+                    notice = t("contactsTasks.contactsExported")
                 }
                 exportedCsv = nil
             }
@@ -612,18 +617,7 @@ struct ContactsTab: View {
                         mutations: mutations,
                         companyId: companyId,
                         canMerge: canImport,
-                        onMerged: { result, foldedId in
-                            refreshKey += 1
-                            undoableMerge = foldedId
-                            // The opt-out union is said out loud: a merge can
-                            // leave the survivor opted out when the record the
-                            // user kept was not, and nothing else on screen
-                            // would tell them.
-                            notice = result.opted_out
-                                ? t("contactsTasks.mergedOptedOut")
-                                : t("contactsTasks.merged")
-                            mergeNotice = notice
-                        }
+                        onMerged: { offerUnmerge($0, foldedId: $1) }
                     )
 
                     PaperCard {
@@ -632,13 +626,7 @@ struct ContactsTab: View {
                                 if index > 0 {
                                     RowDivider()
                                 }
-                                ContactRow(contact: contact)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { AppRouter.shared.openContactId = contact.id }
-                                    // #712: long-press is the contact's own action menu.
-                                    .recordContextMenu(listActions(for: contact)) { actionId, _ in
-                                        performListAction(actionId, for: contact)
-                                    }
+                                listRow(contact)
                             }
                             if nextCursor != nil {
                                 RowDivider()
@@ -848,18 +836,85 @@ struct ContactsTab: View {
         }
     }
 
-    /// #695: take back the last merge. The notice and the Undo go either way:
-    /// a success is shown by the record coming back, a failure by its message.
-    private func undoMerge(_ foldedId: String) {
-        undoableMerge = nil
+    /// Only what is on screen: a contact that a new search or filter hid is not changed.
+    private var picked: [Contact] { rows.filter { pickedIds.contains($0.id) } }
+    private var isSelecting: Bool { !picked.isEmpty }
+
+    private func listRow(_ contact: Contact) -> some View {
+        let isPicked = pickedIds.contains(contact.id)
+        return ContactRow(contact: contact)
+            .background(isPicked ? BrandColor.olive.opacity(0.12) : Color.clear)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if isSelecting {
+                    togglePicked(contact)
+                } else {
+                    AppRouter.shared.openContactId = contact.id
+                }
+            }
+            .onLongPressGesture { togglePicked(contact) }
+            .accessibilityAddTraits(isPicked ? .isSelected : [])
+            .accessibilityAction(named: Text(t("contactsTasks.selectContact"))) { togglePicked(contact) }
+    }
+
+    private func togglePicked(_ contact: Contact) {
+        Haptics.tap()
+        if pickedIds.remove(contact.id) == nil { pickedIds.insert(contact.id) }
+    }
+
+    private var selectionBar: some View {
+        ContactSelectionBar(
+            mutations: mutations,
+            deletion: RecordDeletionRepository(api: graph.api),
+            companyId: companyId,
+            picked: picked,
+            shownCount: rows.count,
+            tags: workspaceTags,
+            role: listRole,
+            isExporting: exporting,
+            actionsForOne: listActions,
+            onActionForOne: { performListAction($0, for: $1) },
+            onSelectAll: { pickedIds = Set(rows.map(\.id)) },
+            onClear: { pickedIds = [] },
+            onExport: { exportCsv(ids: picked.map(\.id)) },
+            onMerge: { mergingPicked = $0 },
+            onChanged: { refreshKey += 1 },
+            onNotice: { text, undo in
+                notice = text
+                noticeUndo = undo.map { NoticeUndo(notice: text, run: $0) }
+            }
+        )
+        .padding(.top, 6)
+        .sheet(item: $mergingPicked) { pair in
+            MergeContactsSheet(mutations: mutations, companyId: companyId, pair: pair) { result, foldedId in
+                mergingPicked = nil
+                pickedIds = []
+                offerUnmerge(result, foldedId: foldedId)
+            }
+        }
+    }
+
+    private func offerUnmerge(_ result: ContactMergeResult, foldedId: String) {
+        refreshKey += 1
+        // A merge can leave the kept contact opted out when it was not before.
+        let merged = t(result.opted_out ? "contactsTasks.mergedOptedOut" : "contactsTasks.merged")
+        notice = merged
+        noticeUndo = NoticeUndo(notice: merged, doneNotice: t("contactsTasks.mergedUndone")) {
+            try await mutations.unmerge(companyId: companyId, mergedContactId: foldedId)
+        }
+    }
+
+    private func takeBack(_ undo: NoticeUndo) {
+        noticeUndo = nil
+        notice = nil
         Task {
             do {
-                try await mutations.unmerge(companyId: companyId, mergedContactId: foldedId)
-                refreshKey += 1
-                notice = t("contactsTasks.mergedUndone")
+                try await undo.run()
+                notice = undo.doneNotice
             } catch {
                 notice = error.userMessage
             }
+            refreshKey += 1
         }
     }
 
@@ -893,15 +948,19 @@ struct ContactsTab: View {
     /// and hand it to the system share sheet so it can be AirDropped,
     /// messaged, mailed, or saved to Files — the honest mobile equivalent of
     /// the web download.
-    private func exportCsv() {
+    /// `ids` holds the picked contacts, and is empty for the whole list.
+    private func exportCsv(ids: [String] = []) {
         exporting = true
         notice = nil
         Task {
             do {
-                let csv = try await mutations.exportCsv(
-                    companyId: companyId,
-                    q: debouncedQ.isEmpty ? nil : debouncedQ
-                )
+                let csv = ids.isEmpty
+                    ? try await mutations.exportCsv(
+                        companyId: companyId,
+                        q: debouncedQ.isEmpty ? nil : debouncedQ,
+                        tagId: tagFilter
+                    )
+                    : try await mutations.exportPicked(companyId: companyId, ids: ids)
                 exportedCsv = ExportedCsv(url: try stageCsvForSharing(csv))
             } catch {
                 notice = (error as? ApiError)?.message

@@ -81,7 +81,7 @@ class SpokenTimeSemanticsTest {
                     last_activity_at = fiveMinutesAgo,
                 ),
                 onClick = {},
-                menu = { _, _ -> },
+                onHold = {},
             )
         }
         assertSpokenNotCompact()

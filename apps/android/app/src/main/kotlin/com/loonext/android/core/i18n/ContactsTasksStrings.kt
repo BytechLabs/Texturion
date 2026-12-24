@@ -438,6 +438,20 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.exportCsv" to "Export CSV",
         "contactsTasks.contactsExported" to "Contacts exported.",
         "contactsTasks.exportFailed" to "The export didn't go through. Try again.",
+
+        // Several contacts at once
+        "contactsTasks.selectContact" to "Select",
+        "contactsTasks.contactsSelected" to "{count} selected",
+        "contactsTasks.selectAllContacts" to "Select all {count}",
+        "contactsTasks.contactsTaggedOne" to "{tag} added to 1 contact.",
+        "contactsTasks.contactsTaggedMany" to "{tag} added to {count} contacts.",
+        "contactsTasks.contactsUntaggedOne" to "{tag} removed from 1 contact.",
+        "contactsTasks.contactsUntaggedMany" to "{tag} removed from {count} contacts.",
+        "contactsTasks.deleteContactsTitle" to "Delete {count} contacts?",
+        "contactsTasks.deleteContactsBody" to
+            "They disappear from your contact list. Conversations and messages " +
+            "stay, and a contact comes back automatically if they text you again.",
+        "contactsTasks.contactsDeletedMany" to "{count} contacts moved to Trash",
         "contactsTasks.importFinished" to "Import finished",
         "contactsTasks.replaceExistingDetails" to "Replace existing details",
         "contactsTasks.vcardImportDetail" to "Import this detail",
@@ -1265,6 +1279,21 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.exportCsv" to "Exporter en CSV",
         "contactsTasks.contactsExported" to "Clients exportés.",
         "contactsTasks.exportFailed" to "L'exportation n'a pas abouti. Réessayez.",
+
+        // Plusieurs clients à la fois
+        "contactsTasks.selectContact" to "Sélectionner",
+        "contactsTasks.contactsSelected" to "Sélection : {count}",
+        "contactsTasks.selectAllContacts" to "Tout sélectionner ({count})",
+        "contactsTasks.contactsTaggedOne" to "Étiquette {tag} ajoutée à 1 client.",
+        "contactsTasks.contactsTaggedMany" to "Étiquette {tag} ajoutée à {count} clients.",
+        "contactsTasks.contactsUntaggedOne" to "Étiquette {tag} retirée de 1 client.",
+        "contactsTasks.contactsUntaggedMany" to "Étiquette {tag} retirée de {count} clients.",
+        "contactsTasks.deleteContactsTitle" to "Supprimer {count} clients ?",
+        "contactsTasks.deleteContactsBody" to
+            "Ils disparaissent de votre liste de clients. Les conversations et les " +
+            "textos restent, et un client revient automatiquement s'il vous texte " +
+            "de nouveau.",
+        "contactsTasks.contactsDeletedMany" to "{count} clients déplacés dans la corbeille",
         "contactsTasks.importFinished" to "Importation terminée",
         "contactsTasks.replaceExistingDetails" to "Remplacer les renseignements existants",
         "contactsTasks.vcardImportDetail" to "Importer ce renseignement",
