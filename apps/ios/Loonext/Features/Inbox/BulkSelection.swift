@@ -115,35 +115,20 @@ func selectLoaded(_ loadedIds: [String]) -> BulkSelection {
 /// Built from the RESPONSE, never the selection: those two numbers differ whenever
 /// a row was on a denied number, already gone, or past the cap, and that difference
 /// is exactly what #275 says must not be swallowed.
-/// #228: the glue between the counts is KEYED, and the verb and the noun stay the
-/// caller's — which action ran, and what it ran on, are facts this function is told
-/// rather than facts it knows. Both are interpolated rather than concatenated so a
-/// translator can put them where the sentence needs them, which is web's
-/// `lib/inbox/bulk-selection.ts` arrangement exactly.
 ///
-/// `locale` is LAST and defaulted, so `BulkSelectionTests` — which pins the English
-/// word for word against the other two clients — keeps compiling and keeps reading
-/// the same sentence.
+/// `one` and `many` are the catalogue keys for one thing done, and for any other
+/// number of them.
 func bulkResultMessage(
-    verb: String,
-    verbMany: String? = nil,
+    one: String,
+    many: String,
     applied: Int,
     failed: Int,
     matched: Int,
     capped: Bool,
-    /// #478: what was acted on. Defaulted so every existing call is unchanged.
-    nounOne: String? = nil,
-    nounMany: String? = nil,
     locale: String? = nil
 ) -> String {
-    let one = nounOne ?? AppStrings.translate(locale, "inbox.bulkNounOne")
-    let many = nounMany ?? AppStrings.translate(locale, "inbox.bulkNounMany")
-    let thing = applied == 1 ? one : many
-    let chosenVerb = applied == 1 ? verb : (verbMany ?? verb)
     var message = AppStrings.translate(
-        locale,
-        "inbox.bulkResultApplied",
-        ["verb": chosenVerb, "count": String(applied), "thing": thing]
+        locale, applied == 1 ? one : many, ["count": String(applied)]
     )
     // The cap is where "it worked" and "it finished" are different answers, so the
     // remainder is named rather than left to be discovered.

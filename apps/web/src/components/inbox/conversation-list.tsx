@@ -16,7 +16,7 @@ import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { bulkResultMessage, EMPTY_SELECTION, isEmpty, isRowSelected, selectAllMatching, selectionIds, selectLoaded, toggleRow, undoBulkCalls } from '@/lib/inbox/bulk-selection';
+import { bulkConversationsDone, bulkResultMessage, EMPTY_SELECTION, isEmpty, isRowSelected, selectAllMatching, selectionIds, selectLoaded, toggleRow, undoBulkCalls } from '@/lib/inbox/bulk-selection';
 import type { BulkConversationsBody, BulkSelection } from '@/lib/inbox/bulk-selection';
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { toast } from "sonner";
@@ -140,11 +140,11 @@ export function ConversationList({
    * so 300 threads that were a mix of new/open/waiting each land where they were
    * (docs/UNDO-AUDIT.md §4).
    */
-  const runBulkRequest = (request: BulkConversationsBody, verb: string) => {
+  const runBulkRequest = (request: BulkConversationsBody) => {
     bulk.mutate(request, {
       onSuccess: (result) => {
         setSelection(EMPTY_SELECTION);
-        const message = bulkResultMessage(verb, result);
+        const message = bulkResultMessage(bulkConversationsDone(request), result, t);
         const undoCalls = undoBulkCalls(result, request);
         if (undoCalls.length === 0) {
           toast.success(message);
@@ -161,16 +161,13 @@ export function ConversationList({
       onError: () => toast.error(t("inbox.bulkActionFailed")),
     });
   };
-  const runBulk = (body: Omit<BulkConversationsBody, "ids" | "filter">, verb: string) => {
+  const runBulk = (body: Omit<BulkConversationsBody, "ids" | "filter">) => {
     const ids = selectionIds(selection);
-    runBulkRequest({ ...body, ...(ids ? { ids } : { filter: filters }) }, verb);
+    runBulkRequest({ ...body, ...(ids ? { ids } : { filter: filters }) });
   };
   /** #694: a keyboard shortcut acting on one named row. */
-  const runBulkOn = (
-    ids: string[],
-    body: Omit<BulkConversationsBody, "ids" | "filter">,
-    verb: string,
-  ) => runBulkRequest({ ...body, ids }, verb);
+  const runBulkOn = (ids: string[], body: Omit<BulkConversationsBody, "ids" | "filter">) =>
+    runBulkRequest({ ...body, ids });
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowElements = useRef<Map<string, HTMLElement>>(new Map());
@@ -275,21 +272,12 @@ export function ConversationList({
           onSelectLoaded={() => setSelection(selectLoaded(loadedIds))}
           onSelectAllMatching={() => setSelection(selectAllMatching())}
           onClear={() => setSelection(EMPTY_SELECTION)}
-          onMarkRead={() => runBulk({ action: "mark_read" }, "Marked read")}
-          onClose={() =>
-            runBulk({ action: "set_status", target_status: "closed" }, "Closed")
-          }
-          onSpam={() =>
-            runBulk({ action: "set_spam", target_spam: true }, "Marked as spam")
-          }
-          onAssign={(userId) =>
-            runBulk({ action: "assign", target_user_id: userId }, "Assigned")
-          }
+          onMarkRead={() => runBulk({ action: "mark_read" })}
+          onClose={() => runBulk({ action: "set_status", target_status: "closed" })}
+          onSpam={() => runBulk({ action: "set_spam", target_spam: true })}
+          onAssign={(userId) => runBulk({ action: "assign", target_user_id: userId })}
           onTag={(tagId, action) =>
-            runBulk(
-              { action: action === "add" ? "add_tag" : "remove_tag", target_tag_id: tagId },
-              action === "add" ? "Tagged" : "Untagged",
-            )
+            runBulk({ action: action === "add" ? "add_tag" : "remove_tag", target_tag_id: tagId })
           }
           selectedTagIds={
             selection.mode === "ids"
