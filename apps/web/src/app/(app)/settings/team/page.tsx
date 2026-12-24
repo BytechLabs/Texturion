@@ -689,6 +689,7 @@ export default function TeamSettingsPage() {
               <RequireTwoFactorCard
                 required={company.data?.mfa_required_at != null}
                 graceUntil={company.data?.mfa_grace_until ?? null}
+                ownerHasIt={company.data?.mfa_setup?.enrolled ?? true}
                 progress={company.data?.mfa_setup?.team}
               />
             )}

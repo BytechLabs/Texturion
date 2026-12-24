@@ -466,7 +466,9 @@ fun SettingsHome(
                                 settingsScope, company, onCompanyUpdated,
                             )
 
-                            SettingsSection.Team -> TeamSection(settingsScope, company)
+                            SettingsSection.Team -> TeamSection(
+                                settingsScope, company, onRefreshCompany = { refreshKey++ },
+                            )
 
                             SettingsSection.Numbers -> NumbersSection(
                                 settingsScope, company, onRefreshCompany = { refreshKey++ },

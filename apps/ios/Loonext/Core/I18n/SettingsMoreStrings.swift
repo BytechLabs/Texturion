@@ -1460,6 +1460,24 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
         + "six-digit code it shows. We will give you backup codes for the day "
         + "you lose the phone.",
     "settingsMore.twoFactorOff": "Two-factor authentication is off.",
+    "settingsMore.graceDays": "{count} days",
+    "settingsMore.graceLabel": "Time to set it up",
+    "settingsMore.graceNone": "None, starts now",
+    "settingsMore.graceNoneWarning":
+        "Anyone without it is locked out until they set it up.",
+    "settingsMore.graceNoneYou": "You don't have it yet.",
+    "settingsMore.requireTwoFactor": "Require two-factor for everyone",
+    "settingsMore.requireTwoFactorBody":
+        "We email everyone the deadline and how to set it up. After that, nobody "
+        + "gets in without it.",
+    "settingsMore.requireTwoFactorConfirm": "Require two-factor",
+    "settingsMore.requireTwoFactorOff":
+        "Without it, a stolen password is enough to text your customers as you.",
+    "settingsMore.requireTwoFactorTitle": "Require two-factor for everyone?",
+    "settingsMore.securityTitle": "Security",
+    "settingsMore.twoFactorInForce": "Nobody gets in without it.",
+    "settingsMore.twoFactorRequiredFrom": "Required from {when}.",
+    "settingsMore.twoFactorTeamReady": "{enrolled} of {total} people have set it up.",
     "settingsMore.twoFactorOn": "Two-factor authentication is on.",
     "settingsMore.twoFactorTitle": "Two-factor authentication",
 ]
@@ -1535,6 +1553,24 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
         + "donnerons des codes de secours pour le jour où vous perdrez le "
         + "téléphone.",
     "settingsMore.twoFactorOff": "L'authentification à deux facteurs est désactivée.",
+    "settingsMore.graceDays": "{count} jours",
+    "settingsMore.graceLabel": "Délai pour la configurer",
+    "settingsMore.graceNone": "Aucun, dès maintenant",
+    "settingsMore.graceNoneWarning":
+        "Toute personne qui ne l'a pas est bloquée jusqu'à ce qu'elle la configure.",
+    "settingsMore.graceNoneYou": "Vous ne l'avez pas encore.",
+    "settingsMore.requireTwoFactor": "Exiger la double authentification pour tout le monde",
+    "settingsMore.requireTwoFactorBody":
+        "Nous envoyons à tout le monde la date limite et la marche à suivre par "
+        + "courriel. Ensuite, personne n'entre sans elle.",
+    "settingsMore.requireTwoFactorConfirm": "Exiger",
+    "settingsMore.requireTwoFactorOff":
+        "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
+    "settingsMore.requireTwoFactorTitle": "Exiger la double authentification pour tout le monde ?",
+    "settingsMore.securityTitle": "Sécurité",
+    "settingsMore.twoFactorInForce": "Personne n'entre sans elle.",
+    "settingsMore.twoFactorRequiredFrom": "Exigée à partir du {when}.",
+    "settingsMore.twoFactorTeamReady": "{enrolled} personnes sur {total} l'ont configurée.",
     "settingsMore.twoFactorOn": "L'authentification à deux facteurs est active.",
     "settingsMore.twoFactorTitle": "Authentification à deux facteurs",
 ]

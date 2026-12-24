@@ -67,6 +67,7 @@ extension XCTestCase {
         ] {
             let server = AnsweringServer(answers)
             let page = screen(server)
+                .tint(BrandColor.olive)
                 .environment(\.appLocale, "en")
                 .environment(\.colorScheme, scheme)
 

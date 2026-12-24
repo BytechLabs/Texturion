@@ -153,7 +153,7 @@ private fun RoleField(
  * seat formula, and the pending-invite list with the Copy-link fallback.
  */
 @Composable
-fun TeamSection(scope: SettingsScope, company: CompanyView) {
+fun TeamSection(scope: SettingsScope, company: CompanyView, onRefreshCompany: () -> Unit) {
     val canManage = SettingsRoleGate.canManageTeam(scope.role)
     var refreshKey by remember { mutableIntStateOf(0) }
     // #176 cache-first: members + invites paint instantly from StoreCache
@@ -186,6 +186,9 @@ fun TeamSection(scope: SettingsScope, company: CompanyView) {
             // in flight is exactly the thing a colleague is best placed to
             // notice is wrong.
             OwnershipCard(scope, data.ownership, data.members, onChanged = { refreshKey++ })
+            if (scope.role == MemberRole.OWNER) {
+                RequireTwoFactorCard(scope, company, onChanged = onRefreshCompany)
+            }
             if (canManage && data.invites != null) {
                 InvitesCard(
                     scope = scope,

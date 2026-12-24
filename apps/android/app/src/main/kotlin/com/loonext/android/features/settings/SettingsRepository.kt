@@ -386,12 +386,7 @@ class SettingsRepository(
         companyId: String,
         required: Boolean,
         graceDays: Int = 14,
-        /**
-         * The #537 confirmation, read by the server only when this turns the
-         * requirement OFF. No screen on this phone does that yet — the workspace
-         * switch is web-only — but the parameter belongs with the call rather than
-         * with whoever adds the screen.
-         */
+        /** The #537 confirmation, read by the server only when this turns the requirement off. */
         code: String? = null,
     ): WorkspaceMfa =
         api.put(

@@ -949,6 +949,26 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.turnItOff" to "Turn it off",
         "settingsMore.twoFactorOff" to "Two-factor authentication is off.",
 
+        // -- Two-factor for the whole team -------------------------------------
+        "settingsMore.securityTitle" to "Security",
+        "settingsMore.requireTwoFactor" to "Require two-factor for everyone",
+        "settingsMore.requireTwoFactorOff" to
+            "Without it, a stolen password is enough to text your customers as you.",
+        "settingsMore.twoFactorRequiredFrom" to "Required from {when}.",
+        "settingsMore.twoFactorInForce" to "Nobody gets in without it.",
+        "settingsMore.twoFactorTeamReady" to "{enrolled} of {total} people have set it up.",
+        "settingsMore.requireTwoFactorTitle" to "Require two-factor for everyone?",
+        "settingsMore.requireTwoFactorBody" to
+            "We email everyone the deadline and how to set it up. After that, nobody " +
+            "gets in without it.",
+        "settingsMore.requireTwoFactorConfirm" to "Require two-factor",
+        "settingsMore.graceLabel" to "Time to set it up",
+        "settingsMore.graceDays" to "{count} days",
+        "settingsMore.graceNone" to "None, starts now",
+        "settingsMore.graceNoneWarning" to
+            "Anyone without it is locked out until they set it up.",
+        "settingsMore.graceNoneYou" to "You don't have it yet.",
+
         // -- The usage export ------------------------------------------------
         // EXPORT_USAGE_ACTION / _BLURB / _NOTE stay in `UsageExportCard` — they
         // are asserted against `packages/shared/src/usage-export.ts`.
@@ -2220,6 +2240,27 @@ object SettingsMoreStrings : AppStrings.Section {
             "de nouveau à votre prochaine ouverture de l'application.",
         "settingsMore.turnItOff" to "Désactiver",
         "settingsMore.twoFactorOff" to "L'authentification à deux facteurs est désactivée.",
+
+        // -- La double authentification pour toute l'équipe --------------------
+        "settingsMore.securityTitle" to "Sécurité",
+        "settingsMore.requireTwoFactor" to "Exiger la double authentification pour tout le monde",
+        "settingsMore.requireTwoFactorOff" to
+            "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
+        "settingsMore.twoFactorRequiredFrom" to "Exigée à partir du {when}.",
+        "settingsMore.twoFactorInForce" to "Personne n'entre sans elle.",
+        "settingsMore.twoFactorTeamReady" to "{enrolled} personnes sur {total} l'ont configurée.",
+        "settingsMore.requireTwoFactorTitle" to
+            "Exiger la double authentification pour tout le monde ?",
+        "settingsMore.requireTwoFactorBody" to
+            "Nous envoyons à tout le monde la date limite et la marche à suivre par " +
+            "courriel. Ensuite, personne n'entre sans elle.",
+        "settingsMore.requireTwoFactorConfirm" to "Exiger",
+        "settingsMore.graceLabel" to "Délai pour la configurer",
+        "settingsMore.graceDays" to "{count} jours",
+        "settingsMore.graceNone" to "Aucun, dès maintenant",
+        "settingsMore.graceNoneWarning" to
+            "Toute personne qui ne l'a pas est bloquée jusqu'à ce qu'elle la configure.",
+        "settingsMore.graceNoneYou" to "Vous ne l'avez pas encore.",
 
         // -- The usage export ------------------------------------------------
         "settingsMore.dataExport" to "Exportation de données",
