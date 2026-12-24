@@ -67,7 +67,8 @@ toast on something that just vanished is the only way back.
 | Complete a task (inline) | no | undo | tap again | tap again |
 | Clear an inferred address | no | undo | re-enter | re-enter |
 | Merge two contacts (#695) | yes (the second record leaves the list) | **undo** ⁴ | **undo** ⁴ | **undo** ⁴ |
-| Bulk tag / untag contacts (#695) | no | undo | — | — |
+| Bulk tag / untag contacts (#695) | no | undo | undo | undo |
+| Bulk delete contacts | yes (they leave the list) | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 | Delete a message or note (#691) | yes | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 | Delete a conversation (#691) | yes (leaves the inbox) | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 | Delete a call or a voicemail (#691) | yes | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
@@ -122,10 +123,10 @@ recoverable) and it never lifts an opt-out. The survivor's page shows "Merged fr
 {name}" with an Unmerge action behind a confirmation that says both of those
 things, gated like merge (`settings.manage`).
 
-Bulk contact tag and untag exist on web only: the phone lists have no selection
-mode, so there is nothing to bulk. Their undo is the other tag action over the
-rows `applied[]` says changed, so it can never strip a tag somebody already had.
-Bulk contact **delete** is a confirmation that states the count, per §1 and §4.
+The undo of a bulk contact tag or untag is the other tag action over the rows
+`applied[]` says changed, so it can never strip a tag somebody already had. Bulk
+contact **delete** asks first and states the count, per §1 and §4. The contacts go
+to the Trash, so it offers an undo as well.
 
 ⁵ Added by #691. A delete of a message, conversation, call or voicemail is not a
 destruction at the moment of the tap: the item moves to the Trash for 30 days, so
