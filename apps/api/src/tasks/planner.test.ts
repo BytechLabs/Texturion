@@ -39,6 +39,13 @@ describe("the Planner week", () => {
     });
   });
 
+  it("says when a visit has to start for its customer to get a text first", () => {
+    const { tasks } = plannerWeek(plan([
+      task("faucet", { reminder: { customer: "Ana", on: true, minutes: 1440 } }), task("order parts"),
+    ]), MORNING);
+    expect(tasks.map(({ reminder }) => reminder)).toEqual([{ customer: "Ana", on: true, from: "2026-12-22T06:00" }, null]);
+  });
+
   it("offers the next free time after what's already booked", () => {
     const week = plannerWeek(plan([task("a"), task("b")], [
       block("first", "a", "2026-12-22T16:00:00Z", "2026-12-22T18:00:00Z"),

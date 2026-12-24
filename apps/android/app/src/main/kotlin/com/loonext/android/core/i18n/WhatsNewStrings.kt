@@ -5,6 +5,8 @@ object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
         "whatsNew.tasksOneFormTitle" to "Make a task in one line",
         "whatsNew.tasksOneFormBody" to "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+        "whatsNew.bookedVisitsReachCustomersTitle" to "Customers hear about booked visits",
+        "whatsNew.bookedVisitsReachCustomersBody" to "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change.",
         "whatsNew.tasksOneListTitle" to "One simple Tasks list",
         "whatsNew.tasksOneListBody" to "Your tasks are in one list, soonest first. Search by customer or address, and get directions to every stop in a teammate’s day. This replaces the board, calendar, map and saved views.",
         "whatsNew.plannerOneWeekTitle" to "A simpler Planner",
@@ -25,13 +27,13 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.whatLouDoesBody" to "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on.",
         "whatsNew.inboxDisplayOptionsTitle" to "Choose how your inbox looks",
         "whatsNew.inboxDisplayOptionsBody" to "Pick a compact or roomy inbox, choose what each conversation shows and keep your choice on every device.",
-        "whatsNew.inboxClearFiltersTitle" to "Clearer inbox filters",
-        "whatsNew.inboxClearFiltersBody" to "Filters now say what they show, and every teammate has the same avatar across the app, so you can see who owns a conversation at a glance.",
     )
 
     override val frCA = mapOf(
         "whatsNew.tasksOneFormTitle" to "Un seul formulaire de tâche",
         "whatsNew.tasksOneFormBody" to "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+        "whatsNew.bookedVisitsReachCustomersTitle" to "Vos clients sont avisés des visites",
+        "whatsNew.bookedVisitsReachCustomersBody" to "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto.",
         "whatsNew.tasksOneListTitle" to "Une seule liste de tâches",
         "whatsNew.tasksOneListBody" to "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou adresse et obtenez l’itinéraire de la journée. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
         "whatsNew.plannerOneWeekTitle" to "Un planificateur plus simple",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.whatLouDoesBody" to "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé.",
         "whatsNew.inboxDisplayOptionsTitle" to "Choisissez l’affichage de votre boîte",
         "whatsNew.inboxDisplayOptionsBody" to "Optez pour une boîte compacte ou aérée, choisissez ce que chaque conversation affiche et gardez ce choix sur tous vos appareils.",
-        "whatsNew.inboxClearFiltersTitle" to "Des filtres de boîte plus clairs",
-        "whatsNew.inboxClearFiltersBody" to "Les filtres disent ce qu’ils montrent, et chaque coéquipier a le même avatar partout, pour voir d’un coup d’œil qui gère une conversation.",
     )
 }

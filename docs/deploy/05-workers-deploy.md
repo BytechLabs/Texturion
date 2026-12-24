@@ -303,7 +303,7 @@ Declared in `apps/api/wrangler.jsonc:11-21` (9 expressions), mapped to jobs in
 |------------|------|
 | `*/5 * * * *` | Webhook sweeper — replay unprocessed `webhook_events` (both providers) |
 | `*/15 * * * *` | `reconcileNumbers` + `retryCampaignAssignments` + `sweepDeletedAttachments` + `reconcileTextEnablement` + `reconcileVoiceEnablement` (provisioning retry/reconcile, attachment sweep, hosted-SMS order polling, voice binding) |
-| `0 * * * *` | `reportUnreportedUsage` + `runUsageAlertsJob` (hourly usage re-report + 80%/100% alerts) |
+| `0 * * * *` | `reportUnreportedUsage` + `runUsageAlertsJob` + `startNextVisits` (hourly usage re-report + 80%/100% alerts, next booked visits) |
 | `30 * * * *` | `nudgeSoleProprietorOtp` (hourly) |
 | `20 * * * *` | `geocodeContactsJob` (hourly, address lookup paused with `GEOCODER_PROVIDER=none`, the default) |
 | `40 * * * *` | `geocodeTasksJob` (hourly, address lookup paused) |

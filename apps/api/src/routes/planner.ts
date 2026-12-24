@@ -8,6 +8,7 @@ import { getDb } from "../db";
 import { getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
+import { syncRemindersAfterWrite } from "../tasks/follow-ups";
 import { bookingChanges, ownShifts, plannerWeek, undoBookings } from "../tasks/planner";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
 import { date, localTime, PUBLISH_ISSUES, range, readPlan, refusal } from "./dispatch";
@@ -24,7 +25,16 @@ const saveRequest = range.extend({
   remove: z.array(id).max(200).default([]),
   /** Who was on each task before, sent back by Undo. */
   assignees: z.array(z.object({ task_id: id, assignee_ids: z.array(id).max(10) })).max(200).default([]),
+  /** Whether the customer of each task gets a text before the visit. */
+  reminders: z.array(z.object({ task_id: id, on: z.boolean() })).max(200).default([]),
 });
+
+/** The text telling a customer their visit changed. It waits 10 minutes, so it can be edited or stopped. */
+interface BookingCorrection {
+  id: string;
+  body: string;
+  recipient: string | null;
+}
 
 const openHours = z.object({ open: localTime, close: localTime }).nullable().optional();
 const hoursRequest = range.extend({
@@ -61,16 +71,20 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
       .in("task_id", taskIds).order("added_at")
       .then((result) => unwrap<{ task_id: string; user_id: string }[]>(result, "people on booked tasks")),
   ]);
-  const saved = unwrap<string>(await db.rpc("api_planner_save", {
+  const { outcome, correction } = unwrap<{ outcome: string; correction?: BookingCorrection | null }>(await db.rpc("api_planner_save", {
     p_company_id: companyId, p_actor_id: c.get("userId"), p_blocks: changes, p_crews: body.assignees,
+    p_reminders: body.reminders,
   }), "save bookings");
-  if (Object.hasOwn(PUBLISH_ISSUES, saved)) throw refusal(saved as keyof typeof PUBLISH_ISSUES);
-  if (saved !== "ok") throw new Error("Unexpected booking outcome.");
+  if (Object.hasOwn(PUBLISH_ISSUES, outcome)) throw refusal(outcome as keyof typeof PUBLISH_ISSUES);
+  if (outcome !== "ok") throw new Error("Unexpected booking outcome.");
+
+  const booked = plan.tasks.filter((task) => taskIds.includes(task.id));
+  await Promise.all(booked.filter((task) => task.conversation_id).map((task) =>
+    syncRemindersAfterWrite(c, { companyId, userId: c.get("userId"), taskId: task.id })));
 
   const tell = async () => {
     await tellBooked(env, db, {
-      companyId, actorId: c.get("userId"), timezone: plan.timezone, before,
-      tasks: plan.tasks.filter((task) => taskIds.includes(task.id)),
+      companyId, actorId: c.get("userId"), timezone: plan.timezone, before, tasks: booked,
       after: await upcomingBookings(db, companyId, taskIds),
     });
   };
@@ -81,11 +95,13 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
 
   return c.json({
     week: plannerWeek(await readPlan(c, body), Date.now()),
+    correction: correction ?? null,
     undo: {
       ...undoBookings(plan, changes),
       assignees: taskIds.map((task_id) => ({
         task_id, assignee_ids: crews.filter((crew) => crew.task_id === task_id).map((crew) => crew.user_id),
       })),
+      reminders: booked.flatMap(({ id: task_id, reminder }) => reminder ? [{ task_id, on: reminder.on }] : []),
     },
   });
 });

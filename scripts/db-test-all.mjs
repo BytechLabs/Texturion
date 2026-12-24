@@ -242,6 +242,7 @@ const SUITES = [
   "outbound_webhook_outages",
   "planner_assigns_people",
   "task_search",
+  "booked_visits",
 ];
 
 const args = process.argv.slice(2);

@@ -20,7 +20,7 @@ import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from "../test/support";
 import { planReminders, syncTaskReminders } from './appointment-reminders';
 import type { ReminderRule } from './appointment-reminders';
-import { resolveSendMergeFields } from "./merge";
+import { applySendMergeFields, resolveSendMergeFields } from "./merge";
 
 const DAY_BEFORE: ReminderRule = {
   offset_minutes: 1440,
@@ -40,7 +40,7 @@ describe(syncTaskReminders, () => {
 
   it.each([
     { locale: null, expected: "mardi a 14 h", greeting: "Bonjour Jo", dayOnly: false },
-    { locale: "en", expected: "Tuesday at 2:00", greeting: "Hi Jo", dayOnly: false },
+    { locale: "en", expected: "Tuesday at 2:00 PM.", greeting: "Hi Jo", dayOnly: false },
     { locale: "en", expected: "Tuesday.", greeting: "Hi Jo", dayOnly: true },
   ])("uses the booked task and stock reminder for $locale, date only: $dayOnly", async ({ locale, expected, greeting, dayOnly }) => {
     const env = completeEnv();
@@ -51,15 +51,15 @@ describe(syncTaskReminders, () => {
     const companyId = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
     sb.on("GET", "/rest/v1/tasks", ({ url }) => {
       const params = url.searchParams;
-      if (params.get("select") === "due_at,due_on") {
+      if (params.get("select") === "appointment_at:task_appointment_at,appointment_on:task_appointment_on") {
         return [{
-          due_at: params.get("id") === `eq.${taskId}` ? dueAt : "2026-11-30T19:00:00Z",
-          due_on: dueOn,
+          appointment_at: params.get("id") === `eq.${taskId}` ? dueAt : "2026-11-30T19:00:00Z",
+          appointment_on: dueOn,
         }];
       }
       return [{
-        due_at: dueAt,
-        due_on: dueOn,
+        appointment_at: dueAt,
+        appointment_on: dueOn,
         reminders_off: false,
         conversation_id: "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a",
         companies: { name: "Acme", locale: "fr-CA" },
@@ -93,20 +93,23 @@ describe(syncTaskReminders, () => {
     expect(reminder).not.toMatch(/[\u00A0\u202F]/);
   });
 
-  it("adds a date to the weekday when the visit is more than six days away", async () => {
+  it.each([
+    ["en" as const, "2026-12-08T19:00:00.000Z", "Tuesday, December 8 at 7:00 PM."],
+    ["fr-CA" as const, "2027-08-17T19:00:00.000Z", "mardi 17 aout at 19 h."],
+  ])("adds the date when the visit is more than six days away, in %s", async (locale, appointment_at, expected) => {
     const env = completeEnv();
     const sb = supabaseStub(env);
-    sb.on("GET", "/rest/v1/tasks", () => [{ due_at: "2026-12-08T19:00:00.000Z" }]);
+    sb.on("GET", "/rest/v1/tasks", () => [{ appointment_at }]);
     stubFetch(sb.route);
 
     const fields = await resolveSendMergeFields(getDb(env), "{job_day} at {job_time}", {
       companyId: "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d",
       conversationId: "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a",
       now: new Date("2026-11-28T14:00:00Z"),
+      locale,
     });
 
-    expect(fields.jobDay).toContain("Tuesday");
-    expect(fields.jobDay).toMatch(/\d/);
+    expect(applySendMergeFields("{job_day} at {job_time}.", fields)).toBe(expected);
   });
 });
 

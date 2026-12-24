@@ -58,7 +58,7 @@ import { draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planni
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
-import { formatWhen, taskWhen } from "./task-when";
+import { formatWhen, taskGroup, taskWhen } from "./task-when";
 import { useSetTaskReminders, useTaskDone, useTaskFollow } from "./use-task-mutations";
 
 const TITLE_MAX_LENGTH = 500;
@@ -256,7 +256,7 @@ function TaskDetailLoaded({
       <TaskConfirmation task={task} />
     </span>
   );
-  const canConfirm = !noAccess && (task.confirmed_at !== null || (!task.done && due !== null));
+  const canConfirm = !noAccess && (task.confirmed_at !== null || (!task.done && (due !== null || booked !== null)));
 
   const actions = buildTaskActions({
     t,
@@ -495,9 +495,10 @@ function CustomerReminder({ task, conversationId }: { task: TaskDetail; conversa
   const t = useT();
   const setReminders = useSetTaskReminders();
   const state = task.reminders?.state;
-  const due = taskDue(task);
+  const now = new Date();
+  const group = taskGroup(task, taskWhen(task, now), now);
   const canRemind = task.viewer_level !== "none" && !task.done && !task.calendar_hold && task.conversation_id !== null &&
-    due !== null && !isOverdue(task) && state !== "no_customer_thread" && state !== "none_configured";
+    group !== "noDate" && group !== "overdue" && state !== "no_customer_thread" && state !== "none_configured";
   if (!canRemind) return null;
   const news = reminderNews(task, t);
   return (

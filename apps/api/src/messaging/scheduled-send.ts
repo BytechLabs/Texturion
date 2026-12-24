@@ -295,34 +295,34 @@ function customerReplied(row: ScheduledRow, destination: Destination): boolean {
  * Completion is the `task_done_at` computed column: the source message's
  * `done_at` (D17), or the task's own when it came from a call (D64).
  *
- * Returns a due time only for a booked reminder.
+ * Returns when the appointment starts only for a booked reminder.
  */
 async function reminderSchedule(
   db: SupabaseClient,
   row: ScheduledRow,
-): Promise<{ stillBooked: boolean; dueAt: string | null }> {
-  const noDueTime = { stillBooked: true, dueAt: null };
-  if (row.origin !== "reminder" || !row.task_id) return noDueTime;
+): Promise<{ stillBooked: boolean; startsAt: string | null }> {
+  const noTime = { stillBooked: true, startsAt: null };
+  if (row.origin !== "reminder" || !row.task_id) return noTime;
 
   const { data, error } = await db
     .from("tasks")
-    .select("deleted_at,reminders_off,due_at,due_on,done_state:task_done_at")
+    .select("deleted_at,reminders_off,appointment_at:task_appointment_at,appointment_on:task_appointment_on,done_state:task_done_at")
     .eq("id", row.task_id)
     .eq("company_id", row.company_id)
     .maybeSingle();
   // A read that FAILED is not evidence the job is gone. Sending is the
   // recoverable direction here — the job was booked when this was queued, and
   // a transient PostgREST error must not silently cancel somebody's reminder.
-  if (error) return noDueTime;
+  if (error) return noTime;
   if (
     data?.deleted_at !== null ||
     data.reminders_off ||
-    (data.due_at === null && (!data.due_on || (row.reminder_offset_minutes ?? 0) < 1440)) ||
+    (data.appointment_at === null && (!data.appointment_on || (row.reminder_offset_minutes ?? 0) < 1440)) ||
     data.done_state != null
   ) {
-    return { stillBooked: false, dueAt: null };
+    return { stillBooked: false, startsAt: null };
   }
-  return { stillBooked: true, dueAt: data.due_at };
+  return { stillBooked: true, startsAt: data.appointment_at };
 }
 
 /**
@@ -673,7 +673,7 @@ export async function runScheduledSendJob(
         });
         const opensAt = clock.quiet ? nextSendableInstant(clock.timezone, clock.region, now) : null;
         if (opensAt) {
-          if (reminder.dueAt && opensAt.getTime() > Date.parse(reminder.dueAt)) {
+          if (reminder.startsAt && opensAt.getTime() > Date.parse(reminder.startsAt)) {
             await fail(env, db, row, "expired");
             summary.expired += 1;
           } else {

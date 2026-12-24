@@ -634,6 +634,8 @@ describe("writes", () => {
     }));
     sb.on("GET", "/rest/v1/tasks", () => [{
       ...task,
+      appointment_at: task.due_at,
+      appointment_on: null,
       conversations: { contact_phone_e164: "+14165550100", contacts: { timezone: "America/Toronto" } },
     }]);
     sb.on("GET", "/rest/v1/appointment_reminder_rules", () => [

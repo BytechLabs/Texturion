@@ -153,6 +153,7 @@ import { textEnablementRoutes } from "./routes/text-enablement";
 import { reportsRoutes } from "./routes/reports";
 import { rigRoutes } from "./routes/rig";
 import { usageRoutes } from "./routes/usage";
+import { startNextVisits } from "./crons/next-visits";
 import { expirePaymentRequests } from "./crons/payment-requests";
 import { pollPortRequests } from "./telnyx/porting";
 import { reconcileNumbers, sweepStuckProvisioning } from "./telnyx/provisioning";
@@ -726,6 +727,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // #224: retire payment requests past their expiry, so a thread stops
     // showing "Waiting" for a link that no longer opens.
     job("job:expire-payment-requests", expirePaymentRequests),
+    job("job:start-next-visits", startNextVisits),
     job("job:workspace-mfa-notices", sendWorkspaceMfaNotices),
     job("job:reconcile-outbound-receipts", reconcileOutboundReceipts),
   ],

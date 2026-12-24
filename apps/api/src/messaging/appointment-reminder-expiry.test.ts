@@ -21,7 +21,8 @@ async function expiryHoursAfterDue(settings: Record<string, unknown>) {
   const env = completeEnv();
   const sb = supabaseStub(env);
   sb.on("GET", "/rest/v1/tasks", () => ({
-    due_at: DUE,
+    appointment_at: DUE,
+    appointment_on: null,
     conversation_id: "22222222-2222-4222-8222-222222222222",
     reminders_off: false,
     conversations: {

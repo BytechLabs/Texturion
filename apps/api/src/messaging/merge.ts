@@ -119,27 +119,27 @@ export async function resolveSendMergeFields(
       const { conversationId } = input;
       const zone = input.timeZone ?? "UTC";
       const tasks = () => db.from("tasks")
-        .select("due_at,due_on")
+        .select("appointment_at:task_appointment_at,appointment_on:task_appointment_on")
         .eq("company_id", input.companyId)
         .eq("conversation_id", conversationId)
         .is("deleted_at", null);
       let dueAt: string | null = null;
       let dueOn: string | null = null;
       if (input.jobTaskId) {
-        const [row] = unwrap<{ due_at: string | null; due_on?: string | null }[]>(
+        const [row] = unwrap<{ appointment_at: string | null; appointment_on: string | null }[]>(
           await tasks().eq("id", input.jobTaskId).limit(1), "merge job time",
         );
-        dueAt = row?.due_at ?? null;
-        dueOn = row?.due_on ?? null;
+        dueAt = row?.appointment_at ?? null;
+        dueOn = row?.appointment_on ?? null;
       } else {
         const [timed, untimed] = await Promise.all([
-          tasks().is("task_done_at", null).gte("due_at", now.toISOString())
-            .order("due_at", { ascending: true }).limit(1),
-          tasks().is("task_done_at", null).gte("due_on", localJobDay(now, zone))
-            .order("due_on", { ascending: true }).limit(1),
+          tasks().is("task_done_at", null).gte("task_appointment_at", now.toISOString())
+            .order("task_appointment_at", { ascending: true }).limit(1),
+          tasks().is("task_done_at", null).gte("task_appointment_on", localJobDay(now, zone))
+            .order("task_appointment_on", { ascending: true }).limit(1),
         ]);
-        dueAt = unwrap<{ due_at: string | null }[]>(timed, "merge job time")[0]?.due_at ?? null;
-        dueOn = unwrap<{ due_on?: string | null }[]>(untimed, "merge job date")[0]?.due_on ?? null;
+        dueAt = unwrap<{ appointment_at: string }[]>(timed, "merge job time")[0]?.appointment_at ?? null;
+        dueOn = unwrap<{ appointment_on: string }[]>(untimed, "merge job date")[0]?.appointment_on ?? null;
         if (dueAt && dueOn) {
           if (dueOn < localJobDay(new Date(dueAt), zone)) dueAt = null;
           else dueOn = null;
@@ -147,14 +147,15 @@ export async function resolveSendMergeFields(
       }
       if (dueAt !== null || dueOn !== null) {
         const timeZone = dueOn ? "UTC" : zone;
-        const locale = input.locale === "fr-CA" ? "fr-CA" : "en-CA";
+        const locale = input.locale === "fr-CA" ? "fr-CA" : "en-US";
         const when = new Date(dueAt ?? `${dueOn}T12:00:00Z`);
         const includeDate = when.getTime() - now.getTime() > SIX_DAYS_MS;
+        // "û" would make the whole text cost up to twice as much, and "aout" is also correct.
         ctx.jobDay = new Intl.DateTimeFormat(locale, {
           weekday: "long",
           timeZone,
-          ...(includeDate ? { month: "numeric", day: "numeric" } : {}),
-        }).format(when).replaceAll(NONBREAKING_SPACES, " ");
+          ...(includeDate ? { month: "long", day: "numeric" } : {}),
+        }).format(when).replaceAll(NONBREAKING_SPACES, " ").replace("août", "aout");
         if (dueOn) return ctx;
         const time = new Intl.DateTimeFormat(locale, {
           hour: "numeric",

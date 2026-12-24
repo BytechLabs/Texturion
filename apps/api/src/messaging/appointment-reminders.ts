@@ -123,8 +123,8 @@ export async function syncTaskReminders(
   const now = input.now ?? new Date();
 
   const task = unwrapOptional<{
-    due_at: string | null;
-    due_on?: string | null;
+    appointment_at: string | null;
+    appointment_on: string | null;
     // Null for a standalone task with no conversation (#689): no thread to text.
     conversation_id: string | null;
     reminders_off: boolean;
@@ -139,7 +139,7 @@ export async function syncTaskReminders(
     await db
       .from("tasks")
       .select(
-        "due_at,due_on,conversation_id,reminders_off," +
+        "appointment_at:task_appointment_at,appointment_on:task_appointment_on,conversation_id,reminders_off," +
           // #291: the number the THREAD is with, not the contact's
           // primary. The timezone still comes from the contact — a
           // second number does not put somebody in a second country.
@@ -165,8 +165,8 @@ export async function syncTaskReminders(
   const settings = await loadAutomaticTextSettings(db, input.companyId);
 
   const destination = task.conversations?.contact_phone_e164;
-  const appointment = task.due_at ? new Date(task.due_at) : null;
-  const day = task.due_on ?? null;
+  const appointment = task.appointment_at ? new Date(task.appointment_at) : null;
+  const day = task.appointment_on;
 
   // The clock is resolved against the APPOINTMENT, not against now: a job three
   // weeks out may sit the other side of a DST change, and the provenance we
