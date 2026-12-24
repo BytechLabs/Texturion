@@ -70,7 +70,7 @@ const DRAG_SURFACES: Record<
       "buttons beside its drag handle, each one click.",
   },
   "components/tasks/planner-views.tsx": {
-    pointerAlternative: ["onClick={() => onPick(task)}", "onClick={() => onOpen(booking)}", "onClick={() => onBook(person, date)}"],
+    pointerAlternative: ["onClick={() => onPick(task)}", "onClick={() => onOpen(booking)}", "onClick={() => onBook(personId, date)}"],
     why: "Pressing a task, a booking or an empty day opens a form with the same people, days and times that dragging sets.",
   },
   "components/thread/panel-width.tsx": {
