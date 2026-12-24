@@ -257,7 +257,8 @@ function TaskRowView({
             className="z-10 m-0.5 self-start"
           />
         )}
-        {/* The button covers the row, so a click anywhere on it opens the task. */}
+        {/* The button covers the row, so a click anywhere on it opens the task. The padding
+            is for the title alone, which has to be 24px tall to tap. */}
         <button
           type="button"
           onClick={() => (selecting ? onToggleSelected(task.id) : openTask(task.id))}
@@ -267,7 +268,7 @@ function TaskRowView({
           }}
           onPointerLeave={() => clearTimeout(hoverTimer.current)}
           className={cn(
-            "line-clamp-2 break-words text-left text-sm font-medium text-app-ink outline-none after:absolute after:inset-0 after:rounded-app-ctrl focus-visible:after:ring-2 focus-visible:after:ring-ring",
+            "-my-0.5 line-clamp-2 break-words py-0.5 text-left text-sm font-medium text-app-ink outline-none after:absolute after:inset-0 after:rounded-app-ctrl focus-visible:after:ring-2 focus-visible:after:ring-ring",
             task.done && "text-app-muted line-through",
           )}
         >
