@@ -15,10 +15,21 @@ private struct SettingsAnchorKey: EnvironmentKey {
     static let defaultValue: String? = nil
 }
 
+/// Scrolls the open section to a card. The card asks once it is on the page, since a card that
+/// loads its own rows arrives after the section does.
+private struct ScrollToSettingKey: EnvironmentKey {
+    static let defaultValue: @MainActor @Sendable (String) -> Void = { _ in }
+}
+
 extension EnvironmentValues {
     var settingsAnchor: String? {
         get { self[SettingsAnchorKey.self] }
         set { self[SettingsAnchorKey.self] = newValue }
+    }
+
+    var scrollToSetting: @MainActor @Sendable (String) -> Void {
+        get { self[ScrollToSettingKey.self] }
+        set { self[ScrollToSettingKey.self] = newValue }
     }
 }
 
@@ -36,13 +47,14 @@ private struct SettingsAnchorId: ViewModifier {
     }
 }
 
-/// Tints a search result's setting for a moment, once the section has scrolled to it.
+/// Scrolls to the setting a search result named, then tints it for a moment.
 private struct AnchorHighlight: ViewModifier {
     let anchor: String?
     let resting: Color
     let cornerRadius: CGFloat
 
     @Environment(\.settingsAnchor) private var target
+    @Environment(\.scrollToSetting) private var scrollToSetting
     @State private var isOn = false
 
     private var isTarget: Bool { anchor != nil && anchor == target }
@@ -55,9 +67,11 @@ private struct AnchorHighlight: ViewModifier {
             )
             .animation(.easeInOut(duration: 0.4), value: isOn)
             .task(id: isTarget) {
-                guard isTarget else { return }
-                // A beat for the section to scroll here, then the tint.
-                try? await Task.sleep(for: .milliseconds(450))
+                guard isTarget, let anchor else { return }
+                // A beat for the section to lay out before it can scroll here.
+                try? await Task.sleep(for: .milliseconds(300))
+                scrollToSetting(anchor)
+                try? await Task.sleep(for: .milliseconds(150))
                 isOn = true
                 try? await Task.sleep(for: .milliseconds(1800))
                 isOn = false

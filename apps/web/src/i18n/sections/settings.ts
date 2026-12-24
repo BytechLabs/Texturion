@@ -569,27 +569,20 @@ export const settingsEn = {
 
   /* Where customers come from (#301). */
   leadSourcesTitle: "Where customers come from",
-  leadSourcesDescription:
-    "Your own list — the truck, the yard sign, the ad, a neighbour. Put one on " +
-    "a number and every call and text to that number is counted automatically.",
-  leadSourcesEmpty:
-    'Nothing yet, so every conversation reads as "don\'t know". The cheapest ' +
-    "way to start is to name the number you advertise — attribution then costs " +
-    "the crew nothing at all.",
-  leadSourcesArchivedNote:
-    "Archived — off the pickers, still named in reports about the period they " +
-    "ran.",
-  leadSourcesAdminOnly:
-    "Only owners and admins can change this list. Anyone can tag a " +
-    "conversation with one.",
-  leadSourceDefaultName: "Truck",
-  leadSourceAddLabel: "Add one",
-  leadSourceAdding: "Adding…",
+  leadSourcesDescription: "Put a source on a number and its calls and texts are counted for you.",
+  leadSourcesEmpty: "Add the places you advertise to see how many customers each one brings.",
+  leadSourceNotTracked: "Not tracked",
+  leadSourceTruck: "Truck",
+  leadSourceYardSign: "Yard sign",
+  leadSourceGoogle: "Google",
+  leadSourceFacebook: "Facebook",
+  leadSourceWordOfMouth: "Word of mouth",
+  leadSourceOther: "Other",
+  leadSourceNameLabel: "Source name",
+  leadSourceRenameAction: "Rename",
   leadSourceArchiveAction: "Archive",
   leadSourceRestoreAction: "Bring back",
-  leadSourceAdded: '"{name}" added. Put it on a number to start counting.',
-  leadSourceArchived: "Archived.",
-  leadSourceRestored: "Back in the list.",
+  leadSourcesArchived: "Archived ({count})",
   leadSourceAddFailed: "That could not be added.",
   leadSourceSaveFailed: "That could not be saved.",
 
@@ -1259,28 +1252,21 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   leadSourcesTitle: "D'où viennent les clients",
   leadSourcesDescription:
-    "Votre propre liste — le camion, l'affiche sur le terrain, la publicité, " +
-    "un voisin. Attribuez-en une à un numéro et chaque appel et chaque texto " +
-    "vers cette ligne est compté automatiquement.",
+    "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
   leadSourcesEmpty:
-    "Rien pour l'instant, alors chaque conversation se lit comme « ne sais " +
-    "pas ». La façon la moins coûteuse de commencer est de nommer le numéro " +
-    "que vous annoncez — l'attribution ne coûte alors rien à l'équipe.",
-  leadSourcesArchivedNote:
-    "Archivées — retirées des sélecteurs, toujours nommées dans les rapports " +
-    "sur la période où elles étaient actives.",
-  leadSourcesAdminOnly:
-    "Seuls les propriétaires et les administrateurs peuvent modifier cette " +
-    "liste. Tout le monde peut en attribuer une à une conversation.",
-  leadSourceDefaultName: "Camion",
-  leadSourceAddLabel: "En ajouter une",
-  leadSourceAdding: "Ajout…",
+    "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
+  leadSourceNotTracked: "Non suivi",
+  leadSourceTruck: "Camion",
+  leadSourceYardSign: "Affiche de chantier",
+  leadSourceGoogle: "Google",
+  leadSourceFacebook: "Facebook",
+  leadSourceWordOfMouth: "Bouche à oreille",
+  leadSourceOther: "Autre",
+  leadSourceNameLabel: "Nom de la source",
+  leadSourceRenameAction: "Renommer",
   leadSourceArchiveAction: "Archiver",
   leadSourceRestoreAction: "Réactiver",
-  leadSourceAdded:
-    "« {name} » ajoutée. Attribuez-la à un numéro pour commencer à compter.",
-  leadSourceArchived: "Archivée.",
-  leadSourceRestored: "De retour dans la liste.",
+  leadSourcesArchived: "Archivées ({count})",
   leadSourceAddFailed: "Impossible d'ajouter cela.",
   leadSourceSaveFailed: "Impossible d'enregistrer cela.",
 

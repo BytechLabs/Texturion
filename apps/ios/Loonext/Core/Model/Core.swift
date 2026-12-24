@@ -866,4 +866,6 @@ struct LeadSource: Codable, Sendable, Identifiable {
     let name: String
     /// Non-nil once retired: off the pickers, kept in the record.
     let archived_at: String?
+    /// The phone numbers it is on: their calls and texts are counted under it.
+    @Default<DefaultEmptyList<String>> var number_ids: [String]
 }

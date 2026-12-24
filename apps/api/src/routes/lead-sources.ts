@@ -59,19 +59,38 @@ interface LeadSourceRow {
  * conversation is where most of these are used and a tech needs the names to
  * tap one. Archived entries come back too, flagged: a report about last
  * quarter has to be able to name a source that has since been retired.
+ *
+ * `number_ids` are the phone numbers each source is on, so the settings card can show and
+ * change them without asking for every number's own settings.
  */
 leadSourcesRoutes.get(
   "/lead-sources",
   requireCapability("conversations.read"),
   async (c) => {
     const db = getDb(getEnv(c.env));
-    const { data, error } = await db
-      .from("lead_sources")
-      .select("id,name,archived_at,created_at")
-      .eq("company_id", c.get("companyId"))
-      .order("name", { ascending: true });
-    if (error) throw new Error(`lead_sources lookup failed: ${error.message}`);
-    return c.json({ data: (data ?? []) });
+    const companyId = c.get("companyId");
+    const [sources, numbers] = await Promise.all([
+      db
+        .from("lead_sources")
+        .select("id,name,archived_at,created_at")
+        .eq("company_id", companyId)
+        .order("name", { ascending: true }),
+      db
+        .from("phone_numbers")
+        .select("id,lead_source_id")
+        .eq("company_id", companyId)
+        .not("lead_source_id", "is", null),
+    ]);
+    if (sources.error) throw new Error(`lead_sources lookup failed: ${sources.error.message}`);
+    if (numbers.error) throw new Error(`phone_numbers lookup failed: ${numbers.error.message}`);
+    const rows: LeadSourceRow[] = sources.data ?? [];
+    const lines: { id: string; lead_source_id: string | null }[] = numbers.data ?? [];
+    return c.json({
+      data: rows.map((row) => ({
+        ...row,
+        number_ids: lines.filter((line) => line.lead_source_id === row.id).map((line) => line.id),
+      })),
+    });
   },
 );
 
@@ -85,6 +104,9 @@ const createSchema = z.object({ name: nameSchema });
  * leaves it uncategorised, which is honest; a tech who invents a fifth spelling
  * of "Facebook" makes the report wrong in a way nobody notices. The vocabulary
  * is the report's axis, and the axis belongs to whoever reads the report.
+ *
+ * A name they already have is answered with that source, brought back when it was archived:
+ * two sources called the same thing is a report that cannot tell them apart.
  */
 leadSourcesRoutes.post(
   "/lead-sources",
@@ -94,22 +116,42 @@ leadSourcesRoutes.post(
     const companyId = c.get("companyId");
     const { name } = await parseJsonBody(c, createSchema);
 
+    const { data: known, error: knownError } = await db
+      .from("lead_sources")
+      .select("id,name,archived_at,created_at")
+      .eq("company_id", companyId);
+    if (knownError) throw new Error(`lead_sources lookup failed: ${knownError.message}`);
+    const same = (known as LeadSourceRow[]).find(
+      (row) => row.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (same) {
+      if (same.archived_at !== null) {
+        const { error: restoreError } = await db
+          .from("lead_sources")
+          .update({ archived_at: null })
+          .eq("company_id", companyId)
+          .eq("id", same.id);
+        if (restoreError) throw new Error(`lead_sources update failed: ${restoreError.message}`);
+        await recordAuditFromRequest(db, c, {
+          companyId,
+          action: "lead_source.restored",
+          targetType: "lead_source",
+          targetId: same.id,
+          after: { name: same.name, archived: false },
+        });
+      }
+      return c.json({ ...same, archived_at: null });
+    }
+
     const { data, error } = await db
       .from("lead_sources")
       .insert({ company_id: companyId, name, created_by: c.get("userId") })
       .select("id,name,archived_at,created_at")
       .limit(1);
     if (error) {
-      // A name they already have is their own mistake — say which, rather than
-      // surfacing a 23505. It is also the commonest way this call fails: the
-      // archived one is still in the list and still holds the name.
+      // Somebody else added the same name between the lookup and the insert.
       if (error.code === "23505") {
-        throw new ApiError(
-          "validation_failed",
-          `You already have a source called "${name}". If you archived it, ` +
-            `bring it back rather than making a second one — a report cannot ` +
-            `tell two identical names apart.`,
-        );
+        throw new ApiError("validation_failed", `You already have a source called "${name}".`);
       }
       throw new Error(`lead_sources insert failed: ${error.message}`);
     }
@@ -173,6 +215,16 @@ leadSourcesRoutes.patch(
     }
     const row = (data ?? [])[0] as LeadSourceRow | undefined;
     if (!row) return errorResponse(c, "not_found", "No such source.");
+
+    if (body.archived === true) {
+      // Still on a number, it would go on counting new customers under a name the owner retired.
+      const { error: unlinkError } = await db
+        .from("phone_numbers")
+        .update({ lead_source_id: null })
+        .eq("company_id", companyId)
+        .eq("lead_source_id", id);
+      if (unlinkError) throw new Error(`phone_numbers update failed: ${unlinkError.message}`);
+    }
 
     await recordAuditFromRequest(db, c, {
       companyId,

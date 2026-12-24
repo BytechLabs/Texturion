@@ -21,6 +21,8 @@ export interface LeadSource {
   /** Non-null once retired: gone from the pickers, kept in the record. */
   archived_at: string | null;
   created_at: string;
+  /** The phone numbers it is on: their calls and texts are counted under it. */
+  number_ids: string[];
 }
 
 const keys = {
@@ -60,6 +62,38 @@ export function useCreateLeadSource() {
   });
 }
 
+/** Puts a source on a number, or takes it off with a null source. Shown before the server answers. */
+export function useSetNumberLeadSource() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  const queryKey = keys.all(companyId);
+  return useMutation({
+    mutationFn: ({ numberId, sourceId }: { numberId: string; sourceId: string | null }) =>
+      apiFetch(`/v1/numbers/${numberId}/identity`, {
+        method: "PATCH",
+        companyId,
+        body: { lead_source_id: sourceId },
+      }),
+    onMutate: async ({ numberId, sourceId }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const before = queryClient.getQueryData<{ data: LeadSource[] }>(queryKey);
+      queryClient.setQueryData<{ data: LeadSource[] }>(queryKey, (current) =>
+        current && {
+          data: current.data.map((source) => {
+            const others = source.number_ids.filter((id) => id !== numberId);
+            return { ...source, number_ids: source.id === sourceId ? [...others, numberId] : others };
+          }),
+        },
+      );
+      return { before };
+    },
+    onError: (_error, _input, context) => {
+      queryClient.setQueryData(queryKey, context?.before);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+}
+
 export interface UpdateLeadSourceInput {
   id: string;
   name?: string;
@@ -78,9 +112,6 @@ export function useUpdateLeadSource() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.all(companyId) });
-      // A rename changes what every report row is called, and a number's
-      // picker shows the name too.
-      void queryClient.invalidateQueries({ queryKey: ["number-identity"] });
     },
   });
 }

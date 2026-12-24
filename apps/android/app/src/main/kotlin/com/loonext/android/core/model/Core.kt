@@ -765,4 +765,6 @@ data class LeadSource(
     /** Non-null once retired: off the pickers, kept in the record. */
     val archived_at: String? = null,
     val created_at: String = "",
+    /** The phone numbers it is on: their calls and texts are counted under it. */
+    val number_ids: List<String> = emptyList(),
 )

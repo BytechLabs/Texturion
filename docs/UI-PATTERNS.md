@@ -64,6 +64,6 @@ Every select, dropdown, picker and combobox, and where it landed. Chip rows (`Ch
 | Languages | `SegmentedControl` (workspace); chips (contact, named) | `ChoiceCards`, `SelectField` (contact) | `ChoiceCards`; `SelectField` (contact) |
 | Priorities | `SimpleSelect` | `PrioritySheet` over `OptionSheet` | a menu |
 | Repeat rules | `SimpleSelect`, `SegmentedControl` | `RepeatChoiceSheet` over `OptionSheet`; `RepeatSheet` for a custom one | a menu; a sheet for a custom one |
-| Lead sources | `SimpleSelect` | `SelectField` | `LeadSourcePicker` chips |
+| A number's lead source | `SimpleSelect` | `SelectField` | `SelectField` |
 | Assignees | `AssigneeField` (multi-select, named) | `MultiMemberPickerSheet` | `TaskAssigneesSheet` |
 | Sort orders | menus and chips in filter bars (not a field) | same | same |

@@ -182,6 +182,7 @@ fun ForYouTab(
      */
     onOpenContacts: () -> Unit,
     onOpenSettings: (SettingsSection) -> Unit,
+    onOpenLeadSources: () -> Unit,
     /**
      * #508: the response-time card's "N leads nobody answered" row, into the
      * inbox filtered to exactly those. Required for the same reason as the two
@@ -579,6 +580,7 @@ fun ForYouTab(
                 onOpenNotifications = { onOpenNotifications?.invoke() },
                 onOpenContacts = onOpenContacts,
                 onOpenSettings = onOpenSettings,
+                onOpenLeadSources = onOpenLeadSources,
                 onOpenUnanswered = onOpenUnanswered,
                 // #540/#736: what this member has put away, how the page is
                 // arranged, and the door to change it.
@@ -636,6 +638,7 @@ internal fun ForYouList(
     /** #310/#503: the waiting-room card's doors. Required — see ForYouTab. */
     onOpenContacts: () -> Unit,
     onOpenSettings: (SettingsSection) -> Unit,
+    onOpenLeadSources: () -> Unit,
     /** #508: the response-time card's unanswered row. Required — see ForYouTab. */
     onOpenUnanswered: () -> Unit,
     /** #540: the panels this member has put away. Empty for almost everybody. */
@@ -1158,7 +1161,7 @@ internal fun ForYouList(
                 "lead_sources" -> panelItem(entry, true) {
                     LeadSourcesCard(
                         report = leadSources,
-                        onSetUpSources = { onOpenSettings(SettingsSection.Numbers) },
+                        onSetUpSources = onOpenLeadSources,
                     )
                 }
             }

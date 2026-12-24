@@ -9,13 +9,14 @@
  * more than the answers it would have collected. The whole value of
  * per-number attribution is that nobody has to do anything.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LeadSourcePicker } from "./lead-source-picker";
 import type * as LeadSources from "@/lib/api/lead-sources";
 
-const { updateMutate, sourceRows, companyRole } = vi.hoisted(() => ({
+const { updateMutate, createSource, sourceRows, companyRole } = vi.hoisted(() => ({
   updateMutate: vi.fn(),
+  createSource: vi.fn(),
   sourceRows: { current: [] as Record<string, unknown>[] },
   companyRole: { current: "member" },
 }));
@@ -31,6 +32,7 @@ vi.mock("@/lib/api/lead-sources", async () => {
   return {
     ...actual,
     useLeadSources: () => ({ data: { data: sourceRows.current } }),
+    useCreateLeadSource: () => ({ mutateAsync: createSource }),
   };
 });
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -190,10 +192,20 @@ describe("#301 how did you hear about us", () => {
     expect(screen.getByRole("button", { name: "Truck" }).getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("LP-10 (#726): whoever can add a source is offered the way to", () => {
+  it("LP-10 (#726): a source added here is picked for this conversation", async () => {
     companyRole.current = "owner";
+    createSource.mockResolvedValue({ id: "s-sign", name: "Yard sign", archived_at: null });
     render(<LeadSourcePicker conversation={conversation()} />);
-    expect(screen.getByRole("link", { name: "Add a source" })).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "Add a source" }));
+    fireEvent.change(screen.getByLabelText("Source name"), { target: { value: " Yard sign " } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(createSource).toHaveBeenCalledWith("Yard sign"));
+    await waitFor(() =>
+      expect(updateMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ lead_source_id: "s-sign" }),
+        expect.anything(),
+      ),
+    );
     companyRole.current = "member";
   });
 });

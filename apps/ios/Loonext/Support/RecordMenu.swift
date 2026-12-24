@@ -133,6 +133,8 @@ func recordActionSymbol(_ id: String) -> String {
     case "text": return "text.bubble"
     case "call", "call-back": return "phone"
     case "cancel": return "xmark"
+    case "rename": return "pencil"
+    case "archive": return "archivebox"
     case "delete", "delete-call", "delete-voicemail": return "trash"
     default: return "ellipsis"
     }

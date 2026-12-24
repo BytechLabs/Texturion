@@ -210,6 +210,8 @@ struct SettingsHome: View {
     let onSignOut: @MainActor () -> Void
     /// Open straight at this section instead of the index.
     var initialSection: SettingsSection? = nil
+    /// The card in it to scroll to.
+    var initialAnchor: String? = nil
     var onSwitchWorkspace: (@MainActor (String) -> Void)? = nil
 
     @State private var path = NavigationPath()
@@ -288,6 +290,7 @@ struct SettingsHome: View {
                         // Pushing on every appear would fight the back button.
                         .task {
                             guard let initialSection, path.isEmpty else { return }
+                            settingAnchor = initialAnchor
                             path.append(initialSection)
                         }
                 }
@@ -628,13 +631,9 @@ struct SettingsHome: View {
             .contentMaxWidth()
         }
         .environment(\.settingsAnchor, settingAnchor)
-        // #719: a result opened this section for one setting; bring it into
-        // view once the section has laid out.
-        .task(id: settingAnchor) {
-            guard let anchor = settingAnchor else { return }
-            try? await Task.sleep(for: .milliseconds(300))
+        .environment(\.scrollToSetting, { anchor in
             withAnimation { proxy.scrollTo(anchor, anchor: .top) }
-        }
+        })
         .background(BrandColor.canvas)
         .navigationTitle(t(section.titleKey))
         .navigationBarTitleDisplayMode(.inline)

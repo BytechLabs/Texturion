@@ -107,6 +107,7 @@ import com.loonext.android.features.onboarding.MemberOrientation
 import com.loonext.android.features.onboarding.NotificationPrimer
 import com.loonext.android.features.onboarding.shouldShowOrientation
 import com.loonext.android.features.settings.RegistrationScreen
+import com.loonext.android.features.settings.LEAD_SOURCES_ANCHOR
 import com.loonext.android.features.settings.SettingsHome
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.settings.TrashScreen
@@ -128,7 +129,6 @@ import com.loonext.android.features.tasks.TaskDetailScreen
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.ThreadScreen
-import com.loonext.android.features.thread.canAddLeadSource
 import com.loonext.android.push.CALLBACK_PATTERN
 import com.loonext.android.push.PushHooks
 import com.loonext.android.push.clearConversationNotifications
@@ -628,9 +628,10 @@ private sealed interface Overlay {
     data object Registration : Overlay
 
     /** [section] opens straight at one section, for a surface that is offering
-     *  a specific setting as the fix for what the reader is looking at. */
+     *  a specific setting as the fix for what the reader is looking at, and
+     *  [anchor] scrolls to that setting. */
     @Serializable
-    data class Settings(val section: SettingsSection? = null) : Overlay
+    data class Settings(val section: SettingsSection? = null, val anchor: String? = null) : Overlay
 }
 
 private val OverlayStackSaver = Saver<SnapshotStateList<Overlay>, String>(
@@ -988,6 +989,9 @@ private fun ReadyShell(
                     // #503: the waiting-room card's setup buttons. Pushed as an
                     // overlay, like every other settings entry.
                     onOpenSettings = { push(Overlay.Settings(it)) },
+                    onOpenLeadSources = {
+                        push(Overlay.Settings(SettingsSection.Numbers, LEAD_SOURCES_ANCHOR))
+                    },
                     // Single surface: For You's "Recent calls" header switches to
                     // the Calls tab (the pager animates) instead of pushing a
                     // duplicate route.
@@ -1103,17 +1107,6 @@ private fun ReadyShell(
                         onTextPhone = { push(Overlay.Compose(prefillContactId = null, prefillPhone = it)) },
                         onOpenSettings = { push(Overlay.Settings(it)) },
                         onOpenContact = { push(Overlay.Contact(it)) },
-                        // #726: owners manage lead sources where a number's
-                        // source is set; everyone else is not offered it.
-                        onAddLeadSource = if (
-                            canAddLeadSource(
-                                hydratedMe.memberships.firstOrNull { it.company_id == companyId }?.role,
-                            )
-                        ) {
-                            { push(Overlay.Settings(SettingsSection.Numbers)) }
-                        } else {
-                            null
-                        },
                     )
 
                     is Overlay.Task -> TaskDetailScreen(
@@ -1253,7 +1246,7 @@ private fun ReadyShell(
                         // #719: the setting a search result named, kept with the
                         // section it opened; leaving the section drops it.
                         var settingAnchor by rememberSaveable(companyId, active.section) {
-                            mutableStateOf<String?>(null)
+                            mutableStateOf<String?>(active.anchor)
                         }
                         // Composed AFTER the host's pop BackHandler, so system
                         // back returns a section to the hub before popping the

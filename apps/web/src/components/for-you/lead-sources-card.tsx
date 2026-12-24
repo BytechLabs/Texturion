@@ -186,7 +186,7 @@ export function LeadSourcesCard() {
           {t("inbox.leadSourcesNoneSetUp")}
         </p>
         <Link
-          href="/settings/numbers"
+          href="/settings/numbers#lead-sources"
           className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline"
         >
           {t("inbox.leadSourcesSetOneUp")}

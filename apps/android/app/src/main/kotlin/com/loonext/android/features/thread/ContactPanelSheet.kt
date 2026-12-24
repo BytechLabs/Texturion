@@ -71,6 +71,8 @@ import com.loonext.android.features.tasks.LinkedOwner
 import com.loonext.android.features.tasks.LinkedTasksList
 import com.loonext.android.features.tasks.ReferenceSource
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.features.settings.LeadSourceNameForm
+import com.loonext.android.ui.common.AddChip
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.LoadState
@@ -114,8 +116,8 @@ internal fun ContactPanelSheet(
     onCall: (() -> Unit)? = null,
     /** A call is being placed, so Call waits. */
     calling: Boolean = false,
-    /** #726: opens where lead sources are managed. Null hides it from whoever cannot add one. */
-    onAddLeadSource: (() -> Unit)? = null,
+    /** #726: whether this member may add a lead source while picking one. */
+    canAddLeadSource: Boolean = false,
 ) {
     val detail = controller.conversation ?: return
     val contact = controller.contact
@@ -128,6 +130,12 @@ internal fun ContactPanelSheet(
 
     val locale = LocalAppLocale.current
     var leadSources by remember { mutableStateOf<List<LeadSource>>(emptyList()) }
+
+    /** One added by name can be one they archived, which is already in the list. */
+    fun addLeadSource(added: LeadSource) {
+        leadSources = leadSources.filter { it.id != added.id } + added
+    }
+
     LaunchedEffect(detail.id) {
         // A list that will not load hides the picker rather than showing a
         // prompt with no answers on offer.
@@ -289,7 +297,8 @@ internal fun ContactPanelSheet(
                         controller = controller,
                         detail = detail,
                         sources = leadSources,
-                        onAddSource = onAddLeadSource,
+                        canAdd = canAddLeadSource,
+                        onAdded = ::addLeadSource,
                     )
                 }
             }
@@ -320,7 +329,8 @@ internal fun ContactPanelSheet(
                 detail = detail,
                 withSource = !asksForSource,
                 leadSources = leadSources,
-                onAddLeadSource = onAddLeadSource,
+                canAddLeadSource = canAddLeadSource,
+                onLeadSourceAdded = ::addLeadSource,
             )
 
             Spacer(Modifier.height(24.dp))
@@ -340,7 +350,8 @@ private fun PreferencesSection(
     /** The source is answered, so it is a setting rather than an ask. */
     withSource: Boolean,
     leadSources: List<LeadSource>,
-    onAddLeadSource: (() -> Unit)?,
+    canAddLeadSource: Boolean,
+    onLeadSourceAdded: (LeadSource) -> Unit,
 ) {
     val locale = LocalAppLocale.current
     val scope = rememberCoroutineScope()
@@ -443,7 +454,8 @@ private fun PreferencesSection(
                             controller = controller,
                             detail = detail,
                             sources = leadSources,
-                            onAddSource = onAddLeadSource,
+                            canAdd = canAddLeadSource,
+                            onAdded = onLeadSourceAdded,
                         )
                     }
                 }
@@ -475,11 +487,12 @@ private fun LeadSourcePicker(
     controller: ThreadController,
     detail: ConversationDetail,
     sources: List<LeadSource>,
-    /** #726: where lead sources are managed; null for someone who cannot add one. */
-    onAddSource: (() -> Unit)?,
+    canAdd: Boolean,
+    onAdded: (LeadSource) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
+    var isAdding by remember(detail.id) { mutableStateOf(false) }
     var saveError by remember(detail.id) { mutableStateOf<String?>(null) }
     val locale = LocalAppLocale.current
     // #726: held per conversation, so a thread never starts from the last
@@ -530,6 +543,18 @@ private fun LeadSourcePicker(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (isAdding) {
+            LeadSourceNameForm(
+                submitLabel = t("settings.addAction"),
+                onSubmit = { name ->
+                    val added = controller.createLeadSource(name)
+                    onAdded(added)
+                    choose(added.id)
+                },
+                onClose = { isAdding = false },
+            )
+            return@Column
+        }
         FlowRow(
             Modifier.fillMaxWidth().padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -552,8 +577,8 @@ private fun LeadSourcePicker(
             }
             // One source is still a question, so whoever can add another is
             // offered the way to.
-            if (onAddSource != null) {
-                TextButton(onClick = onAddSource) { Text(t("thread.addLeadSource")) }
+            if (canAdd) {
+                AddChip(t("thread.addLeadSource"), onClick = { isAdding = true }, enabled = !pending)
             }
         }
         saveError?.let {

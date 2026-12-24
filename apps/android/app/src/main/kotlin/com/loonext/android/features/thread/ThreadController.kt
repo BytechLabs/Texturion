@@ -1280,6 +1280,8 @@ class ThreadController(
     /** #301: the workspace's own source list, for the panel's picker. */
     suspend fun leadSources(): List<LeadSource> = repo.leadSources(companyId)
 
+    suspend fun createLeadSource(name: String): LeadSource = repo.createLeadSource(companyId, name)
+
     /**
      * #301: where this customer came from, as a person answered it.
      *
