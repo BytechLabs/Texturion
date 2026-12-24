@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "severalContacts",
+      "date": "2026-12-24",
+      "href": "/contacts",
+      "en": {
+        "title": "Change several contacts at once on your phone",
+        "body": "Hold a contact, tap the others, then tag, export, merge or delete them together. Undo is there if you pick the wrong ones, and now on the website too when you delete several."
+      },
+      "fr": {
+        "title": "Modifiez plusieurs clients à la fois sur votre téléphone",
+        "body": "Maintenez un client, touchez les autres, puis étiquetez, exportez, fusionnez ou supprimez-les ensemble. Vous pouvez annuler, et maintenant aussi sur le site quand vous en supprimez plusieurs."
+      }
+    },
+    {
       "id": "filesOnThePhone",
       "date": "2026-12-24",
       "href": "/tasks",
