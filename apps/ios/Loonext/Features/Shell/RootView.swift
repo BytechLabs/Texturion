@@ -8,6 +8,8 @@ struct RootView: View {
     /// #339: owned here rather than in the shell, because the update gate
     /// outranks every routed state including signed-out.
     @State private var updates: UpdateRepository
+    /// The workspace that was being paid for.
+    @State private var unpaidCompanyId: String?
     @Environment(\.scenePhase) private var scenePhase
 
     /// #228: the language this app draws itself in, resolved once here and
@@ -53,13 +55,19 @@ struct RootView: View {
                     onRecheck: model.recheck,
                     onSignOut: model.signOut
                 )
+                .onChange(of: setup.companyId, initial: true) { _, companyId in
+                    if let companyId { unpaidCompanyId = companyId }
+                }
 
             case .failed(let message):
                 LoadError(message: message, onRetry: model.retry)
 
             case .ready(let me, let companyId):
-                ShellView(graph: graph, me: me, companyId: companyId, root: model)
-                    .id(companyId) // workspace switch = fresh shell state
+                ShellView(
+                    graph: graph, me: me, companyId: companyId, root: model,
+                    justPaid: unpaidCompanyId == companyId
+                )
+                .id(companyId) // workspace switch = fresh shell state
             }
         }
         // #218: the adaptive Paper & Olive canvas sits behind EVERY gate state,

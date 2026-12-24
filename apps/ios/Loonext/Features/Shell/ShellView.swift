@@ -30,6 +30,8 @@ enum ShellRoute: Hashable {
     case contact(contactId: String)
     /// #734: one call's own page, by carrier session id.
     case call(sessionId: String)
+    /// Registering the business with US carriers.
+    case registration
 }
 
 /// Live nav counts. The numeric counts feed screen headers and the app-icon
@@ -131,7 +133,8 @@ struct ShellView: View {
     /// mark-read lands, and an in-flight server count can't resurrect it.
     private let notifReadState: CompanyReadState
 
-    init(graph: AppGraph, me: Me, companyId: String, root: RootViewModel) {
+    /// `justPaid`: setup ended a moment ago, so what US carriers still need comes first.
+    init(graph: AppGraph, me: Me, companyId: String, root: RootViewModel, justPaid: Bool) {
         self.graph = graph
         self.companyId = companyId
         let lineKey = "phone-line/\(me.user_id)/\(companyId)"
@@ -140,6 +143,8 @@ struct ShellView: View {
         self.root = root
         self.notifReadState = NotificationsReadState.shared.forCompany(companyId)
         _hydratedMe = State(initialValue: me)
+        let owesRegistration = me.company?.registration.completion_step != nil
+        _path = State(initialValue: justPaid && owesRegistration ? [.registration] : [])
     }
 
     var body: some View {
@@ -429,6 +434,7 @@ struct ShellView: View {
                 get: {
                     notificationAsk.askable
                         && !primerDismissed
+                        && path.isEmpty
                         && !shouldShowOrientation(role, oriented)
                 },
                 // Closing without answering is NOT a refusal, so nothing is
@@ -494,9 +500,11 @@ struct ShellView: View {
                     : "shell.regTextingDetailsNeeded"))
                     .font(.footnote)
                 if MemberRole.has(role, Capability.numbersManage) {
-                    Link(AppStrings.translate(appLocale, "shell.regFinishRegistration"),
-                         destination: AppConfig.appOrigin.appending(path: "onboarding"))
-                        .font(.subheadline)
+                    Button(AppStrings.translate(appLocale, "shell.regFinishRegistration")) {
+                        path.append(.registration)
+                    }
+                    .font(.subheadline)
+                    .frame(minHeight: 32)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -706,6 +714,9 @@ struct ShellView: View {
                 onOpenConversation: { AppRouter.shared.openConversationId = $0 },
                 onOpenContact: { AppRouter.shared.openContactId = $0 }
             )
+        case .registration:
+            RegistrationView(graph: graph, companyId: companyId, me: hydratedMe)
+                .onDisappear { countsKey &+= 1 }
         }
     }
 

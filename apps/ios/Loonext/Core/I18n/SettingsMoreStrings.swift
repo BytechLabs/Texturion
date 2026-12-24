@@ -658,74 +658,66 @@ private let settingsMoreOwnershipFr: [String: String] = [
 
 private let settingsMoreRegistrationEn: [String: String] = [
     "settingsMore.agoSuffix": " {ago}",
-    "settingsMore.businessIdentity": "Business identity",
-    "settingsMore.messagingCampaign": "Messaging campaign",
-    "settingsMore.newPinSent": "A new PIN is on its way.",
+    "settingsMore.businessIdentity": "Your business",
+    "settingsMore.messagingCampaign": "Your texts",
+    "settingsMore.newPinSent": "A new code is on its way.",
     "settingsMore.notNow": "Not now",
     "settingsMore.onlyAdminsRegistration": "Only owners and admins can change registration.",
-    "settingsMore.otpVerified": "Verified. The registry review continues.",
+    "settingsMore.otpVerified": "Verified. Carriers are reviewing your registration.",
     "settingsMore.regApproved": "Approved",
-    "settingsMore.regDraft": "Draft",
-    "settingsMore.regDraftLine": "Draft · not submitted yet",
+    "settingsMore.regDraftLine": "Not sent yet",
+    "settingsMore.regWaitsForBusiness": "Carriers read these once your business is approved",
     "settingsMore.regInReview": "In review",
     "settingsMore.regNotStarted": "Not started",
     "settingsMore.regRejected": "Rejected",
-    "settingsMore.registrationNotStarted":
-        "Registration hasn't started yet. It's created automatically when "
-        + "your subscription starts.",
     "settingsMore.registrationResubmitted": "Registration resubmitted.",
-    "settingsMore.resendPin": "Resend the PIN",
+    "settingsMore.resendPin": "Send a new code",
     "settingsMore.resubmitNoChanges": "Resubmit without changes",
     "settingsMore.resubmitRegistration": "Resubmit registration",
-    "settingsMore.sixDigitPin": "6-digit PIN",
+    "settingsMore.sixDigitPin": "6-digit code",
     "settingsMore.solePropPin":
-        "One more step: the registry texted a 6-digit PIN to your registered "
-        + "mobile to confirm it's really you.",
+        "We texted a 6-digit code to your mobile. Enter it to finish registering.",
     "settingsMore.submitRegistration": "Submit registration",
-    "settingsMore.submittedSuffix": " · submitted {ago}",
+    "settingsMore.submittedSuffix": ", sent {ago}",
     "settingsMore.textingRegistration": "Texting registration",
     "settingsMore.textingRegistrationDesc":
-        "US carriers require every business texter to register (10DLC). "
-        + "Approval usually takes a few days; texting US numbers starts once "
-        + "both steps are approved.",
+        "US carriers must approve your business before you can text US numbers. "
+        + "It usually takes a few days.",
     "settingsMore.usTexting": "US texting",
 ]
 
 private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.agoSuffix": " {ago}",
-    "settingsMore.businessIdentity": "Identité de l'entreprise",
-    "settingsMore.messagingCampaign": "Campagne de messagerie",
-    "settingsMore.newPinSent": "Un nouveau NIP est en route.",
+    "settingsMore.businessIdentity": "Votre entreprise",
+    "settingsMore.messagingCampaign": "Vos textos",
+    "settingsMore.newPinSent": "Un nouveau code est en route.",
     "settingsMore.notNow": "Pas maintenant",
     "settingsMore.onlyAdminsRegistration":
         "Seuls les propriétaires et les admins peuvent modifier "
         + "l'inscription.",
-    "settingsMore.otpVerified": "Vérifié. La révision du registre se poursuit.",
+    "settingsMore.otpVerified": "Vérifié. Les fournisseurs examinent votre inscription.",
     "settingsMore.regApproved": "Approuvé",
-    "settingsMore.regDraft": "Brouillon",
-    "settingsMore.regDraftLine": "Brouillon · pas encore soumis",
+    "settingsMore.regDraftLine": "Pas encore envoyé",
+    "settingsMore.regWaitsForBusiness":
+        "Les opérateurs les lisent une fois votre entreprise approuvée",
     "settingsMore.regInReview": "En révision",
     "settingsMore.regNotStarted": "Pas commencé",
     "settingsMore.regRejected": "Refusé",
-    "settingsMore.registrationNotStarted":
-        "L'inscription n'a pas encore commencé. Elle est créée "
-        + "automatiquement au début de votre abonnement.",
     "settingsMore.registrationResubmitted": "Inscription soumise de nouveau.",
-    "settingsMore.resendPin": "Renvoyer le NIP",
+    "settingsMore.resendPin": "Envoyer un nouveau code",
     "settingsMore.resubmitNoChanges": "Soumettre de nouveau sans changement",
     "settingsMore.resubmitRegistration": "Soumettre l'inscription de nouveau",
-    "settingsMore.sixDigitPin": "NIP à 6 chiffres",
+    "settingsMore.sixDigitPin": "Code à 6 chiffres",
     "settingsMore.solePropPin":
-        "Une dernière étape : le registre a envoyé un NIP à 6 chiffres par "
-        + "texto à votre mobile inscrit pour confirmer que c'est bien vous.",
+        "Nous avons envoyé un code à 6 chiffres à votre mobile. Entrez-le pour "
+        + "terminer l'inscription.",
     "settingsMore.submitRegistration": "Soumettre l'inscription",
-    "settingsMore.submittedSuffix": " · soumis {ago}",
+    "settingsMore.submittedSuffix": ", envoyé {ago}",
     "settingsMore.textingRegistration": "Inscription pour les textos",
     "settingsMore.textingRegistrationDesc":
-        "Les fournisseurs américains exigent que chaque entreprise qui texte "
-        + "s'inscrive (10DLC). L'approbation prend généralement quelques jours "
-        + "; les textos vers les numéros américains démarrent une fois les deux "
-        + "étapes approuvées.",
+        "Les fournisseurs américains doivent approuver votre entreprise avant "
+        + "que vous puissiez texter des numéros américains. Cela prend "
+        + "généralement quelques jours.",
     "settingsMore.usTexting": "Textos vers les États-Unis",
 ]
 
@@ -2034,12 +2026,17 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
 
 private let settingsMoreIosRegistrationEn: [String: String] = [
     "settingsMore.businessNumberLabel": "Business number",
-    "settingsMore.campaignIntro":
-        "How customers ask you to text them, and two texts you actually "
-        + "send. Carriers read these.",
+    "settingsMore.campaignIntro": "What carriers read about your texts",
     "settingsMore.contactEmail": "Contact email",
     "settingsMore.contactPhone": "Contact phone",
     "settingsMore.editDetails": "Edit your details",
+    "settingsMore.enterDetails": "Enter your details",
+    "settingsMore.editTexts": "Edit your texts",
+    "settingsMore.hasEin": "Do you have an EIN?",
+    "settingsMore.hasBusinessNumber": "Do you have a business number?",
+    "settingsMore.hasIdYes": "Yes",
+    "settingsMore.hasIdNo": "No",
+    "settingsMore.oneNumberLimit": "Without one, carriers allow you a single phone number.",
     "settingsMore.einLabel": "EIN",
     "settingsMore.enterContactEmail": "Enter a contact email address.",
     "settingsMore.enterContactPhone": "Enter a contact phone number.",
@@ -2062,11 +2059,34 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
     "settingsMore.fieldStreet": "the street address",
     "settingsMore.fieldTooLong": "Keep {field} under {max} characters.",
     "settingsMore.fieldZip": "the ZIP code",
-    "settingsMore.firstName": "First name",
-    "settingsMore.howCustomersOptIn": "How customers opt in",
-    "settingsMore.industry": "Industry",
+    "settingsMore.firstName": "Legal first name",
+    "settingsMore.howCustomersOptIn": "How customers agree to texts",
+    "settingsMore.industry": "Kind of work",
+    "settingsMore.verticalProfessional": "Professional & home services",
+    "settingsMore.verticalConstruction": "Construction & trades",
+    "settingsMore.verticalAgriculture": "Agriculture & landscaping",
+    "settingsMore.verticalRetail": "Retail",
+    "settingsMore.verticalHospitality": "Hospitality, food & travel",
+    "settingsMore.verticalRealEstate": "Real estate & property",
+    "settingsMore.verticalHealthcare": "Healthcare & wellness",
+    "settingsMore.verticalTransportation": "Transportation & moving",
+    "settingsMore.verticalEducation": "Education",
+    "settingsMore.verticalFinancial": "Financial services",
+    "settingsMore.verticalInsurance": "Insurance",
+    "settingsMore.verticalLegal": "Legal",
+    "settingsMore.verticalTechnology": "Technology",
+    "settingsMore.verticalManufacturing": "Manufacturing",
+    "settingsMore.verticalEnergy": "Energy & utilities",
+    "settingsMore.verticalCommunication": "Communications & media",
+    "settingsMore.verticalEntertainment": "Entertainment & events",
+    "settingsMore.verticalHumanResources": "Staffing & HR",
+    "settingsMore.verticalPostal": "Postal & delivery",
+    "settingsMore.verticalNgo": "Nonprofit",
+    "settingsMore.verticalGovernment": "Government",
+    "settingsMore.verticalPolitical": "Political",
+    "settingsMore.verticalGambling": "Gambling",
     "settingsMore.knownBusinessName": "Business name customers know",
-    "settingsMore.lastName": "Last name",
+    "settingsMore.lastName": "Legal last name",
     "settingsMore.legalBusinessName": "Legal business name",
     "settingsMore.mobileForCode": "Mobile for the verification text",
     "settingsMore.optInTooLong": "Keep the opt-in description under 2,048 characters.",
@@ -2077,9 +2097,19 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
     "settingsMore.provinceLabel": "Province",
     "settingsMore.registrationSubmitted":
         "Submitted. We'll email you when carriers approve it.",
-    "settingsMore.registryExactly": "These go to the carrier registry exactly as typed.",
-    "settingsMore.sampleText1": "Sample text 1",
-    "settingsMore.sampleText2": "Sample text 2",
+    "settingsMore.sampleText1": "A text you'd send",
+    "settingsMore.sampleText2": "Another text you'd send",
+    "settingsMore.changeCarrierTexts": "Change",
+    "settingsMore.defaultOptIn":
+        "Customers text or call our business, ask us to text them in person or "
+        + "by phone, or request a text on our website. We never send marketing "
+        + "blasts.",
+    "settingsMore.defaultSample1":
+        "Hi, it's {name}. We can fit you in tomorrow between 9 and 11am. Does "
+        + "that still work for you?",
+    "settingsMore.defaultSample2":
+        "{name} here. Your quote is ready. Reply YES to book it, or text us with "
+        + "any questions.",
     "settingsMore.sampleTooLong": "Keep each sample under 1,024 characters.",
     "settingsMore.sampleTooShort":
         "Each sample needs at least 20 characters: a real text you'd send.",
@@ -2091,12 +2121,18 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
 
 private let settingsMoreIosRegistrationFr: [String: String] = [
     "settingsMore.businessNumberLabel": "Numéro d'entreprise",
-    "settingsMore.campaignIntro":
-        "Comment vos clients vous demandent de leur écrire, et deux textos "
-        + "que vous envoyez vraiment. Les fournisseurs les lisent.",
+    "settingsMore.campaignIntro": "Ce que les fournisseurs lisent sur vos textos",
     "settingsMore.contactEmail": "Courriel de contact",
     "settingsMore.contactPhone": "Téléphone de contact",
     "settingsMore.editDetails": "Modifier vos renseignements",
+    "settingsMore.enterDetails": "Entrer vos renseignements",
+    "settingsMore.editTexts": "Modifier vos textos",
+    "settingsMore.hasEin": "Avez-vous un EIN ?",
+    "settingsMore.hasBusinessNumber": "Avez-vous un numéro d'entreprise ?",
+    "settingsMore.hasIdYes": "Oui",
+    "settingsMore.hasIdNo": "Non",
+    "settingsMore.oneNumberLimit":
+        "Sans cela, les fournisseurs vous permettent un seul numéro de téléphone.",
     "settingsMore.einLabel": "EIN",
     "settingsMore.enterContactEmail": "Entrez une adresse courriel de contact.",
     "settingsMore.enterContactPhone": "Entrez un numéro de téléphone de contact.",
@@ -2122,11 +2158,34 @@ private let settingsMoreIosRegistrationFr: [String: String] = [
     "settingsMore.fieldStreet": "l'adresse",
     "settingsMore.fieldTooLong": "Limitez {field} à {max} caractères.",
     "settingsMore.fieldZip": "le code ZIP",
-    "settingsMore.firstName": "Prénom",
-    "settingsMore.howCustomersOptIn": "Comment les clients donnent leur accord",
-    "settingsMore.industry": "Secteur d'activité",
+    "settingsMore.firstName": "Prénom légal",
+    "settingsMore.howCustomersOptIn": "Comment vos clients acceptent les textos",
+    "settingsMore.industry": "Type de travail",
+    "settingsMore.verticalProfessional": "Services professionnels et à domicile",
+    "settingsMore.verticalConstruction": "Construction et métiers",
+    "settingsMore.verticalAgriculture": "Agriculture et aménagement paysager",
+    "settingsMore.verticalRetail": "Commerce de détail",
+    "settingsMore.verticalHospitality": "Hôtellerie, restauration et voyage",
+    "settingsMore.verticalRealEstate": "Immobilier et gestion immobilière",
+    "settingsMore.verticalHealthcare": "Santé et mieux-être",
+    "settingsMore.verticalTransportation": "Transport et déménagement",
+    "settingsMore.verticalEducation": "Éducation",
+    "settingsMore.verticalFinancial": "Services financiers",
+    "settingsMore.verticalInsurance": "Assurance",
+    "settingsMore.verticalLegal": "Droit",
+    "settingsMore.verticalTechnology": "Technologie",
+    "settingsMore.verticalManufacturing": "Fabrication",
+    "settingsMore.verticalEnergy": "Énergie et services publics",
+    "settingsMore.verticalCommunication": "Communications et médias",
+    "settingsMore.verticalEntertainment": "Divertissement et événements",
+    "settingsMore.verticalHumanResources": "Dotation et ressources humaines",
+    "settingsMore.verticalPostal": "Services postaux et livraison",
+    "settingsMore.verticalNgo": "Organisme sans but lucratif",
+    "settingsMore.verticalGovernment": "Gouvernement",
+    "settingsMore.verticalPolitical": "Politique",
+    "settingsMore.verticalGambling": "Jeux d'argent",
     "settingsMore.knownBusinessName": "Nom d'entreprise que les clients connaissent",
-    "settingsMore.lastName": "Nom de famille",
+    "settingsMore.lastName": "Nom de famille légal",
     "settingsMore.legalBusinessName": "Dénomination sociale",
     "settingsMore.mobileForCode": "Mobile pour le texto de vérification",
     "settingsMore.optInTooLong": "Limitez la description du consentement à 2 048 caractères.",
@@ -2137,11 +2196,19 @@ private let settingsMoreIosRegistrationFr: [String: String] = [
     "settingsMore.provinceLabel": "Province",
     "settingsMore.registrationSubmitted":
         "Soumis. Nous vous écrirons quand les fournisseurs l'approuveront.",
-    "settingsMore.registryExactly":
-        "Ces renseignements sont transmis au registre des fournisseurs "
-        + "exactement comme vous les tapez.",
-    "settingsMore.sampleText1": "Exemple de texto 1",
-    "settingsMore.sampleText2": "Exemple de texto 2",
+    "settingsMore.sampleText1": "Un texto que vous enverriez",
+    "settingsMore.sampleText2": "Un autre texto que vous enverriez",
+    "settingsMore.changeCarrierTexts": "Modifier",
+    "settingsMore.defaultOptIn":
+        "Customers text or call our business, ask us to text them in person or "
+        + "by phone, or request a text on our website. We never send marketing "
+        + "blasts.",
+    "settingsMore.defaultSample1":
+        "Hi, it's {name}. We can fit you in tomorrow between 9 and 11am. Does "
+        + "that still work for you?",
+    "settingsMore.defaultSample2":
+        "{name} here. Your quote is ready. Reply YES to book it, or text us with "
+        + "any questions.",
     "settingsMore.sampleTooLong": "Limitez chaque exemple à 1 024 caractères.",
     "settingsMore.sampleTooShort":
         "Chaque exemple doit compter au moins 20 caractères : un vrai texto "

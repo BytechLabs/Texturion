@@ -93,8 +93,8 @@ const ROSTER: Record<string, Served> = {
   registration: {
     api: "apps/api/src/routes/registration.ts",
     web: "apps/web/src/components/settings/registration-section.tsx",
-    android: `${ANDROID  }features/settings/RegistrationFixForm.kt`,
-    ios: `${IOS  }Features/Settings/RegistrationFixForm.swift`,
+    android: `${ANDROID  }features/settings/RegistrationForm.kt`,
+    ios: `${IOS  }Features/Settings/RegistrationForm.swift`,
   },
   payment_request: {
     api: "apps/api/src/routes/payments.ts",

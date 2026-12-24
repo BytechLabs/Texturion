@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "registerInTheApp",
+      "date": "2026-12-24",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "Register for US texting from your phone",
+        "body": "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer."
+      },
+      "fr": {
+        "title": "Inscrivez-vous aux textos américains sur votre téléphone",
+        "body": "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis."
+      }
+    },
+    {
       "id": "setupInTheApp",
       "date": "2026-12-24",
       "href": "/settings/numbers",

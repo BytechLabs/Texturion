@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  registerInTheAppTitle: "Register for US texting from your phone",
+  registerInTheAppBody: "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer.",
   setupInTheAppTitle: "Set up a business from your phone",
   setupInTheAppBody: "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
   tasksOneFormTitle: "Make a task in one line",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   forYouNeedsAnswerBody: "Each customer appears once, with what they wrote. Answering takes them off the list, and their next text or missed call puts them back.",
   fasterHoursAndMessagesTitle: "Set your hours and automatic messages in minutes",
   fasterHoursAndMessagesBody: "Start business hours from a usual week, pick days off on a calendar, and edit your automatic messages instead of retyping them.",
-  notificationsInOneStepTitle: "Choose how often you are notified in one step",
-  notificationsInOneStepBody: "Get push notifications straight away, grouped up or once a day. Quiet hours and the daily summary come with times already filled in.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  registerInTheAppTitle: "Inscrivez-vous aux textos américains sur votre téléphone",
+  registerInTheAppBody: "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis.",
   setupInTheAppTitle: "Configurez une entreprise sur votre téléphone",
   setupInTheAppBody: "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
   tasksOneFormTitle: "Un seul formulaire de tâche",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   forYouNeedsAnswerBody: "Chaque client apparaît une seule fois, avec son message. Répondre le retire de la liste, et son prochain texto ou appel manqué l’y remet.",
   fasterHoursAndMessagesTitle: "Vos heures et messages automatiques en minutes",
   fasterHoursAndMessagesBody: "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et modifiez vos messages automatiques sans les réécrire.",
-  notificationsInOneStepTitle: "Choisissez vos notifications en une étape",
-  notificationsInOneStepBody: "Recevez vos notifications tout de suite, regroupées ou une fois par jour. Les heures calmes et le résumé quotidien ont déjà des heures proposées.",
 };

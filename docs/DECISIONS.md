@@ -11036,6 +11036,9 @@ browser to use it.
 - **Setting up a business happens in the app**: its name and number on one screen,
   with a local number already picked, then the plan. Moving a number from another
   carrier starts there too, with the business and the person's name filled in.
+- **Registering for US texting happens in the app too**, and opens by itself right
+  after paying. It asks only what the workspace can't know, and never guesses the
+  legal name: a wrong one costs days of carrier review.
 - **Paying is Stripe's own page in the phone's browser.** It leads back to the app,
   which checks the payment and opens the workspace. Card details never pass
   through the app.
