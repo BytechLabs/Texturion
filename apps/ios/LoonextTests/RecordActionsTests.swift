@@ -279,7 +279,7 @@ final class RecordActionsTests: XCTestCase {
         ).visibleIds
     }
 
-    func testATaskOffersOpenCopyLinkDoneADueMoveAndDeleteLast() {
+    func testATaskOffersOpenCopyLinkDoneADueDateAndDeleteLast() {
         XCTAssertEqual(
             task(MemberRole.owner, canOpen: true),
             ["open", "copy-link", "done", "due", "delete"]
@@ -292,7 +292,7 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
-    func testWithoutAccessToItsConversationATaskOffersNoDoneAndNoDueMove() {
+    func testWithoutAccessToItsConversationATaskOffersNoDoneAndNoDueDate() {
         XCTAssertEqual(
             task(MemberRole.owner, canOpen: false, hasAccess: false), ["copy-link", "delete"]
         )
@@ -314,6 +314,20 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertEqual(
             actions.first { $0.id == TaskActionId.link }?.submenu.map(\.id), TaskRelation.all
         )
+    }
+
+    func testADueDateCanBeRemovedOnlyWhereThereIsOne() {
+        func choices(hasDue: Bool) -> [String] {
+            taskActions(
+                TaskActionsInput(
+                    done: false, hasAccess: true, canDelete: true, canOpen: true, canCopyLink: true,
+                    hasDue: hasDue
+                )
+            )
+            .first { $0.id == TaskActionId.due }?.submenu.map(\.id) ?? []
+        }
+        XCTAssertEqual(choices(hasDue: false), ["today", "tomorrow", "nextWeek"])
+        XCTAssertEqual(choices(hasDue: true), ["today", "tomorrow", "nextWeek", "remove"])
     }
 
     private func contact(
@@ -393,7 +407,7 @@ final class RecordActionsTests: XCTestCase {
             + taskActions(
                 TaskActionsInput(
                     done: false, hasAccess: true, canDelete: true, canOpen: true, canCopyLink: true,
-                    isConfirmed: true, isFollowing: true, canLink: true
+                    hasDue: true, isConfirmed: true, isFollowing: true, canLink: true
                 )
             )
             + contactActions(
@@ -407,7 +421,6 @@ final class RecordActionsTests: XCTestCase {
             everything.map(\.labelKey)
                 + everything.flatMap(\.submenu).compactMap(\.labelKey)
                 + recordMuteChoices.compactMap(\.labelKey)
-                + recordTaskDueMoves.compactMap(\.labelKey)
         )
         for locale in [MessageLocale.en, MessageLocale.frCA] {
             for key in keys {
@@ -428,25 +441,6 @@ final class RecordActionsTests: XCTestCase {
             RecordAction(id: "s", labelKey: "recordMenu.open", group: .state),
         ]
         XCTAssertEqual(shuffled.visibleIds, ["p", "s", "d"])
-    }
-
-    func testDueMovesKeepTheTimeOfDayAndMoveOnlyTheDate() {
-        var calendar = Calendar(identifier: .gregorian)
-        let zone = TimeZone(identifier: "America/Toronto")!
-        calendar.timeZone = zone
-        let due = "2026-07-15T15:00:00-04:00"
-        XCTAssertEqual(
-            movedDueAt(due, days: 1, calendar: calendar, timeZone: zone),
-            "2026-07-16T15:00:00-04:00"
-        )
-        XCTAssertEqual(
-            movedDueAt(due, days: -1, calendar: calendar, timeZone: zone),
-            "2026-07-14T15:00:00-04:00"
-        )
-        XCTAssertEqual(
-            movedDueAt(due, days: 7, calendar: calendar, timeZone: zone),
-            "2026-07-22T15:00:00-04:00"
-        )
     }
 
     func testATaskLinkOpensTheTasksBoardOnThatTask() {

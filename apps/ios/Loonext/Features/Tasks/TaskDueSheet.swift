@@ -60,18 +60,17 @@ struct TaskDueSheet: View {
     }
 
     private var quickDays: some View {
-        let today = taskDateKey(Date())
-        return WrappingRows(spacing: 8) {
-            quickDay("contactsTasks.today", today)
-            quickDay("contactsTasks.tomorrow", PlannerClock.shift(today, by: 1))
-            quickDay("contactsTasks.nextWeek", nextMonday(after: today))
+        WrappingRows(spacing: 8) {
+            ForEach(quickDueDays(from: taskDateKey(Date())), id: \.choice) { choice, day in
+                quickDay(choice.labelKey, day)
+            }
         }
     }
 
-    /// One press is the whole answer, and a time already set stays.
+    /// One press is the whole answer.
     private func quickDay(_ key: String, _ day: String) -> some View {
         TaskChoiceChip(title: text(key), selected: initial?.day == day) {
-            finish(TaskDue.on(day, sameTimeAs: due.at))
+            finish(TaskDue.on(day, keeping: due.at))
         }
     }
 

@@ -28,11 +28,6 @@ func taskDescribeBody(_ description: String) -> JSONValue {
 
 /// `{"assignee_ids": [...]}` is `taskAssigneesBody` (TaskAssignees.swift).
 
-/// `{"due_at": "…"}` — nil MUST send an explicit JSON null (clear).
-func taskDueBody(_ dueAt: String?) -> JSONValue {
-    .object(["due_at": dueAt.map(JSONValue.string) ?? .null])
-}
-
 /// D64: the done write for ANY task, branched on its source. A message task
 /// writes its source message; a task promoted from a call has no message and
 /// owns its done state, so it is written on the task. The API answers 422 if a

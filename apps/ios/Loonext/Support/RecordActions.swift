@@ -414,12 +414,19 @@ enum TaskActionId {
     static let delete = "delete"
 }
 
-/// The three relative moves web offers: a day earlier, a day later, a week later.
-let recordTaskDueMoves: [RecordSubAction] = [
-    RecordSubAction(id: "-1", labelKey: "recordMenu.dueDayEarlier"),
-    RecordSubAction(id: "1", labelKey: "recordMenu.dueDayLater"),
-    RecordSubAction(id: "7", labelKey: "recordMenu.dueWeekLater"),
-]
+/// What a task's menu can change its due date to.
+enum DueChoice: String, CaseIterable {
+    case today, tomorrow, nextWeek, remove
+
+    var labelKey: String {
+        switch self {
+        case .today: "contactsTasks.today"
+        case .tomorrow: "contactsTasks.tomorrow"
+        case .nextWeek: "contactsTasks.nextWeek"
+        case .remove: "contactsTasks.removeDate"
+        }
+    }
+}
 
 struct TaskActionsInput: Sendable {
     let done: Bool
@@ -431,8 +438,10 @@ struct TaskActionsInput: Sendable {
     /// False on the task's own screen, where it is already open.
     let canOpen: Bool
     let canCopyLink: Bool
-    /// False on the task's own screen, where the date itself can be pressed.
+    /// False on the task's own screen, where the date itself can be pressed, and while a
+    /// visit is the date.
     var movesDue = true
+    var hasDue = false
     /// Whether the customer said they'll be there. Nil leaves it out, as a list row does.
     var isConfirmed: Bool? = nil
     /// Whether the viewer hears about changes. Nil leaves it out, as a list row does.
@@ -459,8 +468,11 @@ func taskActions(_ input: TaskActionsInput) -> [RecordAction] {
             checked: input.done
         ),
         RecordAction(
-            id: TaskActionId.due, labelKey: "recordMenu.moveDue",
-            group: .state, allowed: input.hasAccess && input.movesDue, submenu: recordTaskDueMoves
+            id: TaskActionId.due, labelKey: "contactsTasks.dueDate",
+            group: .state, allowed: input.hasAccess && input.movesDue,
+            submenu: DueChoice.allCases
+                .filter { $0 != .remove || input.hasDue }
+                .map { RecordSubAction(id: $0.rawValue, labelKey: $0.labelKey) }
         ),
         RecordAction(
             id: TaskActionId.confirmed, labelKey: "recordMenu.customerConfirmed",

@@ -13,9 +13,11 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import type { RecordAction } from "@/lib/record-actions/types";
 
 import { taskActionAllowed, taskThreadId } from "./task-format";
-import { movedDueAt, RESCHEDULE_MOVES } from "./task-reschedule";
 import { showBookingCorrection } from "./task-correction-toast";
+import { dueOnDay, dueRequest, quickDueDays, taskDue } from "./task-due";
+import type { TaskDue } from "./task-due";
 import { TASK_RELATIONS } from "./task-links-section";
+import { hasVisitAhead } from "./task-when";
 import { TASK_DRAWER_PARAM, useTaskDrawer } from "./use-task-drawer";
 import { useTaskReschedule, useTickTask } from "./use-task-mutations";
 
@@ -30,7 +32,7 @@ import { useTaskReschedule, useTickTask } from "./use-task-mutations";
  */
 export interface TaskActionsInput {
   t: Translate;
-  task: Pick<Task, "done" | "due_at" | "allowed_actions">;
+  task: Pick<Task, "done" | "due_on" | "due_at" | "allowed_actions">;
   hasAccess: boolean;
   canDelete: boolean;
   deleting: boolean;
@@ -43,8 +45,8 @@ export interface TaskActionsInput {
     open: () => void;
     copyLink: () => void | Promise<void>;
     toggleDone: () => void;
-    /** Absent where the date itself can be pressed (the detail panel). */
-    setDue?: (dueAt: string) => void;
+    /** Absent where the date itself can be pressed, or a visit is the date. */
+    setDue?: (due: TaskDue | null) => void;
     requestDelete: () => void;
   };
   /** Whether the customer said they'll be there. Offered on the open task only. */
@@ -63,6 +65,7 @@ interface Toggle {
 
 export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
   const { t, run } = input;
+  const due = taskDue(input.task);
   return [
     {
       id: "open",
@@ -95,16 +98,20 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
     },
     {
       id: "due",
-      label: t("recordMenu.moveDueDate"),
+      label: t("tasks.dueDate"),
       icon: CalendarClock,
       group: "state",
       allowed: input.hasAccess && run.setDue !== undefined,
-      submenu: RESCHEDULE_MOVES.map((move) => ({
-        id: String(move.days),
-        label: t(move.labelKey),
-        onSelect: () =>
-          run.setDue?.(movedDueAt(input.task.due_at, move.days, input.now)),
-      })),
+      submenu: [
+        ...quickDueDays(input.now).map(({ label, day }) => ({
+          id: label,
+          label: t(label),
+          onSelect: () => run.setDue?.(dueOnDay(day, due?.time ?? null, input.now)),
+        })),
+        ...(due
+          ? [{ id: "none", label: t("tasks.removeDate"), onSelect: () => run.setDue?.(null) }]
+          : []),
+      ],
     },
     {
       id: "confirmed",
@@ -175,6 +182,7 @@ export function useTaskRowActions(task: Task) {
   const del = useDeleteTask(taskThreadId(task));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const href = hrefForTask(task.id);
+  const now = new Date();
 
   const actions = buildTaskActions({
     t,
@@ -186,7 +194,7 @@ export function useTaskRowActions(task: Task) {
     deleting: del.isPending,
     openHref: href,
     canCopyLink: true,
-    now: new Date(),
+    now,
     run: {
       open: () => openTask(task.id),
       copyLink: async () => {
@@ -200,12 +208,14 @@ export function useTaskRowActions(task: Task) {
         }
       },
       toggleDone: () => tick(task),
-      setDue: (dueAt) =>
-        reschedule.mutate({
-          taskId: task.id,
-          conversationId: taskThreadId(task),
-          due_at: dueAt,
-        }),
+      setDue: hasVisitAhead(task, now)
+        ? undefined
+        : (due) =>
+            reschedule.mutate({
+              taskId: task.id,
+              conversationId: taskThreadId(task),
+              ...dueRequest(due),
+            }),
       requestDelete: () => setConfirmDelete(true),
     },
   });
