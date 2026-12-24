@@ -721,7 +721,7 @@ class PauseOfferTest {
             assertNull("$read is not an answer", read.answer)
             assertFalse("$read cannot know that a workspace is paused", read.isPaused)
             assertFalse(
-                "$read reports a running plan. The pill, the allowance lines, the " +
+                "$read reports a running plan. The plan's terms, the " +
                     "plan switch and the add-ons card all hang off `isRunning`, and " +
                     "a read nobody has an answer to may license none of them",
                 read.isRunning,
@@ -740,56 +740,7 @@ class PauseOfferTest {
     }
 
     /**
-     * A SCREEN MAY NOT STATE A FACT IT HAS NOT READ.
-     *
-     * The two rows that matter are `Unasked` and `Failed` with an active
-     * subscription: that is the shipped defect exactly, and it used to be green.
-     * `Loading` says only that we are asking, which is all that is true yet.
-     */
-    @Test
-    fun `the plan card claims nothing about a plan it has not asked about`() {
-        val running = offered()
-        val paused = PauseState(
-            paused_at = "2026-01-15T09:00:00Z",
-            monthly_cents = 500L,
-            resume_plan = "pro",
-        )
-
-        listOf<PauseRead>(PauseRead.Unasked, PauseRead.Failed).forEach { read ->
-            assertNull(
-                "$read badges the plan. Nothing was read, so nothing may be claimed " +
-                    "— and the claim this made was the reassuring one",
-                planBadge(read, subscriptionActive = true, cancelAtPeriodEnd = false),
-            )
-        }
-        assertEquals(
-            "the load window must say what it is doing rather than guess",
-            PlanBadge.Checking,
-            planBadge(PauseRead.Loading, subscriptionActive = true, cancelAtPeriodEnd = false),
-        )
-        assertEquals(
-            PlanBadge.Active,
-            planBadge(PauseRead.Answered(running), subscriptionActive = true, cancelAtPeriodEnd = false),
-        )
-        assertEquals(
-            "a paused workspace's subscription is still `active` in Stripe, so this " +
-                "row is the one that has to come back Paused",
-            PlanBadge.Paused,
-            planBadge(PauseRead.Answered(paused), subscriptionActive = true, cancelAtPeriodEnd = false),
-        )
-        // Past due, unpaid, or on the way out: the amber banner at the top of the
-        // screen has already said which, and a second badge saying it again is
-        // noise on a screen somebody is reading in a hurry.
-        assertNull(
-            planBadge(PauseRead.Answered(running), subscriptionActive = false, cancelAtPeriodEnd = false),
-        )
-        assertNull(
-            planBadge(PauseRead.Answered(running), subscriptionActive = true, cancelAtPeriodEnd = true),
-        )
-    }
-
-    /**
-     * Only the FAILURE explains itself. The load window is covered by the pill,
+     * Only the FAILURE explains itself. The load window draws a skeleton,
      * and narrating a network request at somebody reading their plan is not
      * information; nobody asked in the `Unasked` case, and for a member nobody
      * can — GET /v1/billing/pause is behind `billing.manage`.
@@ -811,7 +762,7 @@ class PauseOfferTest {
         assertTrue(
             "and that the plan and the number are untouched, which is the reader's " +
                 "next question: $note",
-            note.contains("untouched"),
+            note.contains("Nothing about it has changed"),
         )
         refusals.forEach { reason ->
             assertFalse("a wire code reached the customer: $note", note.contains(reason))
@@ -1383,42 +1334,6 @@ class PauseOfferTest {
                 "disabled button under the cancel button is the friction this whole " +
                 "screen is built against, and it invites a press that cannot work",
             Regex("enabled\\s*=").containsMatchIn(note),
-        )
-    }
-
-    /**
-     * THE PILL, WHICH IS THE CLAIM THIS SCREEN GOT WRONG.
-     *
-     * A green `Active` beside `Pro · $79/mo` on a workspace paying a holding fee
-     * and unable to send was what a failed read produced, and what every reader
-     * saw for the length of the load window. The decision now lives in
-     * [planBadge], where it is exercised as a function above; this is the wiring
-     * that says the card asks it rather than deciding for itself.
-     */
-    @Test
-    fun `the pill is drawn from the read, in one place`() {
-        val card = withoutComments(composable("PlanCard"))
-        assertTrue(
-            "the pill must come from the shared decision",
-            card.contains("planBadge(pause, company.subscriptionActive"),
-        )
-        // #228: the word itself is in `SettingsStrings` now, so the thing that
-        // may appear exactly once on this card is the KEY that fetches it. The
-        // property is unchanged and so is what it prevents — a card that can
-        // call a plan Active from anywhere other than the branch [planBadge]
-        // handed it.
-        val branch = card.indexOf("PlanBadge.Active ->")
-        val label = card.indexOf("\"settings.planPillActive\"")
-        assertTrue("the card must still badge a running plan", branch > 0)
-        assertEquals(
-            "`Active` is written more than once on this card. The word may exist " +
-                "only in the branch [planBadge] hands it",
-            1,
-            Regex("\"settings\\.planPillActive\"").findAll(card).count(),
-        )
-        assertTrue(
-            "`Active` is rendered somewhere other than the branch that earned it",
-            label > branch && label - branch < 60,
         )
     }
 

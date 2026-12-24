@@ -14,21 +14,14 @@ const EN = makeTranslate(DEFAULT_LOCALE);
 export interface PlanFacts {
   name: string;
   price: string;
-  included: string;
-  seats: string;
-  numbers: string;
-  overage: string;
+  terms: string;
 }
 
 /**
- * SPEC §2 plan facts shown on the plan card. The price, seat, number, and
- * overage figures are DERIVED from PLAN_PRICING (the shared mirror of
- * apps/api/src/billing/plans.ts) so a retune can never leave this paying-
- * customer surface quoting a stale number. The `included` line is deliberately
- * NOT the hard message count (#85): it is a fair-use line, with the exact figure
- * in the fair-use policy the billing page links to. Only the human plan name is
- * a literal — there is no name constant to source, and "Starter" / "Pro" are
- * product names that are the same in every language.
+ * The price, seats and numbers come from PLAN_PRICING (the shared mirror of
+ * apps/api/src/billing/plans.ts), so a change there reaches this card. How many
+ * texts and minutes a plan holds, and what extra ones cost, is said only in the
+ * fair use policy the card links to (#85, #121).
  */
 function planFacts(
   id: PlanId,
@@ -47,17 +40,10 @@ function planFacts(
     // Unprefixed: it is their own money, and "CA$39" to a Canadian reads as
     // though we expect them to be confused about it.
     price: `${formatMoney(PLAN_PRICE_CENTS[currency][id], currency, currency, t.locale)}${t.locale === "fr-CA" ? "/mois" : "/mo"}`,
-    // #85: the plan card no longer leads with a hard message-count ceiling. The
-    // allowance is a fair-use line (the exact figure lives in the fair-use
-    // policy the billing page links to), and the usage screen shows real usage.
-    included: t("appShell.planIncluded"),
-    seats: t("appShell.planSeats", { count: p.seats }),
-    numbers:
+    terms:
       p.numbers === 1
-        ? t("appShell.planNumbersOne", { count: p.numbers })
-        : t("appShell.planNumbersMany", { count: p.numbers }),
-    // #121: the concrete rate lives in the fair-use policy the card links to.
-    overage: t("appShell.planOverage"),
+        ? t("appShell.planTermsOne", { seats: p.seats })
+        : t("appShell.planTermsMany", { seats: p.seats, numbers: p.numbers }),
   };
 }
 

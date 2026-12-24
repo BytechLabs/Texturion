@@ -28,11 +28,10 @@ import {
 } from "@/components/settings/pause-plan";
 import {
   pauseReadOf,
-  planBadge,
   planStateUnknownNote,
+  readSaysPaused,
   readSaysRunning,
 } from "@/components/settings/pause-read";
-import type { PlanBadge } from "@/components/settings/pause-read";
 import { PlanModulesCard } from "@/components/settings/plan-modules-card";
 import { PrepaidYearCard } from "@/components/settings/prepaid-year-card";
 import { ReferralCard } from "@/components/settings/referral-card";
@@ -125,45 +124,6 @@ function PortalButton({
       )}
     </div>
   );
-}
-
-/**
- * The plan's state, in the one slot on this card that claims one.
- *
- * THREE TONES FOR THREE MEANINGS, and never a fourth for "we don't know" —
- * `planBadge` answers null there and nothing renders, because an absent badge
- * is the honest shape of an unread fact and a grey pill saying "Unknown" is a
- * screen worrying at somebody about our network.
- *
- *   active    positive green, the house `bg-success/10 text-success` pair.
- *   paused    the house warning pair (`number-card` uses the same one): the
- *             plan named an inch to the left is NOT what is being charged
- *             today, so the badge may not read as a healthy state.
- *   checking  neutral secondary. It says only that we are asking, which is all
- *             that is true yet — and it holds the slot so the badge does not
- *             pop into a line that had none, which is the layout shift a
- *             skeleton exists to avoid.
- */
-function PlanStateBadge({ badge }: { badge: PlanBadge | null }) {
-  const t = useT();
-  if (badge === "active") {
-    return (
-      <Badge className="border-transparent bg-success/10 text-success">
-        {t("appShell.billingBadgeActive")}
-      </Badge>
-    );
-  }
-  if (badge === "paused") {
-    return (
-      <Badge className="border-transparent bg-warning/10 text-amber-800 dark:bg-warning/15 dark:text-warning">
-        {t("appShell.billingBadgePaused")}
-      </Badge>
-    );
-  }
-  if (badge === "checking") {
-    return <Badge variant="secondary">{t("appShell.billingBadgeChecking")}</Badge>;
-  }
-  return null;
 }
 
 function StatusNotices({ company }: { company: CompanyView }) {
@@ -302,10 +262,6 @@ export default function BillingSettingsPage() {
    */
   const pauseQuery = usePauseOffer(showPause);
   const pause = pauseReadOf(showPause, pauseQuery);
-  const badge = planBadge(pause, {
-    subscriptionActive: company.data?.subscription_status === "active",
-    cancelAtPeriodEnd: company.data?.cancel_at_period_end === true,
-  });
   const unknownNote = planStateUnknownNote(pause);
   /**
    * The plan's own terms, which are only true of a plan that is running.
@@ -313,16 +269,19 @@ export default function BillingSettingsPage() {
    * `unasked` keeps them, and it is the one carve-out: nobody asked because
    * nobody could (a member cannot read `GET /v1/billing/pause` at all), and
    * blanking a plan's contents would punish the one reader who has no control
-   * on this card to be misled about. The BADGE — the only thing here that
-   * claims a state — is withheld for them either way.
+   * on this card to be misled about.
    */
   const showsPlanTerms = readSaysRunning(pause) || pause.state === "unasked";
+  // The notices already give the date of a plan that is ending or changing.
+  const nextBill =
+    company.data?.subscription_status === "active" &&
+    !company.data.cancel_at_period_end &&
+    !company.data.pending_plan
+      ? fullDate(company.data.current_period_end, t.locale)
+      : null;
 
   return (
-    <SettingsPage
-      title={t("appShell.billingTitle")}
-      description={t("appShell.billingDescription")}
-    >
+    <SettingsPage title={t("appShell.billingTitle")}>
       {company.isPending ? (
         <div className="space-y-4" aria-label={t("appShell.billingLoading")}>
           <Skeleton className="h-40 w-full rounded-lg" />
@@ -335,8 +294,7 @@ export default function BillingSettingsPage() {
           <StatusNotices company={company.data} />
 
           {/* #277: the paid pause, when this workspace is on one. It is the
-              state of the whole screen — it is why the plan below has no Active
-              badge and why nothing can be sent — so it goes at the top, and it
+              state of the whole screen — it is why nothing can be sent — so it goes at the top, and it
               renders nothing at all otherwise.
 
               BELOW the payment notices rather than above them: a card that has
@@ -395,42 +353,31 @@ export default function BillingSettingsPage() {
                   <p className="text-lg font-semibold tabular-nums">
                     {planFacts.price}
                   </p>
-                  {/* #277: what we have been TOLD, never what a missing answer
-                      looks like. The subscription really is `active` in Stripe
-                      — that is the point of a price swap — so this badge is the
-                      only thing on the screen that can contradict the paused
-                      card above it, and it is the half a reader acts on. It is
-                      green only on an answer that said the plan is running;
-                      before that answer lands it says it is checking, and after
-                      one that failed it says nothing at all. */}
-                  <PlanStateBadge badge={badge} />
+                  {readSaysPaused(pause) && (
+                    <Badge className="border-transparent bg-warning/10 text-amber-800 dark:bg-warning/15 dark:text-warning">
+                      {t("appShell.billingBadgePaused")}
+                    </Badge>
+                  )}
                 </div>
+                {pause.state === "loading" && (
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-full max-w-md" />
+                    <Skeleton className="h-4 w-48" />
+                  </div>
+                )}
                 {showsPlanTerms && (
-                  <>
-                    <ul className="space-y-1 text-sm text-muted-foreground">
-                      <li>{planFacts.included}</li>
-                      <li>{planFacts.overage}</li>
-                      <li>{planFacts.seats}</li>
-                      <li>{planFacts.numbers}</li>
-                    </ul>
-                    {/* #85: the exact allowances live in the fair-use policy,
-                        not on the plan card. */}
-                    <p className="text-xs text-muted-foreground">
-                      {t("appShell.billingFairUse")}{" "}
-                      <Link
-                        href="/legal/fair-use"
-                        className="underline underline-offset-2 hover:text-foreground"
-                      >
-                        {t("appShell.billingSeePolicy")}
-                      </Link>
-                      .
-                    </p>
-                  </>
+                  <p className="max-w-prose text-sm text-muted-foreground">
+                    {planFacts.terms}{" "}
+                    <Link
+                      href="/legal/fair-use"
+                      className="underline underline-offset-2 hover:text-foreground"
+                    >
+                      {t("appShell.billingFairUsePolicy")}
+                    </Link>
+                  </p>
                 )}
                 {/* Asked, and the ask failed. One sentence and a way to ask
-                    again — and nothing at all while it is still in flight,
-                    because the badge above already says so and narrating a
-                    request is not information. */}
+                    again. */}
                 {unknownNote && (
                   <LoadError
                     variant="inline"
@@ -438,11 +385,9 @@ export default function BillingSettingsPage() {
                     onRetry={() => void pauseQuery.refetch()}
                   />
                 )}
-                {company.data.current_period_end && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("appShell.billingPeriodEnds", {
-                      date: fullDate(company.data.current_period_end, t.locale) ?? "",
-                    })}
+                {nextBill && (
+                  <p className="text-sm">
+                    {t("appShell.billingNextBill", { date: nextBill })}
                   </p>
                 )}
                 {canManage && company.data.pending_plan === "starter" && company.data.pending_plan_effective_at && (
@@ -523,7 +468,6 @@ export default function BillingSettingsPage() {
             <>
               <SettingsCard id="payment-invoices"
                 title={t("appShell.billingPaymentTitle")}
-                description={t("appShell.billingPaymentDescription")}
               >
                 <PortalButton />
               </SettingsCard>

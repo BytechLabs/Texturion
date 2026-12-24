@@ -414,13 +414,13 @@ class BillingPressTest {
     // -- what the plan card may claim, at the render site ---------------------
 
     /**
-     * THE ALLOWANCE LINES ARE A CLAIM ABOUT TODAY, and they are false three
+     * THE PLAN'S TERMS ARE A CLAIM ABOUT TODAY, and they are false three
      * ways: for a paused workspace, for one whose read has not landed, and for
      * one whose read failed.
      *
      * The regression this catches is a few characters wide. Replacing
      * `} else if (running || pause is PauseRead.Unasked)` with
-     * `} else if (!pause.isPaused)` puts all five lines back during the load
+     * `} else if (!pause.isPaused)` puts them back during the load
      * window and after a failed read, because a nullable-shaped question ("is it
      * paused?") answers "no" to a read that never happened. Every test in this
      * module passed with that in place — none of them rendered anything.
@@ -430,9 +430,7 @@ class BillingPressTest {
         pauseRead = { stalledForever() }
         render()
         compose.waitForIdle()
-        planAllowanceLines(facts).forEach { line ->
-            compose.onNodeWithText("· $line").assertDoesNotExist()
-        }
+        compose.onNodeWithText(planTerms(facts)).assertDoesNotExist()
     }
 
     @Test
@@ -443,9 +441,7 @@ class BillingPressTest {
         await("the sentence for a read that failed never appeared") {
             compose.onAllNodesWithText(note).fetchSemanticsNodes().isNotEmpty()
         }
-        planAllowanceLines(facts).forEach { line ->
-            compose.onNodeWithText("· $line").assertDoesNotExist()
-        }
+        compose.onNodeWithText(planTerms(facts)).assertDoesNotExist()
     }
 
     /**
@@ -484,7 +480,7 @@ class BillingPressTest {
             calls.count { it == "GET /v1/billing/pause" } > before
         }
         await("the second ask answered and the card never came back to life") {
-            compose.onAllNodesWithText("· ${planAllowanceLines(facts).first()}")
+            compose.onAllNodesWithText(planTerms(facts))
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText(note).assertDoesNotExist()
@@ -503,9 +499,7 @@ class BillingPressTest {
         pauseRead = { stalledForever() }
         render(role = MemberRole.MEMBER)
         compose.waitForIdle()
-        planAllowanceLines(facts).forEach { line ->
-            compose.onNodeWithText("· $line").performScrollTo().assertIsDisplayed()
-        }
+        compose.onNodeWithText(planTerms(facts)).performScrollTo().assertIsDisplayed()
         assertEquals(
             "nobody may ask on a member's behalf: the route is owner-and-admin only",
             emptyList<String>(),
@@ -521,13 +515,10 @@ class BillingPressTest {
     fun `a plan the screen has been told is running is described`() {
         pauseRead = { answeredPause(pausedAt = null) }
         render()
-        val first = "· ${planAllowanceLines(facts).first()}"
         await("a plan the API says is running was never described") {
-            compose.onAllNodesWithText(first).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(planTerms(facts)).fetchSemanticsNodes().isNotEmpty()
         }
-        planAllowanceLines(facts).forEach { line ->
-            compose.onNodeWithText("· $line").performScrollTo().assertIsDisplayed()
-        }
+        compose.onNodeWithText(planTerms(facts)).performScrollTo().assertIsDisplayed()
     }
 
     // -- the sentence that was false for a paused reader ----------------------

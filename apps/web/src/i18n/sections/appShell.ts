@@ -354,27 +354,21 @@ export const appShellEn = {
 
   // ── Settings › Billing ────────────────────────────────────────────────────
   billingTitle: "Billing",
-  billingDescription: "Your plan and payment details.",
   billingLoading: "Loading billing",
-  billingManagePortal: "Manage payment & invoices",
+  billingManagePortal: "Change card or see invoices",
   billingOpening: "Opening…",
   billingPortalFailed: "Couldn't open the billing portal. Try again.",
   /*
-   * The four plan-card facts (settings/billing/plan-facts.ts). The figures are
-   * derived from PLAN_PRICING and interpolated; only the words are here.
-   *
-   * `planNumbersOne` / `planNumbersMany` are two keys rather than one with an
-   * "(s)": the catalogue has no plural rules on purpose (see catalog.ts), and
-   * French does not form a plural where English does anyway.
+   * The figures come from PLAN_PRICING (settings/billing/plan-facts.ts). Two
+   * keys because the catalogue has no plural rules (see catalog.ts).
    */
-  planIncluded: "Texting for your crew, bound by fair use",
-  planOverage: "Extra texts bill under fair use, up to a cap you control",
-  planSeats: "{count} team members",
-  planNumbersOne: "{count} phone number",
-  planNumbersMany: "{count} phone numbers",
-  billingBadgeActive: "Active",
+  planTermsOne:
+    "Texts and calls for {seats} team members and 1 phone number. Extra " +
+    "texts and calls are billed, up to the limit you set.",
+  planTermsMany:
+    "Texts and calls for {seats} team members and {numbers} phone numbers. " +
+    "Extra texts and calls are billed, up to the limit you set.",
   billingBadgePaused: "Paused",
-  billingBadgeChecking: "Checking…",
   billingPastDue:
     "Your last payment didn't go through. Update your payment method to keep " +
     "sending messages.",
@@ -395,12 +389,9 @@ export const appShellEn = {
   billingKeepingPro: "Your Pro plan will continue.",
   billingKeepProFailed: "Couldn’t keep Pro. Try again.",
   billingNoPlanYet: "No plan yet. Finish setup to pick one and get your number.",
-  billingFairUse: "Allowances reflect fair use.",
-  billingSeePolicy: "See the policy",
-  billingPeriodEnds: "Current period ends {date}.",
-  billingPaymentTitle: "Payment & invoices",
-  billingPaymentDescription:
-    "Cards, receipts, and billing details live in the secure Stripe portal.",
+  billingFairUsePolicy: "Fair use policy",
+  billingNextBill: "Next bill {date}.",
+  billingPaymentTitle: "Payment and invoices",
   billingNotYourRole:
     "Billing isn't part of your role in this workspace. Ask the owner if you " +
     "need it.",
@@ -1191,22 +1182,20 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Facturation ──────────────────────────────────────────────
   billingTitle: "Facturation",
-  billingDescription: "Votre forfait et vos informations de paiement.",
   billingLoading: "Chargement de la facturation",
-  billingManagePortal: "Gérer le paiement et les factures",
+  billingManagePortal: "Changer de carte ou voir les factures",
   billingOpening: "Ouverture…",
   billingPortalFailed:
     "Impossible d'ouvrir le portail de facturation. Réessayez.",
-  planIncluded: "Textos pour votre équipe, selon un usage raisonnable",
-  planOverage:
-    "Les textos supplémentaires sont facturés selon un usage raisonnable, " +
-    "jusqu'à un plafond que vous fixez",
-  planSeats: "{count} membres d'équipe",
-  planNumbersOne: "{count} numéro de téléphone",
-  planNumbersMany: "{count} numéros de téléphone",
-  billingBadgeActive: "Actif",
+  planTermsOne:
+    "Textos et appels pour {seats} membres de l'équipe et 1 numéro de " +
+    "téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à " +
+    "la limite que vous fixez.",
+  planTermsMany:
+    "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros " +
+    "de téléphone. Les textos et appels supplémentaires sont facturés, " +
+    "jusqu'à la limite que vous fixez.",
   billingBadgePaused: "En pause",
-  billingBadgeChecking: "Vérification…",
   billingPastDue:
     "Votre dernier paiement n'est pas passé. Mettez à jour votre moyen de " +
     "paiement pour continuer à envoyer des messages.",
@@ -1231,13 +1220,9 @@ export const appShellFr: Translated<typeof appShellEn> = {
   billingNoPlanYet:
     "Aucun forfait pour l'instant. Terminez la configuration pour en choisir " +
     "un et obtenir votre numéro.",
-  billingFairUse: "Les quotas relèvent de l'utilisation raisonnable.",
-  billingSeePolicy: "Voir la politique",
-  billingPeriodEnds: "La période en cours se termine le {date}.",
+  billingFairUsePolicy: "Politique d'utilisation équitable",
+  billingNextBill: "Prochaine facture le {date}.",
   billingPaymentTitle: "Paiement et factures",
-  billingPaymentDescription:
-    "Les cartes, les reçus et les informations de facturation se trouvent " +
-    "dans le portail sécurisé Stripe.",
   billingNotYourRole:
     "La facturation ne fait pas partie de votre rôle dans cet espace de " +
     "travail. Demandez au propriétaire si vous en avez besoin.",

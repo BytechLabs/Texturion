@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PauseOffer } from "@/lib/api/billing";
 
-import { pauseReadOf, planBadge, planStateUnknownNote, readAllowsPlanChange, readSaysPaused, readSaysRunning } from './pause-read';
+import { pauseReadOf, planStateUnknownNote, readAllowsPlanChange, readSaysPaused, readSaysRunning } from './pause-read';
 import type { PauseRead } from './pause-read';
 
 /**
@@ -93,42 +93,8 @@ describe("#277 what the billing screen has actually read about the pause", () =>
     expect(readSaysPaused(read)).toBe(true);
   });
 
-  it("READ-4: the badge never says Active over a state nobody read", () => {
-    // The badge is the half of this screen a reader acts on, and "Active" beside
-    // the full plan price is the sentence that contradicts the paused card above
-    // it. It may only be green on an answer that said the plan is running.
-    const live = { subscriptionActive: true, cancelAtPeriodEnd: false };
-    for (const read of UNANSWERED) {
-      expect(planBadge(read, live), read.state).not.toBe("active");
-    }
-    expect(planBadge({ state: "loading" }, live)).toBe("checking");
-    // Nothing is claimed where nothing was read — and "Checking…" is not shown
-    // to somebody who never asked, because there is no request to narrate.
-    expect(planBadge({ state: "unasked" }, live)).toBeNull();
-    expect(planBadge({ state: "failed" }, live)).toBeNull();
-
-    // The positive cases, so silence cannot satisfy this test.
-    expect(planBadge(RUNNING, live)).toBe("active");
-    expect(planBadge(PAUSED, live)).toBe("paused");
-    // A pause is a price swap, so `paused_at` outranks the two subscription
-    // flags: the badge says Paused even on a workspace already on its way out.
-    expect(
-      planBadge(PAUSED, { subscriptionActive: true, cancelAtPeriodEnd: true }),
-    ).toBe("paused");
-
-    // Answered, running, and there is something else to say: the notice at the
-    // top of the screen owns "cancelling" and "payment failed", and a second
-    // badge repeating it beside the plan name is noise.
-    expect(
-      planBadge(RUNNING, { subscriptionActive: true, cancelAtPeriodEnd: true }),
-    ).toBeNull();
-    expect(
-      planBadge(RUNNING, { subscriptionActive: false, cancelAtPeriodEnd: false }),
-    ).toBeNull();
-  });
-
-  it("READ-5: only a failed read says anything, and it says nothing changed", () => {
-    // A sentence under "Checking…" would be narrating a network request at
+  it("READ-4: only a failed read says anything, and it says nothing changed", () => {
+    // A sentence while it loads would be narrating a network request at
     // somebody who came to look at their plan, and there is nothing to report to
     // a reader who never asked. The failure is the one state where silence would
     // leave a card that has quietly dropped half its content with no reason.
@@ -136,7 +102,7 @@ describe("#277 what the billing screen has actually read about the pause", () =>
     expect(Boolean(note)).toBe(true);
     // The reader's next thought after "couldn't check" is "did something happen
     // to my plan", so the sentence answers it rather than apologising.
-    expect(note).toContain("untouched");
+    expect(note).toContain("Nothing about it has changed");
     expect(note?.toLowerCase()).not.toContain("sorry");
 
     for (const read of [
