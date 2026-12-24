@@ -61,7 +61,7 @@ struct OnCallCard: View {
                 }
             } else if !loaded {
                 Text(AppStrings.translate(appLocale, "settingsMore.onCallChecking"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             } else if let live {
                 HStack {
@@ -70,7 +70,7 @@ struct OnCallCard: View {
                         until: until(live.ends_at),
                         locale: appLocale
                     ))
-                        .font(.subheadline)
+                        .font(.golos(14))
                     Spacer(minLength: 8)
                     if canEdit {
                         Button(
@@ -88,7 +88,7 @@ struct OnCallCard: View {
                         appLocale, isAlone ? "settingsMore.onCallAlone" : OnCall.nobodyKey
                     )
                 )
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             }
 
@@ -107,7 +107,7 @@ struct OnCallCard: View {
                                 ]
                             )
                         )
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                         Spacer(minLength: 8)
                         if canEdit {
@@ -125,7 +125,7 @@ struct OnCallCard: View {
             if canEdit, !isAlone {
                 Divider().padding(.vertical, 8)
                 Text(AppStrings.translate(appLocale, "settingsMore.onCallPut"))
-                    .font(.caption.weight(.medium))
+                    .font(.golos(12, weight: .medium))
                 SearchablePicker(
                     options: roster.map { PickerOption($0.user_id, title: $0.display_name) },
                     selected: chosen ?? roster.first?.user_id,
@@ -137,9 +137,9 @@ struct OnCallCard: View {
                     Button { put(preset.key) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(preset.label)
-                                .font(.callout)
+                                .font(.golos(15))
                             Text(preset.detail)
-                                .font(.footnote)
+                                .font(.golos(13))
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 14)
@@ -153,7 +153,7 @@ struct OnCallCard: View {
                 }
             } else if !canEdit {
                 Text(AppStrings.translate(appLocale, OnCall.readOnlyKey))
-                    .font(.caption)
+                    .font(.golos(12))
                     .foregroundStyle(.secondary)
                     .padding(.top, 6)
             }

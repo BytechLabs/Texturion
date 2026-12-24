@@ -77,7 +77,7 @@ struct NumbersSectionView: View {
                         title: AppStrings.translate(appLocale, "settingsMore.yourNumber")
                     ) {
                         Text(AppStrings.translate(appLocale, "settingsMore.noNumberYet"))
-                            .font(.callout)
+                            .font(.golos(15))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -245,7 +245,7 @@ private struct NumberCard: View {
                 statusPill
                 if let source = number.source {
                     Text(sourceLabel(source))
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -401,7 +401,7 @@ private struct NumberCard: View {
         if released {
             if let e164 = number.number_e164 {
                 CopyablePhoneNumber(number: e164, struckThrough: true)
-                    .font(.callout)
+                    .font(.golos(15))
                     .foregroundStyle(.secondary)
             }
             if let at = number.released_at {
@@ -414,7 +414,7 @@ private struct NumberCard: View {
                 }
                 Text(releasedLine.visible)
                     .spokenAs(releasedLine)
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             }
         } else if number.status == NumberStatus.active, let health = number.health {
@@ -422,9 +422,9 @@ private struct NumberCard: View {
             // 'degraded' state exists, because a maybe-degraded warning on a
             // thin sample is how a false alarm becomes a cancellation.
             Text(AppStrings.translate(appLocale, "settingsMore.numberUnreliable"))
-                .font(.callout)
+                .font(.golos(15))
             Text(numberHealthCopy(health, appLocale))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
         } else if number.status == NumberStatus.suspended {
             // #523: this line used to name ONE of the two reasons a number is
@@ -450,7 +450,7 @@ private struct NumberCard: View {
             // paren retires that guard silently.
             Text(suspendedNumberLine(canManageBilling: SettingsRoleGate.canManageBilling(scope.role),
                                      locale: appLocale))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else if let ceiling = ringCeilingLine(number, locale: appLocale) {
@@ -460,15 +460,15 @@ private struct NumberCard: View {
             // colleague's — and with the fan-out now rotating per call, the
             // honest thing to say is about the workspace rather than them.
             Text(ceiling)
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
         } else if number.status == NumberStatus.provisioning {
             Text(provisioningWaitCopy(number.created_at, locale: appLocale))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
         } else if number.status == NumberStatus.provisionFailed {
             Text(failedNumberCopy(number, locale: appLocale))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
             // #722: and the server's list must offer the remediation.
             if canManage && needsNumberChoice(number) && number.allowed_actions.allows("remediate") {
@@ -678,7 +678,7 @@ private struct NumberAccessSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(AppStrings.translate(appLocale, "settingsMore.adminsAlwaysUse"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                     Spacer().frame(height: 8)
                     switch loaded {
@@ -772,7 +772,7 @@ private struct NumberAccessSheet: View {
     private func userPicker(_ members: [Member]) -> some View {
         if members.isEmpty {
             Text(AppStrings.translate(appLocale, "settingsMore.noMembersToPick"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
         } else {
             ForEach(members, id: \.id) { member in
@@ -792,7 +792,7 @@ private struct NumberAccessSheet: View {
                                 ? AppStrings.translate(appLocale, "settingsMore.teammate")
                                 : member.display_name
                         )
-                            .font(.callout)
+                            .font(.golos(15))
                             .foregroundStyle(Color.primary)
                         Spacer(minLength: 0)
                     }
@@ -1107,7 +1107,7 @@ private struct MyAccessCard: View {
                     appLocale, "settingsMore.whatYouReachDesc"
                 )
             ) {
-                Text(note).font(.body)
+                Text(note).font(.golos(16))
                 ForEach(rows.sortedForOwner().filter { $0.level != "text" }) { row in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 10) {
@@ -1118,15 +1118,15 @@ private struct MyAccessCard: View {
                                         appLocale, "settingsMore.aNumber"
                                     )
                             )
-                                .font(.body)
+                                .font(.golos(16))
                             Text(numberAccessLevelLabel(row.level, locale: appLocale))
-                                .font(.footnote)
+                                .font(.golos(13))
                                 .foregroundStyle(.secondary)
                         }
                         Text(numberAccessReason(
                             row.decided_by, row.principal, isSelf: true, locale: appLocale
                         ))
-                            .font(.footnote)
+                            .font(.golos(13))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.top, 10)

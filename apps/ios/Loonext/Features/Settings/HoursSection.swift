@@ -104,7 +104,7 @@ private struct BusinessHoursCard: View {
                         ? t("settings.hoursNotSet") + " " + t("settings.hoursUsualWeek")
                         : t("settings.hoursNotSet")
                 )
-                .font(.callout)
+                .font(.golos(15))
                 .padding(.bottom, 6)
             }
             if hoursSet || canEdit {
@@ -288,11 +288,11 @@ struct WeekdayRow: View {
                     .labelsHidden()
                     .tint(BrandColor.olive)
                     .disabled(!enabled)
-                Text(dayName).font(.callout)
+                Text(dayName).font(.golos(15))
                 Spacer()
                 if !day.enabled {
                     Text(t("settings.hoursClosed"))
-                        .font(.callout)
+                        .font(.golos(15))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -300,7 +300,7 @@ struct WeekdayRow: View {
                 HStack(spacing: 10) {
                     timePicker(t("settings.hoursOpen"), value: $day.open)
                     Text(t("settings.hoursTo"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                     timePicker(t("settings.hoursClose"), value: $day.close)
                 }

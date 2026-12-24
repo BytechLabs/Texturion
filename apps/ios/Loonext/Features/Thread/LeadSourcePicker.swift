@@ -75,10 +75,10 @@ struct LeadSourcePicker: View {
                             ["name": name]
                         )
                     )
-                    .font(.callout)
+                    .font(.golos(15))
                 case .unasked:
                     Text(AppStrings.translate(appLocale, "thread.leadAsk"))
-                        .font(.callout)
+                        .font(.golos(15))
                         .foregroundStyle(.secondary)
                 }
 
@@ -103,7 +103,7 @@ struct LeadSourcePicker: View {
                 }
                 if let saveError {
                     Text(saveError)
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(BrandColor.destructive)
                 }
             }

@@ -49,7 +49,7 @@ struct CallingSectionView: View {
 
     var body: some View {
         Text(AppStrings.translate(appLocale, "settings.emergencyCallingDisclosure"))
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 20)
             .padding(.vertical, 6)
@@ -59,7 +59,7 @@ struct CallingSectionView: View {
             }
         if onlyHostedNumbers(company) {
             Text(AppStrings.translate(appLocale, "settings.callingHostedOnly"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 6)
@@ -385,7 +385,7 @@ private struct VoicemailCard: View {
 
     @ViewBuilder
     private var greetingChoice: some View {
-        Text(t("settings.voicemailPreviewLabel")).font(.subheadline.weight(.medium))
+        Text(t("settings.voicemailPreviewLabel")).font(.golos(14, weight: .medium))
         HStack {
             SelectField(
                 options: greetingOptions,
@@ -477,7 +477,7 @@ private struct AfterHoursCard: View {
                 routingChoice
             } else {
                 Text(t("settings.afterHoursNoHours"))
-                    .font(.subheadline)
+                    .font(.golos(14))
                     .foregroundStyle(.secondary)
                 Button(t("settings.afterHoursSetHours"), action: onOpenHours)
                     .buttonStyle(.secondary)
@@ -520,7 +520,7 @@ private struct AfterHoursCard: View {
     private var greetingChoice: some View {
         if !recordings.isEmpty {
             Text(t("settings.voicemailPreviewLabel"))
-                .font(.subheadline.weight(.medium))
+                .font(.golos(14, weight: .medium))
                 .padding(.top, 12)
             SelectField(
                 options: greetingOptions,
@@ -746,7 +746,7 @@ private struct CallerIdCard: View {
             title: t("settings.callerIdTitle"), anchor: "caller-id"
         ) {
             Text(t("settings.callerIdOutboundHeading"))
-                .font(.subheadline.weight(.semibold))
+                .font(.golos(14, weight: .semibold))
                 .foregroundStyle(Color.primary)
             if editing {
                 nameEditor
@@ -772,10 +772,10 @@ private struct CallerIdCard: View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(company.caller_id_effective ?? t("settings.callerIdNone"))
-                    .font(.body)
+                    .font(.golos(16))
                 if cnamChangePending(submittedAt: company.cnam_submitted_at) {
                     Text(t("settings.callerIdPending"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -804,7 +804,7 @@ private struct CallerIdCard: View {
             .textFieldStyle(.roundedBorder)
             .disabled(saving)
             Text(t(draftInvalid ? "settings.callerIdInvalid" : "settings.callerIdNewNameHelp"))
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(draftInvalid ? AnyShapeStyle(BrandColor.destructive) : AnyShapeStyle(.secondary))
             HStack(spacing: 8) {
                 Button(saving ? t("common.saving") : t("common.save"), action: saveName)

@@ -48,25 +48,25 @@ struct RejectionNotice: View {
                 guidance?.what
                     ?? t("settingsMore.rejectionUnknownWhat", ["subject": subject])
             )
-            .font(.subheadline)
+            .font(.golos(14))
 
             Text(
                 guidance?.fix
                     ?? t("settingsMore.rejectionUnknownFix")
             )
-            .font(.footnote)
+            .font(.golos(13))
 
             if let reason, !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 // Carrier-authored, unbounded, and frequently one long token.
                 // Kept visible so a support conversation can quote the same
                 // string the customer is looking at.
                 Text(t("settingsMore.carrierSaid", ["reason": reason]))
-                    .font(.caption2)
+                    .font(.golos(11))
                     .foregroundStyle(.secondary)
             }
 
             Text(resubmissionWait(domain, locale: appLocale))
-                .font(.caption2)
+                .font(.golos(11))
                 .foregroundStyle(.secondary)
 
             if guidance?.field != nil || needsHumanHelp(submissionCount) {

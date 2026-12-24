@@ -32,6 +32,7 @@ final class AttachmentViewerScreenshotTests: XCTestCase {
                 },
                 onDelete: {}
             )
+            .appFont()
             .environment(\.appLocale, "en")
             .environment(\.colorScheme, scheme)
             let host = UIHostingController(rootView: root)

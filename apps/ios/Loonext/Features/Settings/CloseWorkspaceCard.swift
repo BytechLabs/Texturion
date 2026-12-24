@@ -125,7 +125,7 @@ struct CloseWorkspaceSheet: View {
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(consequences, id: \.self) { key in
-                    Text(t(key)).font(.body)
+                    Text(t(key)).font(.golos(16))
                 }
                 // The export card is right above this one.
                 LinkButton(t("settings.closeWorkspaceExportFirst"), action: onKeep)

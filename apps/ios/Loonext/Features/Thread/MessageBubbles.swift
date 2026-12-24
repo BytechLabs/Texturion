@@ -369,7 +369,7 @@ private struct SelectableMessageText: UIViewRepresentable {
         view.isEditable = false
         view.isSelectable = true
         view.dataDetectorTypes = []
-        view.font = .preferredFont(forTextStyle: .body)
+        view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .golos(16))
         view.adjustsFontForContentSizeCategory = true
         view.backgroundColor = .clear
         return view

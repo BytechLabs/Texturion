@@ -72,7 +72,7 @@ struct ConfirmSheet<Extra: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(message)
-                        .font(.body)
+                        .font(.golos(16))
                         .padding(.top, 8)
                     extra()
                     InlineError(error)

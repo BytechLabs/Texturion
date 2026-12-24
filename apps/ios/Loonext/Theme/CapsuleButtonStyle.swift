@@ -9,11 +9,10 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.font) private var font
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(controlSize == .small ? .golos(13, weight: .semibold) : font ?? .golos(15, weight: .medium))
+            .font(controlSize == .small ? .golos(13, weight: .semibold) : .golos(15, weight: .medium))
             .foregroundStyle(label)
             .padding(padding)
             .background(fill, in: Capsule())

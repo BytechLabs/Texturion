@@ -695,7 +695,7 @@ struct SettingsHome: View {
     private var toastOverlay: some View {
         if let toast {
             Text(toast)
-                .font(.subheadline)
+                .font(.golos(14))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)

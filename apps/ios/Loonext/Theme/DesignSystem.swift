@@ -11,11 +11,31 @@ enum DesignFonts {
     /// both OFL) with CoreText. Runtime registration avoids Info.plist
     /// UIAppFonts (the plist is XcodeGen-generated from build settings).
     /// Idempotent; failures degrade to system fonts, never crash.
+    @MainActor
     static func register() {
         for name in ["GolosText", "BricolageGrotesque"] {
             guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
+        // The system draws a navigation bar's title, so `appFont()` doesn't reach it.
+        UINavigationBar.appearance().titleTextAttributes = [.font: UIFont.golos(17, weight: 600)]
+    }
+}
+
+extension View {
+    /// The font of everything below that doesn't name its own.
+    func appFont() -> some View { font(.golos(16)) }
+}
+
+extension UIFont {
+    /// Golos Text for UIKit views, at the size given.
+    static func golos(_ size: CGFloat, weight: Int = 400) -> UIFont {
+        let weightAxis = 0x7767_6874 // "wght"
+        let descriptor = UIFontDescriptor(fontAttributes: [
+            .name: "GolosText-Regular",
+            UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: weight],
+        ])
+        return UIFont(descriptor: descriptor, size: size)
     }
 }
 

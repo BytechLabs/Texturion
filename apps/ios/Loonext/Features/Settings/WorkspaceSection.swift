@@ -252,11 +252,11 @@ private struct BusinessIdentificationCard: View {
                 ForEach(rows, id: \.label) { row in
                     HStack(alignment: .top, spacing: 12) {
                         Text(row.label)
-                            .font(.footnote)
+                            .font(.golos(13))
                             .foregroundStyle(.secondary)
                             .frame(width: 110, alignment: .leading)
                         Text(row.value)
-                            .font(.callout)
+                            .font(.golos(15))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }

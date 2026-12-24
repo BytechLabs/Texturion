@@ -137,7 +137,7 @@ struct NumberPicker: View {
         case .ready(let offer) where offer.result.masked:
             let vars = ["code": offer.area.code]
             Text(text(offer.isNearby ? "numberPicker.assignedNearby" : "numberPicker.assigned", vars))
-                .font(.body)
+                .font(.golos(16))
                 .padding(.top, 12)
             if !offer.isNearby { note(text("numberPicker.assignedNote", vars)) }
         case .ready(let offer):

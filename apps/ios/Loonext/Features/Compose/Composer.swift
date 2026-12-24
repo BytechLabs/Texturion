@@ -778,7 +778,7 @@ struct ThreadComposerView: View {
                     }
                 } label: {
                     Image(systemName: "plus")
-                        .font(.body.weight(.medium))
+                        .font(.scaled(IconSize.standard, weight: .medium))
                         .foregroundStyle(BrandColor.muted500)
                         .frame(width: 44, height: 44)
                 }
@@ -816,14 +816,14 @@ struct ThreadComposerView: View {
                     Group {
                         if textBlocked {
                             Image(systemName: "paperclip")
-                                .font(.body.weight(.medium))
+                                .font(.scaled(IconSize.standard, weight: .medium))
                         } else {
                             HStack(spacing: 3) {
                                 Text(t("thread.modeNote"))
                                 Image(systemName: "chevron.down")
                                     .accessibilityHidden(true)
                             }
-                            .font(.footnote.weight(.medium))
+                            .font(.golos(13, weight: .medium))
                         }
                     }
                     .foregroundStyle(NoteAmber.ink)
@@ -850,7 +850,7 @@ struct ThreadComposerView: View {
                 axis: .vertical
             )
             .lineLimit(1 ... 6)
-            .font(.body)
+            .font(.golos(16))
             .padding(.vertical, 8)
 
             // #233: send later, as a visible control beside Send rather than a
@@ -864,7 +864,7 @@ struct ThreadComposerView: View {
                     sendLaterOpen = true
                 } label: {
                     Image(systemName: "clock")
-                        .font(.body)
+                        .font(.scaled(IconSize.standard))
                         .foregroundStyle(BrandColor.muted500)
                         .frame(width: 34, height: 34)
                 }
@@ -875,7 +875,7 @@ struct ThreadComposerView: View {
                 requestSend()
             } label: {
                 Image(systemName: "arrow.up")
-                    .font(.body.weight(.semibold))
+                    .font(.scaled(IconSize.standard, weight: .semibold))
                     .foregroundStyle(
                         canSend
                             ? (isNote ? NoteAmber.bg : BrandColor.onLime)
@@ -934,7 +934,7 @@ struct ThreadComposerView: View {
                 AiOrb(state: .thinking, size: 20)
             } else {
                 Image(systemName: recording ? "mic.fill" : "mic")
-                    .font(.body.weight(.medium))
+                    .font(.scaled(IconSize.standard, weight: .medium))
                     .foregroundStyle(recording ? BrandColor.destructive : NoteAmber.ink)
             }
         }
@@ -1626,7 +1626,7 @@ struct FileChipsRow: View {
                         let markable =
                             onMarkUp != nil && file.contentType.hasPrefix("image/")
                         Text(file.name)
-                            .font(.footnote)
+                            .font(.golos(13))
                             .lineLimit(1)
                             .frame(maxWidth: 160)
                             .underline(markable)

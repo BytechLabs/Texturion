@@ -182,7 +182,7 @@ private struct NewConversationLoaded: View {
             }
             if let noticeText {
                 Text(noticeText)
-                    .font(.footnote)
+                    .font(.golos(13))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(.regularMaterial, in: Capsule())

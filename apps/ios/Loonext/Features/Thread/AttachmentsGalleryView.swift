@@ -102,7 +102,7 @@ struct AttachmentsGalleryView: View {
             }
             if let noticeText {
                 Text(noticeText)
-                    .font(.footnote)
+                    .font(.golos(13))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(.regularMaterial, in: Capsule())
@@ -163,7 +163,7 @@ struct AttachmentsGalleryView: View {
         HStack(spacing: 8) {
             Button(action: onBack) {
                 Image(systemName: "chevron.backward")
-                    .font(.body.weight(.semibold))
+                    .font(.scaled(IconSize.standard, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
                     .frame(width: 36, height: 36)
             }
@@ -199,7 +199,7 @@ struct AttachmentsGalleryView: View {
                 // "yet loaded" and offers the next page.
                 VStack(spacing: 12) {
                     Text(emptyLabel)
-                        .font(.body)
+                        .font(.golos(16))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
@@ -471,9 +471,9 @@ struct AttachmentsGalleryView: View {
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(galleryFileName(item))
-                        .font(.body)
+                        .font(.golos(16))
                     Text(gallerySizeLabel(item.size_bytes) ?? "")
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 }
             }

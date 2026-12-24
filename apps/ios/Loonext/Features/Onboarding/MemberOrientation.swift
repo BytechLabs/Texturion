@@ -277,15 +277,15 @@ struct MemberOrientationSheet: View {
                 JoiningNoteBlock(note: note, from: joining?.from)
             }
             Image(systemName: screen.icon)
-                .font(.title2)
+                .font(.scaled(IconSize.large))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 44, height: 44)
                 .background(Color.accentColor.opacity(0.12), in: Circle())
             VStack(alignment: .leading, spacing: 8) {
                 Text(AppStrings.translate(appLocale, screen.titleKey))
-                    .font(.title2.weight(.semibold))
+                    .font(.display(24))
                 Text(AppStrings.translate(appLocale, screen.bodyKey))
-                    .font(.body)
+                    .font(.golos(16))
                     .foregroundStyle(.secondary)
             }
         }
@@ -312,10 +312,10 @@ private struct JoiningNoteBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(joiningNoteAttribution(from, locale: appLocale))
-                .font(.footnote.weight(.semibold))
+                .font(.golos(13, weight: .semibold))
                 .foregroundStyle(.secondary)
             Text(note)
-                .font(.body)
+                .font(.golos(16))
                 // Long notes wrap rather than shrink to fit the line.
                 .fixedSize(horizontal: false, vertical: true)
         }

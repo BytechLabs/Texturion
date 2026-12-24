@@ -52,7 +52,7 @@ struct LeadSourcesCard: View {
                             "returning": String(report.returning ?? 0),
                             "outreach": String(report.outreach ?? 0),
                         ]))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                     }
 
@@ -64,7 +64,7 @@ struct LeadSourcesCard: View {
                         // Sources exist as a feature and this workspace has
                         // set none up, so every conversation is unknown.
                         Text(AppStrings.translate(appLocale, "inbox.leadSourcesNoneSetUp"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                         .padding(.top, 6)
                         // #540: the paragraph tells a new crew what to do and
@@ -103,10 +103,10 @@ struct LeadSourcesCard: View {
         let max = ([report.unknown, 1] + rows.map(\.total)).max() ?? 1
 
         if let headline = leadSourceHeadline(report, locale: appLocale) {
-            Text(headline).font(.callout).padding(.top, 6)
+            Text(headline).font(.golos(15)).padding(.top, 6)
         }
         if let note = report.note {
-            Text(note).font(.footnote).padding(.top, 8)
+            Text(note).font(.golos(13)).padding(.top, 8)
         }
 
         VStack(spacing: 6) {
@@ -134,7 +134,7 @@ struct LeadSourcesCard: View {
                     ["count": String(report.total)]
                 )
             )
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
             .padding(.top, 10)
         }
@@ -173,7 +173,7 @@ private struct LeadSourceRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Text(name)
-                .font(.callout)
+                .font(.golos(15))
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(muted ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .frame(maxWidth: roomy ? 104 : .infinity, alignment: .leading)
@@ -192,7 +192,7 @@ private struct LeadSourceRow: View {
                 .frame(height: 6)
             }
             Text("\(total)")
-                .font(.callout)
+                .font(.golos(15))
                 .monospacedDigit()
                 // A MINIMUM, not a fixed width: 28 points is narrower than two
                 // digits at the largest settings, and a fixed frame folds them.

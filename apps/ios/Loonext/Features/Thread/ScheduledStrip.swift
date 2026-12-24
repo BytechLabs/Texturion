@@ -67,7 +67,7 @@ private struct ScheduledStripRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: row.isHeld ? "exclamationmark.triangle" : "clock")
-                .font(.caption)
+                .font(.scaled(IconSize.small))
                 .foregroundStyle(row.isHeld ? NoteAmber.ink : BrandColor.muted500)
                 .padding(.top, 1)
 
@@ -79,7 +79,7 @@ private struct ScheduledStripRow: View {
                     expanded.toggle()
                 } label: {
                     Text("\(lead) — \(row.body)")
-                        .font(.caption)
+                        .font(.golos(12))
                         .lineLimit(expanded ? nil : 2)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -93,11 +93,11 @@ private struct ScheduledStripRow: View {
                     locale: appLocale
                 ), !reason.isEmpty {
                     Text(reason)
-                        .font(.caption2)
+                        .font(.golos(11))
                         .foregroundStyle(NoteAmber.ink)
                 } else if !row.isHeld {
                     Text(ScheduledSend.clockProvenance(row.rung, locale: appLocale))
-                        .font(.caption2)
+                        .font(.golos(11))
                         .foregroundStyle(BrandColor.muted500)
                 }
                 if row.isHeld, row.allowed_actions.allows("edit") {
@@ -127,7 +127,7 @@ private struct ScheduledStripRow: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .font(.caption)
+                .font(.golos(12))
                 .disabled(saving)
             }
 
@@ -141,7 +141,7 @@ private struct ScheduledStripRow: View {
                     onCancel()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.caption)
+                        .font(.scaled(IconSize.small))
                         .foregroundStyle(BrandColor.muted500)
                 }
                 .buttonStyle(.plain)

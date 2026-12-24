@@ -244,7 +244,7 @@ struct PipelineCard: View {
             Text(AppStrings.translate(appLocale, "inbox.pipelineChase", [
                 "count": String(report.open_items_total ?? report.open_items.count),
             ]))
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
             ForEach(report.open_items) { item in
                 Button {

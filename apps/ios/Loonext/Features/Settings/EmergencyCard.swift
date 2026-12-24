@@ -115,7 +115,7 @@ private struct EmergencyWords: View {
 
     var body: some View {
         Text(t("settings.emergencyWordsHeading"))
-            .font(.callout)
+            .font(.golos(15))
             .padding(.top, 12)
         WrappingWords(words: words, canEdit: canEdit && !saving, onRemove: remove)
         if canEdit {
@@ -219,7 +219,7 @@ private struct WrappingWords: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(word)
-                        .font(.footnote)
+                        .font(.golos(13))
                     if canEdit {
                         Image(systemName: "xmark")
                             .font(.scaled(IconSize.small, weight: .semibold))

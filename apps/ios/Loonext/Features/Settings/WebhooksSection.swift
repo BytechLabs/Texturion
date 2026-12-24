@@ -56,7 +56,7 @@ struct WebhooksSectionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(words("webhooks.intro"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
 
             if let minted {
@@ -66,7 +66,7 @@ struct WebhooksSectionView: View {
             if let failed {
                 SettingsCard(title: words("webhooks.loadFailed")) {
                     Text(failed)
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                     Button(words("webhooks.testAction")) { Task { await load() } }
                         .buttonStyle(.secondary)
@@ -74,12 +74,12 @@ struct WebhooksSectionView: View {
                 }
             } else if !loaded {
                 Text(words("webhooks.savingAction"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             } else if endpoints.isEmpty && !adding {
                 SettingsCard(title: words("webhooks.empty")) {
                     Text(words("webhooks.emptyBody"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                     Button(words("webhooks.addAction")) { adding = true }
                         .buttonStyle(.secondary)
@@ -119,7 +119,7 @@ struct WebhooksSectionView: View {
                                     ["count": "\(cap)"]
                                 )
                             )
-                            .font(.caption)
+                            .font(.golos(12))
                             .foregroundStyle(.secondary)
                         }
                     }
@@ -127,7 +127,7 @@ struct WebhooksSectionView: View {
             }
 
             Text(words("webhooks.developerNote"))
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
         }
         .task { await load() }
@@ -250,7 +250,7 @@ private struct SigningKeyCard: View {
     var body: some View {
         SettingsCard(title: AppStrings.translate(appLocale, "webhooks.secretTitle")) {
             Text(AppStrings.translate(appLocale, "webhooks.secretBody"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
             Text(secret)
                 .font(.caption.monospaced())
@@ -296,27 +296,27 @@ private struct AddWebhookCard: View {
     var body: some View {
         SettingsCard(title: words("webhooks.addTitle"), anchor: "webhook-add") {
             VStack(alignment: .leading, spacing: 4) {
-                Text(words("webhooks.urlLabel")).font(.caption.weight(.medium))
+                Text(words("webhooks.urlLabel")).font(.golos(12, weight: .medium))
                 TextField("https://", text: $url)
                     .textFieldStyle(.roundedBorder)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
                 Text(words("webhooks.urlHint"))
-                    .font(.caption2)
+                    .font(.golos(11))
                     .foregroundStyle(.secondary)
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(words("webhooks.nameLabel")).font(.caption.weight(.medium))
+                Text(words("webhooks.nameLabel")).font(.golos(12, weight: .medium))
                 TextField(words("webhooks.namePlaceholder"), text: $label)
                     .textFieldStyle(.roundedBorder)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(words("webhooks.eventsLabel")).font(.caption.weight(.medium))
+                Text(words("webhooks.eventsLabel")).font(.golos(12, weight: .medium))
                 Text(words("webhooks.eventsHint"))
-                    .font(.caption2)
+                    .font(.golos(11))
                     .foregroundStyle(.secondary)
                 ForEach(webhookEventTypes, id: \.self) { type in
                     Toggle(
@@ -328,7 +328,7 @@ private struct AddWebhookCard: View {
                             }
                         )
                     )
-                    .font(.footnote)
+                    .font(.golos(13))
                 }
             }
 
@@ -404,7 +404,7 @@ private struct WebhookEndpointCard: View {
 
             HStack(spacing: 8) {
                 Circle().fill(health.tint).frame(width: 8, height: 8)
-                Text(words(health.key)).font(.caption)
+                Text(words(health.key)).font(.golos(12))
                 Text(
                     AppStrings.translate(
                         appLocale,
@@ -412,7 +412,7 @@ private struct WebhookEndpointCard: View {
                         ["count": "\(endpoint.events.count)"]
                     )
                 )
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
             }
 
@@ -420,7 +420,7 @@ private struct WebhookEndpointCard: View {
             switch health {
             case .stopped:
                 Text(words("webhooks.stoppedBody"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(BrandColor.destructive)
             case .failing:
                 Text(
@@ -430,7 +430,7 @@ private struct WebhookEndpointCard: View {
                         ["count": "\(endpoint.consecutive_failures)"]
                     )
                 )
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
             default:
                 EmptyView()
@@ -470,14 +470,14 @@ private struct WebhookEndpointCard: View {
             if showDeliveries {
                 if deliveries.isEmpty {
                     Text(words("webhooks.deliveriesEmpty"))
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(deliveries) { delivery in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(delivery.event_type).font(.caption.monospaced())
                             Text(words(deliveryStatusKey(delivery.status)))
-                                .font(.caption2)
+                                .font(.golos(11))
                                 .foregroundStyle(.secondary)
                         }
                     }

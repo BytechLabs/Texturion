@@ -75,7 +75,7 @@ struct SendLaterSheet: View {
                                     Label(preset.label, systemImage: "clock")
                                     Spacer()
                                     Text(clockOf(at, in: zone))
-                                        .font(.footnote)
+                                        .font(.golos(13))
                                         .monospacedDigit()
                                         .foregroundStyle(.secondary)
                                 }
@@ -170,7 +170,7 @@ struct SendLaterPicker: View {
                     )
                 }
                 Text(clockNote)
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             }
             .navigationTitle(t("thread.sendLater"))

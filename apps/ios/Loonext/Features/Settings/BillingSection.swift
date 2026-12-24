@@ -347,7 +347,7 @@ private struct StatusNotices: View {
         if let notice {
             VStack(alignment: .leading, spacing: 8) {
                 Text(notice.0)
-                    .font(.callout)
+                    .font(.golos(15))
                     .foregroundStyle(BrandColor.ink)
                 // #722: the card update is offered only where the server lists it.
                 if canManage && company.allowed_actions.allows("update_payment_method") {
@@ -448,7 +448,7 @@ private struct PlanCard: View {
         if company.subscription_status == SubscriptionStatus.canceled {
             SettingsCard(title: t("settings.subscriptionTitle"), anchor: "subscription") {
                 Text(t("settings.subscriptionCanceled"))
-                    .font(.callout)
+                    .font(.golos(15))
                 // #277 follow-up: the answer to what they told us on the way
                 // out, said once more while the number can still be saved.
                 // ABOVE the hold sentence on purpose — the shared seasonal copy
@@ -460,7 +460,7 @@ private struct PlanCard: View {
                     WinbackNote(scope: scope, company: company)
                 }
                 Text(holdSentence)
-                    .font(.callout)
+                    .font(.golos(15))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 12)
                 InlineError(error)
@@ -499,7 +499,7 @@ private struct PlanCard: View {
                         ["name": facts.name, "price": facts.price]
                     )
                 )
-                .font(.title3.weight(.semibold))
+                .font(.golos(20, weight: .semibold))
                 Spacer().frame(height: 8)
                 planTerms(facts)
                 nextBillLine
@@ -516,7 +516,7 @@ private struct PlanCard: View {
         } else {
             SettingsCard(title: t("settings.planTitle")) {
                 Text(t("settings.planNone"))
-                    .font(.callout)
+                    .font(.golos(15))
                     .foregroundStyle(.secondary)
             }
         }
@@ -525,7 +525,7 @@ private struct PlanCard: View {
     private func planTerms(_ facts: PlanFacts) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(planTermsSentence(facts))
-                .font(.callout)
+                .font(.golos(15))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             LinkButton(t("settings.planFairUse")) { openExternal(fairUseUrl) }
@@ -548,7 +548,7 @@ private struct PlanCard: View {
         if company.subscriptionActive, !company.cancel_at_period_end, company.pending_plan == nil,
            let date = TimestampFormat.longDate(company.current_period_end, locale: appLocale) {
             Text(t("settings.planNextBill", ["date": date]))
-                .font(.callout)
+                .font(.golos(15))
                 .padding(.top, 6)
         }
     }
@@ -609,7 +609,7 @@ private struct PlanCard: View {
     private func unconfirmedPlan(facts: PlanFacts, checking: Bool) -> some View {
         SettingsCard(title: t("settings.planTitle")) {
             Text(facts.name)
-                .font(.title3.weight(.semibold))
+                .font(.golos(20, weight: .semibold))
             Spacer().frame(height: 8)
             // The card keeps the height of a running plan, so the cancel button under it
             // doesn't move away from a thumb when the answer lands.
@@ -620,7 +620,7 @@ private struct PlanCard: View {
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(t("settings.planStateUnknownNote"))
-                            .font(.callout)
+                            .font(.golos(15))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         // Only once it has actually failed. A retry offered against a request
@@ -683,7 +683,7 @@ private struct PlanCard: View {
                     facts.map { t("settings.planNamePausedLine", ["name": $0.name]) }
                         ?? t("settings.planPillPaused")
                 )
-                .font(.title3.weight(.semibold))
+                .font(.golos(20, weight: .semibold))
                 StatusPill(label: t("settings.planPillPaused"), tone: .neutral)
             }
             Spacer().frame(height: 8)
@@ -695,7 +695,7 @@ private struct PlanCard: View {
                 id: \.self
             ) { line in
                 Text(line)
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 1)
@@ -919,12 +919,12 @@ private struct ChangePlanSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Spacer().frame(height: 10)
                     Text(checklistNumbersLine)
-                        .font(.footnote)
+                        .font(.golos(13))
                     Text(checklistMembersLine)
-                        .font(.footnote)
+                        .font(.golos(13))
                     Spacer().frame(height: 8)
                     Text(t("settings.downgradeTiming"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                 }
                 .task {
@@ -974,14 +974,14 @@ private struct ChangePlanSheet: View {
             )
             VStack(alignment: .leading, spacing: 6) {
                 Spacer().frame(height: 10)
-                Text(copy.heading).font(.subheadline.weight(.medium))
+                Text(copy.heading).font(.golos(14, weight: .medium))
                 Text(
                     t(
                         "settings.prepaidPaidUpFront",
                         ["amount": formatMoneyIn(prepaid.amount_cents, paid, audience: paid, locale: appLocale)]
                     )
                 )
-                .font(.footnote)
+                .font(.golos(13))
                 if let conversion = prepaid.conversion {
                     Text(
                         t(
@@ -989,17 +989,17 @@ private struct ChangePlanSheet: View {
                             ["months": "\(conversion.consumed_months)"]
                         )
                     )
-                    .font(.footnote)
+                    .font(.golos(13))
                     if let credit {
                         Text(t("settings.prepaidCredit", ["amount": credit]))
-                            .font(.footnote.weight(.medium))
+                            .font(.golos(13, weight: .medium))
                     }
                 }
                 Text(copy.explanation)
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
                 Toggle(copy.acknowledgement, isOn: $endPrepaid)
-                    .font(.footnote)
+                    .font(.golos(13))
             }
         }
     }
@@ -1815,7 +1815,7 @@ private struct CancellationReasonRow: View {
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(selected ? BrandColor.olive : Color.secondary)
                 Text(AppStrings.translate(appLocale, reason.labelKey))
-                    .font(.body)
+                    .font(.golos(16))
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 0)
             }
@@ -2430,7 +2430,7 @@ private struct WinbackNote: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
                         Text(facts.map { "\($0.name) · paused" } ?? "Paused")
-                            .font(.title3.weight(.semibold))
+                            .font(.golos(20, weight: .semibold))
                         StatusPill(label: "Paused", tone: .neutral)
                     }
                     Spacer().frame(height: 8)
@@ -2438,7 +2438,7 @@ private struct WinbackNote: View {
                         pausedStateLines(price: pausedMonthlyPrice(paused)), id: \.self
                     ) { line in
                         Text("· \(line)")
-                            .font(.footnote)
+                            .font(.golos(13))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.vertical, 1)

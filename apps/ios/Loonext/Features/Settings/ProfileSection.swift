@@ -83,7 +83,7 @@ struct DisplayNameCard: View {
                 .fieldBox(AppStrings.translate(appLocale, "settingsMore.yourName"))
             if dirty && !valid {
                 Text(AppStrings.translate(appLocale, "settingsMore.nameLength"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(BrandColor.destructive)
                     .padding(.top, 4)
             }
@@ -289,12 +289,12 @@ private struct ChangePasswordBlock: View {
                     .disabled(saving)
                     .fieldBox(AppStrings.translate(appLocale, "settingsMore.newPassword"))
                 Text(AppStrings.translate(appLocale, "settingsMore.atLeast8"))
-                    .font(.caption)
+                    .font(.golos(12))
                     .foregroundStyle(.secondary)
                     .padding(.top, 2)
                 if nonceNeeded {
                     Text(AppStrings.translate(appLocale, "settingsMore.reauthCodeNote"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
                     .padding(.top, 8)
                     TextField(

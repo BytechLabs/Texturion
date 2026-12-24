@@ -61,7 +61,7 @@ struct ContactFieldsCard: View {
                 }
             } else if !loaded {
                 Text(t("settings.contactFieldsLoading"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             } else {
                 fields
@@ -107,7 +107,7 @@ struct ContactFieldsCard: View {
                     ["count": String(cap)]
                 )
             )
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
         }
 
@@ -122,7 +122,7 @@ struct ContactFieldsCard: View {
             if saved.contains(where: { field in !draft.contains { $0.key == field.key } }) {
                 Spacer().frame(height: 10)
                 Text(t(ContactFields.Copy.deleteWarning))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             }
             Spacer().frame(height: 10)

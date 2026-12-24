@@ -185,7 +185,7 @@ struct ContactPanelSheet: View {
                             locale: appLocale
                         )
                     )
-                    .font(.subheadline)
+                    .font(.golos(14))
                     .foregroundStyle(.secondary)
                 }
 
@@ -341,7 +341,7 @@ private struct PreferencesSection: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(AppStrings.translate(appLocale, "contactsTasks.theirLanguage"))
-                            .font(.subheadline.weight(.medium))
+                            .font(.golos(14, weight: .medium))
                         // #717: the workspace's own language is the inherit
                         // choice's answer, so it is a second row only when this
                         // contact is already set to it.
@@ -380,7 +380,7 @@ private struct PreferencesSection: View {
                                     appLocale, "thread.sectionLeadSource"
                                 )
                             )
-                            .font(.subheadline.weight(.medium))
+                            .font(.golos(14, weight: .medium))
                             LeadSourcePicker(
                                 controller: controller,
                                 detail: detail,
@@ -425,12 +425,12 @@ private struct TasksChecklistSection: View {
             ProgressView()
         case .failed?:
             Text(AppStrings.translate(appLocale, "thread.tasksLoadFailed"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
         case .ready(let tasks)?:
             if tasks.isEmpty {
                 Text(AppStrings.translate(appLocale, "thread.noTasks"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
@@ -475,7 +475,7 @@ private struct TasksChecklistSection: View {
             } label: {
                 HStack(spacing: 0) {
                     Text(task.title)
-                        .font(.subheadline)
+                        .font(.golos(14))
                         .strikethrough(task.done)
                         .foregroundStyle(task.done ? .secondary : .primary)
                         .lineLimit(2)
@@ -509,7 +509,7 @@ private struct OtherConversationsSection: View {
             ProgressView()
         case .failed?:
             Text(AppStrings.translate(appLocale, "thread.priorLoadFailed"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
         case .ready(let rows)?:
             if rows.isEmpty {
@@ -518,7 +518,7 @@ private struct OtherConversationsSection: View {
                         appLocale, "thread.noOtherConversations"
                     )
                 )
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
@@ -526,17 +526,17 @@ private struct OtherConversationsSection: View {
                         let content = HStack(alignment: .center, spacing: 8) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(snippetLabel(row))
-                                    .font(.subheadline)
+                                    .font(.golos(14))
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
                                 Text(statusLabel(row.status, locale: appLocale))
-                                    .font(.caption)
+                                    .font(.golos(12))
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(relativeTime(row.last_message_at))
                                 .exactTime(row.last_message_at)
-                                .font(.caption)
+                                .font(.golos(12))
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 8)
@@ -623,7 +623,7 @@ private struct PanelAutosaveField: View {
         VStack(alignment: .leading, spacing: 2) {
             if !quiet {
                 Text(label)
-                    .font(.caption)
+                    .font(.golos(12))
                     .foregroundStyle(.secondary)
             }
             TextField(placeholder, text: Binding(
@@ -637,7 +637,7 @@ private struct PanelAutosaveField: View {
                 .accessibilityLabel(label)
                 .lineLimit(multiline ? 3 ... 6 : 1 ... 1)
             Text(statusLine)
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(
                     saveState == .failed
                         ? AnyShapeStyle(BrandColor.destructive)
@@ -669,7 +669,7 @@ private struct PanelAutosaveField: View {
     }
 
     private var fieldFont: Font {
-        large ? Font.golos(17, weight: .semibold) : Font.subheadline
+        large ? .golos(17, weight: .semibold) : .golos(14)
     }
 
     private var statusLine: String {

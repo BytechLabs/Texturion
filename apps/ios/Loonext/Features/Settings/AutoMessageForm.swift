@@ -56,7 +56,7 @@ struct AutoMessageForm<Content: View>: View {
 
     var body: some View {
         Text(label)
-            .font(.callout)
+            .font(.golos(15))
             .padding(.top, 12)
         AutoMessageField(
             label: label,

@@ -33,7 +33,7 @@ private struct ExactTimeModifier: ViewModifier {
                 )
                 .popover(isPresented: $showsExact) {
                     Text(TimestampFormat.exact(iso, locale: appLocale))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .padding(12)
                         .presentationCompactAdaptation(.popover)
                 }

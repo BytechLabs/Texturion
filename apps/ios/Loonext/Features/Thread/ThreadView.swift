@@ -334,7 +334,7 @@ private struct ThreadBody: View {
             if controller.loadErrorCode == ApiErrorCode.notFound {
                 VStack(spacing: 12) {
                     Text(AppStrings.translate(appLocale, "thread.notFound"))
-                        .font(.subheadline)
+                        .font(.golos(14))
                         .foregroundStyle(.secondary)
                     Button(
                         AppStrings.translate(appLocale, "thread.backToInbox"),
@@ -894,7 +894,7 @@ private struct ThreadBody: View {
         return ZStack(alignment: .bottom) {
             if timeline.isEmpty {
                 Text(AppStrings.translate(appLocale, "thread.noMessages"))
-                    .font(.body)
+                    .font(.golos(16))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -1892,7 +1892,7 @@ private struct ThreadHeader: View {
         HStack(spacing: 8) {
             Button(action: onBack) {
                 Image(systemName: "chevron.backward")
-                    .font(.body.weight(.semibold))
+                    .font(.scaled(IconSize.standard, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
                     .frame(width: 36, height: 36)
             }

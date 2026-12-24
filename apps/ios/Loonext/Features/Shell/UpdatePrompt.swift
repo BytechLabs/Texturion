@@ -51,11 +51,11 @@ private struct UpdateCard: View {
             Spacer()
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "arrow.down.circle")
-                    .font(.title3)
+                    .font(.scaled(IconSize.large))
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(AppStrings.translate(appLocale, "shell.updateReadyTitle"))
-                        .font(.subheadline.weight(.semibold))
+                        .font(.golos(14, weight: .semibold))
                     // The server's reason when it gave one. Never invented
                     // here: a demand we cannot explain is one nobody should
                     // trust. Not translated either, for the same reason every
@@ -65,7 +65,7 @@ private struct UpdateCard: View {
                         policy?.message
                             ?? AppStrings.translate(appLocale, "shell.updateReadyBody")
                     )
-                    .font(.subheadline)
+                    .font(.golos(14))
                     .foregroundStyle(.secondary)
                     Button(AppStrings.translate(appLocale, "shell.updateAction")) {
                         openUpdate()
@@ -78,7 +78,7 @@ private struct UpdateCard: View {
                     onDismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.footnote)
+                        .font(.scaled(IconSize.small))
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityLabel(AppStrings.translate(appLocale, "shell.updateDismiss"))
@@ -113,13 +113,13 @@ private struct UpdateBlock: View {
                 Image(systemName: "arrow.down.circle")
                     .font(.scaled(40))
                 Text(AppStrings.translate(appLocale, "shell.updateBlockTitle"))
-                    .font(.title3.weight(.semibold))
+                    .font(.golos(20, weight: .semibold))
                     .padding(.top, 24)
                 Text(
                     policy?.message
                         ?? AppStrings.translate(appLocale, "shell.updateBlockBody")
                 )
-                .font(.subheadline)
+                .font(.golos(14))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 12)
@@ -133,7 +133,7 @@ private struct UpdateBlock: View {
                 .padding(.top, 24)
 
                 Text(versionLine)
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 16)

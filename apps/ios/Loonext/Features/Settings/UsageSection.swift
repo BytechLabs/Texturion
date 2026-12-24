@@ -131,7 +131,7 @@ struct UsageSectionView: View {
                         title: AppStrings.translate(appLocale, "settingsMore.usageTitle")
                     ) {
                         Text(AppStrings.translate(appLocale, "settingsMore.usageNone"))
-                            .font(.callout)
+                            .font(.golos(15))
                             .foregroundStyle(.secondary)
                     }
                 } else {
@@ -219,7 +219,7 @@ private struct QuietCard: View {
     var body: some View {
         SettingsCard(title: t("settingsMore.usageTitle")) {
             Text(t("settingsMore.usageQuiet"))
-                .font(.callout)
+                .font(.golos(15))
             LinkButton(t("settingsMore.seeFairUse")) { openExternal(fairUseUrl) }
         }
     }
@@ -258,10 +258,10 @@ private struct PacingCard: View {
                         )
                         : "")
             )
-            .font(.callout)
+            .font(.golos(15))
             Spacer().frame(height: 8)
             Text(t("settingsMore.pacingReassurance"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
         }
     }
@@ -293,7 +293,7 @@ private struct CappedCard: View {
                         ["percent": "\(capUsePercent(usage))"]
                     )
             )
-            .font(.callout)
+            .font(.golos(15))
         }
     }
 }
@@ -478,11 +478,11 @@ private struct DetailsCard: View {
             } label: {
                 HStack {
                     Text(t(expanded ? "settingsMore.hideNumbers" : "settingsMore.showNumbers"))
-                        .font(.subheadline.weight(.semibold))
+                        .font(.golos(14, weight: .semibold))
                         .foregroundStyle(BrandColor.olive)
                     Spacer(minLength: 0)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.footnote)
+                        .font(.scaled(IconSize.small))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -798,7 +798,7 @@ private struct DetailHeader: View {
 
     var body: some View {
         Text(label)
-            .font(.subheadline.weight(.semibold))
+            .font(.golos(14, weight: .semibold))
             .foregroundStyle(Color.primary)
     }
 }
@@ -812,7 +812,7 @@ private struct DetailLine: View {
 
     var body: some View {
         Text(text)
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 1)
@@ -831,14 +831,14 @@ private struct HistoryBars: View {
                     VStack(spacing: 2) {
                         Spacer(minLength: 0)
                         Text(groupDigits(month.segments))
-                            .font(.caption2)
+                            .font(.golos(11))
                             .foregroundStyle(.secondary)
                         let fraction = min(max(Double(month.segments) / Double(maxSegments), 0.02), 1)
                         UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
                             .fill(BrandColor.olive.opacity(index == months.count - 1 ? 1 : 0.45))
                             .frame(width: 30, height: CGFloat(fraction) * 84)
                         Text(monthLabel(month.month))
-                            .font(.caption2)
+                            .font(.golos(11))
                             .foregroundStyle(.secondary)
                     }
                     .frame(height: 120, alignment: .bottom)

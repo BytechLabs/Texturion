@@ -120,14 +120,14 @@ private struct ScheduledSheetRow: View {
         Button(action: onOpen) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: row.isHeld ? "exclamationmark.triangle" : "clock")
-                    .font(.caption)
+                    .font(.scaled(IconSize.small))
                     .foregroundStyle(row.isHeld ? NoteAmber.ink : BrandColor.muted500)
                     .padding(.top, 2)
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(scheduledRecipient(row, appLocale))
-                            .font(.subheadline.weight(.medium))
+                            .font(.golos(14, weight: .medium))
                             .foregroundStyle(BrandColor.ink)
                             .lineLimit(1)
                             .phoneNumberCopyOnHold((row.conversations?.contacts).flatMap { contact in
@@ -141,12 +141,12 @@ private struct ScheduledSheetRow: View {
                                 )
                                 : sendAtOf(row, locale: appLocale)
                         )
-                            .font(.caption2)
+                            .font(.golos(11))
                             .monospacedDigit()
                             .foregroundStyle(row.isHeld ? NoteAmber.ink : BrandColor.muted500)
                     }
                     Text(row.body)
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(BrandColor.muted500)
                         .lineLimit(1)
                     // The reason, in the API's own words. Not paraphrased per
@@ -162,11 +162,11 @@ private struct ScheduledSheetRow: View {
                        ),
                        !reason.isEmpty {
                         Text(reason)
-                            .font(.caption2)
+                            .font(.golos(11))
                             .foregroundStyle(NoteAmber.ink)
                     } else if !row.isHeld {
                         Text(ScheduledSend.clockProvenance(row.rung, locale: appLocale))
-                            .font(.caption2)
+                            .font(.golos(11))
                             .foregroundStyle(BrandColor.muted500)
                     }
                 }

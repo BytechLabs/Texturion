@@ -194,8 +194,8 @@ struct HeldNumbersCard: View {
                     idempotencyKey = UUID().uuidString
                     confirming = row
                 }
-                .font(.golos(13, weight: .semibold))
                 .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(pending)
             }
         }

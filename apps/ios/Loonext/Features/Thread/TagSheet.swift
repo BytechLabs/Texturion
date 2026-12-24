@@ -240,7 +240,7 @@ struct TagManageSheet: View {
 
                 if blocked {
                     Text(AppStrings.translate(appLocale, "thread.tagsLocked"))
-                        .font(.subheadline)
+                        .font(.golos(14))
                         .foregroundStyle(.secondary)
                 }
 
@@ -253,7 +253,7 @@ struct TagManageSheet: View {
                                 : "thread.noTagsAdmin"
                         )
                     )
-                    .font(.subheadline)
+                    .font(.golos(14))
                     .foregroundStyle(.secondary)
                 }
                 ForEach(tags, id: \.id) { tag in

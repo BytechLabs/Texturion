@@ -42,8 +42,8 @@ struct AlertBanner: View {
                 Button(AppStrings.translate(appLocale, OnCall.bannerClaimKey)) {
                     onClaim(alert.id)
                 }
-                    .font(.golos(13, weight: .semibold))
                     .buttonStyle(.filled)
+                    .controlSize(.small)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
