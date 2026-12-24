@@ -20,6 +20,10 @@ private struct TrashSourceTasks: Decodable, Sendable {
     let linked_tasks: [TrashLinkedTask]
 }
 
+private struct DeletedConversations: Decodable, Sendable {
+    let deleted: [String]
+}
+
 struct RestoredRecord: Decodable, Sendable {
     var scheduled_missed: Int?
 
@@ -38,6 +42,9 @@ struct RestoredRecord: Decodable, Sendable {
 /// restore is what an Undo calls. The Trash screen (#735) restores and purges
 /// through `TrashModel`.
 struct RecordDeletionRepository: Sendable {
+    /// The most conversations the server deletes in one request.
+    private static let deleteLimit = 100
+
     let api: ApiClient
 
     func deleteMessage(companyId: String, messageId: String, includeTasks: Bool = false) async throws {
@@ -46,6 +53,21 @@ struct RecordDeletionRepository: Sendable {
 
     func deleteConversation(companyId: String, conversationId: String) async throws {
         try await api.delete("/v1/conversations/\(conversationId)", companyId: companyId)
+    }
+
+    /// The ids that went: one on a hidden number, or already gone, is left out.
+    func deleteConversations(companyId: String, ids: [String]) async throws -> [String] {
+        var deleted: [String] = []
+        for start in stride(from: 0, to: ids.count, by: Self.deleteLimit) {
+            let chunk = ids[start..<min(start + Self.deleteLimit, ids.count)]
+            let answer: DeletedConversations = try await api.post(
+                "/v1/conversations/delete",
+                body: JSONValue.object(["ids": .array(chunk.map { .string($0) })]),
+                companyId: companyId
+            )
+            deleted += answer.deleted
+        }
+        return deleted
     }
 
     /// `callId` is the call log row's own `id`, not its `call_session_id`.

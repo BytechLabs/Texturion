@@ -35,6 +35,8 @@ data class BlockedSender(
     val reason: String? = null,
     val blocked_by: String? = null,
     val created_at: String = "",
+    /** The customer saved under the number. Only the whole list carries it. */
+    val contact_name: String? = null,
 )
 
 @Serializable

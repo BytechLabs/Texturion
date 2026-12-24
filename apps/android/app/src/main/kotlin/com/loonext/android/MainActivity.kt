@@ -295,6 +295,7 @@ fun settingsSectionFor(slug: String?): SettingsSection? = when (slug?.trim()) {
     // they were just on.
     "payments" -> SettingsSection.Payments
     "numbers" -> SettingsSection.Numbers
+    "blocked-numbers" -> SettingsSection.BlockedNumbers
     "usage" -> SettingsSection.Usage
     "team" -> SettingsSection.Team
     "workspace" -> SettingsSection.Workspace
@@ -1100,9 +1101,7 @@ private fun ReadyShell(
                         onOpenTask = { push(Overlay.Task(it)) },
                         onDialPhone = ::openDialer,
                         onTextPhone = { push(Overlay.Compose(prefillContactId = null, prefillPhone = it)) },
-                        onOpenAiSettings = {
-                            push(Overlay.Settings(SettingsSection.Ai))
-                        },
+                        onOpenSettings = { push(Overlay.Settings(it)) },
                         onOpenContact = { push(Overlay.Contact(it)) },
                         // #726: owners manage lead sources where a number's
                         // source is set; everyone else is not offered it.

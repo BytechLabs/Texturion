@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.DataUsage
@@ -174,6 +175,11 @@ enum class SettingsSection(
         "settingsMore.sectionNumbers",
         "settingsMore.sectionNumbersBlurb",
         Capability.NUMBERS_MANAGE,
+    ),
+    BlockedNumbers(
+        "settingsMore.sectionBlockedNumbers",
+        "settingsMore.sectionBlockedNumbersBlurb",
+        Capability.CONVERSATIONS_NOTE,
     ),
     Usage(
         "settingsMore.sectionUsage",
@@ -498,6 +504,7 @@ fun SettingsHome(
                                 settingsScope, workspaceName = company.name, onSignOut = onSignOut,
                             )
 
+                            SettingsSection.BlockedNumbers -> BlockedNumbersSection(settingsScope)
                             SettingsSection.Devices -> DevicesSection(settingsScope)
                             SettingsSection.Help -> HelpSection(
                                 settingsScope,
@@ -1031,6 +1038,7 @@ private fun iconFor(section: SettingsSection): ImageVector = when (section) {
     SettingsSection.Notifications -> Icons.Outlined.Notifications
     SettingsSection.Ai -> Icons.Outlined.AutoAwesome
     SettingsSection.Profile -> Icons.Outlined.Person
+    SettingsSection.BlockedNumbers -> Icons.Outlined.Block
     SettingsSection.Devices -> Icons.Outlined.Devices
     SettingsSection.Help -> Icons.Outlined.SupportAgent
     SettingsSection.WhatsNew -> Icons.Outlined.AutoAwesome

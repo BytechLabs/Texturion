@@ -146,30 +146,15 @@ struct TaskBulkBar: View {
             }
         }
         if !tags.isEmpty {
-            Menu(text("contactsTasks.labels")) {
-                ForEach(tags, id: \.id) { tag in tagButton(tag) }
+            TagsMenu(
+                tags: tags,
+                selectedTagIds: tasks.filter { selected.contains($0.id) }.map { $0.labelList.map(\.id) }
+            ) { tag, isAdding in
+                onChange(isAdding ? .addTag(tag.id) : .removeTag(tag.id))
             }
         }
         if canDelete {
             Button(text("common.delete"), role: .destructive) { onChange(.delete) }
-        }
-    }
-
-    private func tagButton(_ tag: Tag) -> some View {
-        let state = tagSelectionState(
-            itemTagIds: tasks.filter { selected.contains($0.id) }.map { $0.labelList.map(\.id) },
-            tagId: tag.id
-        )
-        let icon: String
-        switch state {
-        case .all: icon = "checkmark"
-        case .absent: icon = "circle"
-        default: icon = "minus"
-        }
-        return Button {
-            onChange(tagToggleAction(state) == "remove" ? .removeTag(tag.id) : .addTag(tag.id))
-        } label: {
-            Label(tag.name, systemImage: icon)
         }
     }
 

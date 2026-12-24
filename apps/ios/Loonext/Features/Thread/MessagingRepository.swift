@@ -195,6 +195,7 @@ struct MessagingRepository: Sendable {
         targetStatus: String? = nil,
         targetSpam: Bool? = nil,
         targetUserId: String? = nil,
+        targetTagId: String? = nil,
         /// True when the caller means "unassign", which the server needs as an
         /// explicit null rather than an absent field.
         unassign: Bool = false
@@ -207,6 +208,7 @@ struct MessagingRepository: Sendable {
         }
         if let targetStatus { body["target_status"] = .string(targetStatus) }
         if let targetSpam { body["target_spam"] = .bool(targetSpam) }
+        if let targetTagId { body["target_tag_id"] = .string(targetTagId) }
         if let targetUserId {
             body["target_user_id"] = .string(targetUserId)
         } else if unassign {

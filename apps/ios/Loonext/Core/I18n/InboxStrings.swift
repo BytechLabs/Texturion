@@ -151,8 +151,6 @@ enum InboxStrings {
             // --- The multi-select bar (#275) ----------------------------------------
             "inbox.bulkClearSelectionAria": "Clear selection",
             "inbox.bulkMoreAria": "More bulk actions",
-            "inbox.bulkAssignTo": "Assign to {name}",
-            "inbox.bulkUnassign": "Unassign",
             "inbox.bulkSelectAllLoaded": "Select all {count} loaded",
             "inbox.bulkSelectAllMatching": "Select all matching this filter",
             "inbox.bulkMarkRead": "Mark read",
@@ -190,6 +188,16 @@ enum InboxStrings {
             "inbox.bulkVerbAssignedMany": "Assigned",
             "inbox.bulkVerbUnassignedOne": "Unassigned",
             "inbox.bulkVerbUnassignedMany": "Unassigned",
+            "inbox.bulkVerbTaggedOne": "Tagged",
+            "inbox.bulkVerbTaggedMany": "Tagged",
+            "inbox.bulkVerbUntaggedOne": "Removed the tag from",
+            "inbox.bulkVerbUntaggedMany": "Removed the tag from",
+            "inbox.bulkVerbDeletedOne": "Deleted",
+            "inbox.bulkVerbDeletedMany": "Deleted",
+            "inbox.bulkDeleteTitle": "Delete {count} conversations?",
+            "inbox.bulkDeleteBody":
+                "Their messages, calls and tasks go to the Trash for 30 days, and "
+                + "scheduled texts stop. A customer who texted STOP stays opted out.",
 
             // --- Saved views (#280) ---------------------------------------------------
             "inbox.viewsSave": "Save this view",
@@ -632,8 +640,6 @@ enum InboxStrings {
             // --- The multi-select bar (#275) ----------------------------------------
             "inbox.bulkClearSelectionAria": "Effacer la sélection",
             "inbox.bulkMoreAria": "Plus d'actions groupées",
-            "inbox.bulkAssignTo": "Assigner à {name}",
-            "inbox.bulkUnassign": "Retirer l'assignation",
             "inbox.bulkSelectAllLoaded": "Sélectionner les {count} chargées",
             "inbox.bulkSelectAllMatching":
                 "Sélectionner tout ce qui correspond à ce filtre",
@@ -660,6 +666,17 @@ enum InboxStrings {
             "inbox.bulkVerbAssignedMany": "Assignées",
             "inbox.bulkVerbUnassignedOne": "Désassignée",
             "inbox.bulkVerbUnassignedMany": "Désassignées",
+            "inbox.bulkVerbTaggedOne": "Étiquetée",
+            "inbox.bulkVerbTaggedMany": "Étiquetées",
+            "inbox.bulkVerbUntaggedOne": "Étiquette retirée de",
+            "inbox.bulkVerbUntaggedMany": "Étiquette retirée de",
+            "inbox.bulkVerbDeletedOne": "Supprimée",
+            "inbox.bulkVerbDeletedMany": "Supprimées",
+            "inbox.bulkDeleteTitle": "Supprimer {count} conversations?",
+            "inbox.bulkDeleteBody":
+                "Leurs messages, appels et tâches vont à la corbeille pendant 30 jours, "
+                + "et les textos programmés sont interrompus. Un client qui a écrit STOP "
+                + "reste désabonné.",
 
             // --- Saved views (#280) ---------------------------------------------------
             "inbox.viewsSave": "Enregistrer cette vue",

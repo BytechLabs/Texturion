@@ -63,10 +63,11 @@ class SettingsGroupsTest {
     fun `a member sees only the groups holding something they can open`() {
         val grouped = groupedSettingsSections("member")
         assertEquals(
-            listOf(SettingsGroup.Workspace, SettingsGroup.You, SettingsGroup.Support),
+            listOf(SettingsGroup.Workspace, SettingsGroup.Phone, SettingsGroup.You, SettingsGroup.Support),
             grouped.map { it.first },
         )
         assertEquals(listOf(SettingsSection.Team), grouped[0].second)
+        assertEquals(listOf(SettingsSection.BlockedNumbers), grouped[1].second)
     }
 
     @Test

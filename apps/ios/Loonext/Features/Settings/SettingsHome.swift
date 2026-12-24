@@ -13,6 +13,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case ai
     case team
     case numbers
+    case blockedNumbers
     case usage
     case billing
     /// #224 — text-to-pay. Directly after Billing because the two are the same
@@ -83,6 +84,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         // the writes are, matching the API.
         case .apiKeys: Capability.settingsManage
         case .numbers: Capability.numbersManage
+        case .blockedNumbers: Capability.conversationsNote
         // #224: `billing.manage` for payments, and NOT `workspace.own` — even
         // though CONNECTING the account is owner-only on the server. The two
         // answer different questions. Setting it up binds a legal entity and a
@@ -109,6 +111,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .ai: "settingsMore.sectionAi"
         case .team: "settingsMore.sectionTeam"
         case .numbers: "settingsMore.sectionNumbers"
+        case .blockedNumbers: "settingsMore.sectionBlockedNumbers"
         case .usage: "settingsMore.sectionUsage"
         case .billing: "settingsMore.sectionBilling"
         case .payments: "settingsMore.sectionPayments"
@@ -132,6 +135,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .ai: "settingsMore.sectionAiBlurb"
         case .team: "settingsMore.sectionTeamBlurb"
         case .numbers: "settingsMore.sectionNumbersBlurb"
+        case .blockedNumbers: "settingsMore.sectionBlockedNumbersBlurb"
         case .usage: "settingsMore.sectionUsageBlurb"
         case .billing: "settingsMore.sectionBillingBlurb"
         case .payments: "settingsMore.sectionPaymentsBlurb"
@@ -164,6 +168,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .ai: "circle.hexagongrid"
         case .team: "person.2"
         case .numbers: "number"
+        case .blockedNumbers: "nosign"
         case .usage: "chart.bar"
         case .billing: "creditcard"
         // A card is what somebody pays US with; a dollar sign is money coming
@@ -603,6 +608,8 @@ struct SettingsHome: View {
                     )
                 case .profile:
                     ProfileSectionView(scope: scope, workspaceName: company.name, onSignOut: onSignOut)
+                case .blockedNumbers:
+                    BlockedNumbersSectionView(scope: scope)
                 case .devices:
                     DevicesSectionView(scope: scope)
                 case .help:

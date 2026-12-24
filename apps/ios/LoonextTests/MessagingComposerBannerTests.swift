@@ -387,6 +387,40 @@ final class MessagingComposerBannerTests: XCTestCase {
         )
     }
 
+    func testOnlyAnOptOutTheTeamRecordedCanBeRemovedHere() {
+        XCTAssertEqual(
+            bannerFix(.optedOut(carrierBlocked: false), role: MemberRole.member, capMultiplier: nil),
+            .removeOptOut
+        )
+        XCTAssertNil(bannerFix(.optedOut(carrierBlocked: true), role: MemberRole.owner, capMultiplier: nil))
+    }
+
+    func testASubscriptionProblemIsFixedByWhoeverPays() {
+        let pastDue = ComposerBanner.subscription(SubscriptionStatus.pastDue)
+        let canceled = ComposerBanner.subscription(SubscriptionStatus.canceled)
+        XCTAssertEqual(bannerFix(pastDue, role: MemberRole.owner, capMultiplier: nil), .updatePayment)
+        XCTAssertEqual(bannerFix(canceled, role: MemberRole.owner, capMultiplier: nil), .openBilling)
+        XCTAssertNil(bannerFix(pastDue, role: MemberRole.member, capMultiplier: nil))
+    }
+
+    func testUsTextingAndTheSpendingCapAreTheOwnersToChange() {
+        XCTAssertEqual(bannerFix(.usTextingOff, role: MemberRole.owner, capMultiplier: nil), .addUsTexting)
+        XCTAssertNil(bannerFix(.usTextingOff, role: MemberRole.admin, capMultiplier: nil))
+        XCTAssertEqual(bannerFix(.usageCap, role: MemberRole.owner, capMultiplier: 3), .raiseCap)
+        XCTAssertNil(bannerFix(.usageCap, role: MemberRole.admin, capMultiplier: 3))
+    }
+
+    func testTheCapGoesUpOneStepAtATimeUpToTheMostAllowed() {
+        XCTAssertEqual(nextCap(3), 4)
+        XCTAssertEqual(nextCap(2.5), 3)
+        XCTAssertNil(nextCap(maxCapMultiplier))
+        XCTAssertNil(bannerFix(.usageCap, role: MemberRole.owner, capMultiplier: maxCapMultiplier))
+    }
+
+    func testTheOwnerIsToldToRaiseTheCapNotThatItHasToBeRaised() {
+        XCTAssertTrue(bannerCopy(.usageCap, fix: .raiseCap).body.contains("Raise the cap"))
+        XCTAssertFalse(bannerCopy(.usageCap).body.contains("Raise the cap"))
+    }
 }
 
 @MainActor

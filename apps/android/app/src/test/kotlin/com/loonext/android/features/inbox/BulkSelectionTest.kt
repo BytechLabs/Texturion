@@ -280,8 +280,10 @@ class BulkSelectionTest {
                     BulkAppliedRow("fresh", previous("had_tag", JsonPrimitive(false))),
                 ),
             ),
+            targetTagId = "tag-1",
         )
         assertEquals(1, plan?.size)
+        assertEquals("tag-1", plan?.first()?.targetTagId)
         assertEquals("remove_tag", plan?.first()?.action)
         assertEquals(listOf("fresh"), plan?.first()?.ids)
     }
@@ -297,8 +299,10 @@ class BulkSelectionTest {
                     BulkAppliedRow("never", previous("had_tag", JsonPrimitive(false))),
                 ),
             ),
+            targetTagId = "tag-1",
         )
         assertEquals(1, plan?.size)
+        assertEquals("tag-1", plan?.first()?.targetTagId)
         assertEquals("add_tag", plan?.first()?.action)
         assertEquals(listOf("had"), plan?.first()?.ids)
     }

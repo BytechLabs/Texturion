@@ -1,5 +1,6 @@
 package com.loonext.android.core.data
 
+import com.loonext.android.core.model.DeletedConversations
 import com.loonext.android.core.model.DeletedRecord
 import com.loonext.android.core.model.RestoredRecord
 import com.loonext.android.core.model.TrashKind
@@ -7,8 +8,13 @@ import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.core.model.TrashSourceTasks
 import com.loonext.android.core.net.ApiClient
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+/** The most conversations the server deletes in one request. */
+private const val DELETE_LIMIT = 100
 
 /**
  * #691: delete to the Trash, and restore from it (which is what Undo calls).
@@ -23,6 +29,16 @@ class RecordDeletionRepository(private val api: ApiClient) {
 
     suspend fun deleteConversation(companyId: String, conversationId: String): DeletedRecord =
         api.deleteReturning("/v1/conversations/$conversationId", companyId = companyId)
+
+    /** The ids that went: one on a hidden number, or already gone, is left out. */
+    suspend fun deleteConversations(companyId: String, ids: List<String>): List<String> =
+        ids.chunked(DELETE_LIMIT).flatMap { chunk ->
+            api.post<DeletedConversations, JsonObject>(
+                "/v1/conversations/delete",
+                buildJsonObject { putJsonArray("ids") { chunk.forEach { add(it) } } },
+                companyId = companyId,
+            ).deleted
+        }
 
     /** [callId] is the call LIST row's `id`, not its `call_session_id`. */
     suspend fun deleteCall(companyId: String, callId: String, includeTasks: Boolean = false): DeletedRecord =
