@@ -19,13 +19,14 @@ const BOOKING_MIME = "application/x-loonext-booking";
 export interface PlannerActions {
   /** False for somebody who can look but not book. */
   canBook: boolean;
-  onBook: (person: PlannerPerson, date: string) => void;
+  /** Null books a day nobody is going to yet. */
+  onBook: (personId: string | null, date: string) => void;
   onOpen: (booking: PlannerBooking) => void;
   /** Absent for somebody who can't change people's hours. */
   onHours?: (person: PlannerPerson) => void;
 }
 
-function bookingsOn(week: PlannerWeek, personId: string, date: string) {
+function bookingsOn(week: PlannerWeek, personId: string | null, date: string) {
   return week.bookings.filter((booking) => booking.assignee_id === personId && booking.date === date);
 }
 
@@ -84,11 +85,11 @@ function BookingCard({ booking, task, draggable, roomy, onOpen }: {
   );
 }
 
-/** People down the side, days across. Drop a task or a booking on a day, or press an empty one. */
+/** People down the side, days across. The first row is for visits nobody is going to yet. Drop a task or a booking on a day, or press an empty one. */
 export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, onMove }: PlannerActions & {
   week: PlannerWeek;
-  onDropTask: (taskId: string, person: PlannerPerson, date: string) => void;
-  onMove: (bookingId: string, person: PlannerPerson, date: string) => void;
+  onDropTask: (taskId: string, personId: string | null, date: string) => void;
+  onMove: (bookingId: string, personId: string | null, date: string) => void;
 }) {
   const t = useT();
   const [over, setOver] = useState<string | null>(null);
@@ -96,6 +97,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, o
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
   const quiet = (date: string) =>
     week.people.every((person) => person.days[date]?.off) && !week.bookings.some((booking) => booking.date === date);
+  const hasNobodyRow = (canBook && week.people.length > 1) || days.some((date) => bookingsOn(week, null, date).length > 0);
 
   return (
     <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
@@ -122,17 +124,21 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, o
           </tr>
         </thead>
         <tbody>
-          {week.people.map((person) => (
-            <tr key={person.id} className="border-b border-app-line last:border-b-0">
+          {[...(hasNobodyRow ? [null] : []), ...week.people].map((person) => (
+            <tr key={person?.id ?? "nobody"} className="border-b border-app-line last:border-b-0">
               <th scope="row" className="p-3 align-top font-normal">
-                <PersonName person={person} />
-                {onHours && <HoursButton person={person} onHours={onHours} variant="link" className="h-auto p-0 pl-[26px] text-xs" />}
+                {person ? <PersonName person={person} /> : <p className="text-sm font-medium">{t("tasks.planNobody")}</p>}
+                {person && onHours && <HoursButton person={person} onHours={onHours} variant="link" className="h-auto p-0 pl-[26px] text-xs" />}
               </th>
               {days.map((date) => {
-                const cell = `${person.id}:${date}`;
-                const label = t("tasks.planBookOn", { name: person.name ?? t("tasks.teammate"), day: formatWallDay(date, t.locale) });
+                const personId = person?.id ?? null;
+                const cell = `${personId}:${date}`;
+                const day = formatWallDay(date, t.locale);
+                const label = person
+                  ? t("tasks.planBookOn", { name: person.name ?? t("tasks.teammate"), day })
+                  : t("tasks.planBookNobodyOn", { day });
                 return (
-                  <td key={date} className={cn("relative h-24 p-1 align-top", person.days[date]?.off && "bg-app-inset", over === cell && "outline-2 -outline-offset-2 outline-ring")}
+                  <td key={date} className={cn("relative p-1 align-top", person ? "h-24" : "h-14", person?.days[date]?.off && "bg-app-inset", over === cell && "outline-2 -outline-offset-2 outline-ring")}
                     onDragOver={(event) => {
                       if (!canBook || !event.dataTransfer.types.some((type) => type === TASK_MIME || type === BOOKING_MIME)) return;
                       event.preventDefault();
@@ -147,15 +153,15 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, o
                       setOver(null);
                       const taskId = event.dataTransfer.getData(TASK_MIME);
                       const bookingId = event.dataTransfer.getData(BOOKING_MIME);
-                      if (taskId) onDropTask(taskId, person, date);
-                      else if (bookingId) onMove(bookingId, person, date);
+                      if (taskId) onDropTask(taskId, personId, date);
+                      else if (bookingId) onMove(bookingId, personId, date);
                     }}>
-                    {canBook && <button type="button" aria-label={label} onClick={() => onBook(person, date)}
+                    {canBook && <button type="button" aria-label={label} onClick={() => onBook(personId, date)}
                       className="group absolute inset-0 flex items-end justify-center p-1.5 text-app-muted hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                       <Plus className="size-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" strokeWidth={1.75} aria-hidden />
                     </button>}
                     <div className="pointer-events-none relative space-y-1 pb-5 *:pointer-events-auto">
-                      {bookingsOn(week, person.id, date).map((booking) => {
+                      {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
                         return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={canBook} onOpen={onOpen} />;
                       })}
@@ -179,6 +185,11 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours }
 }) {
   const t = useT();
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
+  const nobodyYet = bookingsOn(week, null, date);
+  const card = (booking: PlannerBooking) => {
+    const task = tasks.get(booking.task_id);
+    return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={false} roomy onOpen={onOpen} />;
+  };
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-7 gap-1">
@@ -199,6 +210,12 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours }
       </div>
       <h2 className="text-base font-semibold first-letter:uppercase">{formatWallDay(date, t.locale)}</h2>
       <ul className="space-y-5">
+        {nobodyYet.length > 0 && (
+          <li className="space-y-2">
+            <p className="flex min-h-9 items-center text-sm font-medium">{t("tasks.planNobody")}</p>
+            {nobodyYet.map(card)}
+          </li>
+        )}
         {week.people.map((person) => {
           const bookings = bookingsOn(week, person.id, date);
           const name = person.name ?? t("tasks.teammate");
@@ -208,13 +225,10 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours }
                 <PersonName person={person} />
                 {onHours && <HoursButton person={person} onHours={onHours} variant="ghost" className="ml-auto" />}
                 {canBook && <Button variant="ghost" size="icon" className={cn(!onHours && "ml-auto")} aria-label={t("tasks.planBookOn", { name, day: formatWallDay(date, t.locale) })}
-                  onClick={() => onBook(person, date)}><Plus strokeWidth={1.75} aria-hidden /></Button>}
+                  onClick={() => onBook(person.id, date)}><Plus strokeWidth={1.75} aria-hidden /></Button>}
               </div>
               {bookings.length === 0 && <p className="text-sm text-app-muted">{t(person.days[date]?.off ? "tasks.planOff" : "tasks.planNothing")}</p>}
-              {bookings.map((booking) => {
-                const task = tasks.get(booking.task_id);
-                return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={false} roomy onOpen={onOpen} />;
-              })}
+              {bookings.map(card)}
             </li>
           );
         })}

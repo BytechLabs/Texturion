@@ -1798,8 +1798,6 @@ export interface Member {
 export interface MemberHoldings {
   conversations: number;
   tasks: number;
-  /** Visits they are booked for, on those tasks. */
-  bookings: number;
 }
 
 /** What removing someone actually did (#276) — so the confirmation can say. */
@@ -2718,6 +2716,8 @@ export interface ForYouTriageTask {
   conversation_id: string | null;
   message_id: string | null;
   due_at: string | null;
+  /** The next visit nobody is going to yet. Absent from an older Worker. */
+  scheduled_at?: string | null;
   overdue: boolean;
 }
 

@@ -171,13 +171,32 @@ class PlannerTest {
         waitFor("Use “Fit gutter”")
         compose.onNodeWithText("Use “Fit gutter”").performClick()
         waitFor("WHO")
-        // Two people and no hint who: the choice is left to the person booking.
         compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
         compose.onNodeWithText("Book").performScrollTo().performClick()
         waitFor("Booked Sam for")
 
         assertEquals(listOf("POST /v1/tasks", "PUT /v1/planner/bookings"), sent.map { it.first })
         assertEquals(listOf("gutter" to "sam"), change(1).save.map { it.task_id to it.assignee_id })
+    }
+
+    @Test
+    fun `a visit booked for nobody yet is on its day, and can be given to somebody`() {
+        show()
+        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        waitFor("WHO")
+        compose.onNodeWithText("Nobody yet").performScrollTo().performClick()
+        compose.onNodeWithText("Book").performScrollTo().performClick()
+        waitFor("Nobody is going yet.")
+        assertEquals(null, change(0).save.single().assignee_id)
+
+        compose.onNodeWithText("Nobody yet").assertExists()
+        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        waitFor("WHO")
+        compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        waitForSent(2)
+        assertEquals(change(0).save.single().copy(assignee_id = "sam"), change(1).save.single())
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Nobody yet")).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test

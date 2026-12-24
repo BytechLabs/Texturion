@@ -33,11 +33,13 @@ class PlannerDataTest {
     }
 
     @Test
-    fun `a booking starts with the person pressed, else the people on the task, else the only one there is`() {
-        assertEquals(listOf("sam"), week.likelyPeople("sam", "paint"))
-        assertEquals(listOf("dana"), week.likelyPeople(null, "paint"))
-        assertEquals(emptyList<String>(), week.likelyPeople(null, null))
-        assertEquals(listOf("sam"), week.copy(people = listOf(sam)).likelyPeople(null, null))
+    fun `a booking starts with the person pressed, else the people on the task, else nobody yet`() {
+        assertEquals(listOf("sam"), week.likelyPeople(BookingStart(taskId = "paint", assigneeId = "sam")))
+        assertEquals(listOf("dana"), week.likelyPeople(BookingStart(taskId = "paint")))
+        assertEquals(emptyList<String>(), week.likelyPeople(BookingStart()))
+        val open = booked.copy(task_id = "paint", assignee_id = null)
+        assertEquals(emptyList<String>(), week.likelyPeople(BookingStart(taskId = "paint", booking = open)))
+        assertEquals(listOf("sam"), week.copy(people = listOf(sam)).likelyPeople(BookingStart()))
     }
 
     @Test
@@ -45,6 +47,7 @@ class PlannerDataTest {
         assertEquals(THU, week.nextWorkingDay("sam", WED))
         assertEquals(WED, week.nextWorkingDay("dana", WED))
         assertEquals(SAT, week.nextWorkingDay("dana", SAT))
+        assertEquals(WED, week.nextWorkingDay(null, WED))
     }
 
     @Test
@@ -52,7 +55,9 @@ class PlannerDataTest {
         assertEquals("10:30" to "11:15", week.usualTimes(faucet, "sam", listOf(THU)))
         assertEquals("10:30" to "12:30", week.usualTimes(paint, "sam", listOf(THU)))
         assertEquals("08:00" to "17:00", week.usualTimes(paint, "sam", listOf(FRI, THU)))
+        val alone = PlannerPerson("ana", "Ana", days = mapOf(THU to off))
         assertEquals("08:00" to "10:00", week.usualTimes(paint, null, listOf(THU)))
+        assertEquals("10:30" to "12:30", week.copy(people = listOf(alone, sam)).usualTimes(paint, null, listOf(THU)))
     }
 
     @Test
@@ -91,6 +96,23 @@ class PlannerDataTest {
         val change = week.changeFor(BookingChoice("faucet", listOf("sam"), listOf(THU, FRI), "13:00", "14:00"), booked)
         assertEquals("b1", change.save[0].id)
         assertNotEquals("b1", change.save[1].id)
+    }
+
+    @Test
+    fun `a visit nobody has yet is filled before another is added`() {
+        val open = booked.copy(assignee_id = null)
+        val change = week.copy(bookings = listOf(open))
+            .changeFor(BookingChoice("faucet", listOf("sam", "dana"), listOf(THU), "13:00", "14:00"))
+        assertEquals(listOf("sam", "dana"), change.save.map { it.assignee_id })
+        assertEquals("b1", change.save[0].id)
+        assertNotEquals("b1", change.save[1].id)
+    }
+
+    @Test
+    fun `taking everybody off a booking keeps the visit`() {
+        val change = week.changeFor(BookingChoice("faucet", emptyList(), listOf(THU), "13:00", "14:00"), booked)
+        assertEquals(listOf(booked.copy(assignee_id = null)), change.save)
+        assertEquals(emptyList<String>(), change.remove)
     }
 
     @Test

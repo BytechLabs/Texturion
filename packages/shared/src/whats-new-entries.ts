@@ -10,6 +10,12 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   },
   {
     date: "2026-12-23",
+    title: "whatsNew.bookBeforeChoosingWhoTitle",
+    body: "whatsNew.bookBeforeChoosingWhoBody",
+    href: "/tasks/planner",
+  },
+  {
+    date: "2026-12-23",
     title: "whatsNew.joinFromInviteTitle",
     body: "whatsNew.joinFromInviteBody",
     href: "/settings/team",
@@ -67,11 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.notePhotosInConversationTitle",
     body: "whatsNew.notePhotosInConversationBody",
     href: "/inbox",
-  },
-  {
-    date: "2026-12-23",
-    title: "whatsNew.customerDetailsInOneCardTitle",
-    body: "whatsNew.customerDetailsInOneCardBody",
-    href: "/contacts",
   },
 ];

@@ -17,7 +17,8 @@ import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data"
 
 export interface BookingStart {
   taskId?: string;
-  assigneeId?: string;
+  /** Null when it was made in the row for nobody yet. */
+  assigneeId?: string | null;
   /** The day pressed. Without one, the first day with time left from `from` on. */
   date?: string;
   from?: string;
@@ -27,13 +28,13 @@ export interface BookingStart {
 const toggled = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
-/** Who a booking starts with: the row it was made in, else the people on the task, else the only person there is. */
-function likelyPeople(week: PlannerWeek, start: BookingStart): string[] {
-  if (start.assigneeId) return [start.assigneeId];
+/** Who a booking starts with: the only person there is, else the row it was made in, else the people on the task. */
+function likelyPeople(week: PlannerWeek, { booking, assigneeId, taskId }: BookingStart): string[] {
+  if (week.people.length === 1) return [week.people[0].id];
+  const row = booking ? booking.assignee_id : assigneeId;
+  if (row !== undefined) return row ? [row] : [];
   const known = new Set(week.people.map((person) => person.id));
-  const assigned = week.tasks.find((task) => task.id === start.taskId)?.assignee_ids.filter((id) => known.has(id)) ?? [];
-  if (assigned.length > 0) return assigned;
-  return week.people.length === 1 ? [week.people[0].id] : [];
+  return week.tasks.find((task) => task.id === taskId)?.assignee_ids.filter((id) => known.has(id)) ?? [];
 }
 
 export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask }: {
@@ -48,19 +49,19 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
   const t = useT();
   const editing = start.booking;
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
-  const [people, setPeople] = useState(() => (editing ? [editing.assignee_id] : likelyPeople(week, start)));
+  const [people, setPeople] = useState(() => likelyPeople(week, start));
   const [dates, setDates] = useState(() =>
     [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from ?? week.today)]);
   const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
   const [remind, setRemind] = useState<boolean>();
 
   const task = week.tasks.find((candidate) => candidate.id === taskId);
-  const times = typedTimes ?? usualTimes(week, task, people[0] ?? week.people[0]?.id, dates);
+  const times = typedTimes ?? usualTimes(week, task, people[0], dates);
   const everyBooking = week.bookings.filter((booking) => booking.task_id === taskId);
   const chosen = week.people.filter((person) => people.includes(person.id));
   const [firstDay] = dates.toSorted();
   const reminder = task?.reminder && `${firstDay}T${times.start}` > task.reminder.from ? task.reminder : null;
-  const ready = taskId !== "" && people.length > 0 && dates.length > 0 && times.start !== "" && times.end !== "" &&
+  const ready = taskId !== "" && dates.length > 0 && times.start !== "" && times.end !== "" &&
     times.start !== times.end;
 
   return (
@@ -79,7 +80,7 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
             <SearchablePicker id="booking-task" value={taskId} onValueChange={(value) => {
               setTaskId(value);
               setRemind(undefined);
-              if (!start.assigneeId) setPeople(likelyPeople(week, { taskId: value }));
+              setPeople(likelyPeople(week, { ...start, taskId: value }));
             }} allowCustom openAtStart placeholder={t("tasks.planTaskPlaceholder")} searchPlaceholder={t("tasks.planTaskSearch")}
               options={week.tasks.filter((candidate) => !candidate.done).toSorted((a, b) => Number(a.booked) - Number(b.booked))
                 .map((candidate) => ({ value: candidate.id, label: candidate.title }))} />
@@ -95,6 +96,10 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
                   {person.name ?? t("tasks.teammate")}
                 </ChoiceChip>
               ))}
+              <ChoiceChip chosen={people.length === 0} aria-pressed={people.length === 0}
+                className="min-h-9 px-3 text-[13px]" onClick={() => setPeople([])}>
+                {t("tasks.planNobody")}
+              </ChoiceChip>
             </div>
           </fieldset>
         )}
@@ -105,7 +110,7 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
             chosen={dates}
             today={week.today}
             onPick={(date) => setDates(toggled(dates, date))}
-            isFaded={(date) => chosen.length > 0 && chosen.every((person) => person.days[date]?.off)}
+            isFaded={(date) => (chosen.length > 0 ? chosen : week.people).every((person) => person.days[date]?.off)}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
         </fieldset>

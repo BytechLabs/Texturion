@@ -284,7 +284,7 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- OF-6. The visits somebody is booked on are taken over too, at the same time,
 --       so a customer who was told a day still gets somebody. With nobody named
---       they go to the owner, unless a crewmate is already booked for it.
+--       they wait for somebody, unless a crewmate is already booked for it.
 -- ---------------------------------------------------------------------------
 do $$
 declare
@@ -313,24 +313,19 @@ begin
       now() + interval '1 day', v_owner from public.tasks where id = v_alone;
   update public.scheduled_messages set status = 'sent' where task_id = v_alone and origin = 'reminder';
 
-  v := public.api_member_holdings(v_company, v_leaver);
-  if (v->>'bookings')::int is distinct from 2 then
-    raise exception 'OF-6 FAILED: holdings = % (want 2 bookings, the one that is over does not count)', v;
-  end if;
-
   v := public.offboard_member(v_company, '0f000000-0000-4000-8000-000000000011', null);
   if (v->>'bookings')::int is distinct from 1 then
     raise exception 'OF-6 FAILED: % (want 1 booking moved)', v;
   end if;
   if (select assignee_id from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000081')
-     is distinct from v_owner then
-    raise exception 'OF-6 FAILED: the visit did not go to the owner';
+     is not null then
+    raise exception 'OF-6 FAILED: the visit is not waiting for somebody';
   end if;
-  if not exists (select 1 from public.task_assignees where task_id = v_alone and user_id = v_owner) then
-    raise exception 'OF-6 FAILED: the owner is booked on a task they are not on';
+  if exists (select 1 from public.task_assignees where task_id = v_alone) then
+    raise exception 'OF-6 FAILED: somebody was put on the task without being asked';
   end if;
   if exists (select 1 from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000082') then
-    raise exception 'OF-6 FAILED: the owner was sent to a visit a crewmate is already booked for';
+    raise exception 'OF-6 FAILED: a visit a crewmate is already booked for waits for somebody too';
   end if;
   if (select assignee_id from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000080')
      is distinct from v_leaver then
@@ -343,14 +338,15 @@ begin
     raise exception 'OF-6 FAILED: the customer was told about a change';
   end if;
 
-  -- Named, the keeper takes over what the owner now has.
+  -- Named, the keeper takes it over from whoever has it.
+  update public.task_schedule_blocks set assignee_id = v_owner where id = '0f000000-0000-4000-8000-000000000081';
   perform public.hand_over_bookings(v_company, v_owner, v_keeper);
   if (select assignee_id from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000081')
      is distinct from v_keeper then
     raise exception 'OF-6 FAILED: the visit did not go to the person named';
   end if;
 
-  raise notice 'OF-6 PASSED: booked visits keep their time and always have somebody going';
+  raise notice 'OF-6 PASSED: booked visits keep their time, and wait for somebody when nobody takes over';
 end $$;
 
 -- ---------------------------------------------------------------------------

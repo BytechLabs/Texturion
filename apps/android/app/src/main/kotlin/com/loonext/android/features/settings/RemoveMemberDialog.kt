@@ -111,15 +111,6 @@ internal fun RemoveMemberDialog(
                 enabled = !removing,
                 fillWidth = true,
             )
-            val owner = teammates.firstOrNull { it.role == MemberRole.OWNER }
-            if (takesOver == null && owner != null && (holdings?.bookings ?: 0) > 0) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    t("settingsMore.bookingsToOwner", "name" to nameOf(owner)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         },
     )
 }

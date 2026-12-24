@@ -11001,3 +11001,27 @@ workspace on the web. Nothing anywhere said a team was waiting.
   up with a different address than the one invited is how people end up here.
 - **The phones look again by themselves** when somebody comes back from the
   browser, so nobody has to say they are done.
+
+## D186 - a visit can be booked before anybody is chosen (amends D179, D180, D184)
+
+A booking needed a person. A business that promises a day first and settles the
+crew the night before had to put the visit under somebody who might not go, or
+leave the day out of Planner, where the customer's reminder starts.
+
+- **A booking with no person means nobody yet.** The customer hears about the day
+  all the same.
+- **Planner keeps those visits in one row at the top.** Drag one onto a person, or
+  open it and pick them. A phone shows them above the people, on the days that
+  have some. A workspace with one person never sees any of it.
+- **The form always has an answer for who.** It starts with whoever is on the
+  task, and with Nobody yet when nobody is, so Book is ready as soon as it opens.
+- **Putting somebody on the task gives them its open visit**, wherever it is done:
+  the task, the Tasks list or a conversation. Taking them off leaves the visit
+  with nobody, or drops it if a crewmate is already going. Swapping two people
+  swaps who goes. Visits that are over never change.
+- **For you lists them under Unassigned** with the day, the soonest first.
+- **Removing a teammate with "Nobody yet" leaves their visits with nobody** instead
+  of sending the owner. The email to the owner says how many.
+
+`/v1/dispatch` leaves these bookings out, because phone apps already installed
+can't read a booking with no person.

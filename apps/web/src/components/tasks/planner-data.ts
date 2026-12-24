@@ -28,7 +28,8 @@ export interface PlannerWarning {
 export interface PlannerBooking {
   id: string;
   task_id: string;
-  assignee_id: string;
+  /** Null when nobody is going yet. */
+  assignee_id: string | null;
   date: string;
   start: string;
   end: string;
@@ -77,6 +78,7 @@ export interface BookingChange {
 /** What the booking form holds when it is sent. */
 export interface BookingChoice {
   taskId: string;
+  /** Empty when nobody is going yet. */
   assigneeIds: string[];
   dates: string[];
   start: string;
@@ -99,10 +101,16 @@ export function minutesBetween(start: string, end: string): number {
   return (minutesOf(end) - minutesOf(start) + DAY_MINUTES) % DAY_MINUTES;
 }
 
-/** One day starts when the person is next free. Several days are whole working days. */
+/** With nobody chosen, anybody's time counts. */
+function whoseTime(week: PlannerWeek, assigneeId: string | undefined): PlannerPerson[] {
+  return assigneeId ? week.people.filter((person) => person.id === assigneeId) : week.people;
+}
+
+/** One day starts when the person is next free, or anybody is with nobody going yet. Several days are whole working days. */
 export function usualTimes(week: PlannerWeek, task: PlannerTask | undefined, assigneeId: string | undefined, dates: string[]) {
   const [first] = dates.toSorted();
-  const day = week.people.find((person) => person.id === assigneeId)?.days[first];
+  const [day] = whoseTime(week, assigneeId).map(({ days }) => days[first]).filter(Boolean)
+    .toSorted((a, b) => Number(a.off) - Number(b.off) || a.free.localeCompare(b.free));
   if (!day) return { start: "08:00", end: "10:00" };
   if (dates.length > 1) return { start: day.start, end: day.end };
   return { start: day.free, end: addMinutes(day.free, task?.minutes ?? USUAL_MINUTES) };
@@ -110,27 +118,31 @@ export function usualTimes(week: PlannerWeek, task: PlannerTask | undefined, ass
 
 /** The first day this person still has time in, looking from `from`. */
 export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined, from: string): string {
-  const person = week.people.find((candidate) => candidate.id === assigneeId) ?? week.people[0];
-  return week.days.find((date) => {
-    const day = person?.days[date];
-    return date >= from && day && !day.off && day.free < day.end;
-  }) ?? from;
+  const people = whoseTime(week, assigneeId);
+  return week.days.find((date) => date >= from && people.some(({ days }) => {
+    const day = days[date];
+    return day && !day.off && day.free < day.end;
+  })) ?? from;
 }
 
-/** One booking per person per day. A booking already there is changed rather than doubled. */
+/** One booking per person per day. A booking already there is changed rather than doubled, and one with nobody on it is filled first. */
 export function changeFor(week: PlannerWeek, choice: BookingChoice, editing?: PlannerBooking): BookingChange {
-  const stays = editing && choice.assigneeIds.includes(editing.assignee_id) && choice.dates.includes(editing.date);
+  const going: (string | null)[] = choice.assigneeIds.length > 0 ? choice.assigneeIds : [null];
+  const stays = editing && going.includes(editing.assignee_id) && choice.dates.includes(editing.date);
   let spareId = editing && !stays ? editing.id : null;
-  const save = choice.dates.flatMap((date) => choice.assigneeIds.map((assignee_id) => {
-    const booked = (candidate: PlannerBooking) =>
-      candidate.task_id === choice.taskId && candidate.assignee_id === assignee_id && candidate.date === date;
-    let id = editing && booked(editing) ? editing.id : week.bookings.find(booked)?.id;
-    if (!id && spareId) {
-      id = spareId;
-      spareId = null;
-    }
-    return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
-  }));
+  const save = choice.dates.flatMap((date) => {
+    const sameDay = week.bookings.filter((booking) => booking.task_id === choice.taskId && booking.date === date);
+    const open = sameDay.filter((booking) => booking.assignee_id === null && booking.id !== editing?.id);
+    return going.map((assignee_id) => {
+      const booked = (candidate: PlannerBooking) => candidate.assignee_id === assignee_id && candidate.date === date;
+      let id = editing && booked(editing) ? editing.id : (sameDay.find(booked) ?? open.shift())?.id;
+      if (!id && spareId) {
+        id = spareId;
+        spareId = null;
+      }
+      return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
+    });
+  });
   const { remind } = choice;
   return {
     save, remove: spareId ? [spareId] : [],

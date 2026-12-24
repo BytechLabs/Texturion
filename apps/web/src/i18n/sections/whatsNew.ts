@@ -4,6 +4,8 @@ import type { Translated } from "../translated";
 export const whatsNewEn = {
   tasksOneFormTitle: "Make a task in one line",
   tasksOneFormBody: "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+  bookBeforeChoosingWhoTitle: "Book the day now, choose who later",
+  bookBeforeChoosingWhoBody: "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder.",
   joinFromInviteTitle: "Invited people can join from any app",
   joinFromInviteBody: "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
   removedTeammateWorkTitle: "Somebody leaves, their work doesn’t",
@@ -24,13 +26,13 @@ export const whatsNewEn = {
   notificationsInOneStepBody: "Get push notifications straight away, grouped up or once a day. Quiet hours and the daily summary come with times already filled in.",
   notePhotosInConversationTitle: "See photos and files on notes in the conversation",
   notePhotosInConversationBody: "Photos on an internal note show as pictures, recordings play in place, and other files have a download button. Your whole crew sees them straight away.",
-  customerDetailsInOneCardTitle: "Everything about a customer in one card",
-  customerDetailsInOneCardBody: "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
   tasksOneFormTitle: "Un seul formulaire de tâche",
   tasksOneFormBody: "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+  bookBeforeChoosingWhoTitle: "Planifiez le jour, choisissez qui plus tard",
+  bookBeforeChoosingWhoBody: "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel.",
   joinFromInviteTitle: "Rejoindre l’équipe depuis toutes les apps",
   joinFromInviteBody: "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
   removedTeammateWorkTitle: "Quelqu’un part, son travail reste",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   notificationsInOneStepBody: "Recevez vos notifications tout de suite, regroupées ou une fois par jour. Les heures calmes et le résumé quotidien ont déjà des heures proposées.",
   notePhotosInConversationTitle: "Voyez photos et fichiers dans les notes",
   notePhotosInConversationBody: "Les photos d’une note interne s’affichent dans la conversation, les enregistrements s’y écoutent et les autres fichiers se téléchargent. Toute l’équipe les voit aussitôt.",
-  customerDetailsInOneCardTitle: "Tout sur un client dans une seule carte",
-  customerDetailsInOneCardBody: "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
 };

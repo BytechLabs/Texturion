@@ -5,6 +5,8 @@ object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
         "whatsNew.tasksOneFormTitle" to "Make a task in one line",
         "whatsNew.tasksOneFormBody" to "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+        "whatsNew.bookBeforeChoosingWhoTitle" to "Book the day now, choose who later",
+        "whatsNew.bookBeforeChoosingWhoBody" to "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder.",
         "whatsNew.joinFromInviteTitle" to "Invited people can join from any app",
         "whatsNew.joinFromInviteBody" to "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
         "whatsNew.removedTeammateWorkTitle" to "Somebody leaves, their work doesn’t",
@@ -25,13 +27,13 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.notificationsInOneStepBody" to "Get push notifications straight away, grouped up or once a day. Quiet hours and the daily summary come with times already filled in.",
         "whatsNew.notePhotosInConversationTitle" to "See photos and files on notes in the conversation",
         "whatsNew.notePhotosInConversationBody" to "Photos on an internal note show as pictures, recordings play in place, and other files have a download button. Your whole crew sees them straight away.",
-        "whatsNew.customerDetailsInOneCardTitle" to "Everything about a customer in one card",
-        "whatsNew.customerDetailsInOneCardBody" to "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
     )
 
     override val frCA = mapOf(
         "whatsNew.tasksOneFormTitle" to "Un seul formulaire de tâche",
         "whatsNew.tasksOneFormBody" to "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+        "whatsNew.bookBeforeChoosingWhoTitle" to "Planifiez le jour, choisissez qui plus tard",
+        "whatsNew.bookBeforeChoosingWhoBody" to "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel.",
         "whatsNew.joinFromInviteTitle" to "Rejoindre l’équipe depuis toutes les apps",
         "whatsNew.joinFromInviteBody" to "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
         "whatsNew.removedTeammateWorkTitle" to "Quelqu’un part, son travail reste",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.notificationsInOneStepBody" to "Recevez vos notifications tout de suite, regroupées ou une fois par jour. Les heures calmes et le résumé quotidien ont déjà des heures proposées.",
         "whatsNew.notePhotosInConversationTitle" to "Voyez photos et fichiers dans les notes",
         "whatsNew.notePhotosInConversationBody" to "Les photos d’une note interne s’affichent dans la conversation, les enregistrements s’y écoutent et les autres fichiers se téléchargent. Toute l’équipe les voit aussitôt.",
-        "whatsNew.customerDetailsInOneCardTitle" to "Tout sur un client dans une seule carte",
-        "whatsNew.customerDetailsInOneCardBody" to "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
     )
 }

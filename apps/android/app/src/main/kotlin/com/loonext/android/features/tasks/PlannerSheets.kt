@@ -69,7 +69,7 @@ internal fun BookingSheet(
 ) {
     val editing = start.booking
     var taskId by remember { mutableStateOf(start.taskId.orEmpty()) }
-    var people by remember { mutableStateOf(week.likelyPeople(editing?.assignee_id ?: start.assigneeId, start.taskId)) }
+    var people by remember { mutableStateOf(week.likelyPeople(start)) }
     var dates by remember {
         mutableStateOf(listOf(editing?.date ?: start.date ?: week.nextWorkingDay(people.firstOrNull(), from)))
     }
@@ -77,9 +77,9 @@ internal fun BookingSheet(
 
     val task = week.task(taskId)
     val (begins, ends) = typedTimes
-        ?: week.usualTimes(task, people.firstOrNull() ?: week.people.firstOrNull()?.id, dates)
+        ?: week.usualTimes(task, people.firstOrNull(), dates)
     val everyBooking = week.bookings.filter { it.task_id == taskId }
-    val ready = taskId.isNotEmpty() && people.isNotEmpty() && dates.isNotEmpty() && begins != ends
+    val ready = taskId.isNotEmpty() && dates.isNotEmpty() && begins != ends
 
     PlannerSheet(if (start.taskId == null) t("contactsTasks.planBookTask") else task?.title.orEmpty(), onDismiss) {
         if (start.taskId == null) {
@@ -88,7 +88,7 @@ internal fun BookingSheet(
                 selected = taskId,
                 onSelect = {
                     taskId = it
-                    if (start.assigneeId == null) people = week.likelyPeople(null, it)
+                    if (start.assigneeId == null) people = week.likelyPeople(BookingStart(taskId = it))
                 },
                 placeholder = taskId.ifEmpty { t("contactsTasks.planTaskPlaceholder") },
                 label = t("contactsTasks.planTask"),
@@ -109,6 +109,11 @@ internal fun BookingSheet(
                             onClick = { people = people.toggled(person.id) },
                         )
                     }
+                    ChoiceChip(
+                        label = t("contactsTasks.planNobody"),
+                        chosen = people.isEmpty(),
+                        onClick = { people = emptyList() },
+                    )
                 }
             }
         }
@@ -144,7 +149,7 @@ internal fun BookingSheet(
     }
 }
 
-/** Two weeks of days to turn on and off. A day everyone chosen has off is muted, and can still be picked. */
+/** Two weeks of days to turn on and off. A day everybody going has off is muted, and can still be picked. */
 @Composable
 private fun BookingDays(
     week: PlannerWeek,
@@ -154,7 +159,7 @@ private fun BookingDays(
     onToggle: (String) -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    val chosen = week.people.filter { it.id in people }
+    val counted = week.people.filter { people.isEmpty() || it.id in people }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionLabel(t("contactsTasks.planDays"))
         Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -173,7 +178,7 @@ private fun BookingDays(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (day in row) {
                     val on = day in dates
-                    val everyoneOff = chosen.isNotEmpty() && chosen.all { it.days[day]?.off == true }
+                    val everyoneOff = counted.all { it.days[day]?.off == true }
                     val open = day >= week.today || on || day == pressed
                     val date = LocalDate.parse(day)
                     val spoken = TimestampFormat.fullDay(date, locale)

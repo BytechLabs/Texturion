@@ -32,7 +32,8 @@ internal data class PlannerWarning(val reason: String, val minutes: Int? = null,
 internal data class PlannerBooking(
     val id: String,
     val task_id: String,
-    val assignee_id: String,
+    /** Null when nobody is going yet. */
+    val assignee_id: String? = null,
     val date: String,
     val start: String,
     val end: String,
@@ -99,6 +100,7 @@ private data class SaveBookings(
 /** What was pressed to open the booking sheet. */
 internal data class BookingStart(
     val taskId: String? = null,
+    /** The person pressed. */
     val assigneeId: String? = null,
     /** The day pressed. Without one, the first day with time left. */
     val date: String? = null,
@@ -108,6 +110,7 @@ internal data class BookingStart(
 /** What the booking sheet holds when it is sent. [taskId] is what was typed when it's a new task. */
 internal data class BookingChoice(
     val taskId: String,
+    /** Empty when nobody is going yet. */
     val assigneeIds: List<String>,
     val dates: List<String>,
     val start: String,
@@ -151,33 +154,42 @@ internal fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.
 
 internal fun PlannerWeek.task(id: String): PlannerTask? = tasks.firstOrNull { it.id == id }
 
-internal fun PlannerWeek.bookingsOn(personId: String, date: String): List<PlannerBooking> =
+internal fun PlannerWeek.bookingsOn(personId: String?, date: String): List<PlannerBooking> =
     bookings.filter { it.assignee_id == personId && it.date == date }
 
 /** Open tasks nobody is booked on, the ones due first at the top. */
 internal fun PlannerWeek.toBook(): List<PlannerTask> =
     tasks.filter { !it.done && !it.booked }.sortedWith(compareBy(nullsLast()) { it.due })
 
-/** Who a booking starts with: the person it was made for, else the people on the task, else the only person there is. */
-internal fun PlannerWeek.likelyPeople(assigneeId: String?, taskId: String?): List<String> {
-    if (assigneeId != null) return listOf(assigneeId)
+/** Who a booking starts with: the only person there is, else whoever it was made for, else the people on the task. */
+internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
+    people.singleOrNull()?.let { return listOf(it.id) }
+    if (start.booking != null) return listOfNotNull(start.booking.assignee_id)
+    if (start.assigneeId != null) return listOf(start.assigneeId)
     val known = people.map { it.id }.toSet()
-    val assigned = taskId?.let(::task)?.assignee_ids.orEmpty().filter { it in known }
-    return assigned.ifEmpty { listOfNotNull(people.singleOrNull()?.id) }
+    return start.taskId?.let(::task)?.assignee_ids.orEmpty().filter { it in known }
 }
+
+/** With nobody chosen, anybody's time counts. */
+private fun PlannerWeek.whoseTime(assigneeId: String?): List<PlannerPerson> =
+    if (assigneeId == null) people else people.filter { it.id == assigneeId }
 
 /** The first day this person still has time in, looking from [from]. */
 internal fun PlannerWeek.nextWorkingDay(assigneeId: String?, from: String): String {
-    val person = people.firstOrNull { it.id == assigneeId } ?: people.firstOrNull()
+    val anyOf = whoseTime(assigneeId)
     return days.firstOrNull { date ->
-        val day = person?.days?.get(date)
-        date >= from && day != null && !day.off && day.free < day.end
+        date >= from && anyOf.any { person ->
+            val day = person.days[date]
+            day != null && !day.off && day.free < day.end
+        }
     } ?: from
 }
 
-/** One day starts when the person is next free. Several days are whole working days. */
+/** One day starts when the person is next free, or anybody is with nobody going yet. Several days are whole working days. */
 internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dates: List<String>): Pair<String, String> {
-    val day = people.firstOrNull { it.id == assigneeId }?.days?.get(dates.minOrNull()) ?: return "08:00" to "10:00"
+    val day = whoseTime(assigneeId).mapNotNull { it.days[dates.minOrNull()] }
+        .minWithOrNull(compareBy({ it.off }, { it.free }))
+        ?: return "08:00" to "10:00"
     if (dates.size > 1) return day.start to day.end
     return day.free to addMinutes(day.free, (task?.minutes ?: USUAL_MINUTES).toLong())
 }
@@ -187,15 +199,20 @@ internal fun addMinutes(time: String, minutes: Long): String = LocalTime.parse(t
 internal fun minutesBetween(start: String, end: String): Long =
     Math.floorMod(ChronoUnit.MINUTES.between(LocalTime.parse(start), LocalTime.parse(end)), DAY_MINUTES)
 
-/** One booking per person per day. A booking already there is changed rather than doubled. */
+/**
+ * One booking per person per day. A booking already there is changed rather
+ * than doubled, and one with nobody on it is filled first.
+ */
 internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: PlannerBooking? = null): BookingChange {
-    val stays = editing != null && editing.assignee_id in choice.assigneeIds && editing.date in choice.dates
+    val going: List<String?> = choice.assigneeIds.ifEmpty { listOf(null) }
+    val stays = editing != null && editing.assignee_id in going && editing.date in choice.dates
     var spareId = editing?.id?.takeIf { !stays }
     val save = choice.dates.flatMap { date ->
-        choice.assigneeIds.map { person ->
-            fun isHere(booking: PlannerBooking) =
-                booking.task_id == choice.taskId && booking.assignee_id == person && booking.date == date
-            val known = editing?.takeIf(::isHere)?.id ?: bookings.firstOrNull(::isHere)?.id
+        val sameDay = bookings.filter { it.task_id == choice.taskId && it.date == date }
+        val open = sameDay.filter { it.assignee_id == null && it.id != editing?.id }.toMutableList()
+        going.map { person ->
+            fun isHere(booking: PlannerBooking) = booking.assignee_id == person && booking.date == date
+            val known = (editing?.takeIf(::isHere) ?: sameDay.firstOrNull(::isHere) ?: open.removeFirstOrNull())?.id
             val id = known ?: spareId?.also { spareId = null } ?: UUID.randomUUID().toString()
             PlannerBooking(id, choice.taskId, person, date, choice.start, choice.end)
         }

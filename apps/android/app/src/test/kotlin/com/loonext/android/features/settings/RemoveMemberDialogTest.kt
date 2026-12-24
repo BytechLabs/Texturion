@@ -44,7 +44,7 @@ class RemoveMemberDialogTest {
     private lateinit var server: MockWebServer
     private lateinit var graph: AppGraph
 
-    private var holdings = MockResponse(body = """{"conversations":1,"tasks":3,"bookings":2}""")
+    private var holdings = MockResponse(body = """{"conversations":1,"tasks":3}""")
 
     /** What each removal was sent as. */
     private val removals = LinkedBlockingQueue<String>()
@@ -129,20 +129,19 @@ class RemoveMemberDialogTest {
     }
 
     @Test
-    fun `only people who can do the work are offered, and nobody yet says who gets the visits`() {
+    fun `only people who can do the work are offered, or nobody yet`() {
         open()
         waitFor("Ana (you)")
         compose.onNodeWithText("Ana (you)").performClick()
         waitFor("Dana")
         assertEquals(false, shows("Kit"))
         compose.onNodeWithText("Nobody yet").performClick()
-        waitFor("Booked visits go to Dana.")
         assertEquals("DELETE /v1/members/m-sam", remove())
     }
 
     @Test
     fun `nothing is asked about somebody with no open work`() {
-        holdings = MockResponse(body = """{"conversations":0,"tasks":0,"bookings":0}""")
+        holdings = MockResponse(body = """{"conversations":0,"tasks":0}""")
         open()
         compose.waitUntil(30_000) { server.requestCount > 0 }
         assertEquals("DELETE /v1/members/m-sam reassign_to=ana", remove())

@@ -5,6 +5,8 @@ enum WhatsNewStrings {
         en: [
             "whatsNew.tasksOneFormTitle": "Make a task in one line",
             "whatsNew.tasksOneFormBody": "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+            "whatsNew.bookBeforeChoosingWhoTitle": "Book the day now, choose who later",
+            "whatsNew.bookBeforeChoosingWhoBody": "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder.",
             "whatsNew.joinFromInviteTitle": "Invited people can join from any app",
             "whatsNew.joinFromInviteBody": "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
             "whatsNew.removedTeammateWorkTitle": "Somebody leaves, their work doesn’t",
@@ -25,12 +27,12 @@ enum WhatsNewStrings {
             "whatsNew.notificationsInOneStepBody": "Get push notifications straight away, grouped up or once a day. Quiet hours and the daily summary come with times already filled in.",
             "whatsNew.notePhotosInConversationTitle": "See photos and files on notes in the conversation",
             "whatsNew.notePhotosInConversationBody": "Photos on an internal note show as pictures, recordings play in place, and other files have a download button. Your whole crew sees them straight away.",
-            "whatsNew.customerDetailsInOneCardTitle": "Everything about a customer in one card",
-            "whatsNew.customerDetailsInOneCardBody": "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
         ],
         frCA: [
             "whatsNew.tasksOneFormTitle": "Un seul formulaire de tâche",
             "whatsNew.tasksOneFormBody": "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+            "whatsNew.bookBeforeChoosingWhoTitle": "Planifiez le jour, choisissez qui plus tard",
+            "whatsNew.bookBeforeChoosingWhoBody": "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel.",
             "whatsNew.joinFromInviteTitle": "Rejoindre l’équipe depuis toutes les apps",
             "whatsNew.joinFromInviteBody": "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
             "whatsNew.removedTeammateWorkTitle": "Quelqu’un part, son travail reste",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.notificationsInOneStepBody": "Recevez vos notifications tout de suite, regroupées ou une fois par jour. Les heures calmes et le résumé quotidien ont déjà des heures proposées.",
             "whatsNew.notePhotosInConversationTitle": "Voyez photos et fichiers dans les notes",
             "whatsNew.notePhotosInConversationBody": "Les photos d’une note interne s’affichent dans la conversation, les enregistrements s’y écoutent et les autres fichiers se téléchargent. Toute l’équipe les voit aussitôt.",
-            "whatsNew.customerDetailsInOneCardTitle": "Tout sur un client dans une seule carte",
-            "whatsNew.customerDetailsInOneCardBody": "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
         ]
     )
 }

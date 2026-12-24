@@ -18,7 +18,13 @@ const ALERT_DELAY_MS = 8000;
 
 const id = z.uuid();
 const booking = z.object({
-  id: id.optional(), task_id: id, assignee_id: id, date, start: localTime, end: localTime,
+  id: id.optional(),
+  task_id: id,
+  /** Nobody yet when it's missing: the phones leave empty values out. */
+  assignee_id: id.nullable().default(null),
+  date,
+  start: localTime,
+  end: localTime,
 });
 const saveRequest = range.extend({
   save: z.array(booking).max(200).default([]),

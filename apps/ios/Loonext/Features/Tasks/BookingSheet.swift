@@ -46,10 +46,10 @@ struct BookingSheet: View {
     private var choosesTask: Bool { start.taskId == nil && start.booking == nil }
     private var task: PlannerTask? { taskId.flatMap { week.task($0) } }
     private var times: BookingTimes {
-        typedTimes ?? week.usualTimes(task: task, assigneeId: people.first ?? week.people.first?.id, dates: dates)
+        typedTimes ?? week.usualTimes(task: task, assigneeId: people.first, dates: dates)
     }
     private var ready: Bool {
-        taskId != nil && !people.isEmpty && !dates.isEmpty && times.start != times.end
+        taskId != nil && !dates.isEmpty && times.start != times.end
     }
 
     var body: some View {
@@ -177,6 +177,7 @@ struct BookingSheet: View {
                         selected: people.contains(person.id)
                     ) { people = toggled(people, person.id) }
                 }
+                TaskChoiceChip(title: text("contactsTasks.planNobody"), selected: people.isEmpty) { people = [] }
             }
         }
     }
@@ -212,7 +213,8 @@ struct BookingSheet: View {
     private func dayToggle(_ date: String) -> some View {
         let chosen = dates.contains(date)
         let past = date < week.today && !chosen && date != start.date
-        let everyoneOff = !people.isEmpty && people.allSatisfy { week.person($0)?.days[date]?.off ?? false }
+        let counted = people.isEmpty ? week.people.map(\.id) : people
+        let everyoneOff = counted.allSatisfy { week.person($0)?.days[date]?.off ?? false }
         let ink = everyoneOff ? BrandColor.muted600 : BrandColor.ink
         return Button { dates = toggled(dates, date) } label: {
             Text(PlannerClock.dayNumber(date))

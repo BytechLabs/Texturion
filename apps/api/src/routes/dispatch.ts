@@ -9,8 +9,8 @@ import { getEnv } from "../env";
 import { ApiError } from "../http/errors";
 import { deliverPush } from "../notifications/deliver";
 import { reportHandledFailure } from "../observability/capture";
-import { dispatchConflicts, dispatchRecipients, dispatchRoute, dispatchSlots, dispatchWorkload, draftPlan } from "../tasks/dispatch";
-import type { DispatchPlan } from "../tasks/dispatch";
+import { assignedPlan, dispatchConflicts, dispatchRecipients, dispatchRoute, dispatchSlots, dispatchWorkload, draftPlan } from "../tasks/dispatch";
+import type { DispatchPlan, StoredPlan } from "../tasks/dispatch";
 import { filterToTaskViewers } from "../tasks/notify";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
 
@@ -78,9 +78,9 @@ export function refusal(reason: keyof typeof PUBLISH_ISSUES): ApiError {
   return new ApiError(status, message, { key: `apiRefusals.${key}` });
 }
 
-export async function readPlan(c: Context<AppEnv>, args: z.output<typeof range>): Promise<DispatchPlan> {
+export async function readPlan(c: Context<AppEnv>, args: z.output<typeof range>): Promise<StoredPlan> {
   const db = getDb(getEnv(c.env));
-  const plan = unwrap<DispatchPlan | null>(await db.rpc("api_dispatch_read", {
+  const plan = unwrap<StoredPlan | null>(await db.rpc("api_dispatch_read", {
     p_company_id: c.get("companyId"), p_actor_id: c.get("userId"), p_day: args.day,
     p_days: args.days, p_task_id: args.task ?? null,
   }), "read dispatch plan");
@@ -131,7 +131,7 @@ async function notifyCrew(c: Context<AppEnv>, plan: DispatchPlan, changes: Map<s
 export const dispatchRoutes = new Hono<AppEnv>();
 
 dispatchRoutes.get("/dispatch", requireCapability("conversations.read"), async (c) => {
-  const plan = await readPlan(c, parseWith(range, c.req.query()));
+  const plan = assignedPlan(await readPlan(c, parseWith(range, c.req.query())));
   return c.json({ plan, workload: dispatchWorkload(plan) });
 });
 
@@ -155,13 +155,13 @@ dispatchRoutes.put("/dispatch/shifts", requireCapability("settings.manage"), asy
   }), "save worker shift");
   if (result === "stale" || result === "not_found" || result === "hours") throw refusal(result);
   if (result !== "ok") throw new Error("Unexpected availability outcome.");
-  const plan = await readPlan(c, body);
+  const plan = assignedPlan(await readPlan(c, body));
   return c.json({ plan, workload: dispatchWorkload(plan) });
 });
 
 dispatchRoutes.post("/dispatch/preview", requireCapability("conversations.note"), async (c) => {
   const body = await parseJsonBody(c, preview);
-  const base = await readPlan(c, body);
+  const base = assignedPlan(await readPlan(c, body));
   const { plan, conflicts } = changesOnPlan(base, body);
   const day = plan.days.find((value) => value.date === body.focus);
   if (!day) throw refusal("hours");
@@ -177,7 +177,7 @@ dispatchRoutes.post("/dispatch/preview", requireCapability("conversations.note")
 
 dispatchRoutes.post("/dispatch/publish", requireCapability("conversations.note"), async (c) => {
   const body = await parseJsonBody(c, request);
-  const base = await readPlan(c, body);
+  const base = assignedPlan(await readPlan(c, body));
   const { conflicts } = changesOnPlan(base, body);
   if (conflicts[0]) throw refusal(conflicts[0].reason);
   if (body.blocks.length > 0 || body.details.length > 0) {
@@ -199,6 +199,6 @@ dispatchRoutes.post("/dispatch/publish", requireCapability("conversations.note")
       else await alerts;
     }
   }
-  const plan = await readPlan(c, body);
+  const plan = assignedPlan(await readPlan(c, body));
   return c.json({ plan, workload: dispatchWorkload(plan) });
 });

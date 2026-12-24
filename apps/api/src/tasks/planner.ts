@@ -1,8 +1,8 @@
 import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClockInZone } from "@loonext/shared";
 import type { BusinessHours, Weekday } from "@loonext/shared";
 
-import { dispatchConflicts } from "./dispatch";
-import type { DispatchBlock, DispatchChange, DispatchDay, DispatchPlan, DispatchTask, WorkerHours } from "./dispatch";
+import { assignedPlan, dispatchConflicts } from "./dispatch";
+import type { DispatchChange, DispatchDay, DispatchPlan, DispatchTask, StoredPlan, WorkerHours } from "./dispatch";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -27,7 +27,8 @@ export interface PlannerWarning {
 export interface PlannerBooking {
   id: string;
   task_id: string;
-  assignee_id: string;
+  /** Null when nobody is going yet. */
+  assignee_id: string | null;
   date: string;
   start: string;
   end: string;
@@ -62,6 +63,10 @@ export interface PlannerWeek {
 }
 
 export type BookingToSave = Omit<PlannerBooking, "id" | "warning"> & { id?: string };
+
+type BookingChange =
+  | Extract<DispatchChange, { remove: true }>
+  | (Omit<Extract<DispatchChange, { remove: false }>, "assignee_id"> & { assignee_id: string | null });
 
 const ms = Date.parse;
 
@@ -108,14 +113,14 @@ export function ownShifts(
   }));
 }
 
-function hoursOn(plan: DispatchPlan, day: DispatchDay, assigneeId: string) {
+function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) {
   const own = plan.members.find((member) => member.id === assigneeId)?.availability?.[day.date];
   return own
     ? { off: own.start === null, opens: own.start, closes: own.end }
     : { off: day.closed, opens: day.opens_at, closes: day.closes_at };
 }
 
-function nextFree(plan: DispatchPlan, day: DispatchDay, assigneeId: string, now: number): string {
+function nextFree(plan: StoredPlan, day: DispatchDay, assigneeId: string, now: number): string {
   const { opens, closes } = hoursOn(plan, day, assigneeId);
   const opensAt = opens ? ms(opens) : instantAt(day.date, USUAL_START, plan.timezone) ?? ms(day.start);
   const lastStart = (closes ? ms(closes) : ms(day.end)) - SHORTEST_GAP;
@@ -161,7 +166,7 @@ function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> 
   return found;
 }
 
-function savedBooking(block: DispatchBlock, timeZone: string): Omit<PlannerBooking, "warning"> {
+function savedBooking(block: StoredPlan["blocks"][number], timeZone: string): Omit<PlannerBooking, "warning"> {
   const from = wallClock(ms(block.starts_at), timeZone);
   return {
     id: block.id, task_id: block.task_id, assignee_id: block.assignee_id,
@@ -174,8 +179,8 @@ function reminderChoice({ customer, on, minutes }: NonNullable<DispatchTask["rem
   return { customer, on, from: `${date}T${time}` };
 }
 
-export function plannerWeek(plan: DispatchPlan, now: number): PlannerWeek {
-  const warned = warnings(plan, now);
+export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
+  const warned = warnings(assignedPlan(plan), now);
   return {
     today: wallClock(now, plan.timezone).date,
     days: plan.days.map((day) => day.date),
@@ -208,11 +213,11 @@ export function plannerWeek(plan: DispatchPlan, now: number): PlannerWeek {
 
 /** Null when a time doesn't exist that day, or a booking runs past 12 hours. */
 export function bookingChanges(
-  plan: DispatchPlan, save: BookingToSave[], remove: string[],
-): DispatchChange[] | null {
+  plan: StoredPlan, save: BookingToSave[], remove: string[],
+): BookingChange[] | null {
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
   const blocks = new Map(plan.blocks.map((block) => [block.id, block]));
-  const changes: DispatchChange[] = remove.flatMap((id) => {
+  const changes: BookingChange[] = remove.flatMap((id) => {
     const block = blocks.get(id);
     return block ? [{ id, task_id: block.task_id, updated_at: null, remove: true, reschedule: true }] : [];
   });
@@ -235,7 +240,7 @@ export function bookingChanges(
 }
 
 /** The request that puts every changed booking back. */
-export function undoBookings(plan: DispatchPlan, changes: DispatchChange[]) {
+export function undoBookings(plan: StoredPlan, changes: BookingChange[]) {
   const before = new Map(plan.blocks.map((block) => [block.id, block]));
   return {
     save: changes.flatMap(({ id }) => {

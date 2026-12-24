@@ -17,7 +17,6 @@ data class Member(
 data class MemberHoldings(
     val conversations: Int = 0,
     val tasks: Int = 0,
-    val bookings: Int = 0,
 )
 
 @Serializable

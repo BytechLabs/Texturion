@@ -819,6 +819,7 @@
     "member_number_levels": [[{"name":"p_user_id","hasDefault":false},{"name":"p_company_id","hasDefault":false}]],
     "merge_number_assignment": [[{"name":"p_row_id","hasDefault":false},{"name":"p_company_id","hasDefault":false},{"name":"p_phone","hasDefault":false},{"name":"p_status","hasDefault":false},{"name":"p_notified_at","hasDefault":false},{"name":"p_clear_notified","hasDefault":false}]],
     "mms_media_kind": [[{"name":"p_content_type","hasDefault":false}]],
+    "move_bookings": [[{"name":"p_company_id","hasDefault":false},{"name":"p_task_ids","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],
     "notification_feed": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_hidden_number_ids","hasDefault":true},{"name":"p_since","hasDefault":true}]],
     "notification_quiet_window_end": [[{"name":"p_at","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],
     "notification_summary_delivery_at": [[{"name":"p_wanted","hasDefault":false},{"name":"p_zone","hasDefault":false},{"name":"p_quiet_from","hasDefault":false},{"name":"p_quiet_to","hasDefault":false},{"name":"p_sent","hasDefault":false},{"name":"p_at","hasDefault":false}]],
