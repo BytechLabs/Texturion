@@ -33,13 +33,13 @@ object SettingsStrings : AppStrings.Section {
         AI_EN + CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN + HELP_EN +
             SUPPORT_EN + DELETE_ACCOUNT_EN + EMERGENCY_EN + DEVICES_EN +
             HOURS_EN + CALLING_EN + HELD_EN + HOLD_COPY_EN + REGISTRATION_EN +
-            BILLING_EN
+            BILLING_EN + LEAD_SOURCES_EN
 
     override val frCA: Map<String, String> =
         AI_FR + CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR + HELP_FR +
             SUPPORT_FR + DELETE_ACCOUNT_FR + EMERGENCY_FR + DEVICES_FR +
             HOURS_FR + CALLING_FR + HELD_FR + HOLD_COPY_FR + REGISTRATION_FR +
-            BILLING_FR
+            BILLING_FR + LEAD_SOURCES_FR
 }
 
 // ---------------------------------------------------------------------------
@@ -2326,4 +2326,46 @@ private val REGISTRATION_FR = mapOf(
         "Inscription américaine lancée. Nous vous écrirons quand les " +
         "fournisseurs l'auront approuvée, et les textos américains " +
         "fonctionneront à votre reprise.",
+)
+
+private val LEAD_SOURCES_EN = mapOf(
+    "settings.leadSourcesTitle" to "Where customers come from",
+    "settings.leadSourcesDescription" to
+        "Put a source on a number and its calls and texts are counted for you.",
+    "settings.leadSourcesEmpty" to
+        "Add the places you advertise to see how many customers each one brings.",
+    "settings.leadSourceNotTracked" to "Not tracked",
+    "settings.leadSourceTruck" to "Truck",
+    "settings.leadSourceYardSign" to "Yard sign",
+    "settings.leadSourceGoogle" to "Google",
+    "settings.leadSourceFacebook" to "Facebook",
+    "settings.leadSourceWordOfMouth" to "Word of mouth",
+    "settings.leadSourceOther" to "Other",
+    "settings.leadSourceNameLabel" to "Source name",
+    "settings.leadSourceRenameAction" to "Rename",
+    "settings.leadSourceArchiveAction" to "Archive",
+    "settings.leadSourceRestoreAction" to "Bring back",
+    "settings.leadSourcesArchived" to "Archived ({count})",
+    "settings.addAction" to "Add",
+)
+
+private val LEAD_SOURCES_FR = mapOf(
+    "settings.leadSourcesTitle" to "D'où viennent les clients",
+    "settings.leadSourcesDescription" to
+        "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
+    "settings.leadSourcesEmpty" to
+        "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
+    "settings.leadSourceNotTracked" to "Non suivi",
+    "settings.leadSourceTruck" to "Camion",
+    "settings.leadSourceYardSign" to "Affiche de chantier",
+    "settings.leadSourceGoogle" to "Google",
+    "settings.leadSourceFacebook" to "Facebook",
+    "settings.leadSourceWordOfMouth" to "Bouche à oreille",
+    "settings.leadSourceOther" to "Autre",
+    "settings.leadSourceNameLabel" to "Nom de la source",
+    "settings.leadSourceRenameAction" to "Renommer",
+    "settings.leadSourceArchiveAction" to "Archiver",
+    "settings.leadSourceRestoreAction" to "Réactiver",
+    "settings.leadSourcesArchived" to "Archivées ({count})",
+    "settings.addAction" to "Ajouter",
 )

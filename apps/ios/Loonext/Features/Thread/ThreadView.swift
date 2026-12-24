@@ -431,17 +431,6 @@ private struct ThreadBody: View {
         }
     }
 
-    /// #726: owners manage lead sources where a number's source is set;
-    /// everyone else is not offered it.
-    private func addLeadSourceAction() -> (@MainActor () -> Void)? {
-        let role = me.memberships.first(where: { $0.company_id == companyId })?.role
-        guard canAddLeadSource(role: role) else { return nil }
-        return {
-            detailSheet = nil
-            AppRouter.shared.openSettingsSection = .numbers
-        }
-    }
-
     @ViewBuilder
     private var loaded: some View {
         if let detail = controller.conversation {
@@ -801,7 +790,9 @@ private struct ThreadBody: View {
                             startCall(detail: detail, contactName: contactName)
                         },
                         calling: placingCall,
-                        onAddLeadSource: addLeadSourceAction()
+                        canAddLeadSource: canAddLeadSource(
+                            role: me.memberships.first(where: { $0.company_id == companyId })?.role
+                        )
                     )
                 case .assignee:
                     AssigneePickerSheet(

@@ -267,6 +267,7 @@ fun NumbersSection(
             // of three rules they set months ago produced it.
             MyAccessCard(scope)
             AddNumberCard(scope, company, data.numbers, onChanged = refresh)
+            LeadSourceSettingsCard(scope, data.numbers)
             // #523: the trackers read the SAME rows the cards above were built
             // from. A transfer's card and its number's card describe one line, so
             // they may not disagree about whether it works — and the only way to

@@ -105,6 +105,7 @@ private let settingsStringsEnglish: [String: String] = settingsStringsFolded([
     settingsCallingEn,
     settingsHeldEn,
     settingsBillingEn,
+    settingsLeadSourcesEn,
     settingsCoreEn,
 ])
 
@@ -121,6 +122,7 @@ private let settingsStringsFrench: [String: String] = settingsStringsFolded([
     settingsCallingFr,
     settingsHeldFr,
     settingsBillingFr,
+    settingsLeadSourcesFr,
     settingsCoreFr,
 ])
 
@@ -2509,4 +2511,42 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.workspaceName": "Nom de l'entreprise",
     "settingsMore.workspaceBusinessTitle": "Votre entreprise",
     "settingsMore.workspaceNameSaved": "Nom de l'entreprise enregistré.",
+]
+
+private let settingsLeadSourcesEn: [String: String] = [
+    "settings.leadSourcesTitle": "Where customers come from",
+    "settings.leadSourcesDescription": "Put a source on a number and its calls and texts are counted for you.",
+    "settings.leadSourcesEmpty": "Add the places you advertise to see how many customers each one brings.",
+    "settings.leadSourceNotTracked": "Not tracked",
+    "settings.leadSourceTruck": "Truck",
+    "settings.leadSourceYardSign": "Yard sign",
+    "settings.leadSourceGoogle": "Google",
+    "settings.leadSourceFacebook": "Facebook",
+    "settings.leadSourceWordOfMouth": "Word of mouth",
+    "settings.leadSourceOther": "Other",
+    "settings.leadSourceNameLabel": "Source name",
+    "settings.leadSourceRenameAction": "Rename",
+    "settings.leadSourceArchiveAction": "Archive",
+    "settings.leadSourceRestoreAction": "Bring back",
+    "settings.leadSourcesArchived": "Archived ({count})",
+    "settings.addAction": "Add",
+]
+
+private let settingsLeadSourcesFr: [String: String] = [
+    "settings.leadSourcesTitle": "D'où viennent les clients",
+    "settings.leadSourcesDescription": "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
+    "settings.leadSourcesEmpty": "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
+    "settings.leadSourceNotTracked": "Non suivi",
+    "settings.leadSourceTruck": "Camion",
+    "settings.leadSourceYardSign": "Affiche de chantier",
+    "settings.leadSourceGoogle": "Google",
+    "settings.leadSourceFacebook": "Facebook",
+    "settings.leadSourceWordOfMouth": "Bouche à oreille",
+    "settings.leadSourceOther": "Autre",
+    "settings.leadSourceNameLabel": "Nom de la source",
+    "settings.leadSourceRenameAction": "Renommer",
+    "settings.leadSourceArchiveAction": "Archiver",
+    "settings.leadSourceRestoreAction": "Réactiver",
+    "settings.leadSourcesArchived": "Archivées ({count})",
+    "settings.addAction": "Ajouter",
 ]

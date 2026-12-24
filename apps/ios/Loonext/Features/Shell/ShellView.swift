@@ -102,6 +102,7 @@ struct ShellView: View {
     @State private var shareForThread: (conversationID: String, attachments: SharedAttachments)?
     /// The section the settings sheet opens at, set by a router command.
     @State private var pendingSettingsSection: SettingsSection?
+    @State private var pendingSettingsAnchor: String?
     @State private var counts = ShellCounts()
     @State private var countsKey = 0
     /// #286: has this member been through the joining orientation. Nil until
@@ -261,8 +262,10 @@ struct ShellView: View {
         .onReceive(router.$openSettingsSection) { section in
             guard let section else { return }
             pendingSettingsSection = section
+            pendingSettingsAnchor = router.openSettingsAnchor
             activeSheet = .settings
             router.openSettingsSection = nil
+            router.openSettingsAnchor = nil
         }
         .onReceive(router.$openSettings) { open in
             guard open else { return }
@@ -955,7 +958,8 @@ struct ShellView: View {
                 companyId: companyId,
                 me: hydratedMe,
                 onSignOut: { root.signOut() },
-                initialSection: pendingSettingsSection
+                initialSection: pendingSettingsSection,
+                initialAnchor: pendingSettingsAnchor
             )
         case .trash:
             TrashView(

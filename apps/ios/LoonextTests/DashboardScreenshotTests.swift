@@ -498,6 +498,7 @@ final class DashboardScreenshotTests: XCTestCase {
             company: nil,
             onOpenContacts: {},
             onOpenSettings: { _ in },
+            onOpenLeadSources: {},
             onOpenUnanswered: {},
             hidden: [],
             layout: nil,

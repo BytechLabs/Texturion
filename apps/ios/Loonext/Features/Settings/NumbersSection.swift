@@ -97,6 +97,7 @@ struct NumbersSectionView: View {
                 // produced it.
                 MyAccessCard(scope: scope)
                 AddNumberCard(scope: scope, company: company, numbers: data.numbers, onChanged: refresh)
+                LeadSourceSettingsCard(scope: scope, numbers: data.numbers)
                 // The numbers go down with the ports on purpose (#523): a
                 // finished transfer's tracker sits directly under that line's
                 // own card, and until it could read the numbers list the two

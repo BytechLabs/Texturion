@@ -84,6 +84,8 @@ struct InboxDestination: Equatable, Sendable {
     // setting as the fix for what the reader is looking at (shell opens the
     // sheet seeded with it, then clears)
     @Published var openSettingsSection: SettingsSection?
+    /// The card that section scrolls to. Set it before `openSettingsSection`.
+    var openSettingsAnchor: String?
     @Published var notice: ThreadNotice?         // command: say this over whatever screen is up
     @Published var viewedConversationId: String?  // report: thread currently on screen (nil when none)
     @Published var contactsRevision: Int = 0      // report: a pushed contact detail popped — refetch the list

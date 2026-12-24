@@ -11,6 +11,8 @@ struct ChoiceChip: View {
     let label: String
     let chosen: Bool
     var disabled: Bool = false
+    /// Drawn before the label until the chip is chosen: "plus" on one that adds a choice.
+    var systemImage: String? = nil
     /// A touch-target floor for rows that sit among larger controls.
     var minHeight: CGFloat? = nil
     let action: @MainActor () -> Void
@@ -18,8 +20,8 @@ struct ChoiceChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if chosen {
-                    Image(systemName: "checkmark")
+                if let symbol = chosen ? "checkmark" : systemImage {
+                    Image(systemName: symbol)
                         .font(.scaled(IconSize.small, weight: .bold))
                         .accessibilityHidden(true)
                 }

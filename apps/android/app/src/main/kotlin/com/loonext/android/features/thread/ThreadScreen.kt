@@ -258,8 +258,6 @@ fun ThreadScreen(
     onOpenSettings: (SettingsSection) -> Unit = {},
     /** #465: open the full contact screen from the conversation panel. */
     onOpenContact: ((contactId: String) -> Unit)? = null,
-    /** #726: where lead sources are managed; null for a role that cannot add one. */
-    onAddLeadSource: (() -> Unit)? = null,
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
     onShareConsumed: () -> Unit = {},
@@ -426,7 +424,6 @@ fun ThreadScreen(
                         onShareConsumed = onShareConsumed,
                         onOpenSettings = onOpenSettings,
                         onOpenContact = onOpenContact,
-                        onAddLeadSource = onAddLeadSource,
                         onDialPhone = onDialPhone,
                         onTextPhone = onTextPhone,
                         onBack = onBack,
@@ -504,7 +501,6 @@ private fun ThreadLoaded(
     onOpenTask: ((taskId: String) -> Unit)?,
     onOpenSettings: (SettingsSection) -> Unit,
     onOpenContact: ((contactId: String) -> Unit)?,
-    onAddLeadSource: (() -> Unit)? = null,
     highlightMessageId: String? = null,
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
@@ -1716,12 +1712,7 @@ private fun ThreadLoaded(
                 }
             },
             calling = placingCall,
-            onAddLeadSource = onAddLeadSource?.let { open ->
-                {
-                    contactPanelOpen = false
-                    open()
-                }
-            },
+            canAddLeadSource = canAddLeadSource(role),
         )
     }
 

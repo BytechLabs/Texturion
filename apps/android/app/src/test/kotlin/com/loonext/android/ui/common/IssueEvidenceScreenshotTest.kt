@@ -445,6 +445,7 @@ class IssueEvidenceScreenshotTest {
             onOpenNotifications = {},
             onOpenContacts = {},
             onOpenSettings = {},
+            onOpenLeadSources = {},
             onOpenUnanswered = {},
             hidden = emptyList(),
             layout = null,

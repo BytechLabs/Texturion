@@ -11047,3 +11047,19 @@ browser to use it.
 
 Store rules on where a subscription may be paid differ by country. Moving payment
 to the stores' own purchase system would change that one step and none of the rest.
+
+## D188 - lead sources are set in one place, and added where they're needed
+
+A source could be put on a number only inside the website's dialog for that number,
+two screens from the list of sources, and the phones had neither. Archiving a source
+left it on its number, so new customers kept being counted under a name the owner had
+retired.
+
+- **One card holds it all** in Settings, Numbers, the same on the website and both
+  phones: which source each number is on, the list, and one-press suggestions for the
+  usual places. With one number it asks nothing about numbers, because a source on the
+  only line says nothing about any customer.
+- **"Add a source" in a conversation adds it there** and picks it for that customer.
+- **Archiving takes a source off its numbers.** Reports about the past keep its name.
+- **Adding a name they already have answers with that source**, brought back if it was
+  archived, instead of an error that explains how to bring it back.

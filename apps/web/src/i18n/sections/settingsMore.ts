@@ -200,12 +200,6 @@ export const settingsMoreEn = {
   numberIdentityRingInTurn: "One at a time",
   numberIdentityRingSecondsLabel: "How long they ring",
   numberRingLength: "{seconds} seconds (about {rings} rings)",
-  numberIdentityLeadSourceLabel: "Where this number is advertised",
-  numberIdentityUntracked: "Not advertised anywhere",
-  numberIdentityLeadSourceHint:
-    "Every new conversation on this number is counted here, with nobody tapping " +
-    "anything. Changing it later does not relabel the customers you already " +
-    "have.",
   numberIdentityNameLabel: "Name for this number",
   numberIdentityNameHint:
     "Used in the greeting, on missed-call texts, and wherever this number " +
@@ -1377,12 +1371,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   numberIdentityRingInTurn: "Un à la fois",
   numberIdentityRingSecondsLabel: "Combien de temps ils sonnent",
   numberRingLength: "{seconds} secondes (environ {rings} sonneries)",
-  numberIdentityLeadSourceLabel: "Où cette ligne est annoncée",
-  numberIdentityUntracked: "Annoncée nulle part",
-  numberIdentityLeadSourceHint:
-    "Chaque nouvelle conversation sur cette ligne est comptée ici, sans que " +
-    "personne ait à toucher à quoi que ce soit. La modifier plus tard ne " +
-    "réétiquette pas les clients que vous avez déjà.",
   numberIdentityNameLabel: "Nom de cette ligne",
   numberIdentityNameHint:
     "Utilisé dans le message d'accueil, dans les textos d'appel manqué et " +

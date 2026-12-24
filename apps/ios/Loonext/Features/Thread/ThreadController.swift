@@ -1274,6 +1274,10 @@ final class ThreadController {
         try await repo.leadSources(companyId: companyId)
     }
 
+    func createLeadSource(_ name: String) async throws -> LeadSource {
+        try await repo.createLeadSource(companyId: companyId, name: name)
+    }
+
     /**
      #301: where this customer came from, as a person answered it.
 
