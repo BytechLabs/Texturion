@@ -589,7 +589,7 @@ struct SettingsHome: View {
                 case .ai:
                     AiSectionView(scope: scope)
                 case .team:
-                    TeamSectionView(scope: scope, company: company)
+                    TeamSectionView(scope: scope, company: company, onRefreshCompany: refreshCompany)
                 case .numbers:
                     NumbersSectionView(scope: scope, company: company, onRefreshCompany: refreshCompany)
                 case .usage:

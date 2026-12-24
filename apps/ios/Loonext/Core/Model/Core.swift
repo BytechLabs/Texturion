@@ -459,6 +459,13 @@ enum DefaultEmptyRegistrationPair: DefaultCodableProvider {
 struct CompanyMfaSetup: Codable, Sendable {
     let enrolled: Bool
     let grace_until: String?
+    /// Sent to the owner only.
+    var team: TeamMfaProgress? = nil
+}
+
+struct TeamMfaProgress: Codable, Sendable {
+    let enrolled: Int
+    let total: Int
 }
 
 /// GET /v1/company and the GET /v1/me `company` hydration.
@@ -474,6 +481,9 @@ struct CompanyView: Codable, Sendable {
     let subscription_status: String
     let current_period_start: String?
     let current_period_end: String?
+    /// When the owner required two-factor for everyone. Nil while it is off.
+    var mfa_required_at: String? = nil
+    var mfa_grace_until: String? = nil
     var mfa_setup: CompanyMfaSetup? = nil
     /// Wire union number|string|null — read via `overageCapMultiplier`.
     let overage_cap_multiplier: JSONValue?

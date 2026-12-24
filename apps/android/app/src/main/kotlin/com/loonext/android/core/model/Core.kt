@@ -475,7 +475,15 @@ object MessageLocale {
 }
 
 @Serializable
-data class CompanyMfaSetup(val enrolled: Boolean, val grace_until: String? = null)
+data class CompanyMfaSetup(
+    val enrolled: Boolean,
+    val grace_until: String? = null,
+    /** Sent to the owner only. */
+    val team: TeamMfaProgress? = null,
+)
+
+@Serializable
+data class TeamMfaProgress(val enrolled: Int, val total: Int)
 
 /** GET /v1/company and the GET /v1/me `company` hydration. */
 @Serializable
@@ -499,6 +507,9 @@ data class CompanyView(
     val subscription_status: String,
     val current_period_start: String? = null,
     val current_period_end: String? = null,
+    /** When the owner required two-factor for everyone. Null while it is off. */
+    val mfa_required_at: String? = null,
+    val mfa_grace_until: String? = null,
     val mfa_setup: CompanyMfaSetup? = null,
     /** Wire union number|string|null — parse via [overageCapMultiplier]. */
     val overage_cap_multiplier: kotlinx.serialization.json.JsonPrimitive? =
