@@ -1,16 +1,19 @@
 // @vitest-environment happy-dom
 
+import { AuthApiError } from "@supabase/supabase-js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { stubTurnstile } from "@/test/turnstile";
 
 import SignupPage from "./page";
 
 const auth = vi.hoisted(() => ({
-  signUp: vi.fn(async () => ({ data: { session: null }, error: null })),
-  resend: vi.fn(async () => ({ error: null })),
+  signUp: vi.fn(),
+  resend: vi.fn(async (): Promise<{ error: unknown }> => ({ error: null })),
+  verifyOtp: vi.fn(),
 }));
+const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 
 vi.mock("@/env", () => ({ publicEnv: { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-key" } }));
 vi.mock("@/lib/supabase/browser", () => ({ getSupabaseBrowser: () => ({ auth }) }));
@@ -19,7 +22,19 @@ vi.mock("@/lib/analytics/events", () => ({
   trackSignupStarted: () => {},
   trackSignupCompleted: () => {},
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+let widget: ReturnType<typeof stubTurnstile>;
+
+beforeEach(() => {
+  auth.signUp.mockReset().mockResolvedValue({
+    data: { session: null, user: { identities: [{}] } },
+    error: null,
+  });
+  auth.verifyOtp.mockReset();
+  widget = stubTurnstile();
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -28,10 +43,7 @@ afterEach(() => {
   delete window.turnstile;
 });
 
-it("requires a fresh captcha and keeps the plan when resending after a minute", async () => {
-  vi.useFakeTimers();
-  const widget = stubTurnstile();
-  window.history.replaceState(null, "", "/signup?plan=pro");
+async function signUp() {
   await act(async () => { render(<SignupPage />); });
   fireEvent.change(screen.getByLabelText(/name/i), { target: { value: "Ana" } });
   fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "ana@example.test" } });
@@ -40,17 +52,29 @@ it("requires a fresh captcha and keeps the plan when resending after a minute", 
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   });
+}
 
-    expect(screen.getByText(/spam folder/i)).toBeInstanceOf(Element);
-  const resend = screen.getByRole("button", { name: "Resend confirmation email" });
+const codeBox = () => screen.getByLabelText<HTMLInputElement>("Six-digit code");
+
+const type = (code: string) =>
+  act(async () => { fireEvent.change(codeBox(), { target: { value: code } }); });
+
+it("requires a fresh captcha and keeps the plan when sending a new code after a minute", async () => {
+  vi.useFakeTimers();
+  window.history.replaceState(null, "", "/signup?plan=pro");
+  await signUp();
+
+  expect(screen.getByText(/spam folder/i)).toBeInstanceOf(Element);
+  const resend = screen.getByRole("button", { name: "Send a new code in 60 s" });
   expect(resend.hasAttribute("disabled")).toBe(true);
-  await act(async () => { await vi.advanceTimersByTimeAsync(59_999); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
+  expect(resend.textContent).toBe("Send a new code in 1 s");
   expect(widget.render).toHaveBeenCalledOnce();
-  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(widget.render).toHaveBeenCalledTimes(2);
 
   await act(async () => {
-    fireEvent.click(resend);
+    fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
   });
   expect(auth.resend).not.toHaveBeenCalled();
   await widget.pass("resend-token");
@@ -63,5 +87,55 @@ it("requires a fresh captcha and keeps the plan when resending after a minute", 
       emailRedirectTo: `${window.location.origin}/onboarding?plan=pro`,
     },
   });
+  expect(screen.getByRole("status").textContent).toBe("We sent a new code. Only the newest one works.");
   expect(resend.hasAttribute("disabled")).toBe(true);
+});
+
+it("says when a new code could not be sent", async () => {
+  vi.useFakeTimers();
+  await signUp();
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  auth.resend.mockResolvedValueOnce({
+    error: new AuthApiError("limit", 429, "over_email_send_rate_limit"),
+  });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send a new code" })); });
+  await widget.pass("resend-token");
+  expect(screen.getByRole("alert").textContent).toMatch(/Too many attempts/);
+  expect(screen.getByRole("status").textContent).toMatch(/spam folder/);
+});
+
+it("opens onboarding once the sixth digit is right", async () => {
+  await signUp();
+  auth.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: new AuthApiError("expired", 403, "otp_expired") });
+  await type("12345");
+  expect(auth.verifyOtp).not.toHaveBeenCalled();
+  await type("111111");
+  expect(screen.getByRole("alert").textContent).toMatch(/isn't right or has expired/);
+  expect(router.replace).not.toHaveBeenCalled();
+
+  auth.verifyOtp.mockResolvedValueOnce({ data: { session: { user: {} } }, error: null });
+  // As pasted from the email, space and all.
+  await type("123 456");
+  expect(auth.verifyOtp).toHaveBeenLastCalledWith({
+    email: "ana@example.test",
+    token: "123456",
+    type: "signup",
+  });
+  expect(router.replace).toHaveBeenCalledWith("/onboarding");
+});
+
+it("says at once that the email already has an account", async () => {
+  auth.signUp.mockResolvedValue({ data: { session: null, user: { identities: [] } }, error: null });
+  await signUp();
+  expect(screen.getByRole("alert").textContent).toBe(
+    "You already have an account with this email. Log in instead.",
+  );
+  expect(screen.getByLabelText<HTMLInputElement>(/email/i).value).toBe("ana@example.test");
+});
+
+it("goes back to the form as it was filled in", async () => {
+  await signUp();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Use a different email" })); });
+  expect(screen.getByLabelText<HTMLInputElement>(/name/i).value).toBe("Ana");
+  expect(screen.getByLabelText<HTMLInputElement>(/email/i).value).toBe("ana@example.test");
 });

@@ -41,7 +41,7 @@ describe("per-route auth tab titles (wrapped by the root '%s · Loonext')", () =
     expect(loginMetadata.title).toBe("Log in");
     expect(signupMetadata.title).toBe("Create your account");
     expect(resetMetadata.title).toBe("Reset your password");
-    expect(updateMetadata.title).toBe("Set a new password");
+    expect(updateMetadata.title).toBe("Choose a new password");
     expect(inviteMetadata.title).toBe("Accept your invitation");
     for (const m of [
       loginMetadata,

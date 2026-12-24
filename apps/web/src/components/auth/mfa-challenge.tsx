@@ -3,15 +3,13 @@
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { CodeInput } from "@/components/auth/code-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/provider";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
-
-/** A TOTP code is always six digits; a recovery code is ten characters. */
-const TOTP_LENGTH = 6;
 
 type Mode = "code" | "recovery";
 
@@ -48,14 +46,10 @@ export function MfaChallenge({
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  // Guards the auto-submit: without it, a failed verify would resubmit the same
-  // six digits on every keystroke of the correction.
-  const submittedRef = useRef<string | null>(null);
+  const recoveryRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    inputRef.current?.focus();
-  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- switching verification methods replaces the input.
+    if (mode === "recovery") recoveryRef.current?.focus();
   }, [mode]);
 
   async function verifyCode(code: string) {
@@ -83,7 +77,6 @@ export function MfaChallenge({
       // apart from an expired one helps an attacker more than the owner of the
       // phone, who tries the next code either way.
       setError(t("onboarding.mfaCodeMismatch"));
-      submittedRef.current = null;
     } finally {
       setBusy(false);
     }
@@ -117,8 +110,7 @@ export function MfaChallenge({
   function submit(raw: string) {
     const code = raw.trim();
     if (!code || busy) return;
-    submittedRef.current = code;
-    void (mode === "code" ? verifyCode(code.replaceAll(/\D/g, "")) : redeemRecoveryCode(code));
+    void (mode === "code" ? verifyCode(code) : redeemRecoveryCode(code));
   }
 
   return (
@@ -148,39 +140,34 @@ export function MfaChallenge({
           submit(value);
         }}
       >
-        <Input
-          ref={inputRef}
-          value={value}
-          onChange={(event) => {
-            const next = event.target.value;
-            setValue(next);
-            setError(null);
-            // Auto-submit on the sixth digit. The whole interaction is "read a
-            // number, type it" — making somebody then reach for a button is a
-            // step that exists only because the form has one.
-            const digits = next.replaceAll(/\D/g, "");
-            if (
-              mode === "code" &&
-              digits.length === TOTP_LENGTH &&
-              submittedRef.current !== digits
-            ) {
-              submit(digits);
-            }
-          }}
-          // The OS offers the code from the notification/keychain with this.
-          autoComplete={mode === "code" ? "one-time-code" : "off"}
-          inputMode={mode === "code" ? "numeric" : "text"}
-          maxLength={mode === "code" ? TOTP_LENGTH : 20}
-          placeholder={mode === "code" ? "123456" : "ABCDE-FGHJK"}
-          aria-label={
-            mode === "code"
-              ? t("onboarding.mfaCodeAria")
-              : t("onboarding.mfaRecoveryAria")
-          }
-          aria-invalid={error ? true : undefined}
-          disabled={busy}
-          className={mode === "code" ? "text-center text-lg tracking-[0.4em]" : ""}
-        />
+        {mode === "code" ? (
+          <CodeInput
+            label={t("onboarding.sixDigitCode")}
+            value={value}
+            onValueChange={(digits) => {
+              setValue(digits);
+              setError(null);
+            }}
+            onComplete={submit}
+            invalid={error !== null}
+            disabled={busy}
+          />
+        ) : (
+          <Input
+            ref={recoveryRef}
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setError(null);
+            }}
+            autoComplete="off"
+            maxLength={20}
+            placeholder="ABCDE-FGHJK"
+            aria-label={t("onboarding.mfaRecoveryAria")}
+            aria-invalid={error ? true : undefined}
+            disabled={busy}
+          />
+        )}
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
@@ -203,7 +190,6 @@ export function MfaChallenge({
             setMode(mode === "code" ? "recovery" : "code");
             setValue("");
             setError(null);
-            submittedRef.current = null;
           }}
         >
           <KeyRound className="size-3.5" aria-hidden />

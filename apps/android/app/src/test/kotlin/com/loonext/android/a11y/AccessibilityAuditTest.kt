@@ -140,6 +140,8 @@ class AccessibilityAuditTest(private val fontScale: Float) {
 
     @Test fun `forgot password`() = audit("forgot") { AuthFrontDoorPreviewBody(AuthScreen.Forgot) }
 
+    @Test fun `code from the email`() = audit("email-code") { AuthFrontDoorPreviewBody(AuthScreen.SignUpCode) }
+
     // --- inbox -----------------------------------------------------------------
 
     @Test fun `inbox list`() = audit("inbox") {

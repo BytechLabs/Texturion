@@ -7,7 +7,7 @@ import { stubTurnstile } from "@/test/turnstile";
 
 import LoginPage from "./page";
 
-const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn() }));
+const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn(), resend: vi.fn() }));
 
 vi.mock("@/env", () => ({ publicEnv: { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-key" } }));
 vi.mock("@/lib/supabase/browser", () => ({ getSupabaseBrowser: () => ({ auth }) }));
@@ -63,4 +63,23 @@ it("sends nothing when the check fails, and gives the button back", async () => 
   expect(auth.signInWithPassword).not.toHaveBeenCalled();
   expect(screen.getByRole("alert").textContent).toContain("security check");
   expect(button().disabled).toBe(false);
+});
+
+it("asks somebody who never confirmed their email for a new code", async () => {
+  auth.signInWithPassword.mockResolvedValue({ error: { code: "email_not_confirmed" } });
+  // The email they got a moment ago still works, so this is not a failure.
+  auth.resend.mockResolvedValue({ error: { code: "over_email_send_rate_limit" } });
+  await fillAndPress();
+  await widget.pass("sign-in-token");
+  await widget.pass("code-token");
+
+  expect(auth.resend).toHaveBeenCalledExactlyOnceWith({
+    type: "signup",
+    email: "ana@example.test",
+    options: {
+      captchaToken: "code-token",
+      emailRedirectTo: `${window.location.origin}/onboarding`,
+    },
+  });
+  expect(screen.getByLabelText("Six-digit code")).toBeInstanceOf(HTMLInputElement);
 });

@@ -5,11 +5,14 @@ import com.loonext.android.ui.common.IconSize
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
@@ -42,11 +44,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -71,6 +76,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.loonext.android.core.auth.AuthManager
+import com.loonext.android.core.auth.EmailCodeType
+import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.PreviewHarness
@@ -81,6 +88,7 @@ import com.loonext.android.ui.common.isCompactHeight
 import com.loonext.android.ui.common.loonextWordmark
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,18 +97,25 @@ import kotlinx.coroutines.launch
 import com.loonext.android.ui.common.asButton
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 
-private const val CONFIRMATION_RESEND_COOLDOWN_MS = 60_000L
+/** GoTrue refuses a second email to the same address sooner than this. */
+private const val RESEND_WAIT_MS = 60_000L
+
+private const val CODE_LENGTH = 6
+
+/** Said by the code screen, which clears the box when it sees it. */
+private val CodeRefused = AuthError.Ours("auth.errCodeRefused")
 
 data class AuthUiState(
     val busy: Boolean = false,
     val error: AuthError? = null,
-    /** Signup ended with "check your email" instead of a session. */
-    val confirmationSent: Boolean = false,
-    val confirmationResendReady: Boolean = false,
-    val confirmationResent: Boolean = false,
-    /** Password-reset email fired. */
-    val resetSent: Boolean = false,
+    /** A code is in their email, so the screen asks for it. */
+    val codeSent: EmailCodeType? = null,
+    /** They asked for another one and it went out. */
+    val codeResent: Boolean = false,
+    val resendInSeconds: Int = 0,
     /** Supabase demanded a captcha — the sheet is up minting a token (#166). */
     val awaitingCaptcha: Boolean = false,
     /** Preflighted Google authorize URL waiting for a browser launch (#166). */
@@ -122,6 +137,12 @@ private sealed interface PendingAuthAction {
      */
     val fallbackKey: String
 
+    /**
+     * The code this emails, on the first time of asking. Refused for asking
+     * twice in a minute, that earlier code still works.
+     */
+    val firstCode: EmailCodeType? get() = null
+
     data class SignIn(val email: String, val password: String) : PendingAuthAction {
         override val fallbackKey get() = "auth.signInFailed"
     }
@@ -132,14 +153,24 @@ private sealed interface PendingAuthAction {
         val password: String,
     ) : PendingAuthAction {
         override val fallbackKey get() = "auth.signUpFailed"
+        override val firstCode get() = EmailCodeType.SignUp
     }
 
-    data class Reset(val email: String) : PendingAuthAction {
-        override val fallbackKey get() = "auth.resetEmailFailed"
+    data class SendCode(
+        val type: EmailCodeType,
+        val email: String,
+        val again: Boolean,
+    ) : PendingAuthAction {
+        override val fallbackKey get() = "auth.codeNotSent"
+        override val firstCode get() = type.takeUnless { again }
     }
 
-    data class ResendConfirmation(val email: String) : PendingAuthAction {
-        override val fallbackKey get() = "auth.confirmResendFailed"
+    data class VerifyCode(
+        val type: EmailCodeType,
+        val email: String,
+        val code: String,
+    ) : PendingAuthAction {
+        override val fallbackKey get() = "auth.signInFailed"
     }
 }
 
@@ -189,20 +220,16 @@ class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
     )
 
     private var pendingCaptcha: PendingCaptcha? = null
-    private var confirmationEmail: String? = null
-    private var confirmationCooldown: Job? = null
+    private var resendCountdown: Job? = null
 
     fun resetScreenState(): Boolean {
         if (_state.value.busy || _state.value.awaitingCaptcha) return false
-        confirmationCooldown?.cancel()
-        confirmationCooldown = null
-        confirmationEmail = null
+        resendCountdown?.cancel()
         _state.value = _state.value.copy(
             error = null,
-            confirmationSent = false,
-            confirmationResendReady = false,
-            confirmationResent = false,
-            resetSent = false,
+            codeSent = null,
+            codeResent = false,
+            resendInSeconds = 0,
         )
         return true
     }
@@ -218,21 +245,31 @@ class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
         )
 
     fun sendReset(email: String, locale: String) =
-        attempt(PendingAuthAction.Reset(email.trim()), captchaToken = null, locale)
+        attempt(
+            PendingAuthAction.SendCode(EmailCodeType.Recovery, email.trim(), again = false),
+            captchaToken = null,
+            locale,
+        )
 
-    fun resendConfirmation(locale: String) {
-        val email = confirmationEmail ?: return
-        if (!_state.value.confirmationResendReady || _state.value.busy) return
-        startConfirmationCooldown()
-        attempt(PendingAuthAction.ResendConfirmation(email), captchaToken = null, locale)
+    fun resendCode(type: EmailCodeType, email: String, locale: String) {
+        if (_state.value.resendInSeconds > 0) return
+        attempt(PendingAuthAction.SendCode(type, email.trim(), again = true), captchaToken = null, locale)
     }
 
-    private fun startConfirmationCooldown() {
-        _state.value = _state.value.copy(confirmationResendReady = false, confirmationResent = false)
-        confirmationCooldown?.cancel()
-        confirmationCooldown = viewModelScope.launch {
-            delay(CONFIRMATION_RESEND_COOLDOWN_MS)
-            _state.value = _state.value.copy(confirmationResendReady = true)
+    fun verifyCode(type: EmailCodeType, email: String, code: String, locale: String) =
+        attempt(PendingAuthAction.VerifyCode(type, email.trim(), code), captchaToken = null, locale)
+
+    private fun onCodeSent(type: EmailCodeType, again: Boolean) {
+        _state.value = _state.value.copy(codeSent = type, codeResent = again)
+        resendCountdown?.cancel()
+        // Counted against the clock, because Android pauses the app while they read their email.
+        val resendAt = SystemClock.elapsedRealtime() + RESEND_WAIT_MS
+        resendCountdown = viewModelScope.launch {
+            do {
+                val waitMs = (resendAt - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+                _state.value = _state.value.copy(resendInSeconds = ((waitMs + 999) / 1_000).toInt())
+                delay(1_000)
+            } while (waitMs > 0)
         }
     }
 
@@ -338,34 +375,54 @@ class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
                         val signedIn = authManager.signUp(
                             action.email, action.password, action.name, captchaToken, locale,
                         )
-                        if (!signedIn) {
-                            confirmationEmail = action.email
-                            _state.value = _state.value.copy(confirmationSent = true)
-                            startConfirmationCooldown()
+                        if (!signedIn) onCodeSent(EmailCodeType.SignUp, again = false)
+                    }
+
+                    is PendingAuthAction.SendCode -> {
+                        when (action.type) {
+                            EmailCodeType.SignUp ->
+                                authManager.resendSignupConfirmation(action.email, captchaToken)
+                            EmailCodeType.Recovery ->
+                                authManager.sendPasswordReset(action.email, captchaToken)
                         }
+                        onCodeSent(action.type, action.again)
                     }
 
-                    is PendingAuthAction.Reset -> {
-                        authManager.sendPasswordReset(action.email, captchaToken)
-                        _state.value = _state.value.copy(resetSent = true)
-                    }
-
-                    is PendingAuthAction.ResendConfirmation -> {
-                        authManager.resendSignupConfirmation(action.email, captchaToken)
-                        _state.value = _state.value.copy(confirmationResent = true)
+                    is PendingAuthAction.VerifyCode -> {
+                        authManager.verifyEmailCode(action.type, action.email, action.code)
+                        _state.value = _state.value.copy(codeSent = null)
                     }
                 }
                 pendingCaptcha = null
                 _state.value = _state.value.copy(busy = false)
+            } catch (cause: CancellationException) {
+                throw cause
             } catch (cause: Exception) {
-                if (isCaptchaRejection(cause)) {
-                    pendingCaptcha = PendingCaptcha(action, locale)
-                    _state.value = _state.value.copy(busy = false, awaitingCaptcha = true)
-                } else {
-                    pendingCaptcha = null
-                    _state.value = _state.value.copy(
-                        busy = false,
-                        error = authError(cause.userMessage(locale), action.fallbackKey),
+                _state.value = _state.value.copy(busy = false)
+                pendingCaptcha = null
+                val code = (cause as? ApiException)?.code
+                val sentEarlier = if (code == "over_email_send_rate_limit") action.firstCode else null
+                when {
+                    isCaptchaRejection(cause) -> {
+                        pendingCaptcha = PendingCaptcha(action, locale)
+                        _state.value = _state.value.copy(awaitingCaptcha = true)
+                    }
+
+                    // They signed up and left before typing the code.
+                    action is PendingAuthAction.SignIn && code == "email_not_confirmed" -> attempt(
+                        PendingAuthAction.SendCode(EmailCodeType.SignUp, action.email, again = false),
+                        captchaToken = null,
+                        locale,
+                    )
+
+                    sentEarlier != null -> onCodeSent(sentEarlier, again = false)
+
+                    else -> _state.value = _state.value.copy(
+                        error = if (code == "otp_expired") {
+                            CodeRefused
+                        } else {
+                            authError(cause.userMessage(locale), action.fallbackKey)
+                        },
                     )
                 }
             }
@@ -373,8 +430,14 @@ class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
     }
 }
 
-/** `internal` so [AuthFrontDoorPreviewBody] can be asked for one of the three. */
-internal enum class AuthScreen { Login, SignUp, Forgot }
+/** `internal` so [AuthFrontDoorPreviewBody] can be asked for any of them. */
+internal enum class AuthScreen(val codeType: EmailCodeType? = null) {
+    Login,
+    SignUp,
+    Forgot,
+    SignUpCode(EmailCodeType.SignUp),
+    ResetCode(EmailCodeType.Recovery),
+}
 
 /**
  * The signed-out surface: login / signup / forgot-password, one calm column
@@ -384,12 +447,32 @@ internal enum class AuthScreen { Login, SignUp, Forgot }
 @Composable
 fun AuthFlow(viewModel: AuthViewModel) {
     var screen by rememberSaveable { mutableStateOf(AuthScreen.Login) }
+    // Leaving the code screen goes back to the form that asked for the code.
+    var codeOpenedFrom by rememberSaveable { mutableStateOf(AuthScreen.Login) }
+    // Held here so the forms share them, and so the code screen still knows the
+    // email when Android closed this app while they were reading it.
+    var name by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val locale = LocalAppLocale.current
 
     fun showScreen(next: AuthScreen) {
-        if (viewModel.resetScreenState()) screen = next
+        if (viewModel.resetScreenState()) {
+            if (screen.codeType == null) password = ""
+            screen = next
+        }
+    }
+
+    fun goBack() = showScreen(if (screen.codeType == null) AuthScreen.Login else codeOpenedFrom)
+
+    BackHandler(enabled = screen != AuthScreen.Login, onBack = ::goBack)
+
+    LaunchedEffect(state.codeSent) {
+        val type = state.codeSent ?: return@LaunchedEffect
+        if (screen.codeType == null) codeOpenedFrom = screen
+        screen = AuthScreen.entries.first { it.codeType == type }
     }
 
     // OAuth redirects (buffered across process death by AuthCallbacks) land
@@ -420,27 +503,16 @@ fun AuthFlow(viewModel: AuthViewModel) {
         CaptchaSheet(onResult = viewModel::onCaptchaResult)
     }
 
-    // Keyboard: MainActivity's PreShellHost pads the ime for EVERY signed-out
-    // surface (#199) - no local imePadding here. The scroll plus foundation's
-    // focus relocation brings the focused field above the keyboard.
-    // #180: the front door already scrolls at any height; additionally cap +
-    // centre the column on wide viewports (tablets, foldables) so the form
-    // doesn't stretch, and trim the top gap on short/landscape viewports.
-    val compact = isCompactHeight()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .contentMaxWidth(460.dp)
-            .statusBarsPadding()
-            .padding(horizontal = 24.dp)
-            .padding(top = if (compact) 8.dp else 18.dp, bottom = 24.dp),
-    ) {
+    AuthColumn {
         when (screen) {
             AuthScreen.Login -> LoginForm(
                 busy = state.busy,
                 error = state.error,
-                onSubmit = { email, password -> viewModel.signIn(email, password, locale) },
+                email = email,
+                onEmail = { email = it },
+                password = password,
+                onPassword = { password = it },
+                onSubmit = { viewModel.signIn(email, password, locale) },
                 onGoogle = { viewModel.signInWithGoogle(locale) },
                 onForgot = { showScreen(AuthScreen.Forgot) },
                 onSignUp = { showScreen(AuthScreen.SignUp) },
@@ -449,26 +521,65 @@ fun AuthFlow(viewModel: AuthViewModel) {
             AuthScreen.SignUp -> SignUpForm(
                 busy = state.busy,
                 error = state.error,
-                confirmationSent = state.confirmationSent,
-                confirmationResendReady = state.confirmationResendReady,
-                confirmationResent = state.confirmationResent,
-                onResend = { viewModel.resendConfirmation(locale) },
-                onSubmit = { name, email, password ->
-                    viewModel.signUp(name, email, password, locale)
-                },
+                name = name,
+                onName = { name = it },
+                email = email,
+                onEmail = { email = it },
+                password = password,
+                onPassword = { password = it },
+                onSubmit = { viewModel.signUp(name, email, password, locale) },
                 onGoogle = { viewModel.signInWithGoogle(locale) },
-                onLogin = { showScreen(AuthScreen.Login) },
+                onLogin = ::goBack,
             )
 
             AuthScreen.Forgot -> ForgotForm(
                 busy = state.busy,
                 error = state.error,
-                resetSent = state.resetSent,
-                onSubmit = { email -> viewModel.sendReset(email, locale) },
-                onLogin = { showScreen(AuthScreen.Login) },
+                email = email,
+                onEmail = { email = it },
+                onSubmit = { viewModel.sendReset(email, locale) },
+                onLogin = ::goBack,
             )
+
+            AuthScreen.SignUpCode, AuthScreen.ResetCode -> screen.codeType?.let { type ->
+                CodeForm(
+                    type = type,
+                    email = email.trim(),
+                    busy = state.busy,
+                    error = state.error,
+                    resent = state.codeResent,
+                    resendInSeconds = state.resendInSeconds,
+                    onSubmit = { code -> viewModel.verifyCode(type, email, code, locale) },
+                    onResend = { viewModel.resendCode(type, email, locale) },
+                    onBack = ::goBack,
+                )
+            }
         }
     }
+}
+
+/**
+ * The column every signed-out screen sits in.
+ *
+ * Keyboard: MainActivity's PreShellHost pads the ime for EVERY signed-out
+ * surface (#199) - no local imePadding here. The scroll plus foundation's
+ * focus relocation brings the focused field above the keyboard.
+ * #180: the front door already scrolls at any height; additionally cap +
+ * centre the column on wide viewports (tablets, foldables) so the form
+ * doesn't stretch, and trim the top gap on short/landscape viewports.
+ */
+@Composable
+internal fun AuthColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .contentMaxWidth(460.dp)
+            .statusBarsPadding()
+            .padding(horizontal = 24.dp)
+            .padding(top = if (isCompactHeight()) 8.dp else 18.dp, bottom = 24.dp),
+        content = content,
+    )
 }
 
 /** Text wordmark (#206): 'Loonext' with the second o in the accent. */
@@ -487,7 +598,7 @@ private fun Wordmark() {
 
 /** The Bricolage front-door headline + one muted supporting line. */
 @Composable
-private fun Headline(title: String, body: String?) {
+internal fun Headline(title: String, body: String?) {
     Text(
         title,
         modifier = Modifier.semantics { heading() },
@@ -541,7 +652,7 @@ private fun SsoBlock(busy: Boolean, onGoogle: () -> Unit) {
 
 /** Paper-pill input: tracked uppercase micro-label over a rounded-16 field. */
 @Composable
-private fun AuthField(
+internal fun AuthField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
@@ -629,7 +740,7 @@ private fun AuthField(
 
 /** Ink pill primary button with the lime arrow puck. */
 @Composable
-private fun InkPillButton(
+internal fun InkPillButton(
     text: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -675,41 +786,6 @@ private fun InkPillButton(
     }
 }
 
-/** Lime-check inset banner ("Link sent to …"). */
-@Composable
-private fun SuccessBanner(text: String) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
-            Box(
-                Modifier
-                    .size(22.dp)
-                    .background(MaterialTheme.colorScheme.tertiary, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Outlined.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiary,
-                    modifier = Modifier.size(IconSize.Small),
-                )
-            }
-            Text(
-                text,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.75.sp,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 10.dp),
-            )
-        }
-    }
-}
-
 /** Bottom footer link: muted lead-in + bold ink action. */
 @Composable
 private fun FooterLink(prefix: String, action: String, onClick: () -> Unit) {
@@ -745,14 +821,15 @@ private fun FooterLink(prefix: String, action: String, onClick: () -> Unit) {
 private fun LoginForm(
     busy: Boolean,
     error: AuthError?,
-    onSubmit: (String, String) -> Unit,
+    email: String,
+    onEmail: (String) -> Unit,
+    password: String,
+    onPassword: (String) -> Unit,
+    onSubmit: () -> Unit,
     onGoogle: () -> Unit,
     onForgot: () -> Unit,
     onSignUp: () -> Unit,
 ) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-
     Wordmark()
     Spacer(Modifier.height(18.dp))
     Headline(
@@ -764,14 +841,14 @@ private fun LoginForm(
     AuthField(
         label = t("auth.workEmail"),
         value = email,
-        onValueChange = { email = it },
+        onValueChange = onEmail,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
     )
     Spacer(Modifier.height(12.dp))
     AuthField(
         label = t("auth.password"),
         value = password,
-        onValueChange = { password = it },
+        onValueChange = onPassword,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         isPassword = true,
     )
@@ -785,24 +862,11 @@ private fun LoginForm(
     InkPillButton(
         text = if (busy) t("auth.signingIn") else t("auth.signIn"),
         enabled = !busy && email.isNotBlank() && password.isNotBlank(),
-        onClick = { onSubmit(email, password) },
+        onClick = onSubmit,
     )
     // The link's 48dp target takes 8dp above and below the line from these spacers.
     Spacer(Modifier.height(2.dp))
-    Text(
-        t("auth.forgotPassword"),
-        style = MaterialTheme.typography.labelMedium.copy(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .touchTarget()
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onForgot)
-            .padding(vertical = 8.dp),
-    )
+    QuietAction(t("auth.forgotPassword"), onClick = onForgot)
     Spacer(Modifier.height(10.dp))
     FooterLink(
         t("auth.newToLoonext"),
@@ -815,44 +879,18 @@ private fun LoginForm(
 private fun SignUpForm(
     busy: Boolean,
     error: AuthError?,
-    confirmationSent: Boolean,
-    confirmationResendReady: Boolean,
-    confirmationResent: Boolean,
-    onResend: () -> Unit,
-    onSubmit: (String, String, String) -> Unit,
+    name: String,
+    onName: (String) -> Unit,
+    email: String,
+    onEmail: (String) -> Unit,
+    password: String,
+    onPassword: (String) -> Unit,
+    onSubmit: () -> Unit,
     onGoogle: () -> Unit,
     onLogin: () -> Unit,
 ) {
     BackCircle(contentDescription = t("auth.backToSignIn"), onClick = onLogin)
     Spacer(Modifier.height(26.dp))
-
-    if (confirmationSent) {
-        Headline(title = t("auth.confirmTitle"), body = null)
-        Spacer(Modifier.height(16.dp))
-        SuccessBanner(t("auth.confirmBody"))
-        Spacer(Modifier.height(12.dp))
-        Text(t("auth.confirmSpam"), style = MaterialTheme.typography.bodySmall)
-        ErrorLine(error)
-        Spacer(Modifier.height(12.dp))
-        InkPillButton(
-            text = t("auth.confirmResend"),
-            enabled = confirmationResendReady && !busy,
-            onClick = onResend,
-        )
-        if (confirmationResent) {
-            SuccessBanner(t("auth.confirmResent"))
-        }
-        if (!confirmationResendReady) {
-            Text(t("auth.confirmWait"), style = MaterialTheme.typography.bodySmall)
-        }
-        Spacer(Modifier.height(18.dp))
-        FooterLink(t("auth.doneConfirming"), t("auth.backToSignIn"), onClick = onLogin)
-        return
-    }
-    var name by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-
     Headline(
         title = t("auth.signUpTitle"),
         body = t("auth.signUpBody"),
@@ -862,20 +900,20 @@ private fun SignUpForm(
     AuthField(
         label = t("auth.yourName"),
         value = name,
-        onValueChange = { name = it },
+        onValueChange = onName,
     )
     Spacer(Modifier.height(12.dp))
     AuthField(
         label = t("auth.workEmail"),
         value = email,
-        onValueChange = { email = it },
+        onValueChange = onEmail,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
     )
     Spacer(Modifier.height(12.dp))
     AuthField(
         label = t("auth.password"),
         value = password,
-        onValueChange = { password = it },
+        onValueChange = onPassword,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         isPassword = true,
         helper = t("auth.passwordHelper"),
@@ -885,7 +923,7 @@ private fun SignUpForm(
     InkPillButton(
         text = if (busy) t("auth.creatingAccount") else t("auth.createAccount"),
         enabled = !busy && name.isNotBlank() && email.isNotBlank() && password.length >= 8,
-        onClick = { onSubmit(name, email, password) },
+        onClick = onSubmit,
     )
     Spacer(Modifier.height(12.dp))
     Text(
@@ -903,12 +941,11 @@ private fun SignUpForm(
 private fun ForgotForm(
     busy: Boolean,
     error: AuthError?,
-    resetSent: Boolean,
-    onSubmit: (String) -> Unit,
+    email: String,
+    onEmail: (String) -> Unit,
+    onSubmit: () -> Unit,
     onLogin: () -> Unit,
 ) {
-    var email by rememberSaveable { mutableStateOf("") }
-
     BackCircle(contentDescription = t("auth.backToSignIn"), onClick = onLogin)
     Spacer(Modifier.height(26.dp))
     Headline(
@@ -919,32 +956,111 @@ private fun ForgotForm(
     AuthField(
         label = t("auth.workEmail"),
         value = email,
-        onValueChange = { email = it },
+        onValueChange = onEmail,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
     )
     ErrorLine(error)
     Spacer(Modifier.height(14.dp))
     InkPillButton(
-        text = if (busy) t("auth.sending") else t("auth.sendResetLink"),
+        text = if (busy) t("auth.sending") else t("auth.sendCode"),
         enabled = !busy && email.isNotBlank(),
-        onClick = { onSubmit(email) },
+        onClick = onSubmit,
     )
-    if (resetSent) {
-        Spacer(Modifier.height(12.dp))
-        SuccessBanner(
-            if (email.isBlank()) {
-                t("auth.resetSentGeneric")
-            } else {
-                t("auth.resetSentTo", "email" to email)
-            },
-        )
-    }
     Spacer(Modifier.height(18.dp))
     FooterLink(t("auth.rememberedIt"), t("auth.backToSignIn"), onClick = onLogin)
 }
 
+/** The code we emailed, typed here so nobody has to open a link. */
 @Composable
-private fun ErrorLine(error: AuthError?) {
+private fun CodeForm(
+    type: EmailCodeType,
+    email: String,
+    busy: Boolean,
+    error: AuthError?,
+    resent: Boolean,
+    resendInSeconds: Int,
+    onSubmit: (String) -> Unit,
+    onResend: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var code by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    // A refused code leaves an empty box for the next one.
+    LaunchedEffect(error) {
+        if (error == CodeRefused) code = ""
+    }
+
+    BackCircle(contentDescription = t("auth.useAnotherEmail"), onClick = onBack)
+    Spacer(Modifier.height(26.dp))
+    Headline(
+        title = t("auth.codeTitle"),
+        body = when (type) {
+            EmailCodeType.SignUp -> t("auth.codeSentTo", "email" to email)
+            EmailCodeType.Recovery -> t("auth.resetCodeSentTo", "email" to email)
+        },
+    )
+    Spacer(Modifier.height(24.dp))
+    AuthField(
+        label = t("auth.mfaCodeLabel"),
+        modifier = Modifier.focusRequester(focus),
+        value = code,
+        onValueChange = { typed ->
+            val digits = typed.filter(Char::isDigit).take(CODE_LENGTH)
+            if (digits != code) {
+                code = digits
+                if (digits.length == CODE_LENGTH) onSubmit(digits)
+            }
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    )
+    ErrorLine(error)
+    Spacer(Modifier.height(14.dp))
+    InkPillButton(
+        text = if (busy) t("auth.checking") else t("auth.mfaContinue"),
+        enabled = !busy && code.length == CODE_LENGTH,
+        onClick = { onSubmit(code) },
+    )
+    Spacer(Modifier.height(18.dp))
+    Text(
+        if (resent) t("auth.codeResent") else t("auth.codeCheckSpam"),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    QuietAction(
+        text = if (resendInSeconds > 0) {
+            t("auth.codeResendIn", "seconds" to resendInSeconds.toString())
+        } else {
+            t("auth.codeResend")
+        },
+        enabled = resendInSeconds == 0 && !busy,
+        onClick = onResend,
+    )
+}
+
+/** A centred text button for the less likely thing to do. */
+@Composable
+internal fun QuietAction(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .touchTarget()
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 8.dp),
+    )
+}
+
+@Composable
+internal fun ErrorLine(error: AuthError?) {
     if (error != null) {
         Spacer(Modifier.height(10.dp))
         Text(
@@ -986,8 +1102,8 @@ private fun AuthFlowThemePreview() {
 }
 
 /**
- * The front door with no ViewModel behind it — one of the three screens, in the
- * same column [AuthFlow] puts them in.
+ * The front door with no ViewModel behind it: one of its screens, in the same
+ * column [AuthFlow] puts them in.
  *
  * `internal` rather than private so `AuthFrenchRenderTest` can photograph
  * exactly what the IDE preview draws. A test that built its own column would be
@@ -997,20 +1113,16 @@ private fun AuthFlowThemePreview() {
  */
 @Composable
 internal fun AuthFrontDoorPreviewBody(screen: AuthScreen = AuthScreen.Login) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .contentMaxWidth(460.dp)
-            .statusBarsPadding()
-            .padding(horizontal = 24.dp)
-            .padding(top = 18.dp, bottom = 24.dp),
-    ) {
+    AuthColumn {
         when (screen) {
             AuthScreen.Login -> LoginForm(
                 busy = false,
                 error = null,
-                onSubmit = { _, _ -> },
+                email = "",
+                onEmail = {},
+                password = "",
+                onPassword = {},
+                onSubmit = {},
                 onGoogle = {},
                 onForgot = {},
                 onSignUp = {},
@@ -1019,11 +1131,13 @@ internal fun AuthFrontDoorPreviewBody(screen: AuthScreen = AuthScreen.Login) {
             AuthScreen.SignUp -> SignUpForm(
                 busy = false,
                 error = null,
-                confirmationSent = false,
-                confirmationResendReady = false,
-                confirmationResent = false,
-                onResend = {},
-                onSubmit = { _, _, _ -> },
+                name = "",
+                onName = {},
+                email = "",
+                onEmail = {},
+                password = "",
+                onPassword = {},
+                onSubmit = {},
                 onGoogle = {},
                 onLogin = {},
             )
@@ -1031,9 +1145,22 @@ internal fun AuthFrontDoorPreviewBody(screen: AuthScreen = AuthScreen.Login) {
             AuthScreen.Forgot -> ForgotForm(
                 busy = false,
                 error = null,
-                resetSent = false,
+                email = "",
+                onEmail = {},
                 onSubmit = {},
                 onLogin = {},
+            )
+
+            AuthScreen.SignUpCode, AuthScreen.ResetCode -> CodeForm(
+                type = screen.codeType!!,
+                email = "sam@harbourpainting.test",
+                busy = false,
+                error = null,
+                resent = false,
+                resendInSeconds = 42,
+                onSubmit = {},
+                onResend = {},
+                onBack = {},
             )
         }
     }

@@ -173,9 +173,9 @@ const where = (field: Field): string =>
 describe("#238 WCAG 2.2 criteria beyond the named three", () => {
   it("W-0: the scan looked at enough fields to mean something", () => {
     // A guard whose healthy state is "found nothing" is indistinguishable from
-    // one that read the wrong directory. Today's count is 55; the floor sits
+    // one that read the wrong directory. Today's count is 52; the floor sits
     // just under it so deleting a form's fields cannot go unremarked.
-    expect(identityFields.length).toBeGreaterThanOrEqual(53);
+    expect(identityFields.length).toBeGreaterThanOrEqual(50);
   });
 
   it("W-1 (1.3.5): every identity field states its purpose, or says it has none", () => {
@@ -237,7 +237,7 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
     // A six-digit code is the textbook transcription test. `one-time-code` is
     // what lets a phone offer the code from the message it just received.
     for (const rel of [
-      "components/auth/mfa-challenge.tsx",
+      "components/auth/code-input.tsx",
       "components/settings/change-password-card.tsx",
       "components/settings/two-factor-card.tsx",
     ]) {

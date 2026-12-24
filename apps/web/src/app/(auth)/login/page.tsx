@@ -11,6 +11,8 @@ import {
   LastUsedBadge,
   useLastUsedMethod,
 } from "@/components/auth/last-used-badge";
+import { EmailCodeStep } from "@/components/auth/email-code-step";
+import { EmailInput } from "@/components/auth/email-input";
 import { MfaChallenge } from "@/components/auth/mfa-challenge";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { rememberSignInMethod } from "@/lib/auth/last-used";
@@ -25,11 +27,12 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { publicEnv } from "@/env";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
+import { codeAlreadySent, emailCode } from "@/lib/auth/email-code";
+import { keptEmail } from "@/lib/auth/kept-email";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { needsStepUp } from "@/lib/auth/mfa-step-up";
 import { safeNextPath } from "@/lib/auth/redirects";
@@ -59,6 +62,7 @@ function LoginForm() {
   // #496: the password was right and the account has a factor, so the screen
   // becomes the code entry rather than navigating.
   const [challenge, setChallenge] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
 
   // Supabase's captcha setting gates signInWithPassword too, so login carries
   // the same optional Turnstile token as signup (SPEC §10 front door).
@@ -79,7 +83,7 @@ function LoginForm() {
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: keptEmail(), password: "" },
   });
 
   function landAfterSignIn() {
@@ -88,6 +92,21 @@ function LoginForm() {
     rememberSignInMethod("password");
     router.replace(safeNextPath(searchParams.get("next")));
     router.refresh();
+  }
+
+  /** They signed up and left before typing the code, so send a fresh one. */
+  async function askForCode(email: string) {
+    turnstileRef.current?.reset();
+    const captchaToken = await turnstileRef.current?.takeToken();
+    if (captchaToken === null) return;
+    const { error } = await emailCode({
+      email,
+      type: "signup",
+      linkOpens: "/onboarding",
+      captchaToken,
+    });
+    if (error && !codeAlreadySent(error)) setServerError(authErrorMessage(error, t));
+    else setUnconfirmedEmail(email);
   }
 
   async function onSubmit(values: FormValues) {
@@ -101,6 +120,10 @@ function LoginForm() {
       options: { captchaToken },
     });
     if (error) {
+      if (error.code === "email_not_confirmed") {
+        await askForCode(values.email);
+        return;
+      }
       // Captcha tokens are single-use — mint a fresh one before a retry.
       turnstileRef.current?.reset();
       setServerError(authErrorMessage(error, t));
@@ -124,6 +147,18 @@ function LoginForm() {
       return;
     }
     landAfterSignIn();
+  }
+
+  if (unconfirmedEmail) {
+    return (
+      <EmailCodeStep
+        email={unconfirmedEmail}
+        type="signup"
+        linkOpens="/onboarding"
+        onVerified={landAfterSignIn}
+        onChangeEmail={() => setUnconfirmedEmail(null)}
+      />
+    );
   }
 
   if (challenge) {
@@ -178,13 +213,7 @@ function LoginForm() {
               <FormItem>
                 <FormLabel>{t("onboarding.emailLabel")}</FormLabel>
                 <FormControl>
-                  <Input
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    placeholder="you@company.com"
-                    {...field}
-                  />
+                  <EmailInput {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

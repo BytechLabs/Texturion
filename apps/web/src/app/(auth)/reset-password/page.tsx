@@ -2,10 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { EmailCodeStep } from "@/components/auth/email-code-step";
+import { EmailInput } from "@/components/auth/email-input";
 import { Turnstile } from "@/components/auth/turnstile";
 import type { TurnstileHandle } from "@/components/auth/turnstile";
 import { Button } from "@/components/ui/button";
@@ -17,12 +20,14 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { publicEnv } from "@/env";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
+import { codeAlreadySent, emailCode } from "@/lib/auth/email-code";
+import { keptEmail } from "@/lib/auth/kept-email";
 import { authErrorMessage } from "@/lib/auth/messages";
-import { getSupabaseBrowser } from "@/lib/supabase/browser";
+
+const NEW_PASSWORD_PATH = "/update-password";
 
 /*
  * A factory rather than a module-level constant: every message below is read
@@ -40,6 +45,7 @@ type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
 export default function ResetPasswordPage() {
   const t = useT();
+  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
@@ -51,21 +57,20 @@ export default function ResetPasswordPage() {
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "" },
+    defaultValues: { email: keptEmail() },
   });
 
   async function onSubmit(values: FormValues) {
     setServerError(null);
     const captchaToken = await turnstileRef.current?.takeToken();
     if (captchaToken === null) return;
-    const { error } = await getSupabaseBrowser().auth.resetPasswordForEmail(
-      values.email,
-      {
-        redirectTo: `${window.location.origin}/update-password`,
-        captchaToken,
-      },
-    );
-    if (error) {
+    const { error } = await emailCode({
+      email: values.email,
+      type: "recovery",
+      linkOpens: NEW_PASSWORD_PATH,
+      captchaToken,
+    });
+    if (error && !codeAlreadySent(error)) {
       // Captcha tokens are single-use — mint a fresh one before a retry.
       turnstileRef.current?.reset();
       setServerError(authErrorMessage(error, t));
@@ -76,19 +81,13 @@ export default function ResetPasswordPage() {
 
   if (sentTo) {
     return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("onboarding.checkYourEmail")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("onboarding.resetSentPrefix")}{" "}
-          <span className="font-medium text-foreground">{sentTo}</span>
-          {t("onboarding.resetSentSuffix")}
-        </p>
-        <Button asChild variant="outline" className="w-full">
-          <Link href="/login">{t("onboarding.backToLogin")}</Link>
-        </Button>
-      </div>
+      <EmailCodeStep
+        email={sentTo}
+        type="recovery"
+        linkOpens={NEW_PASSWORD_PATH}
+        onVerified={() => router.replace(NEW_PASSWORD_PATH)}
+        onChangeEmail={() => setSentTo(null)}
+      />
     );
   }
 
@@ -118,13 +117,7 @@ export default function ResetPasswordPage() {
               <FormItem>
                 <FormLabel>{t("onboarding.emailLabel")}</FormLabel>
                 <FormControl>
-                  <Input
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    placeholder="you@company.com"
-                    {...field}
-                  />
+                  <EmailInput {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -139,7 +132,7 @@ export default function ResetPasswordPage() {
           <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t("onboarding.sending")
-              : t("onboarding.sendResetLink")}
+              : t("onboarding.sendCode")}
           </Button>
         </form>
       </Form>

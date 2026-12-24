@@ -79,7 +79,11 @@ final class AppPrefs {
 /// Sign-in/out orchestration over `SupabaseAuth` + `SessionStore`: the auth
 /// screens call this, never the raw pieces.
 @MainActor
+@Observable
 final class AuthManager {
+    /// Signed in by a reset code, with the new password still to come.
+    private(set) var isChoosingPassword = false
+
     private let auth: SupabaseAuth
     private let sessionStore: SessionStore
     private let prefs: AppPrefs
@@ -131,6 +135,16 @@ final class AuthManager {
 
     func resendSignupConfirmation(email: String, captchaToken: String? = nil) async throws {
         try await auth.resendSignupConfirmation(email: email, captchaToken: captchaToken)
+    }
+
+    func verifyEmailCode(_ type: EmailCodeType, email: String, code: String) async throws {
+        let session = try await auth.verifyEmailCode(type, email: email, code: code).session
+        isChoosingPassword = type == .recovery
+        sessionStore.save(session)
+    }
+
+    func doneChoosingPassword() {
+        isChoosingPassword = false
     }
 
     /// Native Google via the PKCE browser flow (#166). Returns false when the
@@ -231,7 +245,7 @@ final class AppGraph {
         outboxStore: Outbox? = nil
     ) {
         let prefs = AppPrefs()
-        let supabaseAuth = SupabaseAuth()
+        let supabaseAuth = SupabaseAuth(transport: transport)
         let offlineReads = transport is URLSessionHTTPClient ? StoreCache() : nil
         let api = ApiClient(
             sessionStore: sessionStore, auth: supabaseAuth, transport: transport, offlineReads: offlineReads

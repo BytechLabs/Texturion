@@ -11,11 +11,17 @@ actor AnsweringServer: HTTPClient {
         let body: JSONValue?
     }
 
-    private let answers: [String: String]
+    private var answers: [String: String]
+    private var statuses: [String: Int] = [:]
     private(set) var sent: [Sent] = []
 
     init(_ answers: [String: String]) {
         self.answers = answers
+    }
+
+    func answer(_ route: String, status: Int = 200, with body: String) {
+        answers[route] = body
+        statuses[route] = status
     }
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
@@ -25,8 +31,9 @@ actor AnsweringServer: HTTPClient {
         let body = try request.httpBody.map { try JSONDecoder().decode(JSONValue.self, from: $0) }
         sent.append(Sent(route: "\(method) \(url.path)\(query)", body: body))
         let answer = answers["\(method) \(url.path)"]
+        let status = answer == nil ? 404 : statuses["\(method) \(url.path)"] ?? 200
         let response = try XCTUnwrap(
-            HTTPURLResponse(url: url, statusCode: answer == nil ? 404 : 200, httpVersion: nil, headerFields: nil)
+            HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
         )
         return (Data((answer ?? "{}").utf8), response)
     }

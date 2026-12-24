@@ -15,7 +15,7 @@ package com.loonext.android.core.i18n
  * Web translated this same door first. Its French is copied here CHARACTER FOR
  * CHARACTER from `apps/web/src/i18n/sections/onboarding.ts` wherever the two
  * clients say the same thing — "Mot de passe oublié ?", "Créer le compte",
- * "Vérifiez vos courriels", "Envoyer le lien de réinitialisation". Two clients
+ * "Vérifiez vos courriels", "Envoyer un nouveau code". Two clients
  * each having a go at "Forgot password?" is how a product ends up with two names
  * for one link, and the person who notices is the one using both.
  *
@@ -64,38 +64,44 @@ object AuthStrings : AppStrings.Section {
             "By continuing you agree to the Terms and the Acceptable Use Policy.",
         "auth.alreadyHaveAccount" to "Already have an account?",
 
-        // The screen after a successful sign-up, which is the whole reason the
-        // account does not exist yet as far as the reader can tell.
-        "auth.confirmTitle" to "Check your email",
-        "auth.confirmBody" to
-            "Confirm your account from the email we just sent, then sign in.",
-        "auth.confirmSpam" to "Check your spam folder if you don’t see the email.",
-        "auth.confirmResend" to "Resend confirmation email",
-        "auth.confirmResent" to "We requested another confirmation email.",
-        "auth.confirmWait" to "You can ask for another email after one minute.",
-        "auth.confirmResendFailed" to "The confirmation email could not be sent. Try again shortly.",
-        "auth.doneConfirming" to "Done confirming?",
+        // ── The code from the email ──────────────────────────────────────────
+        // One screen for signing up, for signing in before that was finished,
+        // and for a forgotten password.
+        "auth.codeTitle" to "Check your email",
+        "auth.codeSentTo" to "We sent a six-digit code to {email}.",
+        "auth.resetCodeSentTo" to
+            "If an account exists for {email}, we sent it a six-digit code.",
+        "auth.checking" to "Checking…",
+        "auth.codeCheckSpam" to "No email yet? Check your spam folder.",
+        "auth.codeResend" to "Send a new code",
+        "auth.codeResendIn" to "Send a new code in {seconds} s",
+        "auth.codeResent" to "We sent a new code. Only the newest one works.",
+        "auth.useAnotherEmail" to "Use a different email",
 
         // ── Password reset ───────────────────────────────────────────────────
         "auth.resetTitle" to "Reset your password",
-        "auth.resetBody" to "We'll email you a reset link. It works for an hour.",
-        "auth.sendResetLink" to "Send reset link",
+        "auth.resetBody" to "We'll email you a six-digit code.",
+        "auth.sendCode" to "Send code",
         "auth.sending" to "Sending…",
         "auth.rememberedIt" to "Remembered it?",
-        // Two shapes because the address is only known when the person typed it
-        // on this screen — arriving from a deep link, it is not ours to guess.
-        "auth.resetSentGeneric" to
-            "If that email has an account, a reset link is on its way. " +
-            "Didn't get it? Check spam.",
-        "auth.resetSentTo" to
-            "Link sent to {email} (if it has an account). Didn't get it? Check spam.",
+        "auth.newPasswordTitle" to "Choose a new password",
+        "auth.newPassword" to "New password",
+        "auth.savePassword" to "Save password",
+        "auth.notNow" to "Not now",
 
         // ── When it fails ────────────────────────────────────────────────────
         // Reached only when the server sent nothing a person could read; if it
         // sent a sentence, that sentence wins. See `AuthError` in AuthScreens.kt.
         "auth.signInFailed" to "Sign-in failed.",
         "auth.signUpFailed" to "Sign-up failed.",
-        "auth.resetEmailFailed" to "Couldn't send the reset email.",
+        "auth.codeNotSent" to "Couldn't send the code. Try again shortly.",
+        "auth.newPasswordFailed" to "Couldn't save your password. Try again shortly.",
+        "auth.errInvalidCredentials" to "That email or password isn't right. Try again.",
+        "auth.errEmailTaken" to "You already have an account with this email. Sign in instead.",
+        "auth.errWeakPassword" to "That password is too easy to guess. Use at least 8 characters.",
+        "auth.errCodeRefused" to
+            "That code isn't right or has expired. Check it, or send a new one.",
+        "auth.errTooManyAttempts" to "Too many attempts. Wait a minute and try again.",
         "auth.captchaNeeded" to "Sign-in needs the security check.",
         "auth.googleFailed" to "Google sign-in failed. Try again.",
         "auth.googleUnfinished" to "Google sign-in didn't finish. Try again.",
@@ -181,36 +187,42 @@ object AuthStrings : AppStrings.Section {
             "d'utilisation acceptable.",
         "auth.alreadyHaveAccount" to "Vous avez déjà un compte ?",
 
-        "auth.confirmTitle" to "Vérifiez vos courriels",
-        "auth.confirmBody" to
-            "Confirmez votre compte à partir du courriel que nous venons " +
-            "d'envoyer, puis connectez-vous.",
-        "auth.confirmSpam" to "Vérifiez le dossier des courriels indésirables si le message n’apparaît pas.",
-        "auth.confirmResend" to "Renvoyer le courriel de confirmation",
-        "auth.confirmResent" to "Nous avons demandé un autre courriel de confirmation.",
-        "auth.confirmWait" to "Vous pouvez demander un autre courriel après une minute.",
-        "auth.confirmResendFailed" to "L’envoi du courriel de confirmation a échoué. Réessayez dans un instant.",
-        "auth.doneConfirming" to "C'est confirmé ?",
+        // ── The code from the email ──────────────────────────────────────────
+        "auth.codeTitle" to "Vérifiez vos courriels",
+        "auth.codeSentTo" to "Nous avons envoyé un code à six chiffres à {email}.",
+        "auth.resetCodeSentTo" to
+            "Si un compte existe pour {email}, nous lui avons envoyé un code à six chiffres.",
+        "auth.checking" to "Vérification…",
+        "auth.codeCheckSpam" to "Rien reçu ? Vérifiez vos courriels indésirables.",
+        "auth.codeResend" to "Envoyer un nouveau code",
+        "auth.codeResendIn" to "Envoyer un nouveau code dans {seconds} s",
+        "auth.codeResent" to "Nous avons envoyé un nouveau code. Seul le plus récent fonctionne.",
+        "auth.useAnotherEmail" to "Utiliser un autre courriel",
 
         // ── Password reset ───────────────────────────────────────────────────
         "auth.resetTitle" to "Réinitialisez votre mot de passe",
-        "auth.resetBody" to
-            "Nous vous enverrons un lien de réinitialisation par courriel. " +
-            "Il est valide pendant une heure.",
-        "auth.sendResetLink" to "Envoyer le lien de réinitialisation",
+        "auth.resetBody" to "Nous vous enverrons un code à six chiffres par courriel.",
+        "auth.sendCode" to "Envoyer le code",
         "auth.sending" to "Envoi…",
         "auth.rememberedIt" to "Vous vous en souvenez ?",
-        "auth.resetSentGeneric" to
-            "Si un compte existe pour ce courriel, un lien de réinitialisation " +
-            "est en route. Vous ne l'avez pas reçu ? Vérifiez vos pourriels.",
-        "auth.resetSentTo" to
-            "Lien envoyé à {email} (si un compte existe). Vous ne l'avez pas " +
-            "reçu ? Vérifiez vos pourriels.",
+        "auth.newPasswordTitle" to "Choisissez un nouveau mot de passe",
+        "auth.newPassword" to "Nouveau mot de passe",
+        "auth.savePassword" to "Enregistrer le mot de passe",
+        "auth.notNow" to "Pas maintenant",
 
         // ── When it fails ────────────────────────────────────────────────────
         "auth.signInFailed" to "La connexion a échoué.",
         "auth.signUpFailed" to "La création du compte a échoué.",
-        "auth.resetEmailFailed" to "Impossible d'envoyer le courriel de réinitialisation.",
+        "auth.codeNotSent" to "Impossible d'envoyer le code. Réessayez dans un instant.",
+        "auth.newPasswordFailed" to
+            "Impossible d'enregistrer votre mot de passe. Réessayez dans un instant.",
+        "auth.errInvalidCredentials" to "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
+        "auth.errEmailTaken" to "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
+        "auth.errWeakPassword" to
+            "Ce mot de passe est trop facile à deviner. Utilisez au moins 8 caractères.",
+        "auth.errCodeRefused" to
+            "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",
+        "auth.errTooManyAttempts" to "Trop de tentatives. Attendez une minute et réessayez.",
         "auth.captchaNeeded" to "La connexion nécessite la vérification de sécurité.",
         "auth.googleFailed" to "La connexion avec Google a échoué. Réessayez.",
         "auth.googleUnfinished" to

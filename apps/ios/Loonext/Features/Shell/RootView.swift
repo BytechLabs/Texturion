@@ -20,6 +20,8 @@ struct RootView: View {
     /// landed, and the phone's own language before that.
     private var appLocale: String { UiLocaleStore.shared.resolved }
 
+    private var isChoosingPassword: Bool { graph.authManager.isChoosingPassword }
+
     init(graph: AppGraph) {
         self.graph = graph
         _model = State(initialValue: RootViewModel(graph: graph))
@@ -29,6 +31,13 @@ struct RootView: View {
     var body: some View {
         Group {
             switch model.state {
+            case .needsSetup where isChoosingPassword, .ready where isChoosingPassword:
+                NewPasswordView(
+                    graph: graph,
+                    onDone: graph.authManager.doneChoosingPassword,
+                    onSignOut: model.signOut
+                )
+
             case .loading:
                 CenteredLoading()
 

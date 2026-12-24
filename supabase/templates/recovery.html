@@ -20,24 +20,13 @@
           <td style="padding:0 0 12px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;font-weight:700;color:#191B14;">{{ if $french }}Réinitialisez votre mot de passe{{ else }}Reset your password{{ end }}</td>
         </tr>
         <tr>
-          <td style="padding:0 0 24px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#191B14;">{{ if $french }}Nous avons reçu une demande de réinitialisation du mot de passe associé à {{ .Email }}. Utilisez le bouton ci-dessous pour choisir un nouveau mot de passe. Le lien ne peut être utilisé qu’une fois.{{ else }}We received a request to reset the password for {{ .Email }}. Use the button below to choose a new password. The link can only be used once.{{ end }}</td>
+          <td style="padding:0 0 20px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#191B14;">{{ if $french }}Entrez ce code dans Loonext pour choisir un nouveau mot de passe. Il est valide pendant une heure.{{ else }}Enter this code in Loonext to choose a new password. It works for one hour.{{ end }}</td>
         </tr>
         <tr>
-          <td style="padding:0 0 28px 0;">
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-              <tr>
-                <td bgcolor="#66801F" style="border-radius:6px;">
-                  <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:12px 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:6px;">{{ if $french }}Réinitialiser mon mot de passe{{ else }}Reset password{{ end }}</a>
-                </td>
-              </tr>
-            </table>
-          </td>
+          <td style="padding:0 0 20px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:36px;line-height:44px;font-weight:700;letter-spacing:8px;color:#191B14;">{{ .Token }}</td>
         </tr>
         <tr>
-          <td style="padding:0 0 28px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6E7163;">
-            {{ if $french }}Si le bouton ne fonctionne pas, copiez et collez ce lien dans votre navigateur :{{ else }}If the button does not work, copy and paste this link into your browser:{{ end }}<br>
-            <a href="{{ .ConfirmationURL }}" target="_blank" style="color:#66801F;word-break:break-all;">{{ .ConfirmationURL }}</a>
-          </td>
+          <td style="padding:0 0 28px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6E7163;">{{ if $french }}Vous pouvez aussi <a href="{{ .SiteURL }}/update-password?token_hash={{ .TokenHash }}" target="_blank" style="color:#66801F;">le choisir dans votre navigateur</a>.{{ else }}You can also <a href="{{ .SiteURL }}/update-password?token_hash={{ .TokenHash }}" target="_blank" style="color:#66801F;">choose it in your browser</a>.{{ end }}</td>
         </tr>
         <tr>
           <td style="border-top:1px solid #E8E8E0;padding:16px 0 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#6E7163;">

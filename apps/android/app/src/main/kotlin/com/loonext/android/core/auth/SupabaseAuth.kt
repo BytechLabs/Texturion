@@ -7,6 +7,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -29,6 +30,17 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+
+/** GoTrue's refusals that say what to do next, in the reader's language. */
+private val REFUSALS = mapOf(
+    "invalid_credentials" to "auth.errInvalidCredentials",
+    "user_already_exists" to "auth.errEmailTaken",
+    "email_exists" to "auth.errEmailTaken",
+    "weak_password" to "auth.errWeakPassword",
+    "otp_expired" to "auth.errCodeRefused",
+    "over_request_rate_limit" to "auth.errTooManyAttempts",
+    "over_email_send_rate_limit" to "auth.errTooManyAttempts",
+)
 
 /**
  * #473 — a WebAuthn creation ceremony, waiting for an authenticator.
@@ -62,6 +74,9 @@ data class AuthSession(
         email = user.email ?: "",
     )
 }
+
+/** What an emailed code is for, by GoTrue's name for it. */
+enum class EmailCodeType(val wire: String) { SignUp("signup"), Recovery("recovery") }
 
 /** Signup may return a user with no session when email confirmation is on. */
 sealed interface SignUpResult {
@@ -187,11 +202,15 @@ class SupabaseAuth(
         }
         val raw = request("signup", body)
         val obj = json.parseToJsonElement(raw) as? JsonObject
-        return if (obj?.containsKey("access_token") == true) {
-            SignUpResult.SignedIn(json.decodeFromString<AuthSession>(raw))
-        } else {
-            SignUpResult.ConfirmationEmailSent
+        if (obj?.containsKey("access_token") == true) {
+            return SignUpResult.SignedIn(json.decodeFromString<AuthSession>(raw))
         }
+        // GoTrue emails nothing for an address that has an account, and says so only here.
+        if ((obj?.get("identities") as? JsonArray)?.isEmpty() == true) {
+            val code = "user_already_exists"
+            throw refusal(code, message = code, status = 422)
+        }
+        return SignUpResult.ConfirmationEmailSent
     }
 
     suspend fun sendPasswordReset(email: String, captchaToken: String? = null) {
@@ -212,6 +231,20 @@ class SupabaseAuth(
                 putJsonObject("gotrue_meta_security") { put("captcha_token", captchaToken) }
             }
         })
+    }
+
+    /** Trades the code we emailed for a session. */
+    suspend fun verifyEmailCode(type: EmailCodeType, email: String, code: String): AuthSession {
+        val body = buildJsonObject {
+            put("type", type.wire)
+            put("email", email)
+            put("token", code)
+        }
+        return json.decodeFromString<AuthSession>(request("verify", body))
+    }
+
+    suspend fun setPassword(accessToken: String, password: String) {
+        request("user", buildJsonObject { put("password", password) }, bearer = accessToken, method = "PUT")
     }
 
     /** Best-effort server-side revocation; local sign-out never depends on it. */
@@ -459,8 +492,11 @@ class SupabaseAuth(
         val message = obj?.get("msg")?.jsonPrimitive?.content
             ?: obj?.get("error_description")?.jsonPrimitive?.content
             ?: "Sign-in failed."
-        return ApiException(code, message, status)
+        return refusal(code, message, status)
     }
+
+    private fun refusal(code: String, message: String, status: Int) =
+        ApiException(code, message, status, messageKey = REFUSALS[code])
 }
 
 /** Bridge OkHttp's callback API into coroutines with proper cancellation. */

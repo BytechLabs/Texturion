@@ -137,6 +137,7 @@ final class RootViewModel {
             for await session in changes {
                 guard let self else { return }
                 if session == nil {
+                    self.graph.authManager.doneChoosingPassword()
                     await self.graph.realtime.disconnect()
                     self.usingCachedWorkspace = false
                     self.state = .signedOut
