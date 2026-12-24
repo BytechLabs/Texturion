@@ -105,6 +105,8 @@ private let settingsStringsEnglish: [String: String] = settingsStringsFolded([
     settingsCallingEn,
     settingsHeldEn,
     settingsBillingEn,
+    settingsLeadSourcesEn,
+    settingsSignInEn,
     settingsCoreEn,
 ])
 
@@ -121,6 +123,8 @@ private let settingsStringsFrench: [String: String] = settingsStringsFolded([
     settingsCallingFr,
     settingsHeldFr,
     settingsBillingFr,
+    settingsLeadSourcesFr,
+    settingsSignInFr,
     settingsCoreFr,
 ])
 
@@ -414,6 +418,26 @@ private let settingsLeaveEn: [String: String] = [
         + "your open work goes back to the team. To come back, someone will need "
         + "to invite you again.",
     "settings.leaveStay": "Stay",
+    "settings.closeWorkspaceTitle": "Close this workspace",
+    "settings.closeWorkspaceDescription":
+        "Ends the account for everyone and gives up your phone numbers.",
+    "settings.closeWorkspaceAction": "Close this workspace",
+    "settings.closeWorkspaceConfirmTitle": "Close {name}?",
+    "settings.closeWorkspaceConfirmDescription":
+        "Everyone is signed out and billing stops today.",
+    "settings.closeWorkspaceNumberReleased":
+        "Your phone numbers go back to the phone company today. Other "
+        + "businesses can get them, and we can't get them back. To keep one, move "
+        + "it to another carrier first.",
+    "settings.closeWorkspaceErased":
+        "Everything else is erased in 30 days. The email we send you says how "
+        + "to undo it before then.",
+    "settings.closeWorkspaceRecordsKept":
+        "We keep the list of people who replied STOP and, for three years, a "
+        + "record of consent with names and messages removed.",
+    "settings.closeWorkspaceExportFirst": "Export your data first",
+    "settings.closeWorkspaceKeep": "Keep it",
+    "settings.closeWorkspaceConfirmAction": "Close workspace",
 ]
 
 private let settingsLeaveFr: [String: String] = [
@@ -429,6 +453,28 @@ private let settingsLeaveFr: [String: String] = [
         + "que vous avez envoyés restent, et votre travail en cours retourne à "
         + "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay": "Rester",
+    "settings.closeWorkspaceTitle": "Fermer cet espace de travail",
+    "settings.closeWorkspaceDescription":
+        "Met fin au compte pour toute l'équipe et libère vos numéros de "
+        + "téléphone.",
+    "settings.closeWorkspaceAction": "Fermer cet espace de travail",
+    "settings.closeWorkspaceConfirmTitle": "Fermer {name} ?",
+    "settings.closeWorkspaceConfirmDescription":
+        "Tout le monde est déconnecté et la facturation s'arrête aujourd'hui.",
+    "settings.closeWorkspaceNumberReleased":
+        "Vos numéros retournent à l'entreprise de téléphonie aujourd'hui. "
+        + "D'autres entreprises peuvent les obtenir, et nous ne pouvons pas les "
+        + "récupérer. Pour en garder un, transférez-le d'abord à un autre "
+        + "fournisseur.",
+    "settings.closeWorkspaceErased":
+        "Tout le reste est effacé dans 30 jours. Le courriel que nous vous "
+        + "envoyons explique comment annuler d'ici là.",
+    "settings.closeWorkspaceRecordsKept":
+        "Nous gardons la liste des personnes qui ont répondu STOP et, pendant "
+        + "trois ans, une trace du consentement sans les noms ni les textos.",
+    "settings.closeWorkspaceExportFirst": "Exporter d’abord vos données",
+    "settings.closeWorkspaceKeep": "Le garder",
+    "settings.closeWorkspaceConfirmAction": "Fermer l'espace de travail",
 ]
 
 // ---------------------------------------------------------------------------
@@ -940,6 +986,20 @@ private let settingsCallingEn: [String: String] = [
     "settings.screeningUpdated": "Call screening updated.",
     "settings.screeningReadOnly": "Only owners and admins can change call screening.",
 
+    "settings.ringTitle": "How the phones ring",
+    "settings.ringAll": "All at once",
+    "settings.ringAllDetail": "The first person to pick up takes the call.",
+    "settings.ringInTurn": "One at a time",
+    "settings.ringInTurnDetail":
+        "The longest-serving person's phone rings first. Another joins every 12 seconds.",
+    "settings.ringHowLong": "How long they ring",
+    "settings.ringSecondsLabel": "{seconds} seconds (about {rings} rings)",
+    "settings.ringInTurnNoteOne": "In {seconds} seconds, only one phone rings.",
+    "settings.ringInTurnNote": "In {seconds} seconds, up to {phones} phones ring.",
+    "settings.ringUpdated": "Ringing updated.",
+    "settings.ringLengthUpdated": "Ring length updated.",
+    "settings.ringReadOnly": "Only owners and admins can change how the phones ring.",
+
     "settings.afterHoursTitle": "After hours",
     "settings.afterHoursNoHours":
         "Calls ring your team at any time, because your business hours aren't set.",
@@ -1029,6 +1089,23 @@ private let settingsCallingFr: [String: String] = [
     "settings.screeningReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier le filtrage "
         + "des appels.",
+
+    "settings.ringTitle": "Comment les téléphones sonnent",
+    "settings.ringAll": "Tous en même temps",
+    "settings.ringAllDetail": "La première personne qui décroche prend l'appel.",
+    "settings.ringInTurn": "Un à la fois",
+    "settings.ringInTurnDetail":
+        "Le téléphone de la personne la plus ancienne sonne en premier. Un autre s'ajoute "
+        + "toutes les 12 secondes.",
+    "settings.ringHowLong": "Durée de la sonnerie",
+    "settings.ringSecondsLabel": "{seconds} secondes (environ {rings} sonneries)",
+    "settings.ringInTurnNoteOne": "En {seconds} secondes, un seul téléphone sonne.",
+    "settings.ringInTurnNote": "En {seconds} secondes, jusqu'à {phones} téléphones sonnent.",
+    "settings.ringUpdated": "Sonnerie mise à jour.",
+    "settings.ringLengthUpdated": "Durée de sonnerie mise à jour.",
+    "settings.ringReadOnly":
+        "Seuls les propriétaires et les administrateurs peuvent modifier la façon "
+        + "dont les téléphones sonnent.",
 
     "settings.afterHoursTitle": "Après les heures",
     "settings.afterHoursNoHours":
@@ -2478,4 +2555,63 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.workspaceName": "Nom de l'entreprise",
     "settingsMore.workspaceBusinessTitle": "Votre entreprise",
     "settingsMore.workspaceNameSaved": "Nom de l'entreprise enregistré.",
+]
+
+private let settingsLeadSourcesEn: [String: String] = [
+    "settings.leadSourcesTitle": "Where customers come from",
+    "settings.leadSourcesDescription": "Put a source on a number and its calls and texts are counted for you.",
+    "settings.leadSourcesEmpty": "Add the places you advertise to see how many customers each one brings.",
+    "settings.leadSourceNotTracked": "Not tracked",
+    "settings.leadSourceTruck": "Truck",
+    "settings.leadSourceYardSign": "Yard sign",
+    "settings.leadSourceGoogle": "Google",
+    "settings.leadSourceFacebook": "Facebook",
+    "settings.leadSourceWordOfMouth": "Word of mouth",
+    "settings.leadSourceOther": "Other",
+    "settings.leadSourceNameLabel": "Source name",
+    "settings.leadSourceRenameAction": "Rename",
+    "settings.leadSourceArchiveAction": "Archive",
+    "settings.leadSourceRestoreAction": "Bring back",
+    "settings.leadSourcesArchived": "Archived ({count})",
+    "settings.addAction": "Add",
+]
+
+private let settingsLeadSourcesFr: [String: String] = [
+    "settings.leadSourcesTitle": "D'où viennent les clients",
+    "settings.leadSourcesDescription": "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
+    "settings.leadSourcesEmpty": "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
+    "settings.leadSourceNotTracked": "Non suivi",
+    "settings.leadSourceTruck": "Camion",
+    "settings.leadSourceYardSign": "Affiche de chantier",
+    "settings.leadSourceGoogle": "Google",
+    "settings.leadSourceFacebook": "Facebook",
+    "settings.leadSourceWordOfMouth": "Bouche à oreille",
+    "settings.leadSourceOther": "Autre",
+    "settings.leadSourceNameLabel": "Nom de la source",
+    "settings.leadSourceRenameAction": "Renommer",
+    "settings.leadSourceArchiveAction": "Archiver",
+    "settings.leadSourceRestoreAction": "Réactiver",
+    "settings.leadSourcesArchived": "Archivées ({count})",
+    "settings.addAction": "Ajouter",
+]
+
+private let settingsSignInEn: [String: String] = [
+    "settings.emailRelayNote": "Apple made this address and forwards it to your own email.",
+    "settings.passwordSetAction": "Set a password",
+    "settings.passwordChangeAction": "Change password",
+    "settings.passwordSet": "Password set.",
+    "settings.passwordOnlyAccounts": "You sign in with {accounts}. A password gives you another way in.",
+    "settings.passwordAlsoAccounts": "You can also sign in with {accounts}.",
+    "settings.signInGoogleOrApple": "Google or Apple",
+]
+
+private let settingsSignInFr: [String: String] = [
+    "settings.emailRelayNote": "Apple a créé cette adresse et la transfère à votre propre courriel.",
+    "settings.passwordSetAction": "Définir un mot de passe",
+    "settings.passwordChangeAction": "Changer le mot de passe",
+    "settings.passwordSet": "Mot de passe défini.",
+    "settings.passwordOnlyAccounts":
+        "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
+    "settings.passwordAlsoAccounts": "Vous pouvez aussi vous connecter avec {accounts}.",
+    "settings.signInGoogleOrApple": "Google ou Apple",
 ]

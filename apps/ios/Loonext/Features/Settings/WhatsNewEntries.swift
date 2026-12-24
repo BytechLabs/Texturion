@@ -3,6 +3,51 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-24",
+        title: "whatsNew.closeWorkspaceOnPhonesTitle",
+        body: "whatsNew.closeWorkspaceOnPhonesBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.exportTaskListTitle",
+        body: "whatsNew.exportTaskListBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.exportTextsAndCallsTitle",
+        body: "whatsNew.exportTextsAndCallsBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.exportOneZipTitle",
+        body: "whatsNew.exportOneZipBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.auditLogEverywhereTitle",
+        body: "whatsNew.auditLogEverywhereBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.leadSourcesCardTitle",
+        body: "whatsNew.leadSourcesCardBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.requireTwoFactorTitle",
+        body: "whatsNew.requireTwoFactorBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.severalContactsTitle",
+        body: "whatsNew.severalContactsBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
+        title: "whatsNew.filesOnThePhoneTitle",
+        body: "whatsNew.filesOnThePhoneBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
         title: "whatsNew.inboxOnThePhoneTitle",
         body: "whatsNew.inboxOnThePhoneBody"
     ),
@@ -15,50 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-24",
         title: "whatsNew.setupInTheAppTitle",
         body: "whatsNew.setupInTheAppBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.tasksOneFormTitle",
-        body: "whatsNew.tasksOneFormBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.bookBeforeChoosingWhoTitle",
-        body: "whatsNew.bookBeforeChoosingWhoBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.joinFromInviteTitle",
-        body: "whatsNew.joinFromInviteBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.removedTeammateWorkTitle",
-        body: "whatsNew.removedTeammateWorkBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.bookedVisitsReachCustomersTitle",
-        body: "whatsNew.bookedVisitsReachCustomersBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.tasksOneListTitle",
-        body: "whatsNew.tasksOneListBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.plannerOneWeekTitle",
-        body: "whatsNew.plannerOneWeekBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.bookedPeopleAssignedTitle",
-        body: "whatsNew.bookedPeopleAssignedBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.forYouNeedsAnswerTitle",
-        body: "whatsNew.forYouNeedsAnswerBody"
     ),
 ]

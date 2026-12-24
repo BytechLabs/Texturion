@@ -92,6 +92,62 @@ class AttachmentViewerTest {
         assertEquals(listOf("spec"), opened)
     }
 
+    @Test
+    fun deletesANotesFileFromItsMenuAndItsPhotoFromTheViewer() {
+        val deleted = mutableListOf<String>()
+        showFiles(MessageDirection.NOTE, deleted)
+
+        compose.onNodeWithContentDescription("Actions for heater-spec.pdf").performClick()
+        compose.onNodeWithText("Save").assertIsDisplayed()
+        compose.onNodeWithText("Delete file").performClick()
+        assertEquals(listOf("spec"), deleted)
+
+        compose.onNodeWithContentDescription("gauge.jpg").performClick()
+        compose.onNodeWithContentDescription("Delete file").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        assertEquals(listOf("spec", "gauge"), deleted)
+    }
+
+    @Test
+    fun aCustomersFilesCanOnlyBeSaved() {
+        showFiles(MessageDirection.INBOUND, mutableListOf())
+        compose.onNodeWithContentDescription("Actions for heater-spec.pdf").assertDoesNotExist()
+        compose.onNodeWithContentDescription("gauge.jpg").performClick()
+        compose.onNodeWithText("Save").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Delete file").assertDoesNotExist()
+    }
+
+    private fun showFiles(direction: String, deleted: MutableList<String>) {
+        val photoSource = photoFixture()
+        compose.setContent {
+            LoonextTheme {
+                Surface {
+                    MessageBubble(
+                        message = Message(
+                            id = "m1",
+                            conversation_id = "c1",
+                            direction = direction,
+                            body = "The heater's spec sheet and gauge.",
+                            created_at = "2026-07-15T13:54:00Z",
+                            attachments = listOf(
+                                AttachmentSummary("spec", "application/pdf", 193_000, "heater-spec.pdf"),
+                                AttachmentSummary("gauge", "image/jpeg", 123_000, "gauge.jpg"),
+                            ),
+                        ),
+                        authorName = "Sam Rivera",
+                        doneByName = null,
+                        onLongPress = {},
+                        onRetry = {},
+                        mintAttachmentUrl = { photoSource },
+                        onOpenAttachment = {},
+                        onDeleteFile = { deleted += it.id },
+                    )
+                }
+            }
+        }
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onNodeWithContentDescription("gauge.jpg").isDisplayed() }
+    }
+
     private fun openAndZoom(dark: Boolean) {
         val source = photoFixture()
         val originalMints = AtomicInteger()

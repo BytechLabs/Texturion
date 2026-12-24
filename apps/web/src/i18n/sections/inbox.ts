@@ -405,9 +405,7 @@ export const inboxEn = {
     "Most of the work you can account for came from {name} — {count} of {total}.",
   leadSourcesMore: "{count} more",
   leadSourcesNoneSetUp:
-    "You haven't told us yet. Put a source on the numbers you advertise — the " +
-    "one on the truck, the one in the ad — and every call and text to them is " +
-    "counted from then on, with nobody tapping anything.",
+    "Add the places you advertise to see how many customers each one brings.",
   leadSourcesSetOneUp: "Set one up",
   /** #232: the widget on the workspace's own site, ranked with the rest. */
   leadSourcesWebsite: "Your website",
@@ -923,10 +921,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "{count} sur {total}.",
   leadSourcesMore: "{count} de plus",
   leadSourcesNoneSetUp:
-    "Vous ne nous l'avez pas encore dit. Attribuez une source aux numéros que " +
-    "vous annoncez — celui sur le camion, celui dans la publicité — et chaque " +
-    "appel et texto vers ces numéros est compté à partir de là, sans que " +
-    "personne n'ait à toucher à quoi que ce soit.",
+    "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
   leadSourcesSetOneUp: "En configurer une",
   leadSourcesWebsite: "Votre site web",
   leadSourcesWebsiteInline: "votre site web",

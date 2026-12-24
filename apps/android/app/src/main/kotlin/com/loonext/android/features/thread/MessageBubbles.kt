@@ -98,6 +98,7 @@ import com.loonext.android.features.tasks.ReferenceText
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.common.VoicemailTranscript
+import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.theme.BrandColor
 import java.time.ZoneId
 import com.loonext.android.core.time.TimestampFormat
@@ -163,6 +164,9 @@ fun MessageBubble(
     onSendAgain: (() -> Unit)? = null,
     onCall: (() -> Unit)? = null,
     mintOriginalAttachmentUrl: suspend (String) -> String = mintAttachmentUrl,
+    /** Only a note's files can be deleted. What a customer sent or was sent stays. */
+    onDeleteFile: ((AttachmentSummary) -> Unit)? = null,
+    gettingFiles: Boolean = false,
 ) {
     val outbound = message.direction == MessageDirection.OUTBOUND
     val note = message.direction == MessageDirection.NOTE
@@ -246,6 +250,7 @@ fun MessageBubble(
                         mintOriginalAttachmentUrl = mintOriginalAttachmentUrl,
                         onLongPress = onLongPress,
                         onOpenAttachment = onOpenAttachment,
+                        onDeleteFile = onDeleteFile.takeIf { note },
                     )
                 }
                 if (!note) media()
@@ -298,6 +303,14 @@ fun MessageBubble(
                         Spacer(Modifier.height(8.dp))
                     }
                     media()
+                    if (gettingFiles) {
+                        Text(
+                            t("thread.addingFiles"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp).announcesChanges(),
+                        )
+                    }
                     val taskLink = message.task ?: message.promoted_task
                     if (taskLink != null) {
                         Text(
@@ -346,7 +359,9 @@ private fun MessageMedia(
     mintOriginalAttachmentUrl: suspend (String) -> String,
     onLongPress: () -> Unit,
     onOpenAttachment: (AttachmentSummary) -> Unit,
+    onDeleteFile: ((AttachmentSummary) -> Unit)?,
 ) {
+    fun deleteAction(file: AttachmentSummary): (() -> Unit)? = onDeleteFile?.let { delete -> { delete(file) } }
     val spacing = Modifier.padding(bottom = 4.dp)
     val byKind = message.attachments.groupBy { mmsKindOf(it.content_type) }
     byKind[MmsKind.Image].orEmpty().forEach { attachment ->
@@ -354,6 +369,7 @@ private fun MessageMedia(
             attachment = attachment,
             mintUrl = mintAttachmentUrl,
             mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
+            onDelete = deleteAction(attachment),
             onLongPress = onLongPress,
             modifier = spacing,
         )
@@ -363,6 +379,7 @@ private fun MessageMedia(
             attachment = attachment,
             mintUrl = mintAttachmentUrl,
             mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
+            onDelete = deleteAction(attachment),
             modifier = spacing,
         )
     }
@@ -372,6 +389,8 @@ private fun MessageMedia(
             onInk = message.direction == MessageDirection.OUTBOUND,
             onOpen = { onOpenAttachment(attachment) },
             mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
+            onDelete = deleteAction(attachment),
+            onLongPress = onLongPress,
             modifier = spacing,
         )
     }
@@ -767,6 +786,7 @@ fun SignedAttachmentImage(
     mintUrl: suspend (String) -> String,
     mintOriginal: suspend () -> String,
     modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ) {
     var url by remember(attachment.id) { mutableStateOf<String?>(null) }
@@ -840,6 +860,7 @@ fun SignedAttachmentImage(
             fileName = attachmentFileName(attachment),
             preview = url,
             mintOriginal = mintOriginal,
+            onDelete = onDelete,
             onClose = { open = false },
         )
     }
@@ -858,6 +879,8 @@ fun AttachmentFileChip(
     onOpen: () -> Unit,
     mintOriginal: suspend () -> String,
     modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val kind = mmsKindOf(attachment.content_type)
     val video = kind == MmsKind.Video
@@ -876,10 +899,11 @@ fun AttachmentFileChip(
     ) {
         Row(
             Modifier.weight(1f, fill = false)
-                .clickable(
+                .combinedClickable(
                     interactionSource = interaction,
                     indication = LocalIndication.current,
                     role = Role.Button,
+                    onLongClick = onLongPress,
                     onClick = { if (video) open = true else onOpen() },
                 )
                 .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -919,7 +943,14 @@ fun AttachmentFileChip(
                 }
             }
         }
-        if (!video) AttachmentSaveButton(attachment.content_type, attachmentFileName(attachment), mintOriginal)
+        if (!video) {
+            AttachmentSaveButton(
+                attachment.content_type,
+                attachmentFileName(attachment),
+                mintOriginal,
+                onDelete = onDelete,
+            )
+        }
     }
     if (open) {
         AttachmentViewer(
@@ -927,6 +958,7 @@ fun AttachmentFileChip(
             contentType = attachment.content_type,
             fileName = attachmentFileName(attachment),
             mintOriginal = mintOriginal,
+            onDelete = onDelete,
             onClose = { open = false },
         )
     }

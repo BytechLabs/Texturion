@@ -107,6 +107,8 @@ export interface TokenOptions {
    * conservative reading and the shape of a token from before this mattered.
    */
   factorProvedSecondsAgo?: number;
+  /** The `app_metadata.providers` claim: every way this account can sign in. */
+  providers?: string[];
 }
 
 export interface TestAuth {
@@ -157,6 +159,7 @@ export async function createTestAuth(
       const claims: Record<string, unknown> =
         session === null ? {} : { session_id: session };
       if (options.aal) claims.aal = options.aal;
+      if (options.providers) claims.app_metadata = { providers: options.providers };
       if (options.factorProvedSecondsAgo !== undefined) {
         // The real claim shape, verified against @supabase/auth-js: an array of
         // { method, timestamp }, the timestamp in SECONDS. `password` is included

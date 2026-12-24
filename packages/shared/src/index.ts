@@ -1322,5 +1322,6 @@ export {
 // allowed actions per role). Namespaced so its helper names cannot collide.
 export * as stateMachines from "./state-machines/index";
 
+export { formatPhone } from "./phone-format";
 export { SUBPROCESSORS } from "./subprocessors";
 export { foldTapbacks, parseTapback, type Tapback } from "./tapback";

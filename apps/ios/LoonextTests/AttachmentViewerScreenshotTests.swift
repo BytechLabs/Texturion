@@ -29,7 +29,8 @@ final class AttachmentViewerScreenshotTests: XCTestCase {
                 mintOriginal: {
                     try await Task.sleep(for: .seconds(60))
                     throw CancellationError()
-                }
+                },
+                onDelete: {}
             )
             .environment(\.appLocale, "en")
             .environment(\.colorScheme, scheme)

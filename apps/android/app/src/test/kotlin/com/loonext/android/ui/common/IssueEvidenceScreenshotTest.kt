@@ -445,6 +445,7 @@ class IssueEvidenceScreenshotTest {
             onOpenNotifications = {},
             onOpenContacts = {},
             onOpenSettings = {},
+            onOpenLeadSources = {},
             onOpenUnanswered = {},
             hidden = emptyList(),
             layout = null,
@@ -1162,7 +1163,7 @@ class IssueEvidenceScreenshotTest {
     private fun teamRoles() {
         membersJson = TEAM_MEMBERS_JSON
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
-            TeamSection(settingsScope(), previewCompany())
+            TeamSection(settingsScope(), previewCompany(), onRefreshCompany = {})
         }
     }
 

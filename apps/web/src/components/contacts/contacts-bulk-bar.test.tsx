@@ -13,15 +13,28 @@ import { ContactsBulkBar } from "./contacts-bulk-bar";
 afterEach(cleanup);
 
 const state = { canDelete: false };
+const announceDeleted = vi.fn();
+const deletedOnlyTheFirst = {
+  action: "delete",
+  matched: 1,
+  applied: [{ id: "c1", previous: {} }],
+  failed: [{ id: "c2", reason: "not_found" }],
+};
 
 vi.mock("@/lib/hooks/use-records-delete", () => ({
   useCanDeleteRecords: () => state.canDelete,
+  useDeletedToast: () => announceDeleted,
 }));
 vi.mock("@/lib/api/tags", () => ({
   useTags: () => ({ data: { data: [{ id: "tag-1", name: "Warranty", color: null }] } }),
 }));
 vi.mock("@/lib/api/contacts", () => ({
-  useBulkContacts: () => ({ mutate: vi.fn(), isPending: false }),
+  useBulkContacts: () => ({
+    mutate: (_request: unknown, { onSuccess }: { onSuccess: (answer: unknown) => void }) => {
+      onSuccess(deletedOnlyTheFirst);
+    },
+    isPending: false,
+  }),
 }));
 vi.mock("@/lib/api/contacts-export-hook", () => ({
   useExportContacts: () => ({ mutate: vi.fn(), isPending: false }),
@@ -30,10 +43,9 @@ vi.mock("@/components/contacts/duplicate-contacts-card", () => ({
   MergeDialog: () => null,
 }));
 
-
-
 beforeEach(() => {
   state.canDelete = false;
+  announceDeleted.mockClear();
 });
 
 const ROWS = [
@@ -74,5 +86,18 @@ describe(ContactsBulkBar, () => {
     state.canDelete = false;
     renderBar(true);
     expect(screen.getByRole("button", { name: "More actions" })).toBeInstanceOf(Element);
+  });
+
+  it("offers to bring back exactly the customers a delete took away", () => {
+    state.canDelete = true;
+    renderBar(false);
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(announceDeleted).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2" }));
+    expect(announceDeleted).toHaveBeenCalledWith("Contact moved to Trash", [
+      { kind: "contact", id: "c1" },
+    ]);
   });
 });

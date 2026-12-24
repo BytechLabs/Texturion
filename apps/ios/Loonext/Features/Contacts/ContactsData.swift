@@ -24,6 +24,10 @@ struct CustomerErasure: Decodable, Sendable {
     let counts: Counts
 }
 
+struct HistoryLink: Decodable, Sendable {
+    let url: String
+}
+
 // MARK: - Wire bodies (pure, tested)
 
 /// PATCH one field; blank input clears it (an explicit JSON null).
@@ -49,6 +53,9 @@ func contactCreateBody(
 
 /// Contacts feature data access (detail, edits, consent, import/export).
 struct ContactMutations: Sendable {
+    /// The most contacts the server changes or exports in one request.
+    private static let pickedLimit = 200
+
     let api: ApiClient
     let multipart: MultipartClient
 
@@ -65,6 +72,19 @@ struct ContactMutations: Sendable {
             "/v1/contacts/\(contactId)/erase",
             body: JSONValue.object(["confirmation": .string(confirmation)]),
             companyId: companyId
+        )
+    }
+
+    /// A link that opens every text, photo and call with this customer as one page. Days are
+    /// "2026-12-25"; without them, all of them.
+    func historyLink(
+        companyId: String, contactId: String, locale: String, from: String?, to: String?
+    ) async throws -> HistoryLink {
+        var body: [String: JSONValue] = ["lang": .string(locale)]
+        if let from { body["from"] = .string(from) }
+        if let to { body["to"] = .string(to) }
+        return try await api.post(
+            "/v1/contacts/\(contactId)/document", body: JSONValue.object(body), companyId: companyId
         )
     }
 
@@ -268,15 +288,66 @@ struct ContactMutations: Sendable {
         )
     }
 
-    /// Raw UTF-8-BOM CSV (respects the list's q filter; ≤50k rows).
-    func exportCsv(companyId: String, q: String?) async throws -> String {
-        let data = try await api.raw(
-            "GET",
-            "/v1/contacts/export",
-            query: ["q": q],
-            companyId: companyId
-        )
+    /// Raw UTF-8-BOM CSV of what the search and the tag leave on the list (≤50k rows).
+    func exportCsv(companyId: String, q: String? = nil, tagId: String? = nil) async throws -> String {
+        try await export(companyId: companyId, query: ["q": q, "tag_id": tagId])
+    }
+
+    /// The same file with only the contacts in `ids`.
+    func exportPicked(companyId: String, ids: [String]) async throws -> String {
+        var parts: [String] = []
+        for chunk in pickedChunks(ids) {
+            let csv = try await export(companyId: companyId, query: ["ids": chunk.joined(separator: ",")])
+            if parts.isEmpty {
+                parts.append(csv)
+            } else if let headerEnd = csv.firstIndex(where: \.isNewline) {
+                // Every answer starts with the same header row, which the file needs once.
+                parts.append(String(csv[csv.index(after: headerEnd)...]))
+            }
+        }
+        return parts.joined(separator: "\r\n")
+    }
+
+    private func export(companyId: String, query: [String: String?]) async throws -> String {
+        let data = try await api.raw("GET", "/v1/contacts/export", query: query, companyId: companyId)
         return String(decoding: data, as: UTF8.self)
+    }
+
+    /// The ids whose tags changed: one that already matched, or is gone, is left out.
+    func changeTag(
+        companyId: String, ids: [String], tagId: String, isAdding: Bool
+    ) async throws -> [String] {
+        try await changePicked(
+            companyId: companyId, action: isAdding ? "add_tag" : "remove_tag", ids: ids, tagId: tagId
+        )
+    }
+
+    /// To the Trash. The ids that went: one that is already gone is left out.
+    func deleteAll(companyId: String, ids: [String]) async throws -> [String] {
+        try await changePicked(companyId: companyId, action: "delete", ids: ids)
+    }
+
+    private func changePicked(
+        companyId: String, action: String, ids: [String], tagId: String? = nil
+    ) async throws -> [String] {
+        var changed: [String] = []
+        for chunk in pickedChunks(ids) {
+            var body: [String: JSONValue] = [
+                "action": .string(action), "ids": .array(chunk.map { .string($0) }),
+            ]
+            if let tagId { body["tag_id"] = .string(tagId) }
+            let answer: ContactBulkResult = try await api.post(
+                "/v1/contacts/bulk", body: JSONValue.object(body), companyId: companyId
+            )
+            changed += answer.applied.map(\.id)
+        }
+        return changed
+    }
+
+    private func pickedChunks(_ ids: [String]) -> [[String]] {
+        stride(from: 0, to: ids.count, by: Self.pickedLimit).map { start in
+            Array(ids[start..<min(start + Self.pickedLimit, ids.count)])
+        }
     }
 
     /// Admin CSV import — bounds and the attestation field both come from

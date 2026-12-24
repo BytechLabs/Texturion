@@ -1,15 +1,16 @@
 "use client";
 
+import { roleHasCapability } from "@loonext/shared";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import Link from "next/link";
-import { roleHasCapability } from "@loonext/shared";
-
+import { LeadSourceNameForm } from "@/components/settings/lead-source-name-form";
 import { ChoiceChip } from "@/components/ui/choice-chip";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useUpdateConversation } from "@/lib/api/conversations";
-import { activeSources, useLeadSources } from "@/lib/api/lead-sources";
+import { activeSources, useCreateLeadSource, useLeadSources } from "@/lib/api/lead-sources";
 import type { ConversationDetail } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 
@@ -140,6 +141,21 @@ function Chips({
   const t = useT();
   const { role } = useActiveCompany();
   const mayAdd = roleHasCapability(role, "settings.manage");
+  const create = useCreateLeadSource();
+  const [isAdding, setIsAdding] = useState(false);
+
+  if (isAdding) {
+    return (
+      <LeadSourceNameForm
+        submitLabel={t("settings.addAction")}
+        onClose={() => setIsAdding(false)}
+        onSubmit={async (name) => {
+          const added = await create.mutateAsync(name);
+          onChoose(added.id);
+        }}
+      />
+    );
+  }
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((source) => {
@@ -164,12 +180,10 @@ function Chips({
       {/* #726: one source is still a question, so whoever can add another is
           offered the way to. */}
       {mayAdd && (
-        <Link
-          href="/settings/numbers#lead-sources"
-          className="self-center px-1 text-[12px] text-app-muted underline decoration-app-line underline-offset-2 hover:text-app-ink"
-        >
+        <ChoiceChip chosen={false} disabled={disabled} onClick={() => setIsAdding(true)}>
+          <Plus className="size-3.5" aria-hidden />
           {t("contacts.addLeadSource")}
-        </Link>
+        </ChoiceChip>
       )}
     </div>
   );

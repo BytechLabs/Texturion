@@ -362,8 +362,7 @@ struct TasksApi: Sendable {
     let api: ApiClient
 
     /// NO params silently means status=open + assignee=me; ANY explicit filter
-    /// param disables BOTH defaults — `taskQueryParams` carries the frozen
-    /// route semantics (incl. the "all" sentinel).
+    /// param disables BOTH defaults.
     func list(
         companyId: String,
         filters: TaskListFilters = TaskListFilters(),
@@ -390,6 +389,14 @@ struct TasksApi: Sendable {
             if cursor == nil { break }
         }
         return Page(data: tasks, next_cursor: cursor)
+    }
+
+    /// The tasks `filters` leaves as a spreadsheet, its headings in `locale`.
+    func exportCsv(companyId: String, filters: TaskListFilters, locale: String) async throws -> String {
+        var query = taskQueryParams(filters)
+        query["lang"] = locale
+        let data = try await api.raw("GET", "/v1/tasks/export.csv", query: query, companyId: companyId)
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// #478: one change to every task in `ids`.

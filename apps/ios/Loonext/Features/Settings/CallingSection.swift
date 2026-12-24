@@ -72,6 +72,7 @@ struct CallingSectionView: View {
             reloadGreetings: reloadGreetings,
             onCompanyUpdated: onCompanyUpdated
         )
+        RingCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         // #278: after the voicemail cards, before screening — it is a routing
         // decision about the SAME calls those describe, so it reads as a
         // qualifier on them rather than a new subject.

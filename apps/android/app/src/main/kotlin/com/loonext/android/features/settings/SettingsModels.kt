@@ -570,14 +570,19 @@ data class ResolvedBool(
 data class DataExportFile(
     val name: String,
     val url: String,
+    val size_bytes: Long? = null,
+)
+
+/** One line of the audit log. [summary] is the server's sentence, in the language that was asked for. */
+@Serializable
+data class AuditEntry(
+    val id: String,
+    val summary: String,
+    val occurred_at: String,
 )
 
 /**
  * A row of `GET /v1/exports`.
- *
- * `kind` is deliberately absent: the route does not send it, because which
- * kinds a caller can see is already decided server-side (#581) and the response
- * shape cannot leak one by accident. Nothing here needs it.
  *
  * [files] is empty for anything not `ready`, and also for a `ready` export
  * whose objects have expired — the server sends no link rather than one that
@@ -597,14 +602,14 @@ data class DataExport(
 )
 
 /**
- * The answer from `POST /v1/exports/usage`.
+ * The answer to asking for an export.
  *
  * [already_building] is not an error: asking twice while one is in flight
  * returns the export already being built, so the honest thing to say is that
  * it is coming rather than that nothing happened.
  */
 @Serializable
-data class UsageExportStarted(
+data class ExportStarted(
     val export_id: String,
     val already_building: Boolean = false,
 )

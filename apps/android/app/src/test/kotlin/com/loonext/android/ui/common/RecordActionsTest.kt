@@ -1,6 +1,7 @@
 package com.loonext.android.ui.common
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
@@ -184,6 +185,14 @@ class RecordActionsTest {
     }
 
     @Test
+    fun `only a note takes more files, and only from someone who may write notes`() {
+        val note = message(direction = MessageDirection.NOTE, status = null)
+        assertTrue("add-files" in messageActions(note, viewer(MemberRole.MEMBER)).visibleIds())
+        assertFalse("add-files" in messageActions(note, viewer(MemberRole.READ_ONLY)).visibleIds())
+        assertFalse("add-files" in messageActions(message(), viewer(MemberRole.OWNER)).visibleIds())
+    }
+
+    @Test
     fun `a call offers call back, text, copy and the two deletes last`() {
         fun list(role: String, voicemail: Boolean) = callActions(
             CallActionsInput(
@@ -249,6 +258,7 @@ class RecordActionsTest {
             ContactActionsInput(
                 canOpen = canOpen, optedOut = optedOut, carrierEnforced = carrier, blocked = blocked,
                 canBlock = viewer(role).canWrite, canDelete = viewer(role).canDelete,
+                canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
             ),
         ).visibleIds()
 
@@ -268,7 +278,7 @@ class RecordActionsTest {
     @Test
     fun `a contact's own screen offers what its header does not`() {
         assertEquals(
-            listOf("block", "opt-out", "delete", "erase"),
+            listOf("export", "block", "opt-out", "delete", "erase"),
             contact(MemberRole.OWNER, canOpen = false),
         )
         assertEquals(listOf("block", "opt-out"), contact(MemberRole.MEMBER, canOpen = false))
@@ -301,7 +311,7 @@ class RecordActionsTest {
             messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER)) +
             callActions(CallActionsInput(true, true, "+1", true, true)) +
             taskActions(TaskActionsInput(false, true, true, true, true, confirmed = false, following = false, canLink = true)) +
-            contactActions(ContactActionsInput(true, false, false, false, true, true)) +
+            contactActions(ContactActionsInput(true, false, false, false, true, true, canExport = true)) +
             scheduledActions()
         val keys = everything.map { it.labelKey } +
             everything.flatMap { it.submenu }.mapNotNull { it.labelKey } +

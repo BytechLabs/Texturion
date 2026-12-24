@@ -123,8 +123,7 @@ const CLIENTS = {
      * `.ts` as well as `.tsx`, since rule 4.
      *
      * The copy that turned out to be hiding is disproportionately in plain
-     * modules — `components/porting/copy.ts`, `lib/auth/messages.ts`,
-     * `lib/settings/audit-sentence.ts`. A scanner that only read components
+     * modules — `components/porting/copy.ts`, `lib/auth/messages.ts`. A scanner that only read components
      * would report the app finished while every sentence somebody deliberately
      * lifted OUT of a component stayed English.
      */

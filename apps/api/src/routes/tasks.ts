@@ -74,7 +74,7 @@ import {
 import { requireCapability } from "../auth/company";
 import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { recordAuditFromRequest } from "../audit/log";
-import { readTaskEntries, taskCsvRows } from "../workspace/tasks-export";
+import { taskSheet } from "../workspace/tasks-export";
 import { csvResponse } from "./core/csv";
 import {
   assertNumberLevel,
@@ -85,7 +85,7 @@ import {
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
-import { companySettingDefault, roleHasCapability } from "@loonext/shared";
+import { companySettingDefault, resolveLocale, roleHasCapability } from "@loonext/shared";
 import { doneToggleAction, taskAllowedActions } from "./task-actions";
 import { ApiError, errorResponse } from "../http/errors";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
@@ -119,6 +119,7 @@ import {
   parseWith,
   pathUuid,
   unwrap,
+  unwrapOptional,
 } from "./core/http";
 
 type Db = ReturnType<typeof getDb>;
@@ -223,7 +224,7 @@ interface TaskFilters {
   /** "task_done_at" (computed column) on the list path, "done_at" on the flat map view. */
   doneAtCol: string;
   effectiveStatus: string | undefined;
-  /** On the task. The caller adds the `task_assignees!inner` embed. */
+  /** On the task. The caller adds `PERSON_FILTER_EMBED`. */
   assignee: string | undefined;
   unassigned: boolean;
   conversationId: string | undefined;
@@ -239,7 +240,7 @@ interface TaskFilters {
   searchCol: string;
   /** #693: any of these priorities. */
   priorities?: string[];
-  /** #693: carries this tag. The caller adds the `task_tags!inner` embed. */
+  /** #693: carries this tag. The caller adds `TAG_FILTER_EMBED`. */
   tagId?: string;
   /** #690: a PostgREST `or` that matches the contact directly or through its conversations. */
   contactOr?: string;
@@ -282,8 +283,8 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
   if (filters.assignee !== undefined) {
     // #689 C: "mine" means I am ONE of them, not the first.
     q = q
-      .eq("task_assignees.company_id", filters.companyId)
-      .eq("task_assignees.user_id", filters.assignee);
+      .eq("person_filter.company_id", filters.companyId)
+      .eq("person_filter.user_id", filters.assignee);
   } else if (filters.unassigned) {
     q = q.is("assigned_user_id", null);
   }
@@ -311,7 +312,7 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
   if (filters.priorities && filters.priorities.length > 0) {
     q = q.in("priority", filters.priorities);
   }
-  if (filters.tagId !== undefined) q = q.eq("task_tags.tag_id", filters.tagId);
+  if (filters.tagId !== undefined) q = q.eq("tag_filter.tag_id", filters.tagId);
   if (filters.contactOr !== undefined) q = q.or(filters.contactOr);
   if (filters.createdBy !== undefined) q = q.eq("created_by_user_id", filters.createdBy);
   if (filters.sourceLineId === null) q = q.is("source_line_id", null).not("source_line_id", "is", null);
@@ -336,6 +337,10 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
   return q as never;
 }
 
+// What `applyTaskFilters` narrows by a person or a tag. The names are their own, so in a
+// select that also reads a task's people or tags the filter cannot land on those.
+const PERSON_FILTER_EMBED = ",person_filter:task_assignees!inner(user_id)";
+const TAG_FILTER_EMBED = ",tag_filter:task_tags!inner(tag_id)";
 const CALENDAR_HOLD_EMBED =
   "calendar_hold:task_calendar_links!task_calendar_links_company_id_task_id_fkey(link_state)";
 const CALENDAR_HOLD_STATES = ["event_removed", "refused"];
@@ -1517,11 +1522,8 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     dueSorted || prioritySorted || rawCursor === undefined
       ? null
       : decodeCursor(rawCursor);
-  // The inner embed that makes `task_tags.tag_id` a row filter.
-  const tagEmbed = tagId === undefined ? "" : ",task_tags!inner(tag_id)";
-  // #689 C: the same for an assignee filter, which matches any assignee.
-  const assigneeEmbed =
-    assignee === undefined ? "" : ",task_assignees!inner(user_id)";
+  const tagEmbed = tagId === undefined ? "" : TAG_FILTER_EMBED;
+  const assigneeEmbed = assignee === undefined ? "" : PERSON_FILTER_EMBED;
   const extra = await resolveExtraTaskFilters(c, db, extraInput);
   const referenceEmbed = extra.referencedHidden === undefined ? "" : REFERENCE_EMBED;
   const hiddenNumbers = hasLocation || schedule ? (await resolveNumberAccess(db, {
@@ -1669,8 +1671,8 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
       ...(schedule && { published_work: workByTask.get(row.id) ?? [] }),
     } as Record<string, unknown>;
     // Empty embeds are filtering artifacts, never part of the task contract.
-    delete rest.task_tags;
-    delete rest.task_assignees;
+    delete rest.tag_filter;
+    delete rest.person_filter;
     delete rest.record_references;
     if (hasLocation) {
       // Map view (task_map_rows view): `done` + the source contact's geocode
@@ -1745,39 +1747,33 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
 });
 
 /**
- * GET /v1/tasks/export.csv (#745) — the tasks in the current view, as a download.
- *
- * Takes the list's own query string and answers with the CSV at once. There is
- * no queue, no `data_exports` row and nothing in Settings: the regulatory
- * workspace export is a separate, scheduled thing for the whole workspace, and
- * a person who wants today's open jobs should not be handed a job to wait on.
- *
- * GATED ON `contacts.bulk`, as the queued export was: every task names a
- * customer. #106 number access is applied while reading, and what was withheld
- * or capped is stated in headers, because a file silently missing a job is one
- * somebody puts in front of a customer believing it is whole.
+ * GET /v1/tasks/export.csv (#745) is the tasks on a list as a spreadsheet, at once. It
+ * takes the list's own query string, and `lang` for the language of its headings.
  *
  * Registered BEFORE `/tasks/:id` so "export.csv" is never read as an id.
  */
 tasksRoutes.get("/tasks/export.csv", requireCapability("contacts.bulk"), async (c) => {
   const companyId = c.get("companyId");
   const userId = c.get("userId");
-  const db = getDb(getEnv(c.env));
+  const env = getEnv(c.env);
+  const db = getDb(env);
   const q = parseTaskListQuery(c, userId);
-  const extra = await resolveExtraTaskFilters(c, db, q.extraInput);
-  const embeds = [
-    q.tagId === undefined ? "" : ",task_tags!inner(tag_id)",
-    q.assignee === undefined ? "" : ",task_assignees!inner(user_id)",
-    extra.referencedHidden === undefined ? "" : REFERENCE_EMBED,
-    `,${CALENDAR_HOLD_EMBED}`,
-  ].join("");
-
-  const { entries, withheld, capped } = await readTaskEntries(db, {
+  const [extra, companyRow] = await Promise.all([
+    resolveExtraTaskFilters(c, db, q.extraInput),
+    db.from("companies").select("locale,timezone").eq("id", companyId).maybeSingle(),
+  ]);
+  const company = unwrapOptional<{ locale: string | null; timezone: string | null }>(companyRow, "company language");
+  const rows = await taskSheet(db, {
     companyId,
-    requestedBy: userId,
-    filters: {},
-    embeds,
-    refine: (query) =>
+    locale: resolveLocale(c.req.query("lang"), company?.locale),
+    timeZone: company?.timezone ?? companySettingDefault("timezone"),
+    embeds: [
+      q.tagId === undefined ? "" : TAG_FILTER_EMBED,
+      q.assignee === undefined ? "" : PERSON_FILTER_EMBED,
+      extra.referencedHidden === undefined ? "" : REFERENCE_EMBED,
+      `,${CALENDAR_HOLD_EMBED}`,
+    ].join(""),
+    narrow: (query) =>
       applyTaskFilters(excludeCalendarAttentionHolds(query, companyId), {
         companyId,
         doneAtCol: TASK_DONE_AT,
@@ -1799,23 +1795,17 @@ tasksRoutes.get("/tasks/export.csv", requireCapability("contacts.bulk"), async (
         ...extra,
       }),
   });
+  const count = rows.length - 1;
 
   await recordAuditFromRequest(db, c, {
     companyId,
     action: "contacts.exported",
     targetType: "task",
-    after: { scope: "tasks", count: entries.length, withheld, capped },
+    after: { scope: "tasks", count },
   });
-  alarmOnBulkContactAccess(c, getEnv(c.env), db, {
-    companyId,
-    actorUserId: userId,
-    event: "history_exported",
-    count: entries.length,
-  });
+  alarmOnBulkContactAccess(c, env, db, { companyId, actorUserId: userId, event: "history_exported", count });
 
-  const response = csvResponse(taskCsvRows(entries), "tasks.csv");
-  response.headers.set("X-Export-Withheld", String(withheld));
-  response.headers.set("X-Export-Capped", capped ? "true" : "false");
+  const response = csvResponse(rows, "tasks.csv");
   response.headers.set("Cache-Control", "no-store");
   return response;
 });
@@ -1950,8 +1940,8 @@ tasksRoutes.post(
       let taskQuery = db
         .from(filter.has_location ? "task_map_rows" : "tasks")
         .select(
-          `id${filter.tag_id ? ",task_tags!inner(tag_id)" : ""}${
-            assignee ? ",task_assignees!inner(user_id)" : ""
+          `id${filter.tag_id ? TAG_FILTER_EMBED : ""}${
+            assignee ? PERSON_FILTER_EMBED : ""
           }${extra.referencedHidden === undefined ? "" : REFERENCE_EMBED}`,
         )
         .eq("company_id", companyId)

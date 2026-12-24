@@ -17,7 +17,9 @@ import { assertOwnLeadSource } from "./lead-sources";
 
 import { isValidIanaTimezone } from "./core/timezone";
 
+import { auditDiff } from "../audit/diff";
 import { recordAuditFromRequest } from "../audit/log";
+import { WRITTEN_SETTINGS } from "../audit/setting-names";
 import { requireCapability } from "../auth/company";
 import { requireActionConfirmation } from "../auth/confirm-action";
 import { resolveNumberAccess } from "../auth/number-access";
@@ -1071,6 +1073,13 @@ numbersRoutes.patch("/:id/identity", requireCapability("numbers.manage"), async 
     patch.business_hours_exceptions = body.business_hours_exceptions ?? null;
   }
 
+  const prior = await db
+    .from("phone_numbers")
+    .select(Object.keys(patch).join(","))
+    .eq("company_id", companyId)
+    .eq("id", id)
+    .maybeSingle();
+
   const { data, error } = await db
     .from("phone_numbers")
     .update(patch)
@@ -1084,13 +1093,19 @@ numbersRoutes.patch("/:id/identity", requireCapability("numbers.manage"), async 
 
   // #231: an identity change is what a CALLER meets, and "who changed how we
   // answer the phone" is asked after somebody complains about the greeting.
-  await recordAuditFromRequest(db, c, {
-    companyId,
-    action: "number.identity_changed",
-    targetType: "phone_number",
-    targetId: id,
-    after: patch,
+  const delta = auditDiff((prior.data ?? {}) as unknown as Record<string, unknown>, patch, {
+    textKeys: WRITTEN_SETTINGS,
   });
+  if (delta) {
+    await recordAuditFromRequest(db, c, {
+      companyId,
+      action: "number.identity_changed",
+      targetType: "phone_number",
+      targetId: id,
+      before: delta.before,
+      after: delta.after,
+    });
+  }
 
   const identity = await loadIdentity(db, companyId, id);
   return c.json(identity);

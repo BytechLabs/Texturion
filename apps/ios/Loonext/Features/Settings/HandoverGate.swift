@@ -290,5 +290,6 @@ struct HandoverProofSheet: View {
         // authenticator code has rotated by then, so pressing it again was certain to
         // fail — and on the emailed path it spent another of the five attempts doing so.
         .onChange(of: rejected) { _, nowRejected in if nowRejected { code = "" } }
+        .onChange(of: pending) { _, isPending in if rejected, !isPending { code = "" } }
     }
 }

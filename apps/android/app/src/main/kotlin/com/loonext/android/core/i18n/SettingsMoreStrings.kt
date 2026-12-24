@@ -165,7 +165,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.releaseTitle" to "Release {number}?",
         "settingsMore.releaseConfirm" to "Release number",
         "settingsMore.keepNumber" to "Keep the number",
-        "settingsMore.typeToConfirm" to "Type {number} to confirm",
+        "settingsMore.typeToConfirm" to "Type {text} to confirm",
         "settingsMore.numberReleased" to "{number} released.",
         "settingsMore.codeSent" to "Sent. Check your email.",
         "settingsMore.numberBeingSetUp" to "Your number is being set up.",
@@ -436,11 +436,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "and new address. Nothing changes until you confirm.",
         "settingsMore.sending" to "Sending…",
         "settingsMore.sendConfirmLinks" to "Send confirmation links",
-        "settingsMore.changePassword" to "Change or set password",
-        // Google and Apple are product names, never translated.
-        "settingsMore.passwordOauthNote" to
-            "If you signed up with Google or Apple, this sets a password you can " +
-            "also sign in with.",
         "settingsMore.passwordTooShort" to "Use at least 8 characters.",
         "settingsMore.passwordUpdated" to "Password updated.",
         "settingsMore.newPassword" to "New password",
@@ -632,6 +627,26 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.blockedNumbersReason" to "Reason: {reason}",
         "settingsMore.blockedNumbersUnblock" to "Unblock",
         "settingsMore.blockedNumbersBlock" to "Block",
+        "settingsMore.sectionAuditLog" to "Audit log",
+        "settingsMore.sectionAuditLogBlurb" to "Who changed what in the last 12 months",
+        "settingsMore.auditPerson" to "Person",
+        "settingsMore.auditChange" to "Change",
+        "settingsMore.auditAllChanges" to "All changes",
+        "settingsMore.auditWhen" to "When",
+        "settingsMore.auditAnyTime" to "Any time",
+        "settingsMore.auditLastWeek" to "Last 7 days",
+        "settingsMore.auditKindTeam" to "Team",
+        "settingsMore.auditKindCustomers" to "Customers",
+        "settingsMore.auditKindDeletions" to "Deletions and exports",
+        "settingsMore.auditKindNumbers" to "Phone numbers",
+        "settingsMore.auditKindSettings" to "Settings",
+        "settingsMore.auditKindBilling" to "Billing and account",
+        "settingsMore.auditShowOlder" to "Show older",
+        "settingsMore.auditEmpty" to "No changes yet",
+        "settingsMore.auditEmptyBody" to
+            "Changes to your team, numbers and settings show up here.",
+        "settingsMore.auditNoMatch" to "No changes match",
+        "settingsMore.auditExported" to "Audit log saved",
         "settingsMore.sectionUsage" to "Usage",
         "settingsMore.sectionUsageBlurb" to "Fair use, your spending cap, and the numbers",
         "settingsMore.sectionBilling" to "Billing",
@@ -949,16 +964,34 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.turnItOff" to "Turn it off",
         "settingsMore.twoFactorOff" to "Two-factor authentication is off.",
 
+        // -- Two-factor for the whole team -------------------------------------
+        "settingsMore.securityTitle" to "Security",
+        "settingsMore.requireTwoFactor" to "Require two-factor for everyone",
+        "settingsMore.requireTwoFactorOff" to
+            "Without it, a stolen password is enough to text your customers as you.",
+        "settingsMore.twoFactorRequiredFrom" to "Required from {when}.",
+        "settingsMore.twoFactorInForce" to "Nobody gets in without it.",
+        "settingsMore.twoFactorTeamReady" to "{enrolled} of {total} people have set it up.",
+        "settingsMore.requireTwoFactorTitle" to "Require two-factor for everyone?",
+        "settingsMore.requireTwoFactorBody" to
+            "We email everyone the deadline and how to set it up. After that, nobody " +
+            "gets in without it.",
+        "settingsMore.requireTwoFactorConfirm" to "Require two-factor",
+        "settingsMore.graceLabel" to "Time to set it up",
+        "settingsMore.graceDays" to "{count} days",
+        "settingsMore.graceNone" to "None, starts now",
+        "settingsMore.graceNoneWarning" to
+            "Anyone without it is locked out until they set it up.",
+        "settingsMore.graceNoneYou" to "You don't have it yet.",
+
         // -- The usage export ------------------------------------------------
         // EXPORT_USAGE_ACTION / _BLURB / _NOTE stay in `UsageExportCard` — they
         // are asserted against `packages/shared/src/usage-export.ts`.
-        "settingsMore.dataExport" to "Data export",
+        "settingsMore.usageExportTitle" to "Usage export",
         "settingsMore.exportFrom" to "From",
         "settingsMore.exportTo" to "To",
         "settingsMore.exportAlreadyBuilding" to
-            "One is already being put together. It will appear under Data export.",
-        "settingsMore.exportBuildingNow" to
-            "Usually ready within 15 minutes. It will appear under Data export.",
+            "Another one is still being put together. Ask again once it's ready.",
         "settingsMore.startIt" to "Start it",
         "settingsMore.export" to "Export",
         "settingsMore.download" to "Download",
@@ -968,6 +1001,20 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportExpired" to "Ready, but the file has expired.",
         "settingsMore.exportReady" to "Ready.",
         "settingsMore.useThisDay" to "Use this day",
+
+        // -- A copy of the whole workspace -----------------------------------
+        "settingsMore.exportDataTitle" to "Export your data",
+        "settingsMore.exportDataDescription" to
+            "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every " +
+            "photo, file and voicemail in a folder for each contact.",
+        "settingsMore.exportDataAction" to "Export my data",
+        "settingsMore.exportDataBuilding" to "Putting it together. We'll email you when it's ready.",
+        "settingsMore.exportDataFailed" to "The last export didn't finish. Try again.",
+        "settingsMore.exportDataDownload" to "Download",
+        "settingsMore.exportDataDownloadSize" to "Download ({size})",
+        "settingsMore.exportDataDownloadPart" to "Download {number} of {total} ({size})",
+        "settingsMore.exportDataKept" to "Made on {made}. We delete it on {deleted}.",
+        "settingsMore.exportDataAgain" to "Make a new one",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageTitle" to "Usage",
@@ -1194,9 +1241,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Your texts, calls and storage for a period, as a file for whoever does " +
             "your books.",
         "settingsMore.exportUsageNote" to
-            "It counts what we measured — it is not a copy of your Stripe invoice, and " +
-            "nothing on it is priced. It is put together in the background and appears " +
-            "under Data export.",
+            "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
 
         // -- The two refusals the settings screens raise themselves -----------
         // Everything the API refuses with arrives already phrased for a person
@@ -1395,7 +1440,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.releaseTitle" to "Libérer {number} ?",
         "settingsMore.releaseConfirm" to "Libérer le numéro",
         "settingsMore.keepNumber" to "Garder le numéro",
-        "settingsMore.typeToConfirm" to "Tapez {number} pour confirmer",
+        "settingsMore.typeToConfirm" to "Tapez {text} pour confirmer",
         "settingsMore.numberReleased" to "{number} libéré.",
         "settingsMore.codeSent" to "Envoyé. Vérifiez vos courriels.",
         "settingsMore.numberBeingSetUp" to "Votre numéro est en cours de configuration.",
@@ -1678,10 +1723,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "change tant que vous n'avez pas confirmé.",
         "settingsMore.sending" to "Envoi…",
         "settingsMore.sendConfirmLinks" to "Envoyer les liens de confirmation",
-        "settingsMore.changePassword" to "Changer ou définir le mot de passe",
-        "settingsMore.passwordOauthNote" to
-            "Si vous vous êtes inscrit avec Google ou Apple, ceci définit un mot de " +
-            "passe avec lequel vous pourrez aussi vous connecter.",
         "settingsMore.passwordTooShort" to "Utilisez au moins 8 caractères.",
         "settingsMore.passwordUpdated" to "Mot de passe mis à jour.",
         "settingsMore.newPassword" to "Nouveau mot de passe",
@@ -1879,6 +1920,27 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.blockedNumbersReason" to "Raison : {reason}",
         "settingsMore.blockedNumbersUnblock" to "Débloquer",
         "settingsMore.blockedNumbersBlock" to "Bloquer",
+        "settingsMore.sectionAuditLog" to "Journal d'audit",
+        "settingsMore.sectionAuditLogBlurb" to "Qui a changé quoi depuis 12 mois",
+        "settingsMore.auditPerson" to "Personne",
+        "settingsMore.auditChange" to "Changement",
+        "settingsMore.auditAllChanges" to "Tous les changements",
+        "settingsMore.auditWhen" to "Quand",
+        "settingsMore.auditAnyTime" to "N'importe quand",
+        "settingsMore.auditLastWeek" to "7 derniers jours",
+        "settingsMore.auditKindTeam" to "Équipe",
+        "settingsMore.auditKindCustomers" to "Clients",
+        "settingsMore.auditKindDeletions" to "Suppressions et exportations",
+        "settingsMore.auditKindNumbers" to "Numéros de téléphone",
+        "settingsMore.auditKindSettings" to "Paramètres",
+        "settingsMore.auditKindBilling" to "Facturation et compte",
+        "settingsMore.auditShowOlder" to "Afficher plus ancien",
+        "settingsMore.auditEmpty" to "Aucun changement pour l'instant",
+        "settingsMore.auditEmptyBody" to
+            "Les changements à votre équipe, à vos numéros et à vos paramètres " +
+            "apparaissent ici.",
+        "settingsMore.auditNoMatch" to "Aucun changement ne correspond",
+        "settingsMore.auditExported" to "Journal d'audit enregistré",
         "settingsMore.sectionUsage" to "Utilisation",
         "settingsMore.sectionUsageBlurb" to
             "Usage raisonnable, votre plafond de dépenses et les chiffres",
@@ -2221,15 +2283,33 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.turnItOff" to "Désactiver",
         "settingsMore.twoFactorOff" to "L'authentification à deux facteurs est désactivée.",
 
+        // -- La double authentification pour toute l'équipe --------------------
+        "settingsMore.securityTitle" to "Sécurité",
+        "settingsMore.requireTwoFactor" to "Exiger la double authentification pour tout le monde",
+        "settingsMore.requireTwoFactorOff" to
+            "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
+        "settingsMore.twoFactorRequiredFrom" to "Exigée à partir du {when}.",
+        "settingsMore.twoFactorInForce" to "Personne n'entre sans elle.",
+        "settingsMore.twoFactorTeamReady" to "{enrolled} personnes sur {total} l'ont configurée.",
+        "settingsMore.requireTwoFactorTitle" to
+            "Exiger la double authentification pour tout le monde ?",
+        "settingsMore.requireTwoFactorBody" to
+            "Nous envoyons à tout le monde la date limite et la marche à suivre par " +
+            "courriel. Ensuite, personne n'entre sans elle.",
+        "settingsMore.requireTwoFactorConfirm" to "Exiger",
+        "settingsMore.graceLabel" to "Délai pour la configurer",
+        "settingsMore.graceDays" to "{count} jours",
+        "settingsMore.graceNone" to "Aucun, dès maintenant",
+        "settingsMore.graceNoneWarning" to
+            "Toute personne qui ne l'a pas est bloquée jusqu'à ce qu'elle la configure.",
+        "settingsMore.graceNoneYou" to "Vous ne l'avez pas encore.",
+
         // -- The usage export ------------------------------------------------
-        "settingsMore.dataExport" to "Exportation de données",
+        "settingsMore.usageExportTitle" to "Exportation de l'utilisation",
         "settingsMore.exportFrom" to "Du",
         "settingsMore.exportTo" to "Au",
         "settingsMore.exportAlreadyBuilding" to
-            "Une exportation est déjà en préparation. Elle apparaîtra sous " +
-            "Exportation de données.",
-        "settingsMore.exportBuildingNow" to
-            "Généralement prête dans les 15 minutes. Elle apparaîtra sous Exportation de données.",
+            "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
         "settingsMore.startIt" to "Lancer",
         "settingsMore.export" to "Exportation",
         "settingsMore.download" to "Télécharger",
@@ -2239,6 +2319,21 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportExpired" to "Prête, mais le fichier a expiré.",
         "settingsMore.exportReady" to "Prête.",
         "settingsMore.useThisDay" to "Utiliser ce jour",
+
+        // -- Une copie de tout l'espace --------------------------------------
+        "settingsMore.exportDataTitle" to "Exporter vos données",
+        "settingsMore.exportDataDescription" to
+            "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et " +
+            "chaque photo, fichier et message vocal dans un dossier par client.",
+        "settingsMore.exportDataAction" to "Exporter mes données",
+        "settingsMore.exportDataBuilding" to "En préparation. Nous vous écrirons quand ce sera prêt.",
+        "settingsMore.exportDataFailed" to
+            "La dernière exportation ne s'est pas terminée. Réessayez.",
+        "settingsMore.exportDataDownload" to "Télécharger",
+        "settingsMore.exportDataDownloadSize" to "Télécharger ({size})",
+        "settingsMore.exportDataDownloadPart" to "Télécharger {number} sur {total} ({size})",
+        "settingsMore.exportDataKept" to "Créée le {made}. Nous la supprimons le {deleted}.",
+        "settingsMore.exportDataAgain" to "En créer une nouvelle",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageTitle" to "Utilisation",
@@ -2469,9 +2564,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "Vos textos, vos appels et votre stockage pour une période, sous forme " +
             "de fichier pour la personne qui tient vos livres.",
         "settingsMore.exportUsageNote" to
-            "Le fichier compte ce que nous avons mesuré — ce n'est pas une copie de " +
-            "votre facture Stripe, et rien n'y est chiffré en dollars. Il est " +
-            "assemblé en arrière-plan et apparaît sous Exportation de données.",
+            "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas " +
+            "une copie de votre facture Stripe.",
 
         // Copié de `thread.cantReachLoonext` : même refus, mêmes mots.
         "settingsMore.cantReachLoonext" to

@@ -656,7 +656,7 @@ private let inheritTag = "__inherit__"
 
 /// The same four the workspace card offers, so the two never disagree about
 /// what a reasonable ring length is.
-private let ringSecondChoices = [15, 20, 30, 45]
+let ringSecondChoices = [15, 20, 30, 45]
 
 private let afterHoursChoices = ["ring_everyone", "on_call_only", "voicemail"]
 

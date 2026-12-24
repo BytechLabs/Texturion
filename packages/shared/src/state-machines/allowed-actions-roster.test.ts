@@ -128,7 +128,7 @@ const ROSTER: Record<string, Served> = {
   },
   data_export: {
     api: "apps/api/src/routes/exports.ts",
-    web: "apps/web/src/components/settings/export-data-card.tsx",
+    web: "apps/web/src/components/settings/export-usage.tsx",
     android: `${ANDROID  }features/settings/UsageExportCard.kt`,
     ios: `${IOS  }Features/Settings/UsageExportCard.swift`,
   },

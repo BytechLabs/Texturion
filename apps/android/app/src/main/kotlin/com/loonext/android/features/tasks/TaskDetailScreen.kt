@@ -63,6 +63,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.addressProvenanceLabel
@@ -440,7 +441,21 @@ private fun TaskDetailContent(
                     ) { sessionId ->
                         VoicemailPlayerRow(calls, companyId, sessionId, seconds = 0, transcriptShown = false)
                     }
-                    TaskFiles(task, mutations, companyId, nameOf, onError = editor::report)
+                    TaskFiles(
+                        task = task,
+                        mutations = mutations,
+                        companyId = companyId,
+                        nameOf = nameOf,
+                        onDeleted = if (MemberRole.has(role, Capability.CONVERSATIONS_NOTE)) {
+                            {
+                                onChanged()
+                                editor.refresh()
+                            }
+                        } else {
+                            null
+                        },
+                        onError = editor::report,
+                    )
                     TaskLinksSection(
                         links = links,
                         onOpenTask = onOpenTask,

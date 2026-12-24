@@ -15,7 +15,6 @@ const SRC = join(import.meta.dirname, "../..");
 const STAYS_IN_PLACE: Record<string, string> = {
   "contacts.contactAdded": "the dialog navigates to the new contact",
   "appShell.templateCreated": "the template appears in the list behind the dialog",
-  "settings.leadSourceAdded": "the source appears in the list it was typed into",
   "settings.closedDatesAdded": "the date appears in the list it was added to",
   "settingsMore.moduleAdded": "the module shows as on in the card it was switched on in",
 };

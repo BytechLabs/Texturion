@@ -276,6 +276,28 @@ struct MessagingRepository: Sendable {
         return page.data
     }
 
+    /// Answers with the source that already has the name, brought back if it was archived.
+    @discardableResult
+    func createLeadSource(companyId: String, name: String) async throws -> LeadSource {
+        try await api.post(
+            "/v1/lead-sources", body: JSONValue.object(["name": .string(name)]), companyId: companyId
+        )
+    }
+
+    @discardableResult
+    func renameLeadSource(companyId: String, id: String, name: String) async throws -> LeadSource {
+        try await api.patch(
+            "/v1/lead-sources/\(id)", body: JSONValue.object(["name": .string(name)]), companyId: companyId
+        )
+    }
+
+    @discardableResult
+    func setLeadSourceArchived(companyId: String, id: String, archived: Bool) async throws -> LeadSource {
+        try await api.patch(
+            "/v1/lead-sources/\(id)", body: JSONValue.object(["archived": .bool(archived)]), companyId: companyId
+        )
+    }
+
     // MARK: - Blocked numbers (#696)
 
     func blockedSenders(companyId: String, phoneE164: String? = nil) async throws -> [BlockedSender] {
@@ -1023,6 +1045,10 @@ struct MessagingRepository: Sendable {
         attachmentId: String
     ) async throws -> AttachmentReport {
         try await api.post("/v1/attachments/\(attachmentId)/report", companyId: companyId)
+    }
+
+    func deleteAttachment(companyId: String, attachmentId: String) async throws {
+        try await api.delete("/v1/attachments/\(attachmentId)", companyId: companyId)
     }
 
     /// The conversation gallery (D21): MMS + note/task attachments merged,

@@ -186,7 +186,7 @@ describe("reference data and reports are trusted for five minutes", () => {
 const tenMinutes: [string, () => unknown, readonly unknown[]][] = [
   ["usePayoutAccount", () => usePayoutAccount(), keys.payments.account(C)],
   ["useReferralMoment", () => useReferralMoment(true), [C, "referral-moment"]],
-  ["useDataExports", () => useDataExports(), [C, "exports"]],
+  ["useDataExports", () => useDataExports("workspace"), [C, "exports", "workspace"]],
 ];
 
 describe("exports, referral offers and the payout account are trusted for ten minutes", () => {

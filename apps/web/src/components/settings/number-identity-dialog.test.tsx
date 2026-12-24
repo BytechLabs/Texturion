@@ -50,14 +50,6 @@ const { save, greetingRows, workspaceRecording, toastSuccess, toastError, identi
   };
 });
 
-// #301: the dialog now offers a per-line source. Mocked like the greeting
-// list beside it — an empty list hides the picker, which is every workspace
-// until somebody names one.
-vi.mock("@/lib/api/lead-sources", () => ({
-  useLeadSources: () => ({ data: { data: [] } }),
-  activeSources: () => [],
-}));
-
 // #717: the workspace's own answers, which the inherit choices name.
 vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({

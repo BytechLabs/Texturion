@@ -32,9 +32,8 @@ struct ContactPanelSheet: View {
     let onCall: (@MainActor () -> Void)?
     /// A call is being placed, so Call waits.
     let calling: Bool
-    /// #726: opens where lead sources are managed. Nil hides it from whoever
-    /// cannot add one.
-    var onAddLeadSource: (@MainActor () -> Void)? = nil
+    /// #726: whether this member may add a lead source while picking one.
+    var canAddLeadSource = false
 
     @State private var leadSources: [LeadSource] = []
 
@@ -222,7 +221,8 @@ struct ContactPanelSheet: View {
                             controller: controller,
                             detail: detail,
                             sources: leadSources,
-                            onAddSource: onAddLeadSource
+                            canAdd: canAddLeadSource,
+                            onAdded: addLeadSource
                         )
                     }
                 }
@@ -258,7 +258,8 @@ struct ContactPanelSheet: View {
                     detail: detail,
                     withSource: !asksForSource,
                     leadSources: leadSources,
-                    onAddLeadSource: onAddLeadSource
+                    canAddLeadSource: canAddLeadSource,
+                    onLeadSourceAdded: addLeadSource
                 )
             }
             .padding(.horizontal, 20)
@@ -273,6 +274,11 @@ struct ContactPanelSheet: View {
             leadSources = (try? await controller.leadSources()) ?? []
         }
     }
+
+    /// One added by name can be one they archived, which is already in the list.
+    private func addLeadSource(_ added: LeadSource) {
+        leadSources = leadSources.filter { $0.id != added.id } + [added]
+    }
 }
 
 // MARK: - Preferences
@@ -286,7 +292,8 @@ private struct PreferencesSection: View {
     /// The source is answered, so it is a setting rather than an ask.
     let withSource: Bool
     let leadSources: [LeadSource]
-    var onAddLeadSource: (@MainActor () -> Void)? = nil
+    let canAddLeadSource: Bool
+    let onLeadSourceAdded: @MainActor (LeadSource) -> Void
 
     @State private var open = false
     @State private var saving = false
@@ -378,7 +385,8 @@ private struct PreferencesSection: View {
                                 controller: controller,
                                 detail: detail,
                                 sources: leadSources,
-                                onAddSource: onAddLeadSource
+                                canAdd: canAddLeadSource,
+                                onAdded: onLeadSourceAdded
                             )
                         }
                     }

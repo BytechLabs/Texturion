@@ -22,6 +22,7 @@ const FILENAME = "tasks.csv";
 export async function fetchTasksExport(
   companyId: string,
   filters: TaskListFilters,
+  lang: string,
   deps: ExportDeps,
 ): Promise<{ blob: Blob; filename: string }> {
   const fetchImpl = deps.fetch;
@@ -34,6 +35,7 @@ export async function fetchTasksExport(
   for (const [key, value] of Object.entries(taskSearchParams(filters, undefined))) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
+  url.searchParams.set("lang", lang);
 
   const response = await fetchImpl(url.toString(), {
     method: "GET",

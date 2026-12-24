@@ -11047,3 +11047,76 @@ browser to use it.
 
 Store rules on where a subscription may be paid differ by country. Moving payment
 to the stores' own purchase system would change that one step and none of the rest.
+
+## D188 - lead sources are set in one place, and added where they're needed
+
+A source could be put on a number only inside the website's dialog for that number,
+two screens from the list of sources, and the phones had neither. Archiving a source
+left it on its number, so new customers kept being counted under a name the owner had
+retired.
+
+- **One card holds it all** in Settings, Numbers, the same on the website and both
+  phones: which source each number is on, the list, and one-press suggestions for the
+  usual places. With one number it asks nothing about numbers, because a source on the
+  only line says nothing about any customer.
+- **"Add a source" in a conversation adds it there** and picks it for that customer.
+- **Archiving takes a source off its numbers.** Reports about the past keep its name.
+- **Adding a name they already have answers with that source**, brought back if it was
+  archived, instead of an error that explains how to bring it back.
+
+## D189 - the password control says how somebody signs in (amends D18)
+
+D18 gave the Account page a list of Google, Apple and Password, each marked linked or not linked. Nothing in the list could be pressed, two of its three rows usually said "Not linked", and the phones had no list at all, only a button reading "Change or set password". The one thing the list was for is knowing whether there is a password to change.
+
+- **No status list.** The button says "Set a password" or "Change password", and one line under the title names the other way in. Somebody with only a password sees no line.
+- **The server answers for all three apps.** `GET /v1/me` returns `has_password` and `linked_accounts`, the second read from the verified token, so no app works it out from Supabase identities.
+- **An Apple relay address has no Change email.** Apple made it, so there is nothing to change; the page says it is forwarded.
+
+## D190 - the server writes the audit log's sentences, and they name who and what
+
+The audit log said "Sam removed a member from the workspace" and "Sam changed settings", so an owner who opened it to find out what happened had to open a Details row of raw JSON, and 75 of its 92 kinds of change read as their code name. The phones had no audit log at all, only a search result that led nowhere. The log also never kept what a setting was before: the save asked for six columns that don't exist, so that read failed quietly each time.
+
+- **One sentence per change, with the person, the subject and the new value in it**: "Sam Rivera changed Priya Patel from Member to Admin". There is no details view. Everything recorded, including the IP address, stays in the CSV.
+- **The server writes the sentence**, in the language the reader asked for, so the website, both phones and the CSV agree. An action with no words does not compile.
+- **Names are looked up when the log is read and never stored in it**, so erasing a customer erases their name from the log too. A greeting's or reply's own words are never recorded, only that they changed.
+- **Three filters, each with an answer already in it**: everyone, all changes, any time. Changes are filtered by six kinds rather than by action, and time by the last week or a month by name rather than by two date fields.
+
+## D191 - a workspace export is one zip, ready in moments, on every app
+
+"Export your data" gave an owner dozens of numbered data files that no spreadsheet opens, and a separate list where every photo and voicemail had to be downloaded one at a time. Nothing said which customer a text or a photo belonged to. It waited for a job that runs every 15 minutes, and it existed only on the website.
+
+- **One zip.** One spreadsheet per kind of record, each row starting with the customer's name and number, and every photo, file and voicemail in a folder named after its customer. It splits only above 1 GB or 500 files, and each part opens on its own.
+- **The zip is put together while it downloads**, from the stored spreadsheets and the files themselves, so a workspace's photos are never stored twice. The link is signed and lasts an hour; Settings makes a new one each time it is opened.
+- **Built as soon as it is asked for.** The scheduled job only finishes what was cut short.
+- **One button on the website and both phones**: make it, then download it. The card shows only the newest export, because an older copy is never the one somebody wants.
+- **Photos count toward the plan's download allowance**, as they do everywhere else. The spreadsheets do not.
+
+## D192 - one customer's texts and calls open at once, as one page (amends D191)
+
+"Export their messages" on the website put a document in the export queue and said it would appear in Settings, where nothing ever showed it, so it could not be collected. The document itself was in English, printed times as raw UTC, showed a photo as an empty line, left out that a text had failed, and included the crew's private notes as if they had been said to the customer. The phones had no such export.
+
+- **The document is the answer to the request.** The server signs a link that lasts an hour and the page is written while it is read. Nothing is queued, emailed or stored, so erasing a customer leaves no copy behind.
+- **One page with everything in it**: who said what, in the business's own time, with the photos inside the page, calls, voicemail words, and which texts were not delivered. It loads nothing from anywhere, so it opens the same for an adjuster in five years. It prints, and a browser saves it as a PDF.
+- **Private notes are never in it.** They were written for the crew, not to the customer.
+- **All of it by default.** Dates are a second choice, starting from the last 30 days, counted in the business's time zone with both days included.
+- **The website saves the file and the phones open it in the browser**, where sharing and printing already are.
+- **Owners and admins only, and the owner is told when an admin does it**, which the dialog says beforehand. The link stops working if that person's access does.
+
+## D193 - an exported task list is one somebody can work from, on every app (amends D187)
+
+"Export this list" existed only on the website, and its spreadsheet was of little use to a crew: raw UTC times, no phone number, no address and no booking. A task due on a day, with no time, said "no date". It stopped at 1,000 tasks without saying so. With "Just me" on it exported everyone's tasks, because the person filter landed on the part of the read that names who is on a task.
+
+- **What a task is, one column each**: customer, phone, address, booked, due, who is on it, priority, tags, status and notes. What a task does not have is left empty.
+- **In the business's own time**, written so a spreadsheet sorts it as a date, and in the reader's language.
+- **The tasks on the list and no others**, soonest first, with the done ones after them when the list shows them. There is no limit.
+- **The same menu item on the website and both phones**, for owners and admins only, because a task names a customer.
+
+## D194 - an owner can close the workspace from any app (amends D48, D187)
+
+Closing the business's account existed only on the website, so an owner who runs everything from a phone could open an account in the app and not end it there. Settings search on the phones already found "Close this workspace" and led nowhere.
+
+- **The same card on the website and both phones**, last in the Workspace settings, for the owner only.
+- **It says what happens in the order it matters**: everyone is signed out and billing stops, the phone numbers are gone today and can't be got back, everything else is erased in 30 days, and what the law has us keep. "Export your data first" is right there.
+- **The owner types the business's name**, in any case, because the numbers can't be got back. The server asks for a code as well unless the owner has just used their authenticator app.
+- **One dialog at a time.** The code replaces the closing dialog instead of opening on top of it.
+- **How to undo it is in the email**, which reaches the owner after they have been signed out. The dialog says so instead of offering a second address to write to.

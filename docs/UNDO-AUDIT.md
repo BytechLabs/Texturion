@@ -67,7 +67,8 @@ toast on something that just vanished is the only way back.
 | Complete a task (inline) | no | undo | tap again | tap again |
 | Clear an inferred address | no | undo | re-enter | re-enter |
 | Merge two contacts (#695) | yes (the second record leaves the list) | **undo** ⁴ | **undo** ⁴ | **undo** ⁴ |
-| Bulk tag / untag contacts (#695) | no | undo | — | — |
+| Bulk tag / untag contacts (#695) | no | undo | undo | undo |
+| Bulk delete contacts | yes (they leave the list) | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 | Delete a message or note (#691) | yes | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 | Delete a conversation (#691) | yes (leaves the inbox) | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 | Delete a call or a voicemail (#691) | yes | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
@@ -95,20 +96,18 @@ checkbox you can just tap again is noise on a small screen.
 
 | Action | W | A | I | Where |
 |---|:-:|:-:|:-:|---|
-| Delete a file / attachment | **confirm** ² | — | — | `task-attachments.tsx`; no mobile surface deletes files |
+| Delete a file / attachment | **confirm** ² | confirm | confirm | `task-attachments.tsx`, `DeleteFileDialog.kt`, `Composer.swift` |
 | Delete a task | confirm | confirm with notes or files | confirm with notes or files | `task-detail-panel.tsx`, `TaskDetailScreen.kt`, `TaskDetailView.swift` |
 | Delete a contact | confirm | confirm | confirm | `contacts/[id]/page.tsx`, `ContactDetailScreen.kt`, `ContactDetailView.swift` |
 | Delete a template | confirm | confirm | confirm | `settings/templates/page.tsx`, `TemplatesSection.{kt,swift}` |
 | Leave the workspace | confirm | confirm | confirm | `leave-workspace-card.tsx`, `LeaveWorkspaceCard.{kt,swift}` |
 | Delete your account | confirm | confirm | confirm | `delete-account-card.tsx`, `DeleteAccountCard.{kt,swift}` |
 | Release a number | confirm | confirm | confirm | `number-card.tsx`, `NumbersSection.{kt,swift}` |
-| Remove a crew member | confirm | — | — | `settings/team/page.tsx`; team management is web-only |
-| Close the workspace | confirm | — | — | `close-workspace-card.tsx`; web-only |
+| Remove a crew member | confirm | confirm | confirm | `settings/team/page.tsx`, `RemoveMemberDialog.kt`, `RemoveMemberSheet.swift` |
+| Close the workspace | confirm | confirm | confirm | `close-workspace-card.tsx`, `CloseWorkspaceCard.{kt,swift}` |
 
-**A dash is "the surface does not exist here", not "unguarded".** Three of these
-are deliberately web-only — deleting files, managing the crew, and closing the
-workspace are back-office jobs done sitting down. Every destructive action that
-DOES exist on a phone is guarded on that phone.
+The phones do everything the website does (D187), so each of these is on all
+three clients and guarded the same way on each.
 
 ² Added by this audit, and it was the worst finding: a single click on a file's
 remove control deleted it and reported success. No confirmation, no undo, and
@@ -122,10 +121,10 @@ recoverable) and it never lifts an opt-out. The survivor's page shows "Merged fr
 {name}" with an Unmerge action behind a confirmation that says both of those
 things, gated like merge (`settings.manage`).
 
-Bulk contact tag and untag exist on web only: the phone lists have no selection
-mode, so there is nothing to bulk. Their undo is the other tag action over the
-rows `applied[]` says changed, so it can never strip a tag somebody already had.
-Bulk contact **delete** is a confirmation that states the count, per §1 and §4.
+The undo of a bulk contact tag or untag is the other tag action over the rows
+`applied[]` says changed, so it can never strip a tag somebody already had. Bulk
+contact **delete** asks first and states the count, per §1 and §4. The contacts go
+to the Trash, so it offers an undo as well.
 
 ⁵ Added by #691. A delete of a message, conversation, call or voicemail is not a
 destruction at the moment of the tap: the item moves to the Trash for 30 days, so

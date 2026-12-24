@@ -4,8 +4,8 @@
  *   node scripts/ops/reopen-workspace.mjs --company <uuid>
  *   node scripts/ops/reopen-workspace.mjs --company <uuid> --apply
  *
- * The product promises this in `close-workspace-card.tsx` — "email us and we
- * can undo it" — and until now there was no route, no script and no surface
+ * The email sent when a workspace closes promises this ("Reply to this email and we
+ * can undo it"), and until now there was no route, no script and no surface
  * behind that sentence. Fulfilling it meant reversing a closure by hand on a
  * schema with 37 tables.
  *

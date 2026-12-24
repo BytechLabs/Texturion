@@ -348,10 +348,7 @@ enum InboxStrings {
             "inbox.leadSourcesTitle": "Where your customers come from",
             "inbox.leadSourcesBreakdown": "New customers {new} · Returning customers {returning} · Your outreach {outreach}",
             "inbox.leadSourcesNoneSetUp":
-                "You haven't told us yet. Put a source on the numbers you "
-                + "advertise — the one on the truck, the one in the ad — and "
-                + "every call and text to them is counted from then on, with "
-                + "nobody tapping anything.",
+                "Add the places you advertise to see how many customers each one brings.",
             // #540: the door out of the paragraph above. Web has always had it;
             // both phones printed the instruction and offered no way to follow it.
             "inbox.leadSourcesSetOneUp": "Set one up",
@@ -823,11 +820,7 @@ enum InboxStrings {
             "inbox.leadSourcesTitle": "D'où viennent vos clients",
             "inbox.leadSourcesBreakdown": "Nouveaux clients {new} · Clients de retour {returning} · Vos prises de contact {outreach}",
             "inbox.leadSourcesNoneSetUp":
-                "Vous ne nous l'avez pas encore dit. Attribuez une source aux "
-                + "numéros que vous annoncez — celui sur le camion, celui dans "
-                + "la publicité — et chaque appel et texto vers ces numéros est "
-                + "compté à partir de là, sans que personne n'ait à toucher à "
-                + "quoi que ce soit.",
+                "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
             "inbox.leadSourcesSetOneUp": "En configurer une",
             "inbox.leadSourcesLeading":
                 "La majorité du travail que vous pouvez attribuer vient de {name} — "

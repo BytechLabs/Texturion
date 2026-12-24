@@ -3,16 +3,16 @@ package com.loonext.android.features.settings
 
 /** Newest first, the newest 12. */
 val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
+    WhatsNewEntry("2026-12-24", "whatsNew.closeWorkspaceOnPhonesTitle", "whatsNew.closeWorkspaceOnPhonesBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.exportTaskListTitle", "whatsNew.exportTaskListBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.exportTextsAndCallsTitle", "whatsNew.exportTextsAndCallsBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.exportOneZipTitle", "whatsNew.exportOneZipBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.auditLogEverywhereTitle", "whatsNew.auditLogEverywhereBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.leadSourcesCardTitle", "whatsNew.leadSourcesCardBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.requireTwoFactorTitle", "whatsNew.requireTwoFactorBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.severalContactsTitle", "whatsNew.severalContactsBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.filesOnThePhoneTitle", "whatsNew.filesOnThePhoneBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.inboxOnThePhoneTitle", "whatsNew.inboxOnThePhoneBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.registerInTheAppTitle", "whatsNew.registerInTheAppBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.setupInTheAppTitle", "whatsNew.setupInTheAppBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.tasksOneFormTitle", "whatsNew.tasksOneFormBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.bookBeforeChoosingWhoTitle", "whatsNew.bookBeforeChoosingWhoBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.joinFromInviteTitle", "whatsNew.joinFromInviteBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.removedTeammateWorkTitle", "whatsNew.removedTeammateWorkBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.bookedVisitsReachCustomersTitle", "whatsNew.bookedVisitsReachCustomersBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.tasksOneListTitle", "whatsNew.tasksOneListBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.plannerOneWeekTitle", "whatsNew.plannerOneWeekBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.bookedPeopleAssignedTitle", "whatsNew.bookedPeopleAssignedBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.forYouNeedsAnswerTitle", "whatsNew.forYouNeedsAnswerBody"),
 )

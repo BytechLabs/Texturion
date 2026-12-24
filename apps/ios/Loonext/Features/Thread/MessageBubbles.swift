@@ -15,6 +15,10 @@ struct MessageBubbleActions {
     /// #691: delete this message or note. Nil hides the menu item, which is how
     /// a member without `records.delete` never sees it.
     var onDelete: (@MainActor () -> Void)? = nil
+    /// Nil when the member may not write notes.
+    var onAddFiles: (@MainActor (NoteFileSource) -> Void)? = nil
+    /// Only a note's files can be deleted. What a customer sent or was sent stays.
+    var onDeleteFile: (@MainActor (AttachmentSummary) -> Void)? = nil
     var onSendAgain: (@MainActor () -> Void)? = nil
     var onCall: (@MainActor () -> Void)? = nil
 }
@@ -33,6 +37,7 @@ struct MessageBubble: View {
     let actions: MessageBubbleActions
     var onSelectPhone: (@MainActor (String) -> Void)? = nil
     var reaction: String? = nil
+    var isGettingFiles = false
 
     @State private var selectingText = false
     @Environment(\.appLocale) private var appLocale
@@ -48,10 +53,14 @@ struct MessageBubble: View {
                 .recordContextMenu(
                     messageActions(
                         message,
-                        viewer: RecordViewer(canWrite: true, canDelete: actions.onDelete != nil)
+                        viewer: RecordViewer(
+                            canWrite: actions.onAddFiles != nil,
+                            canDelete: actions.onDelete != nil
+                        ),
+                        fileSources: NoteFileSource.available
                     ),
                     exactTime: bubbleExactTime,
-                    onSelect: { id, _ in perform(id) }
+                    onSelect: perform
                 )
             if let reaction {
                 Text(reaction)
@@ -172,6 +181,11 @@ struct MessageBubble: View {
 
             if note {
                 media
+                if isGettingFiles {
+                    Text(AppStrings.translate(appLocale, "thread.addingFiles"))
+                        .font(.golos(12))
+                        .foregroundStyle(BrandColor.muted700)
+                }
                 if let taskLink = message.task ?? message.promoted_task {
                     Button {
                         actions.onOpenTask(taskLink.id)
@@ -210,18 +224,32 @@ struct MessageBubble: View {
     @ViewBuilder
     private var media: some View {
         ForEach(imageAttachments, id: \.id) { attachment in
-            SignedAttachmentImage(attachment: attachment, mintUrl: mintAttachmentUrl)
+            SignedAttachmentImage(
+                attachment: attachment,
+                mintUrl: mintAttachmentUrl,
+                onDelete: deleteAction(for: attachment)
+            )
         }
         ForEach(audioAttachments, id: \.id) { attachment in
-            SignedAudioAttachment(attachment: attachment, mintUrl: mintAttachmentUrl)
+            SignedAudioAttachment(
+                attachment: attachment,
+                mintUrl: mintAttachmentUrl,
+                onDelete: deleteAction(for: attachment)
+            )
         }
         ForEach(otherAttachments, id: \.id) { attachment in
             AttachmentFileChip(
                 attachment: attachment,
                 mintUrl: mintAttachmentUrl,
-                onOpen: { onOpenFile(attachment) }
+                onOpen: { onOpenFile(attachment) },
+                onDelete: deleteAction(for: attachment)
             )
         }
+    }
+
+    private func deleteAction(for attachment: AttachmentSummary) -> (@MainActor () -> Void)? {
+        guard note, let delete = actions.onDeleteFile else { return nil }
+        return { delete(attachment) }
     }
 
     private var imageAttachments: [AttachmentSummary] {
@@ -297,7 +325,7 @@ struct MessageBubble: View {
     }
 
     /// Runs one action from the menu. The ids are `MessageActionId`'s.
-    private func perform(_ id: String) {
+    private func perform(_ id: String, choice: String?) {
         switch id {
         case MessageActionId.copyText:
             Haptics.tap()
@@ -320,6 +348,9 @@ struct MessageBubble: View {
         case MessageActionId.makeTask:
             Haptics.confirm()
             actions.onMakeTask()
+        case MessageActionId.addFiles:
+            Haptics.tap()
+            if let source = choice.flatMap(NoteFileSource.init(rawValue:)) { actions.onAddFiles?(source) }
         case MessageActionId.delete:
             Haptics.tap()
             actions.onDelete?()
@@ -659,6 +690,7 @@ struct DayDividerLine: View {
 struct SignedAttachmentImage: View {
     let attachment: AttachmentSummary
     let mintUrl: @MainActor (String, String) async throws -> String
+    var onDelete: (@MainActor () -> Void)?
 
     @State private var url: URL?
     @State private var mintKey = 0
@@ -699,7 +731,8 @@ struct SignedAttachmentImage: View {
                                 contentType: attachment.content_type,
                                 fileName: attachment.file_name,
                                 previewImage: image,
-                                mintOriginal: { try await mintUrl(attachment.id, "original") }
+                                mintOriginal: { try await mintUrl(attachment.id, "original") },
+                                onDelete: onDelete
                             )
                         }
                     case .failure:

@@ -21,6 +21,7 @@ const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
 const OTHER_COMPANY = "99999999-0000-4000-8000-000000000099";
 const OWNER_ID = "10000000-aaaa-4000-8000-000000000001";
 const TRUCK = "eeeeeeee-0000-4000-8000-0000000000f1";
+const SIGN = "eeeeeeee-0000-4000-8000-0000000000f2";
 const THEIRS = "eeeeeeee-0000-4000-8000-0000000000f9";
 
 afterEach(() => {
@@ -28,11 +29,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function buildHarness(sources: Record<string, unknown>[] = []) {
+function buildHarness(sources: Record<string, unknown>[] = [], numbers: Record<string, unknown>[] = []) {
   const env = completeEnv();
   const rest = new FakeRest(env);
   rest.table("lead_sources", {}, [["company_id", "name"]]);
   rest.table("audit_log");
+  rest.table("phone_numbers");
+  for (const row of numbers) rest.insert("phone_numbers", row);
   for (const row of sources) rest.insert("lead_sources", row);
 
   const app = new Hono<AppEnv>();
@@ -77,18 +80,57 @@ describe("#301 lead sources", () => {
     await expect(res.json()).resolves.toEqual({ data: [] });
   });
 
-  it("LS-R2: a duplicate name says which, and says why it matters", async () => {
-    // The commonest way this call fails, because an ARCHIVED source still
-    // holds the name — and two identical names is a report that cannot tell
-    // them apart.
+  it("says which numbers each source is on", async () => {
+    const harness = buildHarness(
+      [
+        { id: TRUCK, company_id: COMPANY_ID, name: "Truck", archived_at: null, created_at: "2026-12-01T00:00:00Z" },
+        { id: SIGN, company_id: COMPANY_ID, name: "Yard sign", archived_at: null, created_at: "2026-12-01T00:00:00Z" },
+      ],
+      [
+        { id: "n-1", company_id: COMPANY_ID, lead_source_id: TRUCK },
+        { id: "n-2", company_id: COMPANY_ID, lead_source_id: null },
+      ],
+    );
+    const res = await harness.request("/v1/lead-sources");
+    const { data } = await res.json<{ data: { name: string; number_ids: string[] }[] }>();
+    expect(data.map((row) => [row.name, row.number_ids])).toEqual([
+      ["Truck", ["n-1"]],
+      ["Yard sign", []],
+    ]);
+  });
+
+  it("takes an archived source off its number", async () => {
+    const harness = buildHarness(
+      [{ id: TRUCK, company_id: COMPANY_ID, name: "Truck", archived_at: null }],
+      [
+        { id: "n-1", company_id: COMPANY_ID, lead_source_id: TRUCK },
+        { id: "n-2", company_id: COMPANY_ID, lead_source_id: SIGN },
+      ],
+    );
+    const res = await harness.request(`/v1/lead-sources/${TRUCK}`, json({ archived: true }, "PATCH"));
+    expect(res.status).toBe(200);
+    expect(harness.rest.rows("phone_numbers").map((row) => row.lead_source_id)).toEqual([null, SIGN]);
+  });
+
+  it("LS-R2: a name they archived comes back instead of being refused", async () => {
     const harness = buildHarness([
-      { id: TRUCK, company_id: COMPANY_ID, name: "Truck", archived_at: null },
+      { id: TRUCK, company_id: COMPANY_ID, name: "Truck", archived_at: "2026-11-01T00:00:00Z", created_at: "2026-10-01T00:00:00Z" },
+    ]);
+    const res = await harness.request("/v1/lead-sources", json({ name: "truck" }));
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ id: TRUCK, name: "Truck", archived_at: null });
+    expect(harness.rest.rows("lead_sources")).toHaveLength(1);
+    expect(harness.rest.rows("lead_sources")[0].archived_at).toBeNull();
+  });
+
+  it("LS-R2: a name they already use answers with that source", async () => {
+    const harness = buildHarness([
+      { id: TRUCK, company_id: COMPANY_ID, name: "Truck", archived_at: null, created_at: "2026-10-01T00:00:00Z" },
     ]);
     const res = await harness.request("/v1/lead-sources", json({ name: "Truck" }));
-    expect(res.status).toBe(422);
-    const text = await res.text();
-    expect(text).toContain("already have a source called");
-    expect(text).toMatch(/archived/i);
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ id: TRUCK });
+    expect(harness.rest.rows("audit_log")).toHaveLength(0);
   });
 
   it("LS-R3: another workspace's source is refused", async () => {

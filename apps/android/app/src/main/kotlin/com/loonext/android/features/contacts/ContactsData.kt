@@ -5,6 +5,7 @@ import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactAddressBody
 import com.loonext.android.core.model.ContactAddressCreated
+import com.loonext.android.core.model.ContactBulkResult
 import com.loonext.android.core.model.ContactFieldDef
 import com.loonext.android.core.model.ContactPhoneBody
 import com.loonext.android.core.model.ContactPhoneCreated
@@ -26,9 +27,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.time.Clock
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /** Field limits mirrored client-side (server is authoritative). */
@@ -40,6 +44,9 @@ const val CONTACT_EMAIL_MAX = 254
 const val CONTACT_NOTES_MAX = 5000
 
 @Serializable
+data class HistoryLink(val url: String)
+
+@Serializable
 data class CustomerErasure(
     val state: String,
     val date: String? = null,
@@ -49,6 +56,9 @@ data class CustomerErasure(
     @Serializable
     data class Counts(val conversations: Int, val messages: Int, val calls: Int, val tasks: Int)
 }
+
+/** The most contacts the server changes or exports in one request. */
+private const val PICKED_LIMIT = 200
 
 /** Contacts feature data access (detail, edits, consent, import/export). */
 class ContactMutations(private val api: ApiClient, baseUrl: String) {
@@ -63,6 +73,23 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
 
     suspend fun erase(companyId: String, contactId: String, confirmation: String): CustomerErasure =
         api.post("/v1/contacts/$contactId/erase", buildJsonObject { put("confirmation", confirmation) }, companyId = companyId)
+
+    /** A link that opens every text, photo and call with this customer as one page. Without days, all of them. */
+    suspend fun historyLink(
+        companyId: String,
+        contactId: String,
+        locale: String,
+        from: LocalDate?,
+        to: LocalDate?,
+    ): HistoryLink = api.post(
+        "/v1/contacts/$contactId/document",
+        buildJsonObject {
+            put("lang", locale)
+            if (from != null) put("from", from.toString())
+            if (to != null) put("to", to.toString())
+        },
+        companyId = companyId,
+    )
 
     suspend fun members(companyId: String): Page<Member> =
         api.get("/v1/members", companyId = companyId)
@@ -250,13 +277,45 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
     suspend fun voicemail(companyId: String, sessionId: String): ContactVoicemailPlayback =
         api.get("/v1/calls/$sessionId/voicemail", companyId = companyId)
 
-    /** Raw UTF-8-BOM CSV (respects the list's q filter; ≤50k rows). */
-    suspend fun exportCsv(companyId: String, q: String?): String = api.raw(
-        "GET",
-        "/v1/contacts/export",
-        query = mapOf("q" to q),
-        companyId = companyId,
-    )
+    /** Raw UTF-8-BOM CSV of what the search and the tag leave on the list (≤50k rows). */
+    suspend fun exportCsv(companyId: String, q: String? = null, tagId: String? = null): String =
+        export(companyId, mapOf("q" to q, "tag_id" to tagId))
+
+    /** The same file with only the contacts in [ids]. */
+    suspend fun exportPicked(companyId: String, ids: List<String>): String {
+        val parts = ids.chunked(PICKED_LIMIT).map { export(companyId, mapOf("ids" to it.joinToString(","))) }
+        // Every answer starts with the same header row, which the file needs once.
+        val moreRows = parts.drop(1).map { it.substringAfter('\n', missingDelimiterValue = "") }
+        return (parts.take(1) + moreRows.filter { it.isNotEmpty() }).joinToString("\r\n")
+    }
+
+    private suspend fun export(companyId: String, query: Map<String, String?>): String =
+        api.raw("GET", "/v1/contacts/export", query = query, companyId = companyId)
+
+    /** The ids whose tags changed: one that already matched, or is gone, is left out. */
+    suspend fun changeTag(companyId: String, ids: List<String>, tagId: String, isAdding: Boolean): List<String> =
+        changePicked(companyId, if (isAdding) "add_tag" else "remove_tag", ids, tagId)
+
+    /** To the Trash. The ids that went: one that is already gone is left out. */
+    suspend fun deleteAll(companyId: String, ids: List<String>): List<String> =
+        changePicked(companyId, "delete", ids)
+
+    private suspend fun changePicked(
+        companyId: String,
+        action: String,
+        ids: List<String>,
+        tagId: String? = null,
+    ): List<String> = ids.chunked(PICKED_LIMIT).flatMap { chunk ->
+        api.post<ContactBulkResult, JsonObject>(
+            "/v1/contacts/bulk",
+            buildJsonObject {
+                put("action", action)
+                putJsonArray("ids") { chunk.forEach { add(it) } }
+                if (tagId != null) put("tag_id", tagId)
+            },
+            companyId = companyId,
+        ).applied.map { it.id }
+    }
 
     /**
      * Admin CSV import: multipart 'file' plus the #226 consent attestation,

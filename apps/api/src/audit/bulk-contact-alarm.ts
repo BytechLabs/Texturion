@@ -33,6 +33,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderEmailHtml } from "../email/html";
 import { sendEmail } from "../email/resend";
 import type { Env } from "../env";
+import { afterResponse } from "../http/after-response";
 import { captureException } from "../observability/capture";
 
 /** What happened to the contacts, in the words the email uses. */
@@ -89,12 +90,7 @@ export function alarmOnBulkContactAccess(
   alarm: BulkContactAlarm,
 ): void {
   const work = deliver(env, db, alarm);
-  try {
-    c.executionCtx.waitUntil(work);
-  } catch {
-    // No execution context (tests, and the `app.request()` path): the promise
-    // is already running and already swallows its own failures.
-  }
+  afterResponse(c, work);
 }
 
 async function deliver(

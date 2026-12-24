@@ -58,6 +58,7 @@ const NOT_A_FILTER: Record<string, string> = {
   schedule_after: "the start of the visible calendar or map window",
   include_count: "asks for the number of matches alongside a page",
   calendar_undated: "counts matching tasks that cannot appear on the calendar",
+  lang: "the language of an exported list's headings",
   textable: "limits the share picker to conversations the member can text",
   ids: "the specific rows a badge request is about",
   conversation_id:

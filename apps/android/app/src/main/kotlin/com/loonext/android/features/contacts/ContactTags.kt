@@ -2,6 +2,7 @@ package com.loonext.android.features.contacts
 
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.layout.Arrangement
+import com.loonext.android.ui.common.AddChip
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,10 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
@@ -93,13 +92,7 @@ fun ContactTagsRow(
                     },
                 )
             }
-            AssistChip(
-                onClick = { picking = true },
-                label = { Text(t("contactsTasks.tagAdd")) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(IconSize.Default))
-                },
-            )
+            AddChip(t("contactsTasks.tagAdd"), onClick = { picking = true })
         }
     }
 

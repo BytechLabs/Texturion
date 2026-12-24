@@ -165,7 +165,7 @@ private let settingsMoreNumbersEn: [String: String] = [
     "settingsMore.statusSettingUp": "Setting up",
     "settingsMore.teammate": "Teammate",
     "settingsMore.thisNumber": "this number",
-    "settingsMore.typeToConfirm": "Type {number} to confirm",
+    "settingsMore.typeToConfirm": "Type {text} to confirm",
     "settingsMore.whatYouReach": "What you can reach",
     "settingsMore.whatYouReachDesc":
         "Some of this workspace's numbers are not shared with you. Here is "
@@ -231,7 +231,7 @@ private let settingsMoreNumbersFr: [String: String] = [
     "settingsMore.statusSettingUp": "Configuration en cours",
     "settingsMore.teammate": "Coéquipier",
     "settingsMore.thisNumber": "ce numéro",
-    "settingsMore.typeToConfirm": "Tapez {number} pour confirmer",
+    "settingsMore.typeToConfirm": "Tapez {text} pour confirmer",
     "settingsMore.whatYouReach": "Ce que vous pouvez joindre",
     "settingsMore.whatYouReachDesc":
         "Certains numéros de cet espace de travail ne sont pas partagés avec "
@@ -729,7 +729,6 @@ private let settingsMoreProfileEn: [String: String] = [
     "settingsMore.account": "Account",
     "settingsMore.atLeast8": "At least 8 characters.",
     "settingsMore.changeEmail": "Change email",
-    "settingsMore.changePassword": "Change or set password",
     "settingsMore.codeFromEmail": "Code from the email",
     "settingsMore.emailConfirmSent":
         "Check both inboxes. Confirmation links went to your old and new "
@@ -739,9 +738,6 @@ private let settingsMoreProfileEn: [String: String] = [
     "settingsMore.nameSaved": "Name saved.",
     "settingsMore.newEmail": "New email",
     "settingsMore.newPassword": "New password",
-    "settingsMore.passwordOauthNote":
-        "If you signed up with Google or Apple, this sets a password you can "
-        + "also sign in with.",
     "settingsMore.passwordTooShort": "Use at least 8 characters.",
     "settingsMore.passwordUpdated": "Password updated.",
     "settingsMore.reauthCodeNote":
@@ -763,7 +759,6 @@ private let settingsMoreProfileFr: [String: String] = [
     "settingsMore.account": "Compte",
     "settingsMore.atLeast8": "Au moins 8 caractères.",
     "settingsMore.changeEmail": "Changer le courriel",
-    "settingsMore.changePassword": "Changer ou définir le mot de passe",
     "settingsMore.codeFromEmail": "Code reçu par courriel",
     "settingsMore.emailConfirmSent":
         "Vérifiez les deux boîtes de réception. Des liens de confirmation ont "
@@ -774,9 +769,6 @@ private let settingsMoreProfileFr: [String: String] = [
     "settingsMore.nameSaved": "Nom enregistré.",
     "settingsMore.newEmail": "Nouveau courriel",
     "settingsMore.newPassword": "Nouveau mot de passe",
-    "settingsMore.passwordOauthNote":
-        "Si vous vous êtes inscrit avec Google ou Apple, ceci définit un mot "
-        + "de passe avec lequel vous pourrez aussi vous connecter.",
     "settingsMore.passwordTooShort": "Utilisez au moins 8 caractères.",
     "settingsMore.passwordUpdated": "Mot de passe mis à jour.",
     "settingsMore.reauthCodeNote":
@@ -1261,6 +1253,26 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.blockedNumbersReason": "Reason: {reason}",
     "settingsMore.blockedNumbersUnblock": "Unblock",
     "settingsMore.blockedNumbersBlock": "Block",
+    "settingsMore.sectionAuditLog": "Audit log",
+    "settingsMore.sectionAuditLogBlurb": "Who changed what in the last 12 months",
+    "settingsMore.auditPerson": "Person",
+    "settingsMore.auditChange": "Change",
+    "settingsMore.auditAllChanges": "All changes",
+    "settingsMore.auditWhen": "When",
+    "settingsMore.auditAnyTime": "Any time",
+    "settingsMore.auditLastWeek": "Last 7 days",
+    "settingsMore.auditKindTeam": "Team",
+    "settingsMore.auditKindCustomers": "Customers",
+    "settingsMore.auditKindDeletions": "Deletions and exports",
+    "settingsMore.auditKindNumbers": "Phone numbers",
+    "settingsMore.auditKindSettings": "Settings",
+    "settingsMore.auditKindBilling": "Billing and account",
+    "settingsMore.auditShowOlder": "Show older",
+    "settingsMore.auditEmpty": "No changes yet",
+    "settingsMore.auditEmptyBody":
+        "Changes to your team, numbers and settings show up here.",
+    "settingsMore.auditNoMatch": "No changes match",
+    "settingsMore.auditExported": "Audit log saved",
     "settingsMore.sectionPayments": "Getting paid",
     "settingsMore.sectionPaymentsBlurb":
         "Take a deposit or a final payment straight from a conversation",
@@ -1336,6 +1348,27 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.blockedNumbersReason": "Raison : {reason}",
     "settingsMore.blockedNumbersUnblock": "Débloquer",
     "settingsMore.blockedNumbersBlock": "Bloquer",
+    "settingsMore.sectionAuditLog": "Journal d'audit",
+    "settingsMore.sectionAuditLogBlurb": "Qui a changé quoi depuis 12 mois",
+    "settingsMore.auditPerson": "Personne",
+    "settingsMore.auditChange": "Changement",
+    "settingsMore.auditAllChanges": "Tous les changements",
+    "settingsMore.auditWhen": "Quand",
+    "settingsMore.auditAnyTime": "N'importe quand",
+    "settingsMore.auditLastWeek": "7 derniers jours",
+    "settingsMore.auditKindTeam": "Équipe",
+    "settingsMore.auditKindCustomers": "Clients",
+    "settingsMore.auditKindDeletions": "Suppressions et exportations",
+    "settingsMore.auditKindNumbers": "Numéros de téléphone",
+    "settingsMore.auditKindSettings": "Paramètres",
+    "settingsMore.auditKindBilling": "Facturation et compte",
+    "settingsMore.auditShowOlder": "Afficher plus ancien",
+    "settingsMore.auditEmpty": "Aucun changement pour l'instant",
+    "settingsMore.auditEmptyBody":
+        "Les changements à votre équipe, à vos numéros et à vos paramètres "
+        + "apparaissent ici.",
+    "settingsMore.auditNoMatch": "Aucun changement ne correspond",
+    "settingsMore.auditExported": "Journal d'audit enregistré",
     "settingsMore.sectionPayments": "Encaisser les paiements",
     "settingsMore.sectionPaymentsBlurb":
         "Prenez un acompte ou un paiement final directement depuis une "
@@ -1460,6 +1493,24 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
         + "six-digit code it shows. We will give you backup codes for the day "
         + "you lose the phone.",
     "settingsMore.twoFactorOff": "Two-factor authentication is off.",
+    "settingsMore.graceDays": "{count} days",
+    "settingsMore.graceLabel": "Time to set it up",
+    "settingsMore.graceNone": "None, starts now",
+    "settingsMore.graceNoneWarning":
+        "Anyone without it is locked out until they set it up.",
+    "settingsMore.graceNoneYou": "You don't have it yet.",
+    "settingsMore.requireTwoFactor": "Require two-factor for everyone",
+    "settingsMore.requireTwoFactorBody":
+        "We email everyone the deadline and how to set it up. After that, nobody "
+        + "gets in without it.",
+    "settingsMore.requireTwoFactorConfirm": "Require two-factor",
+    "settingsMore.requireTwoFactorOff":
+        "Without it, a stolen password is enough to text your customers as you.",
+    "settingsMore.requireTwoFactorTitle": "Require two-factor for everyone?",
+    "settingsMore.securityTitle": "Security",
+    "settingsMore.twoFactorInForce": "Nobody gets in without it.",
+    "settingsMore.twoFactorRequiredFrom": "Required from {when}.",
+    "settingsMore.twoFactorTeamReady": "{enrolled} of {total} people have set it up.",
     "settingsMore.twoFactorOn": "Two-factor authentication is on.",
     "settingsMore.twoFactorTitle": "Two-factor authentication",
 ]
@@ -1535,6 +1586,24 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
         + "donnerons des codes de secours pour le jour où vous perdrez le "
         + "téléphone.",
     "settingsMore.twoFactorOff": "L'authentification à deux facteurs est désactivée.",
+    "settingsMore.graceDays": "{count} jours",
+    "settingsMore.graceLabel": "Délai pour la configurer",
+    "settingsMore.graceNone": "Aucun, dès maintenant",
+    "settingsMore.graceNoneWarning":
+        "Toute personne qui ne l'a pas est bloquée jusqu'à ce qu'elle la configure.",
+    "settingsMore.graceNoneYou": "Vous ne l'avez pas encore.",
+    "settingsMore.requireTwoFactor": "Exiger la double authentification pour tout le monde",
+    "settingsMore.requireTwoFactorBody":
+        "Nous envoyons à tout le monde la date limite et la marche à suivre par "
+        + "courriel. Ensuite, personne n'entre sans elle.",
+    "settingsMore.requireTwoFactorConfirm": "Exiger",
+    "settingsMore.requireTwoFactorOff":
+        "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
+    "settingsMore.requireTwoFactorTitle": "Exiger la double authentification pour tout le monde ?",
+    "settingsMore.securityTitle": "Sécurité",
+    "settingsMore.twoFactorInForce": "Personne n'entre sans elle.",
+    "settingsMore.twoFactorRequiredFrom": "Exigée à partir du {when}.",
+    "settingsMore.twoFactorTeamReady": "{enrolled} personnes sur {total} l'ont configurée.",
     "settingsMore.twoFactorOn": "L'authentification à deux facteurs est active.",
     "settingsMore.twoFactorTitle": "Authentification à deux facteurs",
 ]
@@ -2291,13 +2360,22 @@ private let settingsMoreIosPortFr: [String: String] = [
 ]
 
 private let settingsMoreIosExportEn: [String: String] = [
-    "settingsMore.dataExport": "Data export",
+    "settingsMore.usageExportTitle": "Usage export",
     "settingsMore.exportAlreadyBuilding":
-        "One is already being put together. It will appear under Data "
-        + "export.",
-    "settingsMore.exportBuildingNow":
-        "Usually ready within 15 minutes. It will appear under Data export.",
+        "Another one is still being put together. Ask again once it's ready.",
     "settingsMore.exportCheckAgain": "Check again",
+    "settingsMore.exportDataTitle": "Export your data",
+    "settingsMore.exportDataDescription":
+        "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every "
+        + "photo, file and voicemail in a folder for each contact.",
+    "settingsMore.exportDataAction": "Export my data",
+    "settingsMore.exportDataBuilding": "Putting it together. We'll email you when it's ready.",
+    "settingsMore.exportDataFailed": "The last export didn't finish. Try again.",
+    "settingsMore.exportDataDownload": "Download",
+    "settingsMore.exportDataDownloadSize": "Download ({size})",
+    "settingsMore.exportDataDownloadPart": "Download {number} of {total} ({size})",
+    "settingsMore.exportDataKept": "Made on {made}. We delete it on {deleted}.",
+    "settingsMore.exportDataAgain": "Make a new one",
     "settingsMore.exportDidNotFinish": "It didn't finish. Ask for another one.",
     "settingsMore.exportFrom": "From",
     "settingsMore.exportLinksExpired":
@@ -2314,22 +2392,29 @@ private let settingsMoreIosExportEn: [String: String] = [
         "Your texts, calls and storage for a period, as a file for whoever "
         + "does your books.",
     "settingsMore.exportUsageNote":
-        "It counts what we measured — it is not a copy of your Stripe "
-        + "invoice, and nothing on it is priced. It is put together in the "
-        + "background and appears under Data export.",
+        "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
     "settingsMore.startIt": "Start it",
     "settingsMore.starting": "Starting…",
 ]
 
 private let settingsMoreIosExportFr: [String: String] = [
-    "settingsMore.dataExport": "Exportation de données",
+    "settingsMore.usageExportTitle": "Exportation de l'utilisation",
     "settingsMore.exportAlreadyBuilding":
-        "Une exportation est déjà en préparation. Elle apparaîtra sous "
-        + "Exportation de données.",
-    "settingsMore.exportBuildingNow":
-        "Généralement prête dans les 15 minutes. Elle apparaîtra sous Exportation de "
-        + "données.",
+        "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
     "settingsMore.exportCheckAgain": "Vérifier de nouveau",
+    "settingsMore.exportDataTitle": "Exporter vos données",
+    "settingsMore.exportDataDescription":
+        "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et "
+        + "chaque photo, fichier et message vocal dans un dossier par client.",
+    "settingsMore.exportDataAction": "Exporter mes données",
+    "settingsMore.exportDataBuilding": "En préparation. Nous vous écrirons quand ce sera prêt.",
+    "settingsMore.exportDataFailed":
+        "La dernière exportation ne s'est pas terminée. Réessayez.",
+    "settingsMore.exportDataDownload": "Télécharger",
+    "settingsMore.exportDataDownloadSize": "Télécharger ({size})",
+    "settingsMore.exportDataDownloadPart": "Télécharger {number} sur {total} ({size})",
+    "settingsMore.exportDataKept": "Créée le {made}. Nous la supprimons le {deleted}.",
+    "settingsMore.exportDataAgain": "En créer une nouvelle",
     "settingsMore.exportDidNotFinish": "Elle n'a pas abouti. Demandez-en une autre.",
     "settingsMore.exportFrom": "Du",
     "settingsMore.exportLinksExpired":
@@ -2347,10 +2432,8 @@ private let settingsMoreIosExportFr: [String: String] = [
         "Vos textos, vos appels et votre stockage pour une période, sous "
         + "forme de fichier pour la personne qui tient vos livres.",
     "settingsMore.exportUsageNote":
-        "Le fichier compte ce que nous avons mesuré — ce n'est pas une "
-        + "copie de votre facture Stripe, et rien n'y est chiffré en dollars. "
-        + "Il est assemblé en arrière-plan et apparaît sous Exportation de "
-        + "données.",
+        "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas "
+        + "une copie de votre facture Stripe.",
     "settingsMore.startIt": "Lancer",
     "settingsMore.starting": "Démarrage…",
 ]

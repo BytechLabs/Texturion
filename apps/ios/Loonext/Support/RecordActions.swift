@@ -293,10 +293,16 @@ enum MessageActionId {
     static let done = "done"
     static let makeTask = "make-task"
     static let pin = "pin"
+    static let addFiles = "add-files"
     static let delete = "delete"
 }
 
-func messageActions(_ message: Message, viewer: RecordViewer) -> [RecordAction] {
+func messageActions(
+    _ message: Message,
+    viewer: RecordViewer,
+    /// A simulator has no camera.
+    fileSources: [NoteFileSource] = NoteFileSource.allCases
+) -> [RecordAction] {
     let note = message.direction == MessageDirection.note
     return [
         RecordAction(
@@ -324,6 +330,11 @@ func messageActions(_ message: Message, viewer: RecordViewer) -> [RecordAction] 
         RecordAction(
             id: MessageActionId.pin, labelKey: "recordMenu.pin",
             group: .state, checked: message.pinned_at != nil
+        ),
+        RecordAction(
+            id: MessageActionId.addFiles, labelKey: "recordMenu.addFiles",
+            group: .attachments, allowed: note && viewer.canWrite,
+            submenu: fileSources.map { RecordSubAction(id: $0.rawValue, labelKey: $0.labelKey) }
         ),
         RecordAction(
             id: MessageActionId.delete,
@@ -490,6 +501,7 @@ enum ContactActionId {
     static let open = "open"
     static let text = "text"
     static let call = "call"
+    static let export = "export"
     static let unblock = "unblock"
     static let block = "block"
     static let optIn = "opt-in"
@@ -508,6 +520,8 @@ struct ContactActionsInput: Sendable {
     let blocked: Bool?
     let canBlock: Bool
     let canDelete: Bool
+    /// Take a copy of the texts and calls. Only on the contact's own screen.
+    let canExport: Bool
 }
 
 func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
@@ -523,6 +537,10 @@ func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
         RecordAction(
             id: ContactActionId.call, labelKey: "recordMenu.call",
             group: .primary, allowed: input.canOpen
+        ),
+        RecordAction(
+            id: ContactActionId.export, labelKey: "recordMenu.exportHistory",
+            group: .primary, allowed: input.canExport && !input.canOpen
         ),
         input.blocked == true
             ? RecordAction(

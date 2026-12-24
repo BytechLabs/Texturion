@@ -207,7 +207,7 @@ describe("GET /v1/tasks: the #690 filters", () => {
     stubFetch(jwksRoute(auth), members(), noRules(), list.route, ...tail());
     await request("GET", "/v1/tasks?source=call");
     expect(list.calls[0].url.searchParams.get("task_done_at")).toBeNull();
-    expect(list.calls[0].url.searchParams.get("task_assignees.user_id")).toBeNull();
+    expect(list.calls[0].url.searchParams.get("person_filter.user_id")).toBeNull();
   });
 
   it("all assignees includes open and done work unless status is requested", async () => {
@@ -220,7 +220,7 @@ describe("GET /v1/tasks: the #690 filters", () => {
     expect(list.calls[0].url.searchParams.get("task_done_at")).toBeNull();
     expect(list.calls[1].url.searchParams.get("task_done_at")).toBe("not.is.null");
     for (const { url } of list.calls) {
-      expect(url.searchParams.get("task_assignees.user_id")).toBeNull();
+      expect(url.searchParams.get("person_filter.user_id")).toBeNull();
     }
   });
 

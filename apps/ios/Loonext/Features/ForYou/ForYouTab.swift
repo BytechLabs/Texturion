@@ -245,6 +245,10 @@ struct ForYouTab: View {
                     company: me.company,
                     onOpenContacts: { AppRouter.shared.openContacts = true },
                     onOpenSettings: { AppRouter.shared.openSettingsSection = $0 },
+                    onOpenLeadSources: {
+                        AppRouter.shared.openSettingsAnchor = leadSourcesAnchor
+                        AppRouter.shared.openSettingsSection = .numbers
+                    },
                     // #508: arm the destination BEFORE the tab switch, so the
                     // inbox reads it whether it is already on screen or gets
                     // composed by the switch. The token makes a second tap
@@ -562,6 +566,7 @@ struct ForYouList: View {
     /// #310/#503: the waiting-room card's doors. Required — see WhileYouWait.
     let onOpenContacts: @MainActor () -> Void
     let onOpenSettings: @MainActor (SettingsSection) -> Void
+    let onOpenLeadSources: @MainActor () -> Void
     /// #508: the response-time card's unanswered row. Required — see the card.
     let onOpenUnanswered: @MainActor () -> Void
     /// #540: the panels this member has put away. Empty for almost everybody.
@@ -880,7 +885,7 @@ struct ForYouList: View {
         case "lead_sources":
             LeadSourcesCard(
                 report: leadSources,
-                onSetUpSources: { onOpenSettings(.numbers) }
+                onSetUpSources: onOpenLeadSources
             )
         default:
             EmptyView()
@@ -1719,6 +1724,7 @@ private func previewCall(
         company: nil,
         onOpenContacts: {},
         onOpenSettings: { _ in },
+        onOpenLeadSources: {},
         onOpenUnanswered: {},
         // #540: previews render the whole screen — nothing put away.
         hidden: [],
@@ -1764,6 +1770,7 @@ private func previewCall(
         company: nil,
         onOpenContacts: {},
         onOpenSettings: { _ in },
+        onOpenLeadSources: {},
         onOpenUnanswered: {},
         // #540: previews render the whole screen — nothing put away.
         hidden: [],
@@ -1828,6 +1835,7 @@ private func previewCall(
         company: nil,
         onOpenContacts: {},
         onOpenSettings: { _ in },
+        onOpenLeadSources: {},
         onOpenUnanswered: {},
         // #540: previews render the whole screen — nothing put away.
         hidden: [],

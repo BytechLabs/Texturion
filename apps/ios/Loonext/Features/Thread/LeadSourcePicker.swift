@@ -31,13 +31,14 @@ struct LeadSourcePicker: View {
     let controller: ThreadController
     let detail: ConversationDetail
     let sources: [LeadSource]
-    /// #726: where lead sources are managed; nil for someone who cannot add one.
-    var onAddSource: (@MainActor () -> Void)? = nil
+    let canAdd: Bool
+    let onAdded: @MainActor (LeadSource) -> Void
 
     /// #726: held per conversation. Read through `shown`, so a thread never
     /// draws the last thread's choice, not even for the frame before it loads.
     @State private var held: LeadSourceChoice?
     @State private var pending = false
+    @State private var isAdding = false
     @State private var saveError: String?
 
     @Environment(\.appLocale) private var appLocale
@@ -81,20 +82,35 @@ struct LeadSourcePicker: View {
                         .foregroundStyle(.secondary)
                 }
 
-                LeadSourceChips(
-                    options: options,
-                    current: current,
-                    pending: pending,
-                    onChoose: choose,
-                    onAddSource: onAddSource
-                )
+                if isAdding {
+                    LeadSourceNameForm(
+                        saveLabel: AppStrings.translate(appLocale, "settings.addAction"),
+                        onSave: { name in
+                            let added = try await controller.createLeadSource(name)
+                            onAdded(added)
+                            choose(added.id)
+                        },
+                        onClose: { isAdding = false }
+                    )
+                } else {
+                    LeadSourceChips(
+                        options: options,
+                        current: current,
+                        pending: pending,
+                        onChoose: choose,
+                        onAdd: canAdd ? { isAdding = true } : nil
+                    )
+                }
                 if let saveError {
                     Text(saveError)
                         .font(.footnote)
                         .foregroundStyle(BrandColor.destructive)
                 }
             }
-            .onChange(of: detail.id) { saveError = nil }
+            .onChange(of: detail.id) {
+                saveError = nil
+                isAdding = false
+            }
         }
     }
 
@@ -122,46 +138,36 @@ private struct LeadSourceChips: View {
     let current: String?
     let pending: Bool
     let onChoose: (String?) -> Void
-    let onAddSource: (@MainActor () -> Void)?
+    let onAdd: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        // A wrapping row of chips. `Flow` is not available on the deployment
-        // target, so this is the same shape the tag sheet next door uses.
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(options) { source in
-                    let selected = source.id == current
-                    ChoiceChip(
-                        label: source.name,
-                        chosen: selected,
-                        disabled: pending
-                    ) {
-                        // Tapping the chosen one again clears it: the fastest
-                        // way back from a mistap is the control you just used.
-                        onChoose(selected ? nil : source.id)
-                    }
+        WrappingRows(spacing: 6) {
+            ForEach(options) { source in
+                let selected = source.id == current
+                ChoiceChip(label: source.name, chosen: selected, disabled: pending) {
+                    // Tapping the chosen one again clears it: the fastest way back from a
+                    // mistap is the control you just used.
+                    onChoose(selected ? nil : source.id)
                 }
-                if current != nil {
-                    Button(AppStrings.translate(appLocale, "thread.dontKnow")) {
-                        onChoose(nil)
-                    }
-                        .font(.caption)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .disabled(pending)
-                }
-                // One source is still a question, so whoever can add another
-                // is offered the way to.
-                if let onAddSource {
-                    Button(AppStrings.translate(appLocale, "thread.addLeadSource")) {
-                        onAddSource()
-                    }
+            }
+            if current != nil {
+                Button(AppStrings.translate(appLocale, "thread.dontKnow")) { onChoose(nil) }
                     .font(.caption)
                     .buttonStyle(.plain)
-                    .foregroundStyle(BrandColor.olive)
-                }
+                    .foregroundStyle(.secondary)
+                    .disabled(pending)
+            }
+            // One source is still a question, so whoever can add another is offered the way to.
+            if let onAdd {
+                ChoiceChip(
+                    label: AppStrings.translate(appLocale, "thread.addLeadSource"),
+                    chosen: false,
+                    disabled: pending,
+                    systemImage: "plus",
+                    action: onAdd
+                )
             }
         }
     }

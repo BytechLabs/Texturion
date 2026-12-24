@@ -56,6 +56,7 @@ fun AttachmentAudio(
     mintUrl: suspend (String) -> String,
     mintOriginal: suspend () -> String,
     modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
 ) {
     var url by remember(attachment.id) { mutableStateOf<String?>(null) }
     var mintKey by remember(attachment.id) { mutableIntStateOf(0) }
@@ -189,7 +190,7 @@ fun AttachmentAudio(
                 )
             }
         }
-        AttachmentSaveButton(attachment.content_type, attachmentFileName(attachment), mintOriginal)
+        AttachmentSaveButton(attachment.content_type, attachmentFileName(attachment), mintOriginal, onDelete = onDelete)
     }
 }
 

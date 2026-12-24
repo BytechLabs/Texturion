@@ -266,14 +266,16 @@ struct SettingsRepository: Sendable {
         )
     }
 
-    /// GET /v1/exports — the recent exports, with links minted at read time.
-    ///
-    /// Gated on `workspace.access`, and the KINDS are filtered SQL-side to the
-    /// ones this caller may collect (#581/C13). No client-side role logic here
-    /// for exactly that reason: a second implementation of one access decision
-    /// is the drift D79 exists to prevent.
-    func dataExports(_ companyId: String) async throws -> Page<DataExport> {
-        try await api.get("/v1/exports", companyId: companyId)
+    /// POST /v1/exports: asks for a copy of the whole workspace.
+    func requestWorkspaceExport(_ companyId: String) async throws -> DataExportRequested {
+        try await api.post("/v1/exports", companyId: companyId)
+    }
+
+    /// GET /v1/exports: the recent exports of one kind, newest first, each with a download
+    /// link made for this read. The server leaves out a kind this person may not have, so
+    /// there is no role check here.
+    func dataExports(_ companyId: String, kind: String) async throws -> Page<DataExport> {
+        try await api.get("/v1/exports", query: ["kind": kind], companyId: companyId)
     }
 
     // MARK: - AI enrichment settings (#214)
@@ -324,6 +326,28 @@ struct SettingsRepository: Sendable {
             body: JSONValue.object(body),
             companyId: companyId
         )
+    }
+
+    // MARK: - Audit log
+
+    func auditLog(
+        _ companyId: String, query: [String: String?], cursor: String? = nil
+    ) async throws -> Page<AuditEntry> {
+        try await api.get(
+            "/v1/audit-log",
+            query: query.merging(["cursor": cursor]) { _, new in new },
+            companyId: companyId
+        )
+    }
+
+    func auditLogCsv(_ companyId: String, query: [String: String?]) async throws -> String {
+        let data = try await api.raw(
+            "GET",
+            "/v1/audit-log",
+            query: query.merging(["format": "csv"]) { _, new in new },
+            companyId: companyId
+        )
+        return String(decoding: data, as: UTF8.self)
     }
 
     // MARK: - Team
@@ -388,6 +412,14 @@ struct SettingsRepository: Sendable {
         try await api.delete("/v1/members/me", companyId: companyId)
     }
 
+    /// Owner only. `code` is the #537 confirmation, sent once the server has asked for it.
+    func closeWorkspace(_ companyId: String, code: String?) async throws {
+        let body = try code.map {
+            try JSONEncoder().encode(JSONValue.object(["confirmation_code": .string($0)]))
+        }
+        _ = try await api.raw("DELETE", "/v1/company", body: body, companyId: companyId)
+    }
+
     // MARK: - Two-factor (#314)
     //
     // Enrolment itself is SettingsAuthClient's (GoTrue directly, the D8
@@ -417,10 +449,7 @@ struct SettingsRepository: Sendable {
         _ companyId: String,
         required: Bool,
         graceDays: Int = 14,
-        /// The #537 confirmation, read by the server only when this turns the
-        /// requirement OFF. No screen on this phone does that yet — the workspace
-        /// switch is web-only — but the parameter belongs with the call rather than
-        /// with whoever adds the screen.
+        /// The #537 confirmation, read by the server only when this turns the requirement off.
         code: String? = nil
     ) async throws -> WorkspaceMfa {
         var body: [String: JSONValue] = [

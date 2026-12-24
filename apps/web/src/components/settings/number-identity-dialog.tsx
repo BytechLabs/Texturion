@@ -23,7 +23,6 @@ import type { MessageKey, Translate } from '@/i18n/provider';
 import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { ringsIn } from "@/components/settings/ring-card";
-import { activeSources, useLeadSources } from "@/lib/api/lead-sources";
 import { useNumberIdentity, useSetNumberIdentity } from "@/lib/api/numbers";
 import { useVoicemailGreetings } from "@/lib/api/voicemail-greetings";
 import type { NumberIdentity, NumberIdentityPatch } from "@/lib/api/types";
@@ -77,7 +76,6 @@ export function NumberIdentityDialog({
   // the ids the identity already carries.
   const greetings = useVoicemailGreetings(open);
   const recordings = greetings.data?.data ?? [];
-  const sources = useLeadSources(open);
 
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
 
@@ -391,43 +389,6 @@ export function NumberIdentityDialog({
                 })}
               />
             </div>
-            {/*
-              #301: where calls and texts to THIS line come from.
-
-              The one field here that does NOT inherit, and the copy says so
-              rather than offering "same as your workspace": a lead source is a
-              fact about a specific line — the number on the truck, the number
-              in the ad — and a workspace default would attribute every line to
-              the same place, which is the opposite of what tracking numbers
-              are for. Hidden entirely until the workspace has a vocabulary,
-              because a picker with one option reading "None" teaches nothing.
-            */}
-            {activeSources(sources.data?.data).length > 0 && (
-              <div className="space-y-1.5">
-                <Label htmlFor="identity-lead-source">
-                  {t("settingsMore.numberIdentityLeadSourceLabel")}
-                </Label>
-                <SimpleSelect
-                  id="identity-lead-source"
-                  value={identity.data.lead_source_id ?? UNTRACKED}
-                  onValueChange={(next) =>
-                    void save.mutateAsync({
-                      lead_source_id: next === UNTRACKED ? null : next,
-                    })
-                  }
-                  options={[
-                    { value: UNTRACKED, label: t("settingsMore.numberIdentityUntracked") },
-                    ...activeSources(sources.data?.data).map((row) => ({
-                      value: row.id,
-                      label: row.name,
-                    })),
-                  ]}
-                />
-                <p className="text-[12px] text-app-muted-2">
-                  {t("settingsMore.numberIdentityLeadSourceHint")}
-                </p>
-              </div>
-            )}
             {FIELDS.map((field) => {
               const resolved = identity.data[field.key];
               return (
@@ -513,10 +474,6 @@ type ClearableField =
 
 /** The select's "follow the workspace" sentinel — Radix cannot hold null. */
 const INHERIT = "__inherit__";
-
-/** #301's own sentinel, and deliberately NOT the inherit one: an untracked
- *  line follows nothing, it simply is not advertised. */
-const UNTRACKED = "__untracked__";
 
 /** The same four the workspace card offers, so the two never disagree about
  *  what a reasonable ring length is. */

@@ -281,7 +281,7 @@ class SettingsRepository(
         companyId: String,
         from: String,
         to: String?,
-    ): UsageExportStarted =
+    ): ExportStarted =
         api.post(
             "/v1/exports/usage",
             buildJsonObject {
@@ -291,16 +291,28 @@ class SettingsRepository(
             companyId = companyId,
         )
 
+    /** Asks for a copy of the whole workspace. */
+    suspend fun startWorkspaceExport(companyId: String): ExportStarted =
+        api.post("/v1/exports", companyId = companyId)
+
     /**
-     * #595: the recent exports, each with a download link minted for this read.
-     *
-     * NO ROLE LOGIC HERE OR AT THE CALL SITE. The route filters to the kinds
-     * the caller may collect (#581), so a bookkeeper's list holds their usage
-     * summaries and nothing else. A second opinion in this app would be a
-     * second place for it to be wrong.
+     * The recent exports of one [kind], newest first, each with a download link made for this
+     * read. The server leaves out a kind this person may not have, so there is no role check here.
      */
-    suspend fun dataExports(companyId: String): Page<DataExport> =
-        api.get("/v1/exports", companyId = companyId)
+    suspend fun dataExports(companyId: String, kind: String): Page<DataExport> =
+        api.get("/v1/exports", query = mapOf("kind" to kind), companyId = companyId)
+
+    // -- audit log ----------------------------------------------------------
+
+    suspend fun auditLog(
+        companyId: String,
+        filters: Map<String, String?>,
+        cursor: String? = null,
+    ): Page<AuditEntry> =
+        api.get("/v1/audit-log", query = filters + ("cursor" to cursor), companyId = companyId)
+
+    suspend fun auditLogCsv(companyId: String, filters: Map<String, String?>): String =
+        api.raw("GET", "/v1/audit-log", query = filters + ("format" to "csv"), companyId = companyId)
 
     // -- team ---------------------------------------------------------------
 
@@ -363,6 +375,16 @@ class SettingsRepository(
         api.delete("/v1/members/me", companyId = companyId)
     }
 
+    /** Owner only. [code] is the #537 confirmation, sent once the server has asked for it. */
+    suspend fun closeWorkspace(companyId: String, code: String?) {
+        api.raw(
+            "DELETE",
+            "/v1/company",
+            body = code?.let { buildJsonObject { put("confirmation_code", it) }.toString() },
+            companyId = companyId,
+        )
+    }
+
     // -- two-factor (#314) --------------------------------------------------
     //
     // Enrolment itself is SupabaseAuth's (GoTrue directly, the D8 boundary).
@@ -386,12 +408,7 @@ class SettingsRepository(
         companyId: String,
         required: Boolean,
         graceDays: Int = 14,
-        /**
-         * The #537 confirmation, read by the server only when this turns the
-         * requirement OFF. No screen on this phone does that yet — the workspace
-         * switch is web-only — but the parameter belongs with the call rather than
-         * with whoever adds the screen.
-         */
+        /** The #537 confirmation, read by the server only when this turns the requirement off. */
         code: String? = null,
     ): WorkspaceMfa =
         api.put(

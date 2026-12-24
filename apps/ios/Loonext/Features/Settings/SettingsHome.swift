@@ -29,6 +29,8 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     /// because they are one question in two halves — how you get in, and what
     /// is currently in.
     case devices
+    /// Who changed what. In Support, because it is opened to find out what happened.
+    case auditLog
     /// #382: the route to a human. Last because it is what you go looking
     /// for when something is wrong, not a screen you pass through.
     case help
@@ -85,6 +87,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .apiKeys: Capability.settingsManage
         case .numbers: Capability.numbersManage
         case .blockedNumbers: Capability.conversationsNote
+        case .auditLog: Capability.historyRead
         // #224: `billing.manage` for payments, and NOT `workspace.own` — even
         // though CONNECTING the account is owner-only on the server. The two
         // answer different questions. Setting it up binds a legal entity and a
@@ -118,6 +121,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: "settingsMore.sectionNotifications"
         case .profile: "settingsMore.sectionProfile"
         case .devices: "settingsMore.sectionDevices"
+        case .auditLog: "settingsMore.sectionAuditLog"
         case .help: "settingsMore.sectionHelp"
         case .whatsNew: "settingsMore.sectionWhatsNew"
         case .webhooks: "webhooks.navWebhooks"
@@ -142,6 +146,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: "settingsMore.sectionNotificationsBlurb"
         case .profile: "settingsMore.sectionProfileBlurb"
         case .devices: "settingsMore.sectionDevicesBlurb"
+        case .auditLog: "settingsMore.sectionAuditLogBlurb"
         case .help: "settingsMore.sectionHelpBlurb"
         case .whatsNew: "settingsMore.sectionWhatsNewBlurb"
         case .webhooks: "webhooks.navWebhooksDesc"
@@ -169,6 +174,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .team: "person.2"
         case .numbers: "number"
         case .blockedNumbers: "nosign"
+        case .auditLog: "list.bullet.rectangle"
         case .usage: "chart.bar"
         case .billing: "creditcard"
         // A card is what somebody pays US with; a dollar sign is money coming
@@ -195,6 +201,8 @@ struct SettingsScope {
     let me: Me
     let role: String?
     let showMessage: (String) -> Void
+    /// Reads the signed-in person again, after changing something about them.
+    var reloadMe: @MainActor () async -> Void = {}
 }
 
 /// Settings entry (#163): a stacked index list navigating (NavigationStack)
@@ -210,7 +218,10 @@ struct SettingsHome: View {
     let onSignOut: @MainActor () -> Void
     /// Open straight at this section instead of the index.
     var initialSection: SettingsSection? = nil
+    /// The card in it to scroll to.
+    var initialAnchor: String? = nil
     var onSwitchWorkspace: (@MainActor (String) -> Void)? = nil
+    var reloadMe: @MainActor () async -> Void = {}
 
     @State private var path = NavigationPath()
     /// #719: what the search box holds, and the setting a result sent us to.
@@ -245,7 +256,8 @@ struct SettingsHome: View {
             companyId: companyId,
             me: me,
             role: role,
-            showMessage: { showToast($0) }
+            showMessage: { showToast($0) },
+            reloadMe: reloadMe
         )
     }
 
@@ -288,6 +300,7 @@ struct SettingsHome: View {
                         // Pushing on every appear would fight the back button.
                         .task {
                             guard let initialSection, path.isEmpty else { return }
+                            settingAnchor = initialAnchor
                             path.append(initialSection)
                         }
                 }
@@ -562,7 +575,8 @@ struct SettingsHome: View {
                         scope: scope,
                         company: company,
                         onCompanyUpdated: onCompanyUpdated,
-                        onOpenNumbers: { path.append(SettingsSection.numbers) }
+                        onOpenNumbers: { path.append(SettingsSection.numbers) },
+                        onClosed: onSignOut
                     )
                 case .hours:
                     HoursSectionView(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
@@ -589,7 +603,7 @@ struct SettingsHome: View {
                 case .ai:
                     AiSectionView(scope: scope)
                 case .team:
-                    TeamSectionView(scope: scope, company: company)
+                    TeamSectionView(scope: scope, company: company, onRefreshCompany: refreshCompany)
                 case .numbers:
                     NumbersSectionView(scope: scope, company: company, onRefreshCompany: refreshCompany)
                 case .usage:
@@ -612,6 +626,8 @@ struct SettingsHome: View {
                     BlockedNumbersSectionView(scope: scope)
                 case .devices:
                     DevicesSectionView(scope: scope)
+                case .auditLog:
+                    AuditLogSectionView(scope: scope)
                 case .help:
                     HelpSectionView(scope: scope, company: company)
                 case .whatsNew:
@@ -628,13 +644,9 @@ struct SettingsHome: View {
             .contentMaxWidth()
         }
         .environment(\.settingsAnchor, settingAnchor)
-        // #719: a result opened this section for one setting; bring it into
-        // view once the section has laid out.
-        .task(id: settingAnchor) {
-            guard let anchor = settingAnchor else { return }
-            try? await Task.sleep(for: .milliseconds(300))
+        .environment(\.scrollToSetting, { anchor in
             withAnimation { proxy.scrollTo(anchor, anchor: .top) }
-        }
+        })
         .background(BrandColor.canvas)
         .navigationTitle(t(section.titleKey))
         .navigationBarTitleDisplayMode(.inline)

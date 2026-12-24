@@ -319,6 +319,40 @@ class TaskDetailTest {
         assertTrue(server.sent.isEmpty())
     }
 
+    private fun showFiles(waitFor: String) = show(
+        """"attachments":[
+          {"id":"f1","source":"note","kind":"file","file_name":"permit.pdf","content_type":"application/pdf","size_bytes":2048,"created_at":"2026-12-21T10:00:00Z","note_id":"n1"},
+          {"id":"f2","source":"mms","kind":"file","file_name":"contract.pdf","content_type":"application/pdf","size_bytes":2048,"created_at":"2026-12-20T10:00:00Z"}
+        ]""",
+        waitFor = waitFor,
+    )
+
+    private fun pressDeleteFile() {
+        compose.onNodeWithContentDescription("Actions for permit.pdf").performScrollTo().performClick()
+        press("Delete file")
+        waitForText("Delete this file?")
+        press("Delete file")
+    }
+
+    @Test
+    fun `a file someone added can be deleted, and one a customer texted can't`() {
+        showFiles(waitFor = "contract.pdf")
+        compose.onAllNodesWithContentDescription("Actions for contract.pdf").assertCountEquals(0)
+        pressDeleteFile()
+        waitForSent()
+        assertEquals("DELETE /v1/attachments/f1", server.sent.single())
+        waitUntil { !shows("Delete this file?") }
+    }
+
+    @Test
+    fun `a file that couldn't be deleted says why in the same question`() {
+        showFiles(waitFor = "permit.pdf")
+        refuseWrites()
+        pressDeleteFile()
+        waitForText("It could not be saved.")
+        compose.onNodeWithText("Delete this file?").assertExists()
+    }
+
     @Test
     fun `the question counts what goes with the task`() {
         assertEquals(null, taskDeleteSummary(0, 0, "en"))

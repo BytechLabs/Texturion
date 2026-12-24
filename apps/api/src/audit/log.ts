@@ -293,7 +293,23 @@ export type AuditAction =
    */
   | "record.deleted"
   | "record.restored"
-  | "record.purged";
+  | "record.purged"
+  /** A customer asked for everything about them to be erased. */
+  | "contact.erased"
+  /**
+   * Written by database triggers when a status moves, whoever moved it. Before
+   * and after hold only the status.
+   */
+  | "billing.subscription_status_changed"
+  | "billing.dispute_status_changed"
+  | "number.status_changed"
+  | "port.status_changed"
+  | "registration.status_changed"
+  | "text_enablement.status_changed"
+  | "data_export.status_changed"
+  | "calendar.connection_status_changed"
+  | "quote.status_changed"
+  | "payments.request_status_changed";
 
 export interface AuditEntry {
   companyId: string;

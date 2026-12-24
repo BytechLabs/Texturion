@@ -1472,7 +1472,7 @@ private struct CancelCard: View {
     @State private var error: String?
     @State private var exporting = false
     @State private var exportError: String?
-    @State private var exported: StagedContactsCsv?
+    @State private var exported: ExportedCsv?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -1563,7 +1563,7 @@ private struct CancelCard: View {
             }
         }
         .sheet(item: $exported) { file in
-            ContactsCsvShareSheet(url: file.url) { exported = nil }
+            CsvShareSheet(url: file.url) { _ in exported = nil }
         }
     }
 
@@ -1736,7 +1736,7 @@ private struct CancelCard: View {
         Task {
             do {
                 let csv = try await scope.repo.contactsCsvExport(scope.companyId)
-                exported = StagedContactsCsv(url: try stageContactsCsv(csv))
+                exported = try ExportedCsv(csv, name: "contacts.csv")
             } catch {
                 exportError = error.userMessage
             }
@@ -2286,50 +2286,6 @@ private struct WinbackNote: View {
             opening = false
         }
     }
-}
-
-// MARK: - Handing the export to the phone
-
-/// One finished export, staged on disk for the share sheet.
-private struct StagedContactsCsv: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
-/// Stage the CSV as `contacts.csv` in a unique temp folder so the share sheet
-/// offers a well-named file rather than a wall of text.
-///
-/// The server emits a UTF-8 BOM so Excel round-trips accents; it is re-attached
-/// defensively here in case a transport layer stripped it, which is the same
-/// thing the contacts screen does with the same bytes.
-private func stageContactsCsv(_ text: String) throws -> URL {
-    let data = csvExportData(text)
-
-    let folder = FileManager.default.temporaryDirectory
-        .appendingPathComponent(UUID().uuidString, isDirectory: true)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let url = folder.appendingPathComponent("contacts.csv")
-    try data.write(to: url)
-    return url
-}
-
-/// The real system share sheet (AirDrop, Messages, Mail, Save to Files), where
-/// a file exporter could only save.
-private struct ContactsCsvShareSheet: UIViewControllerRepresentable {
-    let url: URL
-    let onFinish: @MainActor () -> Void
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        let onFinish = onFinish
-        controller.completionWithItemsHandler = { _, _, _, _ in
-            // UIKit calls this on the main thread.
-            MainActor.assumeIsolated { onFinish() }
-        }
-        return controller
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 // MARK: - Previews

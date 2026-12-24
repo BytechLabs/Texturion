@@ -152,11 +152,6 @@ export default function NumbersSettingsPage() {
 
           return (
             <div id="numbers-list" className="space-y-6">
-              {/* #301: ABOVE the numbers, because it is the vocabulary the
-                  per-number picker below chooses from — a list somebody meets
-                  after being asked to pick from it is a list they have to go
-                  and find. *Applying: Prioritize Intent.* */}
-              <LeadSourcesCard canEdit={role === "owner" || role === "admin"} />
               {/* #232: on the NUMBERS page rather than a page of its own. The
                   widget's whole job is to turn a website visitor into a
                   conversation on one of these numbers, and a lone settings page
@@ -228,6 +223,11 @@ export default function NumbersSettingsPage() {
                   <ProvisionNumberDialog country={company.data.country} />
                 </div>
               )}
+
+              <LeadSourcesCard
+                numbers={numbers.data.data.filter((number) => number.status === "active")}
+                canEdit={roleHasCapability(role, "settings.manage")}
+              />
 
               {/* #523: the numbers and the billing answer go DOWN to the port
                   section, because a transferred-in line is drawn only by its

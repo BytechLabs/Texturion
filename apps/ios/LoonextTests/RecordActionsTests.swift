@@ -239,6 +239,15 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
+    func testOnlyANoteTakesMoreFilesAndOnlyFromSomeoneWhoMayWriteNotes() {
+        let note = message(direction: MessageDirection.note, status: nil)
+        XCTAssertTrue(messageActions(note, viewer: viewer(MemberRole.member)).visibleIds.contains("add-files"))
+        XCTAssertFalse(messageActions(note, viewer: viewer(MemberRole.readOnly)).visibleIds.contains("add-files"))
+        XCTAssertFalse(messageActions(message(), viewer: viewer(MemberRole.owner)).visibleIds.contains("add-files"))
+        let withoutCamera = messageActions(note, viewer: viewer(MemberRole.member), fileSources: [.photos, .files])
+        XCTAssertEqual(withoutCamera.first { $0.id == "add-files" }?.submenu.map(\.id), ["photos", "files"])
+    }
+
     func testACallOffersCallBackTextCopyAndTheTwoDeletesLast() {
         func list(_ role: String, voicemail: Bool) -> [String] {
             callActions(
@@ -330,7 +339,8 @@ final class RecordActionsTests: XCTestCase {
                 carrierEnforced: carrier,
                 blocked: blocked,
                 canBlock: viewer(role).canWrite,
-                canDelete: viewer(role).canDelete
+                canDelete: viewer(role).canDelete,
+                canExport: MemberRole.has(role, Capability.contactsBulk)
             )
         ).visibleIds
     }
@@ -352,7 +362,7 @@ final class RecordActionsTests: XCTestCase {
     func testAContactsOwnScreenOffersWhatItsHeaderDoesNot() {
         XCTAssertEqual(
             contact(MemberRole.owner, canOpen: false),
-            ["block", "opt-out", "delete", "erase"]
+            ["export", "block", "opt-out", "delete", "erase"]
         )
         XCTAssertEqual(contact(MemberRole.member, canOpen: false), ["block", "opt-out"])
     }
@@ -399,7 +409,7 @@ final class RecordActionsTests: XCTestCase {
             + contactActions(
                 ContactActionsInput(
                     canOpen: true, optedOut: false, carrierEnforced: false, blocked: false,
-                    canBlock: true, canDelete: true
+                    canBlock: true, canDelete: true, canExport: true
                 )
             )
             + scheduledActions()

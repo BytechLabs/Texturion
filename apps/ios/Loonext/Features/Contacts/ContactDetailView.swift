@@ -30,6 +30,7 @@ struct ContactDetailView: View {
     var canDelete: Bool = false
     /// #712: blocking a number needs `conversations.note`, like the thread's Block.
     var canBlock: Bool = true
+    var role: String?
     var onContactDeleted: ((String) -> Void)? = nil
     var onComposeNumber: ((String, String) -> Void)? = nil
 
@@ -54,6 +55,7 @@ struct ContactDetailView: View {
     @State private var confirmOptOut = false
     @State private var newTask: NewTaskContext?
     @State private var confirmBlock = false
+    @State private var isExportingHistory = false
     @State private var confirmDelete = false
     @State private var showErasure = false
     @State private var erasurePreview: CustomerErasure?
@@ -152,6 +154,12 @@ struct ContactDetailView: View {
             }
         }
         .sheet(isPresented: $showErasure) { erasureSheet }
+        .sheet(isPresented: $isExportingHistory) {
+            ExportHistorySheet(
+                mutations: mutations, companyId: companyId, contactId: contactId,
+                isOwner: role == MemberRole.owner, onDismiss: { isExportingHistory = false }
+            )
+        }
         .task(id: companyId) {
             if let page = try? await mutations.members(companyId: companyId) {
                 members = page.data
@@ -312,13 +320,16 @@ struct ContactDetailView: View {
                 carrierEnforced: isCarrierEnforcedOptOut(contact.opt_out_source),
                 blocked: blockedSender != nil,
                 canBlock: canBlock,
-                canDelete: canDelete
+                canDelete: canDelete,
+                canExport: MemberRole.has(role, Capability.contactsBulk)
             )
         )
     }
 
     private func performContactAction(_ actionId: String, _ contact: Contact) {
         switch actionId {
+        case ContactActionId.export:
+            isExportingHistory = true
         case ContactActionId.block:
             confirmBlock = true
         case ContactActionId.unblock:

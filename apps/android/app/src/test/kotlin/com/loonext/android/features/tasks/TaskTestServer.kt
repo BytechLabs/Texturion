@@ -36,11 +36,16 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
         private set
     private lateinit var server: MockWebServer
 
+    val url: String get() = server.url("/").toString().trimEnd('/')
+
     @Volatile
     var task = JsonObject(emptyMap())
 
     /** Every write, oldest first: "PATCH /v1/tasks/t1 {…}". */
     val sent = CopyOnWriteArrayList<String>()
+
+    /** Every read, oldest first: "GET /v1/tasks?q=tap". */
+    val asked = CopyOnWriteArrayList<String>()
 
     /** Answers by "GET /v1/path", over the ones below. */
     val answers = ConcurrentHashMap<String, MockResponse>()
@@ -88,9 +93,11 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
         val path = request.url.encodedPath
         val route = "${request.method} $path"
         val read = request.method == "GET"
-        if (!read) {
+        val query = request.url.query?.let { "?$it" }.orEmpty()
+        if (read) {
+            asked += "$route$query"
+        } else {
             val body = request.body?.utf8().orEmpty()
-            val query = request.url.query?.let { "?$it" }.orEmpty()
             // Lou's reading of a text and the report on it are not changes to a task.
             if (path != "/v1/tasks/enrich") sent += "$route$query $body".trim()
             refusal?.let { return it }

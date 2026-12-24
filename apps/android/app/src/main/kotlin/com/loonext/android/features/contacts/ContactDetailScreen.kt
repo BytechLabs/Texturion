@@ -47,6 +47,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.timezoneProvenanceLabel
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.LocalTextStyle
@@ -89,6 +90,7 @@ import com.loonext.android.ui.common.ContactActionsInput
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.contactActions
 import androidx.compose.material.icons.outlined.MoreHoriz
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactAddressBody
 import com.loonext.android.core.model.ContactFieldDef
@@ -171,6 +173,7 @@ internal fun ContactDetailScreen(
     canDelete: Boolean = false,
     /** #712: blocking a number needs `conversations.note`, like the thread's Block. */
     canBlock: Boolean = true,
+    role: String? = null,
     /**
      * #228: the workspace's own language, so the inherit option can NAME what
      * it inherits. The shell's value seeds it; see [liveCompanyLocale] below for
@@ -319,6 +322,7 @@ internal fun ContactDetailScreen(
                 canUnmerge = canUnmerge,
                 canDelete = canDelete,
                 canBlock = canBlock,
+                role = role,
                 companyLocale = liveCompanyLocale,
                 contact = current.value,
                 members = members,
@@ -349,6 +353,7 @@ private fun ContactDetailBody(
     mutations: ContactMutations,
     companyId: String,
     canBlock: Boolean,
+    role: String?,
     callerIdName: String,
     canUnmerge: Boolean,
     canDelete: Boolean,
@@ -413,6 +418,7 @@ private fun ContactDetailBody(
 
     var confirmOptOut by remember(contact.id) { mutableStateOf(false) }
     var confirmBlock by remember(contact.id) { mutableStateOf(false) }
+    var exportingHistory by remember(contact.id) { mutableStateOf(false) }
 
     // #696: is this number on the block list? Quiet on failure: the action
     // then reads as "Block number", and blocking twice is harmless.
@@ -499,6 +505,7 @@ private fun ContactDetailBody(
             blocked = blockedSender != null,
             canBlock = canBlock,
             canDelete = canDelete,
+            canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
         ),
     )
     fun startCall(number: String? = null) {
@@ -511,6 +518,7 @@ private fun ContactDetailBody(
     }
     fun runContactAction(actionId: String) {
         when (actionId) {
+            ContactActionId.EXPORT -> exportingHistory = true
             ContactActionId.BLOCK -> confirmBlock = true
             ContactActionId.UNBLOCK -> blockedSender?.let { blocked ->
                 runAction {
@@ -1210,6 +1218,14 @@ private fun ContactDetailBody(
             },
             destructive = true,
             confirmEnabled = !working,
+        )
+    }
+
+    if (exportingHistory) {
+        ExportHistoryDialog(
+            mutations, companyId, contact.id,
+            isOwner = role == MemberRole.OWNER,
+            onDismiss = { exportingHistory = false },
         )
     }
 
