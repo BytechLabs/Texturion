@@ -348,8 +348,10 @@ actor ApiClient {
         idempotencyKey: String?,
         quiet: Bool = false
     ) async throws -> RawResponse {
+        // `appending(path:)` escapes a "?", which makes an address the server doesn't have.
+        let parts = path.split(separator: "?", maxSplits: 1).map(String.init)
         guard var components = URLComponents(
-            url: baseURL.appending(path: path),
+            url: baseURL.appending(path: parts[0]),
             resolvingAgainstBaseURL: false
         ) else {
             throw ApiError(
@@ -359,9 +361,10 @@ actor ApiClient {
                 messageKey: "common.errNetwork"
             )
         }
+        if parts.count > 1 { components.percentEncodedQuery = parts[1] }
         let items = query.compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
         if !items.isEmpty {
-            components.queryItems = items
+            components.queryItems = (components.queryItems ?? []) + items
         }
         guard let url = components.url else {
             throw ApiError(
