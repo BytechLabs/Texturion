@@ -940,6 +940,20 @@ private let settingsCallingEn: [String: String] = [
     "settings.screeningUpdated": "Call screening updated.",
     "settings.screeningReadOnly": "Only owners and admins can change call screening.",
 
+    "settings.ringTitle": "How the phones ring",
+    "settings.ringAll": "All at once",
+    "settings.ringAllDetail": "The first person to pick up takes the call.",
+    "settings.ringInTurn": "One at a time",
+    "settings.ringInTurnDetail":
+        "The longest-serving person's phone rings first. Another joins every 12 seconds.",
+    "settings.ringHowLong": "How long they ring",
+    "settings.ringSecondsLabel": "{seconds} seconds (about {rings} rings)",
+    "settings.ringInTurnNoteOne": "In {seconds} seconds, only one phone rings.",
+    "settings.ringInTurnNote": "In {seconds} seconds, up to {phones} phones ring.",
+    "settings.ringUpdated": "Ringing updated.",
+    "settings.ringLengthUpdated": "Ring length updated.",
+    "settings.ringReadOnly": "Only owners and admins can change how the phones ring.",
+
     "settings.afterHoursTitle": "After hours",
     "settings.afterHoursNoHours":
         "Calls ring your team at any time, because your business hours aren't set.",
@@ -1029,6 +1043,23 @@ private let settingsCallingFr: [String: String] = [
     "settings.screeningReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier le filtrage "
         + "des appels.",
+
+    "settings.ringTitle": "Comment les téléphones sonnent",
+    "settings.ringAll": "Tous en même temps",
+    "settings.ringAllDetail": "La première personne qui décroche prend l'appel.",
+    "settings.ringInTurn": "Un à la fois",
+    "settings.ringInTurnDetail":
+        "Le téléphone de la personne la plus ancienne sonne en premier. Un autre s'ajoute "
+        + "toutes les 12 secondes.",
+    "settings.ringHowLong": "Durée de la sonnerie",
+    "settings.ringSecondsLabel": "{seconds} secondes (environ {rings} sonneries)",
+    "settings.ringInTurnNoteOne": "En {seconds} secondes, un seul téléphone sonne.",
+    "settings.ringInTurnNote": "En {seconds} secondes, jusqu'à {phones} téléphones sonnent.",
+    "settings.ringUpdated": "Sonnerie mise à jour.",
+    "settings.ringLengthUpdated": "Durée de sonnerie mise à jour.",
+    "settings.ringReadOnly":
+        "Seuls les propriétaires et les administrateurs peuvent modifier la façon "
+        + "dont les téléphones sonnent.",
 
     "settings.afterHoursTitle": "Après les heures",
     "settings.afterHoursNoHours":
