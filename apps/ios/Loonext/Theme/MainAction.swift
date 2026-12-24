@@ -33,6 +33,7 @@ struct MainActionButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityIdentifier("main-action")
     }
 }
 
