@@ -34,6 +34,12 @@ export function useActiveMembers(): Member[] {
   return useMemo(() => (data?.data ?? []).filter((member) => member.deactivated_at === null), [data]);
 }
 
+/** Whether to show who has what. Assumed until it's known, so a crew's screen doesn't move when the names arrive. */
+export function useHasTeammates(): boolean {
+  const known = useMembers().data !== undefined;
+  return useActiveMembers().length > 1 || !known;
+}
+
 /** PATCH /v1/members/:id — change an assignable role. */
 export function useUpdateMemberRole() {
   const companyId = useCompanyId();

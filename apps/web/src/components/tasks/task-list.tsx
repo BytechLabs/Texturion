@@ -13,7 +13,7 @@ import { useT } from "@/i18n/provider";
 import { flattenPages } from "@/lib/api/pagination";
 import { TASK_PAGE_LIMIT, useAllTasks, usePrefetchTask, useTasks } from "@/lib/api/tasks";
 import type { TaskListFilters } from "@/lib/api/tasks";
-import { useActiveMembers } from "@/lib/api/team";
+import { useHasTeammates } from "@/lib/api/team";
 import type { Task } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -58,14 +58,14 @@ export function TaskList({
   const t = useT();
   const filters = toTaskFilters(state);
   const open = useAllTasks({ ...filters, status: "open" });
-  const showPeople = useActiveMembers().length > 1;
+  const showPeople = useHasTeammates();
   const onToggleSelected = useCallback((taskId: string) => onSelectionChange((current) => {
     const next = new Set(current);
     if (!next.delete(taskId)) next.add(taskId);
     return next;
   }), [onSelectionChange]);
 
-  if (open.isPending) return <ListSkeleton rows={6} />;
+  if (open.isPending) return <ListSkeleton rows={6} checkbox lines={2} className="space-y-4 px-2 pt-2" />;
   if (open.isError) {
     return <LoadError message={t("tasks.tasksLoadFailed")} onRetry={() => void open.refetch()} />;
   }

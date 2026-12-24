@@ -26,6 +26,7 @@ const { apiFetch, openTask, mutate, undoToast, team } = vi.hoisted(() => ({
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/api/team", () => ({
   useActiveMembers: () => team.members,
+  useHasTeammates: () => team.members.length > 1,
   useMembers: () => ({ data: { data: team.members } }),
 }));
 vi.mock("@/lib/company/provider", () => ({

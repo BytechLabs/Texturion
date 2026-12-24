@@ -17,7 +17,7 @@ import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
 import { useMe } from "@/lib/api/me";
 import { useTags } from "@/lib/api/tags";
-import { useActiveMembers } from "@/lib/api/team";
+import { useActiveMembers, useHasTeammates } from "@/lib/api/team";
 
 import { priorityLabelKey } from "./task-planning";
 import { FLAGGED_PRIORITIES } from "./task-view-url";
@@ -31,11 +31,11 @@ interface FilterProps {
 }
 
 export function TaskFilterBar({ state, onChange }: FilterProps) {
-  const people = useActiveMembers();
+  const hasTeammates = useHasTeammates();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <TaskSearch state={state} onChange={onChange} />
-      {people.length > 1 && <PersonSelect state={state} onChange={onChange} />}
+      {hasTeammates && <PersonSelect state={state} onChange={onChange} />}
       <TaskFilterMenu state={state} onChange={onChange} />
     </div>
   );

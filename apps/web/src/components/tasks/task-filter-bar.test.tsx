@@ -11,7 +11,10 @@ const team = vi.hoisted(() => ({ members: [] as { user_id: string; display_name:
 
 vi.mock("@/lib/api/me", () => ({ useMe: () => ({ data: { user_id: "u1" } }) }));
 vi.mock("@/lib/api/tags", () => ({ useTags: () => ({ data: { data: [{ id: "tag-1", name: "Warranty" }] } }) }));
-vi.mock("@/lib/api/team", () => ({ useActiveMembers: () => team.members }));
+vi.mock("@/lib/api/team", () => ({
+  useActiveMembers: () => team.members,
+  useHasTeammates: () => team.members.length > 1,
+}));
 
 beforeEach(() => {
   team.members = [{ user_id: "u1", display_name: "Dana" }, { user_id: "u2", display_name: "Sam" }];
