@@ -17,6 +17,7 @@ declare
   company uuid := gen_random_uuid();
   task uuid := gen_random_uuid();
   block uuid := gen_random_uuid();
+  other_task uuid := gen_random_uuid();
   monday timestamptz := date_trunc('week', now()) + interval '14 days 15 hours';
   extra uuid;
   too_many jsonb := '[]';
@@ -76,6 +77,34 @@ begin
   if (select count(*) from public.task_assignees where task_id = task) is distinct from 2
     or exists (select 1 from public.task_schedule_blocks where task_id = task and starts_at = monday)
   then raise exception 'A refused publish left something behind'; end if;
+
+  -- The Planner saves over a clash, and Undo puts back who was on the task.
+  insert into public.tasks(id, company_id, created_by_user_id, title) values (other_task, company, owner_id, 'Paint the stairs');
+  outcome := public.api_planner_save(company, owner_id, jsonb_build_array(
+    pg_temp.booking(block, task, sam, monday), pg_temp.booking(gen_random_uuid(), other_task, sam, monday)), '[]');
+  if outcome is distinct from 'ok' or
+    (select count(*) from public.task_schedule_blocks where assignee_id = sam and starts_at = monday) is distinct from 2::bigint
+  then raise exception 'The Planner refused two bookings at the same time: %', outcome; end if;
+
+  outcome := public.api_planner_save(company, owner_id,
+    jsonb_build_array(pg_temp.booking(block, task, sam, monday) || '{"remove": true}'),
+    jsonb_build_array(jsonb_build_object('task_id', task, 'assignee_ids', array[owner_id]),
+      jsonb_build_object('task_id', other_task, 'assignee_ids', array[mia])));
+  if outcome is distinct from 'ok' then raise exception 'Could not undo the booking: %', outcome; end if;
+  if (select array_agg(user_id) from public.task_assignees where task_id = task) is distinct from array[owner_id]
+  then raise exception 'Undo did not put back who was on the task'; end if;
+  if (select array_agg(user_id) from public.task_assignees where task_id = other_task) is distinct from array[sam]
+  then raise exception 'Undo changed a task it was not undoing'; end if;
+
+  outcome := public.api_planner_save(gen_random_uuid(), owner_id, jsonb_build_array(pg_temp.booking(block, task, sam, monday)), '[]');
+  if outcome is distinct from 'not_found' then raise exception 'Another workspace booked this task: %', outcome; end if;
+
+  outcome := public.api_planner_set_hours(company, sam, sam, '{}');
+  if outcome is distinct from 'not_found' then raise exception 'Sam changed his own hours: %', outcome; end if;
+  outcome := public.api_planner_set_hours(company, owner_id, sam, '{"1": {"start": null, "end": null, "breaks": []}}');
+  if outcome is distinct from 'ok' or
+    public.dispatch_worker_availability(company, sam, monday::date) ->> 'start' is not null
+  then raise exception 'Sam still works the Monday he has off: %', outcome; end if;
 end;
 $$;
 

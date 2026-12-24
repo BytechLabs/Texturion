@@ -606,6 +606,8 @@
     "api_period_segments": [[{"name":"p_company_id","hasDefault":false},{"name":"p_since","hasDefault":false}]],
     "api_period_voice_seconds": [[{"name":"p_company_id","hasDefault":false},{"name":"p_since","hasDefault":false}]],
     "api_pipeline_report": [[{"name":"p_company_id","hasDefault":false},{"name":"p_since","hasDefault":false},{"name":"p_until","hasDefault":false},{"name":"p_hidden_number_ids","hasDefault":true}]],
+    "api_planner_save": [[{"name":"p_company_id","hasDefault":false},{"name":"p_actor_id","hasDefault":false},{"name":"p_blocks","hasDefault":false},{"name":"p_crews","hasDefault":false}]],
+    "api_planner_set_hours": [[{"name":"p_company_id","hasDefault":false},{"name":"p_actor_id","hasDefault":false},{"name":"p_worker_id","hasDefault":false},{"name":"p_shifts","hasDefault":false}]],
     "api_pricing_snapshot": [[]],
     "api_prune_abandoned_identity": [[{"name":"p_days","hasDefault":true}]],
     "api_prune_audit_log": [[{"name":"p_before","hasDefault":false},{"name":"p_limit","hasDefault":false}]],

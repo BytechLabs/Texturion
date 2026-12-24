@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+
+import type { DispatchBlock, DispatchPlan, DispatchTask } from "./dispatch";
+import { bookingChanges, ownShifts, plannerWeek, undoBookings } from "./planner";
+
+const ZONE = "America/Los_Angeles";
+const MORNING = Date.parse("2026-12-21T14:00:00Z");
+const day = (date: string, next: string, closed = false) => ({
+  date, start: `${date}T08:00:00Z`, end: `${next}T08:00:00Z`, closed,
+  opens_at: closed ? null : `${date}T16:00:00Z`, closes_at: closed ? null : `${next}T01:00:00Z`,
+});
+
+function task(id: string, fields: Partial<DispatchTask> = {}): DispatchTask {
+  return {
+    id, title: id, due_on: null, due_at: null, dispatch_estimate: null, windows: [], assigned_user_id: null,
+    address: null, lat: null, lng: null, updated_at: "2026-12-01T00:00:00Z", done: false, scheduled_count: 0, ...fields,
+  };
+}
+
+function block(id: string, taskId: string, starts_at: string, ends_at: string, fields: Partial<DispatchBlock> = {}): DispatchBlock {
+  return { id, task_id: taskId, starts_at, ends_at, assignee_id: "sam", locked: false, visit: false, address_confirmed: false, ...fields };
+}
+
+function plan(tasks: DispatchTask[], blocks: DispatchBlock[] = [], members: DispatchPlan["members"] = [{ id: "sam", name: "Sam" }]): DispatchPlan {
+  return { timezone: ZONE, revision: 0, members, tasks, blocks, queue_truncated: false,
+    days: [day("2026-12-21", "2026-12-22"), day("2026-12-22", "2026-12-23"), day("2026-12-26", "2026-12-27", true)] };
+}
+
+describe("the Planner week", () => {
+  it("gives every date and time on the workspace's clock", () => {
+    const week = plannerWeek(plan(
+      [task("faucet", { due_at: "2026-12-23T04:00:00Z", scheduled_count: 1 })],
+      [block("b", "faucet", "2026-12-21T21:00:00Z", "2026-12-21T23:00:00Z")],
+    ), MORNING);
+    expect(week).toMatchObject({
+      today: "2026-12-21",
+      tasks: [{ id: "faucet", due: "2026-12-22", booked: true }],
+      bookings: [{ id: "b", date: "2026-12-21", start: "13:00", end: "15:00", warning: null }],
+    });
+  });
+
+  it("offers the next free time after what's already booked", () => {
+    const week = plannerWeek(plan([task("a"), task("b")], [
+      block("first", "a", "2026-12-22T16:00:00Z", "2026-12-22T18:00:00Z"),
+      block("next", "b", "2026-12-22T18:30:00Z", "2026-12-22T19:00:00Z"),
+    ]), MORNING);
+    expect(week.people[0].days).toMatchObject({
+      "2026-12-21": { off: false, free: "08:00" },
+      "2026-12-22": { off: false, free: "11:00" },
+      "2026-12-26": { off: true, free: "08:00" },
+    });
+  });
+
+  it("never offers a time that has already passed today", () => {
+    const week = plannerWeek(plan([]), Date.parse("2026-12-21T18:05:00Z"));
+    expect(week.people[0].days["2026-12-21"].free).toBe("10:15");
+    const evening = plannerWeek(plan([]), Date.parse("2026-12-22T01:20:00Z"));
+    expect(evening.people[0].days).toMatchObject({ "2026-12-21": { free: "17:30", end: "17:00" }, "2026-12-22": { free: "08:00" } });
+  });
+
+  it("warns about double booking, days off and late finishes, and says nothing about breaks", () => {
+    const lunch = [{ start: "2026-12-22T20:00:00Z", end: "2026-12-22T20:30:00Z" }];
+    const week = plannerWeek(plan([task("a"), task("b")], [
+      block("one", "a", "2026-12-21T16:00:00Z", "2026-12-21T18:00:00Z"),
+      block("two", "b", "2026-12-21T17:00:00Z", "2026-12-21T19:00:00Z"),
+      block("across", "a", "2026-12-22T16:00:00Z", "2026-12-23T01:00:00Z"),
+      block("late", "a", "2026-12-23T00:00:00Z", "2026-12-23T03:00:00Z", { assignee_id: "dana" }),
+      block("off", "a", "2026-12-26T18:00:00Z", "2026-12-26T19:00:00Z"),
+    ], [
+      { id: "sam", name: "Sam", availability: { "2026-12-22": {
+        start: "2026-12-22T16:00:00Z", end: "2026-12-23T01:00:00Z", breaks: lunch } } },
+      { id: "dana", name: "Dana" },
+    ]), MORNING);
+    expect(Object.fromEntries(week.bookings.map(({ id, warning }) => [id, warning]))).toMatchObject({
+      one: { reason: "overlap", title: "b" }, two: { reason: "overlap", title: "a" },
+      across: null, late: { reason: "hours" }, off: { reason: "off" },
+    });
+  });
+
+  it("leaves finished work and past days alone", () => {
+    const blocks = [
+      block("one", "a", "2026-12-21T16:00:00Z", "2026-12-21T18:00:00Z"),
+      block("two", "a", "2026-12-21T17:00:00Z", "2026-12-21T19:00:00Z"),
+    ];
+    expect(plannerWeek(plan([task("a", { done: true })], blocks), MORNING).bookings.every(({ warning }) => warning === null)).toBe(true);
+    expect(plannerWeek(plan([task("a")], blocks), Date.parse("2026-12-22T09:00:00Z")).bookings
+      .every(({ warning }) => warning === null)).toBe(true);
+  });
+});
+
+describe("saving bookings", () => {
+  const booking = { task_id: "a", assignee_id: "sam", date: "2026-12-22", start: "08:00", end: "17:00" };
+
+  it("turns the workspace's clock into the moment, and a task with an address into a visit", () => {
+    const changes = bookingChanges(plan([task("a", { address: "9 Mill Rd" })]), [booking], []);
+    expect(changes).toMatchObject([{
+      task_id: "a", starts_at: "2026-12-22T16:00:00.000Z", ends_at: "2026-12-23T01:00:00.000Z",
+      visit: true, confirm_address: true, remove: false,
+    }]);
+  });
+
+  it("runs past midnight when the end is earlier than the start", () => {
+    const night = bookingChanges(plan([task("a")]), [{ ...booking, start: "22:00", end: "02:00" }], []);
+    expect(night).toMatchObject([{ starts_at: "2026-12-23T06:00:00.000Z", ends_at: "2026-12-23T10:00:00.000Z" }]);
+    expect(bookingChanges(plan([task("a")]), [{ ...booking, start: "08:00", end: "21:00" }], [])).toBeNull();
+  });
+
+  it("undoes a new booking, a move and a removal together", () => {
+    const before = plan([task("a")], [
+      block("moved", "a", "2026-12-21T16:00:00Z", "2026-12-21T18:00:00Z"),
+      block("removed", "a", "2026-12-21T19:00:00Z", "2026-12-21T20:00:00Z", { locked: true }),
+    ]);
+    const changes = bookingChanges(before, [{ ...booking, id: "moved" }, { ...booking, id: "added" }], ["removed", "gone"]) ?? [];
+    expect(changes.map(({ id, remove }) => [id, remove])).toEqual([["removed", true], ["moved", false], ["added", false]]);
+    expect(undoBookings(before, changes)).toEqual({
+      save: [
+        { id: "removed", task_id: "a", assignee_id: "sam", date: "2026-12-21", start: "11:00", end: "12:00" },
+        { id: "moved", task_id: "a", assignee_id: "sam", date: "2026-12-21", start: "08:00", end: "10:00" },
+      ],
+      remove: ["added"],
+    });
+  });
+});
+
+describe("one person's hours", () => {
+  const workspace = { mon: { open: "08:00", close: "17:00" }, tue: { open: "08:00", close: "17:00" } };
+
+  it("keeps only the days that differ, and an unchanged day keeps its breaks", () => {
+    const saved = { 2: { start: "10:00", end: "15:00", breaks: [{ start: "12:00", end: "12:30" }] } };
+    expect(ownShifts({ ...workspace, tue: { open: "10:00", close: "15:00" }, sun: { open: "09:00", close: "12:00" } }, workspace, saved))
+      .toEqual({ 2: saved[2], 7: { start: "09:00", end: "12:00", breaks: [] } });
+    expect(ownShifts({ tue: workspace.tue }, workspace, saved)).toEqual({ 1: { start: null, end: null, breaks: [] } });
+  });
+
+  it("keeps a day off when the workspace has never set its hours", () => {
+    expect(ownShifts(workspace, {}, {})).toMatchObject({
+      1: { start: "08:00", end: "17:00" }, 7: { start: null, end: null },
+    });
+  });
+
+  it("shows the workspace's week until somebody has their own", () => {
+    const shifts = { 1: { start: null, end: null, breaks: [] } };
+    const { people } = plannerWeek({ ...plan([], [], [{ id: "sam", name: "Sam", shifts }, { id: "dana", name: "Dana" }]),
+      business_hours: workspace }, MORNING);
+    expect(people).toMatchObject([
+      { own_hours: true, hours: { mon: null, tue: workspace.tue } },
+      { own_hours: false, hours: workspace },
+    ]);
+  });
+});

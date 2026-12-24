@@ -165,8 +165,13 @@ export const keys = {
     lists: (companyId: string) => [companyId, "tasks", "list"] as const,
     list: (companyId: string, filters: TaskListFilters) =>
       [companyId, "tasks", "list", filters] as const,
+    details: (companyId: string) => [companyId, "tasks", "detail"] as const,
     detail: (companyId: string, taskId: string) =>
       [companyId, "tasks", "detail", taskId] as const,
+    /** Root for every week of the Planner. */
+    plannerWeeks: (companyId: string) => [companyId, "tasks", "planner"] as const,
+    plannerWeek: (companyId: string, monday: string, task?: string) =>
+      [companyId, "tasks", "planner", monday, task ?? null] as const,
     /** Under the detail key, so refreshing a task refreshes its activity too. */
     activity: (companyId: string, taskId: string) =>
       [companyId, "tasks", "detail", taskId, "activity"] as const,
@@ -310,6 +315,7 @@ export function taskMetadataInvalidationKeys(
   return [
     keys.tasks.checklist(companyId, conversationId),
     keys.tasks.lists(companyId),
+    keys.tasks.plannerWeeks(companyId),
     keys.forYou(companyId),
   ];
 }

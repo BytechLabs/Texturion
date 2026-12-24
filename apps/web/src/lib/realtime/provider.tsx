@@ -794,6 +794,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // on the checklist already updates via that path.
       refreshSoon(keys.tasks.checklist(companyId, event.conversation_id));
       refreshSoon(keys.tasks.lists(companyId));
+      refreshSoon(keys.tasks.plannerWeeks(companyId));
       // #89: refresh the /for-you "Your tasks" section DIRECTLY (a teammate
       // assigning ME a task must move it into my For-you at once). We no longer
       // lean on useForYouNotificationsRealtime's cache-subscription for this: it

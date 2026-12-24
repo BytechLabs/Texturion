@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  plannerOneWeekTitle: "A simpler Planner",
+  plannerOneWeekBody: "See the whole crew’s week at once. Drag a task onto a day and it’s booked. Pick several people and several days in one go, and Undo if you change your mind.",
   bookedPeopleAssignedTitle: "Booking someone puts the task on their list",
   bookedPeopleAssignedBody: "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
   forYouNeedsAnswerTitle: "For you lists only who needs an answer",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   inboxClearFiltersBody: "Filters now say what they show, and every teammate has the same avatar across the app, so you can see who owns a conversation at a glance.",
   forYouNumberFilterTitle: "For You covers your whole workspace",
   forYouNumberFilterBody: "For You now shows all your numbers together. If you have more than one number, filter it to just one.",
-  dispatchPlannerTitle: "Plan visits and dispatch your crew",
-  dispatchPlannerBody: "See bookings, shifts and breaks in the Tasks Planner. Schedule customer visits from the calendar or map, assign them to your crew and turn messages, calls or saved voicemails into tasks.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  plannerOneWeekTitle: "Un planificateur plus simple",
+  plannerOneWeekBody: "Voyez la semaine de toute l’équipe d’un coup d’œil. Glissez une tâche sur une journée et c’est planifié. Choisissez plusieurs personnes et plusieurs jours à la fois, et annulez au besoin.",
   bookedPeopleAssignedTitle: "Planifier quelqu’un ajoute la tâche à sa liste",
   bookedPeopleAssignedBody: "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
   forYouNeedsAnswerTitle: "Pour vous : seulement ceux à qui répondre",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   inboxClearFiltersBody: "Les filtres disent ce qu’ils montrent, et chaque coéquipier a le même avatar partout, pour voir d’un coup d’œil qui gère une conversation.",
   forYouNumberFilterTitle: "Pour vous couvre tout votre espace",
   forYouNumberFilterBody: "Pour vous montre maintenant tous vos numéros ensemble. Si vous avez plusieurs numéros, filtrez sur un seul.",
-  dispatchPlannerTitle: "Planifiez les visites et répartissez le travail",
-  dispatchPlannerBody: "Voyez les visites, les quarts et les pauses. Planifiez et assignez les visites depuis le calendrier ou la carte. Créez des tâches à partir de textos, d'appels ou de messages vocaux enregistrés.",
 };

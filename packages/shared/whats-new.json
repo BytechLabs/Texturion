@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "plannerOneWeek",
+      "date": "2026-12-23",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "A simpler Planner",
+        "body": "See the whole crew’s week at once. Drag a task onto a day and it’s booked. Pick several people and several days in one go, and Undo if you change your mind."
+      },
+      "fr": {
+        "title": "Un planificateur plus simple",
+        "body": "Voyez la semaine de toute l’équipe d’un coup d’œil. Glissez une tâche sur une journée et c’est planifié. Choisissez plusieurs personnes et plusieurs jours à la fois, et annulez au besoin."
+      }
+    },
+    {
       "id": "bookedPeopleAssigned",
       "date": "2026-12-23",
       "href": "/for-you",

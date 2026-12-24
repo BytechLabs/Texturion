@@ -60,7 +60,9 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/provision-number-dialog.tsx": "form: area code and number search",
   "components/settings/tag-management-card.tsx": "merge picker: the tag to fold into",
   "components/settings/two-factor-card.tsx": "enrolment wizard steps",
+  "components/tasks/booking-form.tsx": "form: who, which days and what time",
   "components/tasks/task-planning-ui.tsx": "form: a repeat rule",
+  "components/tasks/working-hours-form.tsx": "form: a person's hours",
   "components/thread/send-later-menu.tsx": "picker: a date and time (the quiet-hours confirm moved)",
   "components/thread/snooze-menu.tsx": "form: a date and a note",
 };

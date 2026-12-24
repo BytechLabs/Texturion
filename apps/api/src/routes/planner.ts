@@ -1,0 +1,104 @@
+import { Hono } from "hono";
+import { z } from "zod";
+
+import { requireCapability } from "../auth/company";
+import type { AppEnv } from "../context";
+import { getDb } from "../db";
+import { getEnv } from "../env";
+import { reportHandledFailure } from "../observability/capture";
+import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
+import { bookingChanges, ownShifts, plannerWeek, undoBookings } from "../tasks/planner";
+import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
+import { date, localTime, PUBLISH_ISSUES, range, readPlan, refusal } from "./dispatch";
+
+/** Long enough for Undo in the app (5 seconds) to land before anybody is told. */
+const ALERT_DELAY_MS = 8000;
+
+const id = z.uuid();
+const booking = z.object({
+  id: id.optional(), task_id: id, assignee_id: id, date, start: localTime, end: localTime,
+});
+const saveRequest = range.extend({
+  save: z.array(booking).max(200).default([]),
+  remove: z.array(id).max(200).default([]),
+  /** Who was on each task before, sent back by Undo. */
+  assignees: z.array(z.object({ task_id: id, assignee_ids: z.array(id).max(10) })).max(200).default([]),
+});
+
+const openHours = z.object({ open: localTime, close: localTime }).nullable().optional();
+const hoursRequest = range.extend({
+  assignee_id: id,
+  /** Null goes back to the workspace's hours. */
+  hours: z.object({
+    mon: openHours, tue: openHours, wed: openHours, thu: openHours, fri: openHours, sat: openHours, sun: openHours,
+  }).nullable(),
+});
+
+export const plannerRoutes = new Hono<AppEnv>();
+
+plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c) => {
+  const plan = await readPlan(c, parseWith(range, c.req.query()));
+  return c.json(plannerWeek(plan, Date.now()));
+});
+
+plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), async (c) => {
+  const body = await parseJsonBody(c, saveRequest);
+  const companyId = c.get("companyId");
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  // A finished task leaves the plan with its last booking, and Undo brings it back.
+  const plan = await readPlan(c, { ...body, task: body.task ?? body.save[0]?.task_id });
+  const known = new Set(plan.tasks.map((task) => task.id));
+  if (body.save.some((entry) => !known.has(entry.task_id))) throw refusal("not_found");
+  const changes = bookingChanges(plan, body.save, body.remove);
+  if (!changes) throw refusal("duration");
+
+  const taskIds = [...new Set(changes.map((change) => change.task_id))];
+  const [before, crews] = await Promise.all([
+    upcomingBookings(db, companyId, taskIds),
+    db.from("task_assignees").select("task_id,user_id").eq("company_id", companyId)
+      .in("task_id", taskIds).order("added_at")
+      .then((result) => unwrap<{ task_id: string; user_id: string }[]>(result, "people on booked tasks")),
+  ]);
+  const saved = unwrap<string>(await db.rpc("api_planner_save", {
+    p_company_id: companyId, p_actor_id: c.get("userId"), p_blocks: changes, p_crews: body.assignees,
+  }), "save bookings");
+  if (Object.hasOwn(PUBLISH_ISSUES, saved)) throw refusal(saved as keyof typeof PUBLISH_ISSUES);
+  if (saved !== "ok") throw new Error("Unexpected booking outcome.");
+
+  const tell = async () => {
+    await tellBooked(env, db, {
+      companyId, actorId: c.get("userId"), timezone: plan.timezone, before,
+      tasks: plan.tasks.filter((task) => taskIds.includes(task.id)),
+      after: await upcomingBookings(db, companyId, taskIds),
+    });
+  };
+  const report = (error: unknown) => reportHandledFailure(env, "booking-alert", error);
+  const ctx = executionCtxOf(c);
+  if (ctx) ctx.waitUntil(new Promise((resolve) => { setTimeout(resolve, ALERT_DELAY_MS); }).then(tell).catch(report));
+  else await tell().catch(report);
+
+  return c.json({
+    week: plannerWeek(await readPlan(c, body), Date.now()),
+    undo: {
+      ...undoBookings(plan, changes),
+      assignees: taskIds.map((task_id) => ({
+        task_id, assignee_ids: crews.filter((crew) => crew.task_id === task_id).map((crew) => crew.user_id),
+      })),
+    },
+  });
+});
+
+plannerRoutes.put("/planner/hours", requireCapability("settings.manage"), async (c) => {
+  const body = await parseJsonBody(c, hoursRequest);
+  const plan = await readPlan(c, body);
+  const member = plan.members.find((candidate) => candidate.id === body.assignee_id);
+  if (!member) throw refusal("not_found");
+  if (Object.values(body.hours ?? {}).some((day) => day && day.open >= day.close)) throw refusal("shift");
+  const saved = unwrap<string>(await getDb(getEnv(c.env)).rpc("api_planner_set_hours", {
+    p_company_id: c.get("companyId"), p_actor_id: c.get("userId"), p_worker_id: body.assignee_id,
+    p_shifts: body.hours ? ownShifts(body.hours, plan.business_hours ?? {}, member.shifts ?? {}) : {},
+  }), "save working hours");
+  if (saved !== "ok") throw refusal("not_found");
+  return c.json(plannerWeek(await readPlan(c, body), Date.now()));
+});

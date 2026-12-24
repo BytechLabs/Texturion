@@ -73,9 +73,9 @@ const DRAG_SURFACES: Record<
     pointerAlternative: ["onClick={onMove}"],
     why: "A visible 'Move to To do / Move to Done' button on every card.",
   },
-  "components/tasks/dispatch-views.tsx": {
-    pointerAlternative: ["onClick={() => onSelect(task)}", "onClick={() => editable ? onSelect(task, item) : openTask(task.id)}"],
-    why: "Schedule work opens the editor for a queued task. Clicking its booked block opens the same crew, time and duration controls.",
+  "components/tasks/planner-views.tsx": {
+    pointerAlternative: ["onClick={() => onPick(task)}", "onClick={() => onOpen(booking)}", "onClick={() => onBook(person, date)}"],
+    why: "Pressing a task, a booking or an empty day opens a form with the same people, days and times that dragging sets.",
   },
   "components/tasks/views/calendar-view.tsx": {
     // #712: the chip's menu is the task's one action list (task-actions.tsx,

@@ -10854,3 +10854,33 @@ nothing in For you or My work.
 
 A task holds up to 10 people. A plan that would go over is refused with nothing
 saved. Upcoming bookings published before this decision assign their people too.
+
+## D180 - Planner is one week, and a booking saves at once (amends D172, D175)
+
+Booking a task asked for a person, a date, a start, a duration in minutes, an
+estimate, a lock and an address check, then a draft, a review and a publish.
+Two people for three days took about 75 presses. Nobody plans a crew that way.
+
+- **One screen.** People down the side, Monday to Sunday across, and the tasks
+  still to book beside them. A phone shows one day at a time. Schedule,
+  Workload, Routes and My day are gone: the week shows who is busy, Tasks has a
+  map, and For you shows each person their own bookings.
+- **A booking saves when it is made, and Undo puts it back**, including who was
+  on the task. There is no draft, review or publish. People are told once, after
+  Undo has had its chance, with their first time and how many more there are.
+- **Drag a task onto a day, or press the day.** Dragging picks the person's next
+  free time. The form asks who, which days and what time, all filled in: whoever
+  is on the task, the first day with time left, two hours or the length the task
+  already has. Several days are whole working days.
+- **Clashes warn and never block.** Double bookings, days off, late finishes,
+  short drives and times outside the customer's hours show on the booking.
+- **Not asked any more:** estimates, locks, customer windows, on-site and
+  address checks. A task with an address is a visit. Values saved before still
+  count, and moving a locked booking keeps it locked.
+- **A person's hours are one weekly form** that starts from the company's hours.
+  Only the days that differ are kept. Breaks saved before stay with their day
+  until its hours change, and they no longer raise a warning.
+
+`GET /v1/planner` gives every date and time on the workspace's own clock, so no
+app does time zone math. `/v1/dispatch` stays for phone apps already installed,
+with its own checks, and can go once those versions age out.

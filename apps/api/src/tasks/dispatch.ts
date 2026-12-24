@@ -1,3 +1,5 @@
+import type { BusinessHours } from "@loonext/shared";
+
 const MINUTE = 60_000;
 const SLOT_STEP = 15 * MINUTE;
 
@@ -14,6 +16,7 @@ export interface DispatchTask {
   dispatch_estimate: number | null;
   windows: DispatchWindow[];
   assigned_user_id: string | null;
+  assignee_ids?: string[];
   conversation_id?: string | null;
   address: string | null;
   lat: number | null;
@@ -43,7 +46,7 @@ export interface DispatchDay {
   closes_at: string | null;
 }
 
-interface WorkerHours {
+export interface WorkerHours {
   start: string | null;
   end: string | null;
   breaks: DispatchWindow[];
@@ -52,7 +55,13 @@ interface WorkerHours {
 export interface DispatchPlan {
   revision: number;
   timezone: string;
-  members: { id: string; name: string | null; availability?: Record<string, WorkerHours> }[];
+  business_hours?: BusinessHours;
+  members: {
+    id: string;
+    name: string | null;
+    shifts?: Record<string, WorkerHours>;
+    availability?: Record<string, WorkerHours>;
+  }[];
   days: DispatchDay[];
   tasks: DispatchTask[];
   blocks: DispatchBlock[];
@@ -69,11 +78,11 @@ export interface DispatchDetail {
 export type DispatchChange =
   | (Omit<DispatchBlock, "address_confirmed"> & {
       remove: false;
-      updated_at: string;
+      updated_at: string | null;
       confirm_address: boolean;
       reschedule: boolean;
     })
-  | { id: string; task_id: string; updated_at: string; remove: true; reschedule: boolean };
+  | { id: string; task_id: string; updated_at: string | null; remove: true; reschedule: boolean };
 
 export interface DispatchDraft {
   blocks: DispatchChange[];

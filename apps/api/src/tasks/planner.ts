@@ -1,0 +1,239 @@
+import { hasBusinessHours, instantForWallClock, wallClockInZone } from "@loonext/shared";
+import type { BusinessHours, Weekday } from "@loonext/shared";
+
+import { dispatchConflicts } from "./dispatch";
+import type { DispatchBlock, DispatchChange, DispatchDay, DispatchPlan, WorkerHours } from "./dispatch";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const QUARTER_HOUR = 15 * MINUTE;
+/** When a day starts if nobody has set any hours. */
+const USUAL_START = "08:00";
+const USUAL_END = "17:00";
+const FROM_MONDAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+/** A gap between two bookings shorter than this isn't offered. */
+const SHORTEST_GAP = 60 * MINUTE;
+const LONGEST_BOOKING = 12 * 60 * MINUTE;
+
+export interface PlannerWarning {
+  reason: "overlap" | "off" | "hours" | "travel" | "window";
+  /** For `travel`: how many minutes too short the gap is. */
+  minutes?: number;
+  /** For `overlap`: the other task. */
+  title?: string;
+}
+
+/** Dates and times are the workspace's own: "2026-12-24", "13:00". */
+export interface PlannerBooking {
+  id: string;
+  task_id: string;
+  assignee_id: string;
+  date: string;
+  start: string;
+  end: string;
+  warning: PlannerWarning | null;
+}
+
+export interface PlannerWeek {
+  today: string;
+  days: string[];
+  people: {
+    id: string;
+    name: string | null;
+    /** The week they normally work, which is the workspace's unless they have their own. */
+    hours: BusinessHours;
+    own_hours: boolean;
+    /** By date: whether they're off, their working day, and when they're next free. */
+    days: Record<string, { off: boolean; start: string; end: string; free: string }>;
+  }[];
+  tasks: {
+    id: string;
+    title: string;
+    due: string | null;
+    done: boolean;
+    booked: boolean;
+    minutes: number | null;
+    assignee_ids: string[];
+  }[];
+  bookings: PlannerBooking[];
+  more_tasks: boolean;
+}
+
+export type BookingToSave = Omit<PlannerBooking, "id" | "warning"> & { id?: string };
+
+const ms = Date.parse;
+
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+
+function wallClock(instant: number, timeZone: string) {
+  const at = new Date(instant);
+  const wall = wallClockInZone(at, timeZone);
+  if (!wall) return { date: at.toISOString().slice(0, 10), time: at.toISOString().slice(11, 16) };
+  return {
+    date: `${wall.year}-${twoDigits(wall.month)}-${twoDigits(wall.day)}`,
+    time: `${twoDigits(wall.hour)}:${twoDigits(wall.minute)}`,
+  };
+}
+
+function instantAt(date: string, time: string, timeZone: string): number | null {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  return instantForWallClock({ year, month, day, hour, minute }, timeZone)?.getTime() ?? null;
+}
+
+function weekOf(shifts: Record<string, WorkerHours>, workspace: BusinessHours): BusinessHours {
+  return Object.fromEntries(FROM_MONDAY.map((weekday, index) => {
+    const own = shifts[index + 1];
+    if (!own) return [weekday, workspace[weekday] ?? null];
+    return [weekday, own.start && own.end ? { open: own.start, close: own.end } : null];
+  }));
+}
+
+/** What to store for a week somebody typed: only the days that differ from the workspace's. */
+export function ownShifts(
+  hours: BusinessHours, workspace: BusinessHours, saved: Record<string, WorkerHours>,
+): Record<string, WorkerHours> {
+  return Object.fromEntries(FROM_MONDAY.flatMap((weekday, index) => {
+    const key = String(index + 1);
+    const start = hours[weekday]?.open ?? null;
+    const end = hours[weekday]?.close ?? null;
+    const before = saved[key];
+    if (before?.start === start && before.end === end) return [[key, before]];
+    const usual = workspace[weekday];
+    // A workspace with no hours at all is open every day, so a day off has to be kept.
+    if (hasBusinessHours(workspace) && start === (usual?.open ?? null) && end === (usual?.close ?? null)) return [];
+    return [[key, { start, end, breaks: [] }]];
+  }));
+}
+
+function hoursOn(plan: DispatchPlan, day: DispatchDay, assigneeId: string) {
+  const own = plan.members.find((member) => member.id === assigneeId)?.availability?.[day.date];
+  return own
+    ? { off: own.start === null, opens: own.start, closes: own.end }
+    : { off: day.closed, opens: day.opens_at, closes: day.closes_at };
+}
+
+function nextFree(plan: DispatchPlan, day: DispatchDay, assigneeId: string, now: number): string {
+  const { opens, closes } = hoursOn(plan, day, assigneeId);
+  const opensAt = opens ? ms(opens) : instantAt(day.date, USUAL_START, plan.timezone) ?? ms(day.start);
+  const lastStart = (closes ? ms(closes) : ms(day.end)) - SHORTEST_GAP;
+  const isToday = now >= ms(day.start) && now < ms(day.end);
+  const earliest = isToday ? Math.max(opensAt, Math.ceil(now / QUARTER_HOUR) * QUARTER_HOUR) : opensAt;
+  let free = earliest;
+  for (const block of plan.blocks) {
+    if (block.assignee_id !== assigneeId || ms(block.ends_at) <= free || ms(block.starts_at) >= ms(day.end)) continue;
+    if (ms(block.starts_at) - free >= SHORTEST_GAP) break;
+    free = ms(block.ends_at);
+  }
+  return wallClock(free > lastStart ? earliest : free, plan.timezone).time;
+}
+
+function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> {
+  const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
+  // Work carries on around a break, and a changed address is still a visit.
+  const loose: DispatchPlan = {
+    ...plan,
+    members: plan.members.map((member) => ({
+      ...member,
+      availability: Object.fromEntries(Object.entries(member.availability ?? {})
+        .map(([date, hours]) => [date, { ...hours, breaks: [] }])),
+    })),
+    blocks: plan.blocks.map((block) => {
+      const visit = Boolean(tasks.get(block.task_id)?.address);
+      return { ...block, visit, address_confirmed: visit };
+    }),
+  };
+  const upcoming = new Set(plan.blocks.flatMap((block) =>
+    ms(block.ends_at) > now && !tasks.get(block.task_id)?.done ? [block.id] : []));
+  const found = new Map<string, PlannerWarning>();
+  for (const { id, reason, minutes } of dispatchConflicts(loose, upcoming)) {
+    const block = plan.blocks.find((candidate) => candidate.id === id);
+    if (!block || reason === "address") continue;
+    const overlapping = plan.blocks.find((other) => other.id !== id && other.assignee_id === block.assignee_id &&
+      ms(other.starts_at) < ms(block.ends_at) && ms(other.ends_at) > ms(block.starts_at));
+    const day = plan.days.find((value) => ms(value.start) <= ms(block.starts_at) && ms(block.starts_at) < ms(value.end));
+    if (overlapping) found.set(id, { reason: "overlap", title: tasks.get(overlapping.task_id)?.title });
+    else if (reason === "hours" && day && hoursOn(plan, day, block.assignee_id).off) found.set(id, { reason: "off" });
+    else found.set(id, { reason, minutes });
+  }
+  return found;
+}
+
+function savedBooking(block: DispatchBlock, timeZone: string): Omit<PlannerBooking, "warning"> {
+  const from = wallClock(ms(block.starts_at), timeZone);
+  return {
+    id: block.id, task_id: block.task_id, assignee_id: block.assignee_id,
+    date: from.date, start: from.time, end: wallClock(ms(block.ends_at), timeZone).time,
+  };
+}
+
+export function plannerWeek(plan: DispatchPlan, now: number): PlannerWeek {
+  const warned = warnings(plan, now);
+  return {
+    today: wallClock(now, plan.timezone).date,
+    days: plan.days.map((day) => day.date),
+    people: plan.members.map(({ id, name, shifts = {} }) => ({
+      id, name,
+      hours: weekOf(shifts, plan.business_hours ?? {}),
+      own_hours: Object.keys(shifts).length > 0,
+      days: Object.fromEntries(plan.days.map((day) => {
+        const { off, opens, closes } = hoursOn(plan, day, id);
+        return [day.date, {
+          off,
+          start: opens ? wallClock(ms(opens), plan.timezone).time : USUAL_START,
+          end: closes ? wallClock(ms(closes), plan.timezone).time : USUAL_END,
+          free: nextFree(plan, day, id, now),
+        }];
+      })),
+    })),
+    tasks: plan.tasks.map((task) => ({
+      id: task.id, title: task.title, done: task.done, booked: task.scheduled_count > 0,
+      due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
+      minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
+    })),
+    bookings: plan.blocks.map((block) => ({
+      ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? null,
+    })),
+    more_tasks: plan.queue_truncated,
+  };
+}
+
+/** Null when a time doesn't exist that day, or a booking runs past 12 hours. */
+export function bookingChanges(
+  plan: DispatchPlan, save: BookingToSave[], remove: string[],
+): DispatchChange[] | null {
+  const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
+  const blocks = new Map(plan.blocks.map((block) => [block.id, block]));
+  const changes: DispatchChange[] = remove.flatMap((id) => {
+    const block = blocks.get(id);
+    return block ? [{ id, task_id: block.task_id, updated_at: null, remove: true, reschedule: true }] : [];
+  });
+  for (const booking of save) {
+    const from = instantAt(booking.date, booking.start, plan.timezone);
+    const sameDay = instantAt(booking.date, booking.end, plan.timezone);
+    if (from === null || sameDay === null) return null;
+    const until = sameDay > from ? sameDay : sameDay + DAY;
+    if (until - from > LONGEST_BOOKING) return null;
+    const visit = Boolean(tasks.get(booking.task_id)?.address);
+    const id = booking.id ?? crypto.randomUUID();
+    changes.push({
+      id, task_id: booking.task_id, assignee_id: booking.assignee_id,
+      starts_at: new Date(from).toISOString(), ends_at: new Date(until).toISOString(),
+      visit, confirm_address: visit, locked: blocks.get(id)?.locked ?? false,
+      updated_at: null, remove: false, reschedule: true,
+    });
+  }
+  return changes;
+}
+
+/** The request that puts every changed booking back. */
+export function undoBookings(plan: DispatchPlan, changes: DispatchChange[]) {
+  const before = new Map(plan.blocks.map((block) => [block.id, block]));
+  return {
+    save: changes.flatMap(({ id }) => {
+      const block = before.get(id);
+      return block ? [savedBooking(block, plan.timezone)] : [];
+    }),
+    remove: changes.flatMap(({ id }) => before.has(id) ? [] : [id]),
+  };
+}
