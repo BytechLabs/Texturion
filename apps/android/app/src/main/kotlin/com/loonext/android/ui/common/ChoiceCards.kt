@@ -16,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 /** One option in [ChoiceCards]. [description] says what choosing it means. */
@@ -23,6 +26,10 @@ data class Choice<T>(
     val value: T,
     val label: String,
     val description: String? = null,
+    /** At the end of the row, such as a price. */
+    val trailing: String? = null,
+    /** Set when [label] is a phone number, so holding the row copies it. */
+    val phoneNumber: String? = null,
 )
 
 /**
@@ -47,15 +54,22 @@ fun <T> ChoiceCards(
     Column(modifier.selectableGroup()) {
         choices.forEach { choice ->
             val chosen = choice.value == selected
+            val choose = { if (enabled && !chosen) onSelect(choice.value) }
             Row(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .selectable(
-                        selected = chosen,
-                        enabled = enabled,
-                        role = Role.RadioButton,
-                        onClick = { if (!chosen) onSelect(choice.value) },
+                    .then(
+                        if (choice.phoneNumber == null) {
+                            Modifier.selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = choose)
+                        } else {
+                            Modifier
+                                .semantics {
+                                    role = Role.RadioButton
+                                    this.selected = chosen
+                                }
+                                .copyPhoneNumberOnHold(choice.phoneNumber, choose)
+                        },
                     )
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -71,6 +85,13 @@ fun <T> ChoiceCards(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+                if (choice.trailing != null) {
+                    Text(
+                        choice.trailing,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
                 }
             }
         }

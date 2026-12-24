@@ -7,7 +7,10 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.AcceptedInvite
 import com.loonext.android.core.model.BillingModules
 import com.loonext.android.core.model.ChangePlanResult
+import com.loonext.android.core.model.CheckoutConfirmation
+import com.loonext.android.core.model.CheckoutPage
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.CreatedCompany
 import com.loonext.android.core.model.HeldNumbers
 import com.loonext.android.core.model.HostedUrl
 import com.loonext.android.core.model.PrepayOffer
@@ -617,6 +620,16 @@ class SettingsRepository(
     suspend fun numbers(companyId: String): Page<PhoneNumberSummary> =
         api.get("/v1/numbers", companyId = companyId)
 
+    /**
+     * Area codes for a city, province, state or digits. With no [search], the one local to
+     * this phone, or nothing when the server can't tell.
+     */
+    suspend fun areaCodes(search: String = "", country: String? = null, locale: String): List<AreaCode> =
+        api.get<Page<AreaCode>>(
+            "/v1/area-codes",
+            query = mapOf("q" to search.ifBlank { null }, "country" to country, "locale" to locale),
+        ).data
+
     suspend fun availableNumbers(
         country: String,
         areaCode: String? = null,
@@ -648,14 +661,10 @@ class SettingsRepository(
     suspend fun provisionNumber(
         companyId: String,
         idempotencyKey: String,
-        chosenNumberE164: String? = null,
-        requestedAreaCode: String? = null,
+        number: NumberPick,
     ): PhoneNumberSummary = api.post(
         "/v1/numbers/provision",
-        buildJsonObject {
-            if (chosenNumberE164 != null) put("chosen_number_e164", chosenNumberE164)
-            else put("requested_area_code", requestedAreaCode ?: "")
-        },
+        number.orderBody(),
         companyId = companyId,
         idempotencyKey = idempotencyKey,
     )
@@ -664,16 +673,16 @@ class SettingsRepository(
     suspend fun remediateNumber(
         companyId: String,
         numberId: String,
-        chosenNumberE164: String? = null,
-        requestedAreaCode: String? = null,
+        number: NumberPick,
     ): PhoneNumberSummary = api.post(
         "/v1/numbers/$numberId/remediate",
-        buildJsonObject {
-            if (chosenNumberE164 != null) put("chosen_number_e164", chosenNumberE164)
-            else put("requested_area_code", requestedAreaCode ?: "")
-        },
+        number.orderBody(),
         companyId = companyId,
     )
+
+    private fun NumberPick.orderBody(): JsonObject = buildJsonObject {
+        if (e164 != null) put("chosen_number_e164", e164) else put("requested_area_code", areaCode)
+    }
 
     /**
      * DELETE /v1/numbers/:id — owner-only; returns the released row.
@@ -1027,6 +1036,58 @@ class SettingsRepository(
             buildJsonObject { put("plan", plan) },
             companyId = companyId,
         )
+
+    // -- setting up a business --------------------------------------------------
+
+    /** Makes the workspace, unpaid, and answers with its id. */
+    suspend fun createCompany(name: String, number: NumberPick, locale: String): String =
+        api.post<CreatedCompany, JsonObject>(
+            "/v1/companies",
+            buildJsonObject {
+                put("name", name)
+                put("country", number.country)
+                put("requested_area_code", number.areaCode)
+                number.e164?.let { put("chosen_number_e164", it) }
+                put("us_texting_enabled", number.country == "US")
+                put("locale", locale)
+            },
+        ).id
+
+    /** Changes a workspace that hasn't paid yet. */
+    suspend fun updateUnpaidCompany(company: CompanyView, name: String, number: NumberPick): CompanyView =
+        updateCompany(
+            company.id,
+            buildJsonObject {
+                put("name", name)
+                put("country", number.country)
+                put("requested_area_code", number.areaCode)
+                put("chosen_number_e164", number.e164)
+                put("us_texting_enabled", number.country == "US" || (company.country == "CA" && company.us_texting_enabled))
+            },
+        )
+
+    /** The currency each plan would be charged in. */
+    suspend fun checkoutCurrencies(companyId: String): Map<String, String> =
+        api.get("/v1/billing/checkout-currencies", companyId = companyId)
+
+    /** Stripe's payment page for a first subscription. It leads back to this app. */
+    suspend fun firstCheckout(companyId: String, plan: String, currency: String): CheckoutPage =
+        api.post(
+            "/v1/billing/checkout?return_to=android",
+            buildJsonObject {
+                put("plan", plan)
+                put("expected_currency", currency)
+            },
+            companyId = companyId,
+        )
+
+    /** Whether the payment went through. Safe to ask again. */
+    suspend fun confirmCheckout(companyId: String, sessionId: String): Boolean =
+        api.post<CheckoutConfirmation, JsonObject>(
+            "/v1/billing/confirm-checkout",
+            buildJsonObject { put("sessionId", sessionId) },
+            companyId = companyId,
+        ).confirmed
 
     // -- #523 numbers the plan does not cover ---------------------------------
 
