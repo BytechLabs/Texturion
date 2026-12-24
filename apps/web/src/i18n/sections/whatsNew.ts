@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  setupInTheAppTitle: "Set up a business from your phone",
+  setupInTheAppBody: "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
   tasksOneFormTitle: "Make a task in one line",
   tasksOneFormBody: "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
   bookBeforeChoosingWhoTitle: "Book the day now, choose who later",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   fasterHoursAndMessagesBody: "Start business hours from a usual week, pick days off on a calendar, and edit your automatic messages instead of retyping them.",
   notificationsInOneStepTitle: "Choose how often you are notified in one step",
   notificationsInOneStepBody: "Get push notifications straight away, grouped up or once a day. Quiet hours and the daily summary come with times already filled in.",
-  notePhotosInConversationTitle: "See photos and files on notes in the conversation",
-  notePhotosInConversationBody: "Photos on an internal note show as pictures, recordings play in place, and other files have a download button. Your whole crew sees them straight away.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  setupInTheAppTitle: "Configurez une entreprise sur votre téléphone",
+  setupInTheAppBody: "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
   tasksOneFormTitle: "Un seul formulaire de tâche",
   tasksOneFormBody: "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
   bookBeforeChoosingWhoTitle: "Planifiez le jour, choisissez qui plus tard",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   fasterHoursAndMessagesBody: "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et modifiez vos messages automatiques sans les réécrire.",
   notificationsInOneStepTitle: "Choisissez vos notifications en une étape",
   notificationsInOneStepBody: "Recevez vos notifications tout de suite, regroupées ou une fois par jour. Les heures calmes et le résumé quotidien ont déjà des heures proposées.",
-  notePhotosInConversationTitle: "Voyez photos et fichiers dans les notes",
-  notePhotosInConversationBody: "Les photos d’une note interne s’affichent dans la conversation, les enregistrements s’y écoutent et les autres fichiers se téléchargent. Toute l’équipe les voit aussitôt.",
 };
