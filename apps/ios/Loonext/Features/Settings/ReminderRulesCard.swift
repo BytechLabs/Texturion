@@ -129,7 +129,7 @@ struct ReminderRulesCard: View {
             Spacer().frame(height: 10)
             HStack(spacing: 8) {
                 Button(t("settingsMore.remindersSave")) { Task { await commit() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
                     .disabled(saving)
                 Button(t("settingsMore.discard")) { draft = saved }
                     .buttonStyle(.plain)

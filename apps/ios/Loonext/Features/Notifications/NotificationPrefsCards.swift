@@ -255,8 +255,7 @@ private struct PushSetting: View {
                 statusText("inbox.notifDeviceOffBody")
                 Spacer(minLength: 0)
                 Button(AppStrings.translate(appLocale, "inbox.notifTurnOn")) { turnOnHere() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(requesting)
             }
         case .blocked:

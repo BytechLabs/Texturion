@@ -248,8 +248,7 @@ private struct PortalButton: View {
         VStack(alignment: .leading, spacing: 0) {
             if solid {
                 Button(caption) { open() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(opening)
             } else {
                 Button(caption) { open() }
@@ -472,8 +471,7 @@ private struct PlanCard: View {
                     ) {
                         resubscribe(plan: company.plan ?? "starter")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(opening)
                     .padding(.top, 10)
                 }
@@ -721,8 +719,7 @@ private struct PlanCard: View {
                 ) {
                     resume()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(resuming)
                 .padding(.top, 10)
                 InlineError(resumeError)
@@ -1607,8 +1604,7 @@ private struct CancelCard: View {
             // line the walk anchors on. The guard is right to be structural, so
             // the structure stays.
             Button(opening ? t("settings.billingOpening") : t("settings.cancelExitAction")) { handOff() }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 // The request already in flight, and nothing else, ever.
                 .disabled(opening)
                 .padding(.top, 10)

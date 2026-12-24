@@ -88,8 +88,7 @@ private struct DisplayNameCard: View {
                         appLocale, saving ? "common.saving" : "common.save"
                     )
                 ) { save() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(!valid || saving)
                     .padding(.top, 10)
             }
@@ -189,8 +188,7 @@ private struct ChangeEmailBlock: View {
                         saving ? "settingsMore.sending" : "settingsMore.sendConfirmLinks"
                     )
                 ) { submit() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(saving || newEmail.isBlank)
                     .padding(.top, 8)
             }
@@ -279,8 +277,7 @@ private struct ChangePasswordBlock: View {
                         saving ? "common.saving" : "settingsMore.savePassword"
                     )
                 ) { submit() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(saving || password.isEmpty || (nonceNeeded && nonce.isBlank))
                     .padding(.top, 8)
             }

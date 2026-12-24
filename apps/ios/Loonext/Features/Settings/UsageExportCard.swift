@@ -437,8 +437,7 @@ struct UsageExportCard: View {
                 Button(
                     starting ? t("settingsMore.starting") : t("settingsMore.startIt")
                 ) { start() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(starting)
                 Button(t("common.cancel")) { open = false }
                     .buttonStyle(.plain)

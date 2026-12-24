@@ -290,8 +290,7 @@ struct RegistrationForm: View {
                     Text(submitLabel)
                         .frame(maxWidth: .infinity, minHeight: 32)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(saving)
             } else {
                 Button(openLabel) { isOpen = true }

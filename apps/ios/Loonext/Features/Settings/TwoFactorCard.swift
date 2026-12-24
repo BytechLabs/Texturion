@@ -225,8 +225,7 @@ struct TwoFactorCard: View {
                     // like to use, not what it is called.
                     ReadOnlyLine(t("settingsMore.tfaPasskeyPitch"))
                     Button(t("settingsMore.tfaUsePasskey")) { beginPasskey() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(busy)
                     Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
                         .buttonStyle(.bordered)
@@ -234,8 +233,7 @@ struct TwoFactorCard: View {
                 } else {
                     ReadOnlyLine(t("settingsMore.twoFactorHow"))
                     Button(t("settingsMore.setUpTwoFactor")) { beginEnrolment() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(busy)
                 }
                 if let actionError, step == nil, !confirmingOff {

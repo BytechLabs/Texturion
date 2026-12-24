@@ -512,8 +512,7 @@ private struct PendingHandoverNotice: View {
                                         : "settingsMore.completeTakeover"
                                 )
                             ) { onAccept() }
-                                .buttonStyle(.borderedProminent)
-                                .tint(BrandColor.olive)
+                                .buttonStyle(.filled)
                                 .disabled(busy)
                         }
                         if canCancel {

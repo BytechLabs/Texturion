@@ -119,10 +119,10 @@ final class CancelOneActionTests: XCTestCase {
     /// control unpressable cannot be finished — the next one is being written
     /// by whoever ships the next loading state — so this file stops keeping one.
     ///
-    /// What CAN be finished is the other list. Six modifiers reach this button
+    /// What CAN be finished is the other list. Five modifiers reach this button
     /// today, counting the ones hung on the stack it sits in and on the card
     /// that stack sits in. Anything else fails, whatever it is called and
-    /// whatever it does, and a seventh needs no seventh assertion.
+    /// whatever it does, and a sixth needs no sixth assertion.
     ///
     /// # It is pinned with its arguments, on purpose
     ///
@@ -135,9 +135,9 @@ final class CancelOneActionTests: XCTestCase {
     /// legitimate change is one line HERE, next to the reason. A guard that let
     /// the chain change quietly is the guard that was already here.
     ///
-    /// # Why each of the six is allowed
+    /// # Why each of the five is allowed
     ///
-    ///   buttonStyle / tint / padding  paint. Neither hit-testing nor
+    ///   buttonStyle / padding         paint. Neither hit-testing nor
     ///                                 enabledness passes through them.
     ///   disabled(opening)             the handoff this button itself started,
     ///                                 and the only condition that may ever
@@ -153,8 +153,7 @@ final class CancelOneActionTests: XCTestCase {
     ///                                 a press on "Export contacts" — never on
     ///                                 the pause read, and never on arrival.
     private let permittedOnTheExit: Set<String> = [
-        ".buttonStyle(.borderedProminent)",
-        ".tint(BrandColor.olive)",
+        ".buttonStyle(.filled)",
         ".disabled(opening)",
         ".padding(.top, 10)",
         ".frame(maxWidth: .infinity, alignment: .leading)",

@@ -70,7 +70,7 @@ private struct UpdateCard: View {
                     Button(AppStrings.translate(appLocale, "shell.updateAction")) {
                         openUpdate()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
                     .padding(.top, 8)
                 }
                 Spacer(minLength: 0)
@@ -129,7 +129,7 @@ private struct UpdateBlock: View {
                         openURL(url)
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.filled)
                 .padding(.top, 24)
 
                 Text(versionLine)
