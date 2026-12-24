@@ -1071,6 +1071,9 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
   if (body.emergency_keyword_enabled !== undefined) {
     patch.emergency_keyword_enabled = body.emergency_keyword_enabled;
   }
+  if (body.emergency_reply_enabled !== undefined) {
+    patch.emergency_reply_enabled = body.emergency_reply_enabled;
+  }
   if ("emergency_keywords" in body) {
     // De-duplicated before it is stored, matching the CHECK. Two of the same
     // word is not an error worth refusing an owner over — it is a slip while

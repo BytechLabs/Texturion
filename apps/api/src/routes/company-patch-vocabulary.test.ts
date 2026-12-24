@@ -9,6 +9,8 @@
  *   3. The apply block in the route — what actually reaches the row.
  *   4. `COMPANY_COLUMNS` — what the response reads back.
  *
+ * (1) without (3) is the quiet one: the save answers 200 and changes nothing.
+ *
  * #552 already pins (1) against (4). Nothing pinned (1) against (2), and the
  * failure mode is nasty: a field added to the schema but not the disjunction
  * parses cleanly and is then refused by the refinement as though the request
@@ -25,6 +27,7 @@
  */
 import { readFileSync } from "node:fs";
 
+import { AUTOMATIC_TEXT_KEYS } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
 const SOURCE = readFileSync(
@@ -78,7 +81,28 @@ function refinementKeys(): Set<string> {
   return keys;
 }
 
+/** The keys the route writes to the row. */
+function appliedKeys(): Set<string> {
+  const start = SOURCE.indexOf("const patch: Record<string, unknown> = {};");
+  expect(start).toBeGreaterThan(-1);
+  const body = SOURCE.slice(start);
+  const keys = new Set<string>(AUTOMATIC_TEXT_KEYS);
+  for (const match of body.matchAll(/patch\.([a-z_][a-z0-9_]*)\s*=/g)) {
+    keys.add(match[1]);
+  }
+  // Fields that share a rule are written by a loop over their names.
+  for (const [, names] of body.matchAll(/for \(const key of \[([^\]]+)\]/g)) {
+    for (const [, key] of names.matchAll(/"([a-z_]+)"/g)) keys.add(key);
+  }
+  return keys;
+}
+
 describe("PATCH /v1/company — one field, one vocabulary", () => {
+  it("every schema field reaches the row", () => {
+    const dropped = [...schemaKeys()].filter((key) => !appliedKeys().has(key));
+    expect(dropped).toEqual([]);
+  });
+
   it("every schema field can satisfy 'at least one field to update'", () => {
     // The direction that bit. A field the schema accepts and the refinement
     // has never heard of is refused as an empty request.
