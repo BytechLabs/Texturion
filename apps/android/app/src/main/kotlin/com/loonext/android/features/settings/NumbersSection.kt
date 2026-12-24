@@ -1034,24 +1034,12 @@ private fun AddNumberCard(
             pending = pending,
             error = error,
             onDismiss = { if (!pending) picking = false },
-            onPick = { choice ->
+            onPick = { pick ->
                 pending = true
                 error = null
                 coroutines.launch {
                     try {
-                        when (choice) {
-                            is NumberChoice.Exact -> scope.repo.provisionNumber(
-                                scope.companyId,
-                                idempotencyKey,
-                                chosenNumberE164 = choice.e164,
-                            )
-
-                            is NumberChoice.AreaCode -> scope.repo.provisionNumber(
-                                scope.companyId,
-                                idempotencyKey,
-                                requestedAreaCode = choice.code,
-                            )
-                        }
+                        scope.repo.provisionNumber(scope.companyId, idempotencyKey, pick)
                         picking = false
                         haptics.confirm()
                         scope.showMessage(
@@ -1091,24 +1079,12 @@ private fun RemediateNumberFlow(
         pending = pending,
         error = error,
         onDismiss = { if (!pending) onDismiss() },
-        onPick = { choice ->
+        onPick = { pick ->
             pending = true
             error = null
             coroutines.launch {
                 try {
-                    when (choice) {
-                        is NumberChoice.Exact -> scope.repo.remediateNumber(
-                            scope.companyId,
-                            number.id,
-                            chosenNumberE164 = choice.e164,
-                        )
-
-                        is NumberChoice.AreaCode -> scope.repo.remediateNumber(
-                            scope.companyId,
-                            number.id,
-                            requestedAreaCode = choice.code,
-                        )
-                    }
+                    scope.repo.remediateNumber(scope.companyId, number.id, pick)
                     haptics.confirm()
                     scope.showMessage(
                         AppStrings.translate(locale, "settingsMore.setupRestarted"),

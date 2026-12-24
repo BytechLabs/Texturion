@@ -640,6 +640,16 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/numbers", companyId: companyId)
     }
 
+    /// Area codes for a city, province, state or digits. With no `search`, the one local to
+    /// this phone, or nothing when the server can't tell.
+    func areaCodes(search: String = "", country: String? = nil, locale: String) async throws -> [AreaCode] {
+        let page: Page<AreaCode> = try await api.get(
+            "/v1/area-codes",
+            query: ["q": search.isBlank ? nil : search, "country": country, "locale": locale]
+        )
+        return page.data
+    }
+
     func availableNumbers(
         country: String,
         areaCode: String? = nil,
@@ -671,12 +681,11 @@ struct SettingsRepository: Sendable {
     func provisionNumber(
         _ companyId: String,
         idempotencyKey: String,
-        chosenNumberE164: String? = nil,
-        requestedAreaCode: String? = nil
+        number: NumberPick
     ) async throws -> PhoneNumberSummary {
         try await api.post(
             "/v1/numbers/provision",
-            body: numberChoiceBody(chosenNumberE164: chosenNumberE164, requestedAreaCode: requestedAreaCode),
+            body: orderBody(number),
             companyId: companyId,
             idempotencyKey: idempotencyKey
         )
@@ -686,21 +695,18 @@ struct SettingsRepository: Sendable {
     func remediateNumber(
         _ companyId: String,
         numberId: String,
-        chosenNumberE164: String? = nil,
-        requestedAreaCode: String? = nil
+        number: NumberPick
     ) async throws -> PhoneNumberSummary {
         try await api.post(
             "/v1/numbers/\(numberId)/remediate",
-            body: numberChoiceBody(chosenNumberE164: chosenNumberE164, requestedAreaCode: requestedAreaCode),
+            body: orderBody(number),
             companyId: companyId
         )
     }
 
-    private func numberChoiceBody(chosenNumberE164: String?, requestedAreaCode: String?) -> JSONValue {
-        if let chosenNumberE164 {
-            return .object(["chosen_number_e164": .string(chosenNumberE164)])
-        }
-        return .object(["requested_area_code": .string(requestedAreaCode ?? "")])
+    private func orderBody(_ number: NumberPick) -> JSONValue {
+        if let e164 = number.e164 { return .object(["chosen_number_e164": .string(e164)]) }
+        return .object(["requested_area_code": .string(number.areaCode)])
     }
 
     /// DELETE /v1/numbers/:id — owner-only; returns the released row.
@@ -1155,6 +1161,63 @@ struct SettingsRepository: Sendable {
             body: JSONValue.object(["plan": .string(plan)]),
             companyId: companyId
         )
+    }
+
+    // MARK: - Setting up a business
+
+    /// Makes the workspace, unpaid, and answers with its id.
+    func createCompany(name: String, number: NumberPick, locale: String) async throws -> String {
+        var body: [String: JSONValue] = [
+            "name": .string(name),
+            "country": .string(number.country),
+            "requested_area_code": .string(number.areaCode),
+            "us_texting_enabled": .bool(number.country == "US"),
+            "locale": .string(locale),
+        ]
+        if let e164 = number.e164 { body["chosen_number_e164"] = .string(e164) }
+        let created: CreatedCompany = try await api.post("/v1/companies", body: JSONValue.object(body))
+        return created.id
+    }
+
+    /// Changes a workspace that hasn't paid yet.
+    func updateUnpaidCompany(_ company: CompanyView, name: String, number: NumberPick) async throws -> CompanyView {
+        let keepsUsTexting = company.country == "CA" && company.us_texting_enabled
+        return try await updateCompany(
+            company.id,
+            patch: .object([
+                "name": .string(name),
+                "country": .string(number.country),
+                "requested_area_code": .string(number.areaCode),
+                "chosen_number_e164": number.e164.map { JSONValue.string($0) } ?? .null,
+                "us_texting_enabled": .bool(number.country == "US" || keepsUsTexting),
+            ])
+        )
+    }
+
+    /// The currency each plan would be charged in.
+    func checkoutCurrencies(_ companyId: String) async throws -> [String: String] {
+        try await api.get("/v1/billing/checkout-currencies", companyId: companyId)
+    }
+
+    /// Stripe's payment page for a first subscription. It leads back to this app.
+    func firstCheckout(_ companyId: String, plan: String, currency: String?) async throws -> CheckoutPage {
+        var body: [String: JSONValue] = ["plan": .string(plan)]
+        if let currency { body["expected_currency"] = .string(currency) }
+        return try await api.post(
+            "/v1/billing/checkout?return_to=ios",
+            body: JSONValue.object(body),
+            companyId: companyId
+        )
+    }
+
+    /// Whether the payment went through. Safe to ask again.
+    func confirmCheckout(_ companyId: String, sessionId: String) async throws -> Bool {
+        let answer: CheckoutConfirmation = try await api.post(
+            "/v1/billing/confirm-checkout",
+            body: JSONValue.object(["sessionId": .string(sessionId)]),
+            companyId: companyId
+        )
+        return answer.confirmed
     }
 
     // MARK: - Token access (GoTrue account ops + multipart)

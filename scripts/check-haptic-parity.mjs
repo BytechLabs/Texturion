@@ -76,6 +76,7 @@ const AREAS = {
   quotes: "Quotes",
   security: "Security",
   settings: "Settings",
+  setup: "Setup",
   shell: "Shell",
   tasks: "Tasks",
   thread: "Thread",

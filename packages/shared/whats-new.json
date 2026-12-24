@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "setupInTheApp",
+      "date": "2026-12-24",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "Set up a business from your phone",
+        "body": "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan."
+      },
+      "fr": {
+        "title": "Configurez une entreprise sur votre téléphone",
+        "body": "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait."
+      }
+    },
+    {
       "id": "tasksOneForm",
       "date": "2026-12-24",
       "href": "/tasks",

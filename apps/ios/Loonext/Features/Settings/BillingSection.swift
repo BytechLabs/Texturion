@@ -3,7 +3,7 @@ import SwiftUI
 // system share sheet, which is UIKit's.
 import UIKit
 
-private let fairUseUrl = "https://loonext.com/legal/fair-use"
+let fairUseUrl = "https://loonext.com/legal/fair-use"
 
 /// #490: "today" / "yesterday" / "on 12 July".
 ///

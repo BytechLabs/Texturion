@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -91,6 +89,7 @@ import com.loonext.android.ui.common.TrashSnackbarHost
 import com.loonext.android.features.auth.AuthCallbacks
 import com.loonext.android.features.auth.AuthFlow
 import com.loonext.android.features.auth.AuthViewModel
+import com.loonext.android.features.auth.OAUTH_REDIRECT_HOST
 import com.loonext.android.features.auth.OAUTH_REDIRECT_SCHEME
 import com.loonext.android.features.calls.CallDetailScreen
 import com.loonext.android.features.calls.CallsOverlay
@@ -111,9 +110,9 @@ import com.loonext.android.features.onboarding.shouldShowOrientation
 import com.loonext.android.features.settings.SettingsHome
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.settings.TrashScreen
+import com.loonext.android.features.setup.Setup
 import com.loonext.android.ui.common.LocalOpenTrash
 import com.loonext.android.features.shell.AccountSheet
-import com.loonext.android.features.shell.InvitedStep
 import com.loonext.android.features.shell.MainShell
 import com.loonext.android.features.auth.MfaGate
 import com.loonext.android.features.shell.RootState
@@ -122,7 +121,6 @@ import com.loonext.android.features.shell.ShellContent
 import com.loonext.android.features.shell.ShellCounts
 import com.loonext.android.features.shell.readShellData
 import com.loonext.android.features.shell.selectedPhoneLine
-import com.loonext.android.features.shell.SetupStep
 import com.loonext.android.features.shell.ShellTab
 import com.loonext.android.features.shell.WorkspaceMenu
 import com.loonext.android.features.tasks.TaskNoticeHost
@@ -372,7 +370,7 @@ class MainActivity : FragmentActivity() {
             // on the tapped contact data row — resolve it to a Dial/ComposeTo link.
             parseContactsActionIntent(intent)?.let { deepLinks.value = it }
             // OAuth redirect (#166) — buffered until AuthFlow mounts on cold start.
-            intent?.data?.takeIf { it.scheme == OAUTH_REDIRECT_SCHEME }
+            intent?.data?.takeIf { it.scheme == OAUTH_REDIRECT_SCHEME && it.host == OAUTH_REDIRECT_HOST }
                 ?.let(AuthCallbacks::deliver)
         }
         val graph = (application as LoonextApp).graph
@@ -465,7 +463,7 @@ class MainActivity : FragmentActivity() {
         parseDeepLink(intent.data)?.let { deepLinks.value = it }
         runCatching { incomingShareFrom(intent) }.getOrNull()?.let { deepLinks.value = DeepLink.ShareTo(it) }
         parseContactsActionIntent(intent)?.let { deepLinks.value = it }
-        intent.data?.takeIf { it.scheme == OAUTH_REDIRECT_SCHEME }
+        intent.data?.takeIf { it.scheme == OAUTH_REDIRECT_SCHEME && it.host == OAUTH_REDIRECT_HOST }
             ?.let(AuthCallbacks::deliver)
     }
 
@@ -517,32 +515,13 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
             AuthFlow(auth)
         }
 
-        is RootState.NeedsWorkspace -> PreShellHost {
-            if (current.invites.isEmpty()) {
-                ExternalStep(
-                    headline = t("shell.setupWorkspaceTitle"),
-                    body = t("shell.setupWorkspaceBody"),
-                    cta = t("shell.setupWorkspaceAction"),
-                    url = "$APP_ORIGIN/onboarding",
-                    onRefresh = root::retry,
-                    onSignOut = root::signOut,
-                )
-            } else {
-                InvitedStep(
-                    step = current,
-                    onJoin = root::join,
-                    onRefresh = root::retry,
-                    onSignOut = root::signOut,
-                )
-            }
-        }
-
-        is RootState.NeedsCheckout -> PreShellHost {
-            ExternalStep(
-                headline = t("shell.finishSetupTitle"),
-                body = t("shell.finishSetupBody"),
-                cta = t("shell.finishSetupAction"),
-                url = "$APP_ORIGIN/onboarding/plan",
+        is RootState.NeedsSetup -> PreShellHost {
+            Setup(
+                repo = graph.settingsRepo,
+                state = current,
+                onWorkspaceMade = root::openNewWorkspace,
+                onJoin = root::join,
+                onRecheck = root::recheck,
                 onRefresh = root::retry,
                 onSignOut = root::signOut,
             )
@@ -1448,33 +1427,6 @@ private fun OverlayScaffold(
             // phones. The header above stays full-width.
             content(Modifier.fillMaxSize().contentMaxWidth())
         }
-    }
-}
-
-/** A signed-in interstitial that hands off to the web app in the browser. */
-@Composable
-internal fun ExternalStep(
-    headline: String,
-    body: String,
-    cta: String,
-    url: String,
-    onRefresh: () -> Unit,
-    onSignOut: () -> Unit,
-) {
-    val context = LocalContext.current
-    SetupStep(headline, onRefresh) {
-        Text(
-            body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 20.dp),
-        )
-        Button(onClick = {
-            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        }) { Text(cta) }
-        TextButton(onClick = onRefresh) { Text(t("shell.checkAgain")) }
-        TextButton(onClick = onSignOut) { Text(t("shell.signOut")) }
     }
 }
 

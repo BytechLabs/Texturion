@@ -6,6 +6,16 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class HostedUrl(val url: String)
 
+@Serializable
+data class CreatedCompany(val id: String)
+
+/** A Stripe payment page, with the id that says later whether it was paid. */
+@Serializable
+data class CheckoutPage(val url: String, val session_id: String)
+
+@Serializable
+data class CheckoutConfirmation(val confirmed: Boolean)
+
 /**
  * #583 — a prepaid year, as far as this client needs it.
  *

@@ -255,6 +255,14 @@ describe("#224 the account", () => {
     expect(create?.form.get("email")).toBe("owner@example.com");
   });
 
+  it("leads back to the phone app that opened Stripe's setup", async () => {
+    const harness = buildHarness({ account: null });
+    await harness.request("/v1/payments/account/onboarding?return_to=android", { method: "POST" });
+    const link = harness.stripeCalls.find((call) => call.url.pathname === "/v1/account_links");
+    expect(link?.form.get("return_url")).toBe(`${completeEnv().API_ORIGIN}/app-return/android`);
+    expect(link?.form.get("refresh_url")).toBe(`${completeEnv().API_ORIGIN}/app-return/android`);
+  });
+
   it("says payments are not open yet when Stripe's platform profile is unfinished", async () => {
     const harness = buildHarness({
       account: null,

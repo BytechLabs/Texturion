@@ -5,11 +5,23 @@ struct ChoiceOption<Value: Hashable> {
     let value: Value
     let title: String
     var detail: String?
+    /// A figure at the far edge, such as a price.
+    var trailing: String?
+    /// The number `title` shows, which holding the row copies.
+    var phoneNumber: String?
 
-    init(_ value: Value, title: String, detail: String? = nil) {
+    init(
+        _ value: Value,
+        title: String,
+        detail: String? = nil,
+        trailing: String? = nil,
+        phoneNumber: String? = nil
+    ) {
         self.value = value
         self.title = title
         self.detail = detail
+        self.trailing = trailing
+        self.phoneNumber = phoneNumber
     }
 }
 
@@ -69,6 +81,11 @@ struct ChoiceCards<Value: Hashable>: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if let trailing = option.trailing {
+                    Text(trailing)
+                        .font(.body)
+                        .foregroundStyle(Color.primary)
+                }
             }
             .padding(.vertical, 6)
             .contentShape(Rectangle())
@@ -76,5 +93,6 @@ struct ChoiceCards<Value: Hashable>: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .phoneNumberCopyOnHold(option.phoneNumber)
     }
 }

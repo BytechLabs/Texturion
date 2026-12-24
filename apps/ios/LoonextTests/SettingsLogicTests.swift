@@ -2181,15 +2181,6 @@ final class SettingsLogicTests: XCTestCase {
         }
     }
 
-    // MARK: - Number picker digit filter
-
-    func testDigitFilterIsAContainsMatchOverTheNationalNumber() {
-        XCTAssertTrue(matchesDigitFilter(e164: "+14165550182", filter: "555"))
-        XCTAssertTrue(matchesDigitFilter(e164: "+14165550182", filter: ""))
-        XCTAssertTrue(matchesDigitFilter(e164: "+14165550182", filter: "416"))
-        XCTAssertFalse(matchesDigitFilter(e164: "+14165550182", filter: "999"))
-    }
-
     // MARK: - Number status honesty
 
     private func number(

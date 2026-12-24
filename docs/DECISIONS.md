@@ -2096,11 +2096,9 @@ auth, everything. Standing decisions:
   Android call wake rides our FCM `kind:'call'` + ring-me. Everything
   degrades to a logged no-op until the founder provisions Firebase
   (PRODUCTION.md §Firebase) — deploys stay green.
-- **Store posture (BINDING).** The apps sell nothing: workspace creation +
-  checkout stay on the web (the apps hand off to app.loonext.com in the
-  EXTERNAL browser and say so honestly); billing portal/checkout links always
-  open external Safari/Chrome, never a webview, and the apps contain no
-  purchase language — the Spotify/reader posture, no IAP obligation.
+- **Store posture (replaced by D187).** The apps used to sell nothing, and
+  workspace creation and checkout stayed on the web. Still binding: Stripe's
+  pages always open in external Safari/Chrome, never a webview.
 - **Calls native = same plumbing as web.** `POST /v1/webrtc/token` mints the
   same Telnyx credential login token for the native SDKs (Android 3.5.0 via
   JitPack, iOS 4.1.0 via SPM); `client_state` must hit the wire VERBATIM —
@@ -11025,3 +11023,24 @@ leave the day out of Planner, where the customer's reminder starts.
 
 `/v1/dispatch` leaves these bookings out, because phone apps already installed
 can't read a booking with no person.
+
+## D187 - the apps do everything the website does (replaces D44's store posture)
+
+Founder, 2026-12-24: "why do they have to open a website like app.loonext.com when
+instead they can use the app?" Both apps stopped a new owner at "Open
+app.loonext.com", so somebody who found Loonext in a store had to start over in a
+browser to use it.
+
+- **No screen in the apps sends people to app.loonext.com.** Work that only the
+  website can do is a gap to close, not a place to link to.
+- **Setting up a business happens in the app**: its name and number on one screen,
+  with a local number already picked, then the plan. Moving a number from another
+  carrier starts there too, with the business and the person's name filled in.
+- **Paying is Stripe's own page in the phone's browser.** It leads back to the app,
+  which checks the payment and opens the workspace. Card details never pass
+  through the app.
+- **A workspace can change until it's paid for**, so going back never makes a
+  second one.
+
+Store rules on where a subscription may be paid differ by country. Moving payment
+to the stores' own purchase system would change that one step and none of the rest.

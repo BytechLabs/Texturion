@@ -108,6 +108,10 @@ data class TextEnablementOrder(
 // Number picker (GET /v1/available-numbers → telnyx/inventory.ts)
 // ---------------------------------------------------------------------------
 
+/** One row of GET /v1/area-codes. */
+@Serializable
+data class AreaCode(val code: String, val country: String, val region: String)
+
 @Serializable
 data class AvailableNumber(
     val phone_number: String,

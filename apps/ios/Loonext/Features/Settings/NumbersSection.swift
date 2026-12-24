@@ -974,33 +974,20 @@ private struct AddNumberCard: View {
                         onDismiss: {
                             if !pending { picking = false }
                         },
-                        onPick: { choice in provision(choice) }
+                        onPick: provision
                     )
                 }
             }
         }
     }
 
-    private func provision(_ choice: NumberChoice) {
+    private func provision(_ number: NumberPick) {
         pending = true
         error = nil
         let key = idempotencyKey
         Task {
             do {
-                switch choice {
-                case .exact(let e164):
-                    _ = try await scope.repo.provisionNumber(
-                        scope.companyId,
-                        idempotencyKey: key,
-                        chosenNumberE164: e164
-                    )
-                case .areaCode(let code):
-                    _ = try await scope.repo.provisionNumber(
-                        scope.companyId,
-                        idempotencyKey: key,
-                        requestedAreaCode: code
-                    )
-                }
+                _ = try await scope.repo.provisionNumber(scope.companyId, idempotencyKey: key, number: number)
                 picking = false
                 scope.showMessage(
                     AppStrings.translate(appLocale, "settingsMore.numberBeingSetUp")
@@ -1036,29 +1023,16 @@ private struct RemediateNumberSheet: View {
             onDismiss: {
                 if !pending { onDismiss() }
             },
-            onPick: { choice in remediate(choice) }
+            onPick: remediate
         )
     }
 
-    private func remediate(_ choice: NumberChoice) {
+    private func remediate(_ pick: NumberPick) {
         pending = true
         error = nil
         Task {
             do {
-                switch choice {
-                case .exact(let e164):
-                    _ = try await scope.repo.remediateNumber(
-                        scope.companyId,
-                        numberId: number.id,
-                        chosenNumberE164: e164
-                    )
-                case .areaCode(let code):
-                    _ = try await scope.repo.remediateNumber(
-                        scope.companyId,
-                        numberId: number.id,
-                        requestedAreaCode: code
-                    )
-                }
+                _ = try await scope.repo.remediateNumber(scope.companyId, numberId: number.id, number: pick)
                 scope.showMessage(
                     AppStrings.translate(appLocale, "settingsMore.setupRestarted")
                 )

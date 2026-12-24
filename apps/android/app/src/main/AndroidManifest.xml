@@ -79,6 +79,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.loonext.android" android:host="auth-callback" />
             </intent-filter>
+            <!-- Back from a payment page in the browser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.loonext.android" android:host="return" />
+            </intent-filter>
             <!-- #613: App Links. The app has had a deep-link router since it was
                  built (deepLinkFor in MainActivity) and no https filter, so every
                  tap on an app.loonext.com link opened Chrome — the feature was

@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.setupInTheAppTitle": "Set up a business from your phone",
+            "whatsNew.setupInTheAppBody": "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
             "whatsNew.tasksOneFormTitle": "Make a task in one line",
             "whatsNew.tasksOneFormBody": "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
             "whatsNew.bookBeforeChoosingWhoTitle": "Book the day now, choose who later",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.fasterHoursAndMessagesBody": "Start business hours from a usual week, pick days off on a calendar, and edit your automatic messages instead of retyping them.",
             "whatsNew.notificationsInOneStepTitle": "Choose how often you are notified in one step",
             "whatsNew.notificationsInOneStepBody": "Get push notifications straight away, grouped up or once a day. Quiet hours and the daily summary come with times already filled in.",
-            "whatsNew.notePhotosInConversationTitle": "See photos and files on notes in the conversation",
-            "whatsNew.notePhotosInConversationBody": "Photos on an internal note show as pictures, recordings play in place, and other files have a download button. Your whole crew sees them straight away.",
         ],
         frCA: [
+            "whatsNew.setupInTheAppTitle": "Configurez une entreprise sur votre téléphone",
+            "whatsNew.setupInTheAppBody": "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
             "whatsNew.tasksOneFormTitle": "Un seul formulaire de tâche",
             "whatsNew.tasksOneFormBody": "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
             "whatsNew.bookBeforeChoosingWhoTitle": "Planifiez le jour, choisissez qui plus tard",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.fasterHoursAndMessagesBody": "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et modifiez vos messages automatiques sans les réécrire.",
             "whatsNew.notificationsInOneStepTitle": "Choisissez vos notifications en une étape",
             "whatsNew.notificationsInOneStepBody": "Recevez vos notifications tout de suite, regroupées ou une fois par jour. Les heures calmes et le résumé quotidien ont déjà des heures proposées.",
-            "whatsNew.notePhotosInConversationTitle": "Voyez photos et fichiers dans les notes",
-            "whatsNew.notePhotosInConversationBody": "Les photos d’une note interne s’affichent dans la conversation, les enregistrements s’y écoutent et les autres fichiers se téléchargent. Toute l’équipe les voit aussitôt.",
         ]
     )
 }

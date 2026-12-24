@@ -2,6 +2,7 @@ package com.loonext.android.ui.common
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -109,12 +110,15 @@ fun LinkButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** Starts and ends with the text, for a link among fields rather than in a row of buttons. */
+    flush: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     TextButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        contentPadding = if (flush) PaddingValues(vertical = 8.dp) else ButtonDefaults.TextButtonContentPadding,
         colors = ButtonDefaults.textButtonColors(
             contentColor = MaterialTheme.colorScheme.secondary,
         ),

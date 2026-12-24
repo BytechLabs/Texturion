@@ -1,4 +1,4 @@
-package com.loonext.android.features.shell
+package com.loonext.android.features.setup
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -6,10 +6,14 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Me
+import com.loonext.android.features.shell.RootState
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -37,6 +41,7 @@ class InvitedStepTest {
         company_name = "Harbour Painting",
     )
     private val joined = mutableListOf<Pair<String, String>>()
+    private var refreshes = 0
 
     private fun show(name: String, failure: String? = null) {
         val step = RootState.NeedsWorkspace(
@@ -46,7 +51,13 @@ class InvitedStepTest {
         )
         compose.setContent {
             LoonextTheme {
-                InvitedStep(step, onJoin = { invite, name -> joined += invite.id to name }, onRefresh = {}, onSignOut = {})
+                InvitedStep(
+                    step,
+                    onJoin = { invite, name -> joined += invite.id to name },
+                    onSetUpOwn = {},
+                    onRefresh = { refreshes++ },
+                    onSignOut = {},
+                )
             }
         }
     }
@@ -72,5 +83,12 @@ class InvitedStepTest {
     fun saysWhyJoiningFailed() {
         show(name = "Jo Painter", failure = "This invite is no longer valid.")
         compose.onNodeWithText("This invite is no longer valid.").assertIsDisplayed()
+    }
+
+    @Test
+    fun pullingDownLooksForInvitesAgain() {
+        show(name = "Jo Painter")
+        compose.onRoot().performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.8f) }
+        compose.runOnIdle { assertEquals(1, refreshes) }
     }
 }

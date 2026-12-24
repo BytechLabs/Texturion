@@ -33,10 +33,8 @@ import Foundation
 /// at all (that platform has `FLAG_SECURE` instead). Changing any of them to
 /// match would be a copy change wearing a translation's clothes.
 ///
-/// Product names (Loonext, Stripe, Telnyx, Lou, Google, Apple), the domain in
-/// the hand-off copy, and the carrier keywords are never translated: a carrier
-/// matches on them, and a person told to open app.loonext.com needs the address
-/// they will actually type.
+/// Product names (Loonext, Stripe, Telnyx, Lou, Google, Apple) and the carrier
+/// keywords are never translated: a carrier matches on them.
 enum ShellStrings {
     static let section = AppStrings.Section(
         name: "ShellStrings",
@@ -157,21 +155,9 @@ enum ShellStrings {
             "shell.mfaCodeMismatch":
                 "That code didn't match. Check your app and try the next one.",
 
-            // ── The two signed-in interstitials the web still owns ────────────
-            "shell.needsWorkspaceTitle": "Set up your business",
-            "shell.needsWorkspaceBody":
-                "Choose your number and plan on the web, then come back here.\n\n"
-                + "Joining a team? Sign in with the email your invite was sent to.",
-            "shell.needsWorkspaceCta": "Open app.loonext.com",
-            "shell.needsCheckoutTitle": "Finish setting up",
             "shell.regBusinessDetailsNeeded": "Enter your business details for US texting",
             "shell.regTextingDetailsNeeded": "Finish your US texting setup",
             "shell.regFinishRegistration": "Continue setup",
-            "shell.needsCheckoutBody":
-                "Your workspace hasn't completed checkout yet. Finish on the web "
-                + "and your number, texting, and calling light up here.",
-            "shell.needsCheckoutCta": "Finish checkout",
-            "shell.checkAgain": "Check again",
             "shell.invitedTitle": "You're invited",
             "shell.joinCompany": "Join {company}",
             "shell.joining": "Joining…",
@@ -646,22 +632,9 @@ enum ShellStrings {
             "shell.mfaCodeMismatch":
                 "Ce code ne correspond pas. Vérifiez votre application et essayez le suivant.",
 
-            "shell.needsWorkspaceTitle": "Configurez votre entreprise",
-            "shell.needsWorkspaceBody":
-                "Choisissez votre numéro et votre forfait sur le Web, puis revenez ici.\n\n"
-                + "Vous rejoignez une équipe ? Connectez-vous avec l'adresse courriel "
-                + "à laquelle votre invitation a été envoyée.",
-            "shell.needsWorkspaceCta": "Ouvrir app.loonext.com",
-            "shell.needsCheckoutTitle": "Terminer la configuration",
             "shell.regBusinessDetailsNeeded": "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
             "shell.regTextingDetailsNeeded": "Terminez la configuration des textos vers les États-Unis",
             "shell.regFinishRegistration": "Continuer la configuration",
-            "shell.needsCheckoutBody":
-                "Votre espace de travail n'a pas encore terminé le paiement. "
-                + "Terminez sur le Web et votre numéro, les textos et les appels "
-                + "s'activeront ici.",
-            "shell.needsCheckoutCta": "Terminer le paiement",
-            "shell.checkAgain": "Vérifier de nouveau",
             "shell.invitedTitle": "Vous êtes invité",
             "shell.joinCompany": "Rejoindre {company}",
             "shell.joining": "Adhésion…",

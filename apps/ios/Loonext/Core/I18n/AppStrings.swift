@@ -65,6 +65,7 @@ enum AppStrings {
         RecordMenuStrings.section,
         SettingsStrings.section,
         SettingsMoreStrings.section,
+        SetupStrings.section,
         ShellStrings.section,
         TaskReferencesStrings.section,
         ThreadStrings.section,

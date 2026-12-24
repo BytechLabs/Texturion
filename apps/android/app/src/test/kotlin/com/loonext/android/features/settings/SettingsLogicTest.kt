@@ -368,16 +368,6 @@ class SettingsLogicTest {
         assertEquals("Dimanche", weekdayLabel("sun", MessageLocale.FR_CA))
     }
 
-    // -- number picker digit filter ----------------------------------------------
-
-    @Test
-    fun `digit filter is a contains match over the national number`() {
-        assertTrue(matchesDigitFilter("+14165550182", "555"))
-        assertTrue(matchesDigitFilter("+14165550182", ""))
-        assertTrue(matchesDigitFilter("+14165550182", "416"))
-        assertFalse(matchesDigitFilter("+14165550182", "999"))
-    }
-
     // -- number status honesty -----------------------------------------------------
 
     private fun number(

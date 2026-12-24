@@ -436,16 +436,6 @@ func isValidDayWindow(open: String, close: String) -> Bool {
     isValidHhmm(open) && isValidHhmm(close) && open != close
 }
 
-// MARK: - Number picker digit filter (client-side "contains" over national digits)
-
-func matchesDigitFilter(e164: String, filter: String) -> Bool {
-    let digits = filter.filter(\.isNumber)
-    if digits.isEmpty { return true }
-    var national = e164
-    if national.hasPrefix("+1") { national.removeFirst(2) }
-    return national.filter(\.isNumber).contains(digits)
-}
-
 // MARK: - Port tracker stepper
 
 /// #228: catalogue KEYS rather than the four words.

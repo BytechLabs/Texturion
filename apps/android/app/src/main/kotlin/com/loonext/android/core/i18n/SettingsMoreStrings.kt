@@ -115,30 +115,25 @@ object SettingsMoreStrings : AppStrings.Section {
             "What a caller gets when nobody picks up and they hang up.",
 
         // -- Picking a number ------------------------------------------------
-        "settingsMore.areaCode" to "Area code",
-        "settingsMore.containsDigits" to "Contains digits",
-        // Assembled: the clause is optional because a picker with no area code
-        // typed yet has no place to name.
-        "settingsMore.maskedPick" to
-            "Canadian numbers are assigned when the order goes through, so your " +
-            "pick here is the area code. There are numbers available{where}.",
-        "settingsMore.inAreaCode" to " in {areaCode}",
-        "settingsMore.enterAreaCode" to "Enter the 3-digit area code you want above.",
-        "settingsMore.ordering" to "Ordering…",
-        "settingsMore.useAreaCode" to "Use area code {areaCode}",
-        "settingsMore.noNumbersIn" to
-            "No numbers in {areaCode} right now. Nearby area codes usually have plenty.",
-        "settingsMore.thatAreaCode" to "that area code",
-        "settingsMore.showNearby" to "Show nearby numbers",
-        "settingsMore.noNumberContains" to
-            "No available number contains \"{digits}\". Loosen the filter " +
-            "or refresh for a new batch.",
-        "settingsMore.noNumbersBack" to
-            "No numbers came back. Refresh for a new batch, or try another area code.",
-        "settingsMore.refresh" to "Refresh",
-        "settingsMore.showingNearby" to
-            "Showing nearby numbers. The exact area code is out of stock.",
-        "settingsMore.refreshList" to "Refresh the list",
+        "numberPicker.areaCode" to "City or area code",
+        "numberPicker.exampleUs" to "Denver or 720",
+        "numberPicker.exampleCa" to "Toronto or 416",
+        "numberPicker.noMatch" to "No US or Canadian area code matches that.",
+        "numberPicker.assigned" to "You'll get a ({code}) number",
+        "numberPicker.assignedNearby" to
+            "No ({code}) numbers right now, so you'll get one nearby",
+        "numberPicker.assignedNote" to
+            "Canadian carriers show the exact number once it's yours. If ({code}) " +
+            "runs out, you'll get one nearby.",
+        "numberPicker.nearby" to "No ({code}) numbers right now. These are nearby.",
+        "numberPicker.none" to "No numbers here right now. Try another city or area code.",
+        "numberPicker.noneWithDigits" to
+            "No numbers with {digits} right now. Try fewer digits.",
+        "numberPicker.more" to "Show more",
+        "numberPicker.byDigits" to "Search by digits",
+        "numberPicker.digits" to "Digits you'd like",
+        "numberPicker.order" to "Get this number",
+        "numberPicker.ordering" to "Ordering…",
 
         // -- The numbers a workspace holds -----------------------------------
         "settingsMore.yourNumber" to "Your number",
@@ -1302,32 +1297,27 @@ object SettingsMoreStrings : AppStrings.Section {
             "Ce qu'un appelant reçoit quand personne ne répond et qu'il raccroche.",
 
         // -- Picking a number ------------------------------------------------
-        "settingsMore.areaCode" to "Indicatif régional",
-        "settingsMore.containsDigits" to "Contient les chiffres",
-        "settingsMore.maskedPick" to
-            "Les numéros canadiens sont attribués au moment de la commande : " +
-            "votre choix ici est l'indicatif régional. Des numéros sont " +
-            "disponibles{where}.",
-        "settingsMore.inAreaCode" to " dans le {areaCode}",
-        "settingsMore.enterAreaCode" to
-            "Entrez ci-dessus l'indicatif régional à 3 chiffres que vous voulez.",
-        "settingsMore.ordering" to "Commande en cours…",
-        "settingsMore.useAreaCode" to "Utiliser l'indicatif {areaCode}",
-        "settingsMore.noNumbersIn" to
-            "Aucun numéro dans le {areaCode} en ce moment. Les indicatifs voisins " +
-            "en ont presque toujours.",
-        "settingsMore.thatAreaCode" to "cet indicatif régional",
-        "settingsMore.showNearby" to "Montrer les numéros voisins",
-        "settingsMore.noNumberContains" to
-            "Aucun numéro disponible ne contient « {digits} ». Élargissez le filtre " +
-            "ou actualisez pour une nouvelle sélection.",
-        "settingsMore.noNumbersBack" to
-            "Aucun numéro n'est revenu. Actualisez pour une nouvelle sélection ou " +
-            "essayez un autre indicatif régional.",
-        "settingsMore.refresh" to "Actualiser",
-        "settingsMore.showingNearby" to
-            "Voici des numéros voisins. L'indicatif exact est en rupture.",
-        "settingsMore.refreshList" to "Actualiser la liste",
+        "numberPicker.areaCode" to "Ville ou indicatif régional",
+        "numberPicker.exampleUs" to "Denver ou 720",
+        "numberPicker.exampleCa" to "Toronto ou 416",
+        "numberPicker.noMatch" to
+            "Aucun indicatif régional américain ou canadien ne correspond.",
+        "numberPicker.assigned" to "Vous aurez un numéro en ({code})",
+        "numberPicker.assignedNearby" to
+            "Aucun numéro en ({code}) en ce moment, vous en aurez donc un tout près",
+        "numberPicker.assignedNote" to
+            "Les opérateurs canadiens montrent le numéro exact une fois qu'il est à vous. " +
+            "S'il n'y en a plus en ({code}), vous en aurez un tout près.",
+        "numberPicker.nearby" to "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
+        "numberPicker.none" to
+            "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
+        "numberPicker.noneWithDigits" to
+            "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
+        "numberPicker.more" to "En voir plus",
+        "numberPicker.byDigits" to "Chercher par chiffres",
+        "numberPicker.digits" to "Chiffres souhaités",
+        "numberPicker.order" to "Obtenir ce numéro",
+        "numberPicker.ordering" to "Commande en cours…",
 
         // -- The numbers a workspace holds -----------------------------------
         "settingsMore.yourNumber" to "Votre numéro",

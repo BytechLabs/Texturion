@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// #178 fair-use policy link — the same page the web and Android open.
-private let fairUseUrl = "https://loonext.com/legal/fair-use"
-
 private func periodRange(_ usage: Usage) -> String? {
     guard let start = usage.period_start, let end = usage.period_end,
           let startDate = parseWireTimestamp(start), let endDate = parseWireTimestamp(end)

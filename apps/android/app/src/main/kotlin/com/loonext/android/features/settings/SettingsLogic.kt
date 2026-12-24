@@ -535,17 +535,6 @@ fun isValidDayWindow(open: String, close: String): Boolean =
     isValidHhmm(open) && isValidHhmm(close) && open != close
 
 // ---------------------------------------------------------------------------
-// Number picker digit filter (client-side "contains" over national digits)
-// ---------------------------------------------------------------------------
-
-fun matchesDigitFilter(e164: String, filter: String): Boolean {
-    val digits = filter.filter(Char::isDigit)
-    if (digits.isEmpty()) return true
-    val national = e164.removePrefix("+1").filter(Char::isDigit)
-    return national.contains(digits)
-}
-
-// ---------------------------------------------------------------------------
 // Port tracker stepper
 // ---------------------------------------------------------------------------
 
