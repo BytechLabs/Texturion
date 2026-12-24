@@ -75,13 +75,11 @@ struct ForYouTab: View {
     /// #301: where this month's customers came from. Same fixed window as the
     /// pipeline above, and nil until it loads — the card says nothing either.
     @State private var leadSources: LeadSourceReport?
-    /// #288: whether this crew has earned the referral ask, the link once they
-    /// say yes, and the two flags that decide which of the three the card shows.
-    /// All nil/false until something happens, so the card renders nothing.
+    /// #288: whether this crew has earned the referral ask, and the link it would
+    /// share. Nil until both have loaded, so the card renders nothing.
     @State private var referralMoment: ReferralMoment?
-    @State private var referralLink: ReferralsView?
-    @State private var referralOpened = false
-    @State private var referralDismissed = false
+    @State private var referrals: ReferralsView?
+    @State private var referralAnswered = false
 
     /// #508: how many times the unanswered row has been tapped this session.
     /// It is the destination's token — a repeat tap has to re-apply the filter
@@ -225,11 +223,9 @@ struct ForYouTab: View {
                     onResponseWindow: { responseDays = $0 },
                     // #354: nil while it loads, and the card says nothing.
                     satisfaction: satisfaction,
-                    referralMoment: referralDismissed ? nil : referralMoment,
-                    referralLink: referralLink,
-                    referralOpened: referralOpened,
-                    onOpenReferral: { Task { await openReferral() } },
-                    onDismissReferral: { Task { await dismissReferral() } },
+                    referralMoment: referralAnswered ? nil : referralMoment,
+                    referrals: referrals,
+                    onReferralAnswered: { Task { await answerReferralAsk() } },
                     pipeline: pipeline,
                     leadSources: leadSources,
                     onOpenConversation: { AppRouter.shared.openConversationId = $0 },
@@ -408,29 +404,26 @@ struct ForYouTab: View {
 
     /// #288. Same failure posture as the reports above: a failure leaves whatever
     /// was on screen, because an ask nobody has earned yet shows nothing anyway.
+    ///
+    /// The link is a second read, and only for a crew we are about to ask: reading
+    /// it mints a code.
     private func reloadReferralMoment() async {
-        guard canCollectReferral else { return }
-        if let fresh = try? await graph.forYouApi.referralMoment(companyId: companyId) {
-            referralMoment = fresh
+        guard canCollectReferral,
+              let moment = try? await graph.forYouApi.referralMoment(companyId: companyId)
+        else { return }
+        if moment.ask {
+            referrals = try? await graph.forYouApi.referrals(companyId: companyId)
         }
+        referralMoment = moment
     }
 
-    /// #288: the link, fetched only when the owner says yes to being asked. Most
-    /// trips through this screen never need it.
-    private func openReferral() async {
-        referralOpened = true
-        if let fresh = try? await graph.forYouApi.referrals(companyId: companyId) {
-            referralLink = fresh
-        }
-    }
-
-    /// #288: "Not now."
+    /// #288: they shared the link or said "Not now".
     ///
     /// OPTIMISTIC — the card goes on the tap, not a round trip later. A refusal
     /// that feels slower than acceptance is a refusal somebody stops making, and
-    /// a dismissal the server misses costs one repeated prompt in a quarter.
-    private func dismissReferral() async {
-        referralDismissed = true
+    /// an answer the server misses costs one repeated prompt in a quarter.
+    private func answerReferralAsk() async {
+        referralAnswered = true
         try? await graph.forYouApi.dismissReferralAsk(companyId: companyId)
     }
 
@@ -538,13 +531,10 @@ struct ForYouList: View {
     /// #354: nil while it loads — the card renders nothing rather than zeroes.
     let satisfaction: SatisfactionReport?
     /// #288: nil while it loads, when this member could never collect the reward,
-    /// or once they have said "Not now" — and the card renders nothing for all
-    /// three.
+    /// or once they have answered — and the card renders nothing for all three.
     let referralMoment: ReferralMoment?
-    let referralLink: ReferralsView?
-    let referralOpened: Bool
-    let onOpenReferral: () -> Void
-    let onDismissReferral: () -> Void
+    let referrals: ReferralsView?
+    let onReferralAnswered: () -> Void
     let pipeline: PipelineReportResponse?
     /// #301: nil while it loads, and the card renders nothing.
     let leadSources: LeadSourceReport?
@@ -671,10 +661,8 @@ struct ForYouList: View {
                 // it away is a prompt where one of them stops being honoured.
                 ReferralAskCard(
                     moment: referralMoment,
-                    referrals: referralLink,
-                    opened: referralOpened,
-                    onOpen: onOpenReferral,
-                    onDismiss: onDismissReferral
+                    referrals: referrals,
+                    onAnswered: onReferralAnswered
                 )
             }
             .padding(.horizontal, 18)
@@ -1708,10 +1696,8 @@ private func previewCall(
         // #313: nil report — the preview shows the "reading your ratings" state.
         satisfaction: nil,
         referralMoment: nil,
-        referralLink: nil,
-        referralOpened: false,
-        onOpenReferral: {},
-        onDismissReferral: {},
+        referrals: nil,
+        onReferralAnswered: {},
         // #354: nil report — the preview shows the card's absent state, which
         // is what a workspace with no quotes actually sees.
         pipeline: nil,
@@ -1754,10 +1740,8 @@ private func previewCall(
         // #313: nil report — the preview shows the "reading your ratings" state.
         satisfaction: nil,
         referralMoment: nil,
-        referralLink: nil,
-        referralOpened: false,
-        onOpenReferral: {},
-        onDismissReferral: {},
+        referrals: nil,
+        onReferralAnswered: {},
         // #354: nil report — the preview shows the card's absent state, which
         // is what a workspace with no quotes actually sees.
         pipeline: nil,
@@ -1819,10 +1803,8 @@ private func previewCall(
         // #313: nil report — the preview shows the "reading your ratings" state.
         satisfaction: nil,
         referralMoment: nil,
-        referralLink: nil,
-        referralOpened: false,
-        onOpenReferral: {},
-        onDismissReferral: {},
+        referrals: nil,
+        onReferralAnswered: {},
         // #354: nil report — the preview shows the card's absent state, which
         // is what a workspace with no quotes actually sees.
         pipeline: nil,

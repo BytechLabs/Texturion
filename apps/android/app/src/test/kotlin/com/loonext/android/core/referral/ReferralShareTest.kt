@@ -1,5 +1,6 @@
 package com.loonext.android.core.referral
 
+import com.loonext.android.core.i18n.AppStrings
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,49 +8,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * #288 — the share draft, and that this phone offers the same words the laptop does.
+ * #288 — the message an owner shares, and that this phone's words are the laptop's.
  *
- * Two halves. The behaviour tests assert the arithmetic and the one rule that
- * matters (an edited message keeps its link); the parity tests read
- * `packages/shared/src/referral-share.ts`, because this is a hand-port and
- * nothing about Kotlin says the original stayed put.
- *
- * A draft that reads differently on the phone than on the laptop is a draft an
- * owner stops trusting to say what they meant — and this is the one message in
- * the product a customer sends to somebody who has never heard of us.
+ * This is the one message in the product a customer sends to somebody who has
+ * never heard of us. The parity tests read `packages/shared/src/referral-share.ts`,
+ * because this is a hand-port and nothing about Kotlin says the original stayed
+ * put.
  */
 class ReferralShareTest {
 
-    @Test
-    fun `the link goes on the end, so an edited message keeps it`() {
-        assertEquals(
-            "Come try this\n\nhttps://loonext.com/?ref=ABCD2345",
-            ReferralShare.shareText("Come try this", "https://loonext.com/?ref=ABCD2345", "ABCD2345"),
-        )
-    }
+    private val note = AppStrings.translate(null, "domain.referralNote")
 
     @Test
-    fun `an owner who deletes every word still sends something usable`() {
-        // The whole reason the link is not inside the editable field.
+    fun `the link goes on its own line under the message`() {
         assertEquals(
-            "https://loonext.com/?ref=ABCD2345",
-            ReferralShare.shareText("   ", "https://loonext.com/?ref=ABCD2345", "ABCD2345"),
+            "$note\n\nhttps://loonext.com/?ref=ABCD2345",
+            ReferralShare.shareText("https://loonext.com/?ref=ABCD2345", "ABCD2345"),
         )
     }
 
     @Test
     fun `with no link configured the code carries the referral`() {
         assertEquals(
-            "Have a look\n\nUse my code ABCD2345 when you sign up.",
-            ReferralShare.shareText("Have a look", null, "ABCD2345"),
-        )
-    }
-
-    @Test
-    fun `the draft trims rather than sending trailing whitespace`() {
-        assertEquals(
-            "Look\n\nhttps://x.test/?ref=A",
-            ReferralShare.shareText("Look  \n\n", "https://x.test/?ref=A", "A"),
+            "$note\n\nUse my code ABCD2345 when you sign up.",
+            ReferralShare.shareText(null, "ABCD2345"),
         )
     }
 
@@ -68,12 +50,9 @@ class ReferralShareTest {
     }
 
     @Test
-    fun `the default draft promises nothing the product does not do`() {
+    fun `the message promises nothing the product does not do`() {
         // A crew can run several numbers, so "one number" is not ours to claim.
-        assertFalse(ReferralShare.NOTE.contains("one number", ignoreCase = true))
-        // And it carries no link of its own: shareText appends it, and a URL in
-        // here would be a second place for the link to come from.
-        assertFalse(ReferralShare.NOTE.contains("http"))
+        assertFalse(note.contains("one number", ignoreCase = true))
     }
 
     // ---------------------------------------------------- against the original
@@ -112,19 +91,15 @@ class ReferralShareTest {
     @Test
     fun `every sentence a crew might send matches the shared module`() {
         val source = catalogue()
-        for (copy in listOf(
-            ReferralShare.NOTE,
-            ReferralShare.TITLE,
-            ReferralShare.ACTION,
-            ReferralShare.COPY,
-            ReferralShare.COPIED,
-            ReferralShare.DRAFT_LABEL,
-            ReferralShare.LINK_NOTE,
-            ReferralShare.REWARD_LINE,
-            ReferralShare.ASK_BODY,
-            ReferralShare.ASK_ACTION,
-            ReferralShare.ASK_DISMISS,
+        for (key in listOf(
+            "domain.referralNote",
+            ReferralShare.TITLE_KEY,
+            ReferralShare.ACTION_KEY,
+            ReferralShare.COPY_KEY,
+            ReferralShare.REWARD_LINE_KEY,
+            ReferralShare.ASK_DISMISS_KEY,
         )) {
+            val copy = AppStrings.translate(null, key)
             // Long strings wrap across lines with `+` in both files, so the
             // comparison is against the source with those joins collapsed
             // rather than against the raw text.

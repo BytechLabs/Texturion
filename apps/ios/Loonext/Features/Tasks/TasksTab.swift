@@ -84,7 +84,7 @@ struct TasksTab: View {
                 }
             }
             .sheet(item: $exportedCsv) { export in
-                CsvShareSheet(url: export.url) { completed in
+                ShareSheet(item: export.url) { completed in
                     if completed { say(text("contactsTasks.tasksExported")) }
                     exportedCsv = nil
                 }

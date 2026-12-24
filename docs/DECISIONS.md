@@ -11158,3 +11158,12 @@ The plan card said the same plan in four lines, showed a green "Active" badge th
 - **One sentence covers the plan:** team members, phone numbers, and that extra texts and calls are billed up to the limit the owner set. The amounts stay on the fair use policy page, which the card links to.
 - **"Next bill" names the date.** It is left out when the plan is ending or changing, because the notice above it already gives that date.
 - **The badge shows only while the plan is paused.** While we are still checking, a skeleton stands where the sentence goes.
+
+## D199 - sharing the referral link takes one press
+
+The referral card opened on a box holding our message, a line explaining that the link is added by itself, the bare link, two buttons, and a sentence saying nobody had used it. The ask on For you opened the same box after its first press. The box was there so the owner could edit the message, but every app it can be shared to opens with the text ready to edit, so it was a second place to do the same thing.
+
+- **One sentence and two buttons:** "Share your link" opens the share sheet with our message and the link, and "Copy link" copies only the link. On For you, "Not now" stands in place of the copy.
+- **Sharing answers the ask.** It then stays away for as long as "Not now" would keep it. On Android the share sheet can't say whether anything was sent, so pressing the button counts.
+- **No amount.** The website promised "$79 each", but each side gets a month of its own plan, and the other business may be on a different one.
+- **The card lists referrals only once there are some**, and names no business.

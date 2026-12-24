@@ -20,7 +20,7 @@ package com.loonext.android.core.i18n
  * (`sections`, one `.ts` per surface) wherever
  * web has already said the same sentence — the contact's clock line, the address
  * provenance badges, the drafting and catch-up refusals, the quiet-hours warning,
- * "Peut texter", "Recommander une autre équipe", "Reportée". Two clients each
+ * "Peut texter", "Recommander Loonext", "Reportée". Two clients each
  * having a go at one sentence is how a product ends up with two names for one
  * thing, and the person who notices is the one using both.
  *
@@ -55,8 +55,8 @@ package com.loonext.android.core.i18n
  * they have ever heard of us, and it is load-bearing: the crew can run SEVERAL
  * numbers, so the claim is "one INBOX", never "one number". The French keeps the
  * inbox singular for the same reason. `ReferralShareTest` asserts the English
- * against `packages/shared/src/referral-share.ts` character for character, which
- * is why the English here is a copy rather than a rewrite.
+ * against the website's catalogue character for character, which is why the
+ * English here is a copy rather than a rewrite.
  */
 object DomainStrings : AppStrings.Section {
     override val en = mapOf(
@@ -505,33 +505,22 @@ object DomainStrings : AppStrings.Section {
         "domain.scheduledPresetMonday" to "Monday, 8:00am",
         "domain.scheduledPresetCustom" to "Pick a time",
 
-        // ── Referring another crew (#288/#399) ───────────────────────────────
-        // First person and plain: a contractor writing to another contractor,
-        // not us writing on their behalf. "One inbox" — never "one number".
+        // ── Referring another business (#288/#399) ───────────────────────────
         "domain.referralNote" to
-            "We run our business number through Loonext — calls and texts land in one " +
-            "inbox and whoever's free answers. Flat price, no per-seat fee. Sign up " +
-            "with my link and we both get a free month.",
-        "domain.referralTitle" to "Refer another crew",
-        // Unpunctuated on purpose: web continues the sentence with the amount,
-        // and the phones close it themselves.
+            "We run our business number on Loonext. Calls and texts land in one inbox " +
+            "and whoever's free answers. It's a flat price, with no per-seat fee. " +
+            "Sign up with my link and we both get a free month.",
+        "domain.referralTitle" to "Refer another business",
         "domain.referralRewardLine" to
-            "Send this to another business. When they sign up and a customer texts " +
-            "them back, you both get a month free",
+            "When another business signs up with your link and a customer texts " +
+            "them back, you both get a free month.",
         "domain.referralStageInvited" to "Signed up, no replies yet",
         "domain.referralStageSignedUp" to "Up and running",
         "domain.referralStageActive" to "Still going after 30 days",
         "domain.referralStageRewarded" to "Free month applied",
         "domain.referralStageVoided" to "Not counted",
-        "domain.referralAction" to "Share",
-        "domain.referralCopy" to "Copy",
-        "domain.referralCopied" to "Copied",
-        "domain.referralDraftLabel" to "Your message",
-        "domain.referralLinkNote" to "Your link goes on the end automatically.",
-        "domain.referralAskBody" to
-            "Know another crew still running their business off one person's cell? " +
-            "Send them your link — you both get a free month.",
-        "domain.referralAskAction" to "Share your link",
+        "domain.referralAction" to "Share your link",
+        "domain.referralCopy" to "Copy link",
         // A plain button of equal weight: a prompt asking for a favour has no
         // business making "no" hard to find.
         "domain.referralAskDismiss" to "Not now",
@@ -1121,33 +1110,23 @@ object DomainStrings : AppStrings.Section {
         "domain.scheduledPresetMonday" to "Lundi, 8 h",
         "domain.scheduledPresetCustom" to "Choisir une heure",
 
-        // ── Referring another crew (#288/#399) ───────────────────────────────
-        // "Une seule boîte de réception" is the claim, exactly as the tagline
-        // makes it. The number stays possessive and is never counted.
+        // ── Referring another business (#288/#399) ───────────────────────────
         "domain.referralNote" to
-            "Nous passons notre ligne d'affaires par Loonext — les appels et les " +
-            "textos arrivent dans une seule boîte de réception et la personne libre " +
-            "répond. Prix fixe, aucuns frais par utilisateur. Inscrivez-vous avec " +
-            "mon lien et nous obtenons tous les deux un mois gratuit.",
-        "domain.referralTitle" to "Recommander une autre équipe",
+            "Notre ligne d'affaires passe par Loonext. Les appels et les textos " +
+            "arrivent dans une seule boîte de réception et la personne libre répond. " +
+            "C'est un prix fixe, sans frais par utilisateur. Inscrivez-vous avec mon " +
+            "lien et nous obtenons tous les deux un mois gratuit.",
+        "domain.referralTitle" to "Recommander Loonext",
         "domain.referralRewardLine" to
-            "Envoyez ceci à une autre entreprise. Quand elle s'inscrit et qu'un " +
-            "client lui répond par texto, vous obtenez tous les deux un mois gratuit",
+            "Quand une autre entreprise s'inscrit avec votre lien et qu'un client " +
+            "lui répond par texto, vous obtenez tous les deux un mois gratuit.",
         "domain.referralStageInvited" to "Inscrite, aucune réponse encore",
         "domain.referralStageSignedUp" to "En service",
         "domain.referralStageActive" to "Toujours active après 30 jours",
         "domain.referralStageRewarded" to "Mois gratuit appliqué",
         "domain.referralStageVoided" to "Non comptabilisée",
-        "domain.referralAction" to "Partager",
-        "domain.referralCopy" to "Copier",
-        "domain.referralCopied" to "Copié",
-        "domain.referralDraftLabel" to "Votre message",
-        "domain.referralLinkNote" to "Votre lien s'ajoute automatiquement à la fin.",
-        "domain.referralAskBody" to
-            "Vous connaissez une autre équipe qui fait encore rouler son entreprise " +
-            "sur le cellulaire d'une seule personne ? Envoyez-lui votre lien — vous " +
-            "obtenez tous les deux un mois gratuit.",
-        "domain.referralAskAction" to "Partager votre lien",
+        "domain.referralAction" to "Partager votre lien",
+        "domain.referralCopy" to "Copier le lien",
         "domain.referralAskDismiss" to "Pas maintenant",
         "domain.referralCodeFallback" to "Utilisez mon code {code} à votre inscription.",
         "domain.referralAskHeadlineOne" to "Vous avez répondu à 1 client ce mois-ci.",

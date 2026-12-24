@@ -1,79 +1,86 @@
 import SwiftUI
 
-/// #288/#399 — the referral link on the phone, which had none.
+/// #288/#399 — the referral link, and what has come of it.
 ///
 /// Inside Settings, next to billing, behind the same `billing.manage` capability
-/// the endpoint enforces — the reward is a month off the invoice, so it belongs to
-/// whoever the invoice belongs to. The MOMENT-based ask lives on the home screen
-/// instead; this is the copy of it somebody comes looking for.
+/// the endpoint enforces: the reward is a month off the invoice, so it belongs to
+/// whoever the invoice belongs to. The ask at the moment it has been earned lives
+/// on the home screen; this is the copy of it somebody comes looking for.
 ///
-/// Applying: Zen of Clarity — the draft, one primary action, one fallback, and the
-/// four states as a plain list rather than a table. Chunking — what the reward is,
-/// how to send it, and what it has done, in that order.
-///
-/// PARITY. Same copy and same states as web's `referral-card.tsx` and Android's
-/// `ReferralCard.kt`, asserted against the shared TypeScript by
-/// `ReferralShareTests`.
+/// PARITY. Same words and same states as web's `referral-card.tsx` and Android's
+/// `ReferralCard.kt`.
 struct ReferralCard: View {
     let view: ReferralsView
+    let onCopied: () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
     var body: some View {
-        SettingsCard(title: AppStrings.translate(appLocale, ReferralShare.titleKey), anchor: "referral") {
+        SettingsCard(title: t(ReferralShare.titleKey), anchor: "referral") {
             VStack(alignment: .leading, spacing: 12) {
-                // The reward line is `ReferralShare`'s, asserted against the
-                // shared TypeScript; only the full stop is ours. #228: read
-                // through its KEY, so the assertion keeps its English and the
-                // card gets the reader's.
-                Text(AppStrings.translate(appLocale, ReferralShare.rewardLineKey) + ".")
+                Text(t(ReferralShare.rewardLineKey))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.muted600)
 
-                ReferralShareBlock(link: view.link, code: view.code)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { shareButtons }
+                    VStack(alignment: .leading, spacing: 8) { shareButtons }
+                }
 
-                if view.referrals.isEmpty {
-                    // Said rather than hidden: a card that disappears when there
-                    // is nothing to show is a card nobody learns exists.
-                    Text(AppStrings.translate(appLocale, "settingsMore.noReferralsYet"))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
-                } else {
+                if view.rewarded_this_year > 0 {
+                    Text(
+                        view.rewarded_this_year == 1
+                            ? t("settingsMore.freeMonthEarned")
+                            : t(
+                                "settingsMore.freeMonthsEarned",
+                                ["count": String(view.rewarded_this_year)]
+                            )
+                    )
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.ink)
+                }
+
+                if !view.referrals.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(view.referrals) { row in
                             HStack {
                                 Text(ReferralShare.stageLabel(row.stage, locale: appLocale))
                                     .font(.golos(13))
-                                    .foregroundStyle(BrandColor.muted600)
                                 Spacer(minLength: 12)
-                                Text(String(row.created_at.prefix(10)))
+                                Text(TimestampFormat.label(row.created_at, locale: appLocale))
                                     .font(.golos(11.5))
                                     .monospacedDigit()
-                                    .foregroundStyle(BrandColor.muted600)
+                                    .exactTime(row.created_at)
                             }
+                            .foregroundStyle(BrandColor.muted600)
                         }
                     }
                 }
-
-                if view.rewarded_this_year > 0 {
-                    // Two whole sentences rather than a spliced plural: French
-                    // agrees the adjective as well as the noun, so a shared stem
-                    // with a swapped word cannot be translated.
-                    Text(
-                        view.rewarded_this_year == 1
-                            ? AppStrings.translate(
-                                appLocale, "settingsMore.freeMonthEarned"
-                            )
-                            : AppStrings.translate(
-                                appLocale,
-                                "settingsMore.freeMonthsEarned",
-                                ["count": String(view.rewarded_this_year)]
-                            )
-                    )
-                    .font(.golos(13, weight: .medium))
-                    .foregroundStyle(BrandColor.ink)
-                }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var shareButtons: some View {
+        ShareLink(
+            item: ReferralShare.shareText(link: view.link, code: view.code, locale: appLocale)
+        ) {
+            Text(t(ReferralShare.actionKey)).lineLimit(1)
+        }
+        .buttonStyle(.secondary)
+
+        if let link = view.link {
+            Button {
+                copyToClipboard(link)
+                onCopied()
+            } label: {
+                Text(t(ReferralShare.copyKey)).lineLimit(1)
+            }
+            .buttonStyle(.secondary)
         }
     }
 }

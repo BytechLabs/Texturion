@@ -435,9 +435,6 @@ export const inboxEn = {
   pipelineChase: "Waiting for follow-up ({count})",
   pipelineOpenConversation: "Open conversation",
 
-  // --- The referral ask (referral-ask.tsx) ----------------------------------
-  referralGettingLink: "Getting your link…",
-
   // --- Response time (response-time-card.tsx) -------------------------------
   // Read verbatim by components/for-you/response-time-parity.test.ts, which
   // holds Android and iOS to the same sentences.
@@ -948,9 +945,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
   pipelineChase: "En attente de suivi ({count})",
   pipelineOpenConversation: "Ouvrir la conversation",
-
-  // --- The referral ask ------------------------------------------------------
-  referralGettingLink: "Récupération de votre lien…",
 
   // --- Response time ---------------------------------------------------------
   responseTimeTitle: "Temps de réponse",

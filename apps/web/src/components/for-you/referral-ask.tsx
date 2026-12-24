@@ -1,14 +1,11 @@
 "use client";
 
 import {
-  REFERRAL_ASK_ACTION,
-  REFERRAL_ASK_BODY,
   REFERRAL_ASK_DISMISS,
+  REFERRAL_REWARD_LINE,
   referralAskHeadline,
   roleHasCapability,
 } from "@loonext/shared";
-import { Users } from "lucide-react";
-import { useState } from "react";
 
 import { ReferralShare } from "@/components/settings/referral-share";
 import { Button } from "@/components/ui/button";
@@ -22,15 +19,6 @@ import { useActiveCompany } from "@/lib/company/provider";
 
 /**
  * #288 — the ask, at the moment it has been earned.
- *
- * # Evaluation
- *
- * The referral link existed and lived in Settings > Billing, which means in
- * practice an owner met it once — while poking around the billing screen on the
- * day they signed up — and never again. #288 names both halves of that as the
- * mistake: "obvious placement at a moment of demonstrated satisfaction rather
- * than buried in settings", and "asking at signup is asking someone to vouch for
- * something they have not used, which costs credibility and converts badly".
  *
  * # What makes this a moment rather than a banner
  *
@@ -70,67 +58,34 @@ export function ReferralAsk() {
   // offer of one is an offer we have no way to keep — and the endpoint is behind
   // the same gate, so asking anyway would be a 403 on every dashboard load.
   const canCollect = roleHasCapability(role, "billing.manage");
-  const moment = useReferralMoment(canCollect);
-  const [opened, setOpened] = useState(false);
-  // Only once they have said yes to being asked: the link is a second request,
-  // and most dashboard loads will never need it.
-  const referrals = useReferrals(opened);
+  const { data: moment } = useReferralMoment(canCollect);
+  const asking = canCollect && moment?.ask === true;
+  // Read before the press, because a browser opens its share sheet only straight
+  // after one.
+  const { data: referrals } = useReferrals(asking);
   const dismiss = useDismissReferralAsk();
 
-  // Never a skeleton and never an error box. This card is a favour being asked
-  // on somebody else's working screen; if we cannot tell whether it is the right
-  // moment, the right answer is silence.
-  if (!canCollect || !moment.data?.ask) return null;
-
-  const customers = moment.data.customers ?? 0;
+  if (!asking || !referrals) return null;
 
   return (
     <section className="rounded-[14px] border border-app-line bg-app-paper p-4">
-      <div className="flex items-start gap-3">
-        <Users
-          className="mt-0.5 size-4 shrink-0 text-app-muted-2"
-          strokeWidth={1.75}
-          aria-hidden
+      <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-app-ink">
+        {referralAskHeadline(moment.customers ?? 0, say)}
+      </h2>
+      <p className="mt-1 max-w-prose text-[13px] leading-[1.45] text-app-muted">
+        {say(REFERRAL_REWARD_LINE)}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* Sharing answers the ask, so it stays away for as long as "Not now". */}
+        <ReferralShare
+          ask
+          link={referrals.link}
+          code={referrals.code}
+          onShared={() => dismiss.mutate()}
         />
-        <div className="min-w-0 flex-1">
-          {/* Their number, in the largest type on the card. */}
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-app-ink">
-            {referralAskHeadline(customers, say)}
-          </h2>
-          <p className="mt-1 text-[13px] leading-[1.45] text-app-muted">
-            {say(REFERRAL_ASK_BODY)}
-          </p>
-
-          {opened ? (
-            referrals.data ? (
-              <div className="mt-3">
-                <ReferralShare
-                  link={referrals.data.link}
-                  code={referrals.data.code}
-                />
-              </div>
-            ) : (
-              // The one place a wait is worth showing: they pressed a button and
-              // are owed an answer about it.
-              <p className="mt-3 text-[13px] text-app-muted">
-                {t("inbox.referralGettingLink")}
-              </p>
-            )
-          ) : (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => setOpened(true)}>
-                {say(REFERRAL_ASK_ACTION)}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => dismiss.mutate()}
-              >
-                {say(REFERRAL_ASK_DISMISS)}
-              </Button>
-            </div>
-          )}
-        </div>
+        <Button size="sm" variant="outline" onClick={() => dismiss.mutate()}>
+          {say(REFERRAL_ASK_DISMISS)}
+        </Button>
       </div>
     </section>
   );

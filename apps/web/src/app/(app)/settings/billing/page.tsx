@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  billingCurrencyOf,
   CANCELLATION_GRACE_DAYS,
   numberReleaseAt,
   roleHasCapability,
@@ -496,16 +495,7 @@ export default function BillingSettingsPage() {
                   reward is a month off the invoice. Below the cancel card, as on
                   the phones, so it never stands between an owner and leaving. */}
               {company.data.plan !== null &&
-                company.data.subscription_status === "active" && (
-                  <ReferralCard
-                    plan={company.data.plan}
-                    // #522: the reward is a month of THIS workspace's plan, so
-                    // the figure naming it comes from the same currency the plan
-                    // card above is quoted in.
-                    currency={billingCurrencyOf(company.data.billing_currency)}
-                    show
-                  />
-                )}
+                company.data.subscription_status === "active" && <ReferralCard />}
             </>
           ) : (
             /* Not "only owners and admins": since #315 a bookkeeper manages

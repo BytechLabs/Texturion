@@ -388,8 +388,6 @@ enum InboxStrings {
             "inbox.pipelineShareAria":
                 "Of {quoted} quoted, {won} won and {open} still out",
 
-            // --- The referral ask (#288 ReferralAskCard.swift) -----------------------------------
-            "inbox.referralGettingLink": "Getting your link…",
 
             // --- Response time (#239 ResponseTimeCard.swift) --------------------------------------
             //
@@ -855,8 +853,6 @@ enum InboxStrings {
             "inbox.pipelineShareAria":
                 "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
 
-            // --- The referral ask (#288 ReferralAskCard.swift) -----------------------------------
-            "inbox.referralGettingLink": "Récupération de votre lien…",
 
             // --- Response time (#239 ResponseTimeCard.swift) --------------------------------------
             "inbox.responseTimeTitle": "Temps de réponse",

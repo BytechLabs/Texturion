@@ -536,10 +536,7 @@ export const settingsMoreEn = {
   quietUntilAria: "Quiet until",
   quietTo: "to",
 
-  /* Refer another crew (#399) */
-  referralTitle: "Refer another crew",
-  referralRewardEach: "— {amount} each.",
-  referralNobodyYet: "Nobody has used your link yet.",
+  /* The referral card (#399). Its other words are in domain.ts, shared with the ask. */
   referralMonthsEarnedOne: "{count} free month earned so far.",
   referralMonthsEarnedMany: "{count} free months earned so far.",
 
@@ -1710,9 +1707,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   quietUntilAria: "Silence jusqu'à",
   quietTo: "à",
 
-  referralTitle: "Recommander une autre équipe",
-  referralRewardEach: "— {amount} chacun.",
-  referralNobodyYet: "Personne n'a encore utilisé votre lien.",
   referralMonthsEarnedOne: "{count} mois gratuit obtenu jusqu'à maintenant.",
   referralMonthsEarnedMany: "{count} mois gratuits obtenus jusqu'à maintenant.",
 

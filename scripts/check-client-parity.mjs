@@ -430,14 +430,14 @@ const SURFACES = [
 const FILES = [
   {
     key: "referrals",
-    // #288/#399 — the referral link, the editable draft and the OS share sheet.
+    // #288/#399 — the referral link and the OS share sheet.
     // A card inside each client's settings surface rather than a feature of its
     // own: the reward is a month off the invoice, so it belongs beside billing,
     // and billing itself is already a section on the phones.
-    web: "apps/web/src/components/settings/referral-share.tsx",
+    web: "apps/web/src/components/settings/referral-card.tsx",
     android:
-      "apps/android/app/src/main/kotlin/com/loonext/android/features/settings/ReferralShareBlock.kt",
-    ios: "apps/ios/Loonext/Features/Settings/ReferralShareBlock.swift",
+      "apps/android/app/src/main/kotlin/com/loonext/android/features/settings/ReferralCard.kt",
+    ios: "apps/ios/Loonext/Features/Settings/ReferralCard.swift",
   },
   {
     key: "referral-ask",

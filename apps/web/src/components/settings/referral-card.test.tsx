@@ -1,74 +1,126 @@
-/**
- * #522 — the free month the referral card promises, in the money it is worth.
- *
- * Unlike the prepaid year beside it, this figure IS currency-observable: the
- * reward is a month of this workspace's plan, and a CAD month and a USD month
- * are different amounts out of the same price book. So a hardcoded dollar sign
- * cannot satisfy these — "$109" and "$79" are not the same string, and only one
- * of them is what a Canadian owner's invoice will stop showing.
- */
-import { formatMoney, PLAN_PRICE_CENTS } from "@loonext/shared";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment happy-dom
+import { referralShareText } from "@loonext/shared";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { sayEnglish } from "@/i18n/translate";
 import type { ReferralsView } from "@/lib/api/billing";
-import type { PlanId } from "@/lib/api/types";
+
+const LINK = "https://loonext.com/?ref=ABCD2345";
+const SHARE = "Share your link";
+const COPY = "Copy link";
 
 const referrals = vi.hoisted(() => ({
   data: undefined as ReferralsView | undefined,
 }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/api/billing", () => ({ useReferrals: () => referrals }));
 
 const { ReferralCard } = await import("./referral-card");
 
-function render(plan: PlanId, currency: "usd" | "cad"): string {
-  referrals.data = {
-    code: "CREW-4821",
-    link: "https://loonext.com/r/CREW-4821",
+function referralsView(overrides: Partial<ReferralsView> = {}): ReferralsView {
+  return {
+    code: "ABCD2345",
+    link: LINK,
     referrals: [],
     rewarded_this_year: 0,
-    reward_cap_per_year: 3,
+    reward_cap_per_year: 12,
+    ...overrides,
   };
-  return renderToStaticMarkup(
-    <ReferralCard plan={plan} currency={currency} show />,
-  );
 }
 
-describe("#522 ReferralCard reward figure", () => {
-  it("quotes a Canadian workspace its own month, not the US one", () => {
-    // The shipped defect: "a month free — $79 each" on a workspace whose month
-    // is CA$109. It overstated nothing the owner would ever receive, on the one
-    // card asking them to go and vouch for us to another business.
-    const html = render("pro", "cad");
-    expect(html).toContain(`${formatMoney(PLAN_PRICE_CENTS.cad.pro, "cad")} each`);
-    expect(html).not.toContain(formatMoney(PLAN_PRICE_CENTS.usd.pro, "usd"));
+const writeText = vi.fn<(text: string) => Promise<void>>();
+const share = vi.fn<(data: ShareData) => Promise<void>>();
+
+function browserCanShare(can: boolean) {
+  Object.defineProperty(navigator, "share", {
+    configurable: true,
+    value: can ? share : undefined,
+  });
+}
+
+beforeEach(() => {
+  referrals.data = referralsView();
+  writeText.mockResolvedValue(undefined);
+  share.mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  browserCanShare(true);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("the referral card", () => {
+  it("shares our message with the link under it", async () => {
+    render(<ReferralCard />);
+    fireEvent.click(screen.getByRole("button", { name: SHARE }));
+
+    await waitFor(() => expect(share).toHaveBeenCalledOnce());
+    expect(share).toHaveBeenCalledWith({
+      text: referralShareText(LINK, "ABCD2345", (key) => sayEnglish(key)),
+    });
   });
 
-  it("still quotes a US workspace the US month", () => {
-    const html = render("starter", "usd");
-    expect(html).toContain(
-      `${formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd")} each`,
-    );
-    expect(html).not.toContain(formatMoney(PLAN_PRICE_CENTS.cad.starter, "cad"));
+  it("copies only the link and says so", async () => {
+    render(<ReferralCard />);
+    fireEvent.click(screen.getByRole("button", { name: COPY }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Link copied"));
+    expect(writeText).toHaveBeenCalledWith(LINK);
   });
 
-  it("reads the figure off the plan being rewarded, not a fixed one", () => {
-    // Starter and Pro are rewarded with their own month. A single constant
-    // satisfying both would have to be two different numbers at once.
-    expect(render("starter", "cad")).toContain(
-      `${formatMoney(PLAN_PRICE_CENTS.cad.starter, "cad")} each`,
-    );
-    expect(render("pro", "usd")).toContain(
-      `${formatMoney(PLAN_PRICE_CENTS.usd.pro, "usd")} each`,
-    );
+  it("says when the browser refused to copy", async () => {
+    writeText.mockRejectedValue(new Error("blocked"));
+    render(<ReferralCard />);
+    fireEvent.click(screen.getByRole("button", { name: COPY }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("prints no currency prefix on the reader's own money", () => {
-    // `formatMoney` reserves "CA$"/"US$" for a price quoted to somebody who
-    // thinks in the other currency. To a Canadian, "CA$109" reads as though we
-    // expect them to be confused about their own money.
-    expect(render("pro", "cad")).not.toContain("CA$");
-    expect(render("starter", "usd")).not.toContain("US$");
+  it("offers only the copy where the browser has no share sheet", () => {
+    browserCanShare(false);
+    render(<ReferralCard />);
+    expect(screen.queryByRole("button", { name: SHARE })).toBeNull();
+    expect(screen.getByRole("button", { name: COPY })).toBeDefined();
+  });
+
+  it("promises a month and no amount", () => {
+    // Each side gets a month of its own plan, and the other business has not
+    // picked one yet.
+    const { container } = render(<ReferralCard />);
+    expect(container.textContent).toContain("you both get a free month");
+    expect(container.textContent).not.toContain("$");
+  });
+
+  it("says nothing about referrals before there are any", () => {
+    const { container } = render(<ReferralCard />);
+    expect(container.querySelector("li")).toBeNull();
+    expect(container.textContent).not.toContain("earned");
+  });
+
+  it("lists what has come of the link", () => {
+    referrals.data = referralsView({
+      referrals: [
+        { id: "r1", created_at: "2026-11-21T12:00:00Z", stage: "rewarded" },
+      ],
+      rewarded_this_year: 1,
+    });
+    const { container } = render(<ReferralCard />);
+    expect(container.querySelector("li")?.textContent).toContain("Free month applied");
+    expect(container.textContent).toContain("1 free month earned so far.");
+  });
+
+  it("shows nothing while it loads or when it failed", () => {
+    referrals.data = undefined;
+    const { container } = render(<ReferralCard />);
+    expect(container.innerHTML).toBe("");
   });
 });
