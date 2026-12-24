@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "leadSourcesCard",
+      "date": "2026-12-24",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "See where your customers come from",
+        "body": "In Settings, Numbers, say which number is on the truck or in the ad, on the website or your phone. Its calls and texts are counted for you, and For you shows which source brings the most customers."
+      },
+      "fr": {
+        "title": "Sachez d’où viennent vos clients",
+        "body": "Dans Paramètres, Numéros, dites quel numéro est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients."
+      }
+    },
+    {
       "id": "requireTwoFactor",
       "date": "2026-12-24",
       "href": "/settings/team",

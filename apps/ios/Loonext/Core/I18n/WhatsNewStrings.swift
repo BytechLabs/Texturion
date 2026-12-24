@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.leadSourcesCardTitle": "See where your customers come from",
+            "whatsNew.leadSourcesCardBody": "In Settings, Numbers, say which number is on the truck or in the ad, on the website or your phone. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
             "whatsNew.requireTwoFactorTitle": "Protect the whole team from your phone",
             "whatsNew.requireTwoFactorBody": "Owners can require two-factor for everyone in Settings, Team. We email the team the deadline, and you see how many people are ready.",
             "whatsNew.severalContactsTitle": "Change several contacts at once on your phone",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.removedTeammateWorkBody": "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
             "whatsNew.bookedVisitsReachCustomersTitle": "Customers hear about booked visits",
             "whatsNew.bookedVisitsReachCustomersBody": "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change.",
-            "whatsNew.tasksOneListTitle": "One simple Tasks list",
-            "whatsNew.tasksOneListBody": "Your tasks are in one list, soonest first. Search by customer or address, and get directions to every stop in a teammate’s day. This replaces the board, calendar, map and saved views.",
         ],
         frCA: [
+            "whatsNew.leadSourcesCardTitle": "Sachez d’où viennent vos clients",
+            "whatsNew.leadSourcesCardBody": "Dans Paramètres, Numéros, dites quel numéro est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
             "whatsNew.requireTwoFactorTitle": "Protégez toute l’équipe depuis votre téléphone",
             "whatsNew.requireTwoFactorBody": "Le propriétaire peut exiger la double authentification dans Paramètres, Équipe. Nous écrivons la date limite à l’équipe, et vous voyez combien de personnes sont prêtes.",
             "whatsNew.severalContactsTitle": "Modifiez plusieurs clients à la fois sur votre téléphone",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.removedTeammateWorkBody": "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
             "whatsNew.bookedVisitsReachCustomersTitle": "Vos clients sont avisés des visites",
             "whatsNew.bookedVisitsReachCustomersBody": "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto.",
-            "whatsNew.tasksOneListTitle": "Une seule liste de tâches",
-            "whatsNew.tasksOneListBody": "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou adresse et obtenez l’itinéraire de la journée. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
         ]
     )
 }
