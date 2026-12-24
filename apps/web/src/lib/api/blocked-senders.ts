@@ -12,6 +12,8 @@ export interface BlockedSender {
   reason: string | null;
   blocked_by: string | null;
   created_at: string;
+  /** The customer saved under the number. Only the whole list carries it. */
+  contact_name?: string | null;
 }
 
 /** GET /v1/blocked-senders — the numbers this workspace sends straight to spam. */
