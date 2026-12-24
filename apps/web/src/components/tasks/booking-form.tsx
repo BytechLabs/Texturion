@@ -60,9 +60,9 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
     times.start !== times.end;
 
   return (
-    <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>{start.taskId || editing ? task?.title : t("tasks.planBookTask")}</DialogTitle>
+        <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">{start.taskId || editing ? task?.title : t("tasks.planBookTask")}</DialogTitle>
         <DialogDescription className="sr-only">{t("tasks.planFormAria")}</DialogDescription>
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {

@@ -337,7 +337,7 @@ function RepeatDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent aria-describedby={undefined} className="max-h-[90dvh] max-w-md overflow-y-auto">
+      <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("tasks.repeat")}</DialogTitle>
         </DialogHeader>

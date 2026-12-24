@@ -204,9 +204,7 @@ export const tasksEn = {
   doneNeedsAccessTitle:
     "Marking this done needs access to the conversation it came from",
   noAccessNotice:
-    "This task is linked to a number you don't have access to. You can see " +
-    "the task, but not its messages, files, or discussion — ask an owner or " +
-    "admin for access.",
+    "Its messages and notes are hidden because you don't have access to its number.",
   sourceMessageAria: "Source message",
   /** Stands in for the body of a source message that was only a picture. */
   sourcePhotoOnly: "A photo",
@@ -681,9 +679,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
     "Marquer cette tâche comme terminée exige l'accès à la conversation " +
     "d'origine",
   noAccessNotice:
-    "Cette tâche est liée à un numéro auquel vous n'avez pas accès. Vous " +
-    "voyez la tâche, mais pas ses messages, ses fichiers ni sa discussion — " +
-    "demandez l'accès à un propriétaire ou à un administrateur.",
+    "Ses messages et ses notes sont masqués, car vous n'avez pas accès à son numéro.",
   sourceMessageAria: "Message d'origine",
   sourcePhotoOnly: "Une photo",
   linkFromText: "À partir d'un texto de {name}",
