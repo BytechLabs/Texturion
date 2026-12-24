@@ -59,7 +59,7 @@ export interface TaskChange {
   previousAssigneeId?: string | null;
   /** `comment` and `mentioned`: the people the comment names. */
   mentionedUserIds?: string[];
-  /** `comment` and `mentioned`: what was written. */
+  /** `comment` and `mentioned`: what was written. Empty when it is only files. */
   commentBody?: string;
 }
 
@@ -262,7 +262,7 @@ export async function notifyTaskChange(
   // A comment shows the comment; every other change shows which task.
   const line = (locale: Locale): string =>
     isComment
-      ? notificationSnippet(change.commentBody ?? "", 0, locale)
+      ? notificationSnippet(change.commentBody ?? "", 1, locale)
       : authored || TASK_NOTIFY_COPY[locale].taskFallback;
   const url = taskLink(env.APP_ORIGIN, task);
   const payload = (locale: Locale) => ({

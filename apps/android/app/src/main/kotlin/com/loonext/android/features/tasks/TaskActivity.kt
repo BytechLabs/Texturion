@@ -273,7 +273,7 @@ internal fun TaskNote(
                 )
                 Row {
                     TextButton(
-                        enabled = !saving && editing.isNotBlank(),
+                        enabled = !saving && (editing.isNotBlank() || item.attachments.isNotEmpty()),
                         onClick = { change { mutations.editComment(companyId, taskId, item.id, editing.trim()) } },
                     ) { Text(t("contactsTasks.commentSave")) }
                     TextButton(onClick = { draft = null }) { Text(t("common.cancel")) }

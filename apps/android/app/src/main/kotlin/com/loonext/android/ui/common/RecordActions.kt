@@ -397,12 +397,13 @@ object TaskActionId {
     const val DELETE = "delete"
 }
 
-/** The three relative moves web offers: a day earlier, a day later, a week later. */
-val TASK_DUE_MOVES: List<RecordSubAction> = listOf(
-    RecordSubAction("-1", labelKey = "recordMenu.dueDayEarlier"),
-    RecordSubAction("1", labelKey = "recordMenu.dueDayLater"),
-    RecordSubAction("7", labelKey = "recordMenu.dueWeekLater"),
-)
+/** What a task's menu can change its due date to. */
+enum class DueChoice(val labelKey: String) {
+    Today("contactsTasks.today"),
+    Tomorrow("contactsTasks.tomorrow"),
+    NextWeek("contactsTasks.nextWeek"),
+    Remove("contactsTasks.removeDate"),
+}
 
 /** The ways one task can be linked to another, by the name the API gives each. */
 val TASK_LINKS: List<RecordSubAction> = listOf(
@@ -426,8 +427,9 @@ data class TaskActionsInput(
     val canCopyLink: Boolean,
     /** #722: the server's complete, reopen and trash for this member; null keeps the checks above alone. */
     val allowedActions: List<String>? = null,
-    /** False on the task's own screen, which has the due date itself. */
+    /** False on the task's own screen, which has the due date itself, and while a visit is the date. */
     val canMoveDue: Boolean = true,
+    val hasDue: Boolean = false,
     /** Whether the customer confirmed. Null where that can't be changed. */
     val confirmed: Boolean? = null,
     /** Whether this member hears of changes. Null where that can't be changed. */
@@ -445,8 +447,11 @@ fun taskActions(input: TaskActionsInput): List<RecordAction> = listOf(
         checked = input.done,
     ),
     RecordAction(
-        TaskActionId.DUE, "recordMenu.moveDue", ActionGroup.STATE,
-        allowed = input.hasAccess && input.canMoveDue, submenu = TASK_DUE_MOVES,
+        TaskActionId.DUE, "contactsTasks.dueDate", ActionGroup.STATE,
+        allowed = input.hasAccess && input.canMoveDue,
+        submenu = DueChoice.entries
+            .filter { it != DueChoice.Remove || input.hasDue }
+            .map { RecordSubAction(it.name, labelKey = it.labelKey) },
     ),
     RecordAction(
         TaskActionId.CONFIRMED, "contactsTasks.customerConfirmed", ActionGroup.STATE,

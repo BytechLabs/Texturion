@@ -21,6 +21,25 @@ final class TaskDueTests: XCTestCase {
         XCTAssertEqual(TaskDue.on("2026-12-28", sameTimeAs: nil), TaskDue(day: "2026-12-28"))
     }
 
+    func testANewDayKeepsTheTimeUnlessItHasPassedTodayAndAddsNone() {
+        let afternoon = at(24, 15)
+        XCTAssertEqual(
+            TaskDue.on("2026-12-25", keeping: at(20, 9, 30), now: afternoon), TaskDue(at: at(25, 9, 30))
+        )
+        XCTAssertEqual(
+            TaskDue.on("2026-12-24", keeping: at(20, 9, 30), now: afternoon), TaskDue(day: "2026-12-24")
+        )
+        XCTAssertEqual(
+            TaskDue.on("2026-12-25", keeping: nil, now: afternoon), TaskDue(day: "2026-12-25")
+        )
+    }
+
+    func testTheQuickDaysAreTodayTomorrowAndNextMonday() {
+        XCTAssertEqual(
+            quickDueDays(from: "2026-12-24").map(\.day), ["2026-12-24", "2026-12-25", "2026-12-28"]
+        )
+    }
+
     func testADayIsLateOnceItIsOverAndATimeOnceItHasPassed() {
         let now = at(23, 10)
         XCTAssertFalse(TaskDue(day: "2026-12-23").isPast(now: now))

@@ -43,7 +43,7 @@ afterEach(() => {
 
 function harness(
   role: string,
-  opts: { taskFound?: boolean; author?: string } = {},
+  opts: { taskFound?: boolean; author?: string; files?: unknown[] } = {},
 ) {
   const sb = supabaseStub(env);
   sb.on(
@@ -59,7 +59,7 @@ function harness(
     { user_id: auth.subject, display_name: "Rehman" },
     { user_id: OTHER_USER, display_name: "Sam" },
   ]);
-  sb.on("GET", "/rest/v1/attachments", () => []);
+  sb.on("GET", "/rest/v1/attachments", () => opts.files ?? []);
   sb.on("GET", "/rest/v1/company_members", () => [
     { user_id: auth.subject },
     { user_id: OTHER_USER },
@@ -129,6 +129,57 @@ describe("GET /v1/tasks/:id/activity", () => {
     expect(json.next_cursor).not.toBeNull();
     const [call] = sb.find("POST", "/rest/v1/rpc/api_task_activity");
     expect(JSON.stringify(call)).toContain('"p_limit":3');
+  });
+
+  it("puts the files of comments and notes on them", async () => {
+    const noteId = "a0000000-0000-4000-8000-000000000004";
+    const file = {
+      id: "a0000000-0000-4000-8000-0000000000f1",
+      file_name: "leak.jpg",
+      content_type: "image/jpeg",
+      size_bytes: 1200,
+      created_at: "2026-11-10T12:00:01.000Z",
+    };
+    const sb = harness("member", {
+      files: [
+        { ...file, owner_id: noteId },
+        { ...file, id: "a0000000-0000-4000-8000-0000000000f2", owner_id: COMMENT_ID },
+      ],
+    });
+    sb.on("POST", "/rest/v1/rpc/api_task_activity", () => ({
+      outcome: "ok",
+      items: [
+        {
+          kind: "note",
+          id: noteId,
+          at: "2026-11-10T12:00:00.000Z",
+          user_id: auth.subject,
+          detail: { body: "" },
+        },
+        {
+          kind: "comment",
+          id: COMMENT_ID,
+          at: "2026-11-10T11:00:00.000Z",
+          user_id: auth.subject,
+          detail: { body: "", edited_at: null },
+        },
+      ],
+    }));
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/tasks/${TASK_ID}/activity`, {
+      companyId: COMPANY_ID,
+    });
+    const json = await response.json<{ data: Record<string, unknown>[] }>();
+    expect(json.data).toEqual([
+      expect.objectContaining({
+        kind: "comment",
+        attachments: [{ ...file, id: "a0000000-0000-4000-8000-0000000000f2" }],
+      }),
+      expect.objectContaining({ kind: "note", attachments: [file] }),
+    ]);
+    const [lookup] = sb.find("GET", "/rest/v1/attachments");
+    expect(lookup.url.searchParams.get("owner_type")).toBe("in.(task_comment,note)");
   });
 
   it("shapes a back-reference and a link event (#690)", async () => {
@@ -346,17 +397,38 @@ describe("POST /v1/tasks/:id/comments", () => {
     expect(response.status).toBe(201);
   });
 
-  it("422s an empty body and 404s a task the caller cannot see", async () => {
+  it("takes a comment with nothing written, for files that upload after it", async () => {
+    const sb = harness("member");
+    sb.on("POST", "/rest/v1/task_comments", () => [
+      {
+        id: COMMENT_ID,
+        author_user_id: auth.subject,
+        body: "",
+        created_at: "2026-11-10T12:00:00.000Z",
+        edited_at: null,
+      },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const response = await apiRequest(app, env, await auth.token(), `/v1/tasks/${TASK_ID}/comments`, {
+      method: "POST",
+      companyId: COMPANY_ID,
+      body: { body: "  " },
+    });
+    expect(response.status).toBe(201);
+    expect(sb.find("POST", "/rest/v1/task_comments")[0].body).toMatchObject({ body: "" });
+  });
+
+  it("422s a comment with no body field and 404s a task the caller cannot see", async () => {
     const sb = harness("member", { taskFound: false });
     stubFetch(jwksRoute(auth), sb.route);
-    const empty = await apiRequest(
+    const bodiless = await apiRequest(
       app,
       env,
       await auth.token(),
       `/v1/tasks/${TASK_ID}/comments`,
-      { method: "POST", companyId: COMPANY_ID, body: { body: "   " } },
+      { method: "POST", companyId: COMPANY_ID, body: {} },
     );
-    expect(empty.status).toBe(422);
+    expect(bodiless.status).toBe(422);
     const missing = await apiRequest(
       app,
       env,

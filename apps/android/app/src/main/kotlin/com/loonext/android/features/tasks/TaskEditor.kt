@@ -93,13 +93,8 @@ internal class TaskEditor(
 
     fun setAddress(line: String) = save { mutations.setAddress(companyId, taskId, readAddress(line), it) }
 
-    fun setDue(due: TaskDue?) = save(shown = { it.copy(due_on = due?.dueOn, due_at = due?.dueAt(zone)) }) { scope ->
-        val day = due?.dueOn
-        if (day == null) {
-            mutations.setDue(companyId, taskId, due?.dueAt(zone), scope)
-        } else {
-            mutations.setDueDay(companyId, taskId, day, scope)
-        }
+    fun setDue(due: TaskDue?) = save(shown = { it.copy(due_on = due?.dueOn, due_at = due?.dueAt(zone)) }) {
+        mutations.setDue(companyId, taskId, due, zone, it)
     }
 
     fun setAssignees(ids: List<String>) =

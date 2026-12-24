@@ -61,7 +61,7 @@ internal class TaskNoteSubmission(
         val body = draft.text.trim()
         // New words are a new note.
         val addTo = noteMissingFiles.takeIf { body.isEmpty() }
-        if (body.isEmpty() && (files.isEmpty() || (conversationId == null && addTo == null))) return false
+        if (body.isEmpty() && files.isEmpty()) return false
         val note = TaskNoteDraft(companyId, taskId, conversationId, body, files, addTo)
         _progress.value = TaskNoteProgress.Posting
         job = scope.launch(Dispatchers.Main) {

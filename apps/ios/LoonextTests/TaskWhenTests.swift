@@ -54,6 +54,19 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertNil(taskWhen(task("a"), now: now))
     }
 
+    func testTheMenuMovesLateWorkToTodayAndAddsNoTime() {
+        let late = task("a", on: "2026-12-18")
+        XCTAssertEqual(dueFields(.today, for: late, now: now), ["due_on": "2026-12-23"])
+        XCTAssertEqual(dueFields(.remove, for: late, now: now), ["due_at": .null])
+    }
+
+    func testAVisitIsAheadUntilItsDayIsOver() {
+        XCTAssertTrue(hasVisitAhead(task("a", booked: at(24, 9)), now: now))
+        XCTAssertTrue(hasVisitAhead(task("a", booked: at(23, 8)), now: now))
+        XCTAssertFalse(hasVisitAhead(task("a", booked: at(22, 9)), now: now))
+        XCTAssertFalse(hasVisitAhead(task("a", on: "2026-12-30"), now: now))
+    }
+
     // MARK: groupTasks
 
     func testEachTaskIsUnderItsDaySoonestFirstAndUntimedLast() {

@@ -33,7 +33,7 @@ import {
 } from "../billing/prepay";
 import { billingRecipients, billingRecipientsByLocale } from "../billing/recipients";
 import { emailLedger, sendLedgered } from "../billing/send-ledgered";
-import { getStripe, Stripe, stripeCryptoProvider } from '../billing/stripe';
+import { getStripe, retrieveSubscription, Stripe, stripeCryptoProvider } from '../billing/stripe';
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from '../env';
@@ -630,7 +630,7 @@ export async function handleCheckoutCompleted(
   // it — holding one number more rather than handing out a free one.
   const capacityEpoch = await readPaidCapacityEpoch(db, companyId);
   // Re-fetch guard: mirror the subscription's CURRENT truth, not the event's.
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const subscription = await retrieveSubscription(stripe, subscriptionId);
   const status = mirrorSubscriptionStatus(subscription.status) ?? "active";
   const period = subscriptionPeriod(subscription);
   const plan = subscriptionPlan(env, subscription);
@@ -988,9 +988,7 @@ export async function syncSubscription(
   db: SupabaseClient = getDb(env),
 ): Promise<{ id: string; name: string; locale: string | null; status: LocalSubscriptionStatus }[]> {
   const stripe = getStripe(env);
-  const subscription = await stripe.subscriptions.retrieve(
-    subscriptionId,
-  );
+  const subscription = await retrieveSubscription(stripe, subscriptionId);
   const status = mirrorSubscriptionStatus(subscription.status);
   if (status === null) return []; // unmappable (paused) — leave state alone
 
