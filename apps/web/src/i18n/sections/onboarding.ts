@@ -511,6 +511,9 @@ export const onboardingEn = {
   inviteBannerText: "You've been invited to join",
   inviteBannerAria: "You've been invited to join {company}",
   join: "Join",
+  joinCompany: "Join {company}",
+  setUpOwnBusiness: "Set up my own business",
+  joiningTeamHint: "Joining a team? Log in with the email your invite was sent to.",
   dismissInvite: "Dismiss invite",
   openingInvite: "Opening your invite…",
   invitedTitle: "You're invited",
@@ -1083,9 +1086,13 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Invites ───────────────────────────────────────────────────────────────
   aLoonextWorkspace: "un espace de travail Loonext",
-  inviteBannerText: "Vous avez été invité à joindre",
-  inviteBannerAria: "Vous avez été invité à joindre {company}",
-  join: "Joindre",
+  inviteBannerText: "Vous avez été invité à rejoindre",
+  inviteBannerAria: "Vous avez été invité à rejoindre {company}",
+  join: "Rejoindre",
+  joinCompany: "Rejoindre {company}",
+  setUpOwnBusiness: "Configurer ma propre entreprise",
+  joiningTeamHint:
+    "Vous rejoignez une équipe ? Connectez-vous avec l'adresse courriel à laquelle votre invitation a été envoyée.",
   dismissInvite: "Ignorer l'invitation",
   openingInvite: "Ouverture de votre invitation…",
   invitedTitle: "Vous êtes invité",

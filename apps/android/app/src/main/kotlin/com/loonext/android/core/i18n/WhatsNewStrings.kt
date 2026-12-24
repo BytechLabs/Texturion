@@ -5,6 +5,8 @@ object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
         "whatsNew.tasksOneFormTitle" to "Make a task in one line",
         "whatsNew.tasksOneFormBody" to "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+        "whatsNew.joinFromInviteTitle" to "Invited people can join from any app",
+        "whatsNew.joinFromInviteBody" to "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
         "whatsNew.removedTeammateWorkTitle" to "Somebody leaves, their work doesn’t",
         "whatsNew.removedTeammateWorkBody" to "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
         "whatsNew.bookedVisitsReachCustomersTitle" to "Customers hear about booked visits",
@@ -25,13 +27,13 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.notePhotosInConversationBody" to "Photos on an internal note show as pictures, recordings play in place, and other files have a download button. Your whole crew sees them straight away.",
         "whatsNew.customerDetailsInOneCardTitle" to "Everything about a customer in one card",
         "whatsNew.customerDetailsInOneCardBody" to "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
-        "whatsNew.whatLouDoesTitle" to "See what Lou does and where to find it",
-        "whatsNew.whatLouDoesBody" to "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on.",
     )
 
     override val frCA = mapOf(
         "whatsNew.tasksOneFormTitle" to "Un seul formulaire de tâche",
         "whatsNew.tasksOneFormBody" to "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+        "whatsNew.joinFromInviteTitle" to "Rejoindre l’équipe depuis toutes les apps",
+        "whatsNew.joinFromInviteBody" to "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
         "whatsNew.removedTeammateWorkTitle" to "Quelqu’un part, son travail reste",
         "whatsNew.removedTeammateWorkBody" to "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
         "whatsNew.bookedVisitsReachCustomersTitle" to "Vos clients sont avisés des visites",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.notePhotosInConversationBody" to "Les photos d’une note interne s’affichent dans la conversation, les enregistrements s’y écoutent et les autres fichiers se téléchargent. Toute l’équipe les voit aussitôt.",
         "whatsNew.customerDetailsInOneCardTitle" to "Tout sur un client dans une seule carte",
         "whatsNew.customerDetailsInOneCardBody" to "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
-        "whatsNew.whatLouDoesTitle" to "Voyez ce que fait Lou et où le trouver",
-        "whatsNew.whatLouDoesBody" to "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé.",
     )
 }

@@ -4,6 +4,8 @@ import type { Translated } from "../translated";
 export const whatsNewEn = {
   tasksOneFormTitle: "Make a task in one line",
   tasksOneFormBody: "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+  joinFromInviteTitle: "Invited people can join from any app",
+  joinFromInviteBody: "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
   removedTeammateWorkTitle: "Somebody leaves, their work doesn’t",
   removedTeammateWorkBody: "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
   bookedVisitsReachCustomersTitle: "Customers hear about booked visits",
@@ -24,13 +26,13 @@ export const whatsNewEn = {
   notePhotosInConversationBody: "Photos on an internal note show as pictures, recordings play in place, and other files have a download button. Your whole crew sees them straight away.",
   customerDetailsInOneCardTitle: "Everything about a customer in one card",
   customerDetailsInOneCardBody: "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
-  whatLouDoesTitle: "See what Lou does and where to find it",
-  whatLouDoesBody: "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
   tasksOneFormTitle: "Un seul formulaire de tâche",
   tasksOneFormBody: "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+  joinFromInviteTitle: "Rejoindre l’équipe depuis toutes les apps",
+  joinFromInviteBody: "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
   removedTeammateWorkTitle: "Quelqu’un part, son travail reste",
   removedTeammateWorkBody: "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
   bookedVisitsReachCustomersTitle: "Vos clients sont avisés des visites",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   notePhotosInConversationBody: "Les photos d’une note interne s’affichent dans la conversation, les enregistrements s’y écoutent et les autres fichiers se téléchargent. Toute l’équipe les voit aussitôt.",
   customerDetailsInOneCardTitle: "Tout sur un client dans une seule carte",
   customerDetailsInOneCardBody: "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
-  whatLouDoesTitle: "Voyez ce que fait Lou et où le trouver",
-  whatLouDoesBody: "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé.",
 };

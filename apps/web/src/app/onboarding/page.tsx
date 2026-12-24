@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { trackSignupCompleted } from "@/lib/analytics/events";
+import { useMyInvites } from "@/lib/api/team";
 import { stashPlanIntentFromSearch } from "@/lib/marketing/plan-intent";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
+import { Invited } from "./invited";
 import {
   pathForLocation,
   resolveOnboardingLocation,
@@ -22,6 +24,9 @@ import { useOnboardingState } from "./use-onboarding-state";
 export default function OnboardingDispatchPage() {
   const state = useOnboardingState();
   const router = useRouter();
+  const hasNoCompany = state.status === "ready" && state.companyId === null;
+  const invites = useMyInvites(hasNoCompany);
+  const pendingInvites = hasNoCompany ? (invites.data?.data ?? []) : [];
 
   // Both indirect auth paths (confirm-email link, OAuth callback `next`) land
   // here with the pricing-builder intent in the URL; the router.replace below
@@ -63,10 +68,16 @@ export default function OnboardingDispatchPage() {
       ? pathForLocation(resolveOnboardingLocation(state.snapshot))
       : null);
 
+  const canContinue =
+    !(hasNoCompany && invites.isPending) && pendingInvites.length === 0;
+
   useEffect(() => {
-    if (target) router.replace(target);
-  }, [target, router]);
+    if (target && canContinue) router.replace(target);
+  }, [target, canContinue, router]);
 
   if (state.status === "error") return <StepError onRetry={state.handleRetry} />;
+  if (target && pendingInvites.length > 0) {
+    return <Invited invites={pendingInvites} setupHref={target} />;
+  }
   return <StepLoading />;
 }

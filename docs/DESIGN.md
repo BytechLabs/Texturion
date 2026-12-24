@@ -215,7 +215,7 @@ One question per screen, progress dots, big friendly type, petrol primary button
 back always available, state persisted server-side (resumable). Flow:
 
 1. **Account** (`/signup`): email+password or magic link; then the company name, alone on
-   its screen.
+   its screen. Somebody with an open invite is offered "Join {company}" first (D185).
 2. **"Pick your business number"**: one field takes a city or an area code, and the area
    code decides the country (D178). The first number in it is already picked. When the area
    code has none, nearby numbers show without asking. "Already have a business number?"

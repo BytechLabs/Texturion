@@ -8,8 +8,8 @@ enum RootState {
     case loading
     case signedOut
 
-    /// Signed in, zero memberships — workspace creation lives on web (checkout).
-    case needsWorkspace(Me)
+    /// Signed in, zero memberships: join a team that invited them, or set up a business on the web.
+    case needsWorkspace(WorkspaceSetup)
 
     /// Owner/admin with subscription_status incomplete — finish checkout on web.
     case needsCheckout(Me, companyId: String)
@@ -23,6 +23,14 @@ enum RootState {
     case ready(Me, companyId: String)
 
     case failed(String)
+}
+
+struct WorkspaceSetup {
+    let me: Me
+    let invites: [Invite]
+    /// The invite being accepted.
+    var joining: String?
+    var joinFailure: String?
 }
 
 /// #483: the waits before each retry of a bootstrap number list that failed.
@@ -192,6 +200,15 @@ final class RootViewModel {
         }
     }
 
+    /// Setup happens in the browser, so coming back is when it may be done.
+    private var isWaitingForSetup: Bool {
+        switch state {
+        case .needsWorkspace(let setup): setup.joining == nil
+        case .needsCheckout: true
+        default: false
+        }
+    }
+
     func retry() {
         state = .loading
         Task { await self.bootstrap() }
@@ -200,6 +217,24 @@ final class RootViewModel {
     func switchWorkspace(_ companyId: String) {
         graph.prefs.setActiveCompany(companyId)
         Task { await self.bootstrap() }
+    }
+
+    func join(_ invite: Invite, name: String) {
+        guard case .needsWorkspace(let setup) = state, setup.joining == nil else { return }
+        state = .needsWorkspace(WorkspaceSetup(me: setup.me, invites: setup.invites, joining: invite.id))
+        Task {
+            do {
+                if name != setup.me.display_name { try await graph.meApi.updateDisplayName(name) }
+                let joined = try await graph.meApi.acceptInvite(invite.id)
+                graph.prefs.setActiveCompany(joined.company_id)
+            } catch {
+                state = .needsWorkspace(
+                    WorkspaceSetup(me: setup.me, invites: setup.invites, joinFailure: error.userMessage)
+                )
+                return
+            }
+            await bootstrap()
+        }
     }
 
     func signOut() {
@@ -266,7 +301,7 @@ final class RootViewModel {
     func appDidBecomeActive() {
         realtimeDrop?.cancel()
         realtimeDrop = nil
-        guard droppedForBackground else { return }
+        guard droppedForBackground || isWaitingForSetup else { return }
         droppedForBackground = false
         // Not `connect` directly: the token may have expired while the app was
         // away and the number list may have changed. Bootstrap is the path that
@@ -330,7 +365,8 @@ final class RootViewModel {
                 // #228: their own setting still decides, even with no workspace
                 // to fall back to — the hand-off screen is a screen.
                 UiLocaleStore.shared.apply(user: me.locale, company: nil)
-                state = .needsWorkspace(me)
+                let invites = (try? await graph.meApi.myInvites()) ?? []
+                state = .needsWorkspace(WorkspaceSetup(me: me, invites: invites))
                 return
             }
             let stored = graph.prefs.activeCompanyId

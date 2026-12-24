@@ -23,6 +23,19 @@
       }
     },
     {
+      "id": "joinFromInvite",
+      "date": "2026-12-23",
+      "href": "/settings/team",
+      "en": {
+        "title": "Invited people can join from any app",
+        "body": "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button."
+      },
+      "fr": {
+        "title": "Rejoindre l’équipe depuis toutes les apps",
+        "body": "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton."
+      }
+    },
+    {
       "id": "removedTeammateWork",
       "date": "2026-12-23",
       "href": "/settings/team",

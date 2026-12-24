@@ -10984,3 +10984,20 @@ moved on.
 - **Work that reopens later is unassigned** when the person it belonged to is
   gone.
 - **The word is Remove**, on the button, in the question and in the list.
+
+---
+
+## D185 - an invited person is offered their team before any setup
+
+Someone whose boss invited them, but who opened the app or signed up on their own
+instead of through the email, was asked to name a company or told to create a
+workspace on the web. Nothing anywhere said a team was waiting.
+
+- **With no workspace yet, every client looks for invites first.** The screen
+  says "You're invited", with "Join {company}" as the one filled button and "Set
+  up my own business" under it. It asks for a name only when there is none.
+- **An invite that can't be read never blocks setup.**
+- **With no invite, the setup screen says which email to sign in with.** Signing
+  up with a different address than the one invited is how people end up here.
+- **The phones look again by themselves** when somebody comes back from the
+  browser, so nobody has to say they are done.

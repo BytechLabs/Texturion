@@ -112,6 +112,9 @@ export default function CompanyNamePage() {
           </Button>
         </form>
       </Form>
+      <p className="text-center text-sm text-muted-foreground">
+        {t("onboarding.joiningTeamHint")}
+      </p>
     </StepShell>
   );
 }
