@@ -86,7 +86,7 @@ struct HeldNumbersCard: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if let held,
                let state = heldNumbersState(
                    held,

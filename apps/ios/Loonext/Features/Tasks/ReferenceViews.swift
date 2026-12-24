@@ -195,7 +195,7 @@ struct ReferenceChipRow: View {
 
     var body: some View {
         let found = chips
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if !found.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
