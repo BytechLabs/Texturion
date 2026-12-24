@@ -1,5 +1,6 @@
 package com.loonext.android.features.thread
 
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -99,7 +100,6 @@ import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.common.VoicemailTranscript
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.theme.BrandColor
-import java.time.Instant
 import java.time.ZoneId
 import com.loonext.android.core.time.TimestampFormat
 
@@ -110,7 +110,7 @@ private val OUTBOUND_SHAPE = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)
 private val NOTE_SHAPE = RoundedCornerShape(18.dp)
 
 fun bubbleTime(iso: String): String =
-    runCatching { TimestampFormat.clock(Instant.parse(iso), ZoneId.systemDefault()) }.getOrDefault("")
+    parseServerTime(iso)?.let { TimestampFormat.clock(it, ZoneId.systemDefault()) }.orEmpty()
 
 /**
  * Human delivery-state line for an outbound bubble.

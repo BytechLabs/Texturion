@@ -2,6 +2,7 @@ package com.loonext.android.core.snooze
 
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDateTime
@@ -240,23 +241,9 @@ fun snoozeReturnShape(
  * never fail in.
  */
 fun isSnoozed(snoozedUntil: String?, nowMs: Long = System.currentTimeMillis()): Boolean {
-    val until = snoozedUntil?.let { parseInstantMillis(it) } ?: return false
-    return until > nowMs
+    val until = parseServerTime(snoozedUntil) ?: return false
+    return until.toEpochMilli() > nowMs
 }
-
-/** ISO-8601 → epoch millis, or null when it is not a timestamp we understand. */
-fun parseInstantMillis(iso: String): Long? =
-    try {
-        Instant.parse(iso).toEpochMilli()
-    } catch (_: java.time.format.DateTimeParseException) {
-        // PostgREST renders timestamptz as "+00:00" rather than "Z", which
-        // Instant.parse rejects outright.
-        try {
-            java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli()
-        } catch (_: java.time.format.DateTimeParseException) {
-            null
-        }
-    }
 
 /** What the return time is said for. Each lead is a whole phrase, because French has no "Back" to swap. */
 enum class SnoozeLead(val key: String) {
@@ -286,12 +273,11 @@ fun snoozeReturnLabel(
     zone: ZoneId = ZoneId.systemDefault(),
 ): String {
     val reader = locale ?: TimestampFormat.readerLocale
-    val untilMs = parseInstantMillis(untilIso)
+    val until = parseServerTime(untilIso)
         ?: return AppStrings.translate(reader, "domain.snoozeFallback")
-    val until = Instant.ofEpochMilli(untilMs)
     val day = until.atZone(zone).toLocalDate()
     val time = TimestampFormat.clock(until, zone, reader)
-    val returns = when (snoozeReturnShape(untilMs, nowMs, zone)) {
+    val returns = when (snoozeReturnShape(until.toEpochMilli(), nowMs, zone)) {
         SnoozeReturnShape.TODAY ->
             AppStrings.translate(reader, "thread.snoozeWhenAt", mapOf("time" to time))
         SnoozeReturnShape.TOMORROW ->

@@ -1,8 +1,7 @@
 package com.loonext.android.features.compose
 
 import com.loonext.android.core.i18n.AppStrings
-import java.time.Instant
-import java.time.format.DateTimeParseException
+import com.loonext.android.core.time.parseServerTime
 
 /**
  * #408 — two techs answering the same customer, thirty seconds apart.
@@ -48,20 +47,12 @@ fun duplicateReplyWarning(
     // and ordinary — a correction, an address, a second thought.
     if (lastOutboundByUserId == meUserId) return NO_WARNING
 
-    val started = parseInstant(draftStartedAt) ?: return NO_WARNING
-    val landed = parseInstant(lastOutboundAt) ?: return NO_WARNING
+    // An unreadable time is silence: never stand between a tech and a waiting customer
+    // on the strength of a date that failed to parse.
+    val started = parseServerTime(draftStartedAt) ?: return NO_WARNING
+    val landed = parseServerTime(lastOutboundAt) ?: return NO_WARNING
     if (landed.isBefore(started)) return NO_WARNING
     return DuplicateReplyWarning(warn = true, byUserId = lastOutboundByUserId)
-}
-
-/**
- * An unreadable timestamp is silence: never stand between a tech and a waiting
- * customer on the strength of a date that failed to parse.
- */
-private fun parseInstant(value: String): Instant? = try {
-    Instant.parse(value)
-} catch (_: DateTimeParseException) {
-    null
 }
 
 /**
