@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -15,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.theme.LoonextTheme
@@ -72,12 +74,22 @@ class PlannerTest {
         ),
         tasks = listOf(
             PlannerTask("sink", "Inspect sink leak", booked = true),
-            PlannerTask("paint", "Paint the porch", assignee_ids = listOf("dana")),
+            PlannerTask(
+                "paint",
+                "Paint the porch",
+                assignee_ids = listOf("dana"),
+                reminder = PlannerReminder("Maria", on = true, from = "2000-01-01T00:00"),
+            ),
         ),
         bookings = listOf(booked),
     )
     @Volatile private var saveFails = false
-    private val undo = BookingChange(remove = listOf("undo-this"), assignees = listOf(TaskPeople("paint", listOf("dana"))))
+    @Volatile private var correction: BookingCorrection? = null
+    private val undo = BookingChange(
+        remove = listOf("undo-this"),
+        assignees = listOf(TaskPeople("paint", listOf("dana"))),
+        reminders = listOf(TaskReminder("paint", on = true)),
+    )
     private val sent = CopyOnWriteArrayList<Pair<String, String>>()
     private val opened = mutableListOf<String>()
     private val json = Json { ignoreUnknownKeys = true }
@@ -95,12 +107,13 @@ class PlannerTest {
                 if (saveFails) return MockResponse(code = 500, body = """{"error":"internal"}""")
                 val change = json.decodeFromString<BookingChange>(body)
                 week = week.applying(change)
-                MockResponse(body = json.encodeToString(SavedBookings(week, undo)))
+                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction)))
             }
             "POST /v1/tasks" -> {
                 week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
                 MockResponse(code = 201, body = NEW_TASK)
             }
+            "DELETE /v1/scheduled-messages/text-1" -> MockResponse(code = 204)
             else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
         }
     }
@@ -160,6 +173,34 @@ class PlannerTest {
         compose.onNodeWithText("Undo").performClick()
         waitForSent(2)
         assertEquals(undo, change(1))
+    }
+
+    @Test
+    fun `the customer's text before a visit can be left out`() {
+        show()
+        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        waitFor("WHO")
+        compose.onNodeWithText("Text Maria before the visit").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithText("Book").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(listOf(TaskReminder("paint", on = false)), change(0).reminders)
+    }
+
+    @Test
+    fun `the text about a changed visit can be stopped, and Undo waits for it`() {
+        correction = BookingCorrection("text-1", "Your visit moved to Friday.", "Maria")
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Remove")
+        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        waitFor("Maria will get this text unless you stop it.")
+        compose.onNodeWithText("Your visit moved to Friday.").assertExists()
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+
+        compose.onNodeWithText("Don't send").performClick()
+        waitFor("Undo")
+        assertEquals("DELETE /v1/scheduled-messages/text-1", sent.last().first)
+        compose.onNodeWithText("Maria will get this text unless you stop it.").assertDoesNotExist()
     }
 
     @Test

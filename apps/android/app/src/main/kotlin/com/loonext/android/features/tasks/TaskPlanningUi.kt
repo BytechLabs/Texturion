@@ -620,7 +620,7 @@ internal fun RepeatSheet(
 
 /** The whole row turns the switch. */
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val haptics = rememberHaptics()
     Row(
         Modifier

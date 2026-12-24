@@ -166,6 +166,7 @@ import com.loonext.android.features.tasks.NewTaskSheet
 import com.loonext.android.features.tasks.NewTaskStart
 import com.loonext.android.features.tasks.answeredCallSessionOf
 import com.loonext.android.features.tasks.newTaskFromText
+import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.core.realtime.PRESENCE_HEARTBEAT_MS
 import com.loonext.android.core.realtime.RealtimeState
 import com.loonext.android.core.realtime.TYPING_THROTTLE_MS
@@ -218,6 +219,7 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -777,28 +779,20 @@ private fun ThreadLoaded(
     )
     var quoteDraftOpen by remember(controller.conversationId) { mutableStateOf(false) }
 
-    // #520: is there a job on this thread due TODAY? Asked here rather than in
-    // the composer, which stays presentational — and "today" is the DEVICE's
-    // day, because the person tapping is standing somewhere and means their
-    // today, not the workspace's.
+    // #520: is a visit or a task of this conversation today? "Today" is the DEVICE's
+    // day, because the person tapping is standing somewhere and means their today,
+    // not the workspace's.
     //
-    // A failed read leaves it false, so the affordance simply does not appear.
-    // Offering it and having the send find no job would be worse than not
-    // offering it at all.
+    // A failed read leaves it as it was, false to begin with. Offering it and
+    // having the send find no visit would be worse than not offering it at all.
     var hasJobToday by remember(controller.conversationId) { mutableStateOf(false) }
-    LaunchedEffect(controller.conversationId) {
-        val startOfDay = java.time.LocalDate.now()
-            .atStartOfDay(java.time.ZoneId.systemDefault())
+    LaunchedEffect(controller.conversationId, controller.taskChangedTick) {
         runCatching {
-            graph.tasksRepo.tasks(
-                companyId = companyId,
-                status = "open",
-                conversationId = controller.conversationId,
-                dueAfter = startOfDay.toInstant().toString(),
-                dueBefore = startOfDay.plusDays(1).toInstant().toString(),
-                limit = 1,
-            )
-        }.onSuccess { hasJobToday = it.data.isNotEmpty() }
+            graph.tasksRepo.tasks(companyId, status = "open", conversationId = controller.conversationId)
+        }.onSuccess { page ->
+            val now = ZonedDateTime.now()
+            hasJobToday = page.data.any { taskWhen(it, now)?.day == now.toLocalDate() }
+        }
     }
 
     val callOrAskForMic: () -> Unit = {

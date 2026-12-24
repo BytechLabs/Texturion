@@ -170,6 +170,22 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(change.remove, [])
     }
 
+    func testTheCustomersReminderIsOfferedWhileThereIsTimeToSendOne() {
+        var roof = task("roof")
+        XCTAssertNil(roof.reminder(for: ["2026-12-25"], start: "09:01"))
+        roof.reminder = PlannerReminder(customer: "Maria", on: true, from: "2026-12-24T09:00")
+        XCTAssertEqual(roof.reminder(for: ["2026-12-25", "2026-12-24"], start: "09:01")?.customer, "Maria")
+        XCTAssertNil(roof.reminder(for: ["2026-12-25", "2026-12-24"], start: "09:00"))
+        XCTAssertNil(roof.reminder(for: [], start: "09:01"))
+    }
+
+    func testTheReminderIsOnlySentWhenItWasChanged() {
+        var choice = choice("roof", ["ana"], ["2026-12-24"])
+        XCTAssertNil(makeWeek().change(for: choice).reminders)
+        choice.remind = false
+        XCTAssertEqual(makeWeek().change(for: choice).reminders, [TaskReminder(task_id: "roof", on: false)])
+    }
+
     func testTheWeekShowsAChangeBeforeTheServerAnswers() {
         let before = makeWeek()
         XCTAssertEqual(before.toBook.map(\.id), ["gate", "sink", "shed"])
@@ -199,6 +215,18 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(week.person("ana")?.days["2026-12-21"]?.free, "09:30")
         XCTAssertNil(week.bookings[0].warning)
         XCTAssertEqual(week.bookings[1].warning?.text(locale: "en"), "Needs 13 more min to drive there")
+    }
+
+    func testASaveAnswersWithTheCustomersTextAndWhatUndoSendsBack() throws {
+        let json = """
+        {"week":{"today":"2026-12-24","days":[],"people":[],"tasks":[],"bookings":[],"more_tasks":false},
+         "correction":{"id":"text-1","body":"Your visit moved.","recipient":null},
+         "undo":{"save":[],"remove":["b1"],"assignees":[],"reminders":[{"task_id":"roof","on":true}]}}
+        """
+        let saved = try JSONDecoder().decode(SavedBookings.self, from: Data(json.utf8))
+        XCTAssertEqual(saved.correction?.body, "Your visit moved.")
+        let again = BookingsRequest(day: "2026-12-21", task: nil, change: saved.undo)
+        XCTAssertEqual(again.reminders, [TaskReminder(task_id: "roof", on: true)])
     }
 
     func testAWarningThisVersionDoesNotKnowSaysNothing() {

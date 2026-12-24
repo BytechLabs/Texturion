@@ -54,6 +54,8 @@ enum ContactsTasksStrings {
             "contactsTasks.planRemoveAll": "Remove all {count}",
             "contactsTasks.planBooked": "Booked {who} for {when}.",
             "contactsTasks.planBookedNobody": "Booked for {when}. Nobody is going yet.",
+            "contactsTasks.planRemind": "Text {name} before the visit",
+            "contactsTasks.planRemindCustomer": "Text the customer before the visit",
             "contactsTasks.planNobody": "Nobody yet",
             "contactsTasks.planDayCount": "{count} days",
             "contactsTasks.planRemoved": "Booking removed.",
@@ -144,8 +146,8 @@ enum ContactsTasksStrings {
 
             // Bookings
             "contactsTasks.confirmed": "Confirmed",
-            "contactsTasks.correctionQueued": "{name} will be told about the schedule change.",
-            "contactsTasks.correctionQueuedAnonymous": "The customer will be told about the schedule change.",
+            "contactsTasks.correctionText": "{name} will get this text unless you stop it.",
+            "contactsTasks.correctionTextAnonymous": "The customer will get this text unless you stop it.",
             "contactsTasks.correctionEdit": "Edit text",
             "contactsTasks.histCustomer": "{by} changed the customer",
             "contactsTasks.histDueDay": "{by} changed the due date to {date}",
@@ -870,6 +872,8 @@ enum ContactsTasksStrings {
             "contactsTasks.planRemoveAll": "Retirer les {count}",
             "contactsTasks.planBooked": "{who} : planifié pour {when}.",
             "contactsTasks.planBookedNobody": "Planifié pour {when}. Personne n'y va pour le moment.",
+            "contactsTasks.planRemind": "Envoyer un texto à {name} avant la visite",
+            "contactsTasks.planRemindCustomer": "Envoyer un texto au client avant la visite",
             "contactsTasks.planNobody": "Personne pour le moment",
             "contactsTasks.planDayCount": "{count} jours",
             "contactsTasks.planRemoved": "Réservation retirée.",
@@ -960,8 +964,8 @@ enum ContactsTasksStrings {
 
             // Rendez-vous
             "contactsTasks.confirmed": "Confirmée",
-            "contactsTasks.correctionQueued": "{name} sera avisé du changement d’horaire.",
-            "contactsTasks.correctionQueuedAnonymous": "Le client sera avisé du changement d’horaire.",
+            "contactsTasks.correctionText": "{name} recevra ce texto, sauf si vous l’arrêtez.",
+            "contactsTasks.correctionTextAnonymous": "Le client recevra ce texto, sauf si vous l’arrêtez.",
             "contactsTasks.correctionEdit": "Modifier le texto",
             "contactsTasks.histCustomer": "{by} a changé le client",
             "contactsTasks.histDueDay": "{by} a changé la date d’échéance pour le {date}",

@@ -152,7 +152,7 @@ private struct ThreadBody: View {
     let onShareConsumed: @MainActor () -> Void
     let onBack: @MainActor () -> Void
 
-    /// #520: is there a job on this thread due TODAY?
+    /// #520: is a visit or a task of this conversation today?
     ///
     /// Asked here rather than in the composer, which stays presentational —
     /// and "today" is the DEVICE's day, because the person tapping is standing
@@ -694,39 +694,17 @@ private struct ThreadBody: View {
                 presenceNow = Date().timeIntervalSince1970
             }
         }
-        // #520: is there a job on this thread due today? The composer's
-        // affordance hangs on it, and a failed read leaves it hidden — offering
-        // the control and then finding no job is worse than not offering it.
-        //
-        // In ThreadBody, beside the state it writes. It was first written into
-        // ThreadView, which owns neither the state nor the composer: the diff
-        // hunk read correctly and only the compiler disagreed.
-        .task(id: controller.conversationId) {
-            let startOfDay = Calendar.current.startOfDay(for: Date())
+        // #520: a failed read leaves On my way as it was, hidden to begin with.
+        .task(id: "\(controller.conversationId):\(controller.taskChangedTick)") {
             guard
-                let endOfDay = Calendar.current.date(
-                    byAdding: .day, value: 1, to: startOfDay
+                let companyId = controller.conversation?.company_id,
+                let page = try? await graph.tasksApi.list(
+                    companyId: companyId,
+                    filters: TaskListFilters(status: "open", conversationId: controller.conversationId)
                 )
             else { return }
-            let iso = ISO8601DateFormatter()
-            // `controller`, not `detail`: `detail` is bound INSIDE `body` by
-            // `if let detail = controller.conversation`, so it does not exist
-            // out here in the modifier chain. Caught by listing where each
-            // name is actually declared rather than by reading the hunk.
-            guard let companyId = controller.conversation?.company_id else {
-                return
-            }
-            let page = try? await graph.tasksApi.list(
-                companyId: companyId,
-                filters: TaskListFilters(
-                    status: "open",
-                    conversationId: controller.conversationId,
-                    dueBefore: iso.string(from: endOfDay),
-                    dueAfter: iso.string(from: startOfDay)
-                ),
-                limit: 1
-            )
-            hasJobToday = !(page?.data.isEmpty ?? true)
+            let now = Date()
+            hasJobToday = page.data.contains { taskWhen($0, now: now)?.day == taskDateKey(now) }
         }
             .sheet(item: $detailSheet) { which in
                 switch which {

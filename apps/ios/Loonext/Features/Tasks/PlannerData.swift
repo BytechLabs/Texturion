@@ -60,14 +60,29 @@ struct PlannerPerson: Decodable, Identifiable, Sendable {
     }
 }
 
+/// Texting the customer before a visit. The visit has to start after `from` for one to go out.
+struct PlannerReminder: Decodable, Equatable, Sendable {
+    let customer: String?
+    let on: Bool
+    let from: String
+}
+
 struct PlannerTask: Decodable, Identifiable, Sendable {
     let id: String
     let title: String
     let due: String?
     let done: Bool
-    let booked: Bool
+    var booked: Bool
     let minutes: Int?
     let assignee_ids: [String]
+    /// Nil when there is no customer to text, or the workspace sends no reminders.
+    var reminder: PlannerReminder? = nil
+
+    /// The customer's reminder, while there is still time to send one before the first of `dates`.
+    func reminder(for dates: [String], start: String) -> PlannerReminder? {
+        guard let reminder, let first = dates.min(), "\(first)T\(start)" > reminder.from else { return nil }
+        return reminder
+    }
 }
 
 struct PlannerWeek: Decodable, Sendable {
@@ -93,11 +108,17 @@ struct TaskCrew: Codable, Equatable, Sendable {
     let assignee_ids: [String]
 }
 
+struct TaskReminder: Codable, Equatable, Sendable {
+    let task_id: String
+    let on: Bool
+}
+
 struct BookingChange: Codable, Equatable, Sendable {
     var save: [SavedBooking] = []
     var remove: [String] = []
     /// Only in what the server returns for Undo: who was on each task before.
     var assignees: [TaskCrew]? = nil
+    var reminders: [TaskReminder]? = nil
 }
 
 struct BookingsRequest: Encodable, Sendable {
@@ -107,6 +128,7 @@ struct BookingsRequest: Encodable, Sendable {
     let save: [SavedBooking]
     let remove: [String]
     let assignees: [TaskCrew]?
+    let reminders: [TaskReminder]?
 
     init(day: String, task: String?, change: BookingChange) {
         self.day = day
@@ -114,12 +136,15 @@ struct BookingsRequest: Encodable, Sendable {
         save = change.save
         remove = change.remove
         assignees = change.assignees
+        reminders = change.reminders
     }
 }
 
 struct SavedBookings: Decodable, Sendable {
     let week: PlannerWeek
     let undo: BookingChange
+    /// The text a customer will get because their visit changed.
+    let correction: BookingCorrectionNotice?
 }
 
 struct BookingTimes: Equatable, Sendable {
@@ -135,6 +160,8 @@ struct BookingChoice: Sendable {
     let assigneeIds: [String]
     let dates: [String]
     let times: BookingTimes
+    /// Whether the customer gets a text before the visit. Nil leaves it as it is.
+    var remind: Bool? = nil
 }
 
 /// What the booking sheet opens on.
@@ -291,6 +318,7 @@ extension PlannerWeek {
             }
         }
         if let spareId { change.remove = [spareId] }
+        if let remind = choice.remind { change.reminders = [TaskReminder(task_id: choice.taskId, on: remind)] }
         return change
     }
 
@@ -301,8 +329,9 @@ extension PlannerWeek {
         var next = self
         next.tasks = tasks.map { task in
             guard bookedTasks.contains(task.id) else { return task }
-            return PlannerTask(id: task.id, title: task.title, due: task.due, done: task.done, booked: true,
-                               minutes: task.minutes, assignee_ids: task.assignee_ids)
+            var booked = task
+            booked.booked = true
+            return booked
         }
         let added = change.save.map {
             PlannerBooking(id: $0.id, task_id: $0.task_id, assignee_id: $0.assignee_id,

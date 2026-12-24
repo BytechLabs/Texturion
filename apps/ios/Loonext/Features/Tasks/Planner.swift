@@ -18,6 +18,9 @@ struct Planner: View {
     @State private var form: BookingStart?
     @State private var hoursFor: PlannerPerson?
     @State private var offeredInitialTask = false
+    @State private var correction: BookingCorrectionNotice?
+    /// Shown once the sheet about the customer's text is closed, which would cover it.
+    @State private var waitingNotice: ThreadNotice?
     @State private var notice: ThreadNotice?
     @State private var noticeSeq: Int64 = 0
     @State private var noticeDismissTask: Task<Void, Never>?
@@ -115,6 +118,11 @@ struct Planner: View {
                     onOpenTask: openTask
                 )
             }
+        }
+        .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
+            BookingCorrectionSheet(
+                repository: MessagingRepository(api: graph.api), companyId: companyId, notice: notice
+            )
         }
         .sheet(item: $hoursFor) { person in
             WorkingHoursSheet(person: person) { hours in await saveHours(hours, for: person) }
@@ -435,15 +443,17 @@ struct Planner: View {
                 )
                 finishSaving(day)
                 show(saved.week)
+                correction = saved.correction
                 if let message {
                     let warning = saved.week.warning(in: change)?.text(locale: appLocale)
-                    present(Toast.undoable(
+                    let undoable = Toast.undoable(
                         id: nextNotice(),
                         text: warning.map { "\(message) \($0)." } ?? message,
                         locale: appLocale
                     ) {
                         save(saved.undo, in: day, message: nil)
-                    })
+                    }
+                    if correction == nil { present(undoable) } else { waitingNotice = undoable }
                 }
             } catch {
                 finishSaving(day)
@@ -494,6 +504,12 @@ struct Planner: View {
     private func nextNotice() -> Int64 {
         noticeSeq += 1
         return noticeSeq
+    }
+
+    private func showWaitingNotice() {
+        guard let waitingNotice else { return }
+        self.waitingNotice = nil
+        present(waitingNotice)
     }
 
     private func present(_ shown: ThreadNotice) {

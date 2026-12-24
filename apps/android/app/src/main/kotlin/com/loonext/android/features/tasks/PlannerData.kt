@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.net.ApiClient
 import java.time.DayOfWeek
@@ -52,6 +53,10 @@ internal data class PlannerPerson(
     val days: Map<String, PlannerDay> = emptyMap(),
 )
 
+/** Texting the customer before a visit. The visit has to start after [from] for one to go out. */
+@Serializable
+internal data class PlannerReminder(val customer: String? = null, val on: Boolean, val from: String)
+
 @Serializable
 internal data class PlannerTask(
     val id: String,
@@ -61,6 +66,8 @@ internal data class PlannerTask(
     val booked: Boolean = false,
     val minutes: Int? = null,
     val assignee_ids: List<String> = emptyList(),
+    /** Null when there is no customer to text, or the workspace sends no reminders. */
+    val reminder: PlannerReminder? = null,
 )
 
 @Serializable
@@ -77,15 +84,24 @@ internal data class PlannerWeek(
 internal data class TaskPeople(val task_id: String, val assignee_ids: List<String>)
 
 @Serializable
+internal data class TaskReminder(val task_id: String, val on: Boolean)
+
+@Serializable
 internal data class BookingChange(
     val save: List<PlannerBooking> = emptyList(),
     val remove: List<String> = emptyList(),
     /** Only in what the server returns for Undo: who was on each task before. */
     val assignees: List<TaskPeople>? = null,
+    val reminders: List<TaskReminder>? = null,
 )
 
 @Serializable
-internal data class SavedBookings(val week: PlannerWeek, val undo: BookingChange)
+internal data class SavedBookings(
+    val week: PlannerWeek,
+    val undo: BookingChange,
+    /** The text a customer will get because their visit changed. */
+    val correction: BookingCorrection? = null,
+)
 
 @Serializable
 private data class SaveBookings(
@@ -95,6 +111,7 @@ private data class SaveBookings(
     val save: List<PlannerBooking>,
     val remove: List<String>,
     val assignees: List<TaskPeople>?,
+    val reminders: List<TaskReminder>?,
 )
 
 /** What was pressed to open the booking sheet. */
@@ -115,6 +132,8 @@ internal data class BookingChoice(
     val dates: List<String>,
     val start: String,
     val end: String,
+    /** Whether the customer gets a text before the visit. Null leaves it as it is. */
+    val remind: Boolean? = null,
 )
 
 /** Reads and saves weeks. [task] is always among the tasks read, booked or not. */
@@ -128,7 +147,9 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
 
     suspend fun save(monday: LocalDate, change: BookingChange): SavedBookings = api.put(
         "/v1/planner/bookings",
-        SaveBookings(monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees),
+        SaveBookings(
+            monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees, change.reminders,
+        ),
         companyId,
     )
 
@@ -194,6 +215,10 @@ internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dat
     return day.free to addMinutes(day.free, (task?.minutes ?: USUAL_MINUTES).toLong())
 }
 
+/** The customer's reminder, while there is still time to send one before the first of [dates]. */
+internal fun PlannerTask.reminderFor(dates: List<String>, start: String): PlannerReminder? =
+    reminder?.takeIf { dates.isNotEmpty() && "${dates.min()}T$start" > it.from }
+
 internal fun addMinutes(time: String, minutes: Long): String = LocalTime.parse(time).plusMinutes(minutes).toString()
 
 internal fun minutesBetween(start: String, end: String): Long =
@@ -217,7 +242,11 @@ internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: PlannerBookin
             PlannerBooking(id, choice.taskId, person, date, choice.start, choice.end)
         }
     }
-    return BookingChange(save, listOfNotNull(spareId))
+    return BookingChange(
+        save,
+        listOfNotNull(spareId),
+        reminders = choice.remind?.let { listOf(TaskReminder(choice.taskId, it)) },
+    )
 }
 
 /** The week as it will look once [change] is saved. */

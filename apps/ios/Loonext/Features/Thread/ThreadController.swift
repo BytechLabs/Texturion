@@ -128,6 +128,9 @@ final class ThreadController {
     private(set) var paymentChangedTick = 0
     private(set) var quoteChangedTick = 0
 
+    /// Goes up when a task of this conversation changes, so On my way can look again.
+    private(set) var taskChangedTick = 0
+
     // MARK: Contact-panel state — loaded lazily when the sheet opens.
 
     /// Prior conversations with this contact (current thread excluded).
@@ -780,6 +783,7 @@ final class ThreadController {
 
         case "task.changed":
             guard payloadString(event, "conversation_id") == conversationId else { return }
+            taskChangedTick += 1
             Task {
                 try? await self.refreshMessagesFirstPage()
                 try? await self.refreshEvents()
