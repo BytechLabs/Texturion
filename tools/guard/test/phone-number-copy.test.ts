@@ -44,6 +44,7 @@ function hasCopyAction(source: string, number: string) {
     `phoneNumber: ${number}`,
     `phoneNumber = ${number}`,
     `phoneNumberCopyOnHold(${number})`,
+    `copyPhoneNumberOnHold(${number})`,
     `UIPasteboard.general.string = ${number}`,
     `clipboard.writeText(${number})`,
     `copyToClipboard(${number})`,
