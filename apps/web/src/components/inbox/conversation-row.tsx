@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useEffect, useRef } from "react";
-import { skipToken, useQuery } from "@tanstack/react-query";
 import {
   AlarmClock,
   BellOff,
@@ -23,6 +22,7 @@ import type {
   ConversationSnippet,
   Tag,
 } from "@/lib/api/types";
+import { useCachedQuery } from "@/lib/api/use-cached-query";
 import { useCompanyId } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { formatAbsoluteDateTime } from "@/lib/format/time";
@@ -52,16 +52,10 @@ import { MemberAvatar, useMemberNames } from "./member-avatar";
  */
 function useSnippet(conversation: ConversationListItem): MessagePreview | null {
   const companyId = useCompanyId();
-  const thread = useQuery<ThreadData>({
-    queryKey: keys.thread(companyId, conversation.id),
-    queryFn: skipToken,
-  });
-  const detail = useQuery<ConversationDetail>({
-    queryKey: keys.conversations.detail(companyId, conversation.id),
-    queryFn: skipToken,
-  });
+  const thread = useCachedQuery<ThreadData>(keys.thread(companyId, conversation.id));
+  const detail = useCachedQuery<ConversationDetail>(keys.conversations.detail(companyId, conversation.id));
   const cached =
-    thread.data?.pages[0]?.data[0] ?? detail.data?.messages.data[0] ?? null;
+    thread?.pages[0]?.data[0] ?? detail?.messages.data[0] ?? null;
   const row: ConversationSnippet | null = conversation.last_message;
 
   // Caches win ties (they carry live delivery state); the row wins when the
