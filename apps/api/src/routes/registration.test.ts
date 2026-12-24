@@ -468,12 +468,20 @@ describe("POST /v1/registration/submit", () => {
     expect(body.brand.status).toBe("submitted");
   });
 
-  it("409s (with the reason) when there is nothing to submit", async () => {
+  it("409s (with the reason) when the details are missing", async () => {
+    const harness = buildHarness();
+    const res = await harness.request("/v1/registration/submit", {
+      method: "POST",
+    });
+    expect(res.status).toBe(409);
+  });
+
+  it("answers with the registration when saving the fix already sent it", async () => {
     const harness = buildHarness();
     harness.rest.insert("messaging_registrations", {
       company_id: COMPANY_ID,
       kind: "brand",
-      status: "pending",
+      status: "rejected",
       telnyx_id: "brand-1",
       data: BRAND_BODY,
     });
@@ -482,10 +490,25 @@ describe("POST /v1/registration/submit", () => {
       kind: "campaign",
       data: CAMPAIGN_BODY,
     });
+    harness.telnyx.on("PUT", /^\/v2\/10dlc\/brand\/brand-1$/, () => ({
+      data: { brandId: "brand-1" },
+    }));
+
+    const saved = await harness.request("/v1/registration", {
+      method: "PUT",
+      body: JSON.stringify({ brand: BRAND_BODY }),
+    });
+    expect(saved.status).toBe(200);
+
     const res = await harness.request("/v1/registration/submit", {
       method: "POST",
     });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({
+      action: "already_submitted",
+      brand: { status: "submitted" },
+    });
+    expect(harness.telnyx.callsTo("PUT", /^\/v2\/10dlc\/brand\/brand-1$/)).toHaveLength(1);
   });
 });
 

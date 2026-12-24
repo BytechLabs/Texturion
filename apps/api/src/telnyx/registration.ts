@@ -1174,6 +1174,7 @@ export type SubmitRegistrationResult =
       brand: RegistrationRow;
       campaign: RegistrationRow;
     }
+  | { action: "already_submitted" }
   | { action: "noop"; reason: string };
 
 /**
@@ -1188,9 +1189,9 @@ export type SubmitRegistrationResult =
  *  - R1: brand draft (or rejected, after the wizard fix) → submit the brand;
  *    sole-prop additionally triggers the OTP
  *  - R2 recovery: brand approved + campaign draft/rejected → submit campaign
- *  - already in flight / already approved → noop
+ *  - already in flight / already approved → already_submitted
  *
- * Every non-noop outcome fires the §12 step 18 `registration_submitted`
+ * Every outcome that sends something fires the §12 step 18 `registration_submitted`
  * north-star event (the `action` property distinguishes the R1 first
  * submission from resubmits/recovery/reactivation).
  */
@@ -1199,7 +1200,7 @@ export async function submitRegistration(
   companyId: string,
 ): Promise<SubmitRegistrationResult> {
   const result = await runSubmitRegistration(env, companyId);
-  if (result.action !== "noop") {
+  if (result.action !== "noop" && result.action !== "already_submitted") {
     await capture(env, "registration_submitted", companyId, {
       action: result.action,
     });
@@ -1309,13 +1310,7 @@ async function runSubmitRegistration(
     }
   }
 
-  return {
-    action: "noop",
-    reason:
-      campaign.status === "approved"
-        ? "Registration is already approved."
-        : "Registration is already submitted and under review.",
-  };
+  return { action: "already_submitted" };
 }
 
 // ---------------------------------------------------------------------------

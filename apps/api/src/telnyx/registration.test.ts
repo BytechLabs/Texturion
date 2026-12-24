@@ -333,11 +333,11 @@ describe("submitRegistration — R1 (§4.4)", () => {
     expect(result.action).toBe("noop");
   });
 
-  it("noops while the brand is under review (idempotent checkout replays)", async () => {
+  it("sends nothing while the brand is under review (idempotent checkout replays)", async () => {
     const { env, rest, telnyx } = setup();
     seedRows(rest, { status: "pending", telnyx_id: "brand-1", submission_count: 1 }, {});
     const result = await submitRegistration(env, COMPANY_ID);
-    expect(result.action).toBe("noop");
+    expect(result.action).toBe("already_submitted");
     expect(telnyx.calls).toHaveLength(0);
   });
 });
@@ -1918,11 +1918,11 @@ describe("PostHog north-star events (§12 step 18)", () => {
     });
   });
 
-  it("a noop submission (already under review) fires nothing", async () => {
+  it("a submission already under review fires nothing", async () => {
     const { env, rest, posthog } = setupWithAnalytics();
     seedRows(rest, { status: "pending", telnyx_id: "brand-1" }, {});
     const result = await submitRegistration(env, COMPANY_ID);
-    expect(result.action).toBe("noop");
+    expect(result.action).toBe("already_submitted");
     expect(posthog).toHaveLength(0);
   });
 
