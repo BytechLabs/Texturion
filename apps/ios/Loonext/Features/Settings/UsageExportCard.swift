@@ -229,7 +229,7 @@ enum UsageExport {
     private static let fastPolls = 20
 
     static func pause(afterPolls polls: Int) -> Duration {
-        .seconds(polls < fastPolls ? 3 : 15)
+        polls < fastPolls ? .seconds(3) : .seconds(15)
     }
 
     // MARK: - Private
