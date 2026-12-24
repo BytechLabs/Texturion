@@ -8,7 +8,7 @@ import {
   licensedItemOf,
   prepaidCouponPending,
 } from "../billing/prepay";
-import { getStripe } from "../billing/stripe";
+import { getStripe, retrieveSubscription } from "../billing/stripe";
 import type { Env } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 
@@ -253,7 +253,7 @@ async function rewardSide(
   if (!subscriptionId) return false;
 
   const stripe = getStripe(env);
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const subscription = await retrieveSubscription(stripe, subscriptionId);
   const licensed = licensedItemOf(env, subscription);
   if (!licensed) {
     // Say WHICH of the two no-plan-item shapes this is, because they need

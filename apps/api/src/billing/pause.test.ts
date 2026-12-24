@@ -183,7 +183,7 @@ describe("pauseEligibility (#277)", () => {
     // customer burns a $29/$79 credit on a ~$5 charge. `already_prepaid` was
     // refused for exactly this reason and this coupon was not.
     const withMonth = subscription([env.STRIPE_STARTER_PRICE_ID], {
-      discounts: [{ id: "di_1", coupon: { id: env.STRIPE_REFERRAL_MONTH_COUPON_ID } }],
+      discounts: [{ id: "di_1", source: { type: "coupon", coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID } }],
     });
     await expect(
       pauseEligibility(env, fakeDb(), company(), withMonth),
@@ -202,7 +202,7 @@ describe("pauseEligibility (#277)", () => {
 
   it("does not mistake the PREPAID-YEAR coupon for a referral month", () => {
     const yearly = subscription([env.STRIPE_STARTER_PRICE_ID], {
-      discounts: [{ id: "di_1", coupon: { id: env.STRIPE_PREPAID_YEAR_COUPON_ID } }],
+      discounts: [{ id: "di_1", source: { type: "coupon", coupon: env.STRIPE_PREPAID_YEAR_COUPON_ID } }],
     });
     expect(referralMonthPending(env, yearly)).toBe(false);
   });
@@ -211,7 +211,7 @@ describe("pauseEligibility (#277)", () => {
     // Nothing pays out in that state either, so there is no unspent month to
     // protect — and refusing every pause on a guess would be the worse error.
     const withMonth = subscription([env.STRIPE_STARTER_PRICE_ID], {
-      discounts: [{ id: "di_1", coupon: { id: env.STRIPE_REFERRAL_MONTH_COUPON_ID } }],
+      discounts: [{ id: "di_1", source: { type: "coupon", coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID } }],
     });
     expect(
       referralMonthPending({ ...env, STRIPE_REFERRAL_MONTH_COUPON_ID: undefined }, withMonth),
@@ -459,7 +459,7 @@ describe("a prepaid year that is paid AFTER the pause is still honoured (#277)",
     // blocked from sending on a year they have paid for.
     const stub = grantStripe(
       subscription(["price_pause_0001", env.STRIPE_STARTER_OVERAGE_PRICE_ID], {
-        discounts: [{ id: "di_1", coupon: { id: COUPON } }],
+        discounts: [{ id: "di_1", source: { type: "coupon", coupon: COUPON } }],
       }),
     );
     const { db, writes } = grantDb();
@@ -499,7 +499,7 @@ describe("a coupon with no row behind it still blocks a pause (#277/#400)", () =
     // customer who has also just lost the year they paid for.
     const withYear = subscription(
       [env.STRIPE_STARTER_PRICE_ID, env.STRIPE_STARTER_OVERAGE_PRICE_ID],
-      { discounts: [{ id: "di_1", coupon: { id: env.STRIPE_PREPAID_YEAR_COUPON_ID } }] },
+      { discounts: [{ id: "di_1", source: { type: "coupon", coupon: env.STRIPE_PREPAID_YEAR_COUPON_ID } }] },
     );
     await expect(
       pauseEligibility(env, fakeDb(null), company(), withYear),

@@ -359,7 +359,7 @@ describe("#399 rewardQualifiedReferral", () => {
     const spy = vi.spyOn(console, "log").mockImplementation(() => {});
     const prepaid = subscriptionOn(env.STRIPE_STARTER_PRICE_ID);
     prepaid.items.data[0].discounts = [
-      { id: "di_prepaid", coupon: { id: env.STRIPE_PREPAID_YEAR_COUPON_ID } },
+      { id: "di_prepaid", source: { type: "coupon", coupon: env.STRIPE_PREPAID_YEAR_COUPON_ID } },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ] as any;
     const stub = stripeStub(prepaid);
@@ -509,7 +509,7 @@ describe("#399 rewardQualifiedReferral", () => {
       stub.api.subscriptions.update.mockImplementation(
         async (id: string, params: Record<string, unknown>) => {
           stub.updates.push({ id, params });
-          applied.push({ id: "di_1", coupon: { id: env.STRIPE_REFERRAL_MONTH_COUPON_ID } });
+          applied.push({ id: "di_1", source: { type: "coupon", coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID } });
           return {};
         },
       );

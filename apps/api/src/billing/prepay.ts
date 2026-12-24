@@ -9,7 +9,7 @@ import { isPauseLicensedPrice, PLAN_PREPAY_YEAR_CENTS, planForLicensedPrice, pla
 import type { PlanId } from './plans';
 
 import { getDb } from "../db";
-import { getStripe } from "./stripe";
+import { getStripe, retrieveSubscription } from "./stripe";
 import { captureException, reportHandledFailure } from "../observability/capture";
 
 /**
@@ -316,30 +316,31 @@ export function licensedItemOf(
   );
 }
 
+/** The coupon behind each discount on an item from `retrieveSubscription`. */
+export function itemCouponIds(item: Stripe.SubscriptionItem): string[] {
+  return (item.discounts ?? []).flatMap((discount) => {
+    if (typeof discount === "string") {
+      throw new TypeError(
+        `Subscription item ${item.id} has discount ${discount} without its coupon. Read it with retrieveSubscription.`,
+      );
+    }
+    const { coupon } = discount.source;
+    if (!coupon) return [];
+    return [typeof coupon === "string" ? coupon : coupon.id];
+  });
+}
+
 /**
  * True when this item already carries the given COUPON.
  *
- * Stripe returns an item's discounts as Discount objects, whose own `id` is a
- * discount id (`di_…`) and whose `coupon` holds the coupon we applied. Checking
- * the wrong one of those is not cosmetic: a resume whose Stripe write actually
- * landed would look un-granted, we would apply the coupon again, and re-applying
- * RESTARTS its twelve months. That is the whole hazard this feature is built
- * around, so all three shapes are accepted — expanded, id-only, and a bare
- * string — and only the coupon is compared.
+ * A miss here is not cosmetic: a resume whose Stripe write actually landed would look
+ * un-granted, we would apply the coupon again, and re-applying RESTARTS its twelve months.
  */
 export function itemHasDiscount(
   item: Stripe.SubscriptionItem,
   couponId: string | null,
 ): boolean {
-  if (!couponId) return false;
-  const discounts = (item as unknown as { discounts?: unknown[] }).discounts ?? [];
-  return discounts.some((d) => {
-    if (typeof d === "string") return d === couponId;
-    const discount = d as { id?: string; coupon?: string | { id?: string } };
-    if (typeof discount.coupon === "string") return discount.coupon === couponId;
-    if (discount.coupon?.id) return discount.coupon.id === couponId;
-    return discount.id === couponId;
-  });
+  return couponId !== null && itemCouponIds(item).includes(couponId);
 }
 
 // ---------------------------------------------------------------------------
@@ -530,7 +531,7 @@ export async function grantPrepaidYear(
   if (!subscriptionId) {
     throw new Error(`Prepay session ${session.id}: company has no subscription.`);
   }
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const subscription = await retrieveSubscription(stripe, subscriptionId);
   let licensed = licensedItemOf(env, subscription);
   // Non-null exactly when this grant is also lifting a pause — see the note on
   // this function. It is the plan the SESSION was created for, which is what the
@@ -740,7 +741,7 @@ export async function revokePrepaidYear(
   const subscriptionId = await subscriptionIdFor(db, row.company_id);
   if (!subscriptionId) return { outcome: "revoked" };
   const stripe = getStripe(env);
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const subscription = await retrieveSubscription(stripe, subscriptionId);
   const licensed = licensedItemOf(env, subscription);
   if (!licensed) return { outcome: "revoked" };
 
@@ -881,7 +882,7 @@ export async function convertPrepaidYear(
   const subscriptionId = await subscriptionIdFor(db, company.id);
   if (subscriptionId) {
     const stripe = getStripe(env);
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const subscription = await retrieveSubscription(stripe, subscriptionId);
     const licensed = licensedItemOf(env, subscription);
     if (licensed) {
       await clearItemDiscounts(stripe, subscriptionId, licensed.id);

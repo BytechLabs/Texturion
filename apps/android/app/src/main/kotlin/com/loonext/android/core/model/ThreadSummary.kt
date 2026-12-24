@@ -1,6 +1,7 @@
 package com.loonext.android.core.model
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.time.parseServerTime
 import kotlinx.serialization.Serializable
 
 /**
@@ -114,7 +115,8 @@ fun shouldOfferThreadSummaryFor(messages: List<Message>, nowMs: Long): Boolean {
     // maxOrNull, not minOrNull and not first()/last(): idleness is a question
     // about the NEWEST message, and the loaded list's order is a pagination
     // detail no rule should depend on.
-    val newestMs = visible.mapNotNull { parseIsoMs(it.created_at) }.maxOrNull()
+    // An unreadable time counts for nothing: read as now it would hide the offer, as zero force it.
+    val newestMs = visible.mapNotNull { parseServerTime(it.created_at)?.toEpochMilli() }.maxOrNull()
     // coerceAtLeast upholds the ported interface's "never negative" contract
     // and nothing more — a future timestamp already fails the `>=` below, so it
     // changes no answer today. It is here so the next thing to read idleMs
@@ -124,16 +126,6 @@ fun shouldOfferThreadSummaryFor(messages: List<Message>, nowMs: Long): Boolean {
     val idleMs = if (newestMs == null) 0L else (nowMs - newestMs).coerceAtLeast(0L)
     return shouldOfferThreadSummary(visible.size, idleMs)
 }
-
-/**
- * Epoch millis for an ISO-8601 instant, or null if it will not parse.
- *
- * Unparseable reads as "no idea how old this is" and contributes nothing,
- * rather than defaulting to now (which would suppress the offer) or to zero
- * (which would force it on every thread with one bad row).
- */
-private fun parseIsoMs(iso: String): Long? =
-    runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrNull()
 
 /** The three sections, in the order a person reads them. */
 object ThreadSummarySection {

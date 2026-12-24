@@ -5,10 +5,10 @@ import com.loonext.android.core.model.ConversationEvent
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -246,7 +246,7 @@ fun buildTimeline(
 }
 
 fun localDayOf(iso: String, zone: ZoneId): LocalDate? =
-    runCatching { Instant.parse(iso).atZone(zone).toLocalDate() }.getOrNull()
+    parseServerTime(iso)?.atZone(zone)?.toLocalDate()
 
 private val SAME_YEAR_DAY = DateTimeFormatter.ofPattern("EEE, MMM d")
 private val OTHER_YEAR_DAY = DateTimeFormatter.ofPattern("MMM d, yyyy")
