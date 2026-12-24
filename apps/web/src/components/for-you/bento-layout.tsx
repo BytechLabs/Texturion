@@ -84,7 +84,6 @@ export function BentoLayout({
 }) {
   const [width, setWidth] = useState(0);
   const [heights, setHeights] = useState<Partial<Record<LayoutPanelId, number>>>({});
-  // Panels glide only between placements the reader has already seen.
   const [settled, setSettled] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -123,11 +122,8 @@ export function BentoLayout({
   const positioned = width > 0 && (measured || settled);
 
   useEffect(() => {
-    if (!positioned || settled) return;
-    // A frame later, so the re-measuring before the first paint never animates.
-    const frame = requestAnimationFrame(() => setSettled(true));
-    return () => cancelAnimationFrame(frame);
-  }, [positioned, settled]);
+    if (positioned) setSettled(true);
+  }, [positioned]);
 
   return (
     <div
@@ -163,7 +159,7 @@ export function BentoLayout({
             count={cells.length}
             style={style}
             measureKey={width === 0 ? undefined : `${width}:${columns}:${span}`}
-            animate={settled}
+            placed={positioned && place !== undefined}
             editing={editing}
             onHeight={(height) =>
               setHeights((previous) =>
@@ -183,7 +179,7 @@ function PanelFrame({
   count,
   style,
   measureKey,
-  animate,
+  placed,
   editing,
   onHeight,
 }: {
@@ -193,7 +189,8 @@ function PanelFrame({
   style: React.CSSProperties | undefined;
   /** Changes with the width the frame is drawn at; undefined before there is one. */
   measureKey: string | undefined;
-  animate: boolean;
+  /** False while the panel has nothing to show, and so no place on the page. */
+  placed: boolean;
   editing: BentoEditing | undefined;
   onHeight: (height: number) => void;
 }) {
@@ -202,15 +199,26 @@ function PanelFrame({
   const frameRef = useHeight(onHeight, measureKey);
   const contentRef = useHeight(setContentHeight);
   const [dropTarget, setDropTarget] = useState(false);
+  const [glides, setGlides] = useState(false);
   const panel = t(PANEL_LABEL_KEYS[cell.id]);
   const size = t(PANEL_SIZE_KEYS[cell.size]);
+
+  useEffect(() => {
+    if (!placed) return;
+    // A frame after it appears, so a panel never slides in from the corner it waited in.
+    const frame = requestAnimationFrame(() => setGlides(true));
+    return () => {
+      cancelAnimationFrame(frame);
+      setGlides(false);
+    };
+  }, [placed]);
 
   return (
     <div
       ref={frameRef}
       style={style}
       className={cn(
-        animate && "motion-safe:transition-[top,left] motion-safe:duration-200 motion-safe:ease-out",
+        glides && "motion-safe:transition-[top,left] motion-safe:duration-200 motion-safe:ease-out",
         editing && "rounded-app-card outline-dashed outline-1 outline-offset-4 outline-app-line",
         dropTarget && "outline-2 outline-app-olive",
       )}
