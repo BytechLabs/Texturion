@@ -10895,7 +10895,8 @@ place an address added since lookups were paused (#802).
 
 - **One list on every device**, under Overdue, Today, Tomorrow, This week, Next
   week, Later and No date. A task sits under its next booking, else its due
-  date. A visit that has passed is not late: it falls back to the due date.
+  date, else its last visit. A visit earlier today stays under Today. One from a
+  past day is overdue until somebody ticks it off or books it again.
 - **Everyone's open work first**, with one choice of person beside the search. A
   workspace with one person never sees that choice, or people on the rows.
 - **Filters are what a row shows**: urgent, high and tags. The other filters,
