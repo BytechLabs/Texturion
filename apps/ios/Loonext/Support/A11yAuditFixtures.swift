@@ -306,7 +306,10 @@ enum A11yFixtureData {
         let weekday = (calendar.component(.weekday, from: start) + 5) % 7 + 1
         let day = taskDateKey(start, calendar: calendar)
         let shift: [String: Any] = ["start": "08:30", "end": "16:30", "breaks": [["start": "12:00", "end": "12:45"]]]
-        let crew: [[String: Any]] = [["id": "u1", "name": "Sam Rivera", "shifts": [String(weekday): shift]],
+        let hours: [String: Any] = ["start": iso(start.addingTimeInterval(8.5 * 3600)),
+                                    "end": iso(start.addingTimeInterval(16.5 * 3600)), "breaks": []]
+        let crew: [[String: Any]] = [["id": "u1", "name": "Sam Rivera", "shifts": [String(weekday): shift],
+                                      "availability": [day: hours]],
                                      ["id": "u2", "name": "Dana Whitcomb"]]
         let plan: [String: Any] = [
             "revision": 1, "timezone": zoneId, "members": crew,

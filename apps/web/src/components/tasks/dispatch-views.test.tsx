@@ -74,6 +74,38 @@ describe(DispatchSchedule, () => {
     expect(scrolledTo([early], NO_HOURS)).toBeCloseTo((6 / 24) * HOURS_WIDTH);
   });
 
+  it("draws a worker's own Sunday shift when the business is closed", () => {
+    const sunday = {
+      date: "2026-12-27",
+      start: "2026-12-27T00:00:00Z",
+      end: "2026-12-28T00:00:00Z",
+      closed: true,
+      ...NO_HOURS,
+    };
+    const shift = { start: "2026-12-27T09:00:00Z", end: "2026-12-27T15:00:00Z", breaks: [] };
+    render(
+      <DispatchSchedule
+        plan={{
+          revision: 1,
+          timezone: "UTC",
+          members: [{ id: "m1", name: "Dana", availability: { [sunday.date]: shift } }],
+          days: [sunday],
+          tasks: [],
+          blocks: [],
+          queue_truncated: false,
+        }}
+        day={sunday}
+        focused=""
+        editable
+        onSelect={vi.fn()}
+        onStageBlock={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("No working hours for this day.")).toBeNull();
+    expect(screen.queryByText("9:00 AM")).not.toBeNull();
+    expect(screen.queryByText("3:00 PM")).toBeNull();
+  });
+
   it("stays at the start when the timeline already begins at opening time", () => {
     expect(
       scrolledTo([], { opens_at: "2026-12-21T09:00:00Z", closes_at: "2026-12-21T17:00:00Z" }),

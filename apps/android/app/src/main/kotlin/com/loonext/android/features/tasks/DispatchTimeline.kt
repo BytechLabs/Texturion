@@ -53,8 +53,6 @@ import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SectionHeader
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
 import kotlin.math.roundToLong
 
 private const val DispatchMime = "application/x-loonext-dispatch"
@@ -81,11 +79,9 @@ internal fun DispatchTimeline(
 ) {
     val zone = workspaceZone(plan.timezone)
     val locale = LocalAppLocale.current
-    val date = LocalDate.parse(day.date)
-    val weekday = (date.dayOfWeek.value % 7).toString()
     val dayStart = Instant.parse(day.start)
     val dayEnd = Instant.parse(day.end)
-    val shifts = plan.members.mapNotNull { it.shifts[weekday] }.filter { it.start != null && it.end != null }
+    val shifts = plan.members.mapNotNull { it.availability[day.date] }.filter { it.start != null && it.end != null }
     if (day.closed && day.opens_at == null && shifts.isEmpty() && blocks.isEmpty()) {
         Text(t("contactsTasks.dispatchClosedDay"), style = MaterialTheme.typography.bodyMedium)
         return
@@ -97,9 +93,9 @@ internal fun DispatchTimeline(
     val opening = day.opens_at?.let(Instant::parse) ?: dayStart.takeIf { shifts.isEmpty() }
     val closing = day.closes_at?.let(Instant::parse) ?: dayEnd.takeIf { shifts.isEmpty() }
     val starts = listOfNotNull(opening) + blocks.map { Instant.parse(it.starts_at) } +
-        shifts.map { date.atTime(LocalTime.parse(it.start)).atZone(zone).toInstant() }
+        shifts.map { Instant.parse(it.start) }
     val ends = listOfNotNull(closing) + blocks.map { Instant.parse(it.ends_at) } +
-        shifts.map { date.atTime(LocalTime.parse(it.end)).atZone(zone).toInstant() }
+        shifts.map { Instant.parse(it.end) }
     val first = maxOf(dayStart, starts.minOrNull() ?: dayStart)
     val last = minOf(dayEnd, ends.maxOrNull() ?: dayEnd)
     val count = ((Duration.between(first, last).toMinutes() + SlotMinutes - 1) / SlotMinutes).toInt().coerceAtLeast(1)
