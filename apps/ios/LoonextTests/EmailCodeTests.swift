@@ -152,7 +152,7 @@ final class EmailCodeTests: XCTestCase {
     func testTheScreensInBothThemes() async throws {
         for (name, screen) in [
             ("reset password", AuthScreen.forgot),
-            ("code from the email", .code(.signUp)),
+            ("code from the email", AuthScreen.code(.signUp)),
         ] {
             try await keepPictures(name, height: 640) { server in
                 AuthFlow(
