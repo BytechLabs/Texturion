@@ -56,7 +56,8 @@ final class SettingsGroupsTests: XCTestCase {
 
     func testAMemberSeesOnlyTheGroupsHoldingSomethingTheyCanOpen() {
         let grouped = groupSettingsSections(visible("member"))
-        XCTAssertEqual(grouped.map { $0.group }, [.workspace, .you, .support])
+        XCTAssertEqual(grouped.map { $0.group }, [.workspace, .phone, .you, .support])
         XCTAssertEqual(grouped[0].sections, [.team])
+        XCTAssertEqual(grouped[1].sections, [.blockedNumbers])
     }
 }

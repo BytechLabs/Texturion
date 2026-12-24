@@ -1,32 +1,7 @@
 import SwiftUI
-import UIKit
 import XCTest
 
 @testable import Loonext
-
-private actor RegistrationServer: HTTPClient {
-    private let answers: [String: String]
-    private var asked: [String] = []
-
-    init(_ answers: [String: String]) {
-        self.answers = answers
-    }
-
-    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-        let url = try XCTUnwrap(request.url)
-        let route = "\(request.httpMethod ?? "GET") \(url.path)"
-        asked.append(route)
-        let answer = answers[route]
-        let response = try XCTUnwrap(
-            HTTPURLResponse(url: url, statusCode: answer == nil ? 404 : 200, httpVersion: nil, headerFields: nil)
-        )
-        return (Data((answer ?? "{}").utf8), response)
-    }
-
-    func hasAnswered(_ route: String) -> Bool {
-        asked.contains(route)
-    }
-}
 
 /// Registering with US carriers without leaving the app.
 @MainActor
@@ -146,7 +121,6 @@ final class RegistrationTests: XCTestCase {
     // MARK: - Pictures
 
     func testThePageInBothThemes() async throws {
-        DesignFonts.register()
         try await picture("register form", #"{"brand":null,"campaign":null}"#, waitsFor: "GET /v1/area-codes")
         try await picture(
             "register sent",
@@ -168,59 +142,21 @@ final class RegistrationTests: XCTestCase {
             email_state: nil,
             company: nil
         )
-        for (theme, scheme, style) in [
-            ("light", ColorScheme.light, UIUserInterfaceStyle.light),
-            ("dark", ColorScheme.dark, UIUserInterfaceStyle.dark),
-        ] {
-            let server = RegistrationServer([
+        try await keepPictures(
+            name,
+            height: 1400,
+            answers: [
                 "GET /v1/company": companyJson,
                 "GET /v1/registration": registration,
                 "GET /v1/area-codes": #"{"data":[{"code":"512","country":"US","region":"Texas"}]}"#,
-            ])
-            let store = SessionStore(storage: InMemorySessionStorage())
-            store.save(
-                Session(
-                    accessToken: "token",
-                    refreshToken: "refresh",
-                    expiresAt: Date().timeIntervalSince1970 + 3600,
-                    userId: "u1",
-                    email: "jo@harbourpainting.example"
+            ],
+            until: route
+        ) { server in
+            NavigationStack {
+                RegistrationView(
+                    graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1", me: me
                 )
-            )
-            let page = NavigationStack {
-                RegistrationView(graph: AppGraph(sessionStore: store, transport: server), companyId: "c1", me: me)
             }
-            .environment(\.appLocale, "en")
-            .environment(\.colorScheme, scheme)
-
-            let bounds = CGRect(x: 0, y: 0, width: 390, height: 1400)
-            let window = UIWindow(frame: bounds)
-            window.overrideUserInterfaceStyle = style
-            let host = UIHostingController(rootView: page)
-            window.rootViewController = host
-            window.isHidden = false
-            host.view.frame = bounds
-            host.view.layoutIfNeeded()
-
-            var hasLoaded = await server.hasAnswered(route)
-            var waits = 0
-            while !hasLoaded, waits < 100 {
-                try await Task.sleep(for: .milliseconds(50))
-                hasLoaded = await server.hasAnswered(route)
-                waits += 1
-            }
-            XCTAssertTrue(hasLoaded, "\(name) never asked for \(route)")
-            try await Task.sleep(for: .milliseconds(400))
-
-            let image = UIGraphicsImageRenderer(bounds: bounds).image { _ in
-                XCTAssertTrue(host.view.drawHierarchy(in: bounds, afterScreenUpdates: true))
-            }
-            let attachment = XCTAttachment(image: image)
-            attachment.name = "\(name) \(theme)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-            window.isHidden = true
-            window.rootViewController = nil
         }
     }
 }

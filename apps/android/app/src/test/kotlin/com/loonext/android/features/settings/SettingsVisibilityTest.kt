@@ -39,7 +39,7 @@ class SettingsVisibilityTest {
     @Test
     fun `a member sees what is theirs`() {
         val visible = visibleSettingsSections("member").toSet()
-        assertEquals(personal + readableByAll, visible)
+        assertEquals(personal + readableByAll + SettingsSection.BlockedNumbers, visible)
     }
 
     @Test
@@ -99,9 +99,7 @@ class SettingsVisibilityTest {
     }
 
     @Test
-    fun `a view-only observer sees the same index a member does`() {
-        // #315: read_only differs from a member in what it can DO, not in what
-        // it sees — so the settings index answers exactly as it does for one.
+    fun `a view-only observer is not offered the blocked numbers they can't change`() {
         assertEquals(
             personal + readableByAll,
             visibleSettingsSections(MemberRole.READ_ONLY).toSet(),

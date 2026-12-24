@@ -168,8 +168,6 @@ object InboxStrings : AppStrings.Section {
         // --- The selection bar (#275) ------------------------------------------
         "inbox.bulkClearSelectionAria" to "Clear selection",
         "inbox.bulkMoreAria" to "More bulk actions",
-        "inbox.bulkAssignTo" to "Assign to {name}",
-        "inbox.bulkUnassign" to "Unassign",
         "inbox.bulkSelectAllLoaded" to "Select all {count} loaded",
         "inbox.bulkSelectAllMatching" to "Select all matching this filter",
         "inbox.bulkMarkRead" to "Mark read",
@@ -194,6 +192,16 @@ object InboxStrings : AppStrings.Section {
         "inbox.bulkVerbAssignedMany" to "Assigned",
         "inbox.bulkVerbUnassignedOne" to "Unassigned",
         "inbox.bulkVerbUnassignedMany" to "Unassigned",
+        "inbox.bulkVerbTaggedOne" to "Tagged",
+        "inbox.bulkVerbTaggedMany" to "Tagged",
+        "inbox.bulkVerbUntaggedOne" to "Removed the tag from",
+        "inbox.bulkVerbUntaggedMany" to "Removed the tag from",
+        "inbox.bulkVerbDeletedOne" to "Deleted",
+        "inbox.bulkVerbDeletedMany" to "Deleted",
+        "inbox.bulkDeleteTitle" to "Delete {count} conversations?",
+        "inbox.bulkDeleteBody" to
+            "Their messages, calls and tasks go to the Trash for 30 days, and " +
+            "scheduled texts stop. A customer who texted STOP stays opted out.",
 
         // --- Saved views (#280) -------------------------------------------------
         "inbox.viewsSave" to "Save this view",
@@ -596,8 +604,6 @@ object InboxStrings : AppStrings.Section {
         // --- The selection bar ------------------------------------------------------
         "inbox.bulkClearSelectionAria" to "Effacer la sélection",
         "inbox.bulkMoreAria" to "Plus d'actions groupées",
-        "inbox.bulkAssignTo" to "Assigner à {name}",
-        "inbox.bulkUnassign" to "Retirer l'assignation",
         "inbox.bulkSelectAllLoaded" to "Sélectionner les {count} chargées",
         "inbox.bulkSelectAllMatching" to "Sélectionner tout ce qui correspond à ce filtre",
         "inbox.bulkMarkRead" to "Marquer comme lues",
@@ -623,6 +629,17 @@ object InboxStrings : AppStrings.Section {
         "inbox.bulkVerbAssignedMany" to "Assignées",
         "inbox.bulkVerbUnassignedOne" to "Désassignée",
         "inbox.bulkVerbUnassignedMany" to "Désassignées",
+        "inbox.bulkVerbTaggedOne" to "Étiquetée",
+        "inbox.bulkVerbTaggedMany" to "Étiquetées",
+        "inbox.bulkVerbUntaggedOne" to "Étiquette retirée de",
+        "inbox.bulkVerbUntaggedMany" to "Étiquette retirée de",
+        "inbox.bulkVerbDeletedOne" to "Supprimée",
+        "inbox.bulkVerbDeletedMany" to "Supprimées",
+        "inbox.bulkDeleteTitle" to "Supprimer {count} conversations?",
+        "inbox.bulkDeleteBody" to
+            "Leurs messages, appels et tâches vont à la corbeille pendant 30 jours, " +
+            "et les textos programmés sont interrompus. Un client qui a écrit STOP " +
+            "reste désabonné.",
 
         // --- Saved views --------------------------------------------------------------
         "inbox.viewsSave" to "Enregistrer cette vue",

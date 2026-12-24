@@ -2,6 +2,7 @@ package com.loonext.android.features.compose
 
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.model.Usage
+import com.loonext.android.features.settings.MAX_CAP_MULTIPLIER
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -432,4 +433,41 @@ class ComposerBannerTest {
         )
     }
 
+    @Test
+    fun `only an opt-out the team recorded can be removed here`() {
+        assertEquals(BannerFix.RemoveOptOut, bannerFix(ComposerBanner.OptedOut(carrierBlocked = false), "member", null))
+        assertNull(bannerFix(ComposerBanner.OptedOut(carrierBlocked = true), "owner", null))
+    }
+
+    @Test
+    fun `a subscription problem is fixed by whoever pays`() {
+        val pastDue = ComposerBanner.Subscription(SubscriptionStatus.PAST_DUE)
+        val canceled = ComposerBanner.Subscription(SubscriptionStatus.CANCELED)
+        assertEquals(BannerFix.UpdatePayment, bannerFix(pastDue, "owner", null))
+        assertEquals(BannerFix.OpenBilling, bannerFix(canceled, "owner", null))
+        assertNull(bannerFix(pastDue, "member", null))
+    }
+
+    @Test
+    fun `US texting and the spending cap are the owner's to change`() {
+        assertEquals(BannerFix.AddUsTexting, bannerFix(ComposerBanner.UsTextingOff, "owner", null))
+        assertNull(bannerFix(ComposerBanner.UsTextingOff, "admin", null))
+        assertEquals(BannerFix.RaiseCap, bannerFix(ComposerBanner.UsageCap, "owner", 3.0))
+        assertNull(bannerFix(ComposerBanner.UsageCap, "admin", 3.0))
+    }
+
+    @Test
+    fun `the cap goes up one step at a time, up to the most allowed`() {
+        assertEquals(4.0, nextCap(3.0))
+        assertEquals(3.0, nextCap(2.5))
+        assertNull(nextCap(MAX_CAP_MULTIPLIER))
+        assertNull(bannerFix(ComposerBanner.UsageCap, "owner", MAX_CAP_MULTIPLIER))
+    }
+
+    @Test
+    fun `the owner is told to raise the cap, not that it has to be raised`() {
+        val (_, body) = bannerCopy(ComposerBanner.UsageCap, fix = BannerFix.RaiseCap)
+        assertTrue(body.contains("Raise the cap"))
+        assertFalse(bannerCopy(ComposerBanner.UsageCap).second.contains("Raise the cap"))
+    }
 }

@@ -1,5 +1,9 @@
 package com.loonext.android.features.inbox
 
+import com.loonext.android.core.model.RestoredRecord
+import com.loonext.android.features.tasks.BulkLabelSheet
+import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.CountPill
@@ -340,6 +344,9 @@ private data class InboxNotice(
 
 /** The assign choice that clears the assignee; no member id can collide with it. */
 private const val UNASSIGNED_CHOICE = "unassigned"
+
+/** The selection menu's Tags row; the conversation's own actions have no such id. */
+private const val TAGS_ACTION = "tags"
 
 @Stable
 private class InboxController(
@@ -1097,11 +1104,13 @@ private class InboxController(
      */
     fun runBulk(
         action: String,
+        /** Catalogue keys for what happened, to one conversation and to several. */
         verb: String,
         verbMany: String,
         targetStatus: String? = null,
         targetSpam: Boolean? = null,
         targetUserId: String? = null,
+        targetTagId: String? = null,
         unassign: Boolean = false,
     ) {
         val ids = selection.idsOrNull()
@@ -1117,20 +1126,21 @@ private class InboxController(
                     targetStatus = targetStatus,
                     targetSpam = targetSpam,
                     targetUserId = targetUserId,
+                    targetTagId = targetTagId,
                     unassign = unassign,
                 )
                 clearSelection()
                 scheduleRealtimeRefresh()
                 val message = bulkResultMessage(
-                    verb = verb,
-                    verbMany = verbMany,
+                    verb = say(verb),
+                    verbMany = say(verbMany),
                     applied = result.applied.size,
                     failed = result.failed.size,
                     matched = result.matched,
                     capped = result.capped,
                     locale = locale,
                 )
-                val undo = bulkUndoPlan(result)
+                val undo = bulkUndoPlan(result, targetTagId)
                 if (undo == null) {
                     notify(message)
                 } else {
@@ -1141,6 +1151,47 @@ private class InboxController(
             } finally {
                 bulkRunning = false
             }
+        }
+    }
+
+    /** #691: the picked conversations to the Trash. Only named rows, never a whole filter. */
+    fun deleteSelected() {
+        val ids = selection.idsOrNull() ?: return
+        scope.launch {
+            bulkRunning = true
+            try {
+                val deleted = repo.deletion.deleteConversations(companyId, ids)
+                clearSelection()
+                scheduleRealtimeRefresh()
+                notify(
+                    bulkResultMessage(
+                        verb = say("inbox.bulkVerbDeletedOne"),
+                        verbMany = say("inbox.bulkVerbDeletedMany"),
+                        applied = deleted.size,
+                        failed = ids.size - deleted.size,
+                        matched = ids.size,
+                        capped = false,
+                        locale = locale,
+                    ),
+                    actionLabel = say("inbox.undo").takeIf { deleted.isNotEmpty() },
+                ) { restoreConversations(deleted) }
+            } catch (cause: Exception) {
+                notify(cause.userMessage(locale))
+            } finally {
+                bulkRunning = false
+            }
+        }
+    }
+
+    private fun restoreConversations(ids: List<String>) {
+        scope.launch {
+            try {
+                val missed = ids.sumOf { repo.deletion.restoreConversation(companyId, it).scheduled_missed }
+                if (missed > 0) notify(RestoredRecord(scheduled_missed = missed).notice(locale, "trash.restored"))
+            } catch (cause: Exception) {
+                notify(cause.userMessage(locale))
+            }
+            scheduleRealtimeRefresh()
         }
     }
 
@@ -1156,6 +1207,7 @@ private class InboxController(
                         targetStatus = group.targetStatus,
                         targetSpam = group.targetSpam,
                         targetUserId = group.targetUserId,
+                        targetTagId = group.targetTagId,
                         unassign = group.unassign,
                     )
                 }
@@ -1268,6 +1320,20 @@ private class InboxController(
     fun rowById(conversationId: String): ConversationListItem? =
         pinnedRows.firstOrNull { it.id == conversationId } ?: rows.firstOrNull { it.id == conversationId }
 
+    private val people: List<Member>
+        get() = members.filter { it.deactivated_at == null }
+
+    /** Everybody a conversation can go to, and nobody. */
+    fun assignChoices(): List<RecordSubAction> = listOf(
+        RecordSubAction(UNASSIGNED_CHOICE, labelKey = "recordMenu.unassigned"),
+    ) + people.map { member ->
+        RecordSubAction(
+            member.user_id,
+            label = member.display_name.ifBlank { say("inbox.teammateFallback") } +
+                if (member.user_id == meUserId) " (${say("inbox.assigneeYou")})" else "",
+        )
+    }
+
     /**
      * What the inbox row offers: the same list the thread's sheet draws, minus what a
      * row cannot do. It has no gallery to open and no catch-up to run, and it does not
@@ -1280,7 +1346,6 @@ private class InboxController(
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<RecordAction> {
         val deferred = row.snoozed_until?.let { isSnoozed(it) } == true
-        val people = members.filter { it.deactivated_at == null }
         return conversationActions(
             ConversationActionsInput(
                 unread = row.unread,
@@ -1301,15 +1366,7 @@ private class InboxController(
                     hasCatchUp = false,
                     hasNewTask = false,
                 ),
-                assignChoices = listOf(
-                    RecordSubAction(UNASSIGNED_CHOICE, labelKey = "recordMenu.unassigned"),
-                ) + people.map { member ->
-                    RecordSubAction(
-                        member.user_id,
-                        label = member.display_name.ifBlank { say("inbox.teammateFallback") } +
-                            if (member.user_id == meUserId) " (${say("inbox.assigneeYou")})" else "",
-                    )
-                },
+                assignChoices = assignChoices(),
                 snoozeChoices = snoozePresets(zone = zone, locale = locale).map {
                     RecordSubAction(
                         Instant.ofEpochMilli(it.at).toString(),
@@ -1375,15 +1432,7 @@ private class InboxController(
                     repo.deletion.deleteConversation(companyId, row.id)
                     scheduleRealtimeRefresh()
                     notify(say("thread.conversationDeleted"), actionLabel = say("inbox.undo")) {
-                        scope.launch {
-                            try {
-                                val result = repo.deletion.restoreConversation(companyId, row.id)
-                                scheduleRealtimeRefresh()
-                                if (result.scheduled_missed > 0) notify(result.notice(locale, "trash.restored"))
-                            } catch (cause: Exception) {
-                                notify(cause.userMessage(locale))
-                            }
-                        }
+                        restoreConversations(listOf(row.id))
                     }
                 } catch (cause: Exception) {
                     notify(cause.userMessage(locale))
@@ -3208,8 +3257,8 @@ private fun SearchContactRow(
  * what it will do.
  *
  * *Three actions, then a menu.* Mark read, Close and Spam are the ones #275's own
- * scenarios name (back from a week off; a robotext blast). Assign lives behind the
- * overflow. A row of six icons on a phone is a menu that forgot to collapse.
+ * scenarios name (back from a week off; a robotext blast). Assign, Tags and Delete live
+ * behind the overflow. A row of six icons on a phone is a menu that forgot to collapse.
  *
  * There is no send action here and nothing to add one to: bulk management only.
  */
@@ -3224,6 +3273,12 @@ private fun BulkSelectionBar(
     val running = controller.bulkRunning
     val locale = LocalAppLocale.current
     var menuOpen by remember { mutableStateOf(false) }
+    var choosingTags by remember { mutableStateOf(false) }
+    var confirmingDelete by remember { mutableStateOf(false) }
+    val tagsAction = RecordAction(
+        TAGS_ACTION, "contactsTasks.labels", ActionGroup.STATE,
+        allowed = viewer.canWrite && controller.allTags.isNotEmpty(),
+    )
     val showSelectLoaded = selection is BulkSelection.Ids &&
         loadedIds.isNotEmpty() &&
         !loadedIds.all { it in selection.ids }
@@ -3271,52 +3326,46 @@ private fun BulkSelectionBar(
                             },
                         )
                     }
-                    if (single != null) {
-                        RecordMenu(
-                            expanded = menuOpen,
-                            onDismiss = { menuOpen = false },
-                            actions = controller.actionsFor(single, viewer),
-                            onSelect = { actionId, subId ->
-                                controller.runRowAction(single, actionId, subId, onOpen)
-                            },
-                        )
-                    } else DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        for (member in controller.members) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        t(
-                                            "inbox.bulkAssignTo",
-                                            "name" to member.display_name.ifBlank {
-                                                t("inbox.teammateFallback")
-                                            },
-                                        ),
-                                    )
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    controller.runBulk(
-                                        action = "assign",
-                                        verb = AppStrings.translate(locale, "inbox.bulkVerbAssignedOne"),
-                                        verbMany = AppStrings.translate(locale, "inbox.bulkVerbAssignedMany"),
-                                        targetUserId = member.user_id,
-                                    )
-                                },
+                    RecordMenu(
+                        expanded = menuOpen,
+                        onDismiss = { menuOpen = false },
+                        actions = if (single != null) {
+                            controller.actionsFor(single, viewer) + tagsAction
+                        } else {
+                            listOf(
+                                RecordAction(
+                                    ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
+                                    allowed = viewer.canWrite && controller.members.isNotEmpty(),
+                                    submenu = controller.assignChoices(),
+                                ),
+                                tagsAction,
+                                RecordAction(
+                                    ConversationActionId.DELETE, "common.delete", ActionGroup.DANGER,
+                                    allowed = viewer.canDelete && selection is BulkSelection.Ids,
+                                    destructive = true,
+                                ),
                             )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(t("inbox.bulkUnassign")) },
-                            onClick = {
-                                menuOpen = false
-                                controller.runBulk(
+                        },
+                        onSelect = { actionId, subId ->
+                            when {
+                                actionId == TAGS_ACTION -> choosingTags = true
+                                single != null -> controller.runRowAction(single, actionId, subId, onOpen)
+                                actionId == ConversationActionId.DELETE -> confirmingDelete = true
+                                subId == UNASSIGNED_CHOICE -> controller.runBulk(
                                     action = "assign",
-                                    verb = AppStrings.translate(locale, "inbox.bulkVerbUnassignedOne"),
-                                    verbMany = AppStrings.translate(locale, "inbox.bulkVerbUnassignedMany"),
+                                    verb = "inbox.bulkVerbUnassignedOne",
+                                    verbMany = "inbox.bulkVerbUnassignedMany",
                                     unassign = true,
                                 )
-                            },
-                        )
-                    }
+                                else -> controller.runBulk(
+                                    action = "assign",
+                                    verb = "inbox.bulkVerbAssignedOne",
+                                    verbMany = "inbox.bulkVerbAssignedMany",
+                                    targetUserId = subId,
+                                )
+                            }
+                        },
+                    )
                 }
             }
 
@@ -3344,8 +3393,8 @@ private fun BulkSelectionBar(
                     onClick = {
                         controller.runBulk(
                             "mark_read",
-                            AppStrings.translate(locale, "inbox.bulkVerbMarkedReadOne"),
-                            AppStrings.translate(locale, "inbox.bulkVerbMarkedReadMany"),
+                            "inbox.bulkVerbMarkedReadOne",
+                            "inbox.bulkVerbMarkedReadMany",
                         )
                     },
                     enabled = !running,
@@ -3354,8 +3403,8 @@ private fun BulkSelectionBar(
                     onClick = {
                         controller.runBulk(
                             action = "set_status",
-                            verb = AppStrings.translate(locale, "inbox.bulkVerbClosedOne"),
-                            verbMany = AppStrings.translate(locale, "inbox.bulkVerbClosedMany"),
+                            verb = "inbox.bulkVerbClosedOne",
+                            verbMany = "inbox.bulkVerbClosedMany",
                             targetStatus = ConversationStatus.CLOSED,
                         )
                     },
@@ -3365,8 +3414,8 @@ private fun BulkSelectionBar(
                     onClick = {
                         controller.runBulk(
                             action = "set_spam",
-                            verb = AppStrings.translate(locale, "inbox.bulkVerbMarkedSpamOne"),
-                            verbMany = AppStrings.translate(locale, "inbox.bulkVerbMarkedSpamMany"),
+                            verb = "inbox.bulkVerbMarkedSpamOne",
+                            verbMany = "inbox.bulkVerbMarkedSpamMany",
                             targetSpam = true,
                         )
                     },
@@ -3375,8 +3424,49 @@ private fun BulkSelectionBar(
             }
         }
     }
-}
 
+    if (choosingTags) {
+        BulkLabelSheet(
+            title = t("contactsTasks.labels"),
+            loadTags = { controller.allTags },
+            selectedLabelIds = (selection as? BulkSelection.Ids)?.ids
+                ?.mapNotNull(controller::rowById)
+                ?.map { row -> row.tags.map { it.id } },
+            onAdd = { tag ->
+                choosingTags = false
+                controller.runBulk(
+                    action = "add_tag",
+                    verb = "inbox.bulkVerbTaggedOne",
+                    verbMany = "inbox.bulkVerbTaggedMany",
+                    targetTagId = tag.id,
+                )
+            },
+            onRemove = { tag ->
+                choosingTags = false
+                controller.runBulk(
+                    action = "remove_tag",
+                    verb = "inbox.bulkVerbUntaggedOne",
+                    verbMany = "inbox.bulkVerbUntaggedMany",
+                    targetTagId = tag.id,
+                )
+            },
+            onDismiss = { choosingTags = false },
+        )
+    }
+    if (confirmingDelete && selection is BulkSelection.Ids) {
+        ConfirmDialog(
+            title = t("inbox.bulkDeleteTitle", "count" to "${selection.ids.size}"),
+            body = t("inbox.bulkDeleteBody"),
+            confirmLabel = t("common.delete"),
+            destructive = true,
+            onConfirm = {
+                confirmingDelete = false
+                controller.deleteSelected()
+            },
+            onDismiss = { confirmingDelete = false },
+        )
+    }
+}
 
 // ---------------------------------------------------------------------------
 // #280 saved views

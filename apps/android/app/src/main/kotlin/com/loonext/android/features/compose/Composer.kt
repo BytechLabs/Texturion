@@ -447,12 +447,9 @@ fun ThreadComposer(
      * printing a sentence with nothing behind it.
      */
     onOpenAiSettings: (() -> Unit)? = null,
-    /**
-     * Place a call to this customer, offered by a banner that blocks texting
-     * but not calling. Null withholds it (a member without text level on the
-     * number would be refused by the API).
-     */
-    onCallInstead: (() -> Unit)? = null,
+    /** How this reader can end the block the banner is about, if they can. */
+    bannerFix: BannerFix? = null,
+    bannerActions: List<BannerAction> = emptyList(),
     /** #253: report THIS failure. Null withholds the offer entirely. */
     onReportBanner: ((ComposerBanner) -> Unit)? = null,
     /**
@@ -939,7 +936,8 @@ fun ThreadComposer(
             if (banner != null) {
                 ComposerBannerCard(
                     banner,
-                    onCallInstead = onCallInstead,
+                    fix = bannerFix,
+                    actions = bannerActions,
                     onReport = onReportBanner?.let { report -> { report(banner) } },
                 )
             }
@@ -951,7 +949,8 @@ fun ThreadComposer(
         if (banner != null) {
             ComposerBannerCard(
                 banner,
-                onCallInstead = onCallInstead,
+                fix = bannerFix,
+                actions = bannerActions,
                 onReport = onReportBanner?.let { report -> { report(banner) } },
             )
         }

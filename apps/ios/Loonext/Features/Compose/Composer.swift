@@ -201,10 +201,8 @@ struct ThreadComposerView: View {
     /// leave the device for this. Nil skips the measurement (a screen with no
     /// company context behind it), never the send.
     var reportAiOutcome: (@MainActor (String, String) -> Void)?
-    /// Place a call to this customer, offered by a banner that blocks texting
-    /// but not calling. Nil withholds it (a member without text level on the
-    /// number would be refused by the API).
-    var onCallInstead: (@MainActor () -> Void)?
+    var bannerFix: BannerFix?
+    var bannerActions: [BannerAction] = []
     /// #253: report THIS failure. Nil withholds the offer entirely.
     var onReportBanner: (@MainActor (ComposerBanner) -> Void)?
     /// #302: called on each keystroke of a REPLY so teammates on this thread
@@ -333,7 +331,7 @@ struct ThreadComposerView: View {
     /// Two reasons it is a method rather than an inline `.map { … }`. A
     /// @MainActor function type is implicitly @Sendable and inference through
     /// `Optional.map` does not carry that contextual type into the closure
-    /// literal — the same trap ThreadView documents on `onCallInstead`. And a
+    /// literal — the same trap ThreadView documents on `onScheduleSend`. And a
     /// `var` plus an `if` inside a ViewBuilder block is not a view, so the
     /// obvious local-variable spelling does not compile at all.
     private func reporter(for banner: ComposerBanner) -> (@MainActor () -> Void)? {
@@ -346,7 +344,8 @@ struct ThreadComposerView: View {
             if let banner {
                 ComposerBannerCard(
                     banner: banner,
-                    onCallInstead: onCallInstead,
+                    fix: bannerFix,
+                    actions: bannerActions,
                     onReport: reporter(for: banner)
                 )
             }

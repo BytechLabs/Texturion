@@ -1249,6 +1249,18 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionNotificationsBlurb": "Email and push for new conversations",
     "settingsMore.sectionNumbers": "Numbers",
     "settingsMore.sectionNumbersBlurb": "Your numbers, ports, text-enablement, registration",
+    "settingsMore.sectionBlockedNumbers": "Blocked numbers",
+    "settingsMore.sectionBlockedNumbersBlurb": "Their texts and calls go straight to spam",
+    "settingsMore.blockedNumbersIntro": "Texts and calls from these numbers go straight to spam.",
+    "settingsMore.blockedNumbersEmpty": "No blocked numbers",
+    "settingsMore.blockedNumbersEmptyBody":
+        "Texts and calls from a number you block go straight to spam. Block one "
+        + "from its conversation or contact page.",
+    "settingsMore.blockedNumbersBy": "Blocked by {name}, {date}",
+    "settingsMore.blockedNumbersOn": "Blocked {date}",
+    "settingsMore.blockedNumbersReason": "Reason: {reason}",
+    "settingsMore.blockedNumbersUnblock": "Unblock",
+    "settingsMore.blockedNumbersBlock": "Block",
     "settingsMore.sectionPayments": "Getting paid",
     "settingsMore.sectionPaymentsBlurb":
         "Take a deposit or a final payment straight from a conversation",
@@ -1311,6 +1323,19 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionNumbers": "Numéros",
     "settingsMore.sectionNumbersBlurb":
         "Vos numéros, transferts, activation des textos, inscription",
+    "settingsMore.sectionBlockedNumbers": "Numéros bloqués",
+    "settingsMore.sectionBlockedNumbersBlurb": "Leurs textos et appels vont aux pourriels",
+    "settingsMore.blockedNumbersIntro":
+        "Les textos et appels de ces numéros vont directement aux pourriels.",
+    "settingsMore.blockedNumbersEmpty": "Aucun numéro bloqué",
+    "settingsMore.blockedNumbersEmptyBody":
+        "Les textos et appels d’un numéro bloqué vont directement aux pourriels. "
+        + "Bloquez-en un depuis sa conversation ou sa fiche client.",
+    "settingsMore.blockedNumbersBy": "Bloqué par {name}, {date}",
+    "settingsMore.blockedNumbersOn": "Bloqué le {date}",
+    "settingsMore.blockedNumbersReason": "Raison : {reason}",
+    "settingsMore.blockedNumbersUnblock": "Débloquer",
+    "settingsMore.blockedNumbersBlock": "Bloquer",
     "settingsMore.sectionPayments": "Encaisser les paiements",
     "settingsMore.sectionPaymentsBlurb":
         "Prenez un acompte ou un paiement final directement depuis une "

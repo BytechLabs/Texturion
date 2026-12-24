@@ -178,6 +178,7 @@ data class BulkUndoGroup(
     val targetStatus: String? = null,
     val targetSpam: Boolean? = null,
     val targetUserId: String? = null,
+    val targetTagId: String? = null,
     val unassign: Boolean = false,
 )
 
@@ -195,8 +196,13 @@ data class BulkUndoGroup(
  *
  * `previous` is read defensively. It is server JSON, and a client that crashed on
  * an unexpected shape would take the whole inbox down over an undo button.
+ *
+ * [targetTagId] is the tag the action used: the response does not name it.
  */
-fun bulkUndoPlan(result: BulkConversationsResult): List<BulkUndoGroup>? {
+fun bulkUndoPlan(
+    result: BulkConversationsResult,
+    targetTagId: String? = null,
+): List<BulkUndoGroup>? {
     if (result.applied.isEmpty()) return null
     val groups = LinkedHashMap<String, MutableList<String>>()
     val specs = LinkedHashMap<String, BulkUndoGroup>()
@@ -235,9 +241,11 @@ fun bulkUndoPlan(result: BulkConversationsResult): List<BulkUndoGroup>? {
                 when {
                     result.action == "add_tag" && hadTag -> null
                     result.action == "remove_tag" && !hadTag -> null
+                    targetTagId == null -> null
                     else -> BulkUndoGroup(
                         if (result.action == "add_tag") "remove_tag" else "add_tag",
                         emptyList(),
+                        targetTagId = targetTagId,
                     )
                 }
             }

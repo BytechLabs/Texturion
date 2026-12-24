@@ -1,14 +1,18 @@
 package com.loonext.android.features.compose
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
@@ -18,6 +22,13 @@ import com.loonext.android.core.model.isCarrierEnforcedOptOut
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.model.Usage
+import com.loonext.android.features.settings.MAX_CAP_MULTIPLIER
+import com.loonext.android.features.settings.SettingsRoleGate
+import com.loonext.android.features.settings.normalizeCapMultiplier
+import com.loonext.android.ui.common.LinkButton
+import kotlin.math.floor
+
+private val PAYMENT_FAILED = setOf(SubscriptionStatus.PAST_DUE, SubscriptionStatus.UNPAID)
 
 /**
  * Banner states that REPLACE the text composer — a pure precedence selector
@@ -96,6 +107,41 @@ sealed interface ComposerBanner {
      */
     data object ReadOnly : ComposerBanner
 }
+
+/** What this reader can do about a blocked text, right from the banner. */
+enum class BannerFix(val labelKey: String) {
+    RemoveOptOut("recordMenu.optIn"),
+    UpdatePayment("thread.updatePayment"),
+    OpenBilling("thread.openBilling"),
+    AddUsTexting("thread.addUsTexting"),
+    RaiseCap("thread.raiseCap"),
+}
+
+class BannerAction(val labelKey: String, val enabled: Boolean = true, val onClick: () -> Unit)
+
+fun bannerFix(banner: ComposerBanner, role: String?, capMultiplier: Double?): BannerFix? =
+    when (banner) {
+        is ComposerBanner.OptedOut -> BannerFix.RemoveOptOut.takeIf { !banner.carrierBlocked }
+
+        is ComposerBanner.Subscription -> when {
+            !SettingsRoleGate.canManageBilling(role) -> null
+            banner.status in PAYMENT_FAILED -> BannerFix.UpdatePayment
+            else -> BannerFix.OpenBilling
+        }
+
+        ComposerBanner.UsTextingOff ->
+            BannerFix.AddUsTexting.takeIf { SettingsRoleGate.canEnableUsTexting(role) }
+
+        ComposerBanner.UsageCap -> BannerFix.RaiseCap.takeIf {
+            SettingsRoleGate.canChangeOverageCap(role) && nextCap(capMultiplier) != null
+        }
+
+        else -> null
+    }
+
+/** One more month's worth of messages, or null at the most a cap can be. */
+fun nextCap(current: Double?): Double? =
+    (floor(normalizeCapMultiplier(current)) + 1).takeIf { it <= MAX_CAP_MULTIPLIER }
 
 fun selectComposerBanner(
     contactOptedOut: Boolean,
@@ -243,14 +289,27 @@ fun bannerCopyKeys(banner: ComposerBanner): Pair<String, String> = when (banner)
         "thread.bannerOptOutHintTitle" to "thread.bannerOptOutHintBody"
 }
 
+/** What the banner says to somebody who can end the block themselves. */
+private fun bannerFixCopyKeys(fix: BannerFix): Pair<String, String>? = when (fix) {
+    BannerFix.RemoveOptOut -> null
+    BannerFix.UpdatePayment -> "thread.bannerSubscriptionTitle" to "thread.bannerPastDueFixBody"
+    BannerFix.OpenBilling -> "thread.bannerSubscriptionTitle" to "thread.bannerSubscriptionFixBody"
+    BannerFix.AddUsTexting -> "thread.bannerUsTextingOffTitle" to "thread.bannerUsTextingOffFixBody"
+    BannerFix.RaiseCap -> "thread.bannerUsageCapTitle" to "thread.bannerUsageCapFixBody"
+}
+
 /**
  * Honest, calm one-liner copy per banner (Loonext voice — no hype).
  *
  * [locale] defaults to English so the existing pure callers, and the tests that
  * pin this wording, read exactly as they did.
  */
-fun bannerCopy(banner: ComposerBanner, locale: String? = null): Pair<String, String> {
-    val (titleKey, bodyKey) = bannerCopyKeys(banner)
+fun bannerCopy(
+    banner: ComposerBanner,
+    locale: String? = null,
+    fix: BannerFix? = null,
+): Pair<String, String> {
+    val (titleKey, bodyKey) = fix?.let(::bannerFixCopyKeys) ?: bannerCopyKeys(banner)
     return AppStrings.translate(locale, titleKey) to
         AppStrings.translate(locale, bodyKey)
 }
@@ -271,20 +330,27 @@ fun offersCallInstead(banner: ComposerBanner): Boolean =
         banner is ComposerBanner.RegistrationSuspended
 
 /** The card that stands in for the text composer (notes remain below it). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ComposerBannerCard(
     banner: ComposerBanner,
     modifier: Modifier = Modifier,
-    /** Place a call to this customer. Null withholds the offer entirely. */
-    onCallInstead: (() -> Unit)? = null,
+    fix: BannerFix? = null,
+    /** What the reader can do here, the best one first. */
+    actions: List<BannerAction> = emptyList(),
     /**
      * #253: tell us about THIS failure. Null withholds the offer — used where
      * no workspace context is loaded yet, because a report with no workspace in
      * it costs a round trip before anyone can act on it.
+     *
+     * Every kind gets it, including the ones the reader can fix themselves:
+     * deciding which failures deserve a voice is exactly the asymmetry #253 is
+     * about. A report we did not need costs one read; one we never got costs a
+     * customer we then record as churn.
      */
     onReport: (() -> Unit)? = null,
 ) {
-    val (title, body) = bannerCopy(banner, LocalAppLocale.current)
+    val (title, body) = bannerCopy(banner, LocalAppLocale.current, fix)
     Column(
         modifier
             .fillMaxWidth()
@@ -294,7 +360,7 @@ fun ComposerBannerCard(
                 MaterialTheme.colorScheme.outlineVariant,
                 RoundedCornerShape(12.dp),
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(
@@ -303,33 +369,26 @@ fun ComposerBannerCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp),
         )
-        if (onCallInstead != null && offersCallInstead(banner)) {
-            Text(
-                t("thread.callThemInstead"),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .clickable(onClick = onCallInstead),
-            )
-        }
-        // #253 — one tap from the banner that just said something failed, to
-        // telling us. Every kind gets it, including the ones the reader can fix
-        // themselves: deciding which failures deserve a voice is exactly the
-        // asymmetry #253 is about. A report we did not need costs one read; one
-        // we never got costs a customer we then record as churn.
-        //
-        // Deliberately quieter than "Call them instead" — where a remedy
-        // exists, taking it is the right move and the layout has to say so.
-        if (onReport != null) {
-            Text(
-                t("thread.reportThis"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .clickable(onClick = onReport),
-            )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEachIndexed { index, action ->
+                if (index == 0) {
+                    OutlinedButton(onClick = action.onClick, enabled = action.enabled) {
+                        Text(t(action.labelKey))
+                    }
+                } else {
+                    LinkButton(onClick = action.onClick, enabled = action.enabled, flush = true) {
+                        Text(t(action.labelKey))
+                    }
+                }
+            }
+            if (onReport != null) {
+                LinkButton(onClick = onReport, flush = true) {
+                    Text(t("thread.reportThis"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

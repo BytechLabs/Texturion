@@ -724,7 +724,8 @@ class ThreadController(
         persistSnapshot()
     }
 
-    private fun refreshGates() {
+    /** Whether a text can go: the opt-out, the subscription and this month's use. */
+    fun refreshGates() {
         scope.launch { runCatching { refreshContact() } }
         scope.launch {
             runCatching { company = meRepo.me(companyId).company }
@@ -770,7 +771,7 @@ class ThreadController(
             // messages arm above already uses.
             runCatching { refreshEvents() }
             runCatching { refreshPinned() }
-            runCatching { refreshContact() }
+            refreshGates()
             runCatching { refreshBlocked() }
             if (scheduled.isNotEmpty()) runCatching { refreshScheduled() }
             persistSnapshot()

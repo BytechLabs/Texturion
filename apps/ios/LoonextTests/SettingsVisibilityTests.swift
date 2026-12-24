@@ -63,7 +63,10 @@ final class SettingsVisibilityTests: XCTestCase {
     }
 
     func testAMemberSeesWhatIsTheirs() {
-        XCTAssertEqual(visible(MemberRole.member), personal.union(readableByAll))
+        XCTAssertEqual(
+            visible(MemberRole.member),
+            personal.union(readableByAll).union([.blockedNumbers])
+        )
     }
 
     func testTheTwoOfTheThreeTheComplaintNamedThatAreStillHidden() {
@@ -118,9 +121,7 @@ final class SettingsVisibilityTests: XCTestCase {
         )
     }
 
-    /// #315: read_only differs from a member in what it can DO, not in what it
-    /// sees — so the settings index answers exactly as it does for one.
-    func testAViewOnlyObserverSeesTheSameIndexAMemberDoes() {
+    func testAViewOnlyObserverIsNotOfferedTheBlockedNumbersTheyCannotChange() {
         XCTAssertEqual(visible(MemberRole.readOnly), personal.union(readableByAll))
     }
 

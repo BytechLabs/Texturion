@@ -176,6 +176,7 @@ struct BulkUndoGroup: Equatable {
     var targetStatus: String?
     var targetSpam: Bool?
     var targetUserId: String?
+    var targetTagId: String?
     var unassign: Bool
 
     init(
@@ -184,6 +185,7 @@ struct BulkUndoGroup: Equatable {
         targetStatus: String? = nil,
         targetSpam: Bool? = nil,
         targetUserId: String? = nil,
+        targetTagId: String? = nil,
         unassign: Bool = false
     ) {
         self.action = action
@@ -191,6 +193,7 @@ struct BulkUndoGroup: Equatable {
         self.targetStatus = targetStatus
         self.targetSpam = targetSpam
         self.targetUserId = targetUserId
+        self.targetTagId = targetTagId
         self.unassign = unassign
     }
 
@@ -216,7 +219,12 @@ struct BulkUndoGroup: Equatable {
 ///
 /// `previous` is read defensively. It is server JSON, and a client that trapped on
 /// an unexpected shape would take the whole inbox down over an undo button.
-func bulkUndoPlan(_ result: BulkConversationsResult) -> [BulkUndoGroup]? {
+///
+/// `targetTagId` is the tag the action used: the response does not name it.
+func bulkUndoPlan(
+    _ result: BulkConversationsResult,
+    targetTagId: String? = nil
+) -> [BulkUndoGroup]? {
     guard !result.applied.isEmpty else { return nil }
     var order: [String] = []
     var specs: [String: BulkUndoGroup] = [:]
@@ -251,13 +259,16 @@ func bulkUndoPlan(_ result: BulkConversationsResult) -> [BulkUndoGroup]? {
             // undo strips a tag somebody applied by hand months ago — a bulk action
             // destroying data it never created.
             let hadTag = tagged.boolValue ?? false
-            if result.action == "add_tag", hadTag {
+            if targetTagId == nil {
+                spec = nil
+            } else if result.action == "add_tag", hadTag {
                 spec = nil
             } else if result.action == "remove_tag", !hadTag {
                 spec = nil
             } else {
                 spec = BulkUndoGroup(
-                    action: result.action == "add_tag" ? "remove_tag" : "add_tag"
+                    action: result.action == "add_tag" ? "remove_tag" : "add_tag",
+                    targetTagId: targetTagId
                 )
             }
         }

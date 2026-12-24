@@ -29,6 +29,8 @@ struct BlockedSender: Codable, Sendable {
     let reason: String?
     let blocked_by: String?
     let created_at: String?
+    /// The customer saved under the number. Only the whole list carries it.
+    var contact_name: String? = nil
 }
 
 struct ContactSummary: Codable, Sendable {

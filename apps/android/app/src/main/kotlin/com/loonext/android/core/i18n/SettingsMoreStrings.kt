@@ -619,6 +619,19 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionNumbers" to "Numbers",
         "settingsMore.sectionNumbersBlurb" to
             "Your numbers, ports, text-enablement, registration",
+        "settingsMore.sectionBlockedNumbers" to "Blocked numbers",
+        "settingsMore.sectionBlockedNumbersBlurb" to "Their texts and calls go straight to spam",
+        "settingsMore.blockedNumbersIntro" to
+            "Texts and calls from these numbers go straight to spam.",
+        "settingsMore.blockedNumbersEmpty" to "No blocked numbers",
+        "settingsMore.blockedNumbersEmptyBody" to
+            "Texts and calls from a number you block go straight to spam. Block one " +
+            "from its conversation or contact page.",
+        "settingsMore.blockedNumbersBy" to "Blocked by {name}, {date}",
+        "settingsMore.blockedNumbersOn" to "Blocked {date}",
+        "settingsMore.blockedNumbersReason" to "Reason: {reason}",
+        "settingsMore.blockedNumbersUnblock" to "Unblock",
+        "settingsMore.blockedNumbersBlock" to "Block",
         "settingsMore.sectionUsage" to "Usage",
         "settingsMore.sectionUsageBlurb" to "Fair use, your spending cap, and the numbers",
         "settingsMore.sectionBilling" to "Billing",
@@ -1853,6 +1866,19 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionNumbers" to "Numéros",
         "settingsMore.sectionNumbersBlurb" to
             "Vos numéros, transferts, activation des textos, inscription",
+        "settingsMore.sectionBlockedNumbers" to "Numéros bloqués",
+        "settingsMore.sectionBlockedNumbersBlurb" to "Leurs textos et appels vont aux pourriels",
+        "settingsMore.blockedNumbersIntro" to
+            "Les textos et appels de ces numéros vont directement aux pourriels.",
+        "settingsMore.blockedNumbersEmpty" to "Aucun numéro bloqué",
+        "settingsMore.blockedNumbersEmptyBody" to
+            "Les textos et appels d’un numéro bloqué vont directement aux pourriels. " +
+            "Bloquez-en un depuis sa conversation ou sa fiche client.",
+        "settingsMore.blockedNumbersBy" to "Bloqué par {name}, {date}",
+        "settingsMore.blockedNumbersOn" to "Bloqué le {date}",
+        "settingsMore.blockedNumbersReason" to "Raison : {reason}",
+        "settingsMore.blockedNumbersUnblock" to "Débloquer",
+        "settingsMore.blockedNumbersBlock" to "Bloquer",
         "settingsMore.sectionUsage" to "Utilisation",
         "settingsMore.sectionUsageBlurb" to
             "Usage raisonnable, votre plafond de dépenses et les chiffres",

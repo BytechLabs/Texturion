@@ -395,6 +395,10 @@ enum ThreadStrings {
                 "Couldn't read that photo. Try attaching it again.",
             "thread.sendsAs": "Sends as: ",
             "thread.callThemInstead": "Call them instead",
+            "thread.updatePayment": "Update payment",
+            "thread.openBilling": "Open billing",
+            "thread.addUsTexting": "Add US texting",
+            "thread.raiseCap": "Raise the cap",
             "thread.reportThis": "Report this",
 
             // --- The send boundary (#408) -------------------------------------------
@@ -586,12 +590,18 @@ enum ThreadStrings {
                 + "they can undo it, by texting START to your number. Internal notes "
                 + "still work.",
             "thread.bannerOptedOutManualBody":
-                "Someone marked them opted out. You can undo that on their contact. "
-                + "Internal notes still work.",
+                "Someone on your team marked them opted out. If they agreed to texts "
+                + "again, remove it. Internal notes still work.",
             "thread.bannerSubscriptionTitle": "Texting is paused",
             "thread.bannerSubscriptionBody":
                 "Your subscription isn't active, so outbound texts are blocked. An "
                 + "owner can fix this in billing. Internal notes still work.",
+            "thread.bannerPastDueFixBody":
+                "Your last payment didn't go through. Update your payment to text "
+                + "customers again. Internal notes still work.",
+            "thread.bannerSubscriptionFixBody":
+                "Your subscription isn't active. Restart it to text customers again. "
+                + "Internal notes still work.",
             "thread.bannerRegistrationPendingTitle": "US texting isn't approved yet",
             "thread.bannerRegistrationPendingBody":
                 "Carriers are still reviewing your registration. Texts to US "
@@ -601,6 +611,9 @@ enum ThreadStrings {
                 "This is a US number, and texting US numbers is an add-on your "
                 + "workspace hasn't turned on. An owner can add it in settings. Calls "
                 + "to this customer still work, and internal notes still work.",
+            "thread.bannerUsTextingOffFixBody":
+                "This is a US number. Add US texting to text this customer. Calls and "
+                + "internal notes still work.",
             "thread.bannerRegistrationSuspendedTitle": "US texting is paused",
             "thread.bannerRegistrationSuspendedBody":
                 "The carrier paused your US registration, so texts to US numbers "
@@ -611,6 +624,9 @@ enum ThreadStrings {
             "thread.bannerUsageCapBody":
                 "Outbound texts pause until the cap is raised or the month rolls "
                 + "over. Internal notes still work.",
+            "thread.bannerUsageCapFixBody":
+                "Texts stopped at the cap you set, so nothing bills past it. Raise the "
+                + "cap to keep texting this month. Internal notes still work.",
             "thread.bannerReadOnlyTitle": "You have view-only access",
             "thread.bannerReadOnlyBody":
                 "You can read this conversation but not reply or leave notes. An "
@@ -1181,6 +1197,10 @@ enum ThreadStrings {
                 "Impossible de lire cette photo. Joignez-la de nouveau.",
             "thread.sendsAs": "S'envoie ainsi : ",
             "thread.callThemInstead": "Appelez-le plutôt",
+            "thread.updatePayment": "Mettre à jour le paiement",
+            "thread.openBilling": "Ouvrir la facturation",
+            "thread.addUsTexting": "Ajouter les textos vers les États-Unis",
+            "thread.raiseCap": "Relever le plafond",
             "thread.reportThis": "Signaler ceci",
 
             // --- The send boundary (#408) -------------------------------------------
@@ -1385,14 +1405,21 @@ enum ThreadStrings {
                 + "annuler ce blocage, en textant START à votre numéro. Les notes "
                 + "internes fonctionnent toujours.",
             "thread.bannerOptedOutManualBody":
-                "Quelqu'un l'a marqué comme désabonné. Vous pouvez annuler cela "
-                + "dans sa fiche de contact. Les notes internes fonctionnent "
+                "Quelqu'un de votre équipe l'a marqué comme désabonné. S'il accepte de "
+                + "nouveau les textos, retirez-le. Les notes internes fonctionnent "
                 + "toujours.",
             "thread.bannerSubscriptionTitle": "Les textos sont en pause",
             "thread.bannerSubscriptionBody":
                 "Votre abonnement n'est pas actif : les textos sortants sont "
                 + "bloqués. Un propriétaire peut corriger cela dans la facturation. "
                 + "Les notes internes fonctionnent toujours.",
+            "thread.bannerPastDueFixBody":
+                "Votre dernier paiement n'a pas été accepté. Mettez à jour votre "
+                + "paiement pour texter vos clients de nouveau. Les notes internes "
+                + "fonctionnent toujours.",
+            "thread.bannerSubscriptionFixBody":
+                "Votre abonnement n'est pas actif. Relancez-le pour texter vos clients "
+                + "de nouveau. Les notes internes fonctionnent toujours.",
             "thread.bannerRegistrationPendingTitle":
                 "Les textos vers les États-Unis ne sont pas encore approuvés",
             "thread.bannerRegistrationPendingBody":
@@ -1407,6 +1434,10 @@ enum ThreadStrings {
                 + "une option que votre espace de travail n'a pas activée. Un "
                 + "propriétaire peut l'ajouter dans les paramètres. Les appels vers "
                 + "ce client fonctionnent toujours, et les notes internes aussi.",
+            "thread.bannerUsTextingOffFixBody":
+                "Ceci est un numéro américain. Ajoutez les textos vers les États-Unis "
+                + "pour texter ce client. Les appels et les notes internes fonctionnent "
+                + "toujours.",
             "thread.bannerRegistrationSuspendedTitle":
                 "Les textos vers les États-Unis sont en pause",
             "thread.bannerRegistrationSuspendedBody":
@@ -1420,6 +1451,10 @@ enum ThreadStrings {
                 "Les textos sortants sont en pause jusqu'à ce que le plafond soit "
                 + "relevé ou que le mois change. Les notes internes fonctionnent "
                 + "toujours.",
+            "thread.bannerUsageCapFixBody":
+                "Les textos se sont arrêtés au plafond que vous avez fixé : rien n'est "
+                + "facturé au-delà. Relevez-le pour continuer ce mois-ci. Les notes "
+                + "internes fonctionnent toujours.",
             "thread.bannerReadOnlyTitle": "Vous avez un accès en lecture seule",
             "thread.bannerReadOnlyBody":
                 "Vous pouvez lire cette conversation, mais pas répondre ni laisser "

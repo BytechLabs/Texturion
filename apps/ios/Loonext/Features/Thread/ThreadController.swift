@@ -665,7 +665,8 @@ final class ThreadController {
         contact = try await repo.contact(companyId: companyId, contactId: contactId)
     }
 
-    private func refreshGates() {
+    /// Whether a text can go: the opt-out, the subscription and this month's use.
+    func refreshGates() {
         Task { try? await self.refreshContact() }
         Task {
             if let me = try? await self.meApi.me(companyId: self.companyId) {
@@ -711,7 +712,7 @@ final class ThreadController {
                 eventsExhausted = page.next_cursor == nil
             }
             try? await refreshPinned()
-            try? await refreshContact()
+            refreshGates()
             try? await refreshBlocked()
             if !scheduled.isEmpty { try? await refreshScheduled() }
         }

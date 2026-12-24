@@ -58,6 +58,50 @@ enum ComposerBanner: Equatable, Sendable {
     case readOnly
 }
 
+/// What this reader can do about a blocked text, right from the banner.
+enum BannerFix: Sendable {
+    case removeOptOut, updatePayment, openBilling, addUsTexting, raiseCap
+
+    var labelKey: String {
+        switch self {
+        case .removeOptOut: "recordMenu.optIn"
+        case .updatePayment: "thread.updatePayment"
+        case .openBilling: "thread.openBilling"
+        case .addUsTexting: "thread.addUsTexting"
+        case .raiseCap: "thread.raiseCap"
+        }
+    }
+}
+
+struct BannerAction {
+    let labelKey: String
+    var isEnabled = true
+    let run: @MainActor () -> Void
+}
+
+func bannerFix(_ banner: ComposerBanner, role: String?, capMultiplier: Double?) -> BannerFix? {
+    switch banner {
+    case .optedOut(let carrierBlocked):
+        return carrierBlocked ? nil : .removeOptOut
+    case .subscription(let status):
+        guard SettingsRoleGate.canManageBilling(role) else { return nil }
+        let isPaymentFailed = [SubscriptionStatus.pastDue, SubscriptionStatus.unpaid].contains(status)
+        return isPaymentFailed ? .updatePayment : .openBilling
+    case .usTextingOff:
+        return SettingsRoleGate.canEnableUsTexting(role) ? .addUsTexting : nil
+    case .usageCap:
+        return SettingsRoleGate.canChangeOverageCap(role) && nextCap(capMultiplier) != nil ? .raiseCap : nil
+    case .registrationPending, .registrationSuspended, .optOutHint, .numberAccess, .readOnly:
+        return nil
+    }
+}
+
+/// One more month's worth of messages, or nil at the most a cap can be.
+func nextCap(_ current: Double?) -> Double? {
+    let next = normalizeCapMultiplier(current).rounded(.down) + 1
+    return next <= maxCapMultiplier ? next : nil
+}
+
 func selectComposerBanner(
     contactOptedOut: Bool,
     contactOptOutSource: String?,
@@ -188,13 +232,24 @@ func bannerCopyKeys(_ banner: ComposerBanner) -> (title: String, body: String) {
     }
 }
 
-/// The same copy, resolved. `locale` is defaulted and last, so every existing
-/// caller and the assertion table read English exactly as before.
+/// What the banner says to somebody who can end the block themselves.
+private func bannerFixCopyKeys(_ fix: BannerFix) -> (title: String, body: String)? {
+    switch fix {
+    case .removeOptOut: return nil
+    case .updatePayment: return ("thread.bannerSubscriptionTitle", "thread.bannerPastDueFixBody")
+    case .openBilling: return ("thread.bannerSubscriptionTitle", "thread.bannerSubscriptionFixBody")
+    case .addUsTexting: return ("thread.bannerUsTextingOffTitle", "thread.bannerUsTextingOffFixBody")
+    case .raiseCap: return ("thread.bannerUsageCapTitle", "thread.bannerUsageCapFixBody")
+    }
+}
+
+/// The same copy, resolved, in English unless asked otherwise.
 func bannerCopy(
     _ banner: ComposerBanner,
-    locale: String? = nil
+    locale: String? = nil,
+    fix: BannerFix? = nil
 ) -> (title: String, body: String) {
-    let keys = bannerCopyKeys(banner)
+    let keys = fix.flatMap(bannerFixCopyKeys) ?? bannerCopyKeys(banner)
     return (
         title: AppStrings.translate(locale, keys.title),
         body: AppStrings.translate(locale, keys.body)
@@ -250,17 +305,23 @@ func bannerKind(_ banner: ComposerBanner) -> String {
 
 struct ComposerBannerCard: View {
     let banner: ComposerBanner
-    /// Place a call to this customer. Nil withholds the offer entirely.
-    var onCallInstead: (@MainActor () -> Void)?
+    var fix: BannerFix?
+    /// What the reader can do here, the best one first.
+    var actions: [BannerAction] = []
     /// #253: tell us about THIS failure. Nil withholds the offer — used where
     /// no workspace context is loaded yet, because a report with no workspace
     /// in it costs a round trip before anyone can act on it.
+    ///
+    /// Every kind gets it, including the ones the reader can fix themselves:
+    /// deciding which failures deserve a voice is exactly the asymmetry #253 is
+    /// about. A report we did not need costs one read; one we never got costs a
+    /// customer we then record as churn.
     var onReport: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let copy = bannerCopy(banner, locale: appLocale)
+        let copy = bannerCopy(banner, locale: appLocale, fix: fix)
         VStack(alignment: .leading, spacing: 3) {
             Text(copy.title)
                 .font(.golos(13, weight: .semibold))
@@ -268,43 +329,45 @@ struct ComposerBannerCard: View {
             Text(copy.body)
                 .font(.golos(11.5))
                 .foregroundStyle(BrandColor.muted600)
-            if let onCallInstead, offersCallInstead(banner) {
-                Button(
-                    AppStrings.translate(appLocale, "thread.callThemInstead"),
-                    action: onCallInstead
-                )
-                    .font(.golos(12, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-                    .buttonStyle(.plain)
-                    .padding(.top, 6)
+            WrappingRows(spacing: 16, lineSpacing: 0) {
+                ForEach(Array(actions.enumerated()), id: \.element.labelKey) { index, action in
+                    button(action, isFirst: index == 0)
+                }
+                if let onReport {
+                    Button(AppStrings.translate(appLocale, "thread.reportThis"), action: onReport)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(BrandColor.muted600)
+                        .frame(minHeight: 44)
+                }
             }
-            // #253 — one tap from the banner that just said something failed,
-            // to telling us. Every case gets it, including the ones the reader
-            // can fix: deciding which failures deserve a voice is exactly the
-            // asymmetry #253 is about. A report we did not need costs one read;
-            // one we never got costs a customer we then record as churn.
-            //
-            // Deliberately quieter than "Call them instead" — where a remedy
-            // exists, taking it is the right move and the layout must say so.
-            if let onReport {
-                Button(
-                    AppStrings.translate(appLocale, "thread.reportThis"),
-                    action: onReport
-                )
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted500)
-                    .buttonStyle(.plain)
-                    .padding(.top, 6)
-            }
+            .font(.golos(13, weight: .semibold))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
         .background(
             BrandColor.cream,
             in: RoundedRectangle(cornerRadius: 14, style: .continuous)
         )
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private func button(_ action: BannerAction, isFirst: Bool) -> some View {
+        let label = AppStrings.translate(appLocale, action.labelKey)
+        if isFirst {
+            Button(label, action: action.run)
+                .buttonStyle(.bordered)
+                .frame(minHeight: 44)
+                .disabled(!action.isEnabled)
+        } else {
+            Button(label, action: action.run)
+                .buttonStyle(.plain)
+                .foregroundStyle(BrandColor.olive)
+                .frame(minHeight: 44)
+                .disabled(!action.isEnabled)
+        }
     }
 }

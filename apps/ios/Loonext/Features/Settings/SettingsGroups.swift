@@ -5,8 +5,8 @@ import Foundation
 /// Hand-ported from packages/shared/src/settings-groups.ts; SettingsGroupsTests
 /// pins this table to that one. Entries are the SHARED section ids, because
 /// the shared "hours" id covers both Hours and Automatic texts here. A section
-/// this phone does not have (Blocked numbers, History) is simply absent from
-/// the rows, never from the table.
+/// this phone does not have (History) is simply absent from the rows, never
+/// from the table.
 enum SettingsGroup: String, CaseIterable, Identifiable {
     case workspace
     case messages
@@ -53,6 +53,7 @@ extension SettingsSection {
         case .templates: "templates"
         case .team: "team"
         case .numbers: "numbers"
+        case .blockedNumbers: "blockedNumbers"
         case .usage: "usage"
         case .billing: "billing"
         case .payments: "payments"
