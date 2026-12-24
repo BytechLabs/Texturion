@@ -323,33 +323,6 @@ final class UsageExportCardTests: XCTestCase {
         )
     }
 
-    func testTheNoteNamesTheHeadingThisScreenActuallyShows() throws {
-        // `EXPORT_USAGE_NOTE` promises the file "appears under Data export". On
-        // the web that names a different card; on the phone there was no export
-        // surface at all, so this card had to become the place the sentence
-        // points at. If the promise moves, the heading has to move with it.
-        let source = try repoFile("apps/ios/Loonext/Features/Settings/UsageExportCard.swift")
-        XCTAssertTrue(
-            UsageExport.note.contains("under Data export"),
-            "the shared note no longer names a heading — retitle the list to match"
-        )
-        // #228: the heading is a key now, so the promise is kept in two places
-        // and both are checked — the card names `settingsMore.dataExport`, and
-        // that key's English is still the phrase the shared note points at.
-        // Checking only the key would let the catalogue be retitled out from
-        // under the promise; checking only the English would fail on the
-        // extraction that improved it.
-        XCTAssertTrue(
-            source.contains("t(\"settingsMore.dataExport\")"),
-            "the card must be headed with the words the note promises"
-        )
-        XCTAssertEqual(
-            "Data export",
-            AppStrings.en["settingsMore.dataExport"],
-            "the heading key no longer holds the words the shared note promises"
-        )
-    }
-
     /// The declaration up to its `;`, with every double-quoted literal joined —
     /// which is how the module writes a sentence too long for one line.
     private func sharedConstant(_ name: String, in source: String) -> String? {
@@ -465,7 +438,7 @@ final class UsageExportCardTests: XCTestCase {
         }
         let repo = repository(transport)
 
-        let page = try await repo.dataExports("c1")
+        let page = try await repo.dataExports("c1", kind: "usage_summary")
 
         XCTAssertEqual(transport.seen.first?.path, "/v1/exports")
         XCTAssertEqual(transport.seen.first?.method, "GET")
@@ -571,9 +544,11 @@ final class UsageExportCardTests: XCTestCase {
 
     func testThePollGivesUpRatherThanRunningForever() {
         // Cost protection: a screen left open on a desk must not ask forever.
-        XCTAssertGreaterThan(UsageExport.maxPolls, 0)
+        let watched = (0..<UsageExport.maxPolls).reduce(Duration.zero) {
+            $0 + UsageExport.pause(afterPolls: $1)
+        }
         XCTAssertLessThanOrEqual(
-            UsageExport.pollInterval * UsageExport.maxPolls,
+            watched,
             Duration.seconds(180),
             "a poll that outlives three minutes of watching is a loop, not a wait"
         )

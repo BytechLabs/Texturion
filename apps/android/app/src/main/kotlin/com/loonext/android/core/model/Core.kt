@@ -97,6 +97,7 @@ object MemberRole {
             Capability.TEAM_MANAGE,
             Capability.NUMBERS_MANAGE,
             Capability.HISTORY_READ,
+            Capability.CONTACTS_BULK,
             Capability.RECORDS_DELETE,
         ),
         OWNER to Capability.ALL,
@@ -148,6 +149,9 @@ object Capability {
     const val NUMBERS_MANAGE = "numbers.manage"
     const val HISTORY_READ = "history.read"
 
+    /** Import the customer list, or take a copy of customer data out. */
+    const val CONTACTS_BULK = "contacts.bulk"
+
     /** Delete a message, conversation, call, voicemail or contact, and run the Trash (#691). */
     const val RECORDS_DELETE = "records.delete"
 
@@ -162,6 +166,7 @@ object Capability {
         TEAM_MANAGE,
         NUMBERS_MANAGE,
         HISTORY_READ,
+        CONTACTS_BULK,
         RECORDS_DELETE,
     )
 }

@@ -453,39 +453,21 @@ export const settingsEn = {
   /* Taking a copy of the workspace (#227). */
   exportDataTitle: "Export your data",
   exportDataDescription:
-    "A copy of everything in this workspace: contacts, messages, calls, " +
-    "tasks and more. We'll email you when it's ready.",
-  exportMediaTitle: "Photos, files and recordings",
-  exportMediaType: "File type",
-  exportMediaAttachments: "Attachments",
-  exportMediaMessages: "Text message files",
-  exportMediaVoicemail: "Voicemail recordings",
-  exportMediaLoading: "Loading files…",
-  exportMediaRetry: "Try loading files again",
-  exportMediaEmpty: "No files of this type in this export.",
-  exportMediaMore: "Load more files",
-  exportMediaDownloadFailed: "Could not download this file.",
-  closeWorkspaceExportFirst: "Export your data first",
-  exportDataBuilding:
-    "Building your export. We'll email you when it's ready, usually within " +
-    "15 minutes.",
+    "One zip file with your customers, texts, calls and tasks as spreadsheets, and " +
+    "every photo, file and voicemail in a folder for each customer.",
   exportDataAction: "Export my data",
-  exportDataStarting: "Starting…",
-  exportDataAlready: "One is already being built.",
-  exportDataStarted:
-    "We're building your export. We'll email you when it's ready.",
+  exportDataBuilding: "Putting it together. We'll email you when it's ready.",
   exportDataStartFailed: "Couldn't start the export. Try again in a moment.",
-  exportDataFailed:
-    "The last export didn't finish {when}. Try again, and if it keeps failing " +
-    "let us know.",
-  exportDataLatest: "Latest export",
-  exportDataRecords: "{count} records",
-  exportDataExpired:
-    "The download links have expired and the copy has been deleted. Ask for a " +
-    "fresh one above.",
-  exportDataLinksExpire: "These links work until {when}, then the copy is deleted.",
+  exportDataFailed: "The last export didn't finish. Try again.",
+  exportDataDownload: "Download",
+  exportDataDownloadSize: "Download ({size})",
+  exportDataDownloadPart: "Download {number} of {total} ({size})",
+  exportDataKept: "Made on {made}. We delete it on {deleted}.",
+  exportDataAgain: "Make a new one",
+  closeWorkspaceExportFirst: "Export your data first",
 
   /* A period's metered usage, as a file (#304). */
+  exportUsageExpired: "This file was deleted after 7 days. Ask for a new one.",
   exportUsageFrom: "From",
   exportUsageTo: "To",
   exportUsageStart: "Start it",
@@ -1122,41 +1104,21 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   exportDataTitle: "Exporter vos données",
   exportDataDescription:
-    "Une copie de tout ce que contient cet espace de travail : clients, " +
-    "textos, appels, tâches et plus. Nous vous écrirons quand elle sera " +
-    "prête.",
-  exportMediaTitle: "Photos, fichiers et enregistrements",
-  exportMediaType: "Type de fichier",
-  exportMediaAttachments: "Pièces jointes",
-  exportMediaMessages: "Fichiers des messages texte",
-  exportMediaVoicemail: "Enregistrements des messages vocaux",
-  exportMediaLoading: "Chargement des fichiers…",
-  exportMediaRetry: "Réessayer de charger les fichiers",
-  exportMediaEmpty: "Cette exportation ne contient aucun fichier de ce type.",
-  exportMediaMore: "Charger plus de fichiers",
-  exportMediaDownloadFailed: "Impossible de télécharger ce fichier.",
-  closeWorkspaceExportFirst: "Exporter d’abord vos données",
-  exportDataBuilding:
-    "Votre exportation est en préparation. Nous vous écrirons quand elle " +
-    "sera prête, en général dans les 15 minutes.",
+    "Un seul fichier zip : vos clients, textos, appels et tâches dans des feuilles de " +
+    "calcul, et chaque photo, fichier et message vocal dans un dossier par client.",
   exportDataAction: "Exporter mes données",
-  exportDataStarting: "Démarrage…",
-  exportDataAlready: "Une exportation est déjà en préparation.",
-  exportDataStarted:
-    "Nous préparons votre exportation. Nous vous écrirons quand ce sera prêt.",
+  exportDataBuilding: "En préparation. Nous vous écrirons quand ce sera prêt.",
   exportDataStartFailed:
     "Impossible de démarrer l'exportation. Réessayez dans un moment.",
-  exportDataFailed:
-    "La dernière exportation ne s'est pas terminée {when}. Réessayez, et si " +
-    "cela continue d'échouer, dites-le-nous.",
-  exportDataLatest: "Dernière exportation",
-  exportDataRecords: "{count} enregistrements",
-  exportDataExpired:
-    "Les liens de téléchargement sont expirés et la copie a été supprimée. " +
-    "Demandez-en une nouvelle ci-dessus.",
-  exportDataLinksExpire:
-    "Ces liens fonctionnent jusqu'au {when}, après quoi la copie est supprimée.",
+  exportDataFailed: "La dernière exportation ne s'est pas terminée. Réessayez.",
+  exportDataDownload: "Télécharger",
+  exportDataDownloadSize: "Télécharger ({size})",
+  exportDataDownloadPart: "Télécharger {number} sur {total} ({size})",
+  exportDataKept: "Créée le {made}. Nous la supprimons le {deleted}.",
+  exportDataAgain: "En créer une nouvelle",
+  closeWorkspaceExportFirst: "Exporter d’abord vos données",
 
+  exportUsageExpired: "Ce fichier a été supprimé après 7 jours. Demandez-en un nouveau.",
   exportUsageFrom: "Du",
   exportUsageTo: "Au",
   exportUsageStart: "Lancer",

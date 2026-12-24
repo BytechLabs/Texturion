@@ -1,18 +1,13 @@
 import { z } from "zod";
 /**
- * #227 — requesting and collecting a workspace's data export.
+ * Asking for a data export and collecting it.
  *
- * ADMIN ONLY. An export is a copy of every message, contact and note the
- * business holds; it is not a thing any member should be able to take.
+ * An export is a copy of every message, contact and note a business holds, so a member
+ * cannot take one. It is built after the response goes out, because a busy workspace takes
+ * longer than a request may, and a scheduled run finishes one that was cut short.
  *
- * POST enqueues and returns immediately. The building happens on the cron
- * (workspace/export.ts) because a busy workspace would blow the Worker's
- * limits inside a request, and the customers most likely to want an export are
- * exactly the ones with the most data.
- *
- * GET lists recent exports with a freshly-minted signed URL per file. The URLs
- * are minted at read time and short-lived rather than stored, so a link in an
- * old email cannot outlive the export it points at.
+ * Links are made when the list is read and last an hour, so a link in an old email cannot
+ * outlive the export it points at.
  */
 import { roleHasCapability, stateMachines } from '@loonext/shared';
 import type { Capability, MemberRole } from '@loonext/shared';
@@ -25,11 +20,13 @@ import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
-import { ApiError,errorResponse } from "../http/errors";
+import { afterResponse } from "../http/after-response";
+import { ApiError, errorResponse } from "../http/errors";
+import { reportHandledFailure } from "../observability/capture";
 import { dispositionOptions } from "../storage/disposition";
-import { EXPORTS_BUCKET, listExportFileNames } from "../workspace/export";
-import { listWorkspaceMedia, signWorkspaceMedia } from "../workspace/export-media";
+import { buildDataExports, EXPORTS_BUCKET, listExportFileNames } from "../workspace/export";
 import { parseJsonBody, parseWith, unwrap } from "./core/http";
+import { exportZipLinks } from "./export-download";
 
 export const exportsRoutes = new Hono<AppEnv>();
 
@@ -41,10 +38,12 @@ const LIST_LIMIT = 5;
 
 interface ExportRow {
   id: string;
+  company_id: string;
   kind: string;
   status: "pending" | "running" | "ready" | "failed";
   storage_prefix: string | null;
   stored_files?: Record<string, string> | null;
+  zip_sizes?: number[] | null;
   erasure_revoked_at?: string | null;
   row_counts: Record<string, number>;
   error: string | null;
@@ -55,7 +54,7 @@ interface ExportRow {
 
 /** Every column the list and detail routes read. Named once so they cannot diverge. */
 const EXPORT_COLUMNS =
-  "id,kind,status,storage_prefix,stored_files,row_counts,error,requested_at,completed_at,expires_at,erasure_revoked_at";
+  "id,company_id,kind,status,storage_prefix,stored_files,zip_sizes,row_counts,error,requested_at,completed_at,expires_at,erasure_revoked_at";
 
 /**
  * Who may COLLECT an export, decided per export.
@@ -112,6 +111,15 @@ function collectableKinds(role: MemberRole | undefined): string[] {
     .map(([kind]) => kind);
 }
 
+/** Begins right away instead of waiting up to fifteen minutes for the scheduled run. */
+function startBuilding(c: Context<AppEnv>): void {
+  const env = getEnv(c.env);
+  afterResponse(
+    c,
+    buildDataExports(env).catch((error: unknown) => reportHandledFailure(env, "start-data-export", error)),
+  );
+}
+
 exportsRoutes.post("/exports", requireCapability("contacts.bulk"), async (c) => {
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
@@ -155,6 +163,7 @@ exportsRoutes.post("/exports", requireCapability("contacts.bulk"), async (c) => 
     count: 0,
   });
 
+  startBuilding(c);
   return c.json({ export_id: result.export_id, already_building: false }, 202);
 });
 
@@ -236,6 +245,7 @@ exportsRoutes.post(
       count: 0,
     });
 
+    startBuilding(c);
     return c.json({ export_id: result.export_id, already_building: false }, 202);
   },
 );
@@ -302,6 +312,7 @@ exportsRoutes.post(
       after: { from: body.from, to: body.to ?? null },
     });
 
+    startBuilding(c);
     return c.json({ export_id: result.export_id, already_building: false }, 202);
   },
 );
@@ -325,7 +336,7 @@ exportsRoutes.get("/exports", requireCapability("workspace.access"), async (c) =
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
   const role = c.get("role");
-  const kind = parseWith(z.literal("usage_summary").optional(), c.req.query("kind"));
+  const kind = parseWith(z.enum(["workspace", "usage_summary"]).optional(), c.req.query("kind"));
   const kinds = collectableKinds(role).filter((allowed) => kind === undefined || allowed === kind);
   if (kinds.length === 0) return c.json({ data: [], next_cursor: null });
 
@@ -351,7 +362,7 @@ exportsRoutes.get("/exports", requireCapability("workspace.access"), async (c) =
       requested_at: row.requested_at,
       completed_at: row.completed_at,
       expires_at: row.expires_at,
-      files: await signFiles(db, row, role),
+      files: await signFiles(c, row),
     })),
   );
   return c.json({ data, next_cursor: null });
@@ -378,17 +389,17 @@ function exportActions(
   };
 }
 
-/**
- * One signed URL per file, minted now rather than stored. An expired export
- * lists nothing: the objects are gone, and offering links to them would be a
- * download that fails instead of an explanation.
- */
+/** An expired export lists nothing, because its files are gone. */
 async function signFiles(
-  db: ReturnType<typeof getDb>,
+  c: Context<AppEnv>,
   row: ExportRow,
-  role: MemberRole,
-): Promise<{ name: string; url: string }[]> {
-  if (!exportActions(row, role).allowed_actions.includes("download")) return [];
+): Promise<{ name: string; url: string; size_bytes?: number }[]> {
+  if (!exportActions(row, c.get("role")).allowed_actions.includes("download")) return [];
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  if (row.kind === "workspace") {
+    return exportZipLinks(env, db, row, Date.now() + DOWNLOAD_TTL_SECONDS * 1000);
+  }
   const prefix = row.storage_prefix;
   if (!prefix) return [];
 
@@ -445,31 +456,6 @@ exportsRoutes.get("/exports/:id", requireCapability("workspace.access"), async (
     requested_at: row.requested_at,
     completed_at: row.completed_at,
     expires_at: row.expires_at,
-    files: await signFiles(db, row, role),
+    files: await signFiles(c, row),
   });
 });
-
-async function workspaceExportCutoff(c: Context<AppEnv>) {
-  const db = getDb(getEnv(c.env));
-  const id = parseWith(z.uuid(), c.req.param("id"));
-  const [row] = unwrap<ExportRow[]>(
-    await db.from("data_exports").select(EXPORT_COLUMNS)
-      .eq("company_id", c.get("companyId"))
-      .eq("id", id).eq("kind", "workspace").eq("status", "ready").limit(1),
-    "workspace export lookup",
-  );
-  if (!row?.completed_at || !exportActions(row, c.get("role")).allowed_actions.includes("download")) {
-    throw new ApiError("not_found", "No ready workspace export with that ID.", {
-      key: "apiRefusals.workspaceExportNotReady",
-    });
-  }
-  return row.completed_at;
-}
-
-exportsRoutes.get("/exports/:id/media", requireCapability("contacts.bulk"), async (c) =>
-  listWorkspaceMedia(c, await workspaceExportCutoff(c)),
-);
-
-exportsRoutes.get("/exports/:id/media/:kind/:mediaId", requireCapability("contacts.bulk"), async (c) =>
-  signWorkspaceMedia(c, await workspaceExportCutoff(c)),
-);

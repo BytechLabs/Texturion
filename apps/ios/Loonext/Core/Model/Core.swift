@@ -88,6 +88,7 @@ enum MemberRole {
             Capability.teamManage,
             Capability.numbersManage,
             Capability.historyRead,
+            Capability.contactsBulk,
             Capability.recordsDelete,
         ],
         owner: Capability.all,
@@ -134,6 +135,8 @@ enum Capability {
     static let teamManage = "team.manage"
     static let numbersManage = "numbers.manage"
     static let historyRead = "history.read"
+    /// Import the customer list, or take a copy of customer data out.
+    static let contactsBulk = "contacts.bulk"
     /// Delete a message, conversation, call, voicemail or contact, and run the Trash (#691).
     static let recordsDelete = "records.delete"
 
@@ -148,6 +151,7 @@ enum Capability {
         teamManage,
         numbersManage,
         historyRead,
+        contactsBulk,
         recordsDelete,
     ]
 }

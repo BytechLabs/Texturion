@@ -25,6 +25,7 @@ import type { AppEnv } from "../context";
 import { renderEmailHtml } from "../email/html";
 import { RigResendBudgetError, sendEmail } from "../email/resend";
 import type { Env } from "../env";
+import { afterResponse } from "../http/after-response";
 import { captureEvent, reportHandledFailure, SYSTEM_DISTINCT_ID } from "../observability/capture";
 import { requestClient, requestGeo } from "./request-origin";
 import type { ClientKind } from "./request-origin";
@@ -87,12 +88,7 @@ export function announceNewDevice(
     }
     return reportHandledFailure(env, "new-device-notice", error);
   });
-  try {
-    c.executionCtx.waitUntil(work);
-  } catch {
-    // No execution context (tests, and the `app.request()` path): the promise
-    // is already running and already catches its own failures.
-  }
+  afterResponse(c, work);
 }
 
 async function deliver(

@@ -987,13 +987,11 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- The usage export ------------------------------------------------
         // EXPORT_USAGE_ACTION / _BLURB / _NOTE stay in `UsageExportCard` — they
         // are asserted against `packages/shared/src/usage-export.ts`.
-        "settingsMore.dataExport" to "Data export",
+        "settingsMore.usageExportTitle" to "Usage export",
         "settingsMore.exportFrom" to "From",
         "settingsMore.exportTo" to "To",
         "settingsMore.exportAlreadyBuilding" to
-            "One is already being put together. It will appear under Data export.",
-        "settingsMore.exportBuildingNow" to
-            "Usually ready within 15 minutes. It will appear under Data export.",
+            "Another one is still being put together. Ask again once it's ready.",
         "settingsMore.startIt" to "Start it",
         "settingsMore.export" to "Export",
         "settingsMore.download" to "Download",
@@ -1003,6 +1001,20 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportExpired" to "Ready, but the file has expired.",
         "settingsMore.exportReady" to "Ready.",
         "settingsMore.useThisDay" to "Use this day",
+
+        // -- A copy of the whole workspace -----------------------------------
+        "settingsMore.exportDataTitle" to "Export your data",
+        "settingsMore.exportDataDescription" to
+            "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every " +
+            "photo, file and voicemail in a folder for each contact.",
+        "settingsMore.exportDataAction" to "Export my data",
+        "settingsMore.exportDataBuilding" to "Putting it together. We'll email you when it's ready.",
+        "settingsMore.exportDataFailed" to "The last export didn't finish. Try again.",
+        "settingsMore.exportDataDownload" to "Download",
+        "settingsMore.exportDataDownloadSize" to "Download ({size})",
+        "settingsMore.exportDataDownloadPart" to "Download {number} of {total} ({size})",
+        "settingsMore.exportDataKept" to "Made on {made}. We delete it on {deleted}.",
+        "settingsMore.exportDataAgain" to "Make a new one",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageTitle" to "Usage",
@@ -1229,9 +1241,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Your texts, calls and storage for a period, as a file for whoever does " +
             "your books.",
         "settingsMore.exportUsageNote" to
-            "It counts what we measured — it is not a copy of your Stripe invoice, and " +
-            "nothing on it is priced. It is put together in the background and appears " +
-            "under Data export.",
+            "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
 
         // -- The two refusals the settings screens raise themselves -----------
         // Everything the API refuses with arrives already phrased for a person
@@ -2295,14 +2305,11 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.graceNoneYou" to "Vous ne l'avez pas encore.",
 
         // -- The usage export ------------------------------------------------
-        "settingsMore.dataExport" to "Exportation de données",
+        "settingsMore.usageExportTitle" to "Exportation de l'utilisation",
         "settingsMore.exportFrom" to "Du",
         "settingsMore.exportTo" to "Au",
         "settingsMore.exportAlreadyBuilding" to
-            "Une exportation est déjà en préparation. Elle apparaîtra sous " +
-            "Exportation de données.",
-        "settingsMore.exportBuildingNow" to
-            "Généralement prête dans les 15 minutes. Elle apparaîtra sous Exportation de données.",
+            "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
         "settingsMore.startIt" to "Lancer",
         "settingsMore.export" to "Exportation",
         "settingsMore.download" to "Télécharger",
@@ -2312,6 +2319,21 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportExpired" to "Prête, mais le fichier a expiré.",
         "settingsMore.exportReady" to "Prête.",
         "settingsMore.useThisDay" to "Utiliser ce jour",
+
+        // -- Une copie de tout l'espace --------------------------------------
+        "settingsMore.exportDataTitle" to "Exporter vos données",
+        "settingsMore.exportDataDescription" to
+            "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et " +
+            "chaque photo, fichier et message vocal dans un dossier par client.",
+        "settingsMore.exportDataAction" to "Exporter mes données",
+        "settingsMore.exportDataBuilding" to "En préparation. Nous vous écrirons quand ce sera prêt.",
+        "settingsMore.exportDataFailed" to
+            "La dernière exportation ne s'est pas terminée. Réessayez.",
+        "settingsMore.exportDataDownload" to "Télécharger",
+        "settingsMore.exportDataDownloadSize" to "Télécharger ({size})",
+        "settingsMore.exportDataDownloadPart" to "Télécharger {number} sur {total} ({size})",
+        "settingsMore.exportDataKept" to "Créée le {made}. Nous la supprimons le {deleted}.",
+        "settingsMore.exportDataAgain" to "En créer une nouvelle",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageTitle" to "Utilisation",
@@ -2542,9 +2564,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "Vos textos, vos appels et votre stockage pour une période, sous forme " +
             "de fichier pour la personne qui tient vos livres.",
         "settingsMore.exportUsageNote" to
-            "Le fichier compte ce que nous avons mesuré — ce n'est pas une copie de " +
-            "votre facture Stripe, et rien n'y est chiffré en dollars. Il est " +
-            "assemblé en arrière-plan et apparaît sous Exportation de données.",
+            "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas " +
+            "une copie de votre facture Stripe.",
 
         // Copié de `thread.cantReachLoonext` : même refus, mêmes mots.
         "settingsMore.cantReachLoonext" to

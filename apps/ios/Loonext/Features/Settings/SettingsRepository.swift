@@ -266,14 +266,16 @@ struct SettingsRepository: Sendable {
         )
     }
 
-    /// GET /v1/exports — the recent exports, with links minted at read time.
-    ///
-    /// Gated on `workspace.access`, and the KINDS are filtered SQL-side to the
-    /// ones this caller may collect (#581/C13). No client-side role logic here
-    /// for exactly that reason: a second implementation of one access decision
-    /// is the drift D79 exists to prevent.
-    func dataExports(_ companyId: String) async throws -> Page<DataExport> {
-        try await api.get("/v1/exports", companyId: companyId)
+    /// POST /v1/exports: asks for a copy of the whole workspace.
+    func requestWorkspaceExport(_ companyId: String) async throws -> DataExportRequested {
+        try await api.post("/v1/exports", companyId: companyId)
+    }
+
+    /// GET /v1/exports: the recent exports of one kind, newest first, each with a download
+    /// link made for this read. The server leaves out a kind this person may not have, so
+    /// there is no role check here.
+    func dataExports(_ companyId: String, kind: String) async throws -> Page<DataExport> {
+        try await api.get("/v1/exports", query: ["kind": kind], companyId: companyId)
     }
 
     // MARK: - AI enrichment settings (#214)

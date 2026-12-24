@@ -35,7 +35,7 @@ export const settingsMoreEn = {
      read the English off packages/shared. */
   exportUsageAction: "Export usage",
   exportUsageBlurb: "Your texts, calls and storage for a period, as a file for whoever does your books.",
-  exportUsageNote: "It counts what we measured — it is not a copy of your Stripe invoice, and nothing on it is priced. It is put together in the background and appears under Data export.",
+  exportUsageNote: "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
   /*
    * #244 — the on-call card's heading. Both phones read it from settingsMore.onCallTitle; the shared module held the English.
    */
@@ -1209,7 +1209,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   extraNumberCurrency: "Les numéros supplémentaires sont facturés en dollars américains et ne peuvent pas encore être ajoutés à un abonnement facturé dans une autre devise. Écrivez au soutien et nous arrangerons cela.",
   exportUsageAction: "Exporter l'utilisation",
   exportUsageBlurb: "Vos textos, vos appels et votre stockage pour une période, sous forme de fichier pour la personne qui tient vos livres.",
-  exportUsageNote: "Le fichier compte ce que nous avons mesuré — ce n'est pas une copie de votre facture Stripe, et rien n'y est chiffré en dollars. Il est assemblé en arrière-plan et apparaît sous Exportation de données.",
+  exportUsageNote: "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas une copie de votre facture Stripe.",
   onCallTitle: "De garde",
 
 

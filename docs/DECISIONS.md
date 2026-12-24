@@ -11080,3 +11080,13 @@ The audit log said "Sam removed a member from the workspace" and "Sam changed se
 - **The server writes the sentence**, in the language the reader asked for, so the website, both phones and the CSV agree. An action with no words does not compile.
 - **Names are looked up when the log is read and never stored in it**, so erasing a customer erases their name from the log too. A greeting's or reply's own words are never recorded, only that they changed.
 - **Three filters, each with an answer already in it**: everyone, all changes, any time. Changes are filtered by six kinds rather than by action, and time by the last week or a month by name rather than by two date fields.
+
+## D191 - a workspace export is one zip, ready in moments, on every app
+
+"Export your data" gave an owner dozens of numbered data files that no spreadsheet opens, and a separate list where every photo and voicemail had to be downloaded one at a time. Nothing said which customer a text or a photo belonged to. It waited for a job that runs every 15 minutes, and it existed only on the website.
+
+- **One zip.** One spreadsheet per kind of record, each row starting with the customer's name and number, and every photo, file and voicemail in a folder named after its customer. It splits only above 1 GB or 500 files, and each part opens on its own.
+- **The zip is put together while it downloads**, from the stored spreadsheets and the files themselves, so a workspace's photos are never stored twice. The link is signed and lasts an hour; Settings makes a new one each time it is opened.
+- **Built as soon as it is asked for.** The scheduled job only finishes what was cut short.
+- **One button on the website and both phones**: make it, then download it. The card shows only the newest export, because an older copy is never the one somebody wants.
+- **Photos count toward the plan's download allowance**, as they do everywhere else. The spreadsheets do not.

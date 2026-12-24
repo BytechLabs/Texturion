@@ -2930,10 +2930,7 @@ export interface AccountDeletionResult {
   receipt_emailed: boolean;
 }
 
-/**
- * One data export (#227). Built on a cron rather than in the request, so a
- * workspace with tens of thousands of messages can still have one.
- */
+/** One data export. It is built after the request, so a busy workspace can have one too. */
 export interface DataExport {
   id: string;
   kind?: "workspace" | "conversation_history" | "tasks" | "usage_summary";
@@ -2945,7 +2942,7 @@ export interface DataExport {
   completed_at: string | null;
   expires_at: string | null;
   /** Signed links, minted at read time. Empty unless ready and unexpired. */
-  files: { name: string; url: string }[];
+  files: { name: string; url: string; size_bytes?: number }[];
   /** #722: what this member may do to the export now (the shared machine). */
   allowed_actions?: readonly string[];
 }

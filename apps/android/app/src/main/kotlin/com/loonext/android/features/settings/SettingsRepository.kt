@@ -281,7 +281,7 @@ class SettingsRepository(
         companyId: String,
         from: String,
         to: String?,
-    ): UsageExportStarted =
+    ): ExportStarted =
         api.post(
             "/v1/exports/usage",
             buildJsonObject {
@@ -291,16 +291,16 @@ class SettingsRepository(
             companyId = companyId,
         )
 
+    /** Asks for a copy of the whole workspace. */
+    suspend fun startWorkspaceExport(companyId: String): ExportStarted =
+        api.post("/v1/exports", companyId = companyId)
+
     /**
-     * #595: the recent exports, each with a download link minted for this read.
-     *
-     * NO ROLE LOGIC HERE OR AT THE CALL SITE. The route filters to the kinds
-     * the caller may collect (#581), so a bookkeeper's list holds their usage
-     * summaries and nothing else. A second opinion in this app would be a
-     * second place for it to be wrong.
+     * The recent exports of one [kind], newest first, each with a download link made for this
+     * read. The server leaves out a kind this person may not have, so there is no role check here.
      */
-    suspend fun dataExports(companyId: String): Page<DataExport> =
-        api.get("/v1/exports", companyId = companyId)
+    suspend fun dataExports(companyId: String, kind: String): Page<DataExport> =
+        api.get("/v1/exports", query = mapOf("kind" to kind), companyId = companyId)
 
     // -- audit log ----------------------------------------------------------
 
