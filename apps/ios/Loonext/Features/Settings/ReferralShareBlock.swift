@@ -76,7 +76,7 @@ struct ReferralShareBlock: View {
                     Label(t(ReferralShare.actionKey), systemImage: "square.and.arrow.up")
                         .font(.golos(13, weight: .medium))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.filled)
 
                 Button {
                     UIPasteboard.general.string = text

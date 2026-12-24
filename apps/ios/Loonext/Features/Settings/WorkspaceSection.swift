@@ -68,8 +68,7 @@ private struct BusinessCard: View {
                 Button(pendingValue("name") == nil ? t("common.save") : t("common.saving")) {
                     save("name", trimmedName, message: t("settingsMore.workspaceNameSaved"))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(trimmedName.isEmpty || pending != nil)
                 .padding(.top, 10)
             }

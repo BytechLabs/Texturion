@@ -72,8 +72,7 @@ struct AutoMessageForm<Content: View>: View {
             Button(
                 saving ? AppStrings.translate(appLocale, "common.saving") : saveLabel
             ) { save() }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(saving)
                 .padding(.top, 10)
         }

@@ -94,7 +94,7 @@ struct TaskBulkBar: View {
             countRow
             WrappingRows(spacing: 16, lineSpacing: 4) {
                 Button(text("contactsTasks.markDone")) { onChange(.markDone) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
                     .controlSize(.large)
                 if showsPeople {
                     Button(text("contactsTasks.assign"), action: onAssign)

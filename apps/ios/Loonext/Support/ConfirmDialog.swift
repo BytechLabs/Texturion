@@ -89,8 +89,7 @@ struct ConfirmSheet<Extra: View>: View {
                 Button(pending ? AppStrings.translate(appLocale, "common.working") : confirmLabel) {
                     onConfirm()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(destructive ? BrandColor.destructive : BrandColor.olive)
+                .buttonStyle(.filled(destructive ? BrandColor.destructive : BrandColor.ink))
                 .disabled(!confirmEnabled || pending)
             }
             .padding(.top, 16)

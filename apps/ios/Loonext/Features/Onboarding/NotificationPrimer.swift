@@ -107,7 +107,7 @@ struct NotificationPrimerSheet: View {
                         onDone()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.filled)
             }
         }
         .padding(24)

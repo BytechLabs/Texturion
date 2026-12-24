@@ -105,8 +105,7 @@ struct PaymentsSectionView: View {
                             ? AppStrings.translate(appLocale, "payments.opening")
                             : readinessWords(account.action_key, label)
                     ) { open(account) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(opening)
                         .padding(.top, 14)
                     // Said BEFORE the tap, not after it. Every one of these

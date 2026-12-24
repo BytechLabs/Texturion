@@ -246,8 +246,7 @@ private struct SolePropOtpRow: View {
                     verifying ? "settingsMore.checking" : "settingsMore.verify"
                 )
             ) { verify() }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(verifying || resending || code.count != 6)
         }
         .padding(.top, 6)
@@ -390,7 +389,7 @@ private struct EnableUsCard: View {
             }
             if canEnable {
                 Button(cardCopy.buttonLabel) { confirming = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
             } else {
                 ReadOnlyLine(cardCopy.readOnlyLine)
             }

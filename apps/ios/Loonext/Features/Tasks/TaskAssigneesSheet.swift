@@ -74,8 +74,7 @@ struct TaskAssigneesSheet: View {
                 onApply(chosen)
                 dismiss()
             }
-            .buttonStyle(.borderedProminent)
-            .tint(BrandColor.olive)
+            .buttonStyle(.filled)
             .disabled(!allowEmpty && chosen.isEmpty)
         }
         .padding(.horizontal, 16)

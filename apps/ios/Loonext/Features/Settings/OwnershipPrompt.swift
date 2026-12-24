@@ -83,8 +83,7 @@ struct OwnershipPrompt: View {
                                     : "settingsMore.completeTakeover"
                             )
                         ) { accept() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(BrandColor.olive)
+                            .buttonStyle(.filled)
                             .disabled(busy)
                     }
                     if kind == HandoverPrompt.backupStanding {

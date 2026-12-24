@@ -401,7 +401,7 @@ private struct CapCard: View {
                             Button(saving ? t("common.saving") : t("settingsMore.saveCap")) {
                                 save(pending)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.filled)
                             .disabled(saving)
                             Button(t("common.cancel")) { pending = current }
                                 .buttonStyle(.plain)

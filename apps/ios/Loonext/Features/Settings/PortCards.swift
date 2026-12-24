@@ -359,8 +359,7 @@ private struct PortCard: View {
                             busy ? "settingsMore.submitting" : "settingsMore.submitTransfer"
                         )
                     ) { submit() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(busy)
                 }
                 if canManage && port.status == PortStatus.exception
@@ -369,8 +368,7 @@ private struct PortCard: View {
                         focusField = nil
                         fixing = true
                     }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(busy)
                 }
                 if canCancel && port.status != PortStatus.ported && port.status != PortStatus.cancelPending
@@ -765,8 +763,7 @@ private struct StartPortSheet: View {
                                 pending ? "settingsMore.checking" : "settingsMore.checkNumber"
                             )
                         ) { checkNumber() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(BrandColor.olive)
+                            .buttonStyle(.filled)
                             .disabled(pending || phoneInput.isBlank)
                     } else {
                         Button(
@@ -777,8 +774,7 @@ private struct StartPortSheet: View {
                                     : "settingsMore.createTransfer"
                             )
                         ) { create() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(BrandColor.olive)
+                            .buttonStyle(.filled)
                             .disabled(pending || !form.isComplete(wireless: wireless))
                     }
                 }
@@ -910,8 +906,7 @@ private struct FixPortSheet: View {
                             pending ? "settingsMore.resubmitting" : "settingsMore.resubmit"
                         )
                     ) { resubmit() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(pending || !form.isComplete(wireless: port.is_wireless))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

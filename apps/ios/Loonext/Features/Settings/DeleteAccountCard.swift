@@ -136,8 +136,7 @@ struct DeleteAccountCard: View {
                 .padding(.top, 6)
 
             Button(t("settings.deleteAction"), role: .destructive) { confirming = true }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.destructive)
+                .buttonStyle(.filled(BrandColor.destructive))
                 .disabled(!confirmed || deleting)
                 .padding(.top, 6)
         }

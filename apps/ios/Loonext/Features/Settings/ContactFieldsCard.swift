@@ -128,7 +128,7 @@ struct ContactFieldsCard: View {
             Spacer().frame(height: 10)
             HStack(spacing: 8) {
                 Button(t("settings.contactFieldsSave")) { Task { await commit() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
                     .disabled(saving)
                 Button(t("settings.contactFieldsDiscard")) {
                     draft = saved

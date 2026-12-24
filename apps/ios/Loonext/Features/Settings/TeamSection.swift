@@ -536,8 +536,7 @@ private struct InvitesCard: View {
             RoleField(role: role, enabled: !(seat.full || sending), showsDetail: true) { role = $0 }
             Spacer().frame(height: 8)
             Button(sending ? t("settingsMore.inviting") : t("settingsMore.invite")) { invite() }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(seat.full || sending || email.isBlank)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             InlineError(formError)

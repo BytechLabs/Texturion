@@ -151,7 +151,7 @@ struct WebsiteWidgetCard: View {
                 UIPasteboard.general.string = markup
                 scope.showMessage(t("settings.widgetCopied"))
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.filled)
 
             Button(t("settings.widgetRotate")) {
                 Haptics.tap()
@@ -173,8 +173,7 @@ struct WebsiteWidgetCard: View {
                     Haptics.reject()
                     rotate()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(.filled(BrandColor.destructive))
                 .disabled(busy)
 
                 Button(t("common.cancel")) { confirming = false }

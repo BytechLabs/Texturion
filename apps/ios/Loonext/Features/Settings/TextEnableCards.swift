@@ -97,8 +97,7 @@ private struct TextEnableCard: View {
                     Button(
                         busy ? t("settingsMore.resubmitting") : t("settingsMore.resubmit")
                     ) { resubmit() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(busy)
                 }
                 if canCancel && open && order.allowed_actions.allows("cancel") {
@@ -318,8 +317,7 @@ private struct VerificationRow: View {
                 Button(
                     verifying ? t("settingsMore.checking") : t("settingsMore.verify")
                 ) { verify() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(verifying || code.isBlank)
             }
             .padding(.top, 6)

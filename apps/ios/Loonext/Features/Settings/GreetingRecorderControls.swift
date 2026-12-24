@@ -91,8 +91,7 @@ struct GreetingRecorderControls: View {
             if recording {
                 HStack(spacing: 12) {
                     Button(t("settingsMore.stop")) { stop() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                     Text(t("settingsMore.recordingNow")).font(.callout)
                 }
             } else if let current = take {
@@ -156,8 +155,7 @@ struct GreetingRecorderControls: View {
         }
         HStack(spacing: 16) {
             Button(t(pending ? "common.saving" : "settingsMore.saveGreeting")) { save(current) }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(pending || name.trimmingCharacters(in: .whitespaces).isEmpty)
             Button(t("settingsMore.recordAgain")) { discard() }
                 .disabled(pending)
