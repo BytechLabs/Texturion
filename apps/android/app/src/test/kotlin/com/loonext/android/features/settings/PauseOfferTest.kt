@@ -1003,7 +1003,6 @@ class PauseOfferTest {
                 "MissedWhileOffNote",
                 "OffRampCard",
                 "PlanCard",
-                "ModulesCard",
                 "SettingsCard",
                 "PortalButton",
             ),
@@ -1230,9 +1229,12 @@ class PauseOfferTest {
             card.contains("paused == null"),
         )
         assertTrue(
-            "the plan switch requires a running plan without a pending change",
-            Regex("company\\.subscriptionActive &&\\s+running && company\\.pending_plan == null\\s+\\) \\{\\s+ChangePlanControl\\(")
-                .containsMatchIn(card),
+            "the plan switch requires a running plan without a pending change. Before the " +
+                "answer lands it only holds its space",
+            Regex(
+                "company\\.subscriptionActive &&\\s+\\(running \\|\\| unknown\\) && company\\.pending_plan == null\\s+" +
+                    "\\) \\{\\s+Box\\(Modifier\\.holdSpace\\(unknown\\)\\) \\{\\s+ChangePlanControl\\(",
+            ).containsMatchIn(card),
         )
         assertTrue(
             "and `running` must be the read's own answer rather than a local guess",

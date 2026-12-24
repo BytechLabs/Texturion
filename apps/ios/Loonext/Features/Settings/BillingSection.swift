@@ -156,17 +156,6 @@ struct BillingSectionView: View {
             read: pauseKnown,
             onRefreshCompany: onRefreshCompany
         )
-        // #277 — a module toggle INVOICES IMMEDIATELY, and
-        // `POST /v1/billing/modules` refuses a paused workspace, so the card is
-        // offered only on an answer that came back and said "not paused".
-        // `mayBuyAddOns` is false while the read is in flight, which costs
-        // nothing visible: this card already draws nothing until its own catalog
-        // fetch returns.
-        if canManage && company.billing_writes_enabled
-            && company.plan != nil && company.subscriptionActive
-            && mayBuyAddOns(pauseKnown) {
-            ModulesCard(scope: scope)
-        }
         if canManage {
             SettingsCard(
                 title: AppStrings.translate(appLocale, "settings.billingPortalTitle")
@@ -203,7 +192,16 @@ struct BillingSectionView: View {
                     onRefreshCompany: onRefreshCompany
                 )
             }
-            // Below the way out, like the referral card under it.
+            // Below the way out: it arrives late, and above it would push that button away
+            // from a thumb already on its way there.
+            //
+            // #277 — a module toggle INVOICES IMMEDIATELY, and
+            // `POST /v1/billing/modules` refuses a paused workspace, so the card is
+            // offered only on an answer that came back and said "not paused".
+            if company.billing_writes_enabled && company.plan != nil
+                && company.subscriptionActive && mayBuyAddOns(pauseKnown) {
+                ModulesCard(scope: scope)
+            }
             if company.plan != nil && company.subscriptionActive {
                 PrepaidYearCard(scope: scope, canBuy: company.billing_writes_enabled)
             }
@@ -503,33 +501,9 @@ private struct PlanCard: View {
                 )
                 .font(.title3.weight(.semibold))
                 Spacer().frame(height: 8)
-                Text(planTerms(facts))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                LinkButton(t("settings.planFairUse")) { openExternal(fairUseUrl) }
+                planTerms(facts)
                 nextBillLine
-                if canManage && company.pending_plan == "starter",
-                   let date = TimestampFormat.longDate(company.pending_plan_effective_at, locale: appLocale) {
-                    Text(t("settings.starterStarts", ["date": date]))
-                    Button(t("settings.keepPro")) { keepPro() }
-                        .buttonStyle(.secondary)
-                        .disabled(keepingPro)
-                }
-                if canManage && company.billing_writes_enabled
-                    && company.subscriptionActive && company.pending_plan == nil {
-                    Button(
-                        t(
-                            company.plan == "pro"
-                                ? "settings.planSwitchToStarter"
-                                : "settings.planUpgradeToPro"
-                        )
-                    ) {
-                        changingPlan = true
-                    }
-                    .buttonStyle(.secondary)
-                    .padding(.top, 10)
-                }
+                planChange
             }
             .sheet(isPresented: $changingPlan) {
                 ChangePlanSheet(scope: scope, company: company) {
@@ -548,8 +522,18 @@ private struct PlanCard: View {
         }
     }
 
+    private func planTerms(_ facts: PlanFacts) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(planTermsSentence(facts))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            LinkButton(t("settings.planFairUse")) { openExternal(fairUseUrl) }
+        }
+    }
+
     /// Two keys because French changes the whole phrase for one number.
-    private func planTerms(_ facts: PlanFacts) -> String {
+    private func planTermsSentence(_ facts: PlanFacts) -> String {
         facts.numbers == 1
             ? t("settings.planTermsOne", ["seats": "\(facts.seats)"])
             : t(
@@ -566,6 +550,32 @@ private struct PlanCard: View {
             Text(t("settings.planNextBill", ["date": date]))
                 .font(.callout)
                 .padding(.top, 6)
+        }
+    }
+
+    /// The switch to the other plan, or the way back from one already asked for.
+    @ViewBuilder
+    private var planChange: some View {
+        if canManage && company.pending_plan == "starter",
+           let date = TimestampFormat.longDate(company.pending_plan_effective_at, locale: appLocale) {
+            Text(t("settings.starterStarts", ["date": date]))
+            Button(t("settings.keepPro")) { keepPro() }
+                .buttonStyle(.secondary)
+                .disabled(keepingPro)
+        }
+        if canManage && company.billing_writes_enabled
+            && company.subscriptionActive && company.pending_plan == nil {
+            Button(
+                t(
+                    company.plan == "pro"
+                        ? "settings.planSwitchToStarter"
+                        : "settings.planUpgradeToPro"
+                )
+            ) {
+                changingPlan = true
+            }
+            .buttonStyle(.secondary)
+            .padding(.top, 10)
         }
     }
 
@@ -601,23 +611,30 @@ private struct PlanCard: View {
             Text(facts.name)
                 .font(.title3.weight(.semibold))
             Spacer().frame(height: 8)
-            if checking {
-                ListSkeleton(rows: 1, lines: 2, inset: 0)
-            } else {
-                Text(t("settings.planStateUnknownNote"))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            // The card keeps the height of a running plan, so the cancel button under it
+            // doesn't move away from a thumb when the answer lands.
+            ZStack(alignment: .topLeading) {
+                planTerms(facts).hidden()
+                if checking {
+                    ListSkeleton(rows: 1, lines: 2, inset: 0)
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(t("settings.planStateUnknownNote"))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        // Only once it has actually failed. A retry offered against a request
+                        // still in flight is a button that races itself.
+                        if canManage {
+                            Button(t("common.retry")) { onRetryPause() }
+                                .buttonStyle(.secondary)
+                        }
+                    }
+                }
             }
             // Read from the company and true either way, so it stays.
             nextBillLine
-            // Only once it has actually failed. A retry offered against a request
-            // still in flight is a button that races itself.
-            if !checking && canManage {
-                Button(t("common.retry")) { onRetryPause() }
-                    .buttonStyle(.secondary)
-                    .padding(.top, 10)
-            }
+            planChange.hidden()
         }
     }
 

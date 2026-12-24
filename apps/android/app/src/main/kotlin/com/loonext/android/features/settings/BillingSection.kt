@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -69,6 +70,7 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asButton
+import com.loonext.android.ui.common.holdSpace
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberCsvSave
 import com.loonext.android.ui.common.userMessage
@@ -220,17 +222,6 @@ fun BillingSection(
     // number they act on: that is where somebody goes when a line is not
     // working, and every role can read the explanation there where
     // /v1/billing/held-numbers is owner-only. See [suspendedNumberNote].
-    // NOT WHILE PAUSED, AND NOT WHILE WE DO NOT KNOW. Enabling a module invoices
-    // immediately (`always_invoice`), so an owner on a paused workspace would be
-    // charged on the spot for the voice module on a line that cannot dial. The
-    // API refuses it, and a control whose only outcome is a refusal is a control
-    // that should not have been drawn. `isRunning` rather than `!isPaused`: an
-    // unanswered read is not permission to sell something.
-    if (canManage && company.billing_writes_enabled && company.plan != null &&
-        company.subscriptionActive && pause.isRunning
-    ) {
-        ModulesCard(scope)
-    }
     if (canManage) {
         SettingsCard(
             title = t("settings.billingPortalTitle"),
@@ -240,7 +231,20 @@ fun BillingSection(
         if (company.subscriptionActive) {
             CancelCard(scope, company, onRefreshCompany, onOpenHelp, pause, onPauseChanged)
         }
-        // Below the way out, like the referral card under it.
+        // Below the way out: it arrives late, and above it would push that button away from a
+        // thumb already on its way there.
+        //
+        // NOT WHILE PAUSED, AND NOT WHILE WE DO NOT KNOW. Enabling a module invoices
+        // immediately (`always_invoice`), so an owner on a paused workspace would be
+        // charged on the spot for the voice module on a line that cannot dial. The
+        // API refuses it, and a control whose only outcome is a refusal is a control
+        // that should not have been drawn. `isRunning` rather than `!isPaused`: an
+        // unanswered read is not permission to sell something.
+        if (company.billing_writes_enabled && company.plan != null &&
+            company.subscriptionActive && pause.isRunning
+        ) {
+            ModulesCard(scope)
+        }
         if (company.plan != null && company.subscriptionActive) {
             PrepaidYearCard(scope, canBuy = company.billing_writes_enabled)
         }
@@ -1429,6 +1433,9 @@ private fun PlanCard(
     // read that has not landed and for one that failed, where `paused == null`
     // was true of both.
     val running = pause.isRunning
+    // Without an answer the card keeps the height of a running plan, so the cancel button under
+    // it doesn't move away from a thumb when the answer lands.
+    val unknown = pause is PauseRead.Loading || pause is PauseRead.Failed
     // The notices already give the date of a plan that is ending or changing.
     val nextBill = fullDate(company.current_period_end).takeIf {
         company.subscriptionActive && !company.cancel_at_period_end && company.pending_plan == null
@@ -1456,22 +1463,32 @@ private fun PlanCard(
             PausedPlanNote(
                 scope, paused, answer, canManage && company.allowed_actions.allows("resume"), onPauseChanged,
             )
-        } else if (running || pause is PauseRead.Unasked) {
+        } else {
             // `Unasked` is here on purpose, and it is the one carve-out. Nobody
             // asked because nobody could: GET /v1/billing/pause is behind
             // `billing.manage`, so for a member this client cannot learn about a
             // pause at all. Blanking the plan's own terms would punish the one
             // reader who has no control on this card to be misled about.
-            Text(
-                planTerms(facts, locale),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }) {
-                Text(t("settings.planFairUse"))
+            Box {
+                Column(Modifier.holdSpace(unknown)) {
+                    Text(
+                        planTerms(facts, locale),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }) {
+                        Text(t("settings.planFairUse"))
+                    }
+                }
+                if (pause is PauseRead.Loading) {
+                    SkeletonList(rows = 1, avatar = false, rowPadding = PaddingValues(vertical = 4.dp))
+                }
+                // Asked and not answered. One sentence for the failure and a way to ask
+                // again.
+                planStateUnknownNote(pause, locale)?.let { note ->
+                    LoadError(note, onRetry = onRetryPause, variant = LoadErrorVariant.Inline)
+                }
             }
-        } else if (pause is PauseRead.Loading) {
-            SkeletonList(rows = 1, avatar = false, rowPadding = PaddingValues(vertical = 4.dp))
         }
         // #523: WHICH LINE IS DOWN, AND WHY — directly under the allowance it is
         // the consequence of.
@@ -1519,11 +1536,6 @@ private fun PlanCard(
                 }
             }
         }
-        // Asked and not answered. One sentence for the failure and a way to ask
-        // again.
-        planStateUnknownNote(pause, locale)?.let { note ->
-            LoadError(note, onRetry = onRetryPause, variant = LoadErrorVariant.Inline)
-        }
         nextBill?.let { date ->
             Text(
                 t("settings.planNextBill", "date" to date),
@@ -1559,9 +1571,11 @@ private fun PlanCard(
         // the read landed, which is why the gate is `running` rather than "no
         // pause in hand". The paused note says the same thing in advance.
         if (canManage && company.billing_writes_enabled && company.subscriptionActive &&
-            running && company.pending_plan == null
+            (running || unknown) && company.pending_plan == null
         ) {
-            ChangePlanControl(scope, company, onRefreshCompany)
+            Box(Modifier.holdSpace(unknown)) {
+                ChangePlanControl(scope, company, onRefreshCompany)
+            }
         }
     }
 }
