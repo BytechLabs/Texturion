@@ -145,7 +145,8 @@ export function SearchablePicker({
           <CommandList id={listId}>
             <CommandEmpty>{emptyLabel ?? t("misc.pickerNoMatch")}</CommandEmpty>
             {offerTyped && (
-              <CommandGroup>
+              // A group with no matching option hides itself, and what was typed matches none.
+              <CommandGroup forceMount>
                 <CommandItem
                   value={`typed ${typed}`}
                   forceMount

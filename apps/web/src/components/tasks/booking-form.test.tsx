@@ -43,6 +43,14 @@ describe("booking a task", () => {
     expect(onBook).toHaveBeenCalledWith({ taskId: "paint", assigneeIds: ["mia"], dates: ["2026-12-22"], start: "08:00", end: "10:00" });
   });
 
+  it("offers what was typed when no task matches it", async () => {
+    const { onBook } = open({ assigneeId: "sam", date: "2026-12-23" });
+    fireEvent.change(await screen.findByPlaceholderText("Search or type a new task"), { target: { value: "Hang the doors" } });
+    fireEvent.click(screen.getByRole("option", { name: "Use “Hang the doors”" }));
+    press("Book");
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ taskId: "Hang the doors", assigneeIds: ["sam"], dates: ["2026-12-23"] }));
+  });
+
   it("books a crew for several whole days", () => {
     const { onBook } = open({ taskId: "paint" });
     press("Sam");
