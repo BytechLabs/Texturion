@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  closeWorkspaceOnPhonesTitle: "Close your workspace from your phone",
+  closeWorkspaceOnPhonesBody: "Owners can now do it in the app, at the bottom of Settings, Workspace. It says what happens to your numbers and data first.",
   exportTaskListTitle: "Take your task list with you",
   exportTaskListBody: "Export CSV in the menu on Tasks saves the tasks on your list as a spreadsheet: customer, phone, address, booked time and who is on it. It's on your phone too.",
   exportTextsAndCallsTitle: "Print or send everything said with a customer",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   registerInTheAppBody: "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer.",
   setupInTheAppTitle: "Set up a business from your phone",
   setupInTheAppBody: "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
-  tasksOneFormTitle: "Make a task in one line",
-  tasksOneFormBody: "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  closeWorkspaceOnPhonesTitle: "Fermez votre espace de travail depuis votre téléphone",
+  closeWorkspaceOnPhonesBody: "Le propriétaire peut maintenant le faire dans l'application, au bas de Paramètres, Espace de travail. Vous y voyez d'abord ce qui arrive à vos numéros et à vos données.",
   exportTaskListTitle: "Emportez votre liste de tâches",
   exportTaskListBody: "Exporter en CSV, dans le menu des Tâches, enregistre votre liste dans un tableur : client, téléphone, adresse, heure planifiée et équipe. Aussi sur votre téléphone.",
   exportTextsAndCallsTitle: "Imprimez ou envoyez tout ce qui a été dit avec un client",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   registerInTheAppBody: "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis.",
   setupInTheAppTitle: "Configurez une entreprise sur votre téléphone",
   setupInTheAppBody: "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
-  tasksOneFormTitle: "Un seul formulaire de tâche",
-  tasksOneFormBody: "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
 };

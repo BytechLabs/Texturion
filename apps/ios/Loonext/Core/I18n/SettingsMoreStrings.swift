@@ -165,7 +165,7 @@ private let settingsMoreNumbersEn: [String: String] = [
     "settingsMore.statusSettingUp": "Setting up",
     "settingsMore.teammate": "Teammate",
     "settingsMore.thisNumber": "this number",
-    "settingsMore.typeToConfirm": "Type {number} to confirm",
+    "settingsMore.typeToConfirm": "Type {text} to confirm",
     "settingsMore.whatYouReach": "What you can reach",
     "settingsMore.whatYouReachDesc":
         "Some of this workspace's numbers are not shared with you. Here is "
@@ -231,7 +231,7 @@ private let settingsMoreNumbersFr: [String: String] = [
     "settingsMore.statusSettingUp": "Configuration en cours",
     "settingsMore.teammate": "Coéquipier",
     "settingsMore.thisNumber": "ce numéro",
-    "settingsMore.typeToConfirm": "Tapez {number} pour confirmer",
+    "settingsMore.typeToConfirm": "Tapez {text} pour confirmer",
     "settingsMore.whatYouReach": "Ce que vous pouvez joindre",
     "settingsMore.whatYouReachDesc":
         "Certains numéros de cet espace de travail ne sont pas partagés avec "

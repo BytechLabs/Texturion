@@ -241,15 +241,15 @@ final class HandoverGateTests: XCTestCase {
         )
     }
 
-    // MARK: - The three screens that answer a demand
+    // MARK: - The screens that answer a demand
 
     /// Every screen has to hand the funnel the kind the SERVER named, because that is
-    /// what the funnel decides off. Two do it by giving the held proof straight back; the
-    /// third rebuilds its proof on every press and has to carry the kind across
+    /// what the funnel decides off. Most do it by giving the held proof straight back; the
+    /// numbers screen rebuilds its proof on every press and has to carry the kind across
     /// deliberately.
     ///
-    /// Named per file rather than derived, because there are three and each answers this
-    /// differently — the same reason `check-sign-out-path` names its native call sites.
+    /// Named per file rather than derived, because they don't all answer this the same
+    /// way — the same reason `check-sign-out-path` names its native call sites.
     /// Every entry is re-checked, so a screen that has moved fails loudly instead of
     /// quietly stopping being covered. The file header on the gate claimed TWO screens
     /// for as long as there were three, and the third is the one that broke.
@@ -262,6 +262,11 @@ final class HandoverGateTests: XCTestCase {
             ),
             (
                 "OwnershipPrompt.swift", "attempt(pending, code: code)",
+                "the sheet is built from the HELD proof and gives that same value back, "
+                    + "so the kind the server named travels with the digits"
+            ),
+            (
+                "CloseWorkspaceCard.swift", "close(proof, code: $0)",
                 "the sheet is built from the HELD proof and gives that same value back, "
                     + "so the kind the server named travels with the digits"
             ),

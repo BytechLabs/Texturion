@@ -23,6 +23,7 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.LinkButton
@@ -48,19 +49,21 @@ private const val COMPANY_NAME_MAX = 200
 /** The space between two settings in one card. */
 private val SETTING_GAP = 20.dp
 
-/** The Workspace page: the business, first texts, what carriers hold, extra contact fields, and a copy of it all. */
+/** The Workspace page: the business, first texts, what carriers hold, extra contact fields, a copy of it all, and closing it. */
 @Composable
 fun WorkspaceSection(
     scope: SettingsScope,
     company: CompanyView,
     onCompanyUpdated: (CompanyView) -> Unit,
     onOpenNumbers: () -> Unit,
+    onClosed: () -> Unit,
 ) {
     BusinessCard(scope, company, onCompanyUpdated)
     NewCustomerCard(scope, company, onCompanyUpdated)
     BusinessIdentificationCard(scope, company.country, onOpenNumbers)
     ContactFieldsCard(scope)
     WorkspaceExportCard(scope)
+    if (scope.role == MemberRole.OWNER) CloseWorkspaceCard(scope, company.name, onClosed)
 }
 
 /**

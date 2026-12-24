@@ -11110,3 +11110,13 @@ The audit log said "Sam removed a member from the workspace" and "Sam changed se
 - **In the business's own time**, written so a spreadsheet sorts it as a date, and in the reader's language.
 - **The tasks on the list and no others**, soonest first, with the done ones after them when the list shows them. There is no limit.
 - **The same menu item on the website and both phones**, for owners and admins only, because a task names a customer.
+
+## D194 - an owner can close the workspace from any app (amends D48, D187)
+
+Closing the business's account existed only on the website, so an owner who runs everything from a phone could open an account in the app and not end it there. Settings search on the phones already found "Close this workspace" and led nowhere.
+
+- **The same card on the website and both phones**, last in the Workspace settings, for the owner only.
+- **It says what happens in the order it matters**: everyone is signed out and billing stops, the phone numbers are gone today and can't be got back, everything else is erased in 30 days, and what the law has us keep. "Export your data first" is right there.
+- **The owner types the business's name**, in any case, because the numbers can't be got back. The server asks for a code as well unless the owner has just used their authenticator app.
+- **One dialog at a time.** The code replaces the closing dialog instead of opening on top of it.
+- **How to undo it is in the email**, which reaches the owner after they have been signed out. The dialog says so instead of offering a second address to write to.

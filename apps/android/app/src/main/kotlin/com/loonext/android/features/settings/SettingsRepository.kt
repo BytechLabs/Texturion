@@ -375,6 +375,16 @@ class SettingsRepository(
         api.delete("/v1/members/me", companyId = companyId)
     }
 
+    /** Owner only. [code] is the #537 confirmation, sent once the server has asked for it. */
+    suspend fun closeWorkspace(companyId: String, code: String?) {
+        api.raw(
+            "DELETE",
+            "/v1/company",
+            body = code?.let { buildJsonObject { put("confirmation_code", it) }.toString() },
+            companyId = companyId,
+        )
+    }
+
     // -- two-factor (#314) --------------------------------------------------
     //
     // Enrolment itself is SupabaseAuth's (GoTrue directly, the D8 boundary).

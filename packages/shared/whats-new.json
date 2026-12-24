@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "closeWorkspaceOnPhones",
+      "date": "2026-12-24",
+      "href": "/settings/workspace",
+      "en": {
+        "title": "Close your workspace from your phone",
+        "body": "Owners can now do it in the app, at the bottom of Settings, Workspace. It says what happens to your numbers and data first."
+      },
+      "fr": {
+        "title": "Fermez votre espace de travail depuis votre téléphone",
+        "body": "Le propriétaire peut maintenant le faire dans l'application, au bas de Paramètres, Espace de travail. Vous y voyez d'abord ce qui arrive à vos numéros et à vos données."
+      }
+    },
+    {
       "id": "exportTaskList",
       "date": "2026-12-24",
       "href": "/tasks",

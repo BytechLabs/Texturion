@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.closeWorkspaceOnPhonesTitle" to "Close your workspace from your phone",
+        "whatsNew.closeWorkspaceOnPhonesBody" to "Owners can now do it in the app, at the bottom of Settings, Workspace. It says what happens to your numbers and data first.",
         "whatsNew.exportTaskListTitle" to "Take your task list with you",
         "whatsNew.exportTaskListBody" to "Export CSV in the menu on Tasks saves the tasks on your list as a spreadsheet: customer, phone, address, booked time and who is on it. It's on your phone too.",
         "whatsNew.exportTextsAndCallsTitle" to "Print or send everything said with a customer",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.registerInTheAppBody" to "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer.",
         "whatsNew.setupInTheAppTitle" to "Set up a business from your phone",
         "whatsNew.setupInTheAppBody" to "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
-        "whatsNew.tasksOneFormTitle" to "Make a task in one line",
-        "whatsNew.tasksOneFormBody" to "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.closeWorkspaceOnPhonesTitle" to "Fermez votre espace de travail depuis votre téléphone",
+        "whatsNew.closeWorkspaceOnPhonesBody" to "Le propriétaire peut maintenant le faire dans l'application, au bas de Paramètres, Espace de travail. Vous y voyez d'abord ce qui arrive à vos numéros et à vos données.",
         "whatsNew.exportTaskListTitle" to "Emportez votre liste de tâches",
         "whatsNew.exportTaskListBody" to "Exporter en CSV, dans le menu des Tâches, enregistre votre liste dans un tableur : client, téléphone, adresse, heure planifiée et équipe. Aussi sur votre téléphone.",
         "whatsNew.exportTextsAndCallsTitle" to "Imprimez ou envoyez tout ce qui a été dit avec un client",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.registerInTheAppBody" to "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis.",
         "whatsNew.setupInTheAppTitle" to "Configurez une entreprise sur votre téléphone",
         "whatsNew.setupInTheAppBody" to "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
-        "whatsNew.tasksOneFormTitle" to "Un seul formulaire de tâche",
-        "whatsNew.tasksOneFormBody" to "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
     )
 }

@@ -669,7 +669,7 @@ private fun ReleaseNumberDialog(
                     .padding(top = 10.dp),
                 singleLine = true,
                 enabled = !pending,
-                label = { Text(t("settingsMore.typeToConfirm", "number" to display)) },
+                label = { Text(t("settingsMore.typeToConfirm", "text" to display)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             )
         },

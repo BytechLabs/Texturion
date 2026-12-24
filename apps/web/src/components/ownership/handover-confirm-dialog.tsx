@@ -91,8 +91,8 @@ export function HandoverConfirmDialog({
   // authenticator code has rotated by then, so pressing it again was guaranteed to fail
   // — and on the emailed path it spent another of the five attempts doing so.
   useEffect(() => {
-    if (rejected) setCode("");
-  }, [rejected]);
+    if (rejected && !pending) setCode("");
+  }, [rejected, pending]);
 
   const valid = isHandoverCode(code);
 
@@ -147,7 +147,7 @@ export function HandoverConfirmDialog({
               disabled={!valid || pending}
               onClick={() => onConfirm(code)}
             >
-              {pending ? HANDOVER_CONFIRM_SUBMITTING : say(HANDOVER_CONFIRM_SUBMIT)}
+              {say(pending ? HANDOVER_CONFIRM_SUBMITTING : HANDOVER_CONFIRM_SUBMIT)}
             </Button>
           </span>
         </DialogFooter>

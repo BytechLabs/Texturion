@@ -412,6 +412,14 @@ struct SettingsRepository: Sendable {
         try await api.delete("/v1/members/me", companyId: companyId)
     }
 
+    /// Owner only. `code` is the #537 confirmation, sent once the server has asked for it.
+    func closeWorkspace(_ companyId: String, code: String?) async throws {
+        let body = try code.map {
+            try JSONEncoder().encode(JSONValue.object(["confirmation_code": .string($0)]))
+        }
+        _ = try await api.raw("DELETE", "/v1/company", body: body, companyId: companyId)
+    }
+
     // MARK: - Two-factor (#314)
     //
     // Enrolment itself is SettingsAuthClient's (GoTrue directly, the D8
