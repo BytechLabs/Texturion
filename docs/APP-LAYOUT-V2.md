@@ -545,8 +545,7 @@ it instead of creating an inheritance cycle.
   message scroll region inside their fixed-height containers. The in-thread filter and Events view
   operate on already-loaded/refetched page data (D9 refetch-by-ID); Attachments lazy-loads
   thumbnails with blur-up. Signed URLs are short-lived and generated on demand (D7). Route-level
-  code splitting; Board/Calendar/Map task views and the map's `react-leaflet` stay lazy client
-  islands (HOME-AND-VIEWS). The UI must never make a tradesperson wait.
+  code splitting. The UI must never make a tradesperson wait.
 
 **On-brand / honest (locks, restated):** petrol `#0F766E` + warm stone + Inter only; **one petrol
 *control* per region** (rail active pill · list "New" · composer send — never two controls in view).

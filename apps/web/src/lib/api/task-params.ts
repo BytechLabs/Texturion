@@ -6,10 +6,6 @@ import type { TaskListFilters } from "./task-filters";
  */
 export type TaskListRequest = TaskListFilters & {
   limit?: number;
-  schedule_after?: string;
-  schedule_before?: string;
-  include_count?: boolean;
-  calendar_undated?: boolean;
 };
 
 /**
@@ -18,7 +14,7 @@ export type TaskListRequest = TaskListFilters & {
 export function taskListKeyFilters(request: TaskListRequest): TaskListRequest {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(request)) {
-    if (value === undefined || (value === false && key !== "confirmed" && key !== "scheduled")) continue;
+    if (value === undefined || value === false) continue;
     if (Array.isArray(value) && value.length === 0) continue;
     out[key] = value;
   }
@@ -36,29 +32,12 @@ export function taskSearchParams(
     conversation_id: filters.conversation_id,
     due_before: filters.due_before,
     due_after: filters.due_after,
-    due_on_before: filters.due_on_before,
-    due_on_after: filters.due_on_after,
-    schedule_after: filters.schedule_after,
-    schedule_before: filters.schedule_before,
-    include_count: filters.include_count || undefined,
-    calendar_undated: filters.calendar_undated || undefined,
-    overdue: filters.overdue ? true : undefined,
-    confirmed: filters.confirmed,
-    scheduled: filters.scheduled,
-    has_location: filters.has_location ? true : undefined,
     q: filters.q,
     priority:
       filters.priority && filters.priority.length > 0
         ? filters.priority.join(",")
         : undefined,
     tag_id: filters.tag_id,
-    sort: filters.sort && filters.sort !== "created" ? filters.sort : undefined,
-    contact_id: filters.contact_id,
-    created_by: filters.created_by,
-    source: filters.source,
-    source_line_id: filters.source_line_id,
-    has_attachments: filters.has_attachments ? true : undefined,
-    has_references: filters.has_references ? true : undefined,
     limit: filters.limit,
     cursor,
   };

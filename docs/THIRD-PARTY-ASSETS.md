@@ -49,13 +49,6 @@ which fails when a font is loaded without a license on file.
 Lucide; the codebase uses Lucide alone. Checked rather than assumed, because
 assuming is what produced #429. No row is needed until one is added.
 
-## Maps and geocoding
-
-| Asset | Obligation | Where satisfied |
-|---|---|---|
-| Basemap tiles | A provider's terms must permit a **paid product** to serve their tiles | **Nothing is shipped.** The Map has no basemap until a provider is configured, and `apps/web/src/lib/maps/basemap.ts` plus `apps/android/app/src/main/kotlin/com/loonext/android/features/tasks/Basemap.kt` both *refuse* `tile.openstreetmap.org` even if configured, so the violation cannot return through a copied `.env`. See `docs/MAP-TILES.md` (#428) |
-| iOS map | Apple's platform terms | `TaskMapView.swift` uses MapKit, so it never needed a key or a tile licence |
-
 ## AI models (Workers AI)
 
 We call Cloudflare's hosted inference. **We do not download, host, redistribute

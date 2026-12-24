@@ -1,7 +1,5 @@
 "use client";
 
-import { useId, useState } from "react";
-
 import { useConfirmLeaving } from "@/lib/softphone/leave-call";
 
 import {
@@ -9,10 +7,8 @@ import {
   CalendarDays,
   Check,
   CheckSquare,
-  ChevronDown,
   ChevronsUpDown,
   CreditCard,
-  Ellipsis,
   Inbox as InboxIcon,
   PanelLeft,
   PhoneIncoming,
@@ -44,7 +40,6 @@ import type { Capability, MemberRole } from '@loonext/shared';
 
 import { useT } from '@/i18n/provider';
 import type { MessageKey, Translate } from '@/i18n/provider';
-import { useSavedViews } from "@/lib/api/saved-views";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
@@ -91,7 +86,7 @@ const TASKS: NavRow = { labelKey: "shell.navTasks", href: "/tasks", icon: CheckS
 const PLANNER: NavRow = { labelKey: "shell.navPlanner", href: "/tasks/planner", icon: CalendarDays, needs: "conversations.read" };
 const CONTACTS: NavRow = { labelKey: "shell.navContacts", href: "/contacts", icon: Users, needs: "conversations.read" };
 const TRASH: NavRow = { labelKey: "shell.navTrash", href: "/trash", icon: Trash2, needs: "records.delete" };
-const FOCUS = [FOR_YOU, LOU, INBOX, CALLS, TASKS, CONTACTS, TRASH];
+const FOCUS = [FOR_YOU, LOU, INBOX, CALLS, TASKS, PLANNER, CONTACTS, TRASH];
 
 /**
  * #315: what a role with no inbox gets instead of an empty nav.
@@ -249,9 +244,8 @@ export function Sidebar({
   const canRead = roleHasCapability(role, "conversations.read");
 
   function renderRow(row: NavRow) {
-    const inTaskShortcut = pathname.startsWith("/tasks/planner") || pathname.startsWith("/tasks/views/");
     const active = isNavActive(pathname, row.href)
-      && (row !== TASKS || !inTaskShortcut)
+      && (row !== TASKS || pathname !== PLANNER.href)
       && (row !== INBOX || pathname !== SCHEDULED.href);
     return <NavItem key={row.href} row={row} active={active} count={navCounts[row.href]} collapsed={collapsed} t={t} />;
   }
@@ -458,7 +452,8 @@ export function Sidebar({
                   </ul>
                 </PhoneLineNavigation>
                 <SidebarDivider rail={collapsed} />
-                <TaskNavigation collapsed={collapsed} taskLink={renderRow(TASKS)} plannerLink={renderRow(PLANNER)} pathname={pathname} />
+                {renderRow(TASKS)}
+                {renderRow(PLANNER)}
                 {renderRow(CONTACTS)}
               </>
             ) : navRows.filter((row) => row !== TRASH).map(renderRow)}
@@ -503,97 +498,4 @@ export function Sidebar({
 
 function SidebarDivider({ rail }: { rail: boolean }) {
   return <hr className={cn("my-2 border-app-line", rail ? "mx-2.5" : "mx-[11px]")} />;
-}
-
-function TaskNavigation({
-  collapsed,
-  taskLink,
-  plannerLink,
-  pathname,
-}: {
-  collapsed: boolean;
-  taskLink: React.ReactNode;
-  plannerLink: React.ReactNode;
-  pathname: string;
-}) {
-  const t = useT();
-  const { data } = useSavedViews("tasks");
-  const [open, setOpen] = useState(true);
-  const shortcutsId = useId();
-  const views = data?.data ?? [];
-  const activeShortcut = pathname === PLANNER.href || pathname.startsWith("/tasks/views/");
-
-  if (collapsed) {
-    return (
-      <div className="group/tasks relative">
-        {taskLink}
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger
-                aria-label={t("shell.taskShortcuts")}
-                aria-current={activeShortcut ? "page" : undefined}
-                className={cn(
-                  "absolute -right-1 top-0 grid size-5 place-items-center rounded border border-app-line focus-visible:ring-2 focus-visible:ring-ring",
-                  activeShortcut
-                    ? "bg-app-tint text-app-olive-deep"
-                    : "bg-app-paper text-app-ink opacity-0 focus:opacity-100 data-[state=open]:opacity-100 group-hover/tasks:opacity-100 group-focus-within/tasks:opacity-100",
-                )}
-              >
-                <Ellipsis className="size-3.5" aria-hidden />
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="right">{t("shell.taskShortcuts")}</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent side="right" align="start" className="w-52">
-            <DropdownMenuItem asChild><Link href={PLANNER.href}>{t(PLANNER.labelKey)}</Link></DropdownMenuItem>
-            {views.length > 0 && <DropdownMenuLabel>{t("shell.savedTaskViews")}</DropdownMenuLabel>}
-            {views.map((view) => (
-              <DropdownMenuItem key={view.id} asChild><Link className="truncate" href={`/tasks/views/${view.id}`}>{view.name}</Link></DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <div className="relative [&>a]:pr-8">
-        {taskLink}
-        <button
-          type="button"
-          className="absolute right-1 top-1 grid size-7 place-items-center rounded-md text-app-muted hover:bg-app-line-soft focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={t("shell.taskShortcuts")}
-          aria-expanded={open}
-          aria-controls={shortcutsId}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <ChevronDown className={cn("size-3.5", !open && "-rotate-90")} aria-hidden />
-        </button>
-      </div>
-      <div id={shortcutsId} hidden={!open} className="ml-4 space-y-px">
-        {plannerLink}
-        {views.length > 0 && (
-          <div>
-            <p className="px-[11px] pb-1 pt-2 text-[11px] font-medium text-app-muted">{t("shell.savedTaskViews")}</p>
-            {views.map((view) => {
-              const href = `/tasks/views/${view.id}`;
-              const active = pathname === href;
-              return (
-                <Link key={view.id} href={href} aria-current={active ? "page" : undefined} className={cn(
-                  "relative block truncate rounded-[9px] px-[11px] py-2 text-[13px] font-medium",
-                  active
-                    ? "bg-app-tint font-semibold text-app-olive-deep before:absolute before:left-0 before:top-[7px] before:bottom-[7px] before:w-[3px] before:rounded-r-[3px] before:bg-app-olive before:content-['']"
-                    : "text-app-ink-soft hover:bg-app-line-soft",
-                )}>
-                  {view.name}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
 }

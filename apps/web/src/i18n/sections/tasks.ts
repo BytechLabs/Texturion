@@ -12,18 +12,13 @@
  *
  * Grouped by the screen a translator would be looking at, not alphabetically:
  * the shared task vocabulary first (it is the reason "Done" is one word here
- * and three keys — a status pill, a button that marks one done, and a board
- * column of finished ones are three different French words), then each surface.
+ * and three keys: a status, a button that marks one done and a heading over
+ * finished ones are three different French words), then each surface.
  */
 import type { Translated } from "../translated";
 
 export const tasksEn = {
-  taskPresets: "Task views",
-  allTasks: "All tasks",
-  myWork: "My work",
-  customTasks: "Custom view",
   scheduledTime: "Scheduled time",
-  columns: "Columns",
   planner: "Planner",
   planToBook: "To book",
   planAllBooked: "Every open task is booked.",
@@ -59,13 +54,8 @@ export const tasksEn = {
   planWarnHours: "Outside working hours",
   planWarnTravel: "Needs {minutes} more min to drive there",
   planWarnWindow: "Outside the customer's hours",
-  dispatchAdded: "Scheduled",
-  dispatchRemoved: "Unscheduled",
-  publishedWorkTime: "Scheduled {hours} for {title}",
-  noCalendarDateCount: "{count} matching tasks without a deadline or booking",
-  noCalendarDateOne: "1 matching task without a deadline or booking",
   // -------------------------------------------------------------------------
-  // Shared task vocabulary — read by more than one of the four views.
+  // Shared task vocabulary.
   // -------------------------------------------------------------------------
   unassigned: "Unassigned",
   teammate: "Teammate",
@@ -76,31 +66,28 @@ export const tasksEn = {
   statusDone: "Done",
   overdue: "Overdue",
   calendarHold: "Calendar needs a decision",
-  /** Read aloud before the date, so overdue is not colour-only (WCAG 1.4.1). */
-  overdueSrPrefix: "Overdue: ",
   today: "Today",
   tomorrow: "Tomorrow",
+  thisWeek: "This week",
+  nextWeek: "Next week",
+  later: "Later",
+  noDate: "No date",
+  dueWhen: "Due {when}",
+  assign: "Assign",
   markDone: "Mark done",
   markNotDone: "Mark not done",
   /** Appended to the signed-in member's own name in a picker. */
   youSuffix: " (you)",
-  openConversation: "Open conversation",
   tasksLoadFailed:
     "We couldn't load your tasks. Check your connection and try again.",
 
   // -------------------------------------------------------------------------
   // The calm empty state.
   // -------------------------------------------------------------------------
-  emptyFiltered: "Nothing on this list.",
-  /** #718: your own list is empty; the workspace may not be. */
-  emptyMine: "Nothing open is assigned to you.",
-  emptyMineDone: "You have not finished any tasks yet.",
-  emptyMineAny: "No tasks are assigned to you.",
-  emptySeeAll: "See all tasks",
-  emptyTitle: "No tasks yet.",
+  emptyFiltered: "No tasks match.",
+  emptyTitle: "No open tasks.",
   emptyBody:
-    "Add one with New task, or promote a message from its ⋯ menu in a " +
-    "conversation.",
+    "Add one with New task, or turn a customer's text into one from its ⋯ menu.",
 
   // -------------------------------------------------------------------------
   // New task (#689): a task with no text or call behind it.
@@ -112,10 +99,7 @@ export const tasksEn = {
   newTaskMore: "More",
   newTaskDueZone: "Time in {zone}, your workspace's time zone.",
   newTaskDueInvalid: "That time does not exist in the workspace time zone. Pick another.",
-  calendarCreateDay: "New task on {date}",
-  calendarCreateSlot: "New task on {date} at {time}",
   newTaskNotesLabel: "Notes",
-  newTaskFor: "For {name}",
   newTaskInThisConversation: "Linked to this conversation",
   newTaskCreate: "Create task",
   newTaskCreated: "Task created.",
@@ -127,46 +111,27 @@ export const tasksEn = {
   linkedContact: "Contact",
   linkedConversation: "Open the conversation",
 
-  // -------------------------------------------------------------------------
-  // The /tasks page and its view switcher.
-  // -------------------------------------------------------------------------
   pageTitle: "Tasks",
-  viewAria: "Task view",
-  viewList: "List",
-  viewBoard: "Board",
-  viewCalendar: "Calendar",
-  viewMap: "Map",
 
   // -------------------------------------------------------------------------
-  // The filter bar: tabs, search, chips, the `+ Filter` popover.
+  // The search and filters above the list.
   // -------------------------------------------------------------------------
-  statusTabsAria: "Task status",
-  tabOpen: "Open",
-  tabMine: "Mine",
-  tabAll: "All",
-  tabDone: "Done",
   searchPlaceholder: "Search tasks",
-  searchAria: "Search tasks by title",
   clearSearch: "Clear search",
-  /** The chip label when a member has no display name of their own. */
-  assigneeChipFallback: "Assignee",
-  dueToday: "Due today",
-  dueThisWeek: "Due this week",
   removeFilterAria: "Remove {label} filter",
-  addFilterAria: "Add filter",
   filter: "Filter",
-  filterPlaceholder: "Filter by…",
-  noFilters: "No filters.",
-  /** A second word somebody might type to find the unassigned filter. */
-  keywordNobody: "nobody",
+  everyone: "Everyone",
+  justMe: "Just me",
+  clearFilters: "Clear filters",
+  showAll: "Show all tasks",
 
   // -------------------------------------------------------------------------
   // The selection bar over the list (#478).
   // -------------------------------------------------------------------------
-  bulkSelectThese: "Select these {count}",
-  bulkSelectAllMatching: "Select all matching",
-  bulkAssign: "Assign",
   bulkMore: "More",
+  selectTasks: "Select tasks",
+  selectedCount: "{count} selected",
+  selectAll: "Select all {count}",
   bulkVerbMarkedDone: "Marked done",
   bulkVerbMarkedNotDone: "Marked not done",
   bulkVerbAssigned: "Assigned",
@@ -176,98 +141,32 @@ export const tasksEn = {
   bulkFailed: "That didn't go through. Nothing was changed.",
 
   // -------------------------------------------------------------------------
-  // The List view.
+  // The list.
   // -------------------------------------------------------------------------
   columnTask: "Task",
-  columnStatus: "Status",
   selectRowAria: "Select {title}",
-  statusChangeAria: "Status of {title}: {status}. Change status",
-  statusChangedDone: "Task marked done",
-  statusChangedOpen: "Task reopened",
   loadingMore: "Loading…",
   loadMore: "Load more",
+  showMore: "Show {count} more",
+  showDone: "Show done",
+  hideDone: "Hide done",
+  nothingDone: "Nothing is done yet.",
+  markedDone: "Marked done.",
+  openInPlanner: "Booked {when}. Open in Planner",
+  directions: "Directions",
+  directionsFirst: "Directions to the first {count}",
 
   // -------------------------------------------------------------------------
-  // The Board view.
+  // The moves in a task's menu.
   // -------------------------------------------------------------------------
-  boardColumnToDo: "To do",
-  boardColumnDone: "Done",
-  boardColumnAria: "{title} column, {count} tasks",
-  boardNothingDone: "Nothing done yet.",
-  boardNothingToDo: "Nothing to do.",
-  boardMoveToToDo: "Move to To do",
-  boardMoveToDone: "Move to Done",
-
-  // -------------------------------------------------------------------------
-  // The Calendar view.
-  // -------------------------------------------------------------------------
-  calendarPreviousWeek: "Previous week",
-  calendarPreviousMonth: "Previous month",
-  calendarNextWeek: "Next week",
-  calendarNextMonth: "Next month",
-  calendarRangeAria: "Calendar range",
-  calendarRangeMonth: "Month",
-  calendarRangeWeek: "Week",
-  dowSun: "Sun",
-  dowMon: "Mon",
-  dowTue: "Tue",
-  dowWed: "Wed",
-  dowThu: "Thu",
-  dowFri: "Fri",
-  dowSat: "Sat",
-  calendarLoadFailed:
-    "We couldn't load your scheduled tasks. Check your connection and try " +
-    "again.",
-  /**
-   * Three keys because the middle one is emphasised in the markup. Split at the
-   * emphasis rather than at a clause, so the French can put "date d'échéance"
-   * where French puts it.
-   */
-  calendarEmptyBefore:
-    "No tasks are scheduled in this range. A task appears here once it has a ",
-  calendarEmptyDueDate: "due date",
-  calendarEmptyAfter:
-    ". Set one on a task from its row, the checklist, or its detail drawer, " +
-    "then drag it between days to reschedule.",
   rescheduleDayEarlier: "A day earlier",
   rescheduleDayLater: "A day later",
   rescheduleWeekLater: "A week later",
-  rescheduleAria: "Reschedule {title}",
 
-  // -------------------------------------------------------------------------
-  // The Map view and its lazy Leaflet island.
-  // -------------------------------------------------------------------------
-  mapGeoUnsupported: "Your browser can't share a location.",
-  mapGeoFailed:
-    "We couldn't get your location. Check your browser's permission.",
-  mapLoadFailed: "We couldn't load the map. Check your connection and try again.",
-  mapOnTheMap: "on the map",
-  mapWithoutLocation: "without a map pin",
-  mapAddressLookupPaused:
-    "Automatic address lookup is paused, so new addresses won't appear on the map.",
-  mapLocating: "Locating…",
-  mapNearMe: "Near me",
-  mapNoMappedAddress: "No task addresses on the map yet",
-  mapUnlocatedOne: "1 task has no map pin.",
-  mapUnlocatedMany: "{count} tasks have no map pin.",
-  mapYouAreHere: "You are here",
-  mapTilesFailing:
-    "The street background isn't loading right now. Task pins are still exact, " +
-    "and we're looking at it.",
-  mapOpenTask: "Open task",
-  mapDirections: "Directions",
-  mapToday: "Today",
-  mapTomorrow: "Tomorrow",
-  mapPickDay: "Pick a day",
-  mapAllOpen: "All dates",
-  mapOpenRoute: "Open route in Maps",
-  mapStops: "Stops",
-  mapRouteLimit: "The route opens with the first 9 stops.",
-  mapConfirmed: "Confirmed",
+  confirmed: "Confirmed",
   chooseCustomer: "Choose customer",
   removeCustomer: "Remove customer",
   anyTime: "Any time",
-  notConfirmed: "Not confirmed",
   markConfirmed: "Mark confirmed",
   clearConfirmation: "Clear confirmation",
   repeatTextCustomer: "Text {name} before each visit",
@@ -278,9 +177,6 @@ export const tasksEn = {
   histCustomer: "{by} changed the customer",
   histDueDay: "{by} changed the due date to {date}",
   correctionCancel: "Don't send",
-  mapTasksHere: "{count} tasks here",
-  mapMoreZoomIn: "+{count} more, zoom in",
-  mapZoomIn: "Zoom in",
 
   // -------------------------------------------------------------------------
   // The task detail panel — the drawer and the /tasks/[id] route.
@@ -338,8 +234,6 @@ export const tasksEn = {
   descriptionPlaceholder: "Add details for your crew…",
   attachments: "Attachments",
   activity: "Activity",
-  noActivity: "No activity yet. Post a note below to start a discussion.",
-  taskUpdated: "Task updated",
   deleteConfirmTitle: "Delete this task?",
   deleteConfirmBody:
     "This task has {summary}. Deleting it removes the task and its activity " +
@@ -416,21 +310,9 @@ export const tasksEn = {
   // -------------------------------------------------------------------------
   // Taking the work away as a file (#304).
   // -------------------------------------------------------------------------
-  exportOutstanding: "Export outstanding work",
-  exportFinished: "Export finished work",
-  exportAll: "Export all work",
-  exportNote:
-    "A file of this work for your records. It covers the whole workspace, not " +
-    "just your own tasks, and it is put together in the background.",
-  exportAlreadyBuilding:
-    "One is already being put together. It will appear in Settings › Data " +
-    "export.",
-  exportStarted:
-    "Being put together now. It will appear in Settings › Data export.",
-  exportFailed: "That could not be started.",
   exportList: "Export this list",
   exportListNote:
-    "Downloads a spreadsheet of the tasks in this view, with the filters you have set.",
+    "Downloads a spreadsheet of the tasks in this list, with the filters you have set.",
   exportDownloadFailed: "The export could not be downloaded. Try again.",
 
   // -------------------------------------------------------------------------
@@ -466,8 +348,6 @@ export const tasksEn = {
   eventDeleted: "{by} removed this task",
   eventAttachmentAdded: "{by} attached a file",
   eventAttachmentRemoved: "{by} removed a file",
-  /** The due instant inside `eventDueSet`, when it falls on the current day. */
-  eventDueToday: "today {time}",
 
   // -------------------------------------------------------------------------
   // A task's own history and comments (#689).
@@ -506,9 +386,6 @@ export const tasksEn = {
   commentActionsAria: "Comment actions",
   commentSaveFailed: "Couldn't save your change.",
   commentDeleteFailed: "Couldn't delete the comment.",
-  activityEmpty: "Nothing yet. Add a comment below.",
-  activityEarlier: "Show earlier",
-  activityLoadFailed: "Couldn't load the activity.",
 
   // -------------------------------------------------------------------------
   // /scheduled — everything the workspace has queued (#233).
@@ -528,15 +405,7 @@ export const tasksEn = {
   priorityNormal: "Normal",
   priorityLow: "Low",
   priorityNone: "None",
-  priorityMany: "Priority · {count}",
-  setPriority: "Set priority",
-  sortHeading: "Sort",
-  sortCreated: "Newest",
-  sortDue: "Due date",
-  sortPriority: "Priority",
-  sortedBy: "Sort: {sort}",
   labels: "Tags",
-  label: "Tag",
   addLabel: "Add tag",
   addOrCreateLabel: "Add or create a tag",
   createLabelNamed: "Create “{name}”",
@@ -577,7 +446,6 @@ export const tasksEn = {
   repeatOnDay: "On day {date}",
   repeatOnNth: "On the {nth} {day}",
   repeatPause: "Pause",
-  repeatResume: "Resume",
   repeatPausedTag: "Paused",
   repeatPickEndDate: "Set end date",
   repeatStop: "Stop repeating",
@@ -623,43 +491,8 @@ export const tasksEn = {
   refTasks: "Tasks",
   refContacts: "Customers",
   refConversations: "Conversations",
-  aCustomer: "a customer",
-  refInNote: "{by} referred to this in a note on the conversation with {customer}",
-  refInTask: "{by} referred to this from {task}",
-  refInComment: "{by} referred to this in a comment",
-  refOutContact: "Linked to customer {customer}",
-  refOutConversation: "Linked to the conversation with {customer}",
-  refOutTask: "Linked to {task}",
   customer: "Customer",
-  createdBy: "Made by",
-  createdByMe: "Me",
-  chipCreatedBy: "Made by {name}",
-  source: "Source",
-  sourceText: "A text",
-  sourceCall: "A call",
-  sourceNone: "Neither",
-  chipSource: "From {source}",
-  carries: "Carries",
-  hasFiles: "Has files",
-  hasLinks: "Referenced",
-  dueRange: "Due range",
-  dueFrom: "Due from",
-  dueTo: "Due until",
-  chipDueRange: "Due {from} to {to}",
-  chipDueFrom: "Due from {date}",
-  chipDueUntil: "Due until {date}",
-  groupHeading: "Group the board",
-  groupStatus: "Status",
-  groupAssignee: "Person",
-  groupPriority: "Priority",
-  chipGroupedBy: "Grouped by {group}",
-  sortUpdated: "Recently changed",
-  views: "Views",
-  viewsAria: "Saved views",
   viewsNone: "No saved views yet.",
-  viewDelete: "Delete “{name}”",
-  viewSaveDescription: "Keeps the filters, the sort and the board grouping you have on screen.",
-  viewShareNote: "Everyone in the workspace sees it in their Views menu.",
   links: "Links",
   linksAria: "Linked tasks",
   linkAdd: "Add link",
@@ -679,15 +512,10 @@ export const tasksEn = {
   histRemoveParent: "{by} took this out of {task}",
   histRemoveSubTask: "{by} removed sub-task {task}",
   linkedTasks: "Linked tasks",
-  linkedTasksEmpty: "No tasks linked yet.",
   linkedHowMentioned: "Mentioned in a note",
   linkedHowPointsAt: "Refers to this",
-  quickAdd: "Quick add",
-  quickAddPlaceholder: "Fix furnace @rehman tomorrow 9am #urgent",
   quickAddHint: "Write it the way you would say it. Days and times are read in English: tomorrow 9am, friday, in 2 days.",
-  quickAddAria: "Describe the task in one line",
   quickUnderstood: "What I understood",
-  quickNothing: "Just a title so far.",
   quickTitle: "Title",
   quickAssignee: "Assigned to",
   quickDue: "Due",
@@ -695,8 +523,6 @@ export const tasksEn = {
   quickLabels: "Tags",
   quickStays: "{words} stays in the title",
   quickNeedsTitle: "Add a title to save.",
-  quickAdd_confirm: "Add task",
-  quickMore: "More options",
 } as const;
 
 /**
@@ -710,12 +536,7 @@ export const tasksEn = {
  * pile of them.
  */
 export const tasksFr: Translated<typeof tasksEn> = {
-  taskPresets: "Vues des tâches",
-  allTasks: "Toutes les tâches",
-  myWork: "Mon travail",
-  customTasks: "Vue personnalisée",
   scheduledTime: "Heure prévue",
-  columns: "Colonnes",
   planner: "Planificateur",
   planToBook: "À planifier",
   planAllBooked: "Toutes les tâches ouvertes sont planifiées.",
@@ -751,11 +572,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planWarnHours: "Hors des heures de travail",
   planWarnTravel: "Il manque {minutes} min pour s'y rendre",
   planWarnWindow: "Hors des disponibilités du client",
-  dispatchAdded: "Planifié",
-  dispatchRemoved: "Non planifié",
-  publishedWorkTime: "{title}, prévu de {hours}",
-  noCalendarDateCount: "{count} tâches correspondantes sans échéance ni réservation",
-  noCalendarDateOne: "1 tâche correspondante sans échéance ni réservation",
   // -------------------------------------------------------------------------
   // Shared task vocabulary.
   // -------------------------------------------------------------------------
@@ -768,28 +584,27 @@ export const tasksFr: Translated<typeof tasksEn> = {
   statusDone: "Terminée",
   overdue: "En retard",
   calendarHold: "Décision de calendrier requise",
-  overdueSrPrefix: "En retard : ",
   today: "Aujourd'hui",
   tomorrow: "Demain",
+  thisWeek: "Cette semaine",
+  nextWeek: "La semaine prochaine",
+  later: "Plus tard",
+  noDate: "Sans date",
+  dueWhen: "Échéance : {when}",
+  assign: "Assigner",
   markDone: "Marquer comme terminée",
   markNotDone: "Marquer comme non terminée",
   youSuffix: " (vous)",
-  openConversation: "Ouvrir la conversation",
   tasksLoadFailed:
     "Impossible de charger vos tâches. Vérifiez votre connexion et réessayez.",
 
   // -------------------------------------------------------------------------
   // La liste vide.
   // -------------------------------------------------------------------------
-  emptyFiltered: "Rien dans cette liste.",
-  emptyMine: "Aucune tâche ouverte ne vous est assignée.",
-  emptyMineDone: "Vous n'avez encore terminé aucune tâche.",
-  emptyMineAny: "Aucune tâche ne vous est assignée.",
-  emptySeeAll: "Voir toutes les tâches",
-  emptyTitle: "Aucune tâche pour le moment.",
+  emptyFiltered: "Aucune tâche ne correspond.",
+  emptyTitle: "Aucune tâche ouverte.",
   emptyBody:
-    "Ajoutez-en une avec Nouvelle tâche, ou promouvez un message depuis son " +
-    "menu ⋯ dans une conversation.",
+    "Ajoutez-en une avec Nouvelle tâche, ou à partir du texto d'un client, dans son menu ⋯.",
 
   // -------------------------------------------------------------------------
   // Nouvelle tâche (#689) : une tâche sans texto ni appel derrière.
@@ -801,10 +616,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   newTaskMore: "Plus",
   newTaskDueZone: "Heure de {zone}, le fuseau horaire de votre espace de travail.",
   newTaskDueInvalid: "Cette heure n'existe pas dans le fuseau horaire de l'espace de travail. Choisissez-en une autre.",
-  calendarCreateDay: "Nouvelle tâche le {date}",
-  calendarCreateSlot: "Nouvelle tâche le {date} à {time}",
   newTaskNotesLabel: "Notes",
-  newTaskFor: "Pour {name}",
   newTaskInThisConversation: "Liée à cette conversation",
   newTaskCreate: "Créer la tâche",
   newTaskCreated: "Tâche créée.",
@@ -816,44 +628,27 @@ export const tasksFr: Translated<typeof tasksEn> = {
   linkedContact: "Contact",
   linkedConversation: "Ouvrir la conversation",
 
-  // -------------------------------------------------------------------------
-  // La page /tasks et son sélecteur de vue.
-  // -------------------------------------------------------------------------
   pageTitle: "Tâches",
-  viewAria: "Vue des tâches",
-  viewList: "Liste",
-  viewBoard: "Tableau",
-  viewCalendar: "Calendrier",
-  viewMap: "Carte",
 
   // -------------------------------------------------------------------------
   // La barre de filtres.
   // -------------------------------------------------------------------------
-  statusTabsAria: "Statut des tâches",
-  tabOpen: "Ouvertes",
-  tabMine: "Les miennes",
-  tabAll: "Toutes",
-  tabDone: "Terminées",
   searchPlaceholder: "Rechercher des tâches",
-  searchAria: "Rechercher des tâches par titre",
   clearSearch: "Effacer la recherche",
-  assigneeChipFallback: "Responsable",
-  dueToday: "Échéance aujourd'hui",
-  dueThisWeek: "Échéance cette semaine",
   removeFilterAria: "Retirer le filtre {label}",
-  addFilterAria: "Ajouter un filtre",
   filter: "Filtrer",
-  filterPlaceholder: "Filtrer par…",
-  noFilters: "Aucun filtre.",
-  keywordNobody: "personne",
+  everyone: "Tout le monde",
+  justMe: "Moi seulement",
+  clearFilters: "Effacer les filtres",
+  showAll: "Afficher toutes les tâches",
 
   // -------------------------------------------------------------------------
   // La barre de sélection.
   // -------------------------------------------------------------------------
-  bulkSelectThese: "Sélectionner ces {count}",
-  bulkSelectAllMatching: "Sélectionner tout ce qui correspond",
-  bulkAssign: "Assigner",
   bulkMore: "Plus",
+  selectTasks: "Sélectionner des tâches",
+  selectedCount: "Sélection : {count}",
+  selectAll: "Tout sélectionner ({count})",
   bulkVerbMarkedDone: "Marquées comme terminées",
   bulkVerbMarkedNotDone: "Marquées comme non terminées",
   bulkVerbAssigned: "Assignées",
@@ -863,97 +658,32 @@ export const tasksFr: Translated<typeof tasksEn> = {
   bulkFailed: "L'opération n'a pas abouti. Rien n'a été modifié.",
 
   // -------------------------------------------------------------------------
-  // La vue Liste.
+  // La liste.
   // -------------------------------------------------------------------------
   columnTask: "Tâche",
-  columnStatus: "Statut",
   selectRowAria: "Sélectionner {title}",
-  statusChangeAria: "Statut de {title} : {status}. Changer le statut",
-  statusChangedDone: "Tâche marquée comme terminée",
-  statusChangedOpen: "Tâche rouverte",
   loadingMore: "Chargement…",
   loadMore: "Afficher plus",
+  showMore: "Afficher {count} de plus",
+  showDone: "Afficher les tâches terminées",
+  hideDone: "Masquer les tâches terminées",
+  nothingDone: "Rien n'est encore terminé.",
+  markedDone: "Tâche terminée.",
+  openInPlanner: "Planifiée : {when}. Ouvrir dans le planificateur",
+  directions: "Itinéraire",
+  directionsFirst: "Itinéraire des {count} premières",
 
   // -------------------------------------------------------------------------
-  // La vue Tableau.
+  // Les déplacements du menu d'une tâche.
   // -------------------------------------------------------------------------
-  boardColumnToDo: "À faire",
-  boardColumnDone: "Terminées",
-  boardColumnAria: "Colonne {title}, {count} tâches",
-  boardNothingDone: "Rien de terminé pour le moment.",
-  boardNothingToDo: "Rien à faire.",
-  boardMoveToToDo: "Déplacer vers À faire",
-  boardMoveToDone: "Déplacer vers Terminées",
-
-  // -------------------------------------------------------------------------
-  // La vue Calendrier.
-  // -------------------------------------------------------------------------
-  calendarPreviousWeek: "Semaine précédente",
-  calendarPreviousMonth: "Mois précédent",
-  calendarNextWeek: "Semaine suivante",
-  calendarNextMonth: "Mois suivant",
-  calendarRangeAria: "Période du calendrier",
-  calendarRangeMonth: "Mois",
-  calendarRangeWeek: "Semaine",
-  dowSun: "dim",
-  dowMon: "lun",
-  dowTue: "mar",
-  dowWed: "mer",
-  dowThu: "jeu",
-  dowFri: "ven",
-  dowSat: "sam",
-  calendarLoadFailed:
-    "Impossible de charger vos tâches planifiées. Vérifiez votre connexion et " +
-    "réessayez.",
-  calendarEmptyBefore:
-    "Aucune tâche n'est planifiée dans cette période. Une tâche apparaît ici " +
-    "dès qu'elle a une ",
-  calendarEmptyDueDate: "date d'échéance",
-  calendarEmptyAfter:
-    ". Ajoutez-en une depuis la ligne de la tâche, la liste de la conversation " +
-    "ou son panneau de détails, puis faites-la glisser d'un jour à l'autre " +
-    "pour la replanifier.",
   rescheduleDayEarlier: "Un jour plus tôt",
   rescheduleDayLater: "Un jour plus tard",
   rescheduleWeekLater: "Une semaine plus tard",
-  rescheduleAria: "Replanifier {title}",
 
-  // -------------------------------------------------------------------------
-  // La vue Carte.
-  // -------------------------------------------------------------------------
-  mapGeoUnsupported: "Votre navigateur ne peut pas partager de position.",
-  mapGeoFailed:
-    "Impossible d'obtenir votre position. Vérifiez l'autorisation de votre " +
-    "navigateur.",
-  mapLoadFailed:
-    "Impossible de charger la carte. Vérifiez votre connexion et réessayez.",
-  mapOnTheMap: "sur la carte",
-  mapWithoutLocation: "sans repère sur la carte",
-  mapAddressLookupPaused:
-    "La recherche automatique d'adresses est suspendue. Les nouvelles adresses ne s'affichent pas sur la carte.",
-  mapLocating: "Localisation…",
-  mapNearMe: "Près de moi",
-  mapNoMappedAddress: "Aucune adresse de tâche sur la carte pour l'instant",
-  mapUnlocatedOne: "1 tâche n'a pas de repère sur la carte.",
-  mapUnlocatedMany: "{count} tâches n'ont pas de repère sur la carte.",
-  mapYouAreHere: "Vous êtes ici",
-  mapTilesFailing:
-    "Le fond de carte ne se charge pas en ce moment. Les repères des tâches " +
-    "restent exacts et nous examinons la situation.",
-  mapOpenTask: "Ouvrir la tâche",
-  mapDirections: "Itinéraire",
-  mapToday: "Aujourd’hui",
-  mapTomorrow: "Demain",
-  mapPickDay: "Choisir une date",
-  mapAllOpen: "Toutes les dates",
-  mapOpenRoute: "Ouvrir l’itinéraire dans Maps",
-  mapStops: "Arrêts",
-  mapRouteLimit: "L’itinéraire s’ouvre avec les 9 premiers arrêts.",
-  mapConfirmed: "Confirmée",
+  confirmed: "Confirmée",
   chooseCustomer: "Choisir un client",
   removeCustomer: "Retirer le client",
   anyTime: "À toute heure",
-  notConfirmed: "Non confirmée",
   markConfirmed: "Marquer comme confirmée",
   clearConfirmation: "Effacer la confirmation",
   repeatTextCustomer: "Envoyer un texto à {name} avant chaque visite",
@@ -964,9 +694,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   histCustomer: "{by} a changé le client",
   histDueDay: "{by} a changé la date d’échéance pour le {date}",
   correctionCancel: "Ne pas envoyer",
-  mapTasksHere: "{count} tâches ici",
-  mapMoreZoomIn: "+{count} autres, zoomer",
-  mapZoomIn: "Zoomer",
 
   // -------------------------------------------------------------------------
   // Le panneau de détails.
@@ -1019,10 +746,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   descriptionPlaceholder: "Ajoutez des détails pour votre équipe…",
   attachments: "Pièces jointes",
   activity: "Activité",
-  noActivity:
-    "Aucune activité pour le moment. Publiez une note ci-dessous pour lancer " +
-    "une discussion.",
-  taskUpdated: "Tâche mise à jour",
   deleteConfirmTitle: "Supprimer cette tâche ?",
   deleteConfirmBody:
     "Cette tâche contient {summary}. La supprimer retire la tâche et son " +
@@ -1103,20 +826,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // -------------------------------------------------------------------------
   // Exporter le travail.
   // -------------------------------------------------------------------------
-  exportOutstanding: "Exporter le travail en cours",
-  exportFinished: "Exporter le travail terminé",
-  exportAll: "Exporter tout le travail",
-  exportNote:
-    "Un fichier de ce travail pour vos dossiers. Il couvre tout l'espace de " +
-    "travail, pas seulement vos propres tâches, et il est préparé en " +
-    "arrière-plan.",
-  exportAlreadyBuilding:
-    "Un export est déjà en préparation. Il apparaîtra dans Paramètres › " +
-    "Exportation des données.",
-  exportStarted:
-    "En cours de préparation. Il apparaîtra dans Paramètres › Exportation des " +
-    "données.",
-  exportFailed: "Impossible de démarrer l'opération.",
   exportList: "Exporter cette liste",
   exportListNote:
     "Télécharge un tableur des tâches de cette vue, avec les filtres que vous avez réglés.",
@@ -1157,7 +866,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   eventDeleted: "{by} a supprimé cette tâche",
   eventAttachmentAdded: "{by} a joint un fichier",
   eventAttachmentRemoved: "{by} a retiré un fichier",
-  eventDueToday: "aujourd'hui {time}",
 
   // -------------------------------------------------------------------------
   // L'historique et les commentaires d'une tâche (#689).
@@ -1197,9 +905,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   commentActionsAria: "Actions du commentaire",
   commentSaveFailed: "Impossible d'enregistrer votre modification.",
   commentDeleteFailed: "Impossible de supprimer le commentaire.",
-  activityEmpty: "Rien pour l'instant. Ajoutez un commentaire ci-dessous.",
-  activityEarlier: "Afficher les plus anciens",
-  activityLoadFailed: "Impossible de charger l'activité.",
 
   // -------------------------------------------------------------------------
   // /scheduled — tout ce que l'espace de travail a mis en file.
@@ -1219,15 +924,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   priorityNormal: "Normale",
   priorityLow: "Basse",
   priorityNone: "Aucune",
-  priorityMany: "Priorité · {count}",
-  setPriority: "Définir la priorité",
-  sortHeading: "Trier",
-  sortCreated: "Plus récentes",
-  sortDue: "Échéance",
-  sortPriority: "Priorité",
-  sortedBy: "Tri : {sort}",
   labels: "Étiquettes",
-  label: "Étiquette",
   addLabel: "Ajouter une étiquette",
   addOrCreateLabel: "Ajouter ou créer une étiquette",
   createLabelNamed: "Créer « {name} »",
@@ -1268,7 +965,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   repeatOnDay: "Le {date}",
   repeatOnNth: "Le {nth} {day}",
   repeatPause: "Mettre en pause",
-  repeatResume: "Reprendre",
   repeatPausedTag: "En pause",
   repeatPickEndDate: "Fixer la date de fin",
   repeatStop: "Arrêter la récurrence",
@@ -1314,43 +1010,8 @@ export const tasksFr: Translated<typeof tasksEn> = {
   refTasks: "Tâches",
   refContacts: "Clients",
   refConversations: "Conversations",
-  aCustomer: "un client",
-  refInNote: "{by} y a fait référence dans une note de la conversation avec {customer}",
-  refInTask: "{by} y a fait référence depuis {task}",
-  refInComment: "{by} y a fait référence dans un commentaire",
-  refOutContact: "Lié au client {customer}",
-  refOutConversation: "Lié à la conversation avec {customer}",
-  refOutTask: "Lié à {task}",
   customer: "Client",
-  createdBy: "Créée par",
-  createdByMe: "Moi",
-  chipCreatedBy: "Créée par {name}",
-  source: "Origine",
-  sourceText: "Un texto",
-  sourceCall: "Un appel",
-  sourceNone: "Aucune",
-  chipSource: "Origine : {source}",
-  carries: "Contient",
-  hasFiles: "Avec fichiers",
-  hasLinks: "Référencée",
-  dueRange: "Période d'échéance",
-  dueFrom: "Échéance du",
-  dueTo: "Échéance jusqu'au",
-  chipDueRange: "Échéance du {from} au {to}",
-  chipDueFrom: "Échéance dès le {date}",
-  chipDueUntil: "Échéance jusqu'au {date}",
-  groupHeading: "Grouper le tableau",
-  groupStatus: "Statut",
-  groupAssignee: "Personne",
-  groupPriority: "Priorité",
-  chipGroupedBy: "Groupé par {group}",
-  sortUpdated: "Modifiées récemment",
-  views: "Vues",
-  viewsAria: "Vues enregistrées",
   viewsNone: "Aucune vue enregistrée.",
-  viewDelete: "Supprimer « {name} »",
-  viewSaveDescription: "Garde les filtres, le tri et le groupement du tableau affichés.",
-  viewShareNote: "Tout le monde dans l'espace de travail la voit dans son menu Vues.",
   links: "Liens",
   linksAria: "Tâches liées",
   linkAdd: "Ajouter un lien",
@@ -1370,15 +1031,10 @@ export const tasksFr: Translated<typeof tasksEn> = {
   histRemoveParent: "{by} a détaché cette tâche de {task}",
   histRemoveSubTask: "{by} a retiré la sous-tâche {task}",
   linkedTasks: "Tâches liées",
-  linkedTasksEmpty: "Aucune tâche liée.",
   linkedHowMentioned: "Mentionnée dans une note",
   linkedHowPointsAt: "Y fait référence",
-  quickAdd: "Ajout rapide",
-  quickAddPlaceholder: "Fix furnace @rehman tomorrow 9am #urgent",
   quickAddHint: "Écrivez-le comme vous le diriez. Les jours et heures se lisent en anglais : tomorrow 9am, friday, in 2 days.",
-  quickAddAria: "Décrivez la tâche en une ligne",
   quickUnderstood: "Ce que j'ai compris",
-  quickNothing: "Seulement un titre pour l'instant.",
   quickTitle: "Titre",
   quickAssignee: "Assignée à",
   quickDue: "Échéance",
@@ -1386,6 +1042,4 @@ export const tasksFr: Translated<typeof tasksEn> = {
   quickLabels: "Étiquettes",
   quickStays: "{words} reste dans le titre",
   quickNeedsTitle: "Ajoutez un titre pour enregistrer.",
-  quickAdd_confirm: "Ajouter la tâche",
-  quickMore: "Plus d'options",
 };

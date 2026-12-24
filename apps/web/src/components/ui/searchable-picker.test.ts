@@ -30,8 +30,6 @@ const NOT_A_FIELD: Record<string, string> = {
     "assign several tasks to several people: a multi-select listbox",
   "components/tasks/task-planning-ui.tsx":
     "the labels on a task: a multi-select with create",
-  "components/tasks/task-filter-bar.tsx":
-    "the Tasks filter menu: several filters at once",
   "components/inbox/filter-bar.tsx":
     "the inbox filter menu: several filters at once",
   "components/contacts/contact-filter.tsx":

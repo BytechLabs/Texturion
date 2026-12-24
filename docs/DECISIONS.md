@@ -10863,8 +10863,8 @@ Two people for three days took about 75 presses. Nobody plans a crew that way.
 
 - **One screen.** People down the side, Monday to Sunday across, and the tasks
   still to book beside them. A phone shows one day at a time. Schedule,
-  Workload, Routes and My day are gone: the week shows who is busy, Tasks has a
-  map, and For you shows each person their own bookings.
+  Workload, Routes and My day are gone: the week shows who is busy, Tasks
+  gives directions, and For you shows each person their own bookings.
 - **A booking saves when it is made, and Undo puts it back**, including who was
   on the task. There is no draft, review or publish. People are told once, after
   Undo has had its chance, with their first time and how many more there are.
@@ -10884,3 +10884,30 @@ Two people for three days took about 75 presses. Nobody plans a crew that way.
 `GET /v1/planner` gives every date and time on the workspace's own clock, so no
 app does time zone math. `/v1/dispatch` stays for phone apps already installed,
 with its own checks, and can go once those versions age out.
+
+## D181 - Tasks is one list, grouped by day (amends D25, D160, D163, D174)
+
+Tasks had a list, a board, a calendar and a map, three status tabs, five sorts,
+four ways to group, ten filters and saved views. A person had to choose how to
+look before seeing what was next, and each view answered part of the question.
+The board had two columns, the calendar repeated Planner, and the map could not
+place an address added since lookups were paused (#802).
+
+- **One list on every device**, under Overdue, Today, Tomorrow, This week, Next
+  week, Later and No date. A task sits under its next booking, else its due
+  date. A visit that has passed is not late: it falls back to the due date.
+- **Everyone's open work first**, with one choice of person beside the search. A
+  workspace with one person never sees that choice, or people on the rows.
+- **Filters are what a row shows**: urgent, high and tags. The other filters,
+  the sorts and the groups went, and so did saved views for tasks. Inbox keeps
+  its own.
+- **Search looks through** the title, notes, address, customer and task number.
+- **Tick, assign and change the date on the row.** Finished tasks sit behind
+  Show done at the end. Selecting several is in the menu, so it is out of the
+  way until somebody needs it.
+- **Directions replaces the map.** When the list is one person's, Today and
+  Tomorrow open Google Maps with the stops in order. It works for any address,
+  with no coordinates, no map tiles and no lookup of our own.
+
+The API keeps `has_location`, the date range and the other filters, because phone
+apps already installed still send them. They can go once those versions age out.

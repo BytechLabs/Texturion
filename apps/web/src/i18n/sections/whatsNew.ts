@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  tasksOneListTitle: "One simple Tasks list",
+  tasksOneListBody: "Your tasks are in one list, soonest first. Search by customer or address, and get directions to every stop in a teammate’s day. This replaces the board, calendar, map and saved views.",
   plannerOneWeekTitle: "A simpler Planner",
   plannerOneWeekBody: "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo.",
   bookedPeopleAssignedTitle: "Booking someone puts the task on their list",
@@ -18,8 +20,6 @@ export const whatsNewEn = {
   customerDetailsInOneCardBody: "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
   whatLouDoesTitle: "See what Lou does and where to find it",
   whatLouDoesBody: "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on.",
-  interactivePlannerTitle: "Drag and resize visits on the Planner timeline",
-  interactivePlannerBody: "Drag unscheduled tasks onto a teammate's timeline, move booked visits between crew members and adjust visit durations directly on the schedule across web, Android and iOS.",
   inboxDisplayOptionsTitle: "Choose how your inbox looks",
   inboxDisplayOptionsBody: "Pick a compact or roomy inbox, choose what each conversation shows and keep your choice on every device.",
   inboxClearFiltersTitle: "Clearer inbox filters",
@@ -29,6 +29,8 @@ export const whatsNewEn = {
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  tasksOneListTitle: "Une seule liste de tâches",
+  tasksOneListBody: "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou adresse et obtenez l’itinéraire de la journée. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
   plannerOneWeekTitle: "Un planificateur plus simple",
   plannerOneWeekBody: "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler.",
   bookedPeopleAssignedTitle: "Planifier quelqu’un ajoute la tâche à sa liste",
@@ -45,8 +47,6 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   customerDetailsInOneCardBody: "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
   whatLouDoesTitle: "Voyez ce que fait Lou et où le trouver",
   whatLouDoesBody: "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé.",
-  interactivePlannerTitle: "Glissez et ajustez les visites au planificateur",
-  interactivePlannerBody: "Glissez les tâches à planifier sur l’horaire d’un coéquipier, déplacez les visites réservées et ajustez leur durée directement sur la grille sur le Web, Android et iOS.",
   inboxDisplayOptionsTitle: "Choisissez l’affichage de votre boîte",
   inboxDisplayOptionsBody: "Optez pour une boîte compacte ou aérée, choisissez ce que chaque conversation affiche et gardez ce choix sur tous vos appareils.",
   inboxClearFiltersTitle: "Des filtres de boîte plus clairs",

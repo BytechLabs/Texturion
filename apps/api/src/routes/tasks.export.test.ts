@@ -170,7 +170,7 @@ describe("GET /v1/tasks/export.csv (#745)", () => {
     expect(url.searchParams.get("due_at")).toBe("lte.2026-12-01T00:00:00Z");
     expect(url.searchParams.get("priority")).toBe("in.(high,urgent)");
     expect(url.searchParams.get("task_tags.tag_id")).toBe(`eq.${TAG_ID}`);
-    expect(url.searchParams.get("title")).toBe("ilike.%flue%");
+    expect(url.searchParams.get("task_search_text")).toBe("ilike.%flue%");
     expect(url.searchParams.get("select")).toContain("task_tags!inner(tag_id)");
   });
 

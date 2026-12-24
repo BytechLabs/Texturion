@@ -213,15 +213,9 @@ export function useTasks(
 export const TASK_PAGE_LIMIT = 100;
 
 /**
- * `useTasks` that auto-drains every remaining page, for the whole-set views
- * (Board / Calendar / Map, D25). Those views partition/plot the COMPLETE result
- * — a card silently dropped past page 1 would corrupt the board columns, month
- * grid, or pin set — so they can't stop at page 1 like the List view's
- * explicit "Load more". This walks `fetchNextPage` until `hasNextPage` is
- * false; a hard page ceiling bounds the walk so a pathological result set can
- * never spin forever. Returns the same query object, so callers read
- * `query.data` / loading / error exactly as with `useTasks`. The previous rows
- * stay up while a changed filter loads.
+ * `useTasks` that reads every remaining page: the open list is grouped by day,
+ * and a group cannot be right until all of it is here. The previous rows stay
+ * up while a changed filter loads.
  */
 const MAX_TASK_PAGES = 10; // 10 × 100 = 1000 tasks; a hard upper bound.
 

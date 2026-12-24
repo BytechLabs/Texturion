@@ -98,9 +98,9 @@ describe("#745 exporting the tasks in view", () => {
     expect(toastError.mock.calls[0][0]).toContain("could not be downloaded");
   });
 
-  it("ET-6: says it covers this view, not the workspace's data export", () => {
+  it("ET-6: says it covers this list, not the workspace's data export", () => {
     renderExport();
-    const note = screen.getByTitle(/tasks in this view/);
+    const note = screen.getByTitle(/tasks in this list/);
     expect(note.getAttribute("title")).not.toMatch(/background|Settings/);
   });
 });

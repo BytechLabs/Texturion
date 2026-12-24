@@ -241,6 +241,7 @@ const SUITES = [
   "report_visibility",
   "outbound_webhook_outages",
   "planner_assigns_people",
+  "task_search",
 ];
 
 const args = process.argv.slice(2);

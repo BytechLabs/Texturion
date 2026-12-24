@@ -1,0 +1,304 @@
+"use client";
+
+import { Navigation } from "lucide-react";
+import { memo, useCallback, useId, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { RecordContextMenu } from "@/components/ui/record-menu";
+import { ResultsStatus } from "@/components/ui/results-status";
+import { useT } from "@/i18n/provider";
+import { flattenPages } from "@/lib/api/pagination";
+import { TASK_PAGE_LIMIT, useAllTasks, usePrefetchTask, useTasks } from "@/lib/api/tasks";
+import type { TaskListFilters } from "@/lib/api/tasks";
+import { useActiveMembers } from "@/lib/api/team";
+import type { Task } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
+
+import { useTaskRowActions } from "./task-actions";
+import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox } from "./task-atoms";
+import { TaskBulkBar } from "./task-bulk-bar";
+import { EmptyTasks } from "./task-empty";
+import { taskCallerName } from "./task-format";
+import { InlineAssignee, InlineWhen } from "./task-inline-edit";
+import { LabelChips, PriorityMark, RepeatMark } from "./task-planning-ui";
+import { MAX_ROUTE_STOPS, routeHref, routeStops } from "./task-route";
+import { isNarrowed, toTaskFilters } from "./task-view-url";
+import type { TaskPageState } from "./task-view-url";
+import { groupTasks, TASK_GROUP_LABELS } from "./task-when";
+import type { GroupedTasks } from "./task-when";
+import { useTaskDrawer } from "./use-task-drawer";
+
+/** How long the pointer rests on a row before its detail is fetched ahead. */
+const PREFETCH_HOVER_MS = 100;
+const GROUP_PREVIEW = 20;
+
+type Selection = ReadonlySet<string> | null;
+
+/** What every row needs, kept stable so a memoized row stays put. */
+interface RowContext {
+  /** Off in a one-person workspace, where every task is theirs. */
+  showPeople: boolean;
+  onToggleSelected: (taskId: string) => void;
+}
+
+export function TaskList({
+  state,
+  onChange,
+  selection,
+  onSelectionChange,
+}: {
+  state: TaskPageState;
+  onChange: (next: TaskPageState) => void;
+  selection: Selection;
+  onSelectionChange: (next: Selection | ((current: Selection) => Selection)) => void;
+}) {
+  const t = useT();
+  const filters = toTaskFilters(state);
+  const open = useAllTasks({ ...filters, status: "open" });
+  const showPeople = useActiveMembers().length > 1;
+  const onToggleSelected = useCallback((taskId: string) => onSelectionChange((current) => {
+    const next = new Set(current);
+    if (!next.delete(taskId)) next.add(taskId);
+    return next;
+  }), [onSelectionChange]);
+
+  if (open.isPending) return <ListSkeleton rows={6} />;
+  if (open.isError) {
+    return <LoadError message={t("tasks.tasksLoadFailed")} onRetry={() => void open.refetch()} />;
+  }
+
+  const tasks = flattenPages(open.data);
+  const now = new Date();
+  const row: RowContext = { showPeople, onToggleSelected };
+  const busy = open.isPlaceholderData;
+  /** Directions only make sense for one person's day. */
+  const onePerson = !showPeople || state.assignee !== undefined;
+
+  return (
+    <div aria-busy={busy} className={cn("-mx-2 space-y-6 transition-opacity duration-150", busy && "opacity-60")}>
+      <ResultsStatus query={state.q} count={busy ? null : tasks.length} />
+      {selection && (
+        <TaskBulkBar tasks={tasks} selection={selection} onSelectionChange={onSelectionChange} />
+      )}
+      {tasks.length === 0 && (
+        <EmptyTasks onShowAll={isNarrowed(state) ? () => onChange({ done: state.done }) : undefined} />
+      )}
+      {groupTasks(tasks, now).map((group) => (
+        <TaskSection
+          key={group.group}
+          group={group}
+          now={now}
+          selection={selection}
+          route={onePerson && (group.group === "today" || group.group === "tomorrow")}
+          row={row}
+        />
+      ))}
+      {state.done && <DoneTasks filters={filters} now={now} selection={selection} row={row} />}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="px-2 text-app-muted"
+        aria-expanded={state.done === true}
+        onClick={() => onChange({ ...state, done: !state.done })}
+      >
+        {t(state.done ? "tasks.hideDone" : "tasks.showDone")}
+      </Button>
+    </div>
+  );
+}
+
+function TaskSection({
+  group: { group, rows },
+  now,
+  selection,
+  route,
+  row,
+}: {
+  group: GroupedTasks;
+  now: Date;
+  selection: Selection;
+  route: boolean;
+  row: RowContext;
+}) {
+  const t = useT();
+  const headingId = useId();
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, GROUP_PREVIEW);
+  const stops = route ? routeStops(rows.map(({ task }) => task)) : [];
+  return (
+    <section aria-labelledby={headingId}>
+      <div className="flex min-h-8 items-center justify-between gap-3 px-2">
+        <h2 id={headingId} className="text-sm font-semibold text-app-ink">{t(TASK_GROUP_LABELS[group])}</h2>
+        {stops.length > 0 && (
+          <Button asChild variant="ghost" size="sm" className="-mr-2 px-2 text-app-muted">
+            <a href={routeHref(stops)} target="_blank" rel="noopener noreferrer">
+              <Navigation strokeWidth={1.75} aria-hidden />
+              {stops.length > MAX_ROUTE_STOPS
+                ? t("tasks.directionsFirst", { count: MAX_ROUTE_STOPS })
+                : t("tasks.directions")}
+            </a>
+          </Button>
+        )}
+      </div>
+      <ul>
+        {shown.map(({ task }) => (
+          <TaskRow
+            key={task.id}
+            task={task}
+            now={now.getTime()}
+            underHeading={group === "today" || group === "tomorrow"}
+            selected={selection && selection.has(task.id)}
+            {...row}
+          />
+        ))}
+      </ul>
+      {shown.length < rows.length && (
+        <Button variant="ghost" size="sm" className="mt-1 px-2 text-app-muted" onClick={() => setAll(true)}>
+          {t("tasks.showMore", { count: rows.length - shown.length })}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function DoneTasks({
+  filters,
+  now,
+  selection,
+  row,
+}: {
+  filters: TaskListFilters;
+  now: Date;
+  selection: Selection;
+  row: RowContext;
+}) {
+  const t = useT();
+  const headingId = useId();
+  const done = useTasks({ ...filters, status: "done", limit: TASK_PAGE_LIMIT }, { keepPrevious: true });
+  const tasks = flattenPages(done.data);
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="flex min-h-8 items-center px-2 text-sm font-semibold text-app-ink">
+        {t("tasks.statusDone")}
+      </h2>
+      {done.isPending && <ListSkeleton rows={3} />}
+      {done.isError && (
+        <LoadError message={t("tasks.tasksLoadFailed")} onRetry={() => void done.refetch()} />
+      )}
+      {done.isSuccess && tasks.length === 0 && (
+        <p className="px-2 py-3 text-sm text-app-muted">{t("tasks.nothingDone")}</p>
+      )}
+      <ul>
+        {tasks.map((task) => (
+          <TaskRow
+            key={task.id}
+            task={task}
+            now={now.getTime()}
+            underHeading={false}
+            selected={selection && selection.has(task.id)}
+            {...row}
+          />
+        ))}
+      </ul>
+      {done.hasNextPage && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-1 px-2 text-app-muted"
+          disabled={done.isFetchingNextPage}
+          onClick={() => void done.fetchNextPage()}
+        >
+          {t(done.isFetchingNextPage ? "tasks.loadingMore" : "tasks.loadMore")}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+const TaskRow = memo(TaskRowView);
+
+function TaskRowView({
+  task,
+  now,
+  underHeading,
+  selected,
+  showPeople,
+  onToggleSelected,
+}: {
+  task: Task;
+  /** A number, so a row only redraws when the list does. */
+  now: number;
+  underHeading: boolean;
+  /** Null outside of selecting. */
+  selected: boolean | null;
+} & RowContext) {
+  const t = useT();
+  const selecting = selected !== null;
+  const { openTask } = useTaskDrawer();
+  const prefetch = usePrefetchTask();
+  const { actions, dialogs } = useTaskRowActions(task);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const customer = task.contact?.name ?? taskCallerName(task, t);
+  const place = [customer, task.addr_street].filter(Boolean).join(", ");
+
+  return (
+    <RecordContextMenu actions={actions}>
+      <li className="group/task relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-app-ctrl px-2 py-2 transition-colors duration-150 ease-out hover:bg-app-hover md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+        {selected === null ? (
+          <TaskDoneCheckbox task={task} className="z-10 self-start" />
+        ) : (
+          <Checkbox
+            checked={selected}
+            onCheckedChange={() => onToggleSelected(task.id)}
+            aria-label={t("tasks.selectRowAria", { title: task.title })}
+            className="z-10 m-0.5 self-start"
+          />
+        )}
+        {/* The button covers the row, so a click anywhere on it opens the task. */}
+        <button
+          type="button"
+          onClick={() => (selecting ? onToggleSelected(task.id) : openTask(task.id))}
+          onFocus={() => prefetch(task.id)}
+          onPointerEnter={() => {
+            hoverTimer.current = setTimeout(() => prefetch(task.id), PREFETCH_HOVER_MS);
+          }}
+          onPointerLeave={() => clearTimeout(hoverTimer.current)}
+          className={cn(
+            "line-clamp-2 break-words text-left text-sm font-medium text-app-ink outline-none after:absolute after:inset-0 after:rounded-app-ctrl focus-visible:after:ring-2 focus-visible:after:ring-ring",
+            task.done && "text-app-muted line-through",
+          )}
+        >
+          {task.title}
+        </button>
+        {/* Under the title on a phone. On a wider screen the date has its own column. */}
+        <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2.5 text-[13px] text-app-muted md:contents">
+          {!task.done && (
+            <div inert={selecting} className="z-10 -ml-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:ml-0">
+              <InlineWhen task={task} now={new Date(now)} underHeading={underHeading} />
+            </div>
+          )}
+          <div className="contents md:col-start-2 md:row-start-2 md:flex md:min-w-0 md:flex-wrap md:items-center md:gap-x-2.5 md:gap-y-1">
+            {place && <span className="truncate">{place}</span>}
+            <PriorityMark priority={task.priority} />
+            <RepeatMark repeat={task.repeat} />
+            <LabelChips labels={task.labels} />
+            <TaskCalendarHold task={task} />
+            <TaskConfirmation task={task} />
+          </div>
+        </div>
+        {showPeople && (
+          <div
+            inert={selecting}
+            className="z-10 col-start-3 row-span-2 row-start-1 flex justify-end md:col-start-4 md:w-20"
+          >
+            <InlineAssignee task={task} />
+          </div>
+        )}
+        {dialogs}
+      </li>
+    </RecordContextMenu>
+  );
+}

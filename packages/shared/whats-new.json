@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "tasksOneList",
+      "date": "2026-12-23",
+      "href": "/tasks",
+      "en": {
+        "title": "One simple Tasks list",
+        "body": "Your tasks are in one list, soonest first. Search by customer or address, and get directions to every stop in a teammate’s day. This replaces the board, calendar, map and saved views."
+      },
+      "fr": {
+        "title": "Une seule liste de tâches",
+        "body": "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou adresse et obtenez l’itinéraire de la journée. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées."
+      }
+    },
+    {
       "id": "plannerOneWeek",
       "date": "2026-12-23",
       "href": "/tasks/planner",
@@ -114,19 +127,6 @@
       }
     },
     {
-      "id": "interactivePlanner",
-      "date": "2026-11-23",
-      "href": "/tasks/planner",
-      "en": {
-        "title": "Drag and resize visits on the Planner timeline",
-        "body": "Drag unscheduled tasks onto a teammate's timeline, move booked visits between crew members and adjust visit durations directly on the schedule across web, Android and iOS."
-      },
-      "fr": {
-        "title": "Glissez et ajustez les visites au planificateur",
-        "body": "Glissez les tâches à planifier sur l’horaire d’un coéquipier, déplacez les visites réservées et ajustez leur durée directement sur la grille sur le Web, Android et iOS."
-      }
-    },
-    {
       "id": "inboxDisplayOptions",
       "date": "2026-11-22",
       "href": "/inbox",
@@ -171,11 +171,11 @@
       "href": "/tasks/planner",
       "en": {
         "title": "Plan visits and dispatch your crew",
-        "body": "See bookings, shifts and breaks in the Tasks Planner. Schedule customer visits from the calendar or map, assign them to your crew and turn messages, calls or saved voicemails into tasks."
+        "body": "See who is booked and when in Planner, and turn messages, calls or saved voicemails into tasks."
       },
       "fr": {
         "title": "Planifiez les visites et répartissez le travail",
-        "body": "Voyez les visites, les quarts et les pauses. Planifiez et assignez les visites depuis le calendrier ou la carte. Créez des tâches à partir de textos, d'appels ou de messages vocaux enregistrés."
+        "body": "Voyez qui est planifié et quand dans le Planificateur. Créez des tâches à partir de textos, d'appels ou de messages vocaux enregistrés."
       }
     },
     {
@@ -332,19 +332,6 @@
       "fr": {
         "title": "Chaque changement de statut est au journal d'audit",
         "body": "Quand un transfert de numéro, un enregistrement, une exportation ou une demande de paiement change de statut, le journal d'audit indique quand, même si personne n'a rien cliqué."
-      }
-    },
-    {
-      "id": "calendarCreate",
-      "date": "2026-11-11",
-      "href": "/tasks?view=calendar",
-      "en": {
-        "title": "Make a task from the calendar",
-        "body": "Click an empty day, or an hour in the week view, and a new task opens already due then."
-      },
-      "fr": {
-        "title": "Créez une tâche depuis le calendrier",
-        "body": "Cliquez sur une journée libre, ou sur une heure dans la vue semaine, et une nouvelle tâche s'ouvre déjà prévue à ce moment."
       }
     },
     {

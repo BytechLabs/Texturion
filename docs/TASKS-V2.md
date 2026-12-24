@@ -68,6 +68,9 @@ ever gets noisy with task notes, a later enhancement can collapse a task's notes
 is interwoven with the chip.
 
 ### D-E. Verify and fix the four views on the running app.
+
+The four views are gone: D181 in `docs/DECISIONS.md` replaced them with one list.
+
 The views are implemented, so "not working properly" is either a runtime issue or a discoverability
 one. On the seeded app: confirm the switcher reads as switchable and each view renders; fix any real
 bug. Make empty and thin states teach instead of looking broken: a calendar with no due-dated tasks

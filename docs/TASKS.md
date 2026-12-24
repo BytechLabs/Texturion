@@ -406,8 +406,7 @@ counts/badges unless usage demands; optimistic + 5s undo for reversible actions.
 
 A single flat list over the one `tasks` table (no new storage) — the Missive/Linear/Front shape. It
 answers "what needs me now" first, and deep-links every row back to its exact message + conversation.
-(The `/tasks` **view switcher** — List / Board / Calendar / Map — is specified in
-`docs/HOME-AND-VIEWS.md` D25; this section specs the **List** view + detail, which every view shares.)
+(D181 in `docs/DECISIONS.md` replaced the tabs, columns and filters below with one list grouped by day.)
 
 ### T6.1 List
 

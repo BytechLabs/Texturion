@@ -21,7 +21,7 @@ function currentUrl(): string {
 
 describe(useTaskDrawer, () => {
   beforeEach(() => {
-    window.history.replaceState(null, "", "/tasks?view=board");
+    window.history.replaceState(null, "", "/tasks?assignee=me");
   });
 
   it("opens a task as a new history entry, without the router", () => {
@@ -29,35 +29,35 @@ describe(useTaskDrawer, () => {
     const { result } = renderHook(() => useTaskDrawer());
     result.current.openTask("t-1");
     expect(push).toHaveBeenCalledOnce();
-    expect(currentUrl()).toBe("/tasks?view=board&task=t-1");
+    expect(currentUrl()).toBe("/tasks?assignee=me&task=t-1");
     expect(router.push).not.toHaveBeenCalled();
   });
 
   it("closes by replacing the entry and keeps the other params", () => {
-    window.history.replaceState(null, "", "/tasks?view=board&task=t-1");
+    window.history.replaceState(null, "", "/tasks?assignee=me&task=t-1");
     const push = vi.spyOn(window.history, "pushState");
     const { result } = renderHook(() => useTaskDrawer());
     result.current.closeTask();
-    expect(currentUrl()).toBe("/tasks?view=board");
+    expect(currentUrl()).toBe("/tasks?assignee=me");
     expect(push).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("builds the task href on the current URL", () => {
     const { result } = renderHook(() => useTaskDrawer());
-    expect(result.current.hrefForTask("t-9")).toBe("/tasks?view=board&task=t-9");
+    expect(result.current.hrefForTask("t-9")).toBe("/tasks?assignee=me&task=t-9");
   });
 });
 
 describe(taskLinkClickHandler, () => {
   beforeEach(() => {
-    window.history.replaceState(null, "", "/tasks?view=calendar");
+    window.history.replaceState(null, "", "/tasks?unassigned=1");
   });
 
   function renderLink(target?: string) {
     render(
       <Link
-        href="/tasks?view=calendar&task=t-3"
+        href="/tasks?unassigned=1&task=t-3"
         target={target}
         onClick={taskLinkClickHandler("t-3")}
       >
@@ -83,7 +83,7 @@ describe(taskLinkClickHandler, () => {
 
   it("opens the drawer in place on a plain click", () => {
     expect(click(renderLink(), { button: 0 })).toEqual({ prevented: true, pushed: 1 });
-    expect(currentUrl()).toBe("/tasks?view=calendar&task=t-3");
+    expect(currentUrl()).toBe("/tasks?unassigned=1&task=t-3");
   });
 
   it.each<[string, MouseEventInit]>([

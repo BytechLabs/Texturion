@@ -17,7 +17,6 @@ const SRC = join(import.meta.dirname, "..", "..");
 
 const EXCEPTIONS: Record<string, string> = {
   "components/thread/attachments-gallery.tsx": "a grid of square photo tiles",
-  "components/tasks/views/board-view.tsx": "columns of cards: the board's shape",
 };
 
 /** An `Array.from({ length: ... })` whose callback body opens a `<Skeleton`. */

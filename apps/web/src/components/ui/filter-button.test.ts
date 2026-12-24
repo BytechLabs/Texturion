@@ -104,6 +104,6 @@ describe("#733 one filter row", () => {
     const buttons = files.filter(({ text }) => text.includes("<FilterButton"));
     const menus = files.filter(({ text }) => text.includes("<SavedViewsMenu"));
     expect(buttons.length).toBeGreaterThanOrEqual(3);
-    expect(menus.length).toBeGreaterThanOrEqual(2);
+    expect(menus.length).toBeGreaterThanOrEqual(1);
   });
 });

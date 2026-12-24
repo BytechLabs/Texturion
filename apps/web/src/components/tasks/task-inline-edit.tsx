@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarClock } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,20 +14,18 @@ import { useT } from "@/i18n/provider";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-import { formatTimestamp } from "@/lib/format/time";
 
 import { AssigneeField } from "./assignee-field";
 import { taskAssigneeIds } from "./task-assignees";
 import { isOverdue, taskThreadId } from "./task-format";
+import { formatWhen, taskWhen } from "./task-when";
 
-/**
- * Inline quick-edits (TASKS-V2 D-B) — assignee and due editable directly on a
- * /tasks list row and in the conversation checklist WITHOUT opening the drawer.
- * Both wire the existing `useUpdateTask` (optimistic + rollback). `conversationId`
- * scopes the checklist/thread invalidation to the task's own thread.
- */
+const WHEN_CLASS =
+  "tap-target inline-flex min-h-6 items-center whitespace-nowrap rounded-app-ctrl px-1.5 text-[13px] tabular-nums text-app-muted transition-colors hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** Shown on the row under the pointer. A touch screen has the date inside the task. */
+const REVEAL_CLASS =
+  "opacity-0 focus-visible:opacity-100 data-[state=open]:opacity-100 group-hover/task:opacity-100 [@media(hover:none)]:hidden";
 
-/** A compact assignee picker: the stacked avatars are the trigger; a checklist edits the crew. */
 export function InlineAssignee({ task }: { task: Task }) {
   const t = useT();
   const update = useUpdateTask(taskThreadId(task));
@@ -45,23 +44,38 @@ export function InlineAssignee({ task }: { task: Task }) {
   );
 }
 
+interface WhenProps {
+  task: Task;
+  now?: Date;
+  /** The list says "Today" or "Tomorrow" above this row. */
+  underHeading?: boolean;
+}
+
+/** When the task happens, and the way to change it: a booking opens its day in Planner. */
+export function InlineWhen({ task, now: listedAt, underHeading }: WhenProps) {
+  const t = useT();
+  const now = listedAt ?? new Date();
+  const when = taskWhen(task, now);
+  if (!when?.booked) return <InlineDue task={task} now={now} underHeading={underHeading} />;
+  return (
+    <Link href={`/tasks/planner?day=${when.day}`} className={WHEN_CLASS} aria-label={t("tasks.openInPlanner", { when: formatWhen(when, now, t) })}>
+      {formatWhen(when, now, t, { underHeading })}
+    </Link>
+  );
+}
+
 /**
- * A compact due-date editor: the due chip opens a datetime popover. A
- * datetime-local fires on every segment, so the typed value is held and sent
+ * A datetime-local fires on every segment, so the typed value is held and sent
  * once, when the field is left or the popover closes.
  */
-export function InlineDue({ task }: { task: Task }) {
+function InlineDue({ task, now, underHeading }: WhenProps & { now: Date }) {
   const t = useT();
   const update = useUpdateTask(taskThreadId(task));
   const [open, setOpen] = useState(false);
   const draft = useRef<string | null>(null);
-  const overdue = isOverdue(task);
-
-  const label = task.due_on
-    ? `${task.due_on} · ${t("tasks.anyTime")}`
-    : (task.due_at === null
-      ? t("tasks.setDue")
-      : formatTimestamp(task.due_at, { style: "long", t }));
+  const overdue = isOverdue(task, now);
+  const due = taskWhen({ ...task, scheduled_at: null }, now);
+  const shown = due && formatWhen(due, now, t, { underHeading });
 
   const commit = () => {
     const value = draft.current;
@@ -86,22 +100,21 @@ export function InlineDue({ task }: { task: Task }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={task.due_at || task.due_on
-            ? `${label}, ${t(overdue ? "tasks.changeDueOverdueAria" : "tasks.changeDueAria")}`
-            : undefined}
+          aria-label={due
+            ? `${formatWhen(due, now, t)}, ${t(overdue ? "tasks.changeDueOverdueAria" : "tasks.changeDueAria")}`
+            : t("tasks.setDue")}
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "tap-target inline-flex items-center gap-1 whitespace-nowrap rounded-app-ctrl px-1.5 py-1 text-[12px] tabular-nums transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            task.due_at === null && "text-app-muted-2",
-            overdue ? "font-medium text-warning" : "text-app-muted",
+            WHEN_CLASS,
+            overdue && "text-warning hover:text-warning",
+            !shown && REVEAL_CLASS,
           )}
         >
-          <CalendarClock className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-          {label}
+          {shown ? t("tasks.dueWhen", { when: shown }) : <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="start"
+        align="end"
         className="w-auto p-3"
         onClick={(e) => e.stopPropagation()}
       >

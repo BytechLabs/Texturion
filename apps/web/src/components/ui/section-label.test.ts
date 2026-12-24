@@ -47,7 +47,7 @@ describe("#733 section labels come from SECTION_LABEL_CLASS", () => {
 
   it("is used across the app, so an empty scan cannot pass", () => {
     const users = files.filter(({ file }) => readFileSync(file, "utf8").includes("SECTION_LABEL_CLASS"));
-    expect(users.length).toBeGreaterThanOrEqual(20);
+    expect(users.length).toBeGreaterThanOrEqual(15);
   });
 
   it("reads 11px, semibold, uppercase, 0.06em, in the AA-safe muted ink", () => {

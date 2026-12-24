@@ -7,6 +7,8 @@ import { threadHref } from "@/lib/inbox/thread-href";
 import { formatPhone } from "@/lib/format/phone";
 import { formatTimestamp } from "@/lib/format/time";
 
+import { dayKey } from "./day-keys";
+
 /**
  * #228: English, for a caller that has not been extracted yet.
  *
@@ -26,8 +28,9 @@ const EN = makeTranslate(DEFAULT_LOCALE);
 
 /** A not-done task whose due date is in the past. */
 export function isOverdue(task: Task, now: Date = new Date()): boolean {
-  if (task.done || task.due_at === null) return false;
-  return new Date(task.due_at).getTime() < now.getTime();
+  if (task.done) return false;
+  if (task.due_on) return task.due_on < dayKey(now);
+  return task.due_at !== null && new Date(task.due_at).getTime() < now.getTime();
 }
 
 /**

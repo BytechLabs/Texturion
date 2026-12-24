@@ -47,20 +47,19 @@ export function AssigneeStack({
     <span
       role="img"
       aria-label={t("tasks.assigneesAria", { names: spoken })}
-      className={cn("flex shrink-0 items-center", className)}
+      className={cn("flex shrink-0 items-center gap-0.5", className)}
     >
       {shown.map((name, index) => (
         <MemberAvatar
           key={memberIds[index]}
           name={name}
           memberId={memberIds[index]}
-          className={cn("ring-2 ring-background", index > 0 && "-ml-1.5")}
         />
       ))}
       {extra > 0 && (
         <span
           aria-hidden
-          className="-ml-1.5 flex size-[18px] shrink-0 select-none items-center justify-center rounded-full bg-primary/10 text-[9px] font-medium text-primary ring-2 ring-background"
+          className="flex size-[18px] shrink-0 select-none items-center justify-center rounded-full bg-primary/10 text-[9px] font-medium text-primary"
         >
           {t("tasks.assigneeMoreChip", { count: extra })}
         </span>
@@ -128,24 +127,27 @@ export function AssigneeField({
           type="button"
           id={id}
           aria-label={`${ariaLabel}, ${summary}`}
+          title={compact ? summary : undefined}
           aria-haspopup="listbox"
           onClick={(event) => event.stopPropagation()}
           className={cn(
             compact
-              ? "flex min-h-8 items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring"
+              ? "tap-target flex min-h-6 items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring"
               : "flex min-h-9 w-full items-center gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:ring-ring",
             triggerClassName,
           )}
         >
           <AssigneeStack names={names} memberIds={value} />
-          <span
-            className={cn(
-              "truncate",
-              names.length === 0 ? "text-muted-foreground" : "text-app-muted",
-            )}
-          >
-            {summary}
-          </span>
+          {compact && names.length > 0 ? null : (
+            <span
+              className={cn(
+                "truncate",
+                names.length === 0 ? "text-muted-foreground" : "text-app-muted",
+              )}
+            >
+              {compact ? t("tasks.assign") : summary}
+            </span>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent

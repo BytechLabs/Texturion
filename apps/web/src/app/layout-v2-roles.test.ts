@@ -87,15 +87,6 @@ const SPEC_RULES: readonly {
       "this, a row of active filters reads as a row of identical buttons.",
   },
   {
-    rule: "§7 — filter chips say what removing them does (tasks)",
-    file: "components/tasks/task-filter-bar.tsx",
-    // #228: the same move as its sibling above — and this guard caught the one
-    // of the pair that had been updated a moment later than the other, which is
-    // exactly the drift its own `why` was written about.
-    code: 'aria-label={t("tasks.removeFilterAria", { label })}',
-    why: "The same control on the other filter bar, which drifted apart once already.",
-  },
-  {
     rule: "§7 — the composer's send state is announced, not just styled",
     file: "components/thread/composer.tsx",
     code: 'aria-live="polite"',

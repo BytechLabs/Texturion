@@ -69,20 +69,9 @@ const DRAG_SURFACES: Record<
       "#736: every panel being arranged has Move earlier and Move later " +
       "buttons beside its drag handle, each one click.",
   },
-  "components/tasks/views/board-view.tsx": {
-    pointerAlternative: ["onClick={onMove}"],
-    why: "A visible 'Move to To do / Move to Done' button on every card.",
-  },
   "components/tasks/planner-views.tsx": {
     pointerAlternative: ["onClick={() => onPick(task)}", "onClick={() => onOpen(booking)}", "onClick={() => onBook(person, date)}"],
     why: "Pressing a task, a booking or an empty day opens a form with the same people, days and times that dragging sets.",
-  },
-  "components/tasks/views/calendar-view.tsx": {
-    // #712: the chip's menu is the task's one action list (task-actions.tsx,
-    // whose "Move due date" submenu is built from RESCHEDULE_MOVES), so the
-    // marker is the chip rendering that list, not the moves themselves.
-    pointerAlternative: ["<RecordOverflowMenu", "useTaskRowActions(task)"],
-    why: "A per-chip menu with relative moves — a day earlier, a day later, a week later.",
   },
   "components/thread/panel-width.tsx": {
     pointerAlternative: [

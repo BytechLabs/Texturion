@@ -116,7 +116,7 @@ const DATA_COPY =
  *
  * The page bodies, AND the feature visuals they embed. The visuals were
  * outside this check for three pages, and every string that got through was in
- * one of them: five on the task board, two on the inbox list, four on the
+ * one of them: five on the task list, two on the inbox list, four on the
  * contact timeline — a customer's own words, a quoted price, a month name.
  *
  * They hid for the same reason each time. A visual's copy sits in a DATA array
