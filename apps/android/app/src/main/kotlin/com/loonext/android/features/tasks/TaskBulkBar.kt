@@ -162,7 +162,6 @@ internal fun TaskBulkBar(
 
 /** What a bulk change did, in the server's own numbers. */
 internal fun bulkTaskMessage(change: BulkTaskChange, result: BulkTasksResult, locale: String): String {
-    fun say(key: String) = AppStrings.translate(locale, key)
     val (one, many) = when (change.action) {
         "mark_done" -> "contactsTasks.bulkMarkedDoneOne" to "contactsTasks.bulkMarkedDoneMany"
         "mark_undone" -> "contactsTasks.bulkMarkedNotDoneOne" to "contactsTasks.bulkMarkedNotDoneMany"
@@ -172,17 +171,17 @@ internal fun bulkTaskMessage(change: BulkTaskChange, result: BulkTasksResult, lo
         } else {
             "contactsTasks.bulkAssignedOne" to "contactsTasks.bulkAssignedMany"
         }
-        else -> "contactsTasks.bulkUpdatedOne" to "contactsTasks.bulkUpdatedMany"
+        "set_priority" -> "contactsTasks.bulkPrioritySetOne" to "contactsTasks.bulkPrioritySetMany"
+        "add_label" -> "contactsTasks.bulkLabelAddedOne" to "contactsTasks.bulkLabelAddedMany"
+        else -> "contactsTasks.bulkLabelRemovedOne" to "contactsTasks.bulkLabelRemovedMany"
     }
     return bulkResultMessage(
-        verb = say(one),
-        verbMany = say(many),
+        one = one,
+        many = many,
         applied = result.applied.size,
         failed = result.failed.size,
         matched = result.matched,
         capped = result.capped,
-        nounOne = say("contactsTasks.bulkTaskOne"),
-        nounMany = say("contactsTasks.bulkTaskMany"),
         locale = locale,
     )
 }
