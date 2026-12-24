@@ -10,10 +10,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -62,16 +61,10 @@ class AuthFrenchRenderTest {
     fun `the sign-in screen renders in French`() {
         render(MessageLocale.FR_CA, AuthScreen.Login, "auth-login-fr")
 
-        // The tagline, and the claim inside it: one INBOX, never one number.
-        compose.onNodeWithText("Votre numéro. Une boîte de réception.\nToute l'équipe.")
-            .assertIsDisplayed()
         compose.onNodeWithText("Se connecter").assertIsDisplayed()
         compose.onNodeWithText("Mot de passe oublié ?").assertIsDisplayed()
         compose.onNodeWithText("Continuer avec Google").assertIsDisplayed()
-        // Field labels are drawn uppercased by `AuthField`, so this is asserted
-        // as the screen actually says it — and it is the longest of them, at 22
-        // characters of tracked capitals over a 360dp field.
-        compose.onNodeWithText("Courriel professionnel").assertIsDisplayed()
+        compose.onNodeWithText("Courriel").assertIsDisplayed()
     }
 
     @Test
@@ -80,7 +73,6 @@ class AuthFrenchRenderTest {
         // broke English would pass every French assertion above it.
         render(MessageLocale.EN, AuthScreen.Login, "auth-login-en")
 
-        compose.onNodeWithText("Your number. One inbox.\nThe whole crew.").assertIsDisplayed()
         compose.onNodeWithText("Sign in").assertIsDisplayed()
         compose.onNodeWithText("Forgot password?").assertIsDisplayed()
     }
@@ -90,7 +82,7 @@ class AuthFrenchRenderTest {
         render(MessageLocale.FR_CA, AuthScreen.SignUp, "auth-signup-fr")
 
         compose.onNodeWithText("Créez votre compte").assertIsDisplayed()
-        compose.onNodeWithText("Créer le compte").assertIsDisplayed()
+        compose.onNodeWithText("Créer un compte").assertIsDisplayed()
         compose.onNodeWithText("Au moins 8 caractères.").assertIsDisplayed()
         // The longest sentence on the screen, and the one with a legal reason
         // to be legible rather than merely present.
@@ -106,8 +98,7 @@ class AuthFrenchRenderTest {
 
         compose.onNodeWithText("Réinitialisez votre mot de passe").assertIsDisplayed()
         compose.onNodeWithText("Envoyer le code").assertIsDisplayed()
-        // The footer is one control now, so its sentence is its description, not a Text.
-        compose.onAllNodes(hasContentDescription("Retour à la connexion", substring = true)).onLast().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Retour à la connexion").assertIsDisplayed()
     }
 
     @Test

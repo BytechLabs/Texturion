@@ -132,14 +132,7 @@ struct SetupPage<Content: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     if let onBack {
-                        Button(action: onBack) {
-                            Image(systemName: "chevron.backward")
-                                .font(.scaled(IconSize.standard, weight: .semibold))
-                                .foregroundStyle(BrandColor.ink)
-                                .frame(width: 44, height: 44, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel(AppStrings.translate(appLocale, "common.back"))
+                        BackArrow(label: AppStrings.translate(appLocale, "common.back"), action: onBack)
                     }
                     Spacer()
                     SetupButton(title: AppStrings.translate(appLocale, "shell.signOut"), action: onSignOut)

@@ -1,8 +1,10 @@
 package com.loonext.android.features.auth
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,12 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -64,6 +68,7 @@ fun NewPasswordScreen(graph: AppGraph, onDone: () -> Unit, onSignOut: () -> Unit
         }
     }
 
+    val canSave = !saving && password.length >= MIN_PASSWORD_LENGTH
     AuthColumn {
         Spacer(Modifier.height(26.dp))
         Headline(title = t("auth.newPasswordTitle"), body = null)
@@ -72,18 +77,27 @@ fun NewPasswordScreen(graph: AppGraph, onDone: () -> Unit, onSignOut: () -> Unit
             label = t("auth.newPassword"),
             value = password,
             onValueChange = { password = it },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            autofill = ContentType.NewPassword,
+            keyboardType = KeyboardType.Password,
             isPassword = true,
             helper = t("auth.passwordHelper"),
+            onGo = { if (canSave) save() },
         )
         ErrorLine(error)
         Spacer(Modifier.height(14.dp))
         InkPillButton(
             text = if (saving) t("common.saving") else t("auth.savePassword"),
-            enabled = !saving && password.length >= 8,
+            enabled = canSave,
             onClick = ::save,
         )
         Spacer(Modifier.height(10.dp))
-        QuietAction(t("auth.notNow"), enabled = !saving, onClick = onDone)
+        SecondaryButton(
+            onClick = onDone,
+            enabled = !saving,
+            compact = true,
+            modifier = Modifier.fillMaxWidth().wrapContentWidth(),
+        ) {
+            Text(t("auth.notNow"))
+        }
     }
 }

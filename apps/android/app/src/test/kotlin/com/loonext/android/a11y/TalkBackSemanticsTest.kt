@@ -94,12 +94,13 @@ class TalkBackSemanticsTest {
         compose.onNodeWithText("Sign in").assert(hasRole(Role.Button))
         compose.onNodeWithText("Continue with Google").assert(hasRole(Role.Button))
         compose.onNodeWithText("Forgot password?").assert(hasRole(Role.Button))
-        compose.onNode(isHeading).assert(hasText("Your number", substring = true))
+        compose.onNodeWithText("Create account").assert(hasRole(Role.Button))
+        compose.onNode(isHeading).assert(hasText("Loonext"))
     }
 
     @Test fun `a sign-in field label is not a second stop`() {
         show { AuthFrontDoorPreviewBody(AuthScreen.Login) }
-        val label = compose.onNode(hasText("Work email")).fetchSemanticsNode().config
+        val label = compose.onNode(hasText("Email")).fetchSemanticsNode().config
         assertTrue(
             "the field carries its own name, so the label must be hidden from the reader",
             label.contains(SemanticsProperties.HideFromAccessibility),

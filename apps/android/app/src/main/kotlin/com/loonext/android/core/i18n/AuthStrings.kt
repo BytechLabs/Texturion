@@ -14,39 +14,24 @@ package com.loonext.android.core.i18n
  *
  * Web translated this same door first. Its French is copied here CHARACTER FOR
  * CHARACTER from `apps/web/src/i18n/sections/onboarding.ts` wherever the two
- * clients say the same thing — "Mot de passe oublié ?", "Créer le compte",
+ * clients say the same thing — "Mot de passe oublié ?", "Créer un compte",
  * "Vérifiez vos courriels", "Envoyer un nouveau code". Two clients
  * each having a go at "Forgot password?" is how a product ends up with two names
  * for one link, and the person who notices is the one using both.
  *
- * The handful of sentences web has no counterpart for — the phone's own headline,
- * the browser-launch failures that only exist because Android hands OAuth to an
- * external browser — are written in the same register: Quebec French,
- * VOUVOIEMENT, accents spelled normally.
- *
- * ## The headline
- *
- * `auth.loginTitle` is the product's tagline, and it is load-bearing in a way the
- * others are not: the crew can run SEVERAL numbers, so the claim is "one INBOX",
- * never "one number". The French keeps the inbox singular and leaves the number
- * possessive for the same reason. Product names (Loonext, Google) are never
- * translated.
+ * The handful of sentences web has no counterpart for — the browser-launch
+ * failures that only exist because Android hands OAuth to an external browser —
+ * are written in the same register: Quebec French, VOUVOIEMENT, accents spelled
+ * normally. Product names (Loonext, Google) are never translated.
  */
 object AuthStrings : AppStrings.Section {
     override val en = mapOf(
         // ── Sign in ──────────────────────────────────────────────────────────
-        "auth.loginTitle" to "Your number. One inbox.\nThe whole crew.",
-        "auth.loginBody" to
-            "Texts, calls, and the tasks that come from them, together in one inbox.",
-        "auth.workEmail" to "Work email",
+        "auth.email" to "Email",
         "auth.password" to "Password",
         "auth.signIn" to "Sign in",
         "auth.signingIn" to "Signing in…",
         "auth.forgotPassword" to "Forgot password?",
-        "auth.joinedFromInvite" to "Joined from an invite?",
-        "auth.setYourPassword" to "Set your password",
-        "auth.newToLoonext" to "New to Loonext?",
-        "auth.createYourAccount" to "Create your account",
         "auth.continueWithGoogle" to "Continue with Google",
         "auth.or" to "or",
         "auth.showPassword" to "Show password",
@@ -55,14 +40,16 @@ object AuthStrings : AppStrings.Section {
 
         // ── Sign up ──────────────────────────────────────────────────────────
         "auth.signUpTitle" to "Create your account",
-        "auth.signUpBody" to "Your business number in minutes.",
         "auth.yourName" to "Your name",
         "auth.passwordHelper" to "At least 8 characters.",
         "auth.createAccount" to "Create account",
         "auth.creatingAccount" to "Creating account…",
-        "auth.legal" to
-            "By continuing you agree to the Terms and the Acceptable Use Policy.",
-        "auth.alreadyHaveAccount" to "Already have an account?",
+        // {terms} and {policy} are the two names under it, drawn as links.
+        "auth.legal" to "By continuing you agree to the {terms} and the {policy}.",
+        "auth.legalTerms" to "Terms",
+        "auth.legalTermsPage" to "https://loonext.com/legal/terms",
+        "auth.legalUsePolicy" to "Acceptable Use Policy",
+        "auth.legalUsePolicyPage" to "https://loonext.com/legal/aup",
 
         // ── The code from the email ──────────────────────────────────────────
         // One screen for signing up, for signing in before that was finished,
@@ -83,7 +70,6 @@ object AuthStrings : AppStrings.Section {
         "auth.resetBody" to "We'll email you a six-digit code.",
         "auth.sendCode" to "Send code",
         "auth.sending" to "Sending…",
-        "auth.rememberedIt" to "Remembered it?",
         "auth.newPasswordTitle" to "Choose a new password",
         "auth.newPassword" to "New password",
         "auth.savePassword" to "Save password",
@@ -154,21 +140,11 @@ object AuthStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         // ── Sign in ──────────────────────────────────────────────────────────
-        // The tagline. "Une boîte de réception" is the singular claim we make;
-        // the number stays possessive, never counted.
-        "auth.loginTitle" to "Votre numéro. Une boîte de réception.\nToute l'équipe.",
-        "auth.loginBody" to
-            "Les textos, les appels et les tâches qui en découlent, réunis " +
-            "dans une seule boîte de réception.",
-        "auth.workEmail" to "Courriel professionnel",
+        "auth.email" to "Courriel",
         "auth.password" to "Mot de passe",
         "auth.signIn" to "Se connecter",
         "auth.signingIn" to "Connexion…",
         "auth.forgotPassword" to "Mot de passe oublié ?",
-        "auth.joinedFromInvite" to "Vous avez reçu une invitation?",
-        "auth.setYourPassword" to "Choisissez votre mot de passe",
-        "auth.newToLoonext" to "Nouveau sur Loonext ?",
-        "auth.createYourAccount" to "Créez votre compte",
         "auth.continueWithGoogle" to "Continuer avec Google",
         "auth.or" to "ou",
         "auth.showPassword" to "Afficher le mot de passe",
@@ -177,15 +153,15 @@ object AuthStrings : AppStrings.Section {
 
         // ── Sign up ──────────────────────────────────────────────────────────
         "auth.signUpTitle" to "Créez votre compte",
-        "auth.signUpBody" to "Votre numéro d'affaires en quelques minutes.",
         "auth.yourName" to "Votre nom",
         "auth.passwordHelper" to "Au moins 8 caractères.",
-        "auth.createAccount" to "Créer le compte",
+        "auth.createAccount" to "Créer un compte",
         "auth.creatingAccount" to "Création du compte…",
-        "auth.legal" to
-            "En continuant, vous acceptez les Conditions et la Politique " +
-            "d'utilisation acceptable.",
-        "auth.alreadyHaveAccount" to "Vous avez déjà un compte ?",
+        "auth.legal" to "En continuant, vous acceptez les {terms} et la {policy}.",
+        "auth.legalTerms" to "Conditions",
+        "auth.legalTermsPage" to "https://loonext.com/fr/conditions-utilisation",
+        "auth.legalUsePolicy" to "Politique d'utilisation acceptable",
+        "auth.legalUsePolicyPage" to "https://loonext.com/fr/utilisation-acceptable",
 
         // ── The code from the email ──────────────────────────────────────────
         "auth.codeTitle" to "Vérifiez vos courriels",
@@ -204,7 +180,6 @@ object AuthStrings : AppStrings.Section {
         "auth.resetBody" to "Nous vous enverrons un code à six chiffres par courriel.",
         "auth.sendCode" to "Envoyer le code",
         "auth.sending" to "Envoi…",
-        "auth.rememberedIt" to "Vous vous en souvenez ?",
         "auth.newPasswordTitle" to "Choisissez un nouveau mot de passe",
         "auth.newPassword" to "Nouveau mot de passe",
         "auth.savePassword" to "Enregistrer le mot de passe",

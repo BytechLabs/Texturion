@@ -1,11 +1,13 @@
 package com.loonext.android.features.auth
 
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -15,15 +17,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.loonext.android.R
 import com.loonext.android.core.auth.AuthManager
 import com.loonext.android.core.auth.PendingOAuth
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.asButton
 
 /**
@@ -177,8 +180,7 @@ class GoogleSignIn(private val authManager: AuthManager) {
 }
 
 /**
- * Brand-neutral Google button as a paper pill (screen 10 grammar): the G mark
- * drawn as a bold text glyph in Google blue (no Google SDK assets, per D44).
+ * Google's button as a paper pill (screen 10 grammar), with its logo as Google asks for.
  */
 @Composable
 fun GoogleSignInButton(
@@ -203,14 +205,10 @@ fun GoogleSignInButton(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "G",
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF4285F4),
-                // The brand mark, not a word: left in the tree a screen reader says
-                // "G" before "Continue with Google".
-                modifier = Modifier.clearAndSetSemantics {},
+            Image(
+                painterResource(R.drawable.ic_google),
+                contentDescription = null,
+                modifier = Modifier.size(IconSize.Default),
             )
             Spacer(Modifier.width(9.dp))
             Text(

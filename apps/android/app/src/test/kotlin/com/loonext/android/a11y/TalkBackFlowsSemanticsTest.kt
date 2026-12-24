@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -30,8 +29,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.features.auth.AuthFrontDoorPreviewBody
-import com.loonext.android.features.auth.AuthScreen
 import com.loonext.android.features.inbox.GettingStartedCard
 import com.loonext.android.features.inbox.GroupedRow
 import com.loonext.android.features.inbox.StartedAudience
@@ -89,32 +86,6 @@ class TalkBackFlowsSemanticsTest {
     private fun AtFontScale(scale: Float, content: @Composable () -> Unit) {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) { content() }
-    }
-
-    // Sign up and reset
-
-    @Test fun `the sign in footer is one button, not a lead-in and a link`() {
-        show { AuthFrontDoorPreviewBody(AuthScreen.Login) }
-        compose.onNode(hasContentDescription("New to Loonext? Create your account"))
-            .assert(hasRole(Role.Button))
-            .assert(hasClickAction())
-        compose.onAllNodes(hasText("New to Loonext?")).assertCountEquals(0)
-    }
-
-    @Test fun `the sign up footer is one button`() {
-        show { AuthFrontDoorPreviewBody(AuthScreen.SignUp) }
-        compose.onNode(hasContentDescription("Already have an account? Sign in"))
-            .assert(hasRole(Role.Button))
-            .assert(hasClickAction())
-        compose.onAllNodes(hasText("Already have an account?")).assertCountEquals(0)
-    }
-
-    @Test fun `the reset footer is one button`() {
-        show { AuthFrontDoorPreviewBody(AuthScreen.Forgot) }
-        compose.onNode(hasContentDescription("Remembered it? Back to sign in"))
-            .assert(hasRole(Role.Button))
-            .assert(hasClickAction())
-        compose.onAllNodes(hasText("Remembered it?")).assertCountEquals(0)
     }
 
     // Bulk selection

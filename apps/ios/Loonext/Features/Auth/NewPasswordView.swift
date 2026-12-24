@@ -46,6 +46,7 @@ struct NewPasswordView: View {
     @State private var isSaving = false
     @State private var error: String?
     @State private var needsFactor = false
+    @FocusState private var focus: AuthFieldKind?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
@@ -61,28 +62,28 @@ struct NewPasswordView: View {
         }
     }
 
+    private var canSave: Bool {
+        !isSaving && password.count >= minPasswordLength
+    }
+
     private var form: some View {
         AuthColumn {
             VStack(spacing: 12) {
                 AuthHeadline(title: AppStrings.translate(appLocale, "shell.authNewPasswordTitle"))
-                VStack(alignment: .leading, spacing: 5) {
-                    AuthField(
-                        AppStrings.translate(appLocale, "shell.authNewPassword"),
-                        text: $password,
-                        kind: .newPassword
-                    )
-                    Text(AppStrings.translate(appLocale, "shell.authPasswordHint"))
-                        .font(.golos(10.5))
-                        .foregroundStyle(BrandColor.muted300)
-                        .padding(.horizontal, 4)
-                }
+                AuthField(
+                    AppStrings.translate(appLocale, "shell.authNewPassword"),
+                    text: $password,
+                    kind: .newPassword,
+                    focus: $focus,
+                    onGo: save
+                )
                 ErrorLine(error: error)
                 PrimaryButton(
                     title: AppStrings.translate(
                         appLocale,
                         isSaving ? "common.saving" : "shell.authSavePassword"
                     ),
-                    enabled: !isSaving && password.count >= 8,
+                    enabled: canSave,
                     action: save
                 )
                 Button(AppStrings.translate(appLocale, "shell.authNotNow"), action: onDone)
@@ -95,6 +96,7 @@ struct NewPasswordView: View {
     }
 
     private func save() {
+        guard canSave else { return }
         isSaving = true
         error = nil
         Task {
