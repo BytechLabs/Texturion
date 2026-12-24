@@ -168,7 +168,7 @@ class RootJoinTest {
     }
 
     private companion object {
-        const val INVITES =
+        val INVITES =
             """{"data":[{"id":"i1","company_id":"$TEAM","email":"tester@loonext.test","role":"member","invited_by":"u2","expires_at":"${Instant.now().plus(7, ChronoUnit.DAYS)}","created_at":"2026-12-23T00:00:00Z","company_name":"Harbour Painting"}]}"""
     }
 }
