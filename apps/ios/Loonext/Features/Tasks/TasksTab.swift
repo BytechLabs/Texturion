@@ -347,7 +347,7 @@ struct TasksTab: View {
             .padding(.trailing, 18)
         }
         .fullScreenCover(isPresented: $plannerOpen) {
-            DispatchPlanner(graph: graph, companyId: companyId, me: me) { AppRouter.shared.openTaskId = $0 }
+            Planner(graph: graph, companyId: companyId, me: me) { AppRouter.shared.openTaskId = $0 }
         }
         .sheet(
             isPresented: $quickAddOpen,

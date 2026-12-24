@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.plannerOneWeekTitle": "A simpler Planner",
+            "whatsNew.plannerOneWeekBody": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo.",
             "whatsNew.bookedPeopleAssignedTitle": "Booking someone puts the task on their list",
             "whatsNew.bookedPeopleAssignedBody": "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
             "whatsNew.forYouNeedsAnswerTitle": "For you lists only who needs an answer",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.inboxClearFiltersBody": "Filters now say what they show, and every teammate has the same avatar across the app, so you can see who owns a conversation at a glance.",
             "whatsNew.forYouNumberFilterTitle": "For You covers your whole workspace",
             "whatsNew.forYouNumberFilterBody": "For You now shows all your numbers together. If you have more than one number, filter it to just one.",
-            "whatsNew.dispatchPlannerTitle": "Plan visits and dispatch your crew",
-            "whatsNew.dispatchPlannerBody": "See bookings, shifts and breaks in the Tasks Planner. Schedule customer visits from the calendar or map, assign them to your crew and turn messages, calls or saved voicemails into tasks.",
         ],
         frCA: [
+            "whatsNew.plannerOneWeekTitle": "Un planificateur plus simple",
+            "whatsNew.plannerOneWeekBody": "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler.",
             "whatsNew.bookedPeopleAssignedTitle": "Planifier quelqu’un ajoute la tâche à sa liste",
             "whatsNew.bookedPeopleAssignedBody": "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
             "whatsNew.forYouNeedsAnswerTitle": "Pour vous : seulement ceux à qui répondre",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.inboxClearFiltersBody": "Les filtres disent ce qu’ils montrent, et chaque coéquipier a le même avatar partout, pour voir d’un coup d’œil qui gère une conversation.",
             "whatsNew.forYouNumberFilterTitle": "Pour vous couvre tout votre espace",
             "whatsNew.forYouNumberFilterBody": "Pour vous montre maintenant tous vos numéros ensemble. Si vous avez plusieurs numéros, filtrez sur un seul.",
-            "whatsNew.dispatchPlannerTitle": "Planifiez les visites et répartissez le travail",
-            "whatsNew.dispatchPlannerBody": "Voyez les visites, les quarts et les pauses. Planifiez et assignez les visites depuis le calendrier ou la carte. Créez des tâches à partir de textos, d'appels ou de messages vocaux enregistrés.",
         ]
     )
 }

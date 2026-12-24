@@ -3,7 +3,7 @@ import type { Translated } from "../translated";
 
 export const whatsNewEn = {
   plannerOneWeekTitle: "A simpler Planner",
-  plannerOneWeekBody: "See the whole crew’s week at once. Drag a task onto a day and it’s booked. Pick several people and several days in one go, and Undo if you change your mind.",
+  plannerOneWeekBody: "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo.",
   bookedPeopleAssignedTitle: "Booking someone puts the task on their list",
   bookedPeopleAssignedBody: "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
   forYouNeedsAnswerTitle: "For you lists only who needs an answer",
@@ -30,7 +30,7 @@ export const whatsNewEn = {
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
   plannerOneWeekTitle: "Un planificateur plus simple",
-  plannerOneWeekBody: "Voyez la semaine de toute l’équipe d’un coup d’œil. Glissez une tâche sur une journée et c’est planifié. Choisissez plusieurs personnes et plusieurs jours à la fois, et annulez au besoin.",
+  plannerOneWeekBody: "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler.",
   bookedPeopleAssignedTitle: "Planifier quelqu’un ajoute la tâche à sa liste",
   bookedPeopleAssignedBody: "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
   forYouNeedsAnswerTitle: "Pour vous : seulement ceux à qui répondre",

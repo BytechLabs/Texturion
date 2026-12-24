@@ -22,14 +22,12 @@ import { replaceSearch } from "@/lib/url/search-state";
 
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
-import {
-  changeFor, mondayOf, shiftDay, usePlannerWeek, useSaveBookings, useSaveHours, usualTimes, WEEK_DAYS,
-} from "./planner-data";
+import { dayKey, mondayOf, shiftDay, todayInZone, WEEK_DAYS } from "./day-keys";
+import { changeFor, usePlannerWeek, useSaveBookings, useSaveHours, usualTimes } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerPerson } from "./planner-data";
 import { DayList, ToBook, WeekGrid } from "./planner-views";
 import { NO_CONVERSATION } from "./task-format";
 import { useTaskDrawer } from "./use-task-drawer";
-import { dayKey, todayInZone } from "./views/calendar-create";
 import { WorkingHoursForm } from "./working-hours-form";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,7 +49,7 @@ export function Planner() {
   const { save, saving } = useSaveBookings(monday, askedTask);
   const saveHours = useSaveHours(monday, askedTask);
   const createTask = useCreateTaskFromMessage(NO_CONVERSATION);
-  const [form, setForm] = useState<BookingStart | null>(askedTask ? { taskId: askedTask } : null);
+  const [form, setForm] = useState<BookingStart | null>(() => (askedTask ? { taskId: askedTask } : null));
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;
 

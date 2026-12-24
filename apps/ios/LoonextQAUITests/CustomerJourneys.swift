@@ -165,28 +165,27 @@ final class CustomerJourneys: XCTestCase {
         dismissNotificationPrimer(language)
         try waitFor(button(text("Tasks", "Tâches"))).tap()
         try waitFor(button(text("Planner", "Planificateur"))).tap()
-        let pending = try waitFor(button("Test boiler"))
-        let lane = app.descendants(matching: .any)["dispatch-lane-20000000-0000-4000-8000-000000000002"].firstMatch
-        try waitFor(lane)
-        XCTAssertTrue(try waitFor(button(text("Schedule", "Horaire"))).isSelected)
-        shot("Planner schedule \(suffix)")
-        let previewCount = try await allWrites().filter { $0.path == "/v1/dispatch/preview" }.count
-        let grip = pending.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -28, dy: 0))
-        let dropTarget = lane.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 84, dy: 0))
-        let resizeButton = button(text("Change duration", "Modifier la durée"))
-        for hold in [1.35, 1.5, 1.65] {
-            grip.press(forDuration: hold, thenDragTo: dropTarget, withVelocity: .slow, thenHoldForDuration: 0.5)
-            if resizeButton.waitForExistence(timeout: 6) { break }
-        }
-        let resize = try waitFor(resizeButton)
-        shot("Planner staged work \(suffix)")
-        let edge = resize.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 56, dy: 0)))
-        try waitFor(button(text("Change duration", "Modifier la durée")))
-        let writes = try await allWrites()
-        XCTAssertEqual(writes.filter { $0.path == "/v1/dispatch/preview" }.count, previewCount + 2)
-        XCTAssertFalse(writes.contains { $0.path == "/v1/dispatch/publish" })
-        shot("Planner resized work \(suffix)")
+        let waiting = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Test boiler", text("Due", "Échéance"))
+        ).firstMatch
+        try waitFor(waiting)
+        shot("Planner day \(suffix)")
+        try reveal(waiting).tap()
+        let book = try waitFor(button(text("Book", "Planifier")))
+        shot("Planner booking \(suffix)")
+        let earlier = try await bookingWrites()
+        book.tap()
+        try waitFor(label(text("Booked Test Crew for", "Test Crew : planifié pour")))
+        try waitFor(label(text("Every open task is booked.", "Toutes les tâches ouvertes sont planifiées.")))
+        shot("Planner booked \(suffix)")
+        try waitFor(button(text("Undo", "Annuler"))).tap()
+        try waitFor(waiting)
+        let written = try await bookingWrites()
+        XCTAssertEqual(written, earlier + 2)
+    }
+
+    private func bookingWrites() async throws -> Int {
+        try await allWrites().filter { $0.path == "/v1/planner/bookings" }.count
     }
 
     private func workspace(_ language: Language, _ theme: String) async throws {
@@ -420,9 +419,9 @@ final class CustomerJourneys: XCTestCase {
         try waitFor(label(text("1 on the map", "1 sur la carte")))
         shot("Located task on map \(suffix)")
         try waitFor(button(text("Planner", "Planificateur"))).tap()
-        try waitFor(label(text("UNSCHEDULED WORK", "TRAVAIL À PLANIFIER")))
+        try waitFor(label(text("TO BOOK", "À PLANIFIER")))
         try waitFor(label("Test boiler"))
-        shot("Task in dispatch planner \(suffix)")
+        shot("Task in Planner \(suffix)")
     }
 
     private func launch(_ language: Language, _ theme: String, signIn: Bool = false) {

@@ -142,7 +142,6 @@ import com.loonext.android.core.model.AddressProvenance
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
-import com.loonext.android.core.model.Capability
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.core.model.canDeleteRecords
@@ -497,12 +496,14 @@ private fun TaskDetailBody(
         onDismissRequest = ::closePlanner,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        DispatchPlanner(
-            api = graph.api, companyId = companyId, userId = me.user_id, timezone = me.company?.timezone,
-            editable = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
-            canEditShifts = MemberRole.has(role, Capability.SETTINGS_MANAGE),
-            initialTask = detail.id, onClose = ::closePlanner,
-            onTask = {
+        Planner(
+            graph = graph,
+            companyId = companyId,
+            role = role,
+            timezone = me.company?.timezone,
+            bookTask = detail.id,
+            onClose = ::closePlanner,
+            onOpenTask = {
                 closePlanner()
                 if (it != detail.id) onOpenTask?.invoke(it)
             },
@@ -1032,9 +1033,15 @@ private fun TaskDetailBody(
                     val reminder = detail.reminders
                     if (!noAccess) {
                         RowDivider()
-                        TextButton(onClick = { plannerOpen = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                            Text(listOfNotNull(t("contactsTasks.dispatchAddBlock"),
-                                detail.scheduled_at?.let { dueRowLabel(it, locale) }).joinToString(" · "))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
+                            TextButton(onClick = { plannerOpen = true }) { Text(t("contactsTasks.planBook")) }
+                            detail.scheduled_at?.let {
+                                Text(
+                                    t("contactsTasks.scheduledWhen", "when" to dueRowLabel(it, locale)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     val canRemind = detail.conversation_id != null && reminder?.state != "no_customer_thread"

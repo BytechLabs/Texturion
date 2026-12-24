@@ -31,6 +31,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -118,7 +119,7 @@ import com.loonext.android.features.inbox.InboxAuditBody
 import com.loonext.android.features.settings.SettingsIndex
 import com.loonext.android.features.settings.TrashScreen
 import com.loonext.android.features.shell.AccountSheetContent
-import com.loonext.android.features.tasks.DispatchPlanner
+import com.loonext.android.features.tasks.Planner
 import com.loonext.android.features.tasks.TaskDetailScreen
 import com.loonext.android.features.tasks.TaskListLoader
 import com.loonext.android.features.tasks.TaskListSnapshot
@@ -195,7 +196,7 @@ class IssueEvidenceScreenshotTest {
                     path == "/v1/voicemail-greetings" -> MockResponse(body = """{"data":[],"next_cursor":null}""")
                     path == "/v1/on-call" -> MockResponse(body = """{"data":[]}""")
                     path == "/v1/calendar/feed" -> MockResponse(body = """{"active":false}""")
-                    path == "/v1/dispatch" -> MockResponse(body = dispatchScreenshotData())
+                    path == "/v1/planner" -> MockResponse(body = plannerWeekJson())
                     else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
                 }
             }
@@ -635,38 +636,70 @@ class IssueEvidenceScreenshotTest {
     @Test fun `tasks light`() = shoot("tasks", dark = false, settle = true) { tasks() }
     @Test fun `tasks dark`() = shoot("tasks", dark = true, settle = true) { tasks() }
 
-    @Test fun `planner light`() = planner(false)
-    @Test fun `planner dark`() = planner(true)
-    @Test fun `planner shifts light`() = planner(false, shifts = true)
-    @Test fun `planner shifts dark`() = planner(true, shifts = true)
+    @Test fun `planner light`() = planner("planner", dark = false)
+    @Test fun `planner dark`() = planner("planner", dark = true)
+    @Test fun `planner booking light`() = planner("planner-booking", dark = false) { openBooking() }
+    @Test fun `planner booking dark`() = planner("planner-booking", dark = true) { openBooking() }
+    @Test fun `planner new booking light`() = planner("planner-new-booking", dark = false) { openNewBooking() }
+    @Test fun `planner hours light`() = planner("planner-hours", dark = false) { openHours() }
+    @Test fun `planner hours dark`() = planner("planner-hours", dark = true) { openHours() }
 
-    private fun planner(dark: Boolean, shifts: Boolean = false) = shoot(if (shifts) "dispatch-shifts" else "dispatch-planner", dark = dark,
-        captureTag = "dispatch-shift-editor".takeIf { shifts }, afterShow = {
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Replace kitchen shutoff valve")).fetchSemanticsNodes().isNotEmpty() }
-        if (shifts) {
-            compose.onNodeWithText("Shifts and breaks").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
-        }
-    }) {
-        DispatchPlanner(api = graph.api, companyId = "co_1", userId = "usr_1", timezone = "UTC",
-            editable = true, onClose = {}, onTask = {}, canEditShifts = true)
+    private fun planner(name: String, dark: Boolean, open: (() -> Unit)? = null) = shoot(
+        name,
+        dark,
+        afterShow = {
+            waitForText("Replace kitchen shutoff valve")
+            open?.invoke()
+        },
+        captureTag = "planner-sheet".takeIf { open != null },
+    ) {
+        Planner(graph = graph, companyId = "co_1", role = "owner", timezone = "UTC", onClose = {}, onOpenTask = {})
     }
 
-    private fun dispatchScreenshotData(): String {
+    private fun openBooking() {
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitForText("Save")
+    }
+
+    private fun openNewBooking() {
+        compose.onNodeWithText("Replace kitchen shutoff valve").performScrollTo().performClick()
+        waitForText("Book")
+    }
+
+    private fun openHours() {
+        compose.onNodeWithContentDescription("Hours for Dana Brightside").performClick()
+        waitForText("Use company hours")
+    }
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun plannerWeekJson(): String {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+        val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val days = (0L until 14).map { monday.plusDays(it) }
+        fun hours(vararg closed: String) = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun").joinToString(",", "{", "}") {
+            if (it in closed) "\"$it\":null" else "\"$it\":{\"open\":\"08:00\",\"close\":\"17:00\"}"
+        }
+        val open = days.joinToString(",", "{", "}") { "\"$it\":{\"off\":${it.dayOfWeek.value > 5},\"start\":\"08:00\",\"end\":\"17:00\",\"free\":\"08:00\"}" }
         return """
-            {"plan":{"revision":2,"timezone":"UTC",
-              "members":[{"id":"usr_1","name":"Dana Brightside","shifts":{"${today.dayOfWeek.value}":{"start":"08:30","end":"16:30","breaks":[{"start":"12:00","end":"12:45"}]}},"availability":{"$today":{"start":"${today}T08:30:00Z","end":"${today}T16:30:00Z","breaks":[]}}},{"id":"usr_2","name":"Sam Rivera"}],
-              "days":[{"date":"$today","start":"${today}T00:00:00Z","end":"${today.plusDays(1)}T00:00:00Z","opens_at":"${today}T08:00:00Z"}],
-              "tasks":[
-                {"id":"t1","title":"Replace kitchen shutoff valve","updated_at":"${today}T08:00:00Z","dispatch_estimate":40},
-                {"id":"t2","title":"Inspect sink leak","updated_at":"${today}T08:00:00Z","scheduled_count":1,"address":"14 Alder Street"},
-                {"id":"t3","title":"Call back about the permit","updated_at":"${today}T08:00:00Z","scheduled_count":1}
+            {"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"more_tasks":false,
+              "people":[
+                {"id":"usr_1","name":"Dana Brightside","hours":${hours("fri", "sat", "sun")},"own_hours":true,"days":$open},
+                {"id":"usr_2","name":"Sam Rivera","hours":${hours("sat", "sun")},"own_hours":false,"days":$open},
+                {"id":"usr_3","name":"Priya Nair","hours":${hours("sat", "sun")},"own_hours":false,"days":$open}
               ],
-              "blocks":[
-                {"id":"b1","task_id":"t2","assignee_id":"usr_1","starts_at":"${today}T10:00:00Z","ends_at":"${today}T10:40:00Z","visit":true,"locked":true,"address_confirmed":true},
-                {"id":"b2","task_id":"t3","assignee_id":"usr_2","starts_at":"${today}T13:00:00Z","ends_at":"${today}T13:25:00Z","visit":false,"locked":false,"address_confirmed":false}
-              ]},"workload":[]}
+              "tasks":[
+                {"id":"t1","title":"Replace kitchen shutoff valve","due":"${today.minusDays(3)}","done":false,"booked":false,"minutes":40,"assignee_ids":["usr_2"]},
+                {"id":"t2","title":"Inspect sink leak","due":null,"done":false,"booked":true,"minutes":null,"assignee_ids":["usr_1"]},
+                {"id":"t3","title":"Call back about the permit","due":"$today","done":false,"booked":true,"minutes":null,"assignee_ids":["usr_1"]},
+                {"id":"t4","title":"Paint the Harris house, exterior","due":"${today.plusDays(5)}","done":false,"booked":false,"minutes":null,"assignee_ids":[]}
+              ],
+              "bookings":[
+                {"id":"b1","task_id":"t2","assignee_id":"usr_1","date":"$today","start":"09:00","end":"11:00","warning":{"reason":"overlap","title":"Call back about the permit"}},
+                {"id":"b2","task_id":"t3","assignee_id":"usr_1","date":"$today","start":"10:30","end":"11:00","warning":{"reason":"overlap","title":"Inspect sink leak"}},
+                {"id":"b3","task_id":"t2","assignee_id":"usr_1","date":"${days[7]}","start":"09:00","end":"11:00","warning":null}
+              ]}
         """.trimIndent()
     }
 

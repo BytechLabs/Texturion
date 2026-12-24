@@ -2,6 +2,7 @@ package com.loonext.android.core.time
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -31,6 +32,25 @@ class TimestampFormatTest {
 
     private fun long(iso: String, locale: String = "en") =
         TimestampFormat.label(iso, TimestampFormat.Style.LONG, locale, now, zone)
+
+    @Test
+    fun `a planner day and its times read as people write them`() {
+        val monday = LocalDate.of(2026, 12, 21)
+        assertEquals("Dec 21 – 27", TimestampFormat.dayRange(monday, monday.plusDays(6), "en"))
+        assertEquals("Dec 28 – Jan 3", TimestampFormat.dayRange(monday.plusDays(7), monday.plusDays(13), "en"))
+        assertEquals("21 – 27 déc.", TimestampFormat.dayRange(monday, monday.plusDays(6), "fr-CA"))
+        assertEquals("Monday, December 21", TimestampFormat.fullDay(monday, "en"))
+        assertEquals("lundi 21 décembre", TimestampFormat.fullDay(monday, "fr-CA"))
+        assertEquals("Mon", TimestampFormat.shortWeekday(monday, "en"))
+
+        fun range(start: String, end: String, locale: String = "en") =
+            TimestampFormat.timeRange(LocalTime.parse(start), LocalTime.parse(end), locale)
+        assertEquals("1 – 3 PM", range("13:00", "15:00"))
+        assertEquals("8 AM – 5 PM", range("08:00", "17:00"))
+        assertEquals("9:30 – 11:00 AM", range("09:30", "11:00"))
+        assertEquals("11 PM – 1 AM", range("23:00", "01:00"))
+        assertEquals("13 h – 15 h", range("13:00", "15:00", "fr-CA"))
+    }
 
     @Test
     fun `a time zone has the name people say`() {

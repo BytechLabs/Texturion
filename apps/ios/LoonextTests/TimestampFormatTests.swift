@@ -51,6 +51,27 @@ final class TimestampFormatTests: XCTestCase {
         XCTAssertEqual(TimestampFormat.longDate(instant, locale: "en", timeZone: .gmt), "December 1, 2026")
     }
 
+    func testARangeOfDaysNamesTheMonthOnce() {
+        func range(_ first: String, _ last: String, _ locale: String) -> String {
+            TimestampFormat.dayRange(PlannerClock.day(first), PlannerClock.day(last), locale: locale, timeZone: .gmt)
+        }
+        XCTAssertEqual(range("2026-12-21", "2026-12-27", "en"), "Dec 21 – 27")
+        XCTAssertEqual(range("2026-12-28", "2027-01-03", "en"), "Dec 28 – Jan 3")
+        XCTAssertEqual(range("2026-12-21", "2026-12-27", "fr-CA"), "21 – 27 déc.")
+    }
+
+    func testARangeOfTimesIsAsShortAsItCanBe() {
+        func range(_ start: String, _ end: String, _ locale: String) -> String {
+            TimestampFormat.clockRange(wallClockDate(start), wallClockDate(end), locale: locale, timeZone: .gmt)
+        }
+        XCTAssertEqual(range("09:00", "11:00", "en"), "9 – 11 AM")
+        XCTAssertEqual(range("09:00", "17:00", "en"), "9 AM – 5 PM")
+        XCTAssertEqual(range("13:30", "15:00", "en"), "1:30 – 3:00 PM")
+        XCTAssertEqual(range("22:00", "02:00", "en"), "10 PM – 2 AM")
+        XCTAssertEqual(range("09:00", "11:00", "fr-CA"), "9 h – 11 h")
+        XCTAssertEqual(range("13:30", "15:00", "fr-CA"), "13 h 30 – 15 h 00")
+    }
+
     func testShortLabelsFollowTheBuckets() {
         XCTAssertEqual(short("2026-11-10T19:59:40Z"), "now")
         XCTAssertEqual(short("2026-11-10T19:48:00Z"), "12m")

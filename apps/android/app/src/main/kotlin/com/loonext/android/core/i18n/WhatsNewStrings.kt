@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.plannerOneWeekTitle" to "A simpler Planner",
+        "whatsNew.plannerOneWeekBody" to "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo.",
         "whatsNew.bookedPeopleAssignedTitle" to "Booking someone puts the task on their list",
         "whatsNew.bookedPeopleAssignedBody" to "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
         "whatsNew.forYouNeedsAnswerTitle" to "For you lists only who needs an answer",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.inboxClearFiltersBody" to "Filters now say what they show, and every teammate has the same avatar across the app, so you can see who owns a conversation at a glance.",
         "whatsNew.forYouNumberFilterTitle" to "For You covers your whole workspace",
         "whatsNew.forYouNumberFilterBody" to "For You now shows all your numbers together. If you have more than one number, filter it to just one.",
-        "whatsNew.dispatchPlannerTitle" to "Plan visits and dispatch your crew",
-        "whatsNew.dispatchPlannerBody" to "See bookings, shifts and breaks in the Tasks Planner. Schedule customer visits from the calendar or map, assign them to your crew and turn messages, calls or saved voicemails into tasks.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.plannerOneWeekTitle" to "Un planificateur plus simple",
+        "whatsNew.plannerOneWeekBody" to "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler.",
         "whatsNew.bookedPeopleAssignedTitle" to "Planifier quelqu’un ajoute la tâche à sa liste",
         "whatsNew.bookedPeopleAssignedBody" to "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
         "whatsNew.forYouNeedsAnswerTitle" to "Pour vous : seulement ceux à qui répondre",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.inboxClearFiltersBody" to "Les filtres disent ce qu’ils montrent, et chaque coéquipier a le même avatar partout, pour voir d’un coup d’œil qui gère une conversation.",
         "whatsNew.forYouNumberFilterTitle" to "Pour vous couvre tout votre espace",
         "whatsNew.forYouNumberFilterBody" to "Pour vous montre maintenant tous vos numéros ensemble. Si vous avez plusieurs numéros, filtrez sur un seul.",
-        "whatsNew.dispatchPlannerTitle" to "Planifiez les visites et répartissez le travail",
-        "whatsNew.dispatchPlannerBody" to "Voyez les visites, les quarts et les pauses. Planifiez et assignez les visites depuis le calendrier ou la carte. Créez des tâches à partir de textos, d'appels ou de messages vocaux enregistrés.",
     )
 }

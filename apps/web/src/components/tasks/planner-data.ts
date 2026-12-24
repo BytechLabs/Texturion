@@ -9,9 +9,8 @@ import { keys } from "@/lib/api/keys";
 import type { BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 
-import { dayFromKey, dayKey } from "./views/calendar-create";
+import { WEEK_DAYS } from "./day-keys";
 
-export const WEEK_DAYS = 7;
 /** Two weeks are loaded, so a booking can run into the next one. */
 const LOADED_DAYS = 14;
 /** How long a task is booked for when nobody has said. */
@@ -78,16 +77,6 @@ export interface BookingChoice {
   dates: string[];
   start: string;
   end: string;
-}
-
-export function shiftDay(date: string, days: number): string {
-  const day = dayFromKey(date);
-  day.setDate(day.getDate() + days);
-  return dayKey(day);
-}
-
-export function mondayOf(date: string): string {
-  return shiftDay(date, -((dayFromKey(date).getDay() + 6) % WEEK_DAYS));
 }
 
 function minutesOf(time: string): number {

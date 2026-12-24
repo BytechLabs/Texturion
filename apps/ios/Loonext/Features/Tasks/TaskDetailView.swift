@@ -155,7 +155,7 @@ struct TaskDetailView: View {
         .navigationTitle(AppStrings.translate(appLocale, "contactsTasks.taskHeading"))
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $plannerOpen, onDismiss: { refreshKey += 1 }) {
-            DispatchPlanner(graph: graph, companyId: companyId, me: me, initialTask: taskId) {
+            Planner(graph: graph, companyId: companyId, me: me, initialTask: taskId) {
                 if $0 != taskId { AppRouter.shared.openTaskId = $0 }
             }
         }
@@ -990,7 +990,7 @@ struct TaskDetailView: View {
                     plannerOpen = true
                 } label: {
                     HStack {
-                        Text(AppStrings.translate(appLocale, "contactsTasks.dispatchAddBlock"))
+                        Text(AppStrings.translate(appLocale, "contactsTasks.planBook"))
                         Spacer()
                         if let scheduled = detail.scheduled_at {
                             Text(TimestampFormat.label(scheduled, style: .long, locale: appLocale)).foregroundStyle(BrandColor.muted500)

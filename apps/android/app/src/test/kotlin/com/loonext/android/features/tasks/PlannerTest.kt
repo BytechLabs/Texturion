@@ -1,0 +1,230 @@
+package com.loonext.android.features.tasks
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import com.loonext.android.AppGraph
+import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.theme.LoonextTheme
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.temporal.TemporalAdjusters
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+private const val NEW_TASK =
+    """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
+
+/** What each press in the Planner sends, and what is on screen after. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w400dp-h2400dp")
+class PlannerTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val sessionPreferences = SessionPreferencesRule()
+
+    private val today = LocalDate.now(ZoneOffset.UTC).toString()
+    private val days = LocalDate.parse(today).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        .let { monday -> (0L until 14).map { monday.plusDays(it).toString() } }
+    private val open = PlannerDay(off = false, start = "08:00", end = "17:00", free = "08:00")
+    private val booked = PlannerBooking("b1", "sink", "sam", today, "13:00", "15:00")
+
+    @Volatile private var week = PlannerWeek(
+        today = today,
+        days = days,
+        people = listOf(
+            PlannerPerson("dana", "Dana", days = days.associateWith { open }),
+            PlannerPerson("sam", "Sam", own_hours = true, days = days.associateWith { open }),
+        ),
+        tasks = listOf(
+            PlannerTask("sink", "Inspect sink leak", booked = true),
+            PlannerTask("paint", "Paint the porch", assignee_ids = listOf("dana")),
+        ),
+        bookings = listOf(booked),
+    )
+    @Volatile private var saveFails = false
+    private val undo = BookingChange(remove = listOf("undo-this"), assignees = listOf(TaskPeople("paint", listOf("dana"))))
+    private val sent = CopyOnWriteArrayList<Pair<String, String>>()
+    private val opened = mutableListOf<String>()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private lateinit var server: MockWebServer
+    private lateinit var graph: AppGraph
+
+    private fun answer(request: RecordedRequest): MockResponse {
+        val call = "${request.method} ${request.url.encodedPath}"
+        val body = request.body?.utf8().orEmpty()
+        if (request.method != "GET") sent += call to body
+        return when (call) {
+            "GET /v1/planner", "PUT /v1/planner/hours" -> MockResponse(body = json.encodeToString(week))
+            "PUT /v1/planner/bookings" -> {
+                if (saveFails) return MockResponse(code = 500, body = """{"error":"internal"}""")
+                val change = json.decodeFromString<BookingChange>(body)
+                week = week.applying(change)
+                MockResponse(body = json.encodeToString(SavedBookings(week, undo)))
+            }
+            "POST /v1/tasks" -> {
+                week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
+                MockResponse(code = 201, body = NEW_TASK)
+            }
+            else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
+        }
+    }
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = answer(request)
+        }
+        server.start()
+        graph = AppGraph(
+            ApplicationProvider.getApplicationContext(),
+            supabaseUrl = server.url("/gotrue").toString(),
+            apiUrl = server.url("/").toString().trimEnd('/'),
+            sessionPreferences = sessionPreferences.dataStore,
+        )
+        val session = Session("token-1", "refresh-1", System.currentTimeMillis() / 1000 + 3600, "usr_1", "a@b.c")
+        runBlocking { graph.sessionStore.save(session) }
+    }
+
+    @After
+    fun tearDown() {
+        runBlocking { graph.appScope.coroutineContext.job.cancelAndJoin() }
+        server.close()
+    }
+
+    private fun show(role: String = MemberRole.OWNER, bookTask: String? = null) {
+        compose.setContent {
+            LoonextTheme {
+                Planner(graph, "co_1", role, "UTC", onClose = {}, onOpenTask = { opened += it }, bookTask = bookTask)
+            }
+        }
+        waitFor("Paint the porch")
+    }
+
+    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+        compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun waitForSent(count: Int) = compose.waitUntil(10_000) { sent.size >= count }
+
+    private fun change(index: Int) = json.decodeFromString<BookingChange>(sent[index].second)
+
+    @Test
+    fun `a task to book opens with its person and books in one press, and Undo sends back what the server gave`() {
+        show()
+        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        waitFor("WHO")
+        compose.onNodeWithText("Book").performScrollTo().performClick()
+        waitFor("Booked Dana for")
+
+        val saved = change(0).save.single()
+        assertEquals(listOf("paint", "dana", today), listOf(saved.task_id, saved.assignee_id, saved.date))
+        assertEquals("08:00" to "10:00", saved.start to saved.end)
+
+        compose.onNodeWithText("Undo").performClick()
+        waitForSent(2)
+        assertEquals(undo, change(1))
+    }
+
+    @Test
+    fun `a typed task is made, then booked`() {
+        show()
+        compose.onNodeWithContentDescription("Book a task").performClick()
+        waitFor("Search or type a new task")
+        compose.onNode(hasSetTextAction()).performTextReplacement("Fit gutter")
+        waitFor("Use “Fit gutter”")
+        compose.onNodeWithText("Use “Fit gutter”").performClick()
+        waitFor("WHO")
+        // Two people and no hint who: the choice is left to the person booking.
+        compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
+        compose.onNodeWithText("Book").performScrollTo().performClick()
+        waitFor("Booked Sam for")
+
+        assertEquals(listOf("POST /v1/tasks", "PUT /v1/planner/bookings"), sent.map { it.first })
+        assertEquals(listOf("gutter" to "sam"), change(1).save.map { it.task_id to it.assignee_id })
+    }
+
+    @Test
+    fun `a save that fails puts the booking back`() {
+        saveFails = true
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Remove")
+        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(listOf("b1"), change(0).remove)
+        waitFor("Inspect sink leak")
+    }
+
+    @Test
+    fun `company hours are asked for with an empty value, not a missing one`() {
+        show()
+        compose.onNodeWithContentDescription("Hours for Sam").performClick()
+        waitFor("Use company hours")
+        compose.onNodeWithText("Use company hours").performScrollTo().performClick()
+        waitForSent(1)
+        val body = json.parseToJsonElement(sent[0].second).jsonObject
+        assertEquals("PUT /v1/planner/hours", sent[0].first)
+        assertEquals(JsonNull, body["hours"])
+    }
+
+    @Test
+    fun `the day pressed is the one shown`() {
+        show()
+        val other = days.first { it != today }
+        val label = TimestampFormat.fullDay(LocalDate.parse(other), "en")
+        compose.onNodeWithContentDescription(label).assertIsNotSelected().performClick().assertIsSelected()
+        compose.onNodeWithText("Inspect sink leak").assertDoesNotExist()
+    }
+
+    @Test
+    fun `someone who can only read opens the task instead`() {
+        show(role = MemberRole.READ_ONLY)
+        compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        assertEquals(listOf("sink"), opened)
+    }
+
+    @Test
+    fun `opened from a task, the sheet is already up for it`() {
+        show(bookTask = "paint")
+        waitFor("WHO")
+        compose.onNodeWithText("Book").assertExists()
+    }
+}

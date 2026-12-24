@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addMinutes, changeFor, minutesBetween, mondayOf, nextWorkingDay, shiftDay, usualTimes } from "./planner-data";
+import { addMinutes, changeFor, minutesBetween, nextWorkingDay, usualTimes } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -24,13 +24,7 @@ function week(bookings: PlannerBooking[] = [], people = [person("sam"), person("
 
 const times = { start: "08:00", end: "17:00" };
 
-describe("planner dates", () => {
-  it("starts every week on Monday, across a month and a clock change", () => {
-    expect(mondayOf("2026-12-27")).toBe("2026-12-21");
-    expect(mondayOf("2026-12-21")).toBe("2026-12-21");
-    expect(shiftDay("2026-10-31", 7)).toBe("2026-11-07");
-  });
-
+describe("planner times", () => {
   it("keeps the length of an overnight booking", () => {
     expect(minutesBetween("22:00", "02:00")).toBe(240);
     expect(addMinutes("23:00", 240)).toBe("03:00");

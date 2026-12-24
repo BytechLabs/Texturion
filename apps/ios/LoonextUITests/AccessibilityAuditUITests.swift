@@ -138,7 +138,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     func testEvidenceScreens() throws {
         for theme in ["light", "dark"] {
             evidenceTaskCalendar(theme)
-            evidenceDispatchShifts(theme)
+            evidencePlanner(theme)
             evidenceContactDetail(theme)
             evidenceCalendarSettings(theme)
             evidenceTeam(theme)
@@ -148,14 +148,15 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
     }
 
-    private func evidenceDispatchShifts(_ theme: String) {
-        let app = launchEvidence("taskDispatch", theme)
+    private func evidencePlanner(_ theme: String) {
+        let app = launchEvidence("planner", theme)
         defer { app.terminate() }
-        let shifts = app.buttons["Shifts and breaks"].firstMatch
-        XCTAssertTrue(shifts.waitForExistence(timeout: 30))
-        shifts.tap()
-        XCTAssertTrue(element(app, labelContains: "Remove break").waitForExistence(timeout: 10))
-        attach(app, "issue-876 shifts and breaks", theme)
+        let hours = app.buttons["Hours for Sam Rivera"].firstMatch
+        XCTAssertTrue(hours.waitForExistence(timeout: 30))
+        attach(app, "planner day", theme)
+        hours.tap()
+        XCTAssertTrue(app.buttons["Use company hours"].firstMatch.waitForExistence(timeout: 10))
+        attach(app, "planner hours", theme)
     }
 
     /// #756: the last settings group, with the What's new marker lit for an entry not yet opened.

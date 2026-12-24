@@ -1,0 +1,118 @@
+package com.loonext.android.features.tasks
+
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+class PlannerDataTest {
+
+    private val free = PlannerDay(off = false, start = "08:00", end = "17:00", free = "08:00")
+    private val off = PlannerDay(off = true, start = "08:00", end = "17:00", free = "08:00")
+    private val sam = PlannerPerson(
+        "sam",
+        "Sam",
+        days = mapOf(WED to free.copy(free = "17:30"), THU to free.copy(free = "10:30"), FRI to free, SAT to off),
+    )
+    private val dana = PlannerPerson("dana", "Dana", days = mapOf(WED to free, THU to free, FRI to free, SAT to off))
+    private val paint = PlannerTask("paint", "Paint the Harris house", assignee_ids = listOf("dana", "gone"))
+    private val faucet = PlannerTask("faucet", "Fit new faucet", minutes = 45, booked = true)
+    private val booked = PlannerBooking("b1", "faucet", "sam", THU, "13:00", "14:00")
+    private val week = PlannerWeek(
+        today = WED,
+        days = listOf(WED, THU, FRI, SAT),
+        people = listOf(dana, sam),
+        tasks = listOf(paint, faucet),
+        bookings = listOf(booked),
+    )
+
+    @Test
+    fun `a week starts on Monday`() {
+        assertEquals(LocalDate.parse("2026-12-21"), mondayOf(LocalDate.parse("2026-12-27")))
+        assertEquals(LocalDate.parse("2026-12-21"), mondayOf(LocalDate.parse("2026-12-21")))
+    }
+
+    @Test
+    fun `a booking starts with the person pressed, else the people on the task, else the only one there is`() {
+        assertEquals(listOf("sam"), week.likelyPeople("sam", "paint"))
+        assertEquals(listOf("dana"), week.likelyPeople(null, "paint"))
+        assertEquals(emptyList<String>(), week.likelyPeople(null, null))
+        assertEquals(listOf("sam"), week.copy(people = listOf(sam)).likelyPeople(null, null))
+    }
+
+    @Test
+    fun `the day offered is the first one with time left`() {
+        assertEquals(THU, week.nextWorkingDay("sam", WED))
+        assertEquals(WED, week.nextWorkingDay("dana", WED))
+        assertEquals(SAT, week.nextWorkingDay("dana", SAT))
+    }
+
+    @Test
+    fun `one day starts when the person is free, several are whole days`() {
+        assertEquals("10:30" to "11:15", week.usualTimes(faucet, "sam", listOf(THU)))
+        assertEquals("10:30" to "12:30", week.usualTimes(paint, "sam", listOf(THU)))
+        assertEquals("08:00" to "17:00", week.usualTimes(paint, "sam", listOf(FRI, THU)))
+        assertEquals("08:00" to "10:00", week.usualTimes(paint, null, listOf(THU)))
+    }
+
+    @Test
+    fun `lengths carry past midnight`() {
+        assertEquals("00:30", addMinutes("22:30", 120))
+        assertEquals(120L, minutesBetween("22:30", "00:30"))
+        assertEquals(60L, minutesBetween("13:00", "14:00"))
+    }
+
+    @Test
+    fun `everybody chosen gets a booking on every day, and one already there is changed`() {
+        val change = week.changeFor(BookingChoice("faucet", listOf("sam", "dana"), listOf(THU, FRI), "09:00", "10:00"))
+        assertEquals(
+            listOf("sam" to THU, "dana" to THU, "sam" to FRI, "dana" to FRI),
+            change.save.map { it.assignee_id to it.date },
+        )
+        assertEquals("b1", change.save.first().id)
+        assertEquals(4, change.save.map { it.id }.toSet().size)
+        assertEquals(emptyList<String>(), change.remove)
+    }
+
+    @Test
+    fun `moving a booking keeps it, and moving it onto another of the same task leaves one`() {
+        val moved = week.changeFor(BookingChoice("faucet", listOf("dana"), listOf(FRI), "13:00", "14:00"), booked)
+        assertEquals(listOf("b1"), moved.save.map { it.id })
+        assertEquals(emptyList<String>(), moved.remove)
+
+        val two = week.copy(bookings = listOf(booked, booked.copy(id = "b2", date = FRI)))
+        val merged = two.changeFor(BookingChoice("faucet", listOf("sam"), listOf(FRI), "13:00", "14:00"), booked)
+        assertEquals(listOf("b2"), merged.save.map { it.id })
+        assertEquals(listOf("b1"), merged.remove)
+    }
+
+    @Test
+    fun `adding a day to a booking keeps the first and makes the second`() {
+        val change = week.changeFor(BookingChoice("faucet", listOf("sam"), listOf(THU, FRI), "13:00", "14:00"), booked)
+        assertEquals("b1", change.save[0].id)
+        assertNotEquals("b1", change.save[1].id)
+    }
+
+    @Test
+    fun `the week shows a change before the server answers`() {
+        val added = PlannerBooking("b2", "paint", "dana", THU, "08:00", "17:00")
+        val next = week.applying(BookingChange(listOf(added)))
+        assertEquals(listOf("b2", "b1"), next.bookings.map { it.id })
+        assertEquals(emptyList<PlannerTask>(), next.toBook())
+        assertEquals(listOf("b1"), next.applying(BookingChange(remove = listOf("b2"))).bookings.map { it.id })
+    }
+
+    @Test
+    fun `tasks to book are open, unbooked and in due order`() {
+        val late = PlannerTask("late", "Quote", due = "2026-12-01")
+        val done = PlannerTask("done", "Old", done = true)
+        assertEquals(listOf("late", "paint"), week.copy(tasks = listOf(paint, faucet, done, late)).toBook().map { it.id })
+    }
+
+    private companion object {
+        const val WED = "2026-12-23"
+        const val THU = "2026-12-24"
+        const val FRI = "2026-12-25"
+        const val SAT = "2026-12-26"
+    }
+}

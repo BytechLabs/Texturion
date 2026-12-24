@@ -12,7 +12,8 @@ import { useT } from "@/i18n/provider";
 import { formatShortWeekday, formatWallDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
-import { addMinutes, minutesBetween, nextWorkingDay, usualTimes, WEEK_DAYS } from "./planner-data";
+import { WEEK_DAYS } from "./day-keys";
+import { addMinutes, minutesBetween, nextWorkingDay, usualTimes } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 
 export interface BookingStart {

@@ -9,7 +9,8 @@ import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallTimes } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
-import { warningText, WEEK_DAYS } from "./planner-data";
+import { WEEK_DAYS } from "./day-keys";
+import { warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
