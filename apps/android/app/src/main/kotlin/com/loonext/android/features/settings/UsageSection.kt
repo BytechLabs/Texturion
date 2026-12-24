@@ -1,6 +1,8 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.background
+import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,13 +27,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,7 +48,6 @@ import com.loonext.android.core.model.UsageMonth
 import com.loonext.android.core.model.UsageStatus
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
@@ -57,7 +56,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -70,9 +68,8 @@ private val PERIOD_FORMAT = DateTimeFormatter.ofPattern("MMM d")
 private fun periodRange(usage: Usage): String? {
     val start = usage.period_start ?: return null
     val end = usage.period_end ?: return null
-    fun fmt(iso: String): String? = runCatching {
-        Instant.parse(iso).atZone(ZoneId.systemDefault()).format(PERIOD_FORMAT)
-    }.getOrNull()
+    fun fmt(iso: String): String? =
+        parseServerTime(iso)?.atZone(ZoneId.systemDefault())?.format(PERIOD_FORMAT)
     val a = fmt(start) ?: return null
     val b = fmt(end) ?: return null
     return "$a to $b"

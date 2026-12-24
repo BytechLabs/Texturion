@@ -1,6 +1,7 @@
 package com.loonext.android.features.foryou
 
 import androidx.compose.ui.platform.LocalDensity
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.inbox.messagePreview
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InitialsAvatar
@@ -24,7 +25,6 @@ import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.dashboard.DashboardPanels
 import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.core.snooze.parseInstantMillis
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -803,7 +803,7 @@ internal fun ForYouList(
         // can therefore be younger than the truth and never older, which is the
         // safe direction for a number that decides what somebody looks at first.
         fun age(iso: String?): Long =
-            iso?.let { parseInstantMillis(it) }?.let { (now - it).coerceAtLeast(0L) } ?: 0L
+            parseServerTime(iso)?.let { (now - it.toEpochMilli()).coerceAtLeast(0L) } ?: 0L
         val queueOrder = QueueOrder.order(
             QueueOrder.Input(
                 unassignedAges = (forYou.triage?.conversations?.map { age(it.last_message_at) }

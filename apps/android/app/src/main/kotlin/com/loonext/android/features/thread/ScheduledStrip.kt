@@ -1,5 +1,6 @@
 package com.loonext.android.features.thread
 
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -325,7 +326,7 @@ internal fun sendAtOf(row: ScheduledMessage, locale: String): String = sendAtPar
 internal fun sendAtSpokenOf(row: ScheduledMessage, locale: String): String = sendAtParts(row, locale).second
 
 private fun sendAtParts(row: ScheduledMessage, locale: String): Pair<String, String> {
-    val at = runCatching { Instant.parse(row.send_at) }.getOrNull()
+    val at = parseServerTime(row.send_at)
         ?: return "Scheduled" to "Scheduled"
     val here = ZoneId.systemDefault()
     val zone = runCatching { ZoneId.of(row.clock_timezone) }.getOrElse { here }

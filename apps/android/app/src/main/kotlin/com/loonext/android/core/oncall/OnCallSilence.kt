@@ -1,7 +1,7 @@
 package com.loonext.android.core.oncall
 
 import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.core.snooze.parseInstantMillis
+import com.loonext.android.core.time.parseServerTime
 
 /**
  * #538 (audit) — turning your own notifications off while you are the one on call.
@@ -55,8 +55,8 @@ object OnCallSilence {
     fun isOnCallNow(shifts: List<Shift>, userId: String, nowMillis: Long): Boolean =
         shifts.any { shift ->
             if (shift.userId != userId) return@any false
-            val from = parseInstantMillis(shift.startsAt)
-            val until = parseInstantMillis(shift.endsAt)
+            val from = parseServerTime(shift.startsAt)?.toEpochMilli()
+            val until = parseServerTime(shift.endsAt)?.toEpochMilli()
             // An unreadable stamp is treated as NOT covering the moment. Assuming it
             // does would warn somebody who is not on call, and a warning that fires
             // wrongly is one people learn to dismiss.

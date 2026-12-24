@@ -2,9 +2,9 @@ package com.loonext.android.features.payments
 
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
-import java.time.Instant
 
 /**
  * #224 / D133 — text-to-pay, the parts all four surfaces have to agree on.
@@ -323,9 +323,8 @@ object Payments {
     ): Boolean {
         if (state == PaymentState.REQUESTED) return true
         val settled = paidAt?.takeIf { it.isNotBlank() } ?: createdAt
-        val at = settled?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
-            ?: return true
-        return now - at < RECENTLY_SETTLED_MS
+        val at = parseServerTime(settled) ?: return true
+        return now - at.toEpochMilli() < RECENTLY_SETTLED_MS
     }
 
     /** Mirrors `parseMoneyInputToCents` in packages/shared/src/payments.ts. */

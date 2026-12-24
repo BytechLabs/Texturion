@@ -1,6 +1,7 @@
 package com.loonext.android.features.calls
 
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Pause
@@ -65,16 +65,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -120,7 +117,6 @@ import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.telephony.SoftphoneStatus
 import com.loonext.android.ui.common.AiOrb
 import com.loonext.android.ui.common.AiOrbState
-import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.AttentionDot
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.InitialsAvatar
@@ -140,13 +136,11 @@ import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.loonext.android.ui.common.asToggleButton
 
 /**
  * #228: a catalogue KEY rather than the word. The choice is
@@ -1037,7 +1031,7 @@ private fun OngoingCallRow(
 @Composable
 private fun OngoingTicker(anchorIso: String, color: Color, modifier: Modifier = Modifier) {
     val anchorMs = remember(anchorIso) {
-        runCatching { Instant.parse(anchorIso).toEpochMilli() }.getOrNull()
+        parseServerTime(anchorIso)?.toEpochMilli()
     } ?: return
     var elapsedMs by remember(anchorIso) {
         mutableStateOf((System.currentTimeMillis() - anchorMs).coerceAtLeast(0L))
@@ -1472,9 +1466,8 @@ private fun groupByDay(
 }
 
 private fun dayLabel(iso: String, today: LocalDate, locale: String? = null): String {
-    val date = runCatching {
-        Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalDate()
-    }.getOrNull() ?: return AppStrings.translate(locale, "contactsTasks.earlier")
+    val date = parseServerTime(iso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+        ?: return AppStrings.translate(locale, "contactsTasks.earlier")
     return when {
         date == today -> AppStrings.translate(locale, "contactsTasks.today")
         date == today.minusDays(1) ->

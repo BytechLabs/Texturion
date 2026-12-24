@@ -153,7 +153,7 @@ final class TaskPriorityRepeatTests: XCTestCase {
             .object(["title": .string("x"), "scope": .string("future")])
         )
         XCTAssertEqual(
-            taskScoped(taskDueBody(nil), scope: TaskScope.this),
+            taskScoped(.object(taskDueFields(nil)), scope: TaskScope.this),
             .object(["due_at": .null, "scope": .string("this")])
         )
     }

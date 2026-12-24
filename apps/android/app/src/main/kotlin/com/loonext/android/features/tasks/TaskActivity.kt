@@ -20,12 +20,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -273,7 +271,7 @@ internal fun TaskNote(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SecondaryButton(
-                        enabled = !saving && editing.isNotBlank(),
+                        enabled = !saving && (editing.isNotBlank() || item.attachments.isNotEmpty()),
                         onClick = { change { mutations.editComment(companyId, taskId, item.id, editing.trim()) } },
                         compact = true,
                     ) { Text(t("contactsTasks.commentSave")) }
