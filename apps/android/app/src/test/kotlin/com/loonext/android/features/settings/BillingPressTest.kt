@@ -27,6 +27,8 @@ import com.loonext.android.core.model.Membership
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.net.ApiClient
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -351,6 +353,39 @@ class BillingPressTest {
         pressTheExit()
     }
 
+    @Test
+    fun `the exit stays where it is when the plan turns out to be running`() {
+        assertExitStaysStill(answeredPause(pausedAt = null), settledText = planTerms(facts))
+    }
+
+    @Test
+    fun `the exit stays where it is when the check fails`() {
+        assertExitStaysStill(
+            MockResponse(code = 500, body = "{\"error\":\"stripe is down\"}"),
+            settledText = planStateUnknownNote(PauseRead.Failed)!!,
+        )
+    }
+
+    private fun assertExitStaysStill(answer: MockResponse, settledText: String) {
+        val answered = CountDownLatch(1)
+        pauseRead = {
+            answered.await(TIMEOUT, TimeUnit.MILLISECONDS)
+            answer
+        }
+        render()
+        await("the pause was never asked about") { called("GET /v1/billing/pause") }
+        val before = exitTop()
+
+        answered.countDown()
+        await("the plan card never settled") {
+            compose.onAllNodesWithText(settledText).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        assertEquals(before, exitTop())
+    }
+
+    private fun exitTop() = compose.onNodeWithText(ExitPath.EXIT_LABEL).fetchSemanticsNode().positionInRoot.y
+
     /** A read that failed is not permission to withhold the way out either. */
     @Test
     fun `the exit reaches Stripe after a pause read that failed`() {
@@ -370,6 +405,10 @@ class BillingPressTest {
     fun `the exit reaches Stripe on a workspace that is paused`() {
         pauseRead = { answeredPause(pausedAt = "2026-01-15T09:00:00Z") }
         render()
+        // The paused card is taller, so the exit moves once when the answer lands.
+        await("the plan card never said it is paused") {
+            compose.onAllNodesWithText("Paused").fetchSemanticsNodes().isNotEmpty()
+        }
         pressTheExit()
     }
 
@@ -431,6 +470,7 @@ class BillingPressTest {
         render()
         compose.waitForIdle()
         compose.onNodeWithText(planTerms(facts)).assertDoesNotExist()
+        compose.onNodeWithText("Switch to Starter").assertDoesNotExist()
     }
 
     @Test
