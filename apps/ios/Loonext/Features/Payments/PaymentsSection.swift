@@ -77,6 +77,7 @@ struct PaymentsSectionView: View {
             }
         }
         .task(id: "\(scope.companyId)|\(refreshKey)") { await load() }
+        .resyncOnForeground { refreshKey += 1 }
     }
 
     // MARK: - The card

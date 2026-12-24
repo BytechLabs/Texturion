@@ -133,8 +133,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterMe" to "Me",
         "inbox.filterGroupTags" to "Tags",
         "inbox.filterGroupTag" to "Tag",
-        "inbox.filterNoTags" to
-            "No tags yet. Add tags from a conversation on the web.",
+        "inbox.filterNoTags" to "No tags yet. Add them from a conversation.",
         "inbox.filterAnyTag" to "Any tag",
         "inbox.filterUnansweredOnly" to "Unanswered only",
         "inbox.filterUnreadOnly" to "Unread only",
@@ -562,8 +561,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterMe" to "Moi",
         "inbox.filterGroupTags" to "Étiquettes",
         "inbox.filterGroupTag" to "Étiquette",
-        "inbox.filterNoTags" to
-            "Aucune étiquette pour l'instant. Ajoutez-en depuis une conversation sur le web.",
+        "inbox.filterNoTags" to "Aucune étiquette pour l'instant. Ajoutez-en depuis une conversation.",
         "inbox.filterAnyTag" to "Toute étiquette",
         "inbox.filterUnansweredOnly" to "Sans réponse seulement",
         "inbox.filterUnreadOnly" to "Non lues seulement",

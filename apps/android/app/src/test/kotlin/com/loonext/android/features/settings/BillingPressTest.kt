@@ -143,7 +143,7 @@ class BillingPressTest {
     private fun router() = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val path = request.url.encodedPath
-            calls += "${request.method} $path"
+            calls += "${request.method} ${request.target}"
             if (path == "/v1/billing/cancellation-reason") {
                 statements += request.body?.utf8().orEmpty()
             }
@@ -314,7 +314,7 @@ class BillingPressTest {
             .performClick()
 
         await("the press never reached the route that mints the Stripe session") {
-            called("POST /v1/billing/portal")
+            called("POST /v1/billing/portal?return_to=android")
         }
         await("the session was minted and no browser was opened with it") {
             shadowOf(compose.activity).peekNextStartedActivity() != null

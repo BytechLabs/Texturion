@@ -195,8 +195,7 @@ object ThreadStrings : AppStrings.Section {
             "Scheduled texts and reminders stop while the conversation is there. " +
             "Their opt-out status is kept. Texts you already sent stay on their phone.",
         "thread.conversationDeleted" to "Conversation deleted",
-        "thread.conversationDeletedHint" to
-            "It is in the Trash for 30 days. You can restore it there on the web.",
+        "thread.conversationDeletedHint" to "It stays in the Trash for 30 days.",
         "thread.restoreFailed" to "Couldn't restore it. Try again, or open Trash from your account.",
         // --- Mute and follow (#694) ------------------------------------------
         "thread.muteMenu" to "Mute notifications",
@@ -443,8 +442,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Saved replies (#274 / #475) ----------------------------------------------
         "thread.templates" to "Templates",
         "thread.savedReplies" to "Saved replies",
-        "thread.noTemplates" to
-            "No saved replies yet. Create them on the web under Settings.",
+        "thread.noTemplates" to "No saved replies yet. Add them in Settings.",
         "thread.nothingMatches" to "Nothing matches.",
         "thread.templateHint" to
             "Type / in the composer to open these inline · shared with the crew",
@@ -486,9 +484,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Starting a conversation (#183) ------------------------------------------------
         "thread.newTextTitle" to "New text",
         "thread.numberNotReady" to "Your number isn't ready yet.",
-        "thread.numberNotReadyBody" to
-            "You need an active number to start a conversation. Check the web " +
-            "app for its status.",
+        "thread.numberNotReadyBody" to "You can start a conversation once it's active.",
         "thread.toLabel" to "To",
         "thread.messageLabel" to "Message",
         "thread.recipientPlaceholder" to "Name or phone number",
@@ -984,8 +980,7 @@ object ThreadStrings : AppStrings.Section {
             "Les textos programmés et les rappels sont interrompus tant que la conversation s’y trouve. " +
             "Son statut de désabonnement est conservé. Les textos déjà envoyés restent sur son téléphone.",
         "thread.conversationDeleted" to "Conversation supprimée",
-        "thread.conversationDeletedHint" to
-            "Elle reste 30 jours dans la corbeille. Vous pouvez l'y restaurer sur le web.",
+        "thread.conversationDeletedHint" to "Elle reste 30 jours dans la corbeille.",
         "thread.restoreFailed" to "Impossible de la restaurer. Réessayez, ou ouvrez la corbeille depuis votre compte.",
         "thread.muteMenu" to "Mettre les notifications en sourdine",
         "thread.muteHint" to "Le garde dans votre boîte, sans alertes",
@@ -1239,8 +1234,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Saved replies (#274 / #475) ----------------------------------------------
         "thread.templates" to "Modèles",
         "thread.savedReplies" to "Réponses enregistrées",
-        "thread.noTemplates" to
-            "Aucune réponse enregistrée. Créez-les sur le web dans Paramètres.",
+        "thread.noTemplates" to "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
         "thread.nothingMatches" to "Aucun résultat.",
         "thread.templateHint" to
             "Tapez / dans la zone de rédaction pour les ouvrir · partagées avec " +
@@ -1283,9 +1277,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Starting a conversation (#183) ------------------------------------------------
         "thread.newTextTitle" to "Nouveau texto",
         "thread.numberNotReady" to "Votre numéro n'est pas encore prêt.",
-        "thread.numberNotReadyBody" to
-            "Il vous faut un numéro actif pour démarrer une conversation. " +
-            "Vérifiez son état dans l'application web.",
+        "thread.numberNotReadyBody" to "Vous pourrez démarrer une conversation dès qu'il sera actif.",
         "thread.toLabel" to "À",
         "thread.messageLabel" to "Message",
         "thread.recipientPlaceholder" to "Nom ou numéro de téléphone",

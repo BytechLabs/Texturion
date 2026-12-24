@@ -442,8 +442,7 @@ enum ThreadStrings {
             // --- Saved replies (#274 / #475) ---------------------------------------------
             "thread.templates": "Templates",
             "thread.savedReplies": "Saved replies",
-            "thread.noTemplates":
-                "No saved replies yet. Create them on the web under Settings.",
+            "thread.noTemplates": "No saved replies yet. Add them in Settings.",
             "thread.nothingMatches": "Nothing matches.",
             "thread.templateHint":
                 "Type / in the composer to open these inline · shared with the crew",
@@ -466,9 +465,7 @@ enum ThreadStrings {
             // --- Starting a conversation (#183) ---------------------------------------------
             "thread.newTextTitle": "New text",
             "thread.numberNotReady": "Your number isn't ready yet.",
-            "thread.numberNotReadyBody":
-                "You need an active number to start a conversation. Check the web "
-                + "app for its status.",
+            "thread.numberNotReadyBody": "You can start a conversation once it's active.",
             "thread.toLabel": "To",
             "thread.messageLabel": "Message",
             "thread.recipientPlaceholder": "Name or phone number",
@@ -518,8 +515,7 @@ enum ThreadStrings {
             "thread.callDeleted": "Call deleted",
             "thread.voicemailDeleted": "Voicemail deleted",
             "thread.conversationDeleted": "Conversation deleted",
-            "thread.conversationDeletedBody":
-                "It stays in the Trash for 30 days. You can restore it now or later from the web app.",
+            "thread.conversationDeletedBody": "It stays in the Trash for 30 days.",
             "thread.messageRestored": "Message restored",
             "thread.callRestored": "Call restored",
             "thread.voicemailRestored": "Voicemail restored",
@@ -1233,8 +1229,7 @@ enum ThreadStrings {
             // --- Saved replies (#274 / #475) ---------------------------------------------
             "thread.templates": "Modèles",
             "thread.savedReplies": "Réponses enregistrées",
-            "thread.noTemplates":
-                "Aucune réponse enregistrée. Créez-les sur le web dans Paramètres.",
+            "thread.noTemplates": "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
             "thread.nothingMatches": "Aucun résultat.",
             "thread.templateHint":
                 "Tapez / dans la zone de rédaction pour les ouvrir · partagées avec "
@@ -1258,9 +1253,7 @@ enum ThreadStrings {
             // --- Starting a conversation (#183) ---------------------------------------------
             "thread.newTextTitle": "Nouveau texto",
             "thread.numberNotReady": "Votre numéro n'est pas encore prêt.",
-            "thread.numberNotReadyBody":
-                "Il vous faut un numéro actif pour démarrer une conversation. "
-                + "Vérifiez son état dans l'application web.",
+            "thread.numberNotReadyBody": "Vous pourrez démarrer une conversation dès qu'il sera actif.",
             "thread.toLabel": "À",
             "thread.messageLabel": "Message",
             "thread.recipientPlaceholder": "Nom ou numéro de téléphone",
@@ -1314,9 +1307,7 @@ enum ThreadStrings {
             "thread.callDeleted": "Appel supprimé",
             "thread.voicemailDeleted": "Message vocal supprimé",
             "thread.conversationDeleted": "Conversation supprimée",
-            "thread.conversationDeletedBody":
-                "Elle reste dans la corbeille pendant 30 jours. Vous pouvez la restaurer "
-                + "maintenant ou plus tard depuis l'application web.",
+            "thread.conversationDeletedBody": "Elle reste 30 jours dans la corbeille.",
             "thread.messageRestored": "Message restauré",
             "thread.callRestored": "Appel restauré",
             "thread.voicemailRestored": "Message vocal restauré",

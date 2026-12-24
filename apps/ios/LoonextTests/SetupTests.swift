@@ -133,7 +133,7 @@ final class SetupTests: XCTestCase {
             "POST /v1/billing/confirm-checkout": #"{"confirmed":true}"#,
         ])
         let repo = repository(server)
-        let page = try await repo.firstCheckout("c1", plan: "starter", currency: "usd")
+        let page = try await repo.checkout("c1", plan: "starter", expectedCurrency: "usd")
         let isPaid = try await repo.confirmCheckout("c1", sessionId: page.session_id)
 
         XCTAssertTrue(isPaid)
@@ -147,6 +147,14 @@ final class SetupTests: XCTestCase {
             .object(["plan": .string("starter"), "expected_currency": .string("usd")])
         )
         XCTAssertEqual(sent.last?.body, .object(["sessionId": .string("cs_1")]))
+    }
+
+    func testThePlanPageLeadsBackToThisApp() async throws {
+        let server = SetupServer(["POST /v1/billing/portal": #"{"url":"https://pay.example.test/plan"}"#])
+        _ = try await repository(server).billingPortal("c1")
+
+        let sent = await server.sent
+        XCTAssertEqual(sent.map(\.route), ["POST /v1/billing/portal?return_to=ios"])
     }
 
     func testStripeCanOpenTheApp() throws {

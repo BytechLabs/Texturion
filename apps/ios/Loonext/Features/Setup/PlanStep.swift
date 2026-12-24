@@ -203,7 +203,7 @@ struct PlanStep: View {
 
     private func pay(_ offer: SetupOffer) {
         attempt {
-            let page = try await repo.firstCheckout(companyId, plan: plan, currency: offer.currencies[plan])
+            let page = try await repo.checkout(companyId, plan: plan, expectedCurrency: offer.currencies[plan])
             paymentId = page.session_id
             openExternal(page.url)
         }
