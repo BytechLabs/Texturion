@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "prepaidYearOnPhones",
+      "date": "2026-12-24",
+      "href": "/settings/billing",
+      "en": {
+        "title": "Pay for a year from your phone",
+        "body": "Pay once and your plan is covered for 12 months, for less than paying monthly. It's in Billing settings on the website and in both apps, once you've sent your first text."
+      },
+      "fr": {
+        "title": "Payez pour un an depuis votre téléphone",
+        "body": "Payez une seule fois et votre forfait est couvert pour 12 mois, pour moins cher qu'au mois. C'est dans les paramètres de facturation, sur le site et dans les deux applications, dès votre premier texto envoyé."
+      }
+    },
+    {
       "id": "emailCodes",
       "date": "2026-12-24",
       "href": "/for-you",
