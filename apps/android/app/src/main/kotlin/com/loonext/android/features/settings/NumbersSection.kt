@@ -953,7 +953,7 @@ private fun AccessModeOptions(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun AddNumberCard(
+internal fun AddNumberCard(
     scope: SettingsScope,
     company: CompanyView,
     numbers: List<PhoneNumberSummary>,
@@ -966,6 +966,7 @@ private fun AddNumberCard(
     val starterAtCap = company.plan == "starter" && liveCount >= 2
     if (starterAtCap) return
     val nextIsExtra = liveCount >= facts.numbers
+    if (nextIsExtra && !company.billing_writes_enabled) return
     // #464: an extra number is available to US AND Canadian workspaces. This
     // used to require country == "US", which a Canadian workspace can never
     // satisfy — and the gate it hid behind (10DLC approval) is a US carrier

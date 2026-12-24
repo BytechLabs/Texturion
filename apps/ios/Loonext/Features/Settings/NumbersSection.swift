@@ -912,6 +912,8 @@ private struct AddNumberCard: View {
             let liveCount = numbers.filter { $0.status != NumberStatus.released }.count
             let starterAtCap = company.plan == "starter" && liveCount >= 2
             let nextIsExtra = liveCount >= facts.numbers
+            let nothingToOffer = starterAtCap
+                || (nextIsExtra && !company.billing_writes_enabled)
             // #464: the rule here was `!(country == "US" && us_texting_enabled)`,
             // which is the bug that issue reported — `us_texting_enabled` is the
             // 10DLC gate and is never true for a Canadian workspace, so it
@@ -924,7 +926,7 @@ private struct AddNumberCard: View {
                 billingCurrency: company.billing_currency,
                 locale: appLocale
             )
-            if !starterAtCap, nextIsExtra, let extraBlockedReason {
+            if !nothingToOffer, nextIsExtra, let extraBlockedReason {
                 SettingsCard(
                     title: AppStrings.translate(appLocale, "settingsMore.addNumber")
                 ) {
@@ -936,7 +938,7 @@ private struct AddNumberCard: View {
                         )
                     )
                 }
-            } else if !starterAtCap {
+            } else if !nothingToOffer {
                 // #522: this was `company.plan == "pro" ? "$4/mo" : "$5/mo"` —
                 // two prices typed into the one card that asks for consent to
                 // the charge, in a currency the workspace may not be billed in.

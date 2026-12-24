@@ -2164,6 +2164,7 @@ private val HOLD_COPY_EN = mapOf(
     "settings.heldRouteHardCap" to
         "Starter tops out at {cap} numbers, so this one needs Pro — the plan " +
         "switch is under Settings › Billing.",
+    "settings.heldRouteHelpOne" to "Get in touch and we'll bring it back.",
     "settings.heldRouteBilling" to
         "The ways to bring it back are under Settings › Billing.",
 
@@ -2238,6 +2239,7 @@ private val HOLD_COPY_FR = mapOf(
     "settings.heldRouteHardCap" to
         "Starter plafonne à {cap} numéros : celui-ci exige donc Pro — le " +
         "changement de forfait est sous Paramètres › Facturation.",
+    "settings.heldRouteHelpOne" to "Écrivez-nous et nous le ramènerons.",
     "settings.heldRouteBilling" to
         "Les façons de le récupérer sont sous Paramètres › Facturation.",
 

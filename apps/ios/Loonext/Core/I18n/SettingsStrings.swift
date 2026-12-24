@@ -1244,7 +1244,6 @@ private let settingsBillingEn: [String: String] = [
     "settings.planNextBill": "Next bill {date}.",
     "settings.planSwitchToStarter": "Switch to Starter",
     "settings.planUpgradeToPro": "Upgrade to Pro",
-    "settings.planManageInBrowser": "Manage your plan in the browser",
 
     "settings.pauseResuming": "Resuming…",
     "settings.pauseResumedOn": "You're back on {name}.",
@@ -1408,7 +1407,6 @@ private let settingsBillingFr: [String: String] = [
     "settings.planNextBill": "Prochaine facture le {date}.",
     "settings.planSwitchToStarter": "Passer à Starter",
     "settings.planUpgradeToPro": "Passer à Pro",
-    "settings.planManageInBrowser": "Gérer votre forfait dans le navigateur",
 
     "settings.pauseResuming": "Reprise…",
     "settings.pauseResumedOn": "Vous êtes de retour sur {name}.",

@@ -387,15 +387,19 @@ fun portHoldNote(locale: String? = null): String = AppStrings.translate(
  *   workspace, or null when the server named no price. Null closes the paid
  *   route: a control that charges an amount we declined to name is the one thing
  *   a money control must never be.
+ * @param canBuy false while buying is switched off in the apps. Every way back is
+ *   a purchase, so the only one left is to ask us.
  */
 fun heldNumberRoutes(
     state: HeldNumbers,
     numberId: String,
     price: String?,
     locale: String? = null,
+    canBuy: Boolean = true,
 ): String? {
     if (state.reason != HeldNumberReason.OVER_PLAN_ALLOWANCE) return null
     if (state.held.none { it.id == numberId }) return null
+    if (!canBuy) return AppStrings.translate(locale, "settings.heldRouteHelpOne")
 
     val paidRoute = canBringBack(state, numberId, price)
 
@@ -454,12 +458,13 @@ fun canBringBack(state: HeldNumbers, numberId: String, price: String?): Boolean 
 /**
  * The served extra-number price, formatted for THIS workspace, or null.
  *
- * Two nulls collapse into one on purpose: a missing amount and a currency we do
- * not bill in are both "we cannot name this price", and the caller's answer to
- * either is the same — offer no paid route. Guessing a currency for a figure on
+ * Three nulls collapse into one on purpose: buying switched off in the apps, a
+ * missing amount and a currency we do not bill in all get the same answer from
+ * the caller — offer no paid route. Guessing a currency for a figure on
  * a consent button is the failure #522 documents.
  */
 fun heldNumberPrice(state: HeldNumbers, company: CompanyView, locale: String? = null): String? {
+    if (!company.billing_writes_enabled) return null
     val cents = state.extra_number_cents ?: return null
     val priced = billingCurrencyOrNull(state.extra_number_currency) ?: return null
     val audience = billingCurrencyOrNull(company.billing_currency)
@@ -538,8 +543,9 @@ fun HeldNumberActions(
     val state = held ?: return
     val locale = LocalAppLocale.current
     val price = heldNumberPrice(state, company, locale)
-    val routes = heldNumberRoutes(state, number.id, price, locale)
-        ?: return
+    val routes =
+        heldNumberRoutes(state, number.id, price, locale, canBuy = company.billing_writes_enabled)
+            ?: return
 
     Text(
         routes,

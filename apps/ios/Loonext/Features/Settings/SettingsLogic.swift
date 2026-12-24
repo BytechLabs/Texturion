@@ -2528,7 +2528,7 @@ func heldNumbersState(
             allowance: allowance,
             heldCount: view.held.count,
             offer: offer,
-            canUpgrade: view.can_upgrade,
+            canUpgrade: view.can_upgrade && billingWritesEnabled,
             locale: locale
         ),
         offer: offer
@@ -2547,6 +2547,12 @@ func heldNumbersOffer(
     // one-press way out, and that press is on the card directly above this one.
     if planCardShape(read) == .paused { return .resumeFirst }
 
+    // #163: the store-rules kill-switch hides every in-app billing WRITE. A
+    // button that adds a priced line to a subscription is exactly that, so it
+    // goes, and so does the plan switch the hard cap below would point at. The
+    // reading half of this card is untouched.
+    guard billingWritesEnabled else { return .noPurchase }
+
     // The hard cap is a FACT about the plan rather than a state of this screen,
     // so it is named even where nothing could be sold anyway. `max_total` is
     // served precisely so that no client has to know Starter stops at two.
@@ -2554,11 +2560,6 @@ func heldNumbersOffer(
        included + view.paid_extras >= maxTotal {
         return .planIsFull(maxTotal: maxTotal)
     }
-
-    // #163: the store-rules kill-switch hides every in-app billing WRITE. A
-    // button that adds a priced line to a subscription is exactly that, so it
-    // goes; the reading half of this card is untouched.
-    guard billingWritesEnabled else { return .noPurchase }
 
     // The pause read has not landed. `mayBuyAddOns` is false for loading, for
     // failed and for a reader who may not ask — the same gate the add-ons card
