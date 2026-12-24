@@ -185,13 +185,13 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours }
         {week.days.slice(0, WEEK_DAYS).map((day) => {
           const booked = week.bookings.some((booking) => booking.date === day);
           return (
-            <button key={day} type="button" aria-pressed={day === date} aria-label={formatWallDay(day, t.locale)} onClick={() => onDate(day)}
+            <button key={day} type="button" aria-pressed={day === date} onClick={() => onDate(day)}
               className={cn(
                 "flex h-14 flex-col items-center justify-center rounded-app-ctrl text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 day === date ? "bg-primary text-primary-foreground" : "text-app-ink hover:bg-app-hover",
               )}>
               <span className={cn("text-[11px] font-normal", day !== date && "text-app-muted")}>{formatShortWeekday(day, t.locale)}</span>
-              {Number(day.slice(-2))}
+              {` ${Number(day.slice(-2))}`}
               <span aria-hidden className={cn("mt-0.5 size-1 rounded-full", booked && "bg-current")} />
             </button>
           );
