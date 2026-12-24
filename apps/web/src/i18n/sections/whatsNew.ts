@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  exportTaskListTitle: "Take your task list with you",
+  exportTaskListBody: "Export CSV in the menu on Tasks saves the tasks on your list as a spreadsheet: customer, phone, address, booked time and who is on it. It's on your phone too.",
   exportTextsAndCallsTitle: "Print or send everything said with a customer",
   exportTextsAndCallsBody: "Open a contact, then the menu, then Export texts and calls. You get one page with every text, photo and call, who said it and when. It's on your phone too.",
   exportOneZipTitle: "Take all your data with you, in one zip",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   setupInTheAppBody: "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
   tasksOneFormTitle: "Make a task in one line",
   tasksOneFormBody: "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
-  bookBeforeChoosingWhoTitle: "Book the day now, choose who later",
-  bookBeforeChoosingWhoBody: "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  exportTaskListTitle: "Emportez votre liste de tâches",
+  exportTaskListBody: "Exporter en CSV, dans le menu des Tâches, enregistre votre liste dans un tableur : client, téléphone, adresse, heure planifiée et équipe. Aussi sur votre téléphone.",
   exportTextsAndCallsTitle: "Imprimez ou envoyez tout ce qui a été dit avec un client",
   exportTextsAndCallsBody: "Ouvrez un client, puis le menu, puis Exporter les textos et les appels. Vous obtenez une page avec chaque texto, photo et appel, qui l’a dit et quand. Aussi sur votre téléphone.",
   exportOneZipTitle: "Emportez toutes vos données dans un seul zip",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   setupInTheAppBody: "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
   tasksOneFormTitle: "Un seul formulaire de tâche",
   tasksOneFormBody: "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
-  bookBeforeChoosingWhoTitle: "Planifiez le jour, choisissez qui plus tard",
-  bookBeforeChoosingWhoBody: "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel.",
 };
