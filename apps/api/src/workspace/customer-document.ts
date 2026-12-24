@@ -8,11 +8,11 @@ import { ApiError } from "../http/errors";
 import { MMS_BUCKET } from "../messaging/media";
 import { resolveActorNames } from "../routes/core/attribution";
 import { unwrap, unwrapOptional } from "../routes/core/http";
+import { readAll } from "../routes/core/read-all";
 import { CUSTOMER_DOCUMENT_WORDS } from "./customer-document-words";
 import type { CustomerDocumentWords } from "./customer-document-words";
 import { safeName } from "./export-zip";
 
-const ROWS_PER_READ = 1000;
 /** Each photo is a request to storage, and one Worker run is allowed a thousand of them. */
 const MOST_PHOTOS = 500;
 
@@ -226,17 +226,6 @@ async function readCalls(
     const rows = await query.order("started_at").order("id").range(first, last);
     return unwrap<CallRow[]>(rows, "customer document calls");
   });
-}
-
-async function readAll<Row>(
-  readPage: (first: number, last: number) => Promise<Row[]>,
-): Promise<Row[]> {
-  const rows: Row[] = [];
-  for (;;) {
-    const more = await readPage(rows.length, rows.length + ROWS_PER_READ - 1);
-    rows.push(...more);
-    if (more.length < ROWS_PER_READ) return rows;
-  }
 }
 
 function describeCall(call: CallRow, answeredBy: string | undefined, words: CustomerDocumentWords): string {

@@ -32,6 +32,9 @@ struct TasksTab: View {
     @State private var assigningSelection = false
     @State private var assigning: DatedTask?
 
+    @State private var exporting = false
+    @State private var exportedCsv: ExportedCsv?
+
     @State private var newTask: NewTaskContext?
     @State private var plannerOpen = false
     @State private var menu: TaskMenuController?
@@ -47,9 +50,8 @@ struct TasksTab: View {
 
     private var people: [Member] { members.filter { $0.deactivated_at == nil } }
     private var showsPeople: Bool { people.count > 1 }
-    private var canDelete: Bool {
-        RecordDeletion.canDelete(role: me.memberships.first { $0.company_id == companyId }?.role)
-    }
+    private var role: String? { me.memberships.first { $0.company_id == companyId }?.role }
+    private var canDelete: Bool { RecordDeletion.canDelete(role: role) }
 
     var body: some View {
         page
@@ -81,6 +83,14 @@ struct TasksTab: View {
                     change(.assign(userIds))
                 }
             }
+            .sheet(item: $exportedCsv) { export in
+                CsvShareSheet(url: export.url) { completed in
+                    if completed { say(text("contactsTasks.tasksExported")) }
+                    exportedCsv = nil
+                }
+                .presentationDetents([.medium, .large])
+                .ignoresSafeArea()
+            }
             .newTaskSheet($newTask, graph: graph, companyId: companyId) { _ in refreshKey += 1 }
     }
 
@@ -89,7 +99,9 @@ struct TasksTab: View {
             VStack(alignment: .leading, spacing: 10) {
                 TasksHeader(
                     onPlanner: { plannerOpen = true },
-                    onSelect: { selection = selection ?? [] }
+                    onSelect: { selection = selection ?? [] },
+                    onExport: MemberRole.has(role, Capability.contactsBulk) ? exportCsv : nil,
+                    isExporting: exporting
                 )
                 // The bar takes the place of the search, so the list stays put.
                 if selection != nil {
@@ -406,6 +418,24 @@ struct TasksTab: View {
         }
     }
 
+    // MARK: - Exporting
+
+    private func exportCsv() {
+        exporting = true
+        Task {
+            do {
+                let filters = narrowing.filters(status: donePages > 0 ? nil : TaskStatusFilter.open)
+                let csv = try await graph.tasksApi.exportCsv(
+                    companyId: companyId, filters: filters, locale: appLocale
+                )
+                exportedCsv = try ExportedCsv(csv, name: "tasks.csv")
+            } catch {
+                say((error as? ApiError)?.message ?? text("contactsTasks.exportFailed"))
+            }
+            exporting = false
+        }
+    }
+
     // MARK: - Notice
 
     private func say(_ message: String) {
@@ -462,6 +492,9 @@ private struct OpenTasks {
 private struct TasksHeader: View {
     let onPlanner: @MainActor () -> Void
     let onSelect: @MainActor () -> Void
+    /// Nil for someone who may not export.
+    let onExport: (@MainActor () -> Void)?
+    let isExporting: Bool
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -487,6 +520,15 @@ private struct TasksHeader: View {
                 .buttonStyle(.plain)
                 Menu {
                     Button(AppStrings.translate(appLocale, "contactsTasks.selectTasks"), action: onSelect)
+                    if let onExport {
+                        Button(
+                            AppStrings.translate(
+                                appLocale, isExporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv"
+                            ),
+                            action: onExport
+                        )
+                        .disabled(isExporting)
+                    }
                 } label: {
                     PaperIconButton.icon(systemImage: "ellipsis", foreground: BrandColor.ink)
                         .contentShape(Circle())

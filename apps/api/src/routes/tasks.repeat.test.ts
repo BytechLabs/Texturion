@@ -134,7 +134,7 @@ describe("GET /v1/tasks: priority, labels, repeat", () => {
     expect(response.status).toBe(200);
     const [{url}] = list.calls;
     expect(url.searchParams.get("priority")).toBe("in.(high,urgent)");
-    expect(url.searchParams.get("task_tags.tag_id")).toBe(`eq.${TAG_ID}`);
+    expect(url.searchParams.get("tag_filter.tag_id")).toBe(`eq.${TAG_ID}`);
     expect(url.searchParams.get("select")).toContain("task_tags!inner(tag_id)");
   });
 
@@ -537,6 +537,6 @@ describe("POST /v1/tasks/bulk: priority and labels", () => {
     expect(response.status).toBe(200);
     const [{url}] = list.calls;
     expect(url.searchParams.get("priority")).toBe("in.(urgent)");
-    expect(url.searchParams.get("task_tags.tag_id")).toBe(`eq.${TAG_ID}`);
+    expect(url.searchParams.get("tag_filter.tag_id")).toBe(`eq.${TAG_ID}`);
   });
 });

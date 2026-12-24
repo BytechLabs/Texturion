@@ -18,7 +18,6 @@ import { unwrap } from "../routes/core/http";
 import { EXPORT_TABLES } from "./export-tables";
 import type { ExportTable } from "./export-tables";
 import { buildUsageExport } from './usage-export';
-import { buildTaskExport } from './tasks-export';
 import { emailLayout } from "../email/html";
 import { sendEmail } from "../email/resend";
 import type { Env } from "../env";
@@ -159,8 +158,6 @@ export async function buildDataExports(
       let result;
       if (row.kind === "usage_summary") {
         result = await buildUsageSummaryExport(db, row, now);
-      } else if (row.kind === "tasks") {
-        result = await buildTasksExport(db, row, now);
       } else if (row.kind === "workspace") {
         result = await buildOne(env, db, row, now);
       } else {
@@ -394,34 +391,6 @@ async function buildUsageSummaryExport(
   );
 
   await markExportReady(db, row, { segments: result.segments, partial: result.partial ? 1 : 0 }, files);
-  return { parts: 2, completed: true };
-}
-
-/** #304 — the work, written in one run. Same shape as the other two. */
-async function buildTasksExport(
-  db: SupabaseClient,
-  row: ExportRow,
-  now: Date,
-): Promise<{ parts: number; completed: boolean }> {
-  const prefix = row.storage_prefix;
-  const files: Record<string, string> = {};
-
-  const result = await buildTaskExport(
-    db,
-    {
-      companyId: row.company_id,
-      requestedBy: row.requested_by,
-      filters: (row.filters ?? {}),
-      prefix,
-      now,
-    },
-    exportWriter(db, row, files),
-  );
-
-  await markExportReady(db, row, {
-    tasks: result.tasks,
-    partial: result.withheld > 0 || result.capped ? 1 : 0,
-  }, files);
   return { parts: 2, completed: true };
 }
 

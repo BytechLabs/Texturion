@@ -527,6 +527,7 @@ enum ContactsTasksStrings {
             "contactsTasks.noContactsAddedOrChanged":
                 " · no contacts were added or changed",
             "contactsTasks.contactsExported": "Contacts exported.",
+            "contactsTasks.tasksExported": "Tasks exported.",
             "contactsTasks.exportFailed": "The export didn't go through. Try again.",
             "contactsTasks.exportHistoryNote":
                 "Opens your texts, photos and calls with them as one page you can print or send.",
@@ -1343,6 +1344,7 @@ enum ContactsTasksStrings {
             "contactsTasks.noContactsAddedOrChanged":
                 " · aucun client n'a été ajouté ni modifié",
             "contactsTasks.contactsExported": "Clients exportés.",
+            "contactsTasks.tasksExported": "Tâches exportées.",
             "contactsTasks.exportFailed": "L'exportation n'a pas abouti. Réessayez.",
             "contactsTasks.exportHistoryNote":
                 "Ouvre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer.",

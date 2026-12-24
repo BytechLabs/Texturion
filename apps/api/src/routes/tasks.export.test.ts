@@ -1,10 +1,6 @@
 /**
- * #745: the task list's Export is a direct download, not a queued data export.
- *
- * What these pin: the capability gate, the attachment headers and the byte-order
- * mark, that spreadsheet formulas arrive defused, that the list's own filters
- * narrow the file, that a hidden number's tasks are withheld and counted, and
- * that no data_exports row or queue call is ever made.
+ * #745: exporting the task list downloads the tasks on it as a spreadsheet, at once.
+ * Nothing goes through the data export queue.
  */
 import { Hono } from "hono";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -17,11 +13,13 @@ import { ApiError, errorResponse } from "../http/errors";
 import { restMatch, rpcMatch, stubRoute } from "../test/messaging-support";
 import { authorizeRoute, completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
+import { parseCsv } from "./core/csv";
 import { tasksRoutes } from "./tasks";
 
 const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
 const USER_ID = "11111111-0000-4000-8000-000000000011";
-const HIDDEN_NUMBER = "99999999-0000-4000-8000-000000000099";
+const SAM = "22222222-0000-4000-8000-000000000022";
+const ALEX = "33333333-0000-4000-8000-000000000033";
 const TAG_ID = "7a7a7a7a-0000-4000-8000-0000000000aa";
 
 let auth: TestAuth;
@@ -59,47 +57,60 @@ async function get(path: string): Promise<Response> {
 
 function task(over: Record<string, unknown> = {}) {
   return {
-    id: "t1",
     title: "Replace the flue",
     description: "Customer says it whistles",
+    priority: "normal",
     due_at: null,
-    created_at: "2026-11-01T09:00:00.000Z",
-    assigned_user_id: null,
-    conversation_id: "c1",
-    messages: { done_at: null },
-    conversations: {
-      phone_number_id: null,
-      contact_phone_e164: "+14155559001",
-      contacts: { name: "Dana Reed" },
-    },
+    due_on: null,
+    visit_at: null,
+    done_state: null,
+    addr_street: null,
+    addr_unit: null,
+    addr_city: null,
+    addr_state: null,
+    addr_postal_code: null,
+    linked_contact: null,
+    thread: { contact_phone_e164: "+14155559001", contact: { name: "Dana Reed" } },
+    people: [],
+    labels: [],
     ...over,
   };
 }
 
-function world(options: { role?: string; tasks?: unknown[]; hidden?: string[] } = {}) {
+function world(options: { role?: string; tasks?: unknown[]; company?: object } = {}) {
   const role = options.role ?? "owner";
-  const tasks = stubRoute(restMatch(env, "GET", "tasks"), () => options.tasks ?? [task()]);
+  const tasks = stubRoute(restMatch(env, "GET", "tasks"), (call) => {
+    const first = Number(call.url.searchParams.get("offset") ?? 0);
+    const count = Number(call.url.searchParams.get("limit") ?? 1000);
+    return (options.tasks ?? [task()]).slice(first, first + count);
+  });
   const audit = stubRoute(restMatch(env, "POST", "audit_log"), () => []);
   const queue = stubRoute(rpcMatch(env, "request_data_export"), () => ({}));
-  const exportsTable = stubRoute(restMatch(env, "POST", "data_exports"), () => []);
   const routes: FetchRoute[] = [
     jwksRoute(auth),
     authorizeRoute(env, { id: USER_ID, role }),
-    stubRoute(restMatch(env, "GET", "company_members"), () => ({ role })).route,
-    stubRoute(rpcMatch(env, "member_number_levels"), () =>
-      (options.hidden ?? []).map((id) => ({ phone_number_id: id, level: "none" })),
-    ).route,
-    stubRoute(restMatch(env, "GET", "profiles"), () => []).route,
+    stubRoute(restMatch(env, "GET", "companies"), () => ({
+      locale: null,
+      timezone: "America/Los_Angeles",
+      ...options.company,
+    })).route,
+    stubRoute(restMatch(env, "GET", "profiles"), () => [
+      { user_id: SAM, display_name: "Sam Rivera" },
+      { user_id: ALEX, display_name: "Alex Kim" },
+    ]).route,
     tasks.route,
     audit.route,
     queue.route,
-    exportsTable.route,
   ];
-  return { routes, tasks, audit, queue, exportsTable };
+  return { routes, tasks, audit, queue };
 }
 
-async function text(res: Response): Promise<string> {
-  return new TextDecoder("utf-8").decode(await res.arrayBuffer());
+/** The file's rows as cells, the header first. */
+async function sheet(path: string, options: Parameters<typeof world>[0] = {}): Promise<string[][]> {
+  stubFetch(...world(options).routes);
+  const res = await get(path);
+  expect(res.status).toBe(200);
+  return parseCsv(await res.text());
 }
 
 describe("GET /v1/tasks/export.csv (#745)", () => {
@@ -111,7 +122,7 @@ describe("GET /v1/tasks/export.csv (#745)", () => {
     expect(w.tasks.calls).toHaveLength(0);
   });
 
-  it("answers with an attachment CSV that opens correctly in Excel", async () => {
+  it("answers with an attachment that opens correctly in Excel, and queues nothing", async () => {
     const w = world();
     stubFetch(...w.routes);
     const res = await get("/v1/tasks/export.csv?status=open");
@@ -121,18 +132,85 @@ describe("GET /v1/tasks/export.csv (#745)", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(Array.from(bytes.slice(0, 3))).toEqual([0xEF, 0xBB, 0xBF]);
-    const body = new TextDecoder().decode(bytes.slice(3));
-    expect(body.split("\r\n")[0]).toBe("raised,customer,task,detail,due,assigned to,state");
-    expect(body).toContain("Dana Reed");
-    expect(body).toContain("Replace the flue");
+    expect(w.queue.calls).toHaveLength(0);
   });
 
-  it("creates no data export: no queue call and no data_exports row", async () => {
-    const w = world();
-    stubFetch(...w.routes);
-    await get("/v1/tasks/export.csv");
-    expect(w.queue.calls).toHaveLength(0);
-    expect(w.exportsTable.calls).toHaveLength(0);
+  it("says who, where and when, in the business's own time", async () => {
+    const [header, row] = await sheet("/v1/tasks/export.csv?lang=en", {
+      tasks: [
+        task({
+          priority: "urgent",
+          visit_at: "2026-12-24T17:00:00Z",
+          due_at: "2026-12-26T01:30:00Z",
+          addr_street: "14 Birch Lane",
+          addr_unit: "2B",
+          addr_city: "Oakland",
+          addr_state: "CA",
+          addr_postal_code: "94601",
+          people: [{ user_id: SAM }, { user_id: ALEX }],
+          labels: [{ tag: { name: "Warranty" } }, { tag: { name: "Roof" } }],
+        }),
+      ],
+    });
+    expect(Object.fromEntries(header.map((name, i) => [name, row[i]]))).toEqual({
+      Task: "Replace the flue",
+      Customer: "Dana Reed",
+      Phone: "(415) 555-9001",
+      Address: "14 Birch Lane 2B, Oakland, CA, 94601",
+      Booked: "2026-12-24 09:00",
+      Due: "2026-12-25 17:30",
+      "Assigned to": "Alex Kim, Sam Rivera",
+      Priority: "Urgent",
+      Tags: "Roof, Warranty",
+      Status: "Open",
+      Notes: "Customer says it whistles",
+    });
+  });
+
+  it("gives the day of a task that is due on a day and not at a time", async () => {
+    const [, row] = await sheet("/v1/tasks/export.csv", { tasks: [task({ due_on: "2026-12-25" })] });
+    expect(row).toContain("2026-12-25");
+  });
+
+  it("leaves what a task does not have empty", async () => {
+    const [, row] = await sheet("/v1/tasks/export.csv", {
+      tasks: [task({ description: "", thread: null })],
+    });
+    expect(row).toEqual(["Replace the flue", "", "", "", "", "", "", "", "", "Open", ""]);
+  });
+
+  it("names the customer of a task with no conversation", async () => {
+    const [, row] = await sheet("/v1/tasks/export.csv", {
+      tasks: [task({ thread: null, linked_contact: { name: "Ana Ruiz", phone_e164: "+14155559002" } })],
+    });
+    expect(row.slice(1, 3)).toEqual(["Ana Ruiz", "(415) 555-9002"]);
+  });
+
+  it("lists open tasks soonest first, then the ones with no day, then the done ones", async () => {
+    const [, ...rows] = await sheet("/v1/tasks/export.csv?assigned_user_id=all", {
+      tasks: [
+        task({ title: "Done", done_state: "2026-12-01T00:00:00Z", due_on: "2026-12-01" }),
+        task({ title: "No day" }),
+        task({ title: "Friday", due_on: "2026-12-25" }),
+        // Booked before it is due, so the booking is its day.
+        task({ title: "Thursday", visit_at: "2026-12-24T17:00:00Z", due_on: "2026-12-30" }),
+      ],
+    });
+    expect(rows.map((row) => row[0])).toEqual(["Thursday", "Friday", "No day", "Done"]);
+  });
+
+  it("is in the language asked for, or else the business's", async () => {
+    const french = await sheet("/v1/tasks/export.csv?lang=fr-CA");
+    expect(french[0].slice(0, 2)).toEqual(["Tâche", "Client"]);
+    expect(french[1]).toContain("À faire");
+    const [header] = await sheet("/v1/tasks/export.csv", { company: { locale: "fr-CA" } });
+    expect(header[0]).toBe("Tâche");
+  });
+
+  it("holds every task on a list longer than one read of the database", async () => {
+    const tasks = Array.from({ length: 2300 }, (_, i) => task({ title: `Task ${i}` }));
+    const [, ...rows] = await sheet("/v1/tasks/export.csv", { tasks });
+    expect(new Set(rows.map((row) => row[0])).size).toBe(2300);
   });
 
   it("defuses spreadsheet formulas and quotes commas, quotes and newlines", async () => {
@@ -141,16 +219,12 @@ describe("GET /v1/tasks/export.csv (#745)", () => {
         task({
           title: '=HYPERLINK("http://evil.example","x")',
           description: 'He said "call back, soon"\nthanks',
-          conversations: {
-            phone_number_id: null,
-            contact_phone_e164: "+14155559001",
-            contacts: { name: "+cmd|calc" },
-          },
+          thread: { contact_phone_e164: "+14155559001", contact: { name: "+cmd|calc" } },
         }),
       ],
     });
     stubFetch(...w.routes);
-    const body = await text(await get("/v1/tasks/export.csv"));
+    const body = await (await get("/v1/tasks/export.csv")).text();
     expect(body).not.toMatch(/(^|,)"?=HYPERLINK/m);
     expect(body).toContain("'=HYPERLINK");
     expect(body).not.toMatch(/(^|,)"?\+cmd/m);
@@ -166,12 +240,27 @@ describe("GET /v1/tasks/export.csv (#745)", () => {
     expect(res.status).toBe(200);
     const [{ url }] = w.tasks.calls;
     expect(url.searchParams.get("task_done_at")).toBe("not.is.null");
-    expect(url.searchParams.get("task_assignees.user_id")).toBe(`eq.${auth.subject}`);
+    expect(url.searchParams.get("person_filter.user_id")).toBe(`eq.${auth.subject}`);
     expect(url.searchParams.get("due_at")).toBe("lte.2026-12-01T00:00:00Z");
     expect(url.searchParams.get("priority")).toBe("in.(high,urgent)");
-    expect(url.searchParams.get("task_tags.tag_id")).toBe(`eq.${TAG_ID}`);
+    expect(url.searchParams.get("tag_filter.tag_id")).toBe(`eq.${TAG_ID}`);
     expect(url.searchParams.get("task_search_text")).toBe("ilike.%flue%");
     expect(url.searchParams.get("select")).toContain("task_tags!inner(tag_id)");
+  });
+
+  it("filters on a read of its own, so a task keeps all of its people and tags", async () => {
+    const w = world();
+    stubFetch(...w.routes);
+    await get(`/v1/tasks/export.csv?assigned_user_id=me&tag_id=${TAG_ID}`);
+    const select = w.tasks.calls[0].url.searchParams.get("select");
+    for (const read of [
+      "people:task_assignees(user_id)",
+      "person_filter:task_assignees!inner(user_id)",
+      "labels:task_tags(tag:tags(name))",
+      "tag_filter:task_tags!inner(tag_id)",
+    ]) {
+      expect(select).toContain(read);
+    }
   });
 
   it("with no filter it is the list's default: my open tasks", async () => {
@@ -180,7 +269,7 @@ describe("GET /v1/tasks/export.csv (#745)", () => {
     await get("/v1/tasks/export.csv");
     const [{ url }] = w.tasks.calls;
     expect(url.searchParams.get("task_done_at")).toBe("is.null");
-    expect(url.searchParams.get("task_assignees.user_id")).toBe(`eq.${auth.subject}`);
+    expect(url.searchParams.get("person_filter.user_id")).toBe(`eq.${auth.subject}`);
   });
 
   it("refuses a malformed filter the way the list does", async () => {
@@ -188,17 +277,6 @@ describe("GET /v1/tasks/export.csv (#745)", () => {
     stubFetch(...w.routes);
     expect((await get("/v1/tasks/export.csv?status=nope")).status).toBe(422);
     expect((await get("/v1/tasks/export.csv?tag_id=x")).status).toBe(422);
-  });
-
-  it("states what was withheld and whether it stopped at the cap", async () => {
-    // Only owners and admins hold `contacts.bulk`, and they resolve unrestricted,
-    // so nothing is withheld for them; the per-number withholding itself is
-    // asserted where it is built (workspace/tasks-export.test.ts).
-    const w = world({ role: "admin", hidden: [HIDDEN_NUMBER] });
-    stubFetch(...w.routes);
-    const res = await get("/v1/tasks/export.csv");
-    expect(res.headers.get("x-export-withheld")).toBe("0");
-    expect(res.headers.get("x-export-capped")).toBe("false");
   });
 
   it("writes one audit row saying how much left", async () => {

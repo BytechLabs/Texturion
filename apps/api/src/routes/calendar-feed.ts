@@ -42,6 +42,8 @@ import { getDb } from "../db";
 import { getEnv } from "../env";
 import { hashToken } from "../public-links/tokens";
 import { PUBLIC_PAGE_HEADERS } from "../public-links/guard";
+import { addressLine } from "../tasks/address-line";
+import type { TaskAddress } from "../tasks/address-line";
 
 const HISTORY_MS = 90 * 86_400_000;
 
@@ -77,30 +79,14 @@ interface FeedReader {
   company_name: string;
 }
 
-interface FeedTask {
+interface FeedTask extends TaskAddress {
   id: string;
   booking_id: string | null;
   title: string;
   description: string;
   due_at: string;
   ends_at: string | null;
-  addr_street: string | null;
-  addr_unit: string | null;
-  addr_city: string | null;
-  addr_state: string | null;
-  addr_postal_code: string | null;
   updated_at: string | null;
-}
-
-/** One line, in the order somebody would write it on an envelope. */
-function addressOf(task: FeedTask): string | undefined {
-  const parts = [
-    [task.addr_street, task.addr_unit].filter(Boolean).join(" "),
-    task.addr_city,
-    task.addr_state,
-    task.addr_postal_code,
-  ].filter((part) => typeof part === "string" && part.length > 0);
-  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 /**
@@ -175,7 +161,7 @@ calendarFeedRoutes.get("/calendar/:token/schedule.ics", async (c) => {
       // Google Calendar shows no URL property on a subscribed feed, so the link
       // back to the task is also the description's last line (#751).
       description: withTaskLink(task.description ?? "", taskUrl),
-      location: addressOf(task),
+      location: addressLine(task),
       url: taskUrl,
       };
     },
