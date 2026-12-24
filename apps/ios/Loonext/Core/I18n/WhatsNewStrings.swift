@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.auditLogEverywhereTitle": "See who changed what, on any app",
+            "whatsNew.auditLogEverywhereBody": "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
             "whatsNew.leadSourcesCardTitle": "See where your customers come from",
             "whatsNew.leadSourcesCardBody": "In Settings, Numbers, say which number is on the truck or in the ad, on the website or your phone. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
             "whatsNew.requireTwoFactorTitle": "Protect the whole team from your phone",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.joinFromInviteBody": "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
             "whatsNew.removedTeammateWorkTitle": "Somebody leaves, their work doesn’t",
             "whatsNew.removedTeammateWorkBody": "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
-            "whatsNew.bookedVisitsReachCustomersTitle": "Customers hear about booked visits",
-            "whatsNew.bookedVisitsReachCustomersBody": "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change.",
         ],
         frCA: [
+            "whatsNew.auditLogEverywhereTitle": "Voyez qui a changé quoi, sur toutes les applis",
+            "whatsNew.auditLogEverywhereBody": "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
             "whatsNew.leadSourcesCardTitle": "Sachez d’où viennent vos clients",
             "whatsNew.leadSourcesCardBody": "Dans Paramètres, Numéros, dites quel numéro est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
             "whatsNew.requireTwoFactorTitle": "Protégez toute l’équipe depuis votre téléphone",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.joinFromInviteBody": "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
             "whatsNew.removedTeammateWorkTitle": "Quelqu’un part, son travail reste",
             "whatsNew.removedTeammateWorkBody": "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
-            "whatsNew.bookedVisitsReachCustomersTitle": "Vos clients sont avisés des visites",
-            "whatsNew.bookedVisitsReachCustomersBody": "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto.",
         ]
     )
 }
