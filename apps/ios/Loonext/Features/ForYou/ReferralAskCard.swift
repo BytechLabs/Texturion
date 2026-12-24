@@ -2,15 +2,6 @@ import SwiftUI
 
 /// #288 — the ask, at the moment it has been earned.
 ///
-/// ## What was wrong with where the ask lived
-///
-/// Nowhere, on this client. And on web it sat in Settings > Billing with no moment
-/// attached, which in practice means an owner met it once — poking around billing
-/// on the day they signed up — and never again. #288 names both halves as the
-/// mistake: "obvious placement at a moment of demonstrated satisfaction rather than
-/// buried in settings", and "asking at signup is asking someone to vouch for
-/// something they have not used, which costs credibility and converts badly".
-///
 /// ## What makes this a moment
 ///
 /// The server will not say yes until the product has demonstrably worked: D12
@@ -31,76 +22,69 @@ import SwiftUI
 struct ReferralAskCard: View {
     let moment: ReferralMoment?
     let referrals: ReferralsView?
-    let opened: Bool
-    /// A `let` with no default, like every other callback here: a default is what
-    /// lets an inert card ship (#503).
-    let onOpen: () -> Void
-    let onDismiss: () -> Void
+    /// They shared the link or said "Not now". Either way the ask goes away.
+    let onAnswered: () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @State private var sharing = false
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
 
     var body: some View {
         // Never a skeleton and never an error row. This is a favour being asked on
         // somebody's working screen; if we cannot tell whether it is the right
         // moment, silence is the answer.
-        Group {
-            if let moment, moment.ask {
-                PaperCard {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(
-                            ReferralShare.askHeadline(
-                                moment.customers, locale: appLocale
-                            )
-                        )
-                            .font(.golos(15, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
+        if let moment, moment.ask, let referrals {
+            PaperCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(ReferralShare.askHeadline(moment.customers, locale: appLocale))
+                        .font(.golos(15, weight: .semibold))
+                        .foregroundStyle(BrandColor.ink)
 
-                        Text(AppStrings.translate(appLocale, ReferralShare.askBodyKey))
-                            .font(.golos(13))
-                            .foregroundStyle(BrandColor.muted600)
-                            .padding(.top, 4)
+                    Text(t(ReferralShare.rewardLineKey))
+                        .font(.golos(13))
+                        .foregroundStyle(BrandColor.muted600)
+                        .padding(.top, 4)
 
-                        if opened {
-                            if let referrals {
-                                ReferralShareBlock(link: referrals.link, code: referrals.code)
-                                    .padding(.top, 12)
-                            } else {
-                                // The one place a wait is worth showing: they
-                                // pressed a button and are owed an answer about it.
-                                Text(
-                                    AppStrings.translate(
-                                        appLocale, "inbox.referralGettingLink"
-                                    )
-                                )
-                                    .font(.golos(13))
-                                    .foregroundStyle(BrandColor.muted600)
-                                    .padding(.top, 12)
-                            }
-                        } else {
-                            HStack(spacing: 8) {
-                                Button(
-                                    AppStrings.translate(
-                                        appLocale, ReferralShare.askActionKey
-                                    ),
-                                    action: onOpen
-                                )
-                                    .font(.golos(13, weight: .medium))
-                                    .buttonStyle(.filled)
-                                Button(
-                                    AppStrings.translate(
-                                        appLocale, ReferralShare.askDismissKey
-                                    ),
-                                    action: onDismiss
-                                )
-                                    .font(.golos(13, weight: .medium))
-                                    .buttonStyle(.secondary)
-                            }
-                            .padding(.top, 12)
-                        }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { answers }
+                        VStack(alignment: .leading, spacing: 8) { answers }
                     }
-                    .padding(14)
+                    .padding(.top, 12)
+                }
+                .padding(14)
+            }
+            .sheet(isPresented: $sharing) {
+                ShareSheet(
+                    item: ReferralShare.shareText(
+                        link: referrals.link, code: referrals.code, locale: appLocale
+                    )
+                ) { completed in
+                    sharing = false
+                    if completed { onAnswered() }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var answers: some View {
+        Button {
+            sharing = true
+        } label: {
+            Text(t(ReferralShare.actionKey))
+                .font(.golos(13, weight: .medium))
+                .lineLimit(1)
+        }
+        .buttonStyle(.filled)
+
+        Button(action: onAnswered) {
+            Text(t(ReferralShare.askDismissKey))
+                .font(.golos(13, weight: .medium))
+                .lineLimit(1)
+        }
+        .buttonStyle(.secondary)
     }
 }

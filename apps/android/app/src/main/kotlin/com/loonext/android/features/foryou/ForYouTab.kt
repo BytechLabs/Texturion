@@ -304,15 +304,13 @@ fun ForYouTab(
         refreshKey = refreshKey,
         enabled = canCollectReferral,
     ) { graph.forYouRepo.referralMoment(companyId) }
-    // The link is a SECOND read, and only once the owner has said yes to being
-    // asked. Most trips through this screen never need it.
-    var referralOpened by remember(companyId) { mutableStateOf(false) }
-    var referralDismissed by remember(companyId) { mutableStateOf(false) }
-    val referralLink = rememberCacheFirst(
+    // The link is a SECOND read, and only for a crew we are about to ask: reading
+    // it mints a code.
+    val referrals = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.referrals(companyId),
         refreshKey = refreshKey,
-        enabled = referralOpened,
+        enabled = (referralMoment as? LoadState.Ready)?.value?.ask == true,
     ) { graph.forYouRepo.referrals(companyId) }
 
     // #301: where this month's customers came from. Its own cache-first read
@@ -555,19 +553,13 @@ fun ForYouTab(
                 leadSources = (leadSources as? LoadState.Ready)?.value,
                 // #288: null while it loads or when this member could never
                 // collect the reward, and the card renders nothing.
-                referralMoment = if (referralDismissed) {
-                    null
-                } else {
-                    (referralMoment as? LoadState.Ready)?.value
-                },
-                referralLink = (referralLink as? LoadState.Ready)?.value,
-                referralOpened = referralOpened,
-                onOpenReferral = { referralOpened = true },
-                onDismissReferral = {
+                referralMoment = (referralMoment as? LoadState.Ready)?.value,
+                referrals = (referrals as? LoadState.Ready)?.value,
+                onReferralAnswered = {
                     // Optimistic: the card goes on the tap, not a round trip
-                    // later. A refusal that feels slower than acceptance is a
-                    // refusal somebody stops making.
-                    referralDismissed = true
+                    // later. In the cache, so it doesn't come back for a moment
+                    // the next time this screen opens.
+                    graph.storeCache.put(CacheKeys.referralMoment(companyId), ReferralMoment())
                     coroutines.launch {
                         runCatching { graph.forYouRepo.dismissReferralAsk(companyId) }
                     }
@@ -625,10 +617,8 @@ internal fun ForYouList(
     /** #301: null while it loads, and the card says nothing either. */
     leadSources: LeadSourceReport?,
     referralMoment: ReferralMoment?,
-    referralLink: ReferralsView?,
-    referralOpened: Boolean,
-    onOpenReferral: () -> Unit,
-    onDismissReferral: () -> Unit,
+    referrals: ReferralsView?,
+    onReferralAnswered: () -> Unit,
     unreadNotifications: Int,
     me: Me,
     onOpenConversation: (String) -> Unit,
@@ -1174,10 +1164,8 @@ internal fun ForYouList(
         item(key = "referral-ask") {
             ReferralAskCard(
                 moment = referralMoment,
-                referrals = referralLink,
-                opened = referralOpened,
-                onOpen = onOpenReferral,
-                onDismiss = onDismissReferral,
+                referrals = referrals,
+                onAnswered = onReferralAnswered,
             )
         }
     }

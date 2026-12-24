@@ -906,13 +906,11 @@ private let settingsMorePrepaidYearFr: [String: String] = [
 private let settingsMoreReferralEn: [String: String] = [
     "settingsMore.freeMonthEarned": "1 free month earned so far.",
     "settingsMore.freeMonthsEarned": "{count} free months earned so far.",
-    "settingsMore.noReferralsYet": "Nobody has used your link yet.",
 ]
 
 private let settingsMoreReferralFr: [String: String] = [
     "settingsMore.freeMonthEarned": "1 mois gratuit obtenu jusqu'ici.",
     "settingsMore.freeMonthsEarned": "{count} mois gratuits obtenus jusqu'ici.",
-    "settingsMore.noReferralsYet": "Personne n'a encore utilisé votre lien.",
 ]
 
 // ---------------------------------------------------------------------------

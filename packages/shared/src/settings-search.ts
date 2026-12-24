@@ -257,8 +257,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["Pay for a year", "annual", "yearly", "prepay", "discount", "your year"],
     ["Payer pour un an", "annuel", "prépayer", "rabais", "votre année"]),
   entry("billing", "referral",
-    ["Refer another crew", "referral", "invite a friend", "credit", "refer", "share"],
-    ["Recommander une autre équipe", "parrainage", "inviter un ami", "crédit", "recommander"]),
+    ["Refer another business", "referral", "free month", "invite a friend", "credit", "refer", "share"],
+    ["Recommander Loonext", "parrainage", "mois gratuit", "inviter un ami", "crédit", "recommander"]),
 
   // Payments
   entry("payments", "payments-setup",

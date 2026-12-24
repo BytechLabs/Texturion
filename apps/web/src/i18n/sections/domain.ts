@@ -187,25 +187,20 @@ export const domainEn = {
   /*
    * #228 — the referral share sheet and the ask that precedes it. Both phones have said these since #228 reached them. The ask headline's singular and plural are separate keys: French agrees the noun with the count, and "1 client" reads as a form field rather than a sentence about somebody's month.
    */
-  referralAction: "Share",
-  referralAskAction: "Share your link",
-  referralAskBody: "Know another crew still running their business off one person's cell? Send them your link — you both get a free month.",
+  referralAction: "Share your link",
   referralAskDismiss: "Not now",
   referralAskHeadlineMany: "You replied to {count} customers this month.",
   referralAskHeadlineOne: "You replied to 1 customer this month.",
   referralCodeFallback: "Use my code {code} when you sign up.",
-  referralCopied: "Copied",
-  referralCopy: "Copy",
-  referralDraftLabel: "Your message",
-  referralLinkNote: "Your link goes on the end automatically.",
-  referralNote: "We run our business number through Loonext — calls and texts land in one inbox and whoever's free answers. Flat price, no per-seat fee. Sign up with my link and we both get a free month.",
-  referralRewardLine: "Send this to another business. When they sign up and a customer texts them back, you both get a month free",
+  referralCopy: "Copy link",
+  referralNote: "We run our business number on Loonext. Calls and texts land in one inbox and whoever's free answers. It's a flat price, with no per-seat fee. Sign up with my link and we both get a free month.",
+  referralRewardLine: "When another business signs up with your link and a customer texts them back, you both get a free month.",
   referralStageActive: "Still going after 30 days",
   referralStageInvited: "Signed up, no replies yet",
   referralStageRewarded: "Free month applied",
   referralStageSignedUp: "Up and running",
   referralStageVoided: "Not counted",
-  referralTitle: "Refer another crew",
+  referralTitle: "Refer another business",
 
 
   /*
@@ -507,25 +502,20 @@ export const domainFr: Translated<typeof domainEn> = {
   deliveryUrgentAlways: "Les urgences, les alertes de garde et les alertes que personne n'a prises passent toujours immédiatement.",
 
 
-  referralAction: "Partager",
-  referralAskAction: "Partager votre lien",
-  referralAskBody: "Vous connaissez une autre équipe qui fait encore rouler son entreprise sur le cellulaire d'une seule personne ? Envoyez-lui votre lien — vous obtenez tous les deux un mois gratuit.",
+  referralAction: "Partager votre lien",
   referralAskDismiss: "Pas maintenant",
   referralAskHeadlineMany: "Vous avez répondu à {count} clients ce mois-ci.",
   referralAskHeadlineOne: "Vous avez répondu à 1 client ce mois-ci.",
   referralCodeFallback: "Utilisez mon code {code} à votre inscription.",
-  referralCopied: "Copié",
-  referralCopy: "Copier",
-  referralDraftLabel: "Votre message",
-  referralLinkNote: "Votre lien s'ajoute automatiquement à la fin.",
-  referralNote: "Nous passons notre ligne d'affaires par Loonext — les appels et les textos arrivent dans une seule boîte de réception et la personne libre répond. Prix fixe, aucuns frais par utilisateur. Inscrivez-vous avec mon lien et nous obtenons tous les deux un mois gratuit.",
-  referralRewardLine: "Envoyez ceci à une autre entreprise. Quand elle s'inscrit et qu'un client lui répond par texto, vous obtenez tous les deux un mois gratuit",
+  referralCopy: "Copier le lien",
+  referralNote: "Notre ligne d'affaires passe par Loonext. Les appels et les textos arrivent dans une seule boîte de réception et la personne libre répond. C'est un prix fixe, sans frais par utilisateur. Inscrivez-vous avec mon lien et nous obtenons tous les deux un mois gratuit.",
+  referralRewardLine: "Quand une autre entreprise s'inscrit avec votre lien et qu'un client lui répond par texto, vous obtenez tous les deux un mois gratuit.",
   referralStageActive: "Toujours active après 30 jours",
   referralStageInvited: "Inscrite, aucune réponse encore",
   referralStageRewarded: "Mois gratuit appliqué",
   referralStageSignedUp: "En service",
   referralStageVoided: "Non comptabilisée",
-  referralTitle: "Recommander une autre équipe",
+  referralTitle: "Recommander Loonext",
 
 
   regStageApprovedNext: "Vous pouvez texter vos clients dès maintenant.",

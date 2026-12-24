@@ -582,10 +582,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.prepaidYearPayAction" to "Pay {price}",
 
         // -- Referrals -------------------------------------------------------
-        // The share draft itself lives in `core/referral/ReferralShare`, which
-        // is asserted against the shared TypeScript. Only the card's own lines
-        // are here.
-        "settingsMore.noReferralsYet" to "Nobody has used your link yet.",
+        // The card's other words are in DomainStrings, shared with the ask.
         "settingsMore.freeMonthEarned" to "1 free month earned so far.",
         "settingsMore.freeMonthsEarned" to "{count} free months earned so far.",
 
@@ -1885,7 +1882,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.prepaidYearPayAction" to "Payer {price}",
 
         // -- Referrals -------------------------------------------------------
-        "settingsMore.noReferralsYet" to "Personne n'a encore utilisé votre lien.",
         "settingsMore.freeMonthEarned" to "1 mois gratuit obtenu jusqu'ici.",
         "settingsMore.freeMonthsEarned" to "{count} mois gratuits obtenus jusqu'ici.",
 

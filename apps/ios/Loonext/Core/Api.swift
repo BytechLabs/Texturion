@@ -156,8 +156,8 @@ struct ForYouApi: Sendable {
         try await api.get("/v1/referrals/moment", companyId: companyId)
     }
 
-    /// #288: the link itself, read only once the owner has said yes to being
-    /// asked. Most trips through the home screen never need it.
+    /// #288: the link itself. Reading it mints a code the first time, so the home
+    /// screen reads it only for a crew it is about to ask.
     func referrals(companyId: String) async throws -> ReferralsView {
         try await api.get("/v1/referrals", companyId: companyId)
     }

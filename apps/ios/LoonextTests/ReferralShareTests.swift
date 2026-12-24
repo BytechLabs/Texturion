@@ -1,52 +1,26 @@
 import XCTest
 @testable import Loonext
 
-/// #288 — the share draft, and that this phone offers the same words the laptop does.
-///
-/// Two halves. The behaviour tests assert the one rule that matters — an edited
-/// message keeps its link — and the parity tests read
-/// `packages/shared/src/referral-share.ts`, because this is a hand-port and nothing
-/// about Swift says the original stayed put.
+/// #288 — the message an owner shares, and that this phone's words are the laptop's.
 ///
 /// This is the one message in the product a customer sends to somebody who has
-/// never heard of us. A version of it that reads differently on the phone than on
-/// the laptop is a version an owner stops trusting to say what they meant.
+/// never heard of us. The parity tests read `packages/shared/src/referral-share.ts`,
+/// because this is a hand-port and nothing about Swift says the original stayed put.
 final class ReferralShareTests: XCTestCase {
 
-    func testTheLinkGoesOnTheEndSoAnEditedMessageKeepsIt() {
-        XCTAssertEqual(
-            ReferralShare.shareText(
-                note: "Come try this",
-                link: "https://loonext.com/?ref=ABCD2345",
-                code: "ABCD2345"
-            ),
-            "Come try this\n\nhttps://loonext.com/?ref=ABCD2345"
-        )
-    }
+    private let note = AppStrings.translate(nil, "domain.referralNote")
 
-    func testAnOwnerWhoDeletesEveryWordStillSendsSomethingUsable() {
-        // The whole reason the link is not inside the editable field.
+    func testTheLinkGoesOnItsOwnLineUnderTheMessage() {
         XCTAssertEqual(
-            ReferralShare.shareText(
-                note: "   ",
-                link: "https://loonext.com/?ref=ABCD2345",
-                code: "ABCD2345"
-            ),
-            "https://loonext.com/?ref=ABCD2345"
+            ReferralShare.shareText(link: "https://loonext.com/?ref=ABCD2345", code: "ABCD2345"),
+            "\(note)\n\nhttps://loonext.com/?ref=ABCD2345"
         )
     }
 
     func testWithNoLinkConfiguredTheCodeCarriesTheReferral() {
         XCTAssertEqual(
-            ReferralShare.shareText(note: "Have a look", link: nil, code: "ABCD2345"),
-            "Have a look\n\nUse my code ABCD2345 when you sign up."
-        )
-    }
-
-    func testTheDraftTrimsRatherThanSendingTrailingWhitespace() {
-        XCTAssertEqual(
-            ReferralShare.shareText(note: "Look  \n\n", link: "https://x.test/?ref=A", code: "A"),
-            "Look\n\nhttps://x.test/?ref=A"
+            ReferralShare.shareText(link: nil, code: "ABCD2345"),
+            "\(note)\n\nUse my code ABCD2345 when you sign up."
         )
     }
 
@@ -62,12 +36,9 @@ final class ReferralShareTests: XCTestCase {
         XCTAssertEqual(ReferralShare.stageLabel("kaleidoscope"), "kaleidoscope")
     }
 
-    func testTheDefaultDraftPromisesNothingTheProductDoesNotDo() {
+    func testTheMessagePromisesNothingTheProductDoesNotDo() {
         // A crew can run several numbers, so "one number" is not ours to claim.
-        XCTAssertFalse(ReferralShare.note.lowercased().contains("one number"))
-        // And it carries no link of its own: shareText appends it, and a URL in
-        // here would be a second place for the link to come from.
-        XCTAssertFalse(ReferralShare.note.contains("http"))
+        XCTAssertFalse(note.lowercased().contains("one number"))
     }
 
     // MARK: - Against the original
@@ -133,23 +104,16 @@ final class ReferralShareTests: XCTestCase {
 
     func testEverySentenceACrewMightSendMatchesTheSharedModule() throws {
         let shared = try catalogueSource()
-        for copy in [
-            ReferralShare.note,
-            ReferralShare.title,
-            ReferralShare.action,
-            ReferralShare.copy,
-            ReferralShare.copied,
-            ReferralShare.draftLabel,
-            ReferralShare.linkNote,
-            ReferralShare.rewardLine,
-            ReferralShare.askBody,
-            ReferralShare.askAction,
-            ReferralShare.askDismiss,
+        for key in [
+            "domain.referralNote",
+            ReferralShare.titleKey,
+            ReferralShare.actionKey,
+            ReferralShare.copyKey,
+            ReferralShare.rewardLineKey,
+            ReferralShare.askDismissKey,
         ] {
-            XCTAssertTrue(
-                shared.contains(copy),
-                "this copy has drifted from the shared module: \(copy)"
-            )
+            let copy = AppStrings.translate(nil, key)
+            XCTAssertTrue(shared.contains(copy), "this copy has drifted from the website: \(copy)")
         }
     }
 

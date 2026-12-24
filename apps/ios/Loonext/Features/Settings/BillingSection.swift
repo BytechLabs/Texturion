@@ -291,12 +291,17 @@ private struct PortalButton: View {
 private struct ReferralCardSection: View {
     let scope: SettingsScope
 
+    @Environment(\.appLocale) private var appLocale
     @State private var view: ReferralsView?
 
     var body: some View {
         Group {
             if let view {
-                ReferralCard(view: view)
+                ReferralCard(view: view) {
+                    scope.showMessage(
+                        AppStrings.translate(appLocale, "recordMenu.linkCopied")
+                    )
+                }
             }
         }
         .task(id: scope.companyId) {
@@ -1546,7 +1551,7 @@ private struct CancelCard: View {
             }
         }
         .sheet(item: $exported) { file in
-            CsvShareSheet(url: file.url) { _ in exported = nil }
+            ShareSheet(item: file.url) { _ in exported = nil }
         }
     }
 

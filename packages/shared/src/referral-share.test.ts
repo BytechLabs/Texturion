@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { REFERRAL_REWARDS_PER_YEAR } from "./referrals";
-import { REFERRAL_ASK_ACTION, REFERRAL_ASK_BODY, REFERRAL_ASK_DISMISS, REFERRAL_ASK_MIN_CUSTOMERS, REFERRAL_ASK_MIN_DAYS, REFERRAL_ASK_QUIET_DAYS, REFERRAL_REWARD_LINE, REFERRAL_SHARE_ACTION, REFERRAL_SHARE_COPIED, REFERRAL_SHARE_COPY, REFERRAL_SHARE_DRAFT_LABEL, REFERRAL_SHARE_LINK_NOTE, REFERRAL_SHARE_NOTE, REFERRAL_SHARE_TITLE, REFERRAL_STAGE_LABELS, referralAskDecision, referralAskHeadline, referralShareText } from './referral-share';
+import { REFERRAL_ASK_DISMISS, REFERRAL_ASK_MIN_CUSTOMERS, REFERRAL_ASK_MIN_DAYS, REFERRAL_ASK_QUIET_DAYS, REFERRAL_REWARD_LINE, REFERRAL_SHARE_ACTION, REFERRAL_SHARE_COPY, REFERRAL_SHARE_TITLE, REFERRAL_STAGE_LABELS, referralAskDecision, referralAskHeadline, referralShareText } from './referral-share';
 import type { ReferralAskFacts } from './referral-share';
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
@@ -18,7 +18,7 @@ const say = (key: string): string => lookUp(WEB_EN, key, "English");
 
 /* The share fallback carries {code}, so its resolver substitutes. */
 function withVars(table: unknown, lang: string) {
-  return (key: string, vars: Record<string, string>): string =>
+  return (key: string, vars: Record<string, string> = {}): string =>
     Object.entries(vars).reduce(
       (out, [token, value]) => out.split(`{${token}}`).join(value),
       lookUp(table, key, lang),
@@ -49,71 +49,35 @@ function earned(overrides: Partial<ReferralAskFacts> = {}): ReferralAskFacts {
   };
 }
 
-describe(referralShareText, () => {
-  it("puts the link on the end so an edited message keeps it", () => {
-    const text = referralShareText("Come try this", "https://loonext.com/?ref=ABCD2345", "ABCD2345", sayVars);
-    expect(text).toBe("Come try this\n\nhttps://loonext.com/?ref=ABCD2345");
-  });
+const LINK = "https://loonext.com/?ref=ABCD2345";
 
-  it("survives the owner deleting every word of it", () => {
-    // The whole reason the link is not inside the editable box. An empty draft
-    // must still send something usable rather than a lone blank line.
-    expect(referralShareText("   ", "https://loonext.com/?ref=ABCD2345", "ABCD2345", sayVars)).toBe(
-      "https://loonext.com/?ref=ABCD2345",
+describe(referralShareText, () => {
+  it("puts the link on its own line under the message", () => {
+    expect(referralShareText(LINK, "ABCD2345", sayVars)).toBe(
+      `${say("domain.referralNote")}\n\n${LINK}`,
     );
   });
 
   it("falls back to the code when there is no link to give", () => {
-    // SITE_ORIGIN unset. A code read aloud at a supply counter is how a fair
-    // share of these will travel anyway; "undefined/?ref=" is not.
-    expect(referralShareText("Have a look", null, "ABCD2345", sayVars)).toBe(
-      "Have a look\n\nUse my code ABCD2345 when you sign up.",
+    expect(referralShareText(null, "ABCD2345", sayVars)).toContain(
+      "\n\nUse my code ABCD2345 when you sign up.",
     );
   });
 
-  it("#228 gives a French owner a French line under their own words", () => {
-    // Unlike the automated bodies in locale.ts, this is not sent by us. It is
-    // dropped into a share sheet for the OWNER to send, sitting under words
-    // they typed - so one English line at the bottom of a French message is
-    // the product speaking out of turn in somebody else's conversation.
-    const text = referralShareText("Essayez ceci", null, "ABCD2345", sayVarsFr);
-    expect(text).toContain("ABCD2345");
-    expect(text).toContain("Utilisez mon code");
-    expect(text).not.toContain("when you sign up");
+  it("#228 gives a French owner a French message, code line included", () => {
+    const text = referralShareText(null, "ABCD2345", sayVarsFr);
+    expect(text).toContain(sayFr("domain.referralNote"));
+    expect(text).toContain("Utilisez mon code ABCD2345");
     expect(text).not.toMatch(/\{/);
   });
 
-  it("#228 never reaches the fallback sentence when a link exists", () => {
-    // The link case is the common one and carries no sentence at all, in
-    // either language - a URL is not copy.
-    for (const resolve of [sayVars, sayVarsFr]) {
-      const text = referralShareText("x", "https://x.test/?ref=A", "A", resolve);
-      expect(text).toBe("x\n\nhttps://x.test/?ref=A");
-    }
-  });
-
-  it("trims the draft rather than sending trailing whitespace", () => {
-    expect(referralShareText("Look  \n\n", "https://x.test/?ref=A", "A", sayVars)).toBe(
-      "Look\n\nhttps://x.test/?ref=A",
-    );
-  });
-});
-
-describe(REFERRAL_SHARE_NOTE, () => {
   it("does not claim the crew is limited to one number", () => {
-    // A crew can run several numbers, so "one number" is a promise the product
-    // does not make. The inbox is the thing that is singular.
-    expect(REFERRAL_SHARE_NOTE).not.toMatch(/one number/i);
-  });
-
-  it("carries no link of its own", () => {
-    // referralShareText appends it. A URL in the default draft would be a
-    // second place for the link to come from, and one of the two would be wrong.
-    expect(REFERRAL_SHARE_NOTE).not.toMatch(/https?:/);
+    // A crew can run several numbers. The inbox is the thing that is singular.
+    expect(say("domain.referralNote")).not.toMatch(/one number/i);
   });
 
   it("fits in a text message somebody will actually read", () => {
-    expect(REFERRAL_SHARE_NOTE.length).toBeLessThanOrEqual(220);
+    expect(say("domain.referralNote").length).toBeLessThanOrEqual(220);
   });
 });
 
@@ -243,22 +207,17 @@ describe(referralAskHeadline, () => {
  * #228 — every key this module names, resolved in both languages.
  *
  * Written up front rather than after a break-test found the gap: these are
- * fifteen exported constants that clients render directly, so a typo in any one
+ * exported constants that clients render directly, so a typo in any one
  * reaches a screen as its own name and nothing else here would notice.
  */
 describe("#228 every referral string exists in both languages", () => {
   it("resolves all of them", () => {
     const keys = [
-      REFERRAL_SHARE_NOTE,
+      "domain.referralNote",
       REFERRAL_SHARE_TITLE,
       REFERRAL_REWARD_LINE,
       REFERRAL_SHARE_ACTION,
       REFERRAL_SHARE_COPY,
-      REFERRAL_SHARE_COPIED,
-      REFERRAL_SHARE_DRAFT_LABEL,
-      REFERRAL_SHARE_LINK_NOTE,
-      REFERRAL_ASK_BODY,
-      REFERRAL_ASK_ACTION,
       REFERRAL_ASK_DISMISS,
       ...Object.values(REFERRAL_STAGE_LABELS),
     ];
@@ -267,7 +226,7 @@ describe("#228 every referral string exists in both languages", () => {
       expect(sayFr(key).length, key).toBeGreaterThan(0);
       expect(sayFr(key), `${key} is not translated`).not.toBe(say(key));
     }
-    expect(keys.length).toBeGreaterThan(14);
+    expect(keys.length).toBeGreaterThan(9);
   });
 
   it("gives each referral stage its own words", () => {

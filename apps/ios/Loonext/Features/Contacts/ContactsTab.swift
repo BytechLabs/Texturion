@@ -424,7 +424,7 @@ struct ContactsTab: View {
             ImportRefusedSheet(refusal: refusal)
         }
         .sheet(item: $exportedCsv) { export in
-            CsvShareSheet(url: export.url) { completed in
+            ShareSheet(item: export.url) { completed in
                 if completed {
                     notice = t("contactsTasks.contactsExported")
                 }

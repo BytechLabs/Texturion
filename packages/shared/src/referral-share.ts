@@ -1,8 +1,7 @@
 import type { SayKey } from "./support";
 
 /**
- * #288 — one tap, a pre-written message they can edit, sent from the phone they
- * are already holding.
+ * #288 — the message and the link an owner sends to another business.
  *
  * # What this is NOT, and why the distinction is the whole design
  *
@@ -10,65 +9,33 @@ import type { SayKey } from "./support";
  * stands: the product will never text a crew's customer list on their behalf,
  * because D4 and D11 exclude blasts and the AUP forbids purchased lists.
  *
- * This module does not weaken that. It hands the OWNER a draft and the OS share
- * sheet takes it from there — their Messages app, their thumb, their choice of
+ * This module does not weaken that. It hands the OWNER a message and the OS
+ * share sheet takes it from there: their Messages app, their choice of
  * recipient, their own number. We never see who it went to and nothing leaves
- * through the carrier. That is what "sent from the phone they are already
- * holding" means, and it is the opposite of an acquisition funnel pointed at
- * somebody else's consented contacts.
+ * through the carrier.
  *
- * # Why the link is not inside the editable text
+ * # Why no app has a box to edit it in
  *
- * The obvious build puts the whole message in one text box. Then the first
- * person who rewrites it in their own words deletes the link, sends it, and the
- * referral they meant to make is untraceable — they have done us a favour and
- * get nothing for it, with no way to find out why.
- *
- * So the message is editable and the link is appended. {@link referralShareText}
- * is the only thing that assembles the two, so no client can forget.
+ * The app the owner shares to opens with the message in it, ready to edit, so a
+ * box of ours was a second place to do the same thing (D199).
  *
  * # Why the copy is here rather than three times over
  *
- * A draft that reads differently on the phone than on the laptop is a draft an
- * owner stops trusting to say what they meant. Every sentence a crew might send
- * lives in this file and the three clients assert against it.
+ * One message, read by somebody who has never heard of us, has to say the same
+ * thing from the phone and from the laptop.
  */
-
-/**
- * The default message, before the owner touches it.
- *
- * FIRST PERSON, and plain. This is a contractor writing to another contractor,
- * not us writing on their behalf: "we run our business line through X" is a
- * sentence somebody says at a supply counter, and "streamline your customer
- * communications" is not. Every claim in it is one BRAND-MESSAGING already
- * makes — the shared inbox, the flat price, no per-seat fee.
- *
- * The reward is stated rather than implied. A referrer who has to explain later
- * that they got something out of it looks like they were hiding it; a referrer
- * whose first message says "we both get a free month" is just being straight.
- */
-export const REFERRAL_SHARE_NOTE =
-  "domain.referralNote";
 
 /** The heading over the share control, on all three clients. */
 export const REFERRAL_SHARE_TITLE = "domain.referralTitle";
 
 /**
- * What the referrer gets, and when.
+ * What the referrer gets, and when. The card and the ask both say it.
  *
- * SAYS WHAT THE PAYOUT ACTUALLY WAITS FOR. This used to read "when they sign up
- * and send their first text", which was true of the old rule and stopped being
- * true the moment the reward began requiring D12 activation — the referee has to
- * send AND be answered. A reward line that names the wrong condition is worse
- * than a vague one: the referrer watches their friend send a text, expects a
- * month, and concludes we did not pay.
- *
- * Web appends the actual figure, because it is the only client with the price
- * book and the workspace's currency loaded. The phones say "a month free" and
- * quote no number rather than hardcoding one that would be wrong in Canada.
+ * It names what the payout waits for: D12 activation, so the other business has
+ * to send a text AND be answered. No amount, because each side gets a month of
+ * its own plan and we don't know which one the other business will pick.
  */
-export const REFERRAL_REWARD_LINE =
-  "domain.referralRewardLine";
+export const REFERRAL_REWARD_LINE = "domain.referralRewardLine";
 
 /**
  * The four states a referral passes through, in the words the referrer reads.
@@ -89,67 +56,34 @@ export const REFERRAL_STAGE_LABELS: Record<
   voided: "domain.referralStageVoided",
 };
 
-/** The one tap. */
+/** Opens the share sheet. */
 export const REFERRAL_SHARE_ACTION = "domain.referralAction";
 
-/**
- * The fallback, where no share sheet exists — a desktop browser, mostly.
- *
- * Kept as a SECOND action rather than a replacement: an owner at a laptop who
- * wants the text in their own email client is not a degraded case.
- */
+/** Copies the link alone, for somebody writing their own message. */
 export const REFERRAL_SHARE_COPY = "domain.referralCopy";
 
-/** Confirmation after the copy. */
-export const REFERRAL_SHARE_COPIED = "domain.referralCopied";
-
-/** The label on the editable draft. */
-export const REFERRAL_SHARE_DRAFT_LABEL = "domain.referralDraftLabel";
-
-/**
- * Said out loud, because an editable box next to a fixed link invites the
- * question of whether the link is going too.
- */
-export const REFERRAL_SHARE_LINK_NOTE = "domain.referralLinkNote";
-
-/**
- * The message as it will actually be sent: the owner's words, then the link.
- *
- * `link` is null when SITE_ORIGIN is unset, in which case the code carries the
- * referral on its own — read aloud at a counter is how half of these will
- * travel anyway. A blank line between the two so the URL is tappable in every
- * messaging app rather than running into the last word.
- */
-/**
- * The resolver for the fallback, which carries the code.
- *
- * Separate from [SayKey] above because that one takes no variables, and the
- * one sentence this function can produce is built around one.
- */
+/** The resolver for the message, whose fallback line carries the code. */
 export type SayReferralShare = (
-  key: "domain.referralCodeFallback",
-  vars: { code: string },
+  key: "domain.referralNote" | "domain.referralCodeFallback",
+  vars?: { code: string },
 ) => string;
 
+/**
+ * The message as it is shared: a sentence about us, then the link.
+ *
+ * `link` is null when SITE_ORIGIN is unset, and then the code carries the
+ * referral on its own. The blank line keeps the link tappable in messaging apps
+ * that would run it into the last word.
+ *
+ * It is in the OWNER's language: they send it, so it reads as their words.
+ */
 export function referralShareText(
-  note: string,
   link: string | null,
   code: string,
   say: SayReferralShare,
 ): string {
-  const written = note.trim();
-  /*
-   * #228 — the OWNER's language, not the recipient's.
-   *
-   * Unlike the automated bodies in locale.ts, this sentence is not sent by us.
-   * It is dropped into a share sheet for somebody to send themselves, sitting
-   * under words they typed, and a French owner handing their phone to a
-   * customer should not find one English line at the bottom of their own
-   * message. Both phones have carried this key since their own pass; the web
-   * built it inline.
-   */
-  const tail = link || say("domain.referralCodeFallback", { code });
-  return written.length === 0 ? tail : `${written}\n\n${tail}`;
+  const invitation = link ?? say("domain.referralCodeFallback", { code });
+  return `${say("domain.referralNote")}\n\n${invitation}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -201,7 +135,7 @@ export interface ReferralAskFacts {
   activatedAt: string | null;
   /** Distinct customers they have replied to in the last 30 days. */
   repliedCustomers: number;
-  /** When they last said "Not now". */
+  /** When they last said "Not now", or shared the link from the ask. */
   dismissedAt: string | null;
   /** Rewards already earned in the rolling year, against the cap. */
   rewardsThisYear: number;
@@ -232,7 +166,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  *
  * TOO QUIET. See {@link REFERRAL_ASK_MIN_CUSTOMERS}.
  *
- * DISMISSED. They said no. That answer holds for a quarter.
+ * DISMISSED. They said no, or they have already shared. That answer holds for a
+ * quarter.
  *
  * CAPPED — and this one is about honesty rather than timing. A referrer already
  * at the yearly cap cannot earn another month, and `decideReferral` will refuse
@@ -301,23 +236,9 @@ export function referralAskHeadline(customers: number, say: SayKey): string {
 }
 
 /**
- * The ask itself.
- *
- * Points at the problem the product solves rather than at the product, because
- * the reader is being asked to picture a specific person — and every contractor
- * knows one who is still running the business off their own cell.
- */
-export const REFERRAL_ASK_BODY =
-  "domain.referralAskBody";
-
-/** The primary action on the ask. */
-export const REFERRAL_ASK_ACTION = "domain.referralAskAction";
-
-/**
  * The way out.
  *
- * *Applying: Ethical Friction, in reverse* — the dismissal is a plain button of
- * equal weight, not a greyed-out afterthought. A prompt asking for a favour has
- * no business making "no" hard to find.
+ * A plain button beside the ask, not a greyed-out afterthought: a prompt asking
+ * for a favour has no business making "no" hard to find.
  */
 export const REFERRAL_ASK_DISMISS = "domain.referralAskDismiss";

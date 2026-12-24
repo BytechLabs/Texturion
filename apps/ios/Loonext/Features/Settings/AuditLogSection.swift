@@ -108,7 +108,7 @@ struct AuditLogSectionView: View {
         }
         .task(id: filters) { await load() }
         .sheet(item: $exported) { file in
-            CsvShareSheet(url: file.url) { completed in
+            ShareSheet(item: file.url) { completed in
                 if completed { scope.showMessage(t("settingsMore.auditExported")) }
                 exported = nil
             }

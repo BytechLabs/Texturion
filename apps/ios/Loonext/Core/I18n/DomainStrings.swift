@@ -68,8 +68,8 @@ import Foundation
 /// they have ever heard of us, and it is load-bearing: a crew can run SEVERAL
 /// numbers, so the claim is "one INBOX", never "one number". The French keeps
 /// the inbox singular for the same reason. `ReferralShareTests` asserts the
-/// English against `packages/shared/src/referral-share.ts` character for
-/// character, which is why the English here is a copy rather than a rewrite.
+/// English against the website's catalogue character for character, which is why
+/// the English here is a copy rather than a rewrite.
 enum DomainStrings {
     static let section = AppStrings.Section(
         name: "DomainStrings",
@@ -443,29 +443,22 @@ enum DomainStrings {
             "domain.contactConversationMany": "{count} conversations",
             "domain.scheduledPresetMonday": "Monday, 8:00am",
             "domain.scheduledPresetCustom": "Pick a time",
-            // ── Recommending us to another crew (#288) — ReferralShare.swift ────────
+            // ── Recommending us to another business (#288) — ReferralShare.swift ────
             "domain.referralNote":
-                "We run our business number through Loonext — calls and texts land in "
-                + "one inbox and whoever's free answers. Flat price, no per-seat fee. "
-                + "Sign up with my link and we both get a free month.",
-            "domain.referralTitle": "Refer another crew",
+                "We run our business number on Loonext. Calls and texts land in one "
+                + "inbox and whoever's free answers. It's a flat price, with no "
+                + "per-seat fee. Sign up with my link and we both get a free month.",
+            "domain.referralTitle": "Refer another business",
             "domain.referralRewardLine":
-                "Send this to another business. When they sign up and a customer "
-                + "texts them back, you both get a month free",
+                "When another business signs up with your link and a customer texts "
+                + "them back, you both get a free month.",
             "domain.referralStageInvited": "Signed up, no replies yet",
             "domain.referralStageSignedUp": "Up and running",
             "domain.referralStageActive": "Still going after 30 days",
             "domain.referralStageRewarded": "Free month applied",
             "domain.referralStageVoided": "Not counted",
-            "domain.referralAction": "Share",
-            "domain.referralCopy": "Copy",
-            "domain.referralCopied": "Copied",
-            "domain.referralDraftLabel": "Your message",
-            "domain.referralLinkNote": "Your link goes on the end automatically.",
-            "domain.referralAskBody":
-                "Know another crew still running their business off one person's "
-                + "cell? Send them your link — you both get a free month.",
-            "domain.referralAskAction": "Share your link",
+            "domain.referralAction": "Share your link",
+            "domain.referralCopy": "Copy link",
             "domain.referralAskDismiss": "Not now",
             "domain.referralCodeFallback": "Use my code {code} when you sign up.",
             "domain.referralAskHeadlineOne": "You replied to 1 customer this month.",
@@ -957,33 +950,24 @@ enum DomainStrings {
             "domain.contactConversationMany": "{count} conversations",
             "domain.scheduledPresetMonday": "Lundi, 8 h",
             "domain.scheduledPresetCustom": "Choisir une heure",
-            // ── Recommending us to another crew (#288) — ReferralShare.swift ────────
+            // ── Recommending us to another business (#288) — ReferralShare.swift ────
             "domain.referralNote":
-                "Nous passons notre ligne d'affaires par Loonext — les appels et les "
-                + "textos arrivent dans une seule boîte de réception et la personne "
-                + "libre répond. Prix fixe, aucuns frais par utilisateur. "
+                "Notre ligne d'affaires passe par Loonext. Les appels et les textos "
+                + "arrivent dans une seule boîte de réception et la personne libre "
+                + "répond. C'est un prix fixe, sans frais par utilisateur. "
                 + "Inscrivez-vous avec mon lien et nous obtenons tous les deux un mois "
                 + "gratuit.",
-            "domain.referralTitle": "Recommander une autre équipe",
+            "domain.referralTitle": "Recommander Loonext",
             "domain.referralRewardLine":
-                "Envoyez ceci à une autre entreprise. Quand elle s'inscrit et qu'un "
-                + "client lui répond par texto, vous obtenez tous les deux un mois "
-                + "gratuit",
+                "Quand une autre entreprise s'inscrit avec votre lien et qu'un client "
+                + "lui répond par texto, vous obtenez tous les deux un mois gratuit.",
             "domain.referralStageInvited": "Inscrite, aucune réponse encore",
             "domain.referralStageSignedUp": "En service",
             "domain.referralStageActive": "Toujours active après 30 jours",
             "domain.referralStageRewarded": "Mois gratuit appliqué",
             "domain.referralStageVoided": "Non comptabilisée",
-            "domain.referralAction": "Partager",
-            "domain.referralCopy": "Copier",
-            "domain.referralCopied": "Copié",
-            "domain.referralDraftLabel": "Votre message",
-            "domain.referralLinkNote": "Votre lien s'ajoute automatiquement à la fin.",
-            "domain.referralAskBody":
-                "Vous connaissez une autre équipe qui fait encore rouler son "
-                + "entreprise sur le cellulaire d'une seule personne ? Envoyez-lui "
-                + "votre lien — vous obtenez tous les deux un mois gratuit.",
-            "domain.referralAskAction": "Partager votre lien",
+            "domain.referralAction": "Partager votre lien",
+            "domain.referralCopy": "Copier le lien",
             "domain.referralAskDismiss": "Pas maintenant",
             "domain.referralCodeFallback": "Utilisez mon code {code} à votre inscription.",
             "domain.referralAskHeadlineOne": "Vous avez répondu à 1 client ce mois-ci.",

@@ -388,9 +388,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.pipelineOpenConversation" to "Open conversation",
         "inbox.pipelineShareAria" to "Of {quoted} quoted, {won} won and {open} still out",
 
-        // --- The referral ask (#288) -------------------------------------------------------
-        "inbox.referralGettingLink" to "Getting your link…",
-
         // --- Response time (#239) ------------------------------------------------------------
         // Read verbatim by components/for-you/response-time-parity.test.ts.
         "inbox.responseTimeTitle" to "Response time",
@@ -814,9 +811,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.pipelineOpenConversation" to "Ouvrir la conversation",
         "inbox.pipelineShareAria" to
             "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
-
-        // --- The referral ask ----------------------------------------------------------------------------
-        "inbox.referralGettingLink" to "Récupération de votre lien…",
 
         // --- Response time -------------------------------------------------------------------------------
         "inbox.responseTimeTitle" to "Temps de réponse",

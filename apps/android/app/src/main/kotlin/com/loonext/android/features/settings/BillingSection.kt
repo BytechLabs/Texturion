@@ -282,7 +282,8 @@ private fun ReferralCardSection(scope: SettingsScope) {
         key = CacheKeys.referrals(scope.companyId),
     ) { scope.graph.forYouRepo.referrals(scope.companyId) }
     val view = (state as? LoadState.Ready)?.value ?: return
-    ReferralCard(view)
+    val copied = t("recordMenu.linkCopied")
+    ReferralCard(view, onCopied = { scope.showMessage(copied) })
 }
 
 /** Open the hosted Stripe Billing Portal in the EXTERNAL browser. */
