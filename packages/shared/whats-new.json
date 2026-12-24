@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "tasksOneForm",
+      "date": "2026-12-24",
+      "href": "/tasks",
+      "en": {
+        "title": "Make a task in one line",
+        "body": "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it."
+      },
+      "fr": {
+        "title": "Un seul formulaire de tâche",
+        "body": "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier."
+      }
+    },
+    {
       "id": "tasksOneList",
       "date": "2026-12-23",
       "href": "/tasks",
