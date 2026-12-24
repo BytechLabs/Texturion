@@ -257,6 +257,25 @@ fun stageNoteFile(
     )
 }
 
+/** The picked files a note has room for, and what to tell the person about the rest. */
+class StagedNoteFiles(val files: List<StagedFile>, val problems: List<String>)
+
+fun stageNoteFiles(context: Context, uris: List<Uri>, alreadyOnNote: Int, locale: String): StagedNoteFiles {
+    val files = mutableListOf<StagedFile>()
+    val problems = mutableListOf<String>()
+    for (uri in uris) {
+        if (alreadyOnNote + files.size >= MAX_NOTE_FILES) {
+            problems += AppStrings.translate(locale, "thread.attachLimitNote")
+            break
+        }
+        when (val result = stageNoteFile(context, uri, locale)) {
+            is FileStageResult.Ready -> files += result.file
+            is FileStageResult.Rejected -> problems += result.reason
+        }
+    }
+    return StagedNoteFiles(files, problems)
+}
+
 /** Read a staged file's bytes at upload time (permissions are still live). */
 /**
  * #294 — park marked-up bytes where the uploader already knows how to read them.

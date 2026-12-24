@@ -129,8 +129,7 @@ internal fun TaskNoteComposer(
             val room = MAX_NOTE_FILES - staged.size
             val (fits, tooBig) = uris.take(room).map { describeFile(context, it) }.partition { it.size <= MAX_NOTE_FILE_BYTES }
             error = when {
-                uris.size > room ->
-                    AppStrings.translate(locale, "contactsTasks.noteFilesCap", mapOf("count" to "$MAX_NOTE_FILES"))
+                uris.size > room -> AppStrings.translate(locale, "thread.attachLimitNote")
                 tooBig.isNotEmpty() -> AppStrings.translate(locale, "contactsTasks.noteFileTooBig")
                 else -> null
             }

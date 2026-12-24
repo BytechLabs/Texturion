@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "filesOnThePhone",
+      "date": "2026-12-24",
+      "href": "/tasks",
+      "en": {
+        "title": "Add and delete files from your phone",
+        "body": "Add photos and files to a note you already saved, and delete a wrong one from a note or task. Task photos now open inside the app, with zoom."
+      },
+      "fr": {
+        "title": "Ajoutez et supprimez des fichiers sur votre téléphone",
+        "body": "Ajoutez des photos et des fichiers à une note déjà enregistrée, et supprimez-en un d'une note ou d'une tâche. Les photos d'une tâche s'ouvrent maintenant dans l'app, avec zoom."
+      }
+    },
+    {
       "id": "inboxOnThePhone",
       "date": "2026-12-24",
       "href": "/inbox",

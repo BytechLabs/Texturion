@@ -288,7 +288,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.callUnknownCaller" to "Unknown caller",
         "contactsTasks.activity" to "Activity",
         "contactsTasks.photo" to "Photo",
-        "contactsTasks.file" to "File",
         "contactsTasks.couldntLoad" to "Couldn't load",
         "contactsTasks.attachFiles" to "Attach files",
         "contactsTasks.postNote" to "Post",
@@ -298,7 +297,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentDelete" to "Delete",
         "contactsTasks.commentSave" to "Save",
         "contactsTasks.commentActions" to "Comment actions",
-        "contactsTasks.noteFilesCap" to "Up to {count} files per note.",
         "contactsTasks.noteFileTooBig" to "Files must be 25 MB or less.",
         "contactsTasks.noteUploading" to "Uploading file {file} of {total}…",
         "contactsTasks.noteUploadFailedOne" to
@@ -1118,7 +1116,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.callUnknownCaller" to "Appelant inconnu",
         "contactsTasks.activity" to "Activité",
         "contactsTasks.photo" to "Photo",
-        "contactsTasks.file" to "Fichier",
         "contactsTasks.couldntLoad" to "Chargement impossible",
         "contactsTasks.attachFiles" to "Joindre des fichiers",
         "contactsTasks.postNote" to "Publier",
@@ -1128,7 +1125,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentDelete" to "Supprimer",
         "contactsTasks.commentSave" to "Enregistrer",
         "contactsTasks.commentActions" to "Actions du commentaire",
-        "contactsTasks.noteFilesCap" to "Jusqu'à {count} fichiers par note.",
         "contactsTasks.noteFileTooBig" to "Les fichiers doivent faire 25 Mo ou moins.",
         "contactsTasks.noteUploading" to "Téléversement du fichier {file} sur {total}…",
         "contactsTasks.noteUploadFailedOne" to

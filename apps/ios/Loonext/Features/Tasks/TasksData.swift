@@ -501,4 +501,8 @@ struct TaskMutations: Sendable {
             companyId: companyId
         )
     }
+
+    func deleteAttachment(companyId: String, attachmentId: String) async throws {
+        try await api.delete("/v1/attachments/\(attachmentId)", companyId: companyId)
+    }
 }

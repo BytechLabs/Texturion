@@ -276,6 +276,7 @@ object MessageActionId {
     const val DONE = "done"
     const val MAKE_TASK = "make-task"
     const val PIN = "pin"
+    const val ADD_FILES = "add-files"
     const val DELETE = "delete"
 }
 
@@ -302,6 +303,10 @@ fun messageActions(message: Message, viewer: RecordViewer): List<RecordAction> {
         RecordAction(
             MessageActionId.PIN, "recordMenu.pin", ActionGroup.STATE,
             checked = message.pinned_at != null,
+        ),
+        RecordAction(
+            MessageActionId.ADD_FILES, "recordMenu.addFiles", ActionGroup.ATTACHMENTS,
+            allowed = note && viewer.canWrite,
         ),
         RecordAction(
             MessageActionId.DELETE,

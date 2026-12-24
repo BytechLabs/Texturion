@@ -397,6 +397,10 @@ class TaskMutations(private val api: ApiClient) {
             companyId = companyId,
         )
 
+    suspend fun deleteAttachment(companyId: String, attachmentId: String) {
+        api.delete("/v1/attachments/$attachmentId", companyId = companyId)
+    }
+
     suspend fun sourceTasks(companyId: String, conversationId: String, messageId: String? = null, callId: String? = null): List<LinkedSourceTask> =
         api.get<Page<LinkedSourceTask>>(
             "/v1/conversations/$conversationId/tasks/source",

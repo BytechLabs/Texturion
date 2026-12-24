@@ -172,6 +172,9 @@ private struct ThreadBody: View {
     @State private var confirmBlock = false
     @State private var confirmDiscardQueued: PendingSend?
     @State private var deletingMessage: PendingMessageDeletion?
+    @State private var noteFileSource: NoteFileSource?
+    /// The note the next picked files go on.
+    @State private var addingFilesTo: String?
     @State private var confirmDeleteConversation = false
     @State private var showNewPill = false
     /// #302: who else is on this thread, and this viewer's typing window.
@@ -888,6 +891,12 @@ private struct ThreadBody: View {
                     conversation: $confirmDeleteConversation
                 )
             )
+            .noteFilePicker(
+                $noteFileSource,
+                room: maxNoteFiles - filesOnNote(addingFilesTo),
+                onPicked: addPickedFiles,
+                onProblem: { controller.notifyExternally($0) }
+            )
             .newTaskSheet($newTask, graph: graph, companyId: companyId) { made in
                 if let message = newTask?.message { controller.becameTask(message, made) }
             }
@@ -1221,8 +1230,27 @@ private struct ThreadBody: View {
                 allowFailureActions: allowFailureActions
             ),
             onSelectPhone: onSelectPhone,
-            reaction: reaction
+            reaction: reaction,
+            isGettingFiles: controller.notesGettingFiles.contains(message.id)
         )
+    }
+
+    private func filesOnNote(_ noteId: String?) -> Int {
+        controller.messages.first { $0.id == noteId }?.attachments.count ?? 0
+    }
+
+    private func addPickedFiles(_ files: [StagedFile]) {
+        guard let addingFilesTo else { return }
+        controller.addFiles(files, toNote: addingFilesTo)
+    }
+
+    private func addFiles(to note: Message, from source: NoteFileSource) {
+        guard note.attachments.count < maxNoteFiles else {
+            controller.notifyExternally(AppStrings.translate(appLocale, "thread.attachLimitNote"))
+            return
+        }
+        addingFilesTo = note.id
+        noteFileSource = source
     }
 
     private func messageActions(
@@ -1239,6 +1267,10 @@ private struct ThreadBody: View {
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
             onDelete: deleteMessageAction(for: message)
         )
+        if canWriteConversations {
+            actions.onAddFiles = { addFiles(to: message, from: $0) }
+            actions.onDeleteFile = { file in Task { await controller.deleteFile(file.id) } }
+        }
         if allowFailureActions {
             actions.onSendAgain = { draftFailedText(message.body) }
             actions.onCall = {

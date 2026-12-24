@@ -984,6 +984,10 @@ class MessagingRepository(private val api: ApiClient) {
     ): AttachmentReport =
         api.post("/v1/attachments/$attachmentId/report", companyId = companyId)
 
+    suspend fun deleteAttachment(companyId: String, attachmentId: String) {
+        api.delete("/v1/attachments/$attachmentId", companyId = companyId)
+    }
+
     /**
      * The conversation gallery (D21): MMS + note/task attachments merged,
      * newest first, cursor-paged. Every item carries a freshly-minted
