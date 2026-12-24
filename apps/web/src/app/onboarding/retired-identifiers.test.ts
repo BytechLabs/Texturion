@@ -12,9 +12,9 @@ it.each([
   "apps/web/src/app/onboarding/port/timing/page.tsx",
   "apps/web/src/components/settings/registration-fix-form.tsx",
   "apps/web/src/components/settings/start-port-dialog.tsx",
-  `${android}/RegistrationFixForm.kt`,
+  `${android}/RegistrationForm.kt`,
   `${android}/PortCards.kt`,
-  `${ios}/RegistrationFixForm.swift`,
+  `${ios}/RegistrationForm.swift`,
   `${ios}/PortCards.swift`,
 ])("does not ask for personal identifier fragments in %s", (file) => {
   const source = readFileSync(resolve(root, file), "utf8");
