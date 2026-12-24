@@ -1231,7 +1231,7 @@ class PauseOfferTest {
         )
         assertTrue(
             "the plan switch requires a running plan without a pending change",
-            Regex("if \\(canManage && company\\.subscriptionActive && running && company\\.pending_plan == null\\)")
+            Regex("company\\.subscriptionActive &&\\s+running && company\\.pending_plan == null\\s+\\) \\{\\s+ChangePlanControl\\(")
                 .containsMatchIn(card),
         )
         assertTrue(

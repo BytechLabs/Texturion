@@ -233,15 +233,24 @@ final class HeldNumbersTests: XCTestCase {
 
     /// #163's store-rules kill-switch hides every in-app billing WRITE. Adding a
     /// priced line to a subscription is exactly that. The reading half of the
-    /// card is untouched — the owner still learns the number is held.
+    /// card is untouched: the owner still learns the number is held. Moving to Pro
+    /// is hidden with it, so the card sends them to us instead of to a button that
+    /// isn't there.
     func testTheStoreRulesKillSwitchHidesThePurchaseAndNotTheExplanation() {
         let off = state(answer(), writes: false)
         XCTAssertEqual(off?.offer, .noPurchase)
         XCTAssertEqual(off?.copy.title, "One of your numbers is on hold")
         XCTAssertEqual(
             off?.copy.routes,
-            "Move to Pro from the plan card above and everything that fits comes back."
+            "Get in touch and we'll bring it back."
         )
+        XCTAssertEqual(off?.copy.offerHelp, true)
+
+        let atTheCap = state(
+            answer(paidExtras: 1, allowance: 2, rows: [held(id: "n3")], canReinstate: false),
+            writes: false
+        )
+        XCTAssertEqual(atTheCap?.offer, .noPurchase)
     }
 
     /// Starter tops out at two numbers, so a workspace that has already bought

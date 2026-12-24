@@ -227,7 +227,9 @@ fun BillingSection(
     // API refuses it, and a control whose only outcome is a refusal is a control
     // that should not have been drawn. `isRunning` rather than `!isPaused`: an
     // unanswered read is not permission to sell something.
-    if (canManage && company.plan != null && company.subscriptionActive && pause.isRunning) {
+    if (canManage && company.billing_writes_enabled && company.plan != null &&
+        company.subscriptionActive && pause.isRunning
+    ) {
         ModulesCard(scope)
     }
     if (canManage) {
@@ -1556,7 +1558,9 @@ private fun PlanCard(
         // outcome is an error — and that was equally true of the window before
         // the read landed, which is why the gate is `running` rather than "no
         // pause in hand". The paused note says the same thing in advance.
-        if (canManage && company.subscriptionActive && running && company.pending_plan == null) {
+        if (canManage && company.billing_writes_enabled && company.subscriptionActive &&
+            running && company.pending_plan == null
+        ) {
             ChangePlanControl(scope, company, onRefreshCompany)
         }
     }

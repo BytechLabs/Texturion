@@ -56,9 +56,9 @@ func numberReleaseDay(_ canceledAt: String?, locale: String? = nil) -> String? {
 /// (App Store rules — never a webview, never Apple IAP language).
 ///
 /// `billing_writes_enabled` (#163) is the server's store-rules kill-switch:
-/// when false, every in-app billing WRITE (plan change, module toggles) is
-/// hidden and the card points at the external-browser Stripe portal instead —
-/// reads and the always-external portal/checkout links are untouched.
+/// when false, everything that buys something here is hidden (plan change, module
+/// toggles, extra numbers, a prepaid year). Nothing takes its place: Stripe's page
+/// can't change a plan. Reads and the Stripe links are untouched.
 @MainActor
 struct BillingSectionView: View {
     let scope: SettingsScope
@@ -521,29 +521,19 @@ private struct PlanCard: View {
                         .buttonStyle(.secondary)
                         .disabled(keepingPro)
                 }
-                if canManage && company.subscriptionActive && company.pending_plan == nil {
-                    if company.billing_writes_enabled {
-                        Button(
-                            t(
-                                company.plan == "pro"
-                                    ? "settings.planSwitchToStarter"
-                                    : "settings.planUpgradeToPro"
-                            )
-                        ) {
-                            changingPlan = true
-                        }
-                        .buttonStyle(.secondary)
-                        .padding(.top, 10)
-                    } else {
-                        // #163 kill-switch: the in-app plan change is hidden;
-                        // plan management rides the existing external-browser
-                        // Stripe portal path (store-rules posture).
-                        Spacer().frame(height: 10)
-                        PortalButton(
-                            scope: scope,
-                            label: t("settings.planManageInBrowser")
+                if canManage && company.billing_writes_enabled
+                    && company.subscriptionActive && company.pending_plan == nil {
+                    Button(
+                        t(
+                            company.plan == "pro"
+                                ? "settings.planSwitchToStarter"
+                                : "settings.planUpgradeToPro"
                         )
+                    ) {
+                        changingPlan = true
                     }
+                    .buttonStyle(.secondary)
+                    .padding(.top, 10)
                 }
             }
             .sheet(isPresented: $changingPlan) {
