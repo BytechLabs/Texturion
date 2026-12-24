@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.requireTwoFactorTitle": "Protect the whole team from your phone",
+            "whatsNew.requireTwoFactorBody": "Owners can require two-factor for everyone in Settings, Team. We email the team the deadline, and you see how many people are ready.",
             "whatsNew.severalContactsTitle": "Change several contacts at once on your phone",
             "whatsNew.severalContactsBody": "Hold a contact, tap the others, then tag, export, merge or delete them together. Undo is there if you pick the wrong ones, and now on the website too when you delete several.",
             "whatsNew.filesOnThePhoneTitle": "Add and delete files from your phone",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.bookedVisitsReachCustomersBody": "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change.",
             "whatsNew.tasksOneListTitle": "One simple Tasks list",
             "whatsNew.tasksOneListBody": "Your tasks are in one list, soonest first. Search by customer or address, and get directions to every stop in a teammate’s day. This replaces the board, calendar, map and saved views.",
-            "whatsNew.plannerOneWeekTitle": "A simpler Planner",
-            "whatsNew.plannerOneWeekBody": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo.",
         ],
         frCA: [
+            "whatsNew.requireTwoFactorTitle": "Protégez toute l’équipe depuis votre téléphone",
+            "whatsNew.requireTwoFactorBody": "Le propriétaire peut exiger la double authentification dans Paramètres, Équipe. Nous écrivons la date limite à l’équipe, et vous voyez combien de personnes sont prêtes.",
             "whatsNew.severalContactsTitle": "Modifiez plusieurs clients à la fois sur votre téléphone",
             "whatsNew.severalContactsBody": "Maintenez un client, touchez les autres, puis étiquetez, exportez, fusionnez ou supprimez-les ensemble. Vous pouvez annuler, et maintenant aussi sur le site quand vous en supprimez plusieurs.",
             "whatsNew.filesOnThePhoneTitle": "Ajoutez et supprimez des fichiers sur votre téléphone",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.bookedVisitsReachCustomersBody": "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto.",
             "whatsNew.tasksOneListTitle": "Une seule liste de tâches",
             "whatsNew.tasksOneListBody": "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou adresse et obtenez l’itinéraire de la journée. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
-            "whatsNew.plannerOneWeekTitle": "Un planificateur plus simple",
-            "whatsNew.plannerOneWeekBody": "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler.",
         ]
     )
 }
