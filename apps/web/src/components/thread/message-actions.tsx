@@ -28,7 +28,8 @@ import {
   RecordContextMenu,
   RecordOverflowMenu,
 } from "@/components/ui/record-menu";
-import { Dialog } from "@/components/ui/dialog";
+import { messageTaskTitle } from "./make-task-title";
+import { openNewTask } from "@/components/tasks/new-task";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import {
@@ -55,7 +56,6 @@ import {
   isUnsentOutbound,
   shouldPopDone,
 } from "./done";
-import { MakeTaskDialogContent, MakeTaskForm } from "./make-task-form";
 
 /** A failed outbound with no carrier id assigned can be retried (SPEC §7). */
 function isRetryable(message: Message): boolean {
@@ -271,7 +271,6 @@ export function MessageMenuScope({
   const canWriteNotes = roleHasCapability(useActiveCompany().role, "conversations.note");
   const deleteMessage = useDeleteMessage();
   const announceDeleted = useDeletedToast();
-  const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -315,7 +314,7 @@ export function MessageMenuScope({
       retry: () => retry.mutate(message.id),
       // Let the menu finish restoring focus before opening the dialog.
       makeTask: () => {
-        setTimeout(() => setTaskFormOpen(true), 0);
+        setTimeout(() => openNewTask({ message, conversationId, title: messageTaskTitle(message.body) }), 0);
       },
       toggleDone: (next) => setDone.mutate({ messageId: message.id, done: next }),
       togglePin: (next) =>
@@ -327,16 +326,7 @@ export function MessageMenuScope({
 
   return (
     <MessageMenuContext.Provider value={actions}>
-      <Dialog open={taskFormOpen} onOpenChange={setTaskFormOpen}>
-        <RecordContextMenu actions={actions}>{children}</RecordContextMenu>
-        <MakeTaskDialogContent>
-          <MakeTaskForm
-            message={message}
-            conversationId={conversationId}
-            onDone={() => setTaskFormOpen(false)}
-          />
-        </MakeTaskDialogContent>
-      </Dialog>
+      <RecordContextMenu actions={actions}>{children}</RecordContextMenu>
       {filesOpen && (
         <NoteFilesDialog noteId={message.id} onClose={() => setFilesOpen(false)} />
       )}

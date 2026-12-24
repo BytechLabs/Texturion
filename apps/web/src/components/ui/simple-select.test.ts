@@ -27,6 +27,8 @@ const RADIO_MENU = /\bDropdownMenuRadioGroup\b/;
 const RADIO_MENU_EXCEPTIONS: Record<string, string> = {
   "components/inbox/display-menu.tsx":
     "the inbox display menu combines a density choice and a desktop layout toggle",
+  "components/tasks/task-fields.tsx":
+    "a task's priority, opened from its own row or a small button",
   "components/shell/member-menu.tsx":
     "the account menu theme choice, inside a menu of actions",
   "components/thread/panel-width.tsx":

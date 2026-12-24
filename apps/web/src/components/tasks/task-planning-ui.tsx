@@ -4,11 +4,11 @@ import { SimpleSelect } from "@/components/ui/simple-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Flag, Plus, Repeat, X } from "lucide-react";
 import { useState } from "react";
+import type { ReactElement } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -22,6 +22,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,7 +42,7 @@ import { useTags } from "@/lib/api/tags";
 import type { Tag, TaskLabel, TaskPriority, TaskRepeat } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { allowedUnits, capLabels, draftProblem, draftSummary, dueDay, isFlaggedPriority, isoWeekday, newRepeatDraft, normalizePriority, nthOfMonth, PRIORITY_PICKER, priorityLabelKey, repeatSummary, repeatUnitWord, showsRepeatIcon, weekdayName } from './task-planning';
+import { allowedUnits, capLabels, draftProblem, dueDay, isFlaggedPriority, isoWeekday, newRepeatDraft, nthOfMonth, priorityLabelKey, repeatUnitWord, showsRepeatIcon, weekdayName } from './task-planning';
 import type { RepeatDraft, RepeatEndKind, RepeatKind, RepeatUnit, TaskScope } from './task-planning';
 
 // ---------------------------------------------------------------------------
@@ -68,30 +75,6 @@ export function PriorityMark({
       <Flag className="size-3" strokeWidth={2} fill="currentColor" aria-hidden />
       {t(priorityLabelKey(priority))}
     </span>
-  );
-}
-
-/** A priority picker: the field in the New task form and the detail panel. */
-export function PrioritySelect({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: TaskPriority | undefined;
-  onChange: (next: TaskPriority) => void;
-}) {
-  const t = useT();
-  return (
-    <SimpleSelect
-      id={id}
-      value={normalizePriority(value)}
-      onValueChange={(next) => onChange(next as TaskPriority)}
-      options={PRIORITY_PICKER.map((p) => ({
-        value: p,
-        label: t(priorityLabelKey(p)),
-      }))}
-    />
   );
 }
 
@@ -133,16 +116,11 @@ export function LabelChips({
 export function EditableLabelChips({
   labels,
   onRemove,
-  disabled,
 }: {
   labels: { key: string; name: string }[];
   onRemove: (key: string) => void;
-  disabled?: boolean;
 }) {
   const t = useT();
-  if (labels.length === 0) {
-    return <span className="text-[13px] text-muted-foreground">{t("tasks.noLabels")}</span>;
-  }
   return (
     <ul className="flex flex-wrap items-center gap-1.5">
       {labels.map((label) => (
@@ -153,10 +131,9 @@ export function EditableLabelChips({
           <span className="truncate">{label.name}</span>
           <button
             type="button"
-            disabled={disabled}
             onClick={() => onRemove(label.key)}
             aria-label={t("tasks.labelRemoveAria", { name: label.name })}
-            className="tap-target rounded-full p-1 text-muted-foreground hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="tap-target rounded-full p-1 text-muted-foreground hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="size-3" strokeWidth={1.75} aria-hidden />
           </button>
@@ -166,37 +143,27 @@ export function EditableLabelChips({
   );
 }
 
-/**
- * "Add label": the workspace's tags, plus whatever is typed as a new one.
- * `excludeIds` hides what is already on the task.
- */
+/** The workspace's tags, plus whatever is typed as a new one. */
 export function LabelPicker({
-  excludeIds,
-  excludeNames,
+  taken,
   onPick,
   onCreate,
-  disabled,
+  children,
 }: {
-  excludeIds: ReadonlySet<string>;
-  excludeNames?: readonly string[];
+  /** Names already on the task. */
+  taken: readonly string[];
   onPick: (tag: Tag) => void;
   onCreate: (name: string) => void;
-  disabled?: boolean;
+  /** What opens it. */
+  children: ReactElement;
 }) {
   const t = useT();
-  const tags = useTags();
+  const tags = useTags().data?.data ?? [];
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const all = tags.data?.data ?? [];
-  const taken = new Set((excludeNames ?? []).map((n) => n.toLowerCase()));
-  const options = all.filter(
-    (tag) => !excludeIds.has(tag.id) && !taken.has(tag.name.toLowerCase()),
-  );
+  const isNamed = (name: string) => (other: string) => other.toLowerCase() === name.toLowerCase();
   const typed = text.trim();
-  const exists =
-    typed !== "" &&
-    (all.some((tag) => tag.name.toLowerCase() === typed.toLowerCase()) ||
-      taken.has(typed.toLowerCase()));
+  const known = [...tags.map((tag) => tag.name), ...taken].some(isNamed(typed));
 
   return (
     <Popover
@@ -206,29 +173,13 @@ export function LabelPicker({
         if (!next) setText("");
       }}
     >
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" disabled={disabled}>
-          <Plus className="size-3.5" aria-hidden />
-          {t("tasks.addLabel")}
-        </Button>
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className="w-64 p-0 shadow-lg">
-        <Command
-          filter={(value, search) =>
-            value.toLowerCase().includes(search.toLowerCase().trim()) ? 1 : 0
-          }
-        >
-          <CommandInput
-            value={text}
-            onValueChange={setText}
-            placeholder={t("tasks.addOrCreateLabel")}
-          />
+        <Command filter={(value, search) => (value.toLowerCase().includes(search.toLowerCase().trim()) ? 1 : 0)}>
+          <CommandInput value={text} onValueChange={setText} placeholder={t("tasks.addOrCreateLabel")} />
           <CommandList>
-            {options.length === 0 && typed === "" && (
-              <CommandEmpty>{t("tasks.noLabelsYet")}</CommandEmpty>
-            )}
             <CommandGroup>
-              {options.map((tag) => (
+              {tags.filter((tag) => !taken.some(isNamed(tag.name))).map((tag) => (
                 <CommandItem
                   key={tag.id}
                   value={tag.name}
@@ -240,7 +191,9 @@ export function LabelPicker({
                   <span className="truncate">{tag.name}</span>
                 </CommandItem>
               ))}
-              {typed !== "" && !exists && (
+            </CommandGroup>
+            {typed !== "" && !known && (
+              <CommandGroup forceMount>
                 <CommandItem
                   value={`create-${typed}`}
                   forceMount
@@ -250,12 +203,10 @@ export function LabelPicker({
                   }}
                 >
                   <Plus className="size-4" aria-hidden />
-                  <span className="truncate">
-                    {t("tasks.createLabelNamed", { name: typed })}
-                  </span>
+                  <span className="truncate">{t("tasks.createLabelNamed", { name: typed })}</span>
                 </CommandItem>
-              )}
-            </CommandGroup>
+              </CommandGroup>
+            )}
           </CommandList>
         </Command>
       </PopoverContent>
@@ -288,61 +239,62 @@ export function RepeatMark({
   );
 }
 
-/**
- * The one-row Repeat control. `draft` null means not repeating. A schedule
- * needs a due date, which the dialog explains rather than hides.
- */
-export function RepeatField({
-  id,
-  draft,
-  due,
-  linked,
-  textingCustomer,
-  existing,
-  onChange,
-}: {
-  id: string;
+const USUAL_REPEATS = [
+  { unit: "day", every: 1, label: "tasks.everyDay" },
+  { unit: "week", every: 1, label: "tasks.everyWeek" },
+  { unit: "week", every: 2, label: "tasks.everyTwoWeeks" },
+  { unit: "month", every: 1, label: "tasks.everyMonth" },
+  { unit: "year", every: 1, label: "tasks.everyYear" },
+] as const;
+
+interface RepeatFieldProps {
   draft: RepeatDraft | null;
-  /** The task's due value (ISO instant or datetime-local), or empty. */
-  due: string | null | undefined;
-  /** Linked to a conversation or contact: defaults to "after it's done". */
+  /** The day it counts from, with or without a time. */
+  due: string;
+  /** Linked to a conversation or contact: a custom repeat starts as "after it's done". */
   linked: boolean;
   textingCustomer?: { name?: string | null };
-  /** The task already repeats, so Pause and Stop are offered. */
+  /** The task already repeats, so it can be paused. */
   existing: boolean;
   onChange: (next: RepeatDraft | null) => void;
-}) {
+  /** What opens it. */
+  children: ReactElement;
+}
+
+/** The usual repeats in one press, and a form for the rest. */
+export function RepeatField({ draft, due, linked, textingCustomer, existing, onChange, children }: RepeatFieldProps) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
   return (
     <>
-      <Button
-        id={id}
-        type="button"
-        variant="outline"
-        className="h-auto min-h-9 w-full justify-start whitespace-normal py-2 text-left font-normal"
-        onClick={() => setOpen(true)}
-      >
-        <Repeat className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        <span className="min-w-0 flex-1">
-          {draft ? draftSummary(draft, due, t) : t("tasks.repeatNone")}
-        </span>
-      </Button>
-      {open && (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {USUAL_REPEATS.map(({ unit, every, label }) => (
+            <DropdownMenuItem key={label} onSelect={() => onChange({ ...newRepeatDraft(false), unit, every })}>
+              {t(label)}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem onSelect={() => setCustomizing(true)}>{t("tasks.repeatCustom")}</DropdownMenuItem>
+          {draft && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onChange(null)}>{t("tasks.repeatStop")}</DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {customizing && (
         <RepeatDialog
           draft={draft}
           due={due}
           linked={linked}
           textingCustomer={textingCustomer}
           existing={existing}
-          onClose={() => setOpen(false)}
+          onClose={() => setCustomizing(false)}
           onApply={(next) => {
             onChange(next);
-            setOpen(false);
-          }}
-          onStop={() => {
-            onChange(null);
-            setOpen(false);
+            setCustomizing(false);
           }}
         />
       )}
@@ -360,23 +312,18 @@ function RepeatDialog({
   existing,
   onClose,
   onApply,
-  onStop,
-}: {
-  draft: RepeatDraft | null;
-  due: string | null | undefined;
-  linked: boolean;
-  textingCustomer?: { name?: string | null };
-  existing: boolean;
+}: Omit<RepeatFieldProps, "onChange" | "children"> & {
   onClose: () => void;
   onApply: (next: RepeatDraft) => void;
-  onStop: () => void;
 }) {
   const t = useT();
   const [work, setWork] = useState<RepeatDraft>(
     () => draft ?? newRepeatDraft(linked),
   );
   const anchor = dueDay(due);
-  const problem = draftProblem(work, due);
+  // With none picked it repeats on the day it starts, so that day shows as picked.
+  const weekdays = work.weekdays.length > 0 ? work.weekdays : [isoWeekday(anchor ?? new Date())];
+  const problem = draftProblem(work);
   const patch = (next: Partial<RepeatDraft>) =>
     setWork((current) => ({ ...current, ...next }));
 
@@ -390,16 +337,9 @@ function RepeatDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+      <DialogContent aria-describedby={undefined} className="max-h-[90dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("tasks.repeat")}</DialogTitle>
-          <DialogDescription>
-            {t(
-              work.kind === "schedule"
-                ? "tasks.repeatKindScheduleHint"
-                : "tasks.repeatKindAfterDoneHint",
-            )}
-          </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
@@ -451,7 +391,7 @@ function RepeatDialog({
               <div className="flex flex-wrap gap-1.5">
                 {WEEKDAYS.map((day) => {
                   const name = weekdayName(day, t.locale);
-                  const on = work.weekdays.includes(day);
+                  const on = weekdays.includes(day);
                   return (
                     <button
                       key={day}
@@ -461,8 +401,8 @@ function RepeatDialog({
                       onClick={() =>
                         patch({
                           weekdays: on
-                            ? work.weekdays.filter((d) => d !== day)
-                            : [...work.weekdays, day].toSorted((a, b) => a - b),
+                            ? weekdays.filter((d) => d !== day)
+                            : [...weekdays, day].toSorted((a, b) => a - b),
                         })
                       }
                       className={cn(
@@ -554,11 +494,9 @@ function RepeatDialog({
                 onCheckedChange={(remindCustomer) => patch({ remindCustomer })} />
             </div>
           )}
-          {existing && (
-            <div className="flex items-center justify-between gap-2 rounded-app-ctrl border border-app-line px-3 py-2">
-              <Label htmlFor="repeat-pause" className="text-[13px] font-medium">
-                {t("tasks.repeatPause")}
-              </Label>
+          {existing && draft && (
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="repeat-pause">{t("tasks.repeatPause")}</Label>
               <Switch
                 id="repeat-pause"
                 checked={work.paused}
@@ -574,27 +512,10 @@ function RepeatDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:justify-between">
-          {existing ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onStop}>
-              {t("tasks.repeatStop")}
-            </Button>
-          ) : (
-            <span />
-          )}
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={problem !== null}
-              onClick={() => onApply(work)}
-            >
-              {t("tasks.repeatApply")}
-            </Button>
-          </div>
+        <DialogFooter>
+          <Button type="button" size="sm" disabled={problem !== null} onClick={() => onApply(work)}>
+            {t("tasks.repeatApply")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -619,12 +540,6 @@ function nthName(nth: number, t: ReturnType<typeof useT>): string {
       return t("tasks.nthLast");
     }
   }
-}
-
-/** The detail panel's repeat line: the saved rule's sentence, or "Never". */
-export function RepeatSummaryText({ repeat }: { repeat: TaskRepeat | null | undefined }) {
-  const t = useT();
-  return repeat ? repeatSummary(repeat, t) : t("tasks.repeatNone");
 }
 
 // ---------------------------------------------------------------------------

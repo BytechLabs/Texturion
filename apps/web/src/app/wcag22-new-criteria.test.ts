@@ -257,7 +257,7 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
   });
 
   it("W-7 (3.3.8): the only paste handlers in the app are the message composers", () => {
-    // They intercept a pasted IMAGE to attach it. If a fourth appears, someone
+    // They intercept a pasted IMAGE to attach it. If another appears, someone
     // should look at whether it sits on a credential or code field.
     const handlers = productionFiles
       .filter((file) => /\bonPaste=/.test(stripComments(sourceText(file))))
@@ -265,8 +265,7 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
       .toSorted();
     expect(handlers).toEqual([
       "components/inbox/new-conversation.tsx",
-      "components/tasks/task-detail-panel.tsx",
-      "components/tasks/task-feed.tsx",
+      "components/tasks/task-composer.tsx",
       "components/thread/composer.tsx",
     ]);
   });

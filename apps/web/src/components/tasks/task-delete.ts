@@ -28,8 +28,10 @@ export interface TaskDeleteContent {
 
 export function taskDeleteContent(
   task: Pick<TaskDetail, "activity" | "attachments">,
+  /** Notes written on the task itself, which its detail doesn't carry. */
+  comments = 0,
 ): TaskDeleteContent {
-  const notes = task.activity.filter((item) => item.kind === "note").length;
+  const notes = task.activity.filter((item) => item.kind === "note").length + comments;
   const attachments = task.attachments.length;
   return { notes, attachments, hasContent: notes > 0 || attachments > 0 };
 }

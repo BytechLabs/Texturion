@@ -54,6 +54,11 @@ function TaskDrawerHostInner() {
     >
       <SheetContent
         side="right"
+        // The panel takes the focus itself, so it doesn't open with a ring around Close.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+        }}
         // The slide-in task drawer is a true floating layer (PORTAL-UX §4), so
         // it carries the single permitted barely-there shadow; wider than the
         // default, calm app surface, no default padding (the panel owns spacing).

@@ -1,12 +1,12 @@
 /**
  * @vitest-environment happy-dom
  *
- * #689 New task: a task with no text or call behind it. The title is the only
- * thing asked for; the assignee is me and the due date is empty until someone
- * opens More.
+ * The one New task form. The title is the only thing asked for: the assignee is
+ * me, and what the title says about when and who fills in the rows.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/error";
 import { NewTaskDialog, openNewTask } from "./new-task";
 
 const { mutateAsync, toastSuccess, toastError } = vi.hoisted(() => ({
@@ -15,10 +15,16 @@ const { mutateAsync, toastSuccess, toastError } = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-const { addLabel } = vi.hoisted(() => ({ addLabel: vi.fn() }));
+const { addLabel, aiSettings, enrichTaskFromMessage, reportAiOutcome } = vi.hoisted(() => ({
+  addLabel: vi.fn(),
+  aiSettings: { current: { enrich_task_due: false, enrich_task_address: false } },
+  enrichTaskFromMessage: vi.fn(),
+  reportAiOutcome: vi.fn(),
+}));
 
 vi.mock("@/lib/api/tasks", () => ({
-  useCreateTaskFromMessage: () => ({ isPending: false, mutateAsync }),
+  useCreateTask: () => ({ isPending: false, mutateAsync }),
+  useSourceTasks: () => ({ data: undefined }),
   useAddTaskLabel: () => ({ isPending: false, mutateAsync: addLabel }),
 }));
 vi.mock("@/lib/api/tags", () => ({
@@ -30,18 +36,18 @@ vi.mock("@/lib/api/me", () => ({
   useMe: () => ({ data: { user_id: "me-1" } }),
 }));
 vi.mock("@/lib/api/contacts", () => ({ useContacts: () => ({ data: undefined }) }));
-vi.mock("@/lib/api/conversations", () => ({
-  useConversations: () => ({ data: undefined, isPending: false }),
+vi.mock("@/lib/api/conversations", () => ({ fetchConversationPage: vi.fn(), reportAiOutcome }));
+vi.mock("@/lib/api/calls", () => ({ useCall: () => ({ data: undefined }) }));
+vi.mock("@/lib/api/ai-settings", () => ({
+  enrichTaskFromMessage,
+  useAiSettings: () => ({ data: aiSettings.current }),
 }));
+vi.mock("@/lib/api/task-enrichment", () => ({ enrichTaskFromVoicemail: vi.fn() }));
+vi.mock("./reference-picker", () => ({ ReferencePicker: () => null }));
 vi.mock("@/lib/api/team", () => ({
-  useMembers: () => ({
-    data: {
-      data: [
-        { id: "m1", user_id: "me-1", display_name: "Sam" },
-        { id: "m2", user_id: "u2", display_name: "Ben" },
-      ],
-    },
-  }),
+  useActiveMembers: () => members,
+  useHasTeammates: () => members.length > 1,
+  useMembers: () => ({ data: { data: members } }),
 }));
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "company-1",
@@ -56,7 +62,15 @@ vi.mock("sonner", () => ({
 }));
 
 
+const members = [
+  { id: "m1", user_id: "me-1", display_name: "Sam" },
+  { id: "m2", user_id: "u2", display_name: "Ben" },
+];
+
 beforeEach(() => {
+  aiSettings.current = { enrich_task_due: false, enrich_task_address: false };
+  enrichTaskFromMessage.mockReset();
+  reportAiOutcome.mockReset();
   addLabel.mockReset();
   addLabel.mockResolvedValue({ labels: [] });
   mutateAsync.mockReset();
@@ -79,14 +93,44 @@ function typeTitle(value: string) {
 }
 
 describe("#689 New task", () => {
-  it("asks for a title and hides everything else under More", () => {
+  it("fills in the rows from what the title says, and takes those words out of it", async () => {
     openWith();
-    expect(screen.getByLabelText("What needs doing?")).toBeInstanceOf(Element);
-    expect(screen.queryByLabelText("Assignee")).toBeNull();
-    expect(screen.queryByLabelText("Due")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    expect(screen.getByLabelText("Due")).toBeInstanceOf(Element);
-    expect(screen.getByLabelText<HTMLInputElement>("Due").value).toBe("");
+    typeTitle("Fix Maria's sink tomorrow 9am @Ben #high");
+    expect(screen.getByRole("button", { name: /^Due tomorrow 9/ })).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Ben" })).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "High" })).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(9, 0, 0, 0);
+    expect(mutateAsync).toHaveBeenCalledWith({
+      title: "Fix Maria's sink",
+      assignee_ids: ["u2"],
+      due_at: tomorrow.toISOString(),
+      priority: "high",
+    });
+  });
+
+  it("keeps a date that was picked over one typed later", async () => {
+    openWith();
+    fireEvent.click(screen.getByRole("button", { name: "Add a due date" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Today" }));
+    typeTitle("Fix the sink tomorrow");
+    expect(screen.getByRole("button", { name: "Due today" })).toBeInstanceOf(Element);
+  });
+
+  it("sends an address in its parts", async () => {
+    openWith();
+    typeTitle("Quote");
+    const address = screen.getByLabelText("Address");
+    fireEvent.change(address, { target: { value: "14 Birch Lane, Napa, CA 94559" } });
+    fireEvent.blur(address);
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    expect(mutateAsync.mock.calls[0][0].address).toMatchObject({
+      street: "14 Birch Lane", city: "Napa", state: "CA", postal_code: "94559", provenance: "manual",
+    });
   });
 
   it("creates from the title alone: assigned to me, no due, no link", async () => {
@@ -107,11 +151,10 @@ describe("#689 New task", () => {
     expect(push).toHaveBeenCalledWith("/tasks?task=t1");
   });
 
-  it("takes more than one assignee under More, me first (#689 C)", async () => {
+  it("takes more than one assignee, me first (#689 C)", async () => {
     openWith();
     typeTitle("Two-person install");
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assignee, Sam" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sam" }));
     expect(screen.getByRole("option", { name: /Sam/ }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("option", { name: "Ben" }));
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
@@ -160,11 +203,10 @@ describe("#689 New task", () => {
     );
   });
 
-  it("sends a non-default priority and a picked label (#693)", async () => {
+  it("sends a picked label, and no priority nobody chose (#693)", async () => {
     openWith();
     typeTitle("Fix the boiler");
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add tag" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tag" }));
     fireEvent.click(await screen.findByText("Warranty"));
     fireEvent.click(screen.getByRole("button", { name: "Create task" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
@@ -174,34 +216,60 @@ describe("#689 New task", () => {
     expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty("priority");
   });
 
-  it("will not save a schedule without a due date (#693)", async () => {
+  it("starts a repeat today when the task has no due date (#693)", async () => {
     openWith();
     typeTitle("Monthly filter");
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByLabelText("Repeat"));
-    await expect(screen.findByText(/needs a due date/)).resolves.toBeInstanceOf(Element);
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Apply" }).disabled,
-    ).toBe(true);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Repeat" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Every month" }));
+    expect(screen.getByRole("button", { name: "Due today" })).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    const [[body]] = mutateAsync.mock.calls;
+    expect(body.repeat).toMatchObject({ kind: "schedule", unit: "month", every: 1 });
+    expect(body.due_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
 
-describe("#739 New task from the calendar", () => {
-  it("opens with the clicked due on screen and reads it in the workspace zone", async () => {
-    openWith({ due: "2026-11-12T09:00", timeZone: "America/Toronto" });
-    const field = screen.getByLabelText<HTMLInputElement>("Due");
-    expect(field.value).toBe("2026-11-12T09:00");
-    typeTitle("Fix the boiler");
-    fireEvent.submit(field.closest("form")!);
+describe("New task from a text", () => {
+  const message = { id: "msg-1", body: "Can you come Friday at 9? 14 Birch Lane" };
+  const source = { conversationId: "v1", message, title: "Can you come Friday at 9?" };
+
+  it("shows the text, reads nothing into its words and sends only the text as the link", async () => {
+    openWith(source);
+    expect(screen.getByText(message.body)).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Add a due date" })).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-    expect(mutateAsync.mock.calls[0][0].due_at).toBe("2026-11-12T14:00:00.000Z");
+    expect(mutateAsync.mock.calls[0][0]).toEqual({
+      message_id: "msg-1",
+      title: "Can you come Friday at 9?",
+      assignee_ids: ["me-1"],
+    });
   });
 
-  it("does the same in Los Angeles", async () => {
-    openWith({ due: "2026-11-12T09:00", timeZone: "America/Los_Angeles" });
-    typeTitle("Fix the boiler");
-    fireEvent.submit(screen.getByLabelText("Due").closest("form")!);
+  it("fills in the date and address Lou found, and says where the address came from", async () => {
+    aiSettings.current = { enrich_task_due: true, enrich_task_address: true };
+    enrichTaskFromMessage.mockResolvedValue({
+      address: { street: "14 Birch Lane", unit: null, city: null, state: null, postal_code: null, country: null },
+      address_provenance: "message",
+      due_at: "2099-11-27T14:00:00.000Z",
+    });
+    openWith(source);
+    await waitFor(() => expect(screen.getByLabelText<HTMLTextAreaElement>("Address").value).toBe("14 Birch Lane"));
+    expect(screen.getByText("From the message")).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-    expect(mutateAsync.mock.calls[0][0].due_at).toBe("2026-11-12T17:00:00.000Z");
+    expect(mutateAsync.mock.calls[0][0]).toMatchObject({
+      due_at: "2099-11-27T14:00:00.000Z",
+      address: { street: "14 Birch Lane", provenance: "message" },
+    });
+    await waitFor(() => expect(reportAiOutcome).toHaveBeenCalledWith("company-1", "enrich", "used"));
+  });
+
+  it("says when the text is already a task", async () => {
+    mutateAsync.mockRejectedValue(new ApiError("conflict", "taken", 409));
+    openWith(source);
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("This is already a task."));
   });
 });

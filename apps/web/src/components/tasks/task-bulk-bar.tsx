@@ -27,7 +27,7 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { bulkResultMessage } from "@/lib/inbox/bulk-selection";
 
 import { MAX_ASSIGNEES, toggleAssignee } from "./task-assignees";
-import { PRIORITY_PICKER, priorityLabelKey } from "./task-planning";
+import { PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
 
 const BULK_VERBS = {
   mark_done: "tasks.bulkVerbMarkedDone",
@@ -180,7 +180,7 @@ export function TaskBulkBar({
               <Flag className="size-3.5" aria-hidden />
               {t("tasks.bulkSetPriority")}
             </DropdownMenuLabel>
-            {PRIORITY_PICKER.map((priority) => (
+            {PRIORITY_CHOICES.map((priority) => (
               <DropdownMenuItem key={priority} onSelect={() => run({ action: "set_priority", priority })}>
                 {t(priorityLabelKey(priority))}
               </DropdownMenuItem>

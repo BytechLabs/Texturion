@@ -198,6 +198,7 @@ export function RecordOverflowMenu({
   contentClassName,
   align = "end",
   before,
+  onCloseAutoFocus,
 }: {
   actions: readonly RecordAction[];
   /** The trigger's accessible name. */
@@ -209,6 +210,8 @@ export function RecordOverflowMenu({
   align?: "start" | "center" | "end";
   /** View controls that are not record actions (e.g. the phone's "Show" filter). */
   before?: ReactNode;
+  /** The menu is gone and about to give focus back. Prevent it to open something that takes focus instead. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   if (visibleActions(actions).length === 0) return null;
   return (
@@ -227,7 +230,7 @@ export function RecordOverflowMenu({
           </button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className={contentClassName}>
+      <DropdownMenuContent align={align} className={contentClassName} onCloseAutoFocus={onCloseAutoFocus}>
         {before}
         <RecordMenuItems actions={actions} variant="dropdown" />
       </DropdownMenuContent>

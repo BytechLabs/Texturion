@@ -130,17 +130,18 @@ export function useCalls(
  * history, so the realtime call-change invalidation refreshes an open detail
  * page exactly as it refreshes the list behind it.
  */
-export function useCall(sessionId: string) {
+export function useCall(sessionId: string | null) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useQuery<CallDetail>({
     queryKey: [companyId, "calls", "detail", sessionId] as const,
+    enabled: sessionId !== null,
     queryFn: ({ signal }) =>
-      apiFetch<CallDetail>(`/v1/calls/${encodeURIComponent(sessionId)}`, {
+      apiFetch<CallDetail>(`/v1/calls/${encodeURIComponent(sessionId ?? "")}`, {
         companyId,
         signal,
       }),
-    placeholderData: () => cachedCallDetail(queryClient, companyId, sessionId),
+    placeholderData: () => (sessionId === null ? undefined : cachedCallDetail(queryClient, companyId, sessionId)),
   });
 }
 

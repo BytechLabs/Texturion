@@ -33,7 +33,7 @@ import {
   useCallActions,
 } from "@/components/calls/call-actions";
 import { usePlaceCall } from "@/components/calls/call-button";
-import { MakeCallTask } from "@/components/calls/make-call-task";
+import { openNewTask } from "@/components/tasks/new-task";
 import { NewContactDialog } from "@/components/contacts/new-contact-dialog";
 import { VoicemailTranscript } from "@/components/calls/voicemail-transcript";
 import { avatarColorClass } from "@/components/shell/avatar-color";
@@ -103,14 +103,20 @@ export function CallRow({ call }: { call: Call }) {
   const name = callerName(call, t);
   const screening = screeningLabel(call.screening_result, call.caller_name, t);
   const [adding, setAdding] = useState(false);
-  const [taskOpen, setTaskOpen] = useState(false);
   const canMakeTask = call.outcome === "answered" && Boolean(call.conversation_id);
   // #712: one action list for the ⋯ button and the right-click menu. #734:
   // it holds every action that leaves the row, so the row draws only one.
   const { actions, deleteDialog } = useCallActions({
     callSessionId: call.call_session_id,
     canMakeTask,
-    onMakeTask: () => setTaskOpen(true),
+    // Radix closes the menu and gives focus back first; opening in the same tick loses it.
+    onMakeTask: () => setTimeout(() => openNewTask({
+      conversationId: call.conversation_id ?? undefined,
+      contactId: call.contact_id ?? undefined,
+      contactName: name,
+      title: t("thread.callTaskTitle", { name }),
+      call: { id: call.id },
+    }), 0),
     onAddContact: () => setAdding(true),
     callId: call.id,
     callerName: name,
@@ -216,15 +222,6 @@ export function CallRow({ call }: { call: Call }) {
             when no action is allowed. */}
         <CallActionsMenu actions={actions} callerName={name} />
       </span>
-      {canMakeTask && call.conversation_id && (
-        <MakeCallTask
-          callId={call.id}
-          conversationId={call.conversation_id}
-          callerName={name}
-          open={taskOpen}
-          onOpenChange={setTaskOpen}
-        />
-      )}
       {adding && (
         <NewContactDialog
           open={adding}

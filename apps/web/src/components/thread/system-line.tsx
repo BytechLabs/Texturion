@@ -21,6 +21,7 @@ import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { makeTranslate, useLocale } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { formatCallDuration } from "@/lib/format/call";
+import { formatPhone } from "@/lib/format/phone";
 import { cn } from "@/lib/utils";
 import { doneEventSentence } from "./done";
 import { eventTarget } from "./event-target";
@@ -334,12 +335,15 @@ export function SystemLine({
   event,
   memberName,
   messageBody,
+  customerName,
   onJumpToMessage,
 }: {
   event: ConversationEvent;
   memberName: (userId: string | null) => string | null;
   /** Resolve a message id → its live body for §4.3 done/undone lines. */
   messageBody?: (messageId: string) => string | undefined;
+  /** Who a task made from one of their calls is about. */
+  customerName?: string;
   /**
    * #465: jump the thread to a message this line names. Optional because the
    * line also renders outside the virtualized list (tests, the contact
@@ -355,6 +359,8 @@ export function SystemLine({
   // (e.g. historic `review_requested` rows from the removed one-tap review ask,
   // or types added by a newer server) render nothing instead of a blank line.
   if (!sentence) return null;
+  const { caller } = event.payload;
+  const callerName = customerName ?? (typeof caller === "string" && caller !== "" ? formatPhone(caller) : t("shell.unknownCaller"));
 
   // TASKS-V2 D-C + #465: a task line opens the task drawer (`?task=<id>`), and
   // a done/undone line goes to the message it quotes. Both resolved by the
@@ -409,7 +415,7 @@ export function SystemLine({
             <MakeCallTask
               voicemailDraft={event.voicemail_task}
               conversationId={event.conversation_id}
-              callerName={typeof event.payload.caller === "string" ? event.payload.caller : t("shell.unknownCaller")}
+              callerName={callerName}
               className="ml-1 inline-grid size-6 align-middle"
             />
           )}
@@ -452,18 +458,13 @@ export function SystemLine({
       ? event.payload.call_session_id
       : null;
   if (answeredSession) {
-    const {caller} = event.payload;
     return (
       <p className="py-1 text-center text-xs text-muted-foreground">
         {sentence}
         <MakeCallTask
           sessionId={answeredSession}
           conversationId={event.conversation_id}
-          callerName={
-            typeof caller === "string" && caller !== ""
-              ? caller
-              : t("shell.unknownCaller")
-          }
+          callerName={callerName}
           className="ml-1 inline-grid size-6 align-middle"
         />
       </p>

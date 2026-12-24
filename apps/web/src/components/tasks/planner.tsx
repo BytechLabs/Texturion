@@ -14,7 +14,7 @@ import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
-import { useCreateTaskFromMessage } from "@/lib/api/tasks";
+import { useCreateTask } from "@/lib/api/tasks";
 import type { BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { browserTimezone, formatScheduleDay, formatWallDays } from "@/lib/format/time";
@@ -48,7 +48,7 @@ export function Planner() {
   const query = usePlannerWeek(monday, askedTask);
   const { save, saving } = useSaveBookings(monday, askedTask);
   const saveHours = useSaveHours(monday, askedTask);
-  const createTask = useCreateTaskFromMessage(NO_CONVERSATION);
+  const createTask = useCreateTask(NO_CONVERSATION);
   const [form, setForm] = useState<BookingStart | null>(() => (askedTask ? { taskId: askedTask } : null));
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;

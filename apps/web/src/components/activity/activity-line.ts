@@ -1,6 +1,8 @@
 import { isCallEndReason, isCallRouting } from '@loonext/shared';
 import type { CallEndReason } from '@loonext/shared';
 
+import { addressLine } from "@/components/tasks/task-address";
+import type { AddressParts } from "@/components/tasks/task-address";
 import type { MessageKey, Translate } from "@/i18n/translate";
 import type { ActivityItem } from "@/lib/api/record-activity";
 import { callEndReason, callRoutingReason, formatCallDuration } from "@/lib/format/call";
@@ -86,6 +88,7 @@ export function activityValue(field: string, value: unknown, t: Translate): stri
     return clip(value);
   }
   if (typeof value === "number") return String(value);
+  if (field === "address" && typeof value === "object") return clip(addressLine(value as Partial<AddressParts>));
   if (typeof value === "object") {
     return clip(
       Object.values(value as Record<string, unknown>)
@@ -322,7 +325,8 @@ export function activityLine(
       );
     }
     case "created": {
-      return line(title ? t("activity.createdNamed", { title }) : t("activity.created"), "check");
+      // On the task's own page its title is already at the top.
+      return line(title && ctx.recordType !== "task" ? t("activity.createdNamed", { title }) : t("activity.created"), "check");
     }
     case "edited": {
       return line(editSentence(item, t), "edit");

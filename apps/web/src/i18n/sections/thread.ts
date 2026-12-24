@@ -391,22 +391,12 @@ export const threadEn = {
   copyPhoneNumber: "Copy number",
   copyFailed: "Couldn't copy. Your browser blocked clipboard access.",
 
-  // --- Promoting a message to a task (make-task-form.tsx) ------------------
-  provenanceFromMessage: "From the message",
-  provenanceFromContact: "From the contact",
-  provenanceFromAreaCode: "Inferred from area code",
-  addressCleared: "Address cleared",
   undo: "Undo",
-  taskTitleRequired: "Give the task a title.",
-  taskCreated: "Made a task from this message.",
-  alreadyATask: "This message is already a task.",
-  /** Promoting an answered call (D64). */
+  // --- Making a task from a message or a call (D64) ------------------------
   tasksFromSource: "Tasks from this source",
-  taskCreatedFromCall: "Made a task from this call.",
-  alreadyACallTask: "This call is already a task.",
   callTaskSourceUnavailable: "Only an answered call or a saved voicemail can become a task.",
   makeTaskFromCallAria: "Make a task from this call",
-  callTaskTitle: "Call from {name}",
+  callTaskTitle: "Follow up with {name}",
   taskCreateFailed: "Couldn't make a task. Try again.",
   taskTitleLabel: "Task",
   taskTitlePlaceholder: "What needs doing?",
@@ -1220,21 +1210,12 @@ export const threadFr: Translated<typeof threadEn> = {
     "Impossible de copier. Votre navigateur a bloqué l'accès au " +
     "presse-papiers.",
 
-  // --- Promoting a message to a task ----------------------------------------
-  provenanceFromMessage: "Tiré du message",
-  provenanceFromContact: "Tiré de la fiche de contact",
-  provenanceFromAreaCode: "Déduit de l'indicatif régional",
-  addressCleared: "Adresse effacée",
   undo: "Annuler",
-  taskTitleRequired: "Donnez un titre à la tâche.",
-  taskCreated: "Tâche créée à partir de ce message.",
-  alreadyATask: "Ce message est déjà une tâche.",
+  // --- Making a task from a message or a call (D64) ------------------------
   tasksFromSource: "Tâches liées à cette source",
-  taskCreatedFromCall: "Tâche créée à partir de cet appel.",
-  alreadyACallTask: "Cet appel est déjà une tâche.",
   callTaskSourceUnavailable: "Seuls un appel auquel on a répondu ou un message vocal enregistré peuvent devenir une tâche.",
   makeTaskFromCallAria: "Créer une tâche à partir de cet appel",
-  callTaskTitle: "Appel de {name}",
+  callTaskTitle: "Faire un suivi avec {name}",
   taskCreateFailed: "Impossible de créer la tâche. Réessayez.",
   taskTitleLabel: "Tâche",
   taskTitlePlaceholder: "Qu'y a-t-il à faire ?",
