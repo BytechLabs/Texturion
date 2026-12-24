@@ -157,9 +157,6 @@ export const appShellEn = {
   accountTitle: "Account",
   accountDescription: "How you sign in to Loonext.",
   accountLoading: "Loading account settings",
-  accountMethodsTitle: "Sign-in methods",
-  accountMethodsDescription:
-    "How you can log in. Same email across methods stays one account.",
 
   // ── Settings › Profile ────────────────────────────────────────────────────
   profileTitle: "Profile",
@@ -1073,10 +1070,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   accountTitle: "Compte",
   accountDescription: "Comment vous vous connectez à Loonext.",
   accountLoading: "Chargement des paramètres du compte",
-  accountMethodsTitle: "Méthodes de connexion",
-  accountMethodsDescription:
-    "Comment vous pouvez vous connecter. Le même courriel d'une méthode à " +
-    "l'autre reste un seul compte.",
 
   // ── Paramètres › Profil ───────────────────────────────────────────────────
   profileTitle: "Profil",

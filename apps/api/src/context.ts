@@ -46,6 +46,8 @@ export interface AppVariables {
    * long ago", which is the question a confirmation is actually asking.
    */
   factorProvedAt: number | null;
+  /** The Google and Apple accounts the token's owner can sign in with. */
+  linkedAccounts: LinkedAccount[];
   /**
    * #243 — set ONLY on the public surface, by `apiKeyAuth`.
    *
@@ -61,6 +63,9 @@ export interface AppVariables {
 
 /** SPEC §10 / GoTrue: `aal1` = password or OAuth alone, `aal2` = with MFA. */
 export type AssuranceLevel = "aal1" | "aal2";
+
+/** An account elsewhere that signs a person in here, by its GoTrue provider name. */
+export type LinkedAccount = "google" | "apple";
 
 /** Hono type environment for the api Worker. */
 export type AppEnv = {

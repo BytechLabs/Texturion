@@ -440,6 +440,7 @@ meRoutes.get("/me", async (c) => {
     // A failed lookup reports false, which only ever offers "Set a password" —
     // harmless, and it never claims a password the account may not have.
     has_password: hasPasswordRes.data === true,
+    linked_accounts: c.get("linkedAccounts"),
     // Null when the address is fine, so "no news" needs no interpretation on
     // three clients. A failed lookup also reports null: a false "we can't
     // reach you" banner is worse than none, because it sends somebody to fix

@@ -195,6 +195,8 @@ struct SettingsScope {
     let me: Me
     let role: String?
     let showMessage: (String) -> Void
+    /// Reads the signed-in person again, after changing something about them.
+    var reloadMe: @MainActor () async -> Void = {}
 }
 
 /// Settings entry (#163): a stacked index list navigating (NavigationStack)
@@ -213,6 +215,7 @@ struct SettingsHome: View {
     /// The card in it to scroll to.
     var initialAnchor: String? = nil
     var onSwitchWorkspace: (@MainActor (String) -> Void)? = nil
+    var reloadMe: @MainActor () async -> Void = {}
 
     @State private var path = NavigationPath()
     /// #719: what the search box holds, and the setting a result sent us to.
@@ -247,7 +250,8 @@ struct SettingsHome: View {
             companyId: companyId,
             me: me,
             role: role,
-            showMessage: { showToast($0) }
+            showMessage: { showToast($0) },
+            reloadMe: reloadMe
         )
     }
 

@@ -222,6 +222,10 @@ struct Me: Codable, Sendable {
     /// only other symptom is that their notifications stop, which looks
     /// exactly like a quiet week.
     let email_state: EmailState?
+    /// Whether this person can sign in with a password.
+    @Default<DefaultTrue> var has_password: Bool = true
+    /// The other accounts they can sign in with: "google", "apple".
+    @Default<DefaultEmptyList<String>> var linked_accounts: [String] = []
     let company: CompanyView?
     /// #283: the client-side flags for the active workspace.
     ///

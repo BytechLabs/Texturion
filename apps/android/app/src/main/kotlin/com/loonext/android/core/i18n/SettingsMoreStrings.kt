@@ -436,11 +436,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "and new address. Nothing changes until you confirm.",
         "settingsMore.sending" to "Sending…",
         "settingsMore.sendConfirmLinks" to "Send confirmation links",
-        "settingsMore.changePassword" to "Change or set password",
-        // Google and Apple are product names, never translated.
-        "settingsMore.passwordOauthNote" to
-            "If you signed up with Google or Apple, this sets a password you can " +
-            "also sign in with.",
         "settingsMore.passwordTooShort" to "Use at least 8 characters.",
         "settingsMore.passwordUpdated" to "Password updated.",
         "settingsMore.newPassword" to "New password",
@@ -1698,10 +1693,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "change tant que vous n'avez pas confirmé.",
         "settingsMore.sending" to "Envoi…",
         "settingsMore.sendConfirmLinks" to "Envoyer les liens de confirmation",
-        "settingsMore.changePassword" to "Changer ou définir le mot de passe",
-        "settingsMore.passwordOauthNote" to
-            "Si vous vous êtes inscrit avec Google ou Apple, ceci définit un mot de " +
-            "passe avec lequel vous pourrez aussi vous connecter.",
         "settingsMore.passwordTooShort" to "Utilisez au moins 8 caractères.",
         "settingsMore.passwordUpdated" to "Mot de passe mis à jour.",
         "settingsMore.newPassword" to "Nouveau mot de passe",

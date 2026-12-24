@@ -270,6 +270,10 @@ data class Me(
      * exactly like a quiet week.
      */
     val email_state: EmailState? = null,
+    /** Whether this person can sign in with a password. */
+    val has_password: Boolean = true,
+    /** The other accounts they can sign in with: "google", "apple". */
+    val linked_accounts: List<String> = emptyList(),
     val company: CompanyView? = null,
     /**
      * #283: the client-side flags for the active workspace.

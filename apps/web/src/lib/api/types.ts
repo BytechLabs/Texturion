@@ -26,6 +26,7 @@ import type {
 } from "@loonext/shared";
 
 import { pricingEn } from "@/i18n/marketing/pricing";
+import type { LinkedAccount } from "@/lib/auth/identities";
 
 /**
  * #348: GET /v1/numbers/access/explain/:userId — what one member reaches on
@@ -258,6 +259,8 @@ export interface Me {
    * 'email' identity, so Settings must read this instead.
    */
   has_password?: boolean;
+  /** The other accounts this person can sign in with. */
+  linked_accounts?: LinkedAccount[];
   /**
    * #386: null when email can reach this person, which is the common case.
    * Present when their address hard-bounced or reported us as spam — the only

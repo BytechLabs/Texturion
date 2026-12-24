@@ -305,6 +305,8 @@ class SettingsScope(
     val companyId: String,
     val me: Me,
     val role: String?,
+    /** Reads the signed-in person again, after changing something about them. */
+    val reloadMe: suspend () -> Unit = {},
     val showMessage: (String) -> Unit,
 )
 
@@ -334,6 +336,7 @@ fun SettingsHome(
     anchor: String? = null,
     /** #719: a search result: the section, and the setting to scroll to. */
     onOpenSetting: (SettingsSection, String) -> Unit = { target, _ -> onOpenSection(target) },
+    reloadMe: suspend () -> Unit = {},
 ) {
     val repo = remember(graph) { SettingsRepository(graph.api) }
     val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
@@ -352,6 +355,7 @@ fun SettingsHome(
             companyId = companyId,
             me = me,
             role = role,
+            reloadMe = reloadMe,
             showMessage = { message -> scope.launch { snackbar.showSnackbar(message) } },
         )
     }
