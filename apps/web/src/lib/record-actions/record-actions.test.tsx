@@ -280,7 +280,7 @@ describe("#712 call", () => {
 describe("#712 task", () => {
   const base = {
     t,
-    task: { done: false, due_at: null },
+    task: { done: false, due_on: null, due_at: null },
     deleting: false,
     now: new Date("2026-11-10T12:00:00Z"),
     run: noopRun() as Parameters<typeof buildTaskActions>[0]["run"],
@@ -310,19 +310,47 @@ describe("#712 task", () => {
 });
 
 describe("#712 task: due date without dragging (WCAG 2.5.7)", () => {
-  it("offers the calendar's moves from the one list, so a chip, a card and the panel all have them", () => {
+  /** Tuesday afternoon, on the device's clock. */
+  const now = new Date(2026, 10, 10, 15, 0);
+  function choices(task: { due_on: string | null; due_at: string | null }) {
+    const setDue = vi.fn();
     const list = buildTaskActions({
       t,
-      task: { done: false, due_at: null },
+      task: { done: false, ...task },
       hasAccess: true,
       canDelete: false,
       deleting: false,
       canCopyLink: false,
-      now: new Date("2026-11-10T12:00:00Z"),
-      run: noopRun() as Parameters<typeof buildTaskActions>[0]["run"],
+      now,
+      run: { open: vi.fn(), copyLink: vi.fn(), toggleDone: vi.fn(), requestDelete: vi.fn(), setDue },
     });
     const due = list.find((action) => action.id === "due");
-    expect(due && submenuItems(due).map((move) => move.id)).toEqual(["-1", "1", "7"]);
+    const items = due ? submenuItems(due) : [];
+    const press = (label: string) => {
+      items.find((item) => item.label === label)?.onSelect();
+      return setDue.mock.lastCall?.[0];
+    };
+    return { labels: items.map((item) => item.label), press };
+  }
+
+  it("offers the same days as the calendar", () => {
+    const { labels, press } = choices({ due_on: null, due_at: null });
+    expect(labels).toEqual(["Today", "Tomorrow", "Next week"]);
+    expect(press("Tomorrow")).toEqual({ day: "2026-11-11", time: null });
+    expect(press("Next week")).toEqual({ day: "2026-11-16", time: null });
+  });
+
+  it("adds no time to a task that only had a day", () => {
+    const { labels, press } = choices({ due_on: "2026-11-04", due_at: null });
+    expect(labels).toEqual(["Today", "Tomorrow", "Next week", "Remove date"]);
+    expect(press("Today")).toEqual({ day: "2026-11-10", time: null });
+    expect(press("Remove date")).toBeNull();
+  });
+
+  it("keeps a time, unless it has passed today", () => {
+    const { press } = choices({ due_on: null, due_at: new Date(2026, 10, 4, 9, 30).toISOString() });
+    expect(press("Tomorrow")).toEqual({ day: "2026-11-11", time: "09:30" });
+    expect(press("Today")).toEqual({ day: "2026-11-10", time: null });
   });
 });
 

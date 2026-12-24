@@ -158,9 +158,6 @@ export const tasksEn = {
   // -------------------------------------------------------------------------
   // The moves in a task's menu.
   // -------------------------------------------------------------------------
-  rescheduleDayEarlier: "A day earlier",
-  rescheduleDayLater: "A day later",
-  rescheduleWeekLater: "A week later",
 
   confirmed: "Confirmed",
   addCustomer: "Add a customer",
@@ -638,9 +635,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // -------------------------------------------------------------------------
   // Les déplacements du menu d'une tâche.
   // -------------------------------------------------------------------------
-  rescheduleDayEarlier: "Un jour plus tôt",
-  rescheduleDayLater: "Un jour plus tard",
-  rescheduleWeekLater: "Une semaine plus tard",
 
   confirmed: "Confirmée",
   addCustomer: "Ajouter un client",

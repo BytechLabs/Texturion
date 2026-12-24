@@ -13,7 +13,7 @@ import { getFormatter } from "@/lib/format/time";
 
 import { DayGrid } from "./day-grid";
 import { dayFromKey, dayKey, mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
-import { sameDue } from "./task-due";
+import { dueOnDay, quickDueDays, sameDue } from "./task-due";
 import type { TaskDue } from "./task-due";
 
 /** Six weeks hold any month, so the calendar never changes height. */
@@ -66,12 +66,8 @@ export function DueField({
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent align="start" collisionPadding={8} className="max-h-(--radix-popover-content-available-height) w-80 space-y-2 overflow-y-auto p-3" onClick={(event) => event.stopPropagation()}>
         <div className="grid grid-cols-3 gap-1.5">
-          {([
-            ["tasks.today", today],
-            ["tasks.tomorrow", shiftDay(today, 1)],
-            ["tasks.nextWeek", shiftDay(mondayOf(today), WEEK_DAYS)],
-          ] as const).map(([label, day]) => (
-            <Button key={label} type="button" variant="outline" size="sm" onClick={() => close(withTime(day))}>
+          {quickDueDays(new Date()).map(({ label, day }) => (
+            <Button key={label} type="button" variant="outline" size="sm" onClick={() => close(dueOnDay(day, draft?.time ?? null, new Date()))}>
               {t(label)}
             </Button>
           ))}
