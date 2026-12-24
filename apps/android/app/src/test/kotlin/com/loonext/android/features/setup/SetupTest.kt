@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -217,8 +218,11 @@ class SetupTest {
 
         answers["POST /v1/billing/confirm-checkout"] = """{"confirmed":false}"""
         leaveAndComeBack()
-        compose.waitUntil(10_000) { sent.size == 2 }
-        waitForText("Continue to payment")
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            val pay = compose.onAllNodes(hasText("Continue to payment") and isEnabled())
+            sent.size == 2 && pay.fetchSemanticsNodes().isNotEmpty()
+        }
 
         answers["POST /v1/billing/confirm-checkout"] = """{"confirmed":true}"""
         leaveAndComeBack()
