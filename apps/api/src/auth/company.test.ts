@@ -582,6 +582,7 @@ describe("#347 — nothing bypasses the company context", () => {
         "DELETE /v1/account",
         "DELETE /v1/device-push-tokens",
         "GET /v1/account/deletion-preview",
+        "GET /v1/area-codes",
         "GET /v1/available-numbers",
         "GET /v1/invites/mine",
         "GET /v1/me",

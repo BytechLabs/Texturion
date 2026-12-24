@@ -1,10 +1,10 @@
 "use client";
 
 import { NANP_AREA_CODES } from "@loonext/shared";
+import { areaCodeHint, searchAreaCodes } from "@loonext/shared/area-codes";
 import { Loader2, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { areaCodeHint, searchAreaCodes } from "@/app/onboarding/area-codes";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
 import { Input } from "@/components/ui/input";

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   areaCodeHint,
+  areaCodeNear,
   areaCodesForCountry,
   regionName,
   regionNames,
@@ -222,5 +223,29 @@ describe("areaCodesForCountry / regionName", () => {
     expect(new Set(countries("US"))).toEqual(new Set(["US", "CA"]));
     expect(countries("CA")[0]).toBe("CA");
     expect(countries("US")[0]).toBe("US");
+  });
+});
+
+describe(areaCodeNear, () => {
+  it("knows the city", () => {
+    expect(areaCodeNear({ country: "CA", region: "ON", city: "Toronto" })).toBe("416");
+    expect(areaCodeNear({ country: "US", region: "TX", city: "Houston" })).toBe("713");
+    expect(areaCodeNear({ country: "CA", region: "QC", city: "Montréal" })).toBe("514");
+  });
+
+  it("keeps two cities with one name apart", () => {
+    expect(areaCodeNear({ country: "CA", region: "BC", city: "Richmond" })).toBe("604");
+    expect(areaCodeNear({ country: "US", region: "VA", city: "Richmond" })).toBe("804");
+  });
+
+  it("falls back to a province or state that has one", () => {
+    expect(areaCodeNear({ country: "CA", region: "NS", city: "Antigonish" })).toBe("902");
+    expect(areaCodeNear({ country: "US", region: "ME", city: "Bangor" })).toBe("207");
+  });
+
+  it("says nothing when it can't tell", () => {
+    expect(areaCodeNear({ country: "CA", region: "ON", city: "Timmins" })).toBeNull();
+    expect(areaCodeNear({ country: "GB", region: "ENG", city: "London" })).toBeNull();
+    expect(areaCodeNear({})).toBeNull();
   });
 });

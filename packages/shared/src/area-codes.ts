@@ -1,13 +1,12 @@
-import { NANP_AREA_CODES } from "@loonext/shared";
-import type { Locale, NanpCountry, NanpGeographicEntry } from "@loonext/shared";
-
 import {
   areaCodeRegionAliases,
   areaCodeRegionName,
   areaCodeRegionNames,
-} from "@/i18n/sections/areaCodes";
-
+} from "./area-code-names";
 import { cityNpaMatches, normalizePlaceSearch } from "./city-npas";
+import type { Locale } from "./locale";
+import { NANP_AREA_CODES } from "./nanp";
+import type { NanpCountry, NanpGeographicEntry } from "./nanp";
 
 /**
  * Area-code picker search (DESIGN.md G7 step 2): type a city, state/province,
@@ -157,4 +156,24 @@ export function areaCodeHint(
   if (!entry?.geographic) return null;
   if (country !== null && entry.country !== country) return null;
   return toHint(code, entry, locale);
+}
+
+/** The first area codes assigned all have a 0 or 1 in the middle. */
+function isOriginalAreaCode(code: string): boolean {
+  return code[1] === "0" || code[1] === "1";
+}
+
+/**
+ * The area code a business in this place would expect, or null when the place has several
+ * and nothing says which.
+ */
+export function areaCodeNear(place: { country?: string; region?: string; city?: string }): string | null {
+  const isHere = (code: string) => {
+    const entry = NANP_AREA_CODES[code];
+    return entry.geographic && entry.country === place.country && entry.region === place.region;
+  };
+  const inCity = cityNpaMatches(place.city ?? "").find(isHere);
+  if (inCity) return inCity;
+  const original = Object.keys(NANP_AREA_CODES).filter((code) => isHere(code) && isOriginalAreaCode(code));
+  return original.length === 1 ? original[0] : null;
 }

@@ -15,6 +15,7 @@ export const keys = {
   mySessions: ["my-sessions"] as const,
   /** Company-exempt (#314): your second factor is yours, in every workspace. */
   mfa: ["mfa"] as const,
+  localAreaCode: ["local-area-code"] as const,
   /** Company-exempt (public Telnyx inventory) — the number-picker feed. */
   availableNumbers: (
     country: string,

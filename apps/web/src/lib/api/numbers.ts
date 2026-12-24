@@ -32,6 +32,21 @@ export function useNumbers() {
   });
 }
 
+/** The area code local to whoever is asking, or null when the place has several or is unknown. */
+export function useLocalAreaCode({ enabled }: { enabled: boolean }) {
+  return useQuery({
+    queryKey: keys.localAreaCode,
+    queryFn: async () => {
+      const { data } = await apiFetch<{ data: { code: string }[] }>("/v1/area-codes");
+      return data[0]?.code ?? null;
+    },
+    enabled,
+    staleTime: Infinity,
+    // Typing the area code is quicker than waiting for another try.
+    retry: false,
+  });
+}
+
 /**
  * GET /v1/available-numbers — the number-picker feed (choose-your-number).
  * Company-EXEMPT (no X-Company-Id): the US onboarding number step runs before

@@ -31,6 +31,7 @@ import {
   formatMoney,
   US_REGISTRATION_FEE_CENTS,
 } from "@loonext/shared";
+import { areaCodeHint } from "@loonext/shared/area-codes";
 
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
@@ -47,7 +48,6 @@ import { consumePlanIntent, stashPlanIntent } from "@/lib/marketing/plan-intent"
 import type { PlanIntent } from "@/lib/marketing/plan-intent";
 import { cn } from "@/lib/utils";
 
-import { areaCodeHint } from "../area-codes";
 import { StepError, StepLoading, StepShell } from "../step-shell";
 import { owesUsRegistration, pendingRegistrationStep, previousStepHref, stepProgress } from "../steps";
 import { useWizardStepGuard } from "../use-onboarding-state";

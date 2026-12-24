@@ -1,9 +1,8 @@
-import type { Locale, NanpCountry } from "@loonext/shared";
-
-import type { Translated } from "../translated";
+import type { Locale } from "./locale";
+import type { NanpCountry } from "./nanp";
 
 /**
- * Human place names used by the onboarding area-code picker.
+ * Human place names used by the area code search.
  *
  * The shared NANP table remains the source of truth for which country, region,
  * timezone, and geographic status belong to a code. This catalogue owns the
@@ -17,6 +16,8 @@ import type { Translated } from "../translated";
  * French form exists. Only those forms need a separate catalogue entry; the
  * search index still creates an en/fr-CA alias pair for every city, including
  * the many pairs whose two spellings are identical.
+ *
+ * @internal
  */
 export const areaCodesEn = {
   regionUSAL: "Alabama",
@@ -100,7 +101,7 @@ export const areaCodesEn = {
   cityQuebec: "Quebec",
 } as const;
 
-export const areaCodesFr: Translated<typeof areaCodesEn> = {
+const areaCodesFr: Record<keyof typeof areaCodesEn, string> = {
   regionUSAL: "Alabama",
   regionUSAK: "Alaska",
   regionUSAZ: "Arizona",
@@ -193,7 +194,7 @@ function regionKey(country: NanpCountry, region: string): AreaCodeMessageKey {
   return `region${country}${region}` as AreaCodeMessageKey;
 }
 
-/** Localized region label, preserving an unknown postal code as the fallback. */
+/** Localized region label, preserving an unknown postal code as the fallback. @internal */
 export function areaCodeRegionName(
   country: NanpCountry,
   region: string,
@@ -202,7 +203,7 @@ export function areaCodeRegionName(
   return catalogs[locale][regionKey(country, region)] ?? region;
 }
 
-/** Both spellings stay searchable after a locale switch. */
+/** Both spellings stay searchable after a locale switch. @internal */
 export function areaCodeRegionAliases(
   country: NanpCountry,
   region: string,
@@ -214,7 +215,7 @@ export function areaCodeRegionAliases(
   return [...new Set(aliases)];
 }
 
-/** All supported postal regions, including territories that share an NPA. */
+/** All supported postal regions, including territories that share an NPA. @internal */
 export function areaCodeRegionNames(
   country: NanpCountry,
   locale: Locale,
@@ -248,13 +249,15 @@ const cityKeys: Readonly<Record<string, AreaCodeMessageKey>> = {
  * Localized city label. Most municipality names are proper names and therefore
  * identical in English and Canadian French; established French forms are
  * resolved through the catalogue above.
+ *
+ * @internal
  */
 export function areaCodeCityName(name: string, locale: Locale): string {
   const key = cityKeys[name];
   return key ? catalogs[locale][key] : name;
 }
 
-/** Every authored city gets an en/fr-CA search pair, even when both are equal. */
+/** Every authored city gets an en/fr-CA search pair, even when both are equal. @internal */
 export function areaCodeCityAliases(name: string): readonly string[] {
   return [areaCodeCityName(name, "en"), areaCodeCityName(name, "fr-CA")];
 }

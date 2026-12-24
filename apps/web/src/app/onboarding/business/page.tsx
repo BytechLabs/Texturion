@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { isLocale, resolveLocale } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
+import { regionNames } from "@loonext/shared/area-codes";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -28,7 +29,6 @@ import { ApiError } from "@/lib/api/error";
 import { useSaveOnboardingRegistration } from "@/lib/api/onboarding";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
-import { regionNames } from "../area-codes";
 import { normalizeNanpPhone, normalizeWebsite } from "../normalize";
 import { StepError, StepLoading, StepShell } from "../step-shell";
 import { stepProgress } from "../steps";

@@ -13,6 +13,7 @@ import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
 import { useCreateCompany } from "@/lib/api/companies";
+import { useLocalAreaCode } from "@/lib/api/numbers";
 import { useOnboardingUpdateCompany } from "@/lib/api/onboarding";
 import { writeCompanyCookie } from "@/lib/company/cookie";
 import {
@@ -56,6 +57,7 @@ export default function NumberStepPage() {
   const earlierPick = company
     ? (company.chosen_number_e164 ?? company.requested_area_code)
     : (draft.chosenNumber ?? draft.areaCode ?? null);
+  const localAreaCode = useLocalAreaCode({ enabled: ready && earlierPick === null });
 
   useEffect(() => {
     if (!ready || seeded) return;
@@ -64,7 +66,7 @@ export default function NumberStepPage() {
   }, [ready, seeded, earlierPick]);
 
   if (state.status === "error") return <StepError onRetry={state.handleRetry} />;
-  if (!ready || !seeded || !state.snapshot) return <StepLoading />;
+  if (!ready || !seeded || !state.snapshot || localAreaCode.isLoading) return <StepLoading />;
 
   const progress = stepProgress("number");
   // Porting creates the company on its own first step, so someone who comes
@@ -158,7 +160,7 @@ export default function NumberStepPage() {
     >
       <div className="space-y-6">
         <NumberPicker
-          initialAreaCode={earlierPick === null ? null : pickedAreaCode(earlierPick)}
+          initialAreaCode={earlierPick === null ? (localAreaCode.data ?? null) : pickedAreaCode(earlierPick)}
           selected={picked}
           onSelect={(value) => {
             setPicked(value);
