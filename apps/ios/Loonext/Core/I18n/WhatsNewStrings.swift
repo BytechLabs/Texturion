@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.exportOneZipTitle": "Take all your data with you, in one zip",
+            "whatsNew.exportOneZipBody": "Settings, Workspace now gives you one file: spreadsheets of your customers, texts, calls and tasks, plus every photo and voicemail in a folder for each customer. It's on your phone too.",
             "whatsNew.auditLogEverywhereTitle": "See who changed what, on any app",
             "whatsNew.auditLogEverywhereBody": "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
             "whatsNew.leadSourcesCardTitle": "See where your customers come from",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.bookBeforeChoosingWhoBody": "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder.",
             "whatsNew.joinFromInviteTitle": "Invited people can join from any app",
             "whatsNew.joinFromInviteBody": "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
-            "whatsNew.removedTeammateWorkTitle": "Somebody leaves, their work doesn’t",
-            "whatsNew.removedTeammateWorkBody": "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
         ],
         frCA: [
+            "whatsNew.exportOneZipTitle": "Emportez toutes vos données dans un seul zip",
+            "whatsNew.exportOneZipBody": "Paramètres, Espace de travail vous donne un seul fichier : clients, textos, appels et tâches en feuilles de calcul, et chaque photo et message vocal dans un dossier par client. Aussi sur votre téléphone.",
             "whatsNew.auditLogEverywhereTitle": "Voyez qui a changé quoi, sur toutes les applis",
             "whatsNew.auditLogEverywhereBody": "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
             "whatsNew.leadSourcesCardTitle": "Sachez d’où viennent vos clients",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.bookBeforeChoosingWhoBody": "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel.",
             "whatsNew.joinFromInviteTitle": "Rejoindre l’équipe depuis toutes les apps",
             "whatsNew.joinFromInviteBody": "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
-            "whatsNew.removedTeammateWorkTitle": "Quelqu’un part, son travail reste",
-            "whatsNew.removedTeammateWorkBody": "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
         ]
     )
 }

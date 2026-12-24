@@ -99,6 +99,7 @@ class CapabilityPortTest {
             Capability.TEAM_MANAGE,
             Capability.NUMBERS_MANAGE,
             Capability.HISTORY_READ,
+            Capability.CONTACTS_BULK,
             Capability.RECORDS_DELETE,
         )
         assertTrue(

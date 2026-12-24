@@ -127,7 +127,7 @@ describe("#304 exporting a period's usage", () => {
     fireEvent.click(screen.getByText(say(EXPORT_USAGE_ACTION)));
     const note = screen.getByText(say(EXPORT_USAGE_NOTE));
     expect(note.textContent).toMatch(/not a copy of your Stripe invoice/);
-    expect(note.textContent).toMatch(/nothing on it is priced/);
+    expect(note.textContent).toMatch(/no prices/);
   });
 
   it("EU-6: the last day of the period is INCLUDED", async () => {

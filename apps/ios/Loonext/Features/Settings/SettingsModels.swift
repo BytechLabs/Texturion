@@ -396,6 +396,7 @@ struct AuditEntry: Codable, Sendable, Identifiable {
 struct DataExportFile: Codable, Sendable, Identifiable {
     let name: String
     let url: String
+    var size_bytes: Int? = nil
 
     /// The name is unique within one export's prefix, which is all `ForEach`
     /// needs and the only stable thing on the row — the URL changes every time
@@ -404,12 +405,6 @@ struct DataExportFile: Codable, Sendable, Identifiable {
 }
 
 /// GET /v1/exports — one recent export.
-///
-/// WHICH exports arrive is the server's decision and is made in the query
-/// (#581/C13): a caller is sent only the kinds they may collect, so a
-/// bookkeeper's list is their usage summaries and an owner's is everything.
-/// There is deliberately no `kind` here — this client has no filtering of its
-/// own to do, and a field it did not need would invite some.
 ///
 /// `row_counts` is likewise absent: it is a per-table receipt for the workspace
 /// dump and says nothing a usage summary's reader would recognise.

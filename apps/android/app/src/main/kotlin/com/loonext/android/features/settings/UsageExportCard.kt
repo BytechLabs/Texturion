@@ -57,16 +57,7 @@ import kotlinx.coroutines.launch
  * #595 — the bookkeeper's usage export, on this phone.
  *
  * The reader is whoever does the books, reconciling against the Stripe invoice.
- * The web card (#304) has shipped this for a while; this client had no export
- * surface of ANY kind — `grep "v1/exports"` over this source tree returned
- * nothing — so a bookkeeper holding the phone could see the meters and had no
- * way to get the detail behind them out.
- *
- * That absence is why this file carries both halves. A request with nowhere to
- * collect from is not a feature: the file is built in the background and, on
- * web, lands on a Data export screen this app does not have. So the card asks
- * for the file AND lists what has been asked for, under the one heading the
- * shared caveat names.
+ * The card asks for the file and lists what has been asked for.
  *
  * Design notes, and the principles behind them:
  *
@@ -78,11 +69,6 @@ import kotlinx.coroutines.launch
  *    line, delivery, the spending cap and the owner's detail block. Pulling a
  *    file is occasional and does not earn permanent space above them.
  *    *Applying: Zen of Clarity.*
- *
- *  - **One card, not two.** [EXPORT_USAGE_NOTE] promises the file "appears
- *    under Data export", and here it appears in the card that offered it —
- *    there is no second screen to send somebody to, and inventing one for a
- *    list that holds five rows would be more structure than the feature.
  *
  *  - **The caveat before the decision.** "Not a copy of your Stripe invoice"
  *    sits above the start button, not in the finished file where it would only
@@ -188,14 +174,11 @@ internal fun usageExportToInstant(day: String, zone: ZoneId): String =
 private fun Instant.isoUtc(): String =
     DateTimeFormatter.ISO_INSTANT.format(this.atZone(ZoneOffset.UTC).toInstant())
 
-/**
- * How often the list re-asks WHILE something is being built.
- *
- * Fifteen seconds, matching web. The number matters less than the stopping
- * rule beside it: the loop ends the moment nothing is in flight, because a
- * screen that keeps asking forever is a cost with no reader.
- */
-private const val POLL_MILLIS = 15_000L
+private const val FAST_POLL_MILLIS = 3_000L
+private const val SLOW_POLL_MILLIS = 15_000L
+
+/** A minute of [FAST_POLL_MILLIS]: most exports are ready by then. */
+private const val FAST_POLLS = 20
 
 /** The statuses that mean the server is still working. */
 private val IN_FLIGHT = setOf("pending", "running")
@@ -204,11 +187,13 @@ private val IN_FLIGHT = setOf("pending", "running")
 internal fun anyInFlight(rows: List<DataExport>): Boolean =
     rows.any { it.status in IN_FLIGHT }
 
+private fun pauseAfter(polls: Int): Long = if (polls < FAST_POLLS) FAST_POLL_MILLIS else SLOW_POLL_MILLIS
+
 /**
  * Read the list, and keep reading ONLY while something is being built.
  *
  * Lifted out of the composable so the stopping rule can be tested at speed —
- * the interval is a parameter here and fifteen seconds in the card. What is
+ * the pause is a parameter here and a few seconds in the card. What is
  * being guarded is not the number, it is the three ways out: nothing in flight,
  * a failed read, and cancellation. A loop that keeps asking forever is a cost
  * with no reader, on a phone, on somebody's battery and data.
@@ -218,11 +203,12 @@ internal fun anyInFlight(rows: List<DataExport>): Boolean =
  * would turn one failure into thousands.
  */
 internal suspend fun pollExports(
-    pollMillis: Long = POLL_MILLIS,
+    pauseMillis: (polls: Int) -> Long = ::pauseAfter,
     fetch: suspend () -> List<DataExport>,
     onRows: (List<DataExport>) -> Unit,
     onFailed: (Throwable) -> Unit,
 ) {
+    var polls = 0
     while (true) {
         val rows = try {
             fetch()
@@ -234,7 +220,7 @@ internal suspend fun pollExports(
         }
         onRows(rows)
         if (!anyInFlight(rows)) return
-        delay(pollMillis)
+        delay(pauseMillis(polls++))
     }
 }
 
@@ -273,7 +259,7 @@ fun UsageExportCard(scope: SettingsScope) {
     // successful start, because there is then something in flight to watch.
     LaunchedEffect(scope.companyId, refreshKey) {
         pollExports(
-            fetch = { scope.repo.dataExports(scope.companyId).data },
+            fetch = { scope.repo.dataExports(scope.companyId, "usage_summary").data },
             onRows = {
                 exports = it
                 listError = null
@@ -284,7 +270,7 @@ fun UsageExportCard(scope: SettingsScope) {
 
     SettingsCard(
         anchor = "usage-export",
-        title = t("settingsMore.dataExport"),
+        title = t("settingsMore.usageExportTitle"),
         description = if (open) null else t(EXPORT_USAGE_BLURB_KEY),
     ) {
         if (!open) {
@@ -342,16 +328,11 @@ fun UsageExportCard(scope: SettingsScope) {
                                 )
                                 open = false
                                 haptics.confirm()
-                                scope.showMessage(
-                                    AppStrings.translate(
-                                        locale,
-                                        if (started.already_building) {
-                                            "settingsMore.exportAlreadyBuilding"
-                                        } else {
-                                            "settingsMore.exportBuildingNow"
-                                        },
-                                    ),
-                                )
+                                if (started.already_building) {
+                                    scope.showMessage(
+                                        AppStrings.translate(locale, "settingsMore.exportAlreadyBuilding"),
+                                    )
+                                }
                                 // Re-read, which also restarts the poll: there is
                                 // now something in flight to watch.
                                 refreshKey++

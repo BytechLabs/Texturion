@@ -1,29 +1,20 @@
 /**
- * #227 — building a workspace's data export.
+ * Builds the files behind a workspace's data export.
  *
- * Runs on the cron because it has to: a busy workspace holds tens of thousands
- * of messages, and assembling that inside an HTTP request would blow the
- * Worker's limits on exactly the customers most likely to ask for it. The
- * request enqueues; this builds.
+ * It runs outside the request because a busy workspace holds more messages than one
+ * request can read. Each table is written as numbered CSV parts of a thousand rows and
+ * recorded as done after its last one, and the cursor lets a build that reaches the run's
+ * part budget carry on in the middle of a table.
  *
- * ONE TABLE AT A TIME, IN PAGES. Each table is written as numbered JSONL parts
- * and recorded as done after its last page. The cursor lets exports that
- * reach the run's part budget continue in the middle of a table.
- *
- * JSONL, not PDF: portability means the data can be loaded somewhere else. A
- * manifest lists every part with its row count, so a reader can tell a
- * complete export from a truncated one.
- *
- * WHAT IS NOT IN IT: the files themselves. Attachments and voicemail audio are
- * listed in an attachments manifest with their paths and sizes, not copied —
- * duplicating a workspace's entire object storage into a second bucket is a
- * cost we would carry for every export, and the manifest is what a portability
- * request actually needs.
+ * Photos, files and voicemails are not copied here. `export-zip.ts` joins the parts into
+ * one spreadsheet per table and adds the files when somebody downloads the export.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getDb } from "../db";
 import { resolveActorNames } from "../routes/core/attribution";
+import { csvBytes, csvMoreBytes } from "../routes/core/csv";
+import { unwrap } from "../routes/core/http";
 import { EXPORT_TABLES } from "./export-tables";
 import type { ExportTable } from "./export-tables";
 import { buildConversationHistory } from './history-export';
@@ -51,6 +42,19 @@ const PAGE = 1000;
 const MAX_PARTS_PER_RUN = 60;
 /** Exports built per run. */
 const MAX_EXPORTS_PER_RUN = 3;
+
+/** Well under the 4 GB a plain zip can hold, because files are spread by id and not by size. */
+const ZIP_BYTES = 1024 ** 3;
+/** Each file is a request to storage, and one Worker run is allowed a thousand of them. */
+const ZIP_FILES = 500;
+
+/** Who or what a row is about, read through its parent so the spreadsheet can say it. */
+const PARENT_COLUMNS: Record<string, string> = {
+  contacts: "id,name,phone_e164",
+  conversations: "id,contacts(name,phone_e164)",
+  messages: "id,conversations!inner(id,contacts(name,phone_e164))",
+  tasks: "id,title",
+};
 
 export interface ExportSummary {
   exports: number;
@@ -88,6 +92,7 @@ interface ExportProgressUpdate {
   row_counts?: Record<string, number>;
   table_cursors?: Partial<Record<string, ExportCursor>>;
   stored_files?: Record<string, string>;
+  zip_sizes?: number[];
   releaseLease?: boolean;
 }
 
@@ -111,6 +116,7 @@ async function updateClaimedExport(
     row_counts: patch.row_counts,
     table_cursors: patch.table_cursors,
     stored_files: patch.stored_files,
+    zip_sizes: patch.zip_sizes,
     lease_token: patch.releaseLease ? null : undefined,
     lease_expires_at: patch.releaseLease ? null : undefined,
   })
@@ -120,23 +126,8 @@ async function updateClaimedExport(
   if (!data) throw new ExportLeaseLostError();
 }
 
-function exportPartName(table: string, number: number) {
-  return `${table}-${String(number).padStart(4, "0")}.jsonl`;
-}
-
-function resumeStoredFiles(row: ExportRow) {
-  if (row.stored_files) return { ...row.stored_files };
-
-  // Older builds used logical names as object names.
-  const files: Record<string, string> = {};
-  for (const { table } of EXPORT_TABLES) {
-    const parts = row.table_cursors[table]?.parts ?? Math.ceil((row.row_counts[table] ?? 0) / PAGE);
-    for (let part = 1; part <= parts; part += 1) {
-      const name = exportPartName(table, part);
-      files[name] = name;
-    }
-  }
-  return files;
+export function exportPartName(table: string, number: number) {
+  return `${table}-${String(number).padStart(4, "0")}.csv`;
 }
 
 function exportWriter(db: SupabaseClient, row: ExportRow, files: Record<string, string>) {
@@ -216,7 +207,7 @@ async function buildOne(
   now: Date,
 ): Promise<{ parts: number; completed: boolean }> {
   const prefix = row.storage_prefix;
-  const files = resumeStoredFiles(row);
+  const files = { ...row.stored_files };
   const write = exportWriter(db, row, files);
 
   const done = new Set(row.completed_tables);
@@ -240,11 +231,11 @@ async function buildOne(
       const rows = await readWorkspaceExportPage(db, row.company_id, spec, afterId, afterSecondId);
       if (rows.length === 0) break;
 
-      const body = rows.map((entry) => JSON.stringify(entry)).join("\n");
+      const cells = rows.map((entry) => Object.values(entry).map(cellText));
       await write(
         `${prefix}/${exportPartName(spec.table, page + 1)}`,
-        body,
-        "application/x-ndjson",
+        page === 0 ? csvBytes([Object.keys(rows[0]), ...cells]) : csvMoreBytes(cells),
+        "text/csv",
       );
       written += rows.length;
       parts += 1;
@@ -272,30 +263,51 @@ async function buildOne(
     });
   }
 
-  // The manifest lands last, so its presence means the export is whole.
-  await write(
-    `${prefix}/manifest.json`,
-    JSON.stringify(
-      {
-        company_id: row.company_id,
-        exported_at: now.toISOString(),
-        format: "jsonl",
-        note:
-          "One .jsonl file per table, numbered. Attachments and voicemail audio " +
-          "are listed with their paths and sizes rather than copied.",
-        row_counts: counts,
-      },
-      null,
-      2,
-    ),
-    "application/json",
+  const zipSizes = unwrap<number[]>(
+    await db.rpc("api_workspace_export_zip_sizes", {
+      p_company: row.company_id,
+      p_before: now.toISOString(),
+      p_zip_bytes: ZIP_BYTES,
+      p_zip_files: ZIP_FILES,
+    }),
+    "workspace export sizes",
   );
-
   // The email follows the stamp and only if it landed: a stamp that silently
   // failed would leave the row running and send this email on every run.
-  await markExportReady(db, row, counts, files);
+  await markExportReady(db, row, counts, files, zipSizes);
   await notifyReady(env, db, row);
   return { parts, completed: true };
+}
+
+function cellText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+interface Customer {
+  name: string | null;
+  phone_e164: string | null;
+}
+
+interface Parent extends Partial<Customer> {
+  title?: string;
+  contacts?: Customer | null;
+  conversations?: { contacts: Customer | null };
+}
+
+interface ReadRow extends Record<string, unknown> {
+  active_parent?: Parent | null;
+  customer?: Customer | null;
+}
+
+/** Puts the customer or the task first, so a row can be read without looking up its ids. */
+function nameSubject(spec: ExportTable, row: ReadRow): Record<string, unknown> {
+  const { active_parent: parent, customer: ownCustomer, ...columns } = row;
+  if (spec.parent === "tasks") return { task: parent?.title ?? null, ...columns };
+  const customer = ownCustomer ?? parent?.conversations?.contacts ?? parent?.contacts ?? parent;
+  return spec.parent !== undefined || "contact_id" in columns
+    ? { customer: customer?.name ?? null, customer_phone: customer?.phone_e164 ?? null, ...columns }
+    : columns;
 }
 
 async function readWorkspaceExportPage(
@@ -307,10 +319,11 @@ async function readWorkspaceExportPage(
 ): Promise<Record<string, unknown>[]> {
   const [firstKey, secondKey] = spec.key ?? ["id"];
   const parentJoin = spec.table === "attachments" ? "" : "!inner";
-  const parentColumns = spec.parent === "messages" ? "id,conversations!inner(id)" : "id";
   const projection = spec.parent
-    ? `${spec.columns},active_parent:${spec.parent}${parentJoin}(${parentColumns})`
-    : spec.columns;
+    ? `active_parent:${spec.parent}${parentJoin}(${PARENT_COLUMNS[spec.parent]}),${spec.columns}`
+    : (/\bcontact_id\b/.test(spec.columns)
+      ? `customer:contacts(name,phone_e164),${spec.columns}`
+      : spec.columns);
   let query = db.from(spec.table).select(projection).eq("company_id", companyId);
   if (spec.liveOnly) query = query.is("deleted_at", null);
   if (spec.parent) {
@@ -337,10 +350,7 @@ async function readWorkspaceExportPage(
   const { data, error } = await query.limit(PAGE);
   if (error) throw new Error(`export ${spec.table} read failed: ${error.message}`);
 
-  const rows = (data ?? []) as unknown as Record<string, unknown>[];
-  if (spec.parent) {
-    for (const row of rows) delete row.active_parent;
-  }
+  const rows = ((data ?? []) as unknown as ReadRow[]).map((row) => nameSubject(spec, row));
   if (spec.table === "calls") {
     for (const row of rows) {
       if (row.voicemail_deleted_at) {
@@ -458,6 +468,7 @@ async function markExportReady(
   row: ExportRow,
   counts: Record<string, number>,
   files: Record<string, string>,
+  zipSizes?: number[],
 ): Promise<void> {
   const completedAt = Date.now();
   await updateClaimedExport(db, row, {
@@ -467,6 +478,7 @@ async function markExportReady(
     row_counts: counts,
     table_cursors: {},
     stored_files: files,
+    zip_sizes: zipSizes,
     releaseLease: true,
   });
 }
@@ -508,13 +520,11 @@ async function notifyReady(
       text:
         "Your export is ready to download.\n\n" +
         `Get it here: ${link}\n\n` +
-        "The download links are good for 7 days, after which the export is " +
-        "deleted and you can ask for a fresh one.\n",
+        "We delete it after 7 days. You can make a new one any time.\n",
       html: emailLayout(
         `<p>Your export is ready to download.</p>` +
           `<p><a href="${link}" style="color:#66801F;text-decoration:underline;">Get your export</a></p>` +
-          `<p style="font-size:14px;color:#6E7163;">The download links are good for 7 days, ` +
-          `after which the export is deleted and you can ask for a fresh one.</p>`,
+          `<p style="font-size:14px;color:#6E7163;">We delete it after 7 days. You can make a new one any time.</p>`,
       ),
     });
 

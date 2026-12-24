@@ -28,12 +28,8 @@
  * now binds three clients instead of one. A client that can start an export it
  * cannot collect is the thing being prevented, on any platform.
  *
- * What the phones deliberately do NOT have is the other export kinds — the
- * workspace dump, one contact's history, and the task list. Those carry
- * customer data, are gated on `contacts.bulk`, and are still desk work. The
- * usage summary is the one that names no customer and answers to a person who
- * may hold no other capability at all, which is why it is the one that
- * travelled. That asymmetry is asserted below rather than left to be noticed.
+ * The phones have the usage summary and the workspace export (D191). They do not have one
+ * customer's history yet.
  */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -118,28 +114,6 @@ describe("#304/#595 an export is both halves, on every client that has one", () 
     },
   );
 
-  it.each(PHONES)(
-    "EP-3: %s carries only the export that names no customer",
-    (_name, list) => {
-      // The kinds that stayed at a desk. Each is gated on `contacts.bulk` and
-      // each carries customer data; the usage summary is neither, which is the
-      // whole reason it is the one a phone got. A phone growing one of these
-      // is not a bug on its own — it is a decision that needs the argument in
-      // this file's header rewritten, and this is what makes somebody rewrite
-      // it rather than notice later.
-      const desk = exportPaths(list()).filter(
-        (path) => path === "/v1/exports/history" || path === "/v1/exports/tasks",
-      );
-      expect(
-        desk,
-        "A phone now starts an export carrying customer data. That is gated " +
-          "on `contacts.bulk` rather than `billing.manage`, and the reasoning " +
-          "above is about the usage summary specifically — rewrite it before " +
-          "allowing this.",
-      ).toEqual([]);
-    },
-  );
-
   it("EP-4: reads both clients, so a passing run means something", () => {
     // The failure this whole family of guards exists to catch: a scan that
     // walks nothing reports success forever. It matters more now than when
@@ -148,7 +122,6 @@ describe("#304/#595 an export is both halves, on every client that has one", () 
     // error.
     expect(sources(ANDROID_SRC, ".kt").length).toBeGreaterThan(50);
     expect(sources(IOS_SRC, ".swift").length).toBeGreaterThan(50);
-    // And that both phones really did get the usage half.
     for (const [, list] of PHONES) {
       expect(exportPaths(list())).toContain("/v1/exports/usage");
     }

@@ -3,6 +3,7 @@ package com.loonext.android.features.settings
 
 /** Newest first, the newest 12. */
 val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
+    WhatsNewEntry("2026-12-24", "whatsNew.exportOneZipTitle", "whatsNew.exportOneZipBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.auditLogEverywhereTitle", "whatsNew.auditLogEverywhereBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.leadSourcesCardTitle", "whatsNew.leadSourcesCardBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.requireTwoFactorTitle", "whatsNew.requireTwoFactorBody"),
@@ -14,5 +15,4 @@ val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
     WhatsNewEntry("2026-12-24", "whatsNew.tasksOneFormTitle", "whatsNew.tasksOneFormBody"),
     WhatsNewEntry("2026-12-23", "whatsNew.bookBeforeChoosingWhoTitle", "whatsNew.bookBeforeChoosingWhoBody"),
     WhatsNewEntry("2026-12-23", "whatsNew.joinFromInviteTitle", "whatsNew.joinFromInviteBody"),
-    WhatsNewEntry("2026-12-23", "whatsNew.removedTeammateWorkTitle", "whatsNew.removedTeammateWorkBody"),
 )

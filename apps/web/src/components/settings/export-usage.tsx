@@ -177,7 +177,7 @@ function UsageExportDownload({ row }: { row: DataExport }) {
   } else if (row.status === "failed") {
     content = <p className="text-destructive">{t("settings.exportUsageBuildFailed")}</p>;
   } else if (!canDownload || row.files.length === 0) {
-    content = <p>{t("settings.exportDataExpired")}</p>;
+    content = <p>{t("settings.exportUsageExpired")}</p>;
   } else {
     content = (
       <div className="flex flex-wrap gap-2">

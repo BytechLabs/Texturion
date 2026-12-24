@@ -1,31 +1,34 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
 import type { DataExport, Page } from "./types";
 
+const FAST_POLL_MS = 3000;
+const SLOW_POLL_MS = 15_000;
+
 /**
- * GET /v1/exports (#227) — recent exports with fresh download links.
- *
- * Polled while one is building, because the work happens on a cron and there
- * is no push channel for it. Stops polling the moment nothing is in flight:
- * a settings page that keeps asking forever is a cost with no reader.
+ * Recent exports of one kind, with fresh download links. Read again while one is being
+ * built: most take seconds, so often at first and then less.
  */
-export function useDataExports(kind?: "usage_summary") {
+export function useDataExports(kind: "workspace" | "usage_summary") {
   const companyId = useCompanyId();
   return useQuery({
-    queryKey: kind ? [companyId, "exports", kind] as const : [companyId, "exports"] as const,
-    queryFn: () => apiFetch<Page<DataExport>>(kind ? `/v1/exports?kind=${kind}` : "/v1/exports", { companyId }),
+    queryKey: [companyId, "exports", kind] as const,
+    queryFn: () => apiFetch<Page<DataExport>>(`/v1/exports?kind=${kind}`, { companyId }),
     // Download links are signed for an hour, so ten minutes leaves them most of it.
     staleTime: 10 * 60_000,
     refetchInterval: (query) => {
-      const building = query.state.data?.data.some(
-        (row) => row.status === "pending" || row.status === "running",
-      );
-      return building ? 15_000 : false;
+      const building = query.state.data?.data.find(isBuilding);
+      if (!building) return false;
+      return Date.now() - Date.parse(building.requested_at) < 60_000 ? FAST_POLL_MS : SLOW_POLL_MS;
     },
   });
+}
+
+export function isBuilding(row: DataExport): boolean {
+  return row.status === "pending" || row.status === "running";
 }
 
 /** POST /v1/exports (#227) — enqueue one. Admin only; the server enforces it. */
@@ -95,37 +98,5 @@ export function useExportUsage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: [companyId, "exports"] });
     },
-  });
-}
-
-export type WorkspaceExportMediaKind = "attachment" | "mms" | "voicemail";
-
-interface WorkspaceExportMedia {
-  id: string;
-  file_name: string | null;
-  content_type: string | null;
-  size_bytes: number | null;
-}
-
-export function useWorkspaceExportMedia(exportId: string, kind: WorkspaceExportMediaKind, enabled: boolean) {
-  const companyId = useCompanyId();
-  return useInfiniteQuery({
-    queryKey: [companyId, "export-media", exportId, kind],
-    enabled,
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ kind });
-      if (pageParam) params.set("after", pageParam);
-      return apiFetch<Page<WorkspaceExportMedia>>(`/v1/exports/${exportId}/media?${params}`, { companyId });
-    },
-    getNextPageParam: (page) => page.next_cursor,
-  });
-}
-
-export function useSignWorkspaceExportMedia(exportId: string) {
-  const companyId = useCompanyId();
-  return useMutation({
-    mutationFn: ({ kind, id }: { kind: WorkspaceExportMediaKind; id: string }) =>
-      apiFetch<{ url: string }>(`/v1/exports/${exportId}/media/${kind}/${id}`, { companyId }),
   });
 }

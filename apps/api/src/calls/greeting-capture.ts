@@ -45,7 +45,10 @@
 import { isLocale } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 
+import { purposeKey } from "../auth/purpose-key";
 import type { Env } from "../env";
+
+const SIGNING_PURPOSE = "jobtext:greeting-capture-tag:v1";
 
 /**
  * client_state on a greeting-capture leg:
@@ -115,33 +118,6 @@ export interface GreetingCaptureTag {
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/**
- * The signing key: HMAC-SHA256 of a fixed purpose string under the service
- * key. Purpose-separated, so this signature can never be mistaken for — or
- * used as — the credential it descends from.
- */
-async function tagKey(env: Env): Promise<CryptoKey> {
-  const root = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(env.SUPABASE_SECRET_KEY),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const derived = await crypto.subtle.sign(
-    "HMAC",
-    root,
-    new TextEncoder().encode("jobtext:greeting-capture-tag:v1"),
-  );
-  return crypto.subtle.importKey(
-    "raw",
-    derived,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-}
-
 function toHex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer))
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -165,7 +141,7 @@ async function sign(
 ): Promise<string> {
   const mac = await crypto.subtle.sign(
     "HMAC",
-    await tagKey(env),
+    await purposeKey(env, SIGNING_PURPOSE),
     new TextEncoder().encode(signedPayload(companyId, expiry, name)),
   );
   return toHex(mac.slice(0, SIG_BYTES));

@@ -2360,13 +2360,22 @@ private let settingsMoreIosPortFr: [String: String] = [
 ]
 
 private let settingsMoreIosExportEn: [String: String] = [
-    "settingsMore.dataExport": "Data export",
+    "settingsMore.usageExportTitle": "Usage export",
     "settingsMore.exportAlreadyBuilding":
-        "One is already being put together. It will appear under Data "
-        + "export.",
-    "settingsMore.exportBuildingNow":
-        "Usually ready within 15 minutes. It will appear under Data export.",
+        "Another one is still being put together. Ask again once it's ready.",
     "settingsMore.exportCheckAgain": "Check again",
+    "settingsMore.exportDataTitle": "Export your data",
+    "settingsMore.exportDataDescription":
+        "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every "
+        + "photo, file and voicemail in a folder for each contact.",
+    "settingsMore.exportDataAction": "Export my data",
+    "settingsMore.exportDataBuilding": "Putting it together. We'll email you when it's ready.",
+    "settingsMore.exportDataFailed": "The last export didn't finish. Try again.",
+    "settingsMore.exportDataDownload": "Download",
+    "settingsMore.exportDataDownloadSize": "Download ({size})",
+    "settingsMore.exportDataDownloadPart": "Download {number} of {total} ({size})",
+    "settingsMore.exportDataKept": "Made on {made}. We delete it on {deleted}.",
+    "settingsMore.exportDataAgain": "Make a new one",
     "settingsMore.exportDidNotFinish": "It didn't finish. Ask for another one.",
     "settingsMore.exportFrom": "From",
     "settingsMore.exportLinksExpired":
@@ -2383,22 +2392,29 @@ private let settingsMoreIosExportEn: [String: String] = [
         "Your texts, calls and storage for a period, as a file for whoever "
         + "does your books.",
     "settingsMore.exportUsageNote":
-        "It counts what we measured — it is not a copy of your Stripe "
-        + "invoice, and nothing on it is priced. It is put together in the "
-        + "background and appears under Data export.",
+        "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
     "settingsMore.startIt": "Start it",
     "settingsMore.starting": "Starting…",
 ]
 
 private let settingsMoreIosExportFr: [String: String] = [
-    "settingsMore.dataExport": "Exportation de données",
+    "settingsMore.usageExportTitle": "Exportation de l'utilisation",
     "settingsMore.exportAlreadyBuilding":
-        "Une exportation est déjà en préparation. Elle apparaîtra sous "
-        + "Exportation de données.",
-    "settingsMore.exportBuildingNow":
-        "Généralement prête dans les 15 minutes. Elle apparaîtra sous Exportation de "
-        + "données.",
+        "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
     "settingsMore.exportCheckAgain": "Vérifier de nouveau",
+    "settingsMore.exportDataTitle": "Exporter vos données",
+    "settingsMore.exportDataDescription":
+        "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et "
+        + "chaque photo, fichier et message vocal dans un dossier par client.",
+    "settingsMore.exportDataAction": "Exporter mes données",
+    "settingsMore.exportDataBuilding": "En préparation. Nous vous écrirons quand ce sera prêt.",
+    "settingsMore.exportDataFailed":
+        "La dernière exportation ne s'est pas terminée. Réessayez.",
+    "settingsMore.exportDataDownload": "Télécharger",
+    "settingsMore.exportDataDownloadSize": "Télécharger ({size})",
+    "settingsMore.exportDataDownloadPart": "Télécharger {number} sur {total} ({size})",
+    "settingsMore.exportDataKept": "Créée le {made}. Nous la supprimons le {deleted}.",
+    "settingsMore.exportDataAgain": "En créer une nouvelle",
     "settingsMore.exportDidNotFinish": "Elle n'a pas abouti. Demandez-en une autre.",
     "settingsMore.exportFrom": "Du",
     "settingsMore.exportLinksExpired":
@@ -2416,10 +2432,8 @@ private let settingsMoreIosExportFr: [String: String] = [
         "Vos textos, vos appels et votre stockage pour une période, sous "
         + "forme de fichier pour la personne qui tient vos livres.",
     "settingsMore.exportUsageNote":
-        "Le fichier compte ce que nous avons mesuré — ce n'est pas une "
-        + "copie de votre facture Stripe, et rien n'y est chiffré en dollars. "
-        + "Il est assemblé en arrière-plan et apparaît sous Exportation de "
-        + "données.",
+        "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas "
+        + "une copie de votre facture Stripe.",
     "settingsMore.startIt": "Lancer",
     "settingsMore.starting": "Démarrage…",
 ]

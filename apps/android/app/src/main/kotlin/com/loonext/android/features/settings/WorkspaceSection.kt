@@ -48,7 +48,7 @@ private const val COMPANY_NAME_MAX = 200
 /** The space between two settings in one card. */
 private val SETTING_GAP = 20.dp
 
-/** The Workspace page: the business, first texts, what carriers hold, and the extra contact fields. */
+/** The Workspace page: the business, first texts, what carriers hold, extra contact fields, and a copy of it all. */
 @Composable
 fun WorkspaceSection(
     scope: SettingsScope,
@@ -60,6 +60,7 @@ fun WorkspaceSection(
     NewCustomerCard(scope, company, onCompanyUpdated)
     BusinessIdentificationCard(scope, company.country, onOpenNumbers)
     ContactFieldsCard(scope)
+    WorkspaceExportCard(scope)
 }
 
 /**

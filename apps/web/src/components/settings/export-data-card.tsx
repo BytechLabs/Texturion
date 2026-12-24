@@ -4,148 +4,110 @@ import { Download } from "lucide-react";
 import { toast } from "sonner";
 
 import { SettingsCard } from "@/components/settings/section";
+import { formatBytes } from "@/components/thread/gallery-grouping";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
-import { useDataExports, useRequestDataExport } from "@/lib/api/exports";
+import type { Translate } from "@/i18n/translate";
 import { ApiError } from "@/lib/api/error";
+import { isBuilding, useDataExports, useRequestDataExport } from "@/lib/api/exports";
 import type { DataExport } from "@/lib/api/types";
-import { Timestamp } from "@/components/ui/timestamp";
-import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
-import { ExportDataFiles } from "./export-data-files";
+import { formatCalendarDate } from "@/lib/format/time";
 
-/**
- * #227 — taking a copy of your workspace.
- *
- * PIPEDA and Quebec Law 25 both carry a portability right; before this it
- * existed on our privacy page and nowhere else. The build happens on a cron,
- * so the screen's job is to be honest about a thing that is not instant: say
- * it is being made, say when it is ready, and say plainly if it failed rather
- * than leaving someone refreshing a page forever.
- */
+/** Below this a size tells nobody anything, and the spreadsheets are not counted in it. */
+const SIZE_WORTH_SAYING = 1_000_000;
+
+/** Taking a copy of the whole workspace, as one zip file. */
 export function ExportDataCard() {
   const t = useT();
-  const exports = useDataExports();
-  const request = useRequestDataExport();
-
-  const rows = (exports.data?.data ?? []).filter((row) => !row.kind || row.kind === "workspace");
-  const building = rows.find(
-    (row) => row.status === "pending" || row.status === "running",
-  );
-  const latestReady = rows.find((row) => row.status === "ready");
-  const latestFailed = rows.find((row) => row.status === "failed");
+  const exports = useDataExports("workspace");
+  const latest = exports.data?.data[0];
 
   return (
-    <SettingsCard id="export-data"
+    <SettingsCard
+      id="export-data"
       title={t("settings.exportDataTitle")}
       description={t("settings.exportDataDescription")}
     >
-      <div className="space-y-4">
-        {exports.isPending ? (
-          <Skeleton className="h-9 w-40" />
-        ) : (building ? (
-          <p className="text-sm">{t("settings.exportDataBuilding")}</p>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              request.mutate(undefined, {
-                onSuccess: (result) =>
-                  toast.success(
-                    result.already_building
-                      ? t("settings.exportDataAlready")
-                      : t("settings.exportDataStarted"),
-                  ),
-                onError: (cause) =>
-                  toast.error(
-                    cause instanceof ApiError
-                      ? cause.message
-                      : t("settings.exportDataStartFailed"),
-                  ),
-              })
-            }
-            disabled={request.isPending}
-          >
-            {request.isPending
-              ? t("settings.exportDataStarting")
-              : t("settings.exportDataAction")}
-          </Button>
-        ))}
-
-        {latestFailed && !building && (
-          <p className="text-sm text-destructive">
-            {t("settings.exportDataFailed", {
-              when: formatTimestamp(latestFailed.requested_at, { style: "long", t }),
-            })}
-          </p>
-        )}
-
-        {latestReady && <ReadyExport row={latestReady} />}
-      </div>
+      {exports.isPending ? <Skeleton className="h-9 w-40" /> : <LatestExport latest={latest} />}
     </SettingsCard>
   );
 }
 
-/**
- * A finished export. The row counts are shown because they are the receipt:
- * they let someone tell a complete export from a truncated one without opening
- * every file.
- */
+function LatestExport({ latest }: { latest: DataExport | undefined }) {
+  const t = useT();
+  if (latest && isBuilding(latest)) {
+    return (
+      <p role="status" className="flex min-h-9 items-center text-sm">
+        {t("settings.exportDataBuilding")}
+      </p>
+    );
+  }
+  const isReady = latest !== undefined && latest.files.length > 0;
+  if (isReady) return <ReadyExport row={latest} />;
+  return (
+    <div className="space-y-3">
+      {latest?.status === "failed" && (
+        <p className="text-sm text-destructive">{t("settings.exportDataFailed")}</p>
+      )}
+      <StartExport label={t("settings.exportDataAction")} variant="outline" />
+    </div>
+  );
+}
+
 function ReadyExport({ row }: { row: DataExport }) {
   const t = useT();
-  const total = Object.values(row.row_counts).reduce(
-    (sum, count) => sum + count,
-    0,
-  );
-  // #722: the server says whether a download is on offer; no list, no links.
-  const expired =
-    row.files.length === 0 || !(row.allowed_actions?.includes("download") ?? true);
-
   return (
-    <div className="space-y-2 border-t border-border-subtle pt-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        {/* Labelled rather than "Export from <time>": a just-finished export
-            renders that as "Export from now", which reads as a typo. */}
-        <p className="text-sm font-medium">{t("settings.exportDataLatest")}</p>
-        <p className="flex gap-3 text-xs tabular-nums text-muted-foreground">
-          <span>
-            {t("settings.exportDataRecords", { count: total.toLocaleString(t.locale) })}
-          </span>
-          <Timestamp at={row.completed_at ?? row.requested_at} style="long" />
-        </p>
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {row.files.map((file, index) => (
+          <Button asChild variant="outline" size="sm" key={file.name}>
+            <a href={file.url} download={file.name}>
+              <Download aria-hidden />
+              {downloadLabel(file.size_bytes ?? 0, index + 1, row.files.length, t)}
+            </a>
+          </Button>
+        ))}
+        <StartExport label={t("settings.exportDataAgain")} variant="ghost" />
       </div>
-
-      {expired ? (
-        <p className="text-sm text-muted-foreground">
-          {t("settings.exportDataExpired")}
+      {row.completed_at && row.expires_at && (
+        <p className="text-xs text-muted-foreground">
+          {t("settings.exportDataKept", {
+            made: formatCalendarDate(row.completed_at, t.locale),
+            deleted: formatCalendarDate(row.expires_at, t.locale),
+          })}
         </p>
-      ) : (
-        <>
-          <ul className="flex flex-wrap gap-2">
-            {row.files.map((file) => (
-              <li key={file.name}>
-                <a
-                  href={file.url}
-                  download={file.name}
-                  className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors duration-150 ease-out hover:bg-accent"
-                >
-                  <Download className="size-3" strokeWidth={1.75} aria-hidden />
-                  {file.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-          <ExportDataFiles exportId={row.id} />
-          {row.expires_at && (
-            <p className="text-xs text-muted-foreground">
-              {t("settings.exportDataLinksExpire", {
-                when: formatAbsoluteDateTime(row.expires_at, undefined, t.locale),
-              })}
-            </p>
-          )}
-        </>
       )}
     </div>
   );
+}
+
+function StartExport({ label, variant }: { label: string; variant: "outline" | "ghost" }) {
+  const t = useT();
+  const request = useRequestDataExport();
+  return (
+    <Button
+      variant={variant}
+      size="sm"
+      disabled={request.isPending}
+      onClick={() =>
+        request.mutate(undefined, {
+          onError: (cause) =>
+            toast.error(
+              cause instanceof ApiError ? cause.message : t("settings.exportDataStartFailed"),
+            ),
+        })
+      }
+    >
+      {label}
+    </Button>
+  );
+}
+
+function downloadLabel(bytes: number, number: number, total: number, t: Translate): string {
+  const size = formatBytes(bytes) ?? "";
+  if (total > 1) return t("settings.exportDataDownloadPart", { number, total, size });
+  return bytes < SIZE_WORTH_SAYING
+    ? t("settings.exportDataDownload")
+    : t("settings.exportDataDownloadSize", { size });
 }

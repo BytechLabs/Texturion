@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "exportOneZip",
+      "date": "2026-12-24",
+      "href": "/settings/workspace",
+      "en": {
+        "title": "Take all your data with you, in one zip",
+        "body": "Settings, Workspace now gives you one file: spreadsheets of your customers, texts, calls and tasks, plus every photo and voicemail in a folder for each customer. It's on your phone too."
+      },
+      "fr": {
+        "title": "Emportez toutes vos données dans un seul zip",
+        "body": "Paramètres, Espace de travail vous donne un seul fichier : clients, textos, appels et tâches en feuilles de calcul, et chaque photo et message vocal dans un dossier par client. Aussi sur votre téléphone."
+      }
+    },
+    {
       "id": "auditLogEverywhere",
       "date": "2026-12-24",
       "href": "/settings/audit-log",

@@ -1,10 +1,6 @@
 /**
- * #227 — requesting and collecting a data export.
- *
- * The building itself is asserted in workspace/export.test.ts. What these pin
- * is the route's part: that an export is admin-only, that a second click does
- * not queue a second copy of everything, and that download links are minted
- * fresh rather than stored.
+ * Requesting and collecting a data export. The building is tested in
+ * workspace/export.test.ts and the zip in export-download.test.ts.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -18,14 +14,6 @@ const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
 const MEMBER_ID = "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a";
 const EXPORT_ID = "77777777-1111-4222-8333-444444444444";
-const PHOTO_ID = "88888888-1111-4222-8333-444444444444";
-const PHOTO = {
-  id: PHOTO_ID,
-  file_name: "job-site.jpg",
-  content_type: "image/jpeg",
-  size_bytes: 2048,
-  storage_path: `${COMPANY_ID}/job-site.jpg`,
-};
 
 let auth: TestAuth;
 const app = buildTestApp(exportsRoutes);
@@ -93,14 +81,15 @@ function world(
     options.request ?? { outcome: "queued", export_id: EXPORT_ID },
   );
   sb.on("POST", "/rest/v1/audit_log", () => []);
+  sb.on("GET", "/rest/v1/companies", () => [{ name: "Harbour Painting", timezone: "America/Halifax" }]);
+  sb.on("POST", "/rest/v1/rpc/claim_data_exports", () => []);
 
   const storageRoute: FetchRoute = async (url, request) => {
     if (!url.pathname.startsWith("/storage/v1/object")) return undefined;
     if (url.pathname.includes("/list/")) {
       const { limit, offset } = await request.json<{ limit: number; offset: number }>();
       const files = options.files ?? [
-        { id: "part", name: "messages-0001.jsonl" },
-        { id: "manifest", name: "manifest.json" },
+        { id: "summary", name: "usage.csv" },
       ];
       return Response.json(files.slice(offset, offset + limit));
     }
@@ -111,87 +100,6 @@ function world(
   };
   return { sb, routes: [storageRoute, sb.route] };
 }
-
-describe("workspace export media", () => {
-  it("paginates file metadata before issuing any storage links", async () => {
-    const { sb, routes } = world();
-    const second = { ...PHOTO, id: "99999999-1111-4222-8333-444444444444" };
-    sb.on("POST", "/rest/v1/rpc/api_workspace_export_media", () => [PHOTO, second]);
-    stubFetch(jwksRoute(auth), ...routes);
-
-    const res = await apiRequest(app, env, await auth.token(), `/v1/exports/${EXPORT_ID}/media?limit=1`, {
-      companyId: COMPANY_ID,
-    });
-
-    expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({
-      data: [{ id: PHOTO_ID, file_name: "job-site.jpg", content_type: "image/jpeg", size_bytes: 2048 }],
-      next_cursor: PHOTO_ID,
-    });
-    expect(sb.find("POST", "/rest/v1/rpc/api_workspace_export_media")[0].body)
-      .toMatchObject({ p_company: COMPANY_ID, p_kind: "attachment", p_limit: 2 });
-    expect(sb.find("POST", "/rest/v1/rpc/claim_signed_url_egress_objects")).toHaveLength(0);
-  });
-
-  it.each([true, false])("charges egress before signing when allowance is available = %s", async (allowed) => {
-    const { sb, routes } = world();
-    let claimed = false;
-    let signed = false;
-    sb.on("POST", "/rest/v1/rpc/api_workspace_export_media", () => [PHOTO]);
-    sb.on("GET", "/rest/v1/companies", () => [{ plan: "starter", current_period_start: null }]);
-    sb.on("POST", "/rest/v1/rpc/claim_signed_url_egress_objects", () => {
-      claimed = true;
-      return { allowed, used_bytes: 2048, claimed_bytes: allowed ? 2048 : 0 };
-    });
-    stubFetch(jwksRoute(auth), (url) => {
-      if (!url.pathname.startsWith("/storage/v1/object/sign/attachments/")) return undefined;
-      signed = true;
-      expect(claimed).toBe(true);
-      return Response.json({ signedURL: "/object/sign/attachments/job-site.jpg?token=sig" });
-    }, ...routes);
-
-    const res = await apiRequest(
-      app, env, await auth.token(), `/v1/exports/${EXPORT_ID}/media/attachment/${PHOTO_ID}`,
-      { companyId: COMPANY_ID },
-    );
-
-    expect(claimed).toBe(true);
-    expect(signed).toBe(allowed);
-    expect(res.ok).toBe(allowed);
-    expect(sb.find("POST", "/rest/v1/rpc/claim_signed_url_egress_objects")[0].body)
-      .toMatchObject({ p_objects: [{ bucket: "attachments", bytes: 2048 }] });
-    const body = await res.json<{ url?: string }>();
-    expect(body.url?.includes("download=job-site.jpg")).toBe(allowed ? true : undefined);
-  });
-
-  it("refuses files after the export expires", async () => {
-    const { sb, routes } = world({ rows: [readyRow({ expires_at: "2020-01-01T00:00:00Z" })] });
-    stubFetch(jwksRoute(auth), ...routes);
-    const res = await apiRequest(app, env, await auth.token(), `/v1/exports/${EXPORT_ID}/media`, {
-      companyId: COMPANY_ID,
-    });
-    expect(res.status).toBe(404);
-    expect(sb.find("POST", "/rest/v1/rpc/api_workspace_export_media")).toHaveLength(0);
-  });
-
-  it("refuses all links from a revoked export even before its lease expires", async () => {
-    const { sb, routes } = world({
-      rows: [readyRow({ erasure_revoked_at: new Date().toISOString() })],
-    });
-    stubFetch(jwksRoute(auth), ...routes);
-    const media = await apiRequest(app, env, await auth.token(), `/v1/exports/${EXPORT_ID}/media`, {
-      companyId: COMPANY_ID,
-    });
-    expect(media.status).toBe(404);
-    expect(sb.find("POST", "/rest/v1/rpc/api_workspace_export_media")).toHaveLength(0);
-
-    const archive = await apiRequest(app, env, await auth.token(), `/v1/exports/${EXPORT_ID}`, {
-      companyId: COMPANY_ID,
-    });
-    expect(archive.status).toBe(200);
-    await expect(archive.json()).resolves.toMatchObject({ allowed_actions: [], files: [] });
-  });
-});
 
 describe("POST /v1/exports", () => {
   it("queues one and records it as the privileged act it is", async () => {
@@ -214,6 +122,17 @@ describe("POST /v1/exports", () => {
       action: "contacts.exported",
       target_type: "data_export",
       target_id: EXPORT_ID,
+    });
+  });
+
+  it("starts building without waiting for the scheduled run", async () => {
+    const { sb, routes } = world();
+    stubFetch(jwksRoute(auth), ...routes);
+
+    await apiRequest(app, env, await auth.token(), "/v1/exports", { method: "POST", companyId: COMPANY_ID });
+
+    await vi.waitFor(() => {
+      expect(sb.find("POST", "/rest/v1/rpc/claim_data_exports")).toHaveLength(1);
     });
   });
 
@@ -274,25 +193,52 @@ describe("GET /v1/exports", () => {
     expect(filters).toEqual(expectedFilters);
   });
 
-  it("mints a download link per file, fresh", async () => {
-    const { routes } = world();
+  it("offers a workspace export as one zip named after the business", async () => {
+    const { routes } = world({ rows: [readyRow({ zip_sizes: [48_000_000] })] });
     stubFetch(jwksRoute(auth), ...routes);
 
-    const res = await apiRequest(app, env, await auth.token(), "/v1/exports", {
+    const res = await apiRequest(app, env, await auth.token(), "/v1/exports?kind=workspace", {
       companyId: COMPANY_ID,
     });
+
     expect(res.status).toBe(200);
-    const body = await res.json<{
-      data: { status: string; files: { name: string }[] }[];
-    }>();
-    expect(body.data[0].status).toBe("ready");
-    expect(
-      (body.data[0] as unknown as { allowed_actions: string[] }).allowed_actions,
-    ).toEqual(["download"]);
-    expect(body.data[0].files.map((file) => file.name)).toEqual([
-      "messages-0001.jsonl",
-      "manifest.json",
+    await expect(res.json()).resolves.toMatchObject({
+      data: [{
+        allowed_actions: ["download"],
+        files: [{
+          // Finished at 00:05 UTC, which is still the day before in Halifax.
+          name: "Harbour Painting 2026-07-25.zip",
+          url: expect.stringContaining(`${env.API_ORIGIN}/export-download/${EXPORT_ID}/1?until=`),
+          size_bytes: 48_000_000,
+        }],
+      }],
+    });
+  });
+
+  it("numbers the zips when one would be too big", async () => {
+    const { routes } = world({ rows: [readyRow({ zip_sizes: [900, 800] })] });
+    stubFetch(jwksRoute(auth), ...routes);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/exports?kind=workspace", {
+      companyId: COMPANY_ID,
+    });
+
+    const { data } = await res.json<{ data: { files: { name: string }[] }[] }>();
+    expect(data[0].files.map(({ name }) => name)).toEqual([
+      "Harbour Painting 2026-07-25 (1).zip",
+      "Harbour Painting 2026-07-25 (2).zip",
     ]);
+  });
+
+  it("offers nothing once a customer in the export has been erased", async () => {
+    const { routes } = world({ rows: [readyRow({ erasure_revoked_at: new Date().toISOString() })] });
+    stubFetch(jwksRoute(auth), ...routes);
+
+    const res = await apiRequest(app, env, await auth.token(), `/v1/exports/${EXPORT_ID}`, {
+      companyId: COMPANY_ID,
+    });
+
+    await expect(res.json()).resolves.toMatchObject({ allowed_actions: [], files: [] });
   });
 
   it("#581/C13: a bookkeeper collects the usage summary they asked for", async () => {
@@ -393,9 +339,12 @@ describe("GET /v1/exports", () => {
 
   it("signs files past the old 200-file listing limit", async () => {
     const files = Array.from({ length: 203 }, (_, index) => ({
-      id: String(index), name: `messages-${index}.jsonl`,
+      id: String(index), name: `messages-${index}.csv`,
     }));
-    const { routes } = world({ files: [{ id: null, name: "folder.with.dots" }, ...files] });
+    const { routes } = world({
+      rows: [readyRow({ kind: "conversation_history" })],
+      files: [{ id: null, name: "folder.with.dots" }, ...files],
+    });
     stubFetch(jwksRoute(auth), ...routes);
 
     const res = await apiRequest(app, env, await auth.token(), `/v1/exports/${EXPORT_ID}`, {
@@ -408,8 +357,11 @@ describe("GET /v1/exports", () => {
 
   it("signs the published files and skips objects from an earlier build attempt", async () => {
     const { routes } = world({
-      rows: [readyRow({ stored_files: { "manifest.json": "winning-lease-manifest.json" } })],
-      files: [{ id: "stale-file", name: "abandoned-lease-manifest.json" }],
+      rows: [readyRow({
+        kind: "usage_summary",
+        stored_files: { "usage.csv": "winning-lease-usage.csv" },
+      })],
+      files: [{ id: "stale-file", name: "abandoned-lease-usage.csv" }],
     });
     stubFetch(jwksRoute(auth), ...routes);
 
@@ -420,8 +372,8 @@ describe("GET /v1/exports", () => {
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toMatchObject({
       files: [{
-        name: "manifest.json",
-        url: expect.stringContaining("winning-lease-manifest.json?token=sig&download=manifest.json"),
+        name: "usage.csv",
+        url: expect.stringContaining("winning-lease-usage.csv?token=sig&download=usage.csv"),
       }],
     });
   });

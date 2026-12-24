@@ -1,5 +1,7 @@
 export interface ExportTable {
   table: string;
+  /** What the spreadsheet is called. */
+  fileName: string;
   columns: string;
   liveOnly?: boolean;
   parent?: string;
@@ -9,6 +11,7 @@ export interface ExportTable {
 export const EXPORT_TABLES: readonly ExportTable[] = [
   {
     table: "contacts",
+    fileName: "Contacts",
     columns:
       "id,phone_e164,name,email,business_name,address,notes,custom_fields," +
       "locale,timezone,consent_source,consent_at,created_at,updated_at",
@@ -16,32 +19,38 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   },
   {
     table: "contact_phones",
+    fileName: "Contact phone numbers",
     columns: "id,contact_id,phone_e164,label,created_at",
     parent: "contacts",
   },
   {
     table: "contact_addresses",
+    fileName: "Contact addresses",
     columns: "id,contact_id,address,label,is_primary,created_at,updated_at",
     parent: "contacts",
   },
   {
     table: "contact_tags",
+    fileName: "Contact tags",
     columns: "contact_id,tag_id,created_at",
     parent: "contacts",
     key: ["contact_id", "tag_id"],
   },
   {
     table: "contact_field_defs",
+    fileName: "Contact fields",
     columns: "id,key,kind,label,options,position,updated_at",
   },
   {
     table: "conversations",
+    fileName: "Conversations",
     columns:
       "id,contact_id,phone_number_id,assigned_user_id,status,is_spam,last_message_at,closed_at,created_at",
     liveOnly: true,
   },
   {
     table: "messages",
+    fileName: "Messages",
     columns:
       "id,conversation_id,direction,body,status,sent_by_user_id,done_at,created_at,source," +
       "reaction_emoji,reaction_to_message_id,reaction_removed",
@@ -50,11 +59,13 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   },
   {
     table: "scheduled_messages",
+    fileName: "Scheduled messages",
     columns: "id,conversation_id,task_id,body,send_at,status,created_by,origin,created_at",
     parent: "conversations",
   },
   {
     table: "tasks",
+    fileName: "Tasks",
     columns:
       "id,number,contact_id,conversation_id,message_id,source_call_id,title,description," +
       "assigned_user_id,created_by_user_id,priority,due_at,done_at,done_by_user_id," +
@@ -65,23 +76,27 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   },
   {
     table: "task_schedule_blocks",
+    fileName: "Bookings",
     columns: "id,task_id,assignee_id,starts_at,ends_at,locked",
     parent: "tasks",
   },
   {
     table: "task_assignees",
+    fileName: "Task people",
     columns: "task_id,user_id,added_by,added_at",
     parent: "tasks",
     key: ["task_id", "user_id"],
   },
   {
     table: "task_comments",
+    fileName: "Task comments",
     columns: "id,task_id,author_user_id,body,created_at,edited_at",
     liveOnly: true,
     parent: "tasks",
   },
   {
     table: "task_series",
+    fileName: "Repeating tasks",
     columns:
       "id,contact_id,conversation_id,title,description,assigned_user_id,assignee_ids,priority," +
       "addr_street,addr_unit,addr_city,addr_state,addr_postal_code,addr_country," +
@@ -90,6 +105,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   },
   {
     table: "calls",
+    fileName: "Calls",
     columns:
       "id,contact_id,conversation_id,caller_e164,caller_name,direction,outcome," +
       "answered_by_user_id,voicemail_seconds,voicemail_transcript,voicemail_deleted_at,started_at,ended_at",
@@ -97,12 +113,14 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   },
   {
     table: "quotes",
+    fileName: "Quotes",
     columns:
       "id,contact_id,conversation_id,message_id,created_by,amount_cents,currency,description," +
       "status,created_at,sent_at,viewed_at,decided_at,expires_at",
   },
   {
     table: "payment_requests",
+    fileName: "Payment requests",
     columns:
       "id,contact_id,conversation_id,message_id,created_by,amount_cents,currency,description," +
       "status,amount_received_cents,amount_refunded_cents,created_at,paid_at,refunded_at,cancelled_at," +
@@ -110,24 +128,29 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   },
   {
     table: "job_ratings",
+    fileName: "Ratings",
     columns:
       "id,contact_id,conversation_id,task_id,rated_user_id,score,asked_at,answered_at,created_at",
   },
   {
     table: "company_members",
+    fileName: "Team",
     columns: "id,user_id,role,created_at,deactivated_at",
   },
   {
     table: "templates",
+    fileName: "Templates",
     columns: "id,name,body,created_at,updated_at,deleted_at",
   },
-  { table: "tags", columns: "id,name,color,created_at" },
+  { table: "tags", fileName: "Tags", columns: "id,name,color,created_at" },
   {
     table: "opt_outs",
+    fileName: "Opted out",
     columns: "id,phone_e164,source,created_at,revoked_at",
   },
   {
     table: "attachments",
+    fileName: "Files",
     columns:
       "id,conversation_id,owner_type,owner_id,file_name,content_type,size_bytes,storage_path,created_at",
     liveOnly: true,
@@ -135,6 +158,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   },
   {
     table: "message_attachments",
+    fileName: "Files in texts",
     columns: "id,message_id,content_type,size_bytes,storage_path,created_at",
     parent: "messages",
   },
