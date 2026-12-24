@@ -334,6 +334,9 @@ begin
   insert into public.task_comments
     (company_id, task_id, author_user_id, body, created_at)
   values (v_c1, v_open, v_owner, 'Ask Sam about it', v_t0 + interval '1 hour');
+  -- A photo with nothing written.
+  insert into public.task_comments (company_id, task_id, author_user_id, body, deleted_at)
+  values (v_c1, v_open, v_owner, '', now());
 
   -- ---- the owner sees everything (no hidden numbers) ------------------------
   r := public.api_task_activity(v_c1, v_linked);

@@ -142,7 +142,7 @@ private struct TaskNoteRow: View {
                 Button { save() } label: {
                     Text(text("contactsTasks.commentSave")).frame(minHeight: 44)
                 }
-                .disabled(saving || draft.wrappedValue.isBlank)
+                .disabled(saving || (draft.wrappedValue.isBlank && note.attachments?.isEmpty != false))
                 Button { model.commentEdit = nil } label: {
                     Text(text("common.cancel")).frame(minHeight: 44)
                 }

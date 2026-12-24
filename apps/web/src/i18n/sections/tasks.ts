@@ -236,12 +236,10 @@ export const tasksEn = {
   attachFilesAria: "Attach files to this note",
   notePlaceholder: "Add a note",
   notePost: "Post",
-  noteFilesAllFailed:
-    "Your note was posted, but its files didn't upload. Add them again " +
-    "from the note's menu in the conversation.",
-  noteFilesSomeFailed:
-    "Your note was posted, but {failed} of {total} files didn't upload. " +
-    "Add them again from the note's menu in the conversation.",
+  noteFileFailed:
+    "Your note is posted, but a file didn't upload. Send it again.",
+  noteFilesFailed:
+    "Your note is posted, but {count} files didn't upload. Send them again.",
   address: "Address",
   addrFromMessage: "From the message",
   addrFromContact: "From the contact",
@@ -712,14 +710,12 @@ export const tasksFr: Translated<typeof tasksEn> = {
   attachFilesAria: "Joindre des fichiers à cette note",
   notePlaceholder: "Ajouter une note",
   notePost: "Publier",
-  noteFilesAllFailed:
-    "Votre note est publiée, mais ses fichiers n'ont pas été téléversés. " +
-    "Ajoutez-les de nouveau depuis le menu de la note dans la " +
-    "conversation.",
-  noteFilesSomeFailed:
-    "Votre note est publiée, mais {failed} fichiers sur {total} n'ont pas " +
-    "été téléversés. Ajoutez-les de nouveau depuis le menu de la note dans " +
-    "la conversation.",
+  noteFileFailed:
+    "Votre note est publiée, mais un fichier n'a pas été téléversé. " +
+    "Envoyez-le de nouveau.",
+  noteFilesFailed:
+    "Votre note est publiée, mais {count} fichiers n'ont pas été téléversés. " +
+    "Envoyez-les de nouveau.",
   address: "Adresse",
   addrFromMessage: "D'après le message",
   addrFromContact: "D'après le client",
