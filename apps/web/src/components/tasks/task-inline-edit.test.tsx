@@ -43,7 +43,7 @@ afterEach(cleanup);
 
 it("says when a task is due, and that pressing it changes that", () => {
   render(<InlineWhen task={{ ...task, due_on: "2099-11-27" }} />);
-  const button = screen.getByRole("button", { name: `Nov 27, 2099, ${EN.tasks.changeDueAria}` });
+  const button = screen.getByRole("button", { name: `Due Nov 27, 2099, ${EN.tasks.changeDueAria}` });
   expect(button.textContent).toBe("Due Nov 27, 2099");
 });
 

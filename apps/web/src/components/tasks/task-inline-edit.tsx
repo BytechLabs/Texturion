@@ -101,7 +101,7 @@ function InlineDue({ task, now, underHeading }: WhenProps & { now: Date }) {
         <button
           type="button"
           aria-label={due
-            ? `${formatWhen(due, now, t)}, ${t(overdue ? "tasks.changeDueOverdueAria" : "tasks.changeDueAria")}`
+            ? `${t("tasks.dueWhen", { when: shown || formatWhen(due, now, t) })}, ${t(overdue ? "tasks.changeDueOverdueAria" : "tasks.changeDueAria")}`
             : t("tasks.setDue")}
           onClick={(e) => e.stopPropagation()}
           className={cn(
