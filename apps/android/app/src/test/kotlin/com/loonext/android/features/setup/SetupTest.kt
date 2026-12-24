@@ -207,10 +207,13 @@ class SetupTest {
         waitForText("Continue to payment")
         button("Starter").assertIsSelected()
         press("Continue to payment")
-        compose.waitUntil(10_000) { sent.isNotEmpty() }
-        compose.waitForIdle()
+        val app = shadowOf(compose.activity)
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            app.peekNextStartedActivity() != null
+        }
         assertEquals("""POST /v1/billing/checkout?return_to=android {"plan":"starter","expected_currency":"usd"}""", sent.single())
-        assertEquals(PAYMENT_PAGE, shadowOf(compose.activity).nextStartedActivity.dataString)
+        assertEquals(PAYMENT_PAGE, app.nextStartedActivity.dataString)
 
         answers["POST /v1/billing/confirm-checkout"] = """{"confirmed":false}"""
         leaveAndComeBack()
