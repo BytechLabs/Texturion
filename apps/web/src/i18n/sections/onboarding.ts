@@ -496,6 +496,19 @@ export const onboardingEn = {
   authHelpPrompt: "Trouble signing in?",
   authHelpLink: "Contact support",
 
+  // ── A closed workspace ────────────────────────────────────────────────────
+  tabClosed: "Closed workspace",
+  closedTitle: "{name} is closed",
+  closedForOwner:
+    "It will be erased on {date}. Until then you can reopen it and get everything back, phone numbers included.",
+  closedForCrew: "The owner can reopen it until {date}. After that it is erased.",
+  closedPlanRenews: "Your plan picks up where it left off and renews on {date}.",
+  reopenWorkspace: "Reopen {name}",
+  reopening: "Reopening…",
+  reopenFailed: "Couldn't reopen it. Try again in a moment.",
+  startNewWorkspace: "Start a new workspace",
+  backToWorkspace: "Back to {name}",
+
   // ── Invites ───────────────────────────────────────────────────────────────
   aLoonextWorkspace: "a Loonext workspace",
   inviteBannerText: "You've been invited to join",
@@ -1061,6 +1074,19 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   // ── Help on the front door (WCAG 3.2.6) ────────────────────────────────────
   authHelpPrompt: "Un problème de connexion?",
   authHelpLink: "Contacter l'assistance",
+
+  // ── A closed workspace ────────────────────────────────────────────────────
+  tabClosed: "Espace de travail fermé",
+  closedTitle: "{name} est fermé",
+  closedForOwner:
+    "Cet espace de travail sera effacé le {date}. D’ici là, vous pouvez le rouvrir et tout retrouver, y compris vos numéros de téléphone.",
+  closedForCrew: "Le propriétaire peut le rouvrir jusqu’au {date}. Ensuite, il sera effacé.",
+  closedPlanRenews: "Votre forfait reprend là où il en était et se renouvelle le {date}.",
+  reopenWorkspace: "Rouvrir {name}",
+  reopening: "Réouverture…",
+  reopenFailed: "Impossible de le rouvrir. Réessayez dans un moment.",
+  startNewWorkspace: "Créer un nouvel espace de travail",
+  backToWorkspace: "Retour à {name}",
 
   // ── Invites ───────────────────────────────────────────────────────────────
   aLoonextWorkspace: "un espace de travail Loonext",

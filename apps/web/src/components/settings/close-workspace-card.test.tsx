@@ -3,9 +3,8 @@
  *
  * #594 — the confirmation gate in front of closing the workspace.
  *
- * This card ends a business's account: everyone is signed out now, the number
- * goes back to the phone company now, and after 30 days nobody can undo any of
- * it. Being the owner is what a stolen session already is, so the server refuses
+ * This card ends a business's account: everyone is signed out now, and after 30
+ * days nobody can undo any of it. Being the owner is what a stolen session already is, so the server refuses
  * on a role check alone and asks who is actually pressing this (#537). These
  * tests run in a real DOM because the thing that can be wrong is not on screen at
  * all — it is WHERE the six digits get sent, and whether a refused code says so
@@ -122,10 +121,6 @@ const COMPANY = {
 const CLOSED = {
   already_closed: false,
   purge_after: "2026-09-09T12:00:00Z",
-  sessions_ended: 3,
-  push_devices_removed: 2,
-  numbers_released: 1,
-  subscription_cancelled: true,
   receipt_emailed: true,
 };
 
@@ -165,15 +160,12 @@ function captureAttempts() {
 }
 
 /**
- * Mount, type the workspace name, and press the destructive button. What the
- * server does about it is whatever the test told `mutate` to do.
+ * Mount, open the dialog, and press the destructive button. What the server
+ * does about it is whatever the test told `mutate` to do.
  */
 function pressClose() {
   mount(<CloseWorkspaceCard company={COMPANY} />);
   fireEvent.click(screen.getByRole("button", { name: "Close this workspace" }));
-  fireEvent.change(screen.getByLabelText(/to confirm/i), {
-    target: { value: COMPANY.name },
-  });
   fireEvent.click(screen.getByRole("button", { name: "Close workspace" }));
 }
 
@@ -230,17 +222,6 @@ describe("CloseWorkspaceCard, when the server asks who is doing this", () => {
     fireEvent.click(exportFirst);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(mutate).not.toHaveBeenCalled();
-  });
-
-  it("takes the business name in any case", () => {
-    mount(<CloseWorkspaceCard company={COMPANY} />);
-    fireEvent.click(screen.getByRole("button", { name: "Close this workspace" }));
-    const close = screen.getByRole<HTMLButtonElement>("button", { name: "Close workspace" });
-    const field = screen.getByLabelText(/to confirm/i);
-    fireEvent.change(field, { target: { value: "Alvarez" } });
-    expect(close.disabled).toBe(true);
-    fireEvent.change(field, { target: { value: " alvarez plumbing" } });
-    expect(close.disabled).toBe(false);
   });
 
   it("gives the digits somewhere to be typed", () => {

@@ -33,6 +33,21 @@ final class SetupTests: XCTestCase {
 
     // MARK: - What is sent
 
+    func testReopeningAsksForThatWorkspaceAndSaysWhetherItsPlanRuns() async throws {
+        let server = AnsweringServer(["POST /v1/company/reopen": #"{"plan_running":false}"#])
+        let graph = AppGraph(sessionStore: signedInStore(), transport: server)
+        let reopened = try await graph.meApi.reopenWorkspace("c1")
+
+        XCTAssertFalse(reopened.plan_running)
+        let sent = await server.sent
+        XCTAssertEqual(sent.map(\.route), ["POST /v1/company/reopen"])
+    }
+
+    func testAnAnswerWithoutClosedWorkspacesStillReads() throws {
+        let answer = #"{"user_id":"u1","display_name":"Jo Painter","memberships":[]}"#
+        XCTAssertTrue(try JSONDecoder().decode(Me.self, from: Data(answer.utf8)).closed_workspaces.isEmpty)
+    }
+
     func testAUsBusinessIsMadeWithItsNumberAndUsTexting() async throws {
         let server = AnsweringServer(["POST /v1/companies": #"{"id":"c1"}"#])
         let number = NumberPick(country: "US", areaCode: "512", e164: "+15125550101")
@@ -139,6 +154,18 @@ final class SetupTests: XCTestCase {
             note: nil
         )
         try await picture("setup invited", WorkspaceSetup(me: me, invites: [invite]), until: nil)
+        let closed = ClosedWorkspace(
+            company_id: "c8",
+            name: "Harbour Painting",
+            role: MemberRole.owner,
+            erased_on: "2027-01-23T18:00:00Z",
+            plan_renews_on: "2027-01-08T18:00:00Z"
+        )
+        let owner = Me(
+            user_id: "u1", display_name: "Jo Painter", memberships: [], closed_workspaces: [closed],
+            email_state: nil, company: nil
+        )
+        try await picture("setup closed", WorkspaceSetup(me: owner), until: nil)
         try await picture("setup business", WorkspaceSetup(me: me), until: "GET /v1/available-numbers")
         try await picture("setup plan", WorkspaceSetup(me: me, companyId: "c1"), until: "GET /v1/port-requests")
     }
@@ -161,6 +188,7 @@ final class SetupTests: XCTestCase {
                 setup: setup,
                 onWorkspaceMade: { _ in },
                 onJoin: { _, _ in },
+                onReopen: { _ in },
                 onRecheck: {},
                 onSignOut: {}
             )

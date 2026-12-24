@@ -198,6 +198,10 @@ enum ApiErrorStrings {
                 "Use multipart/form-data to upload the letter of authorization or a bill.",
             "apiRefusals.workspaceNumberCountry":
                 "The number is from {numberCountry}. Your workspace is registered in {workspaceCountry}.",
+            "apiRefusals.workspaceBeingErased":
+                "This workspace is being erased and can't be reopened.",
+            "apiRefusals.workspaceReopenOwnerOnly":
+                "Only the owner can reopen this workspace.",
             "apiRefusals.billingAccountRequired":
                 "No billing account yet — complete checkout first.",
             "apiRefusals.billingDowngradeReleaseNumber":
@@ -570,6 +574,10 @@ enum ApiErrorStrings {
                 "Utilisez multipart/form-data pour téléverser la lettre d’autorisation ou une facture.",
             "apiRefusals.workspaceNumberCountry":
                 "Ce numéro provient du pays {numberCountry}. Votre espace de travail est inscrit dans le pays {workspaceCountry}.",
+            "apiRefusals.workspaceBeingErased":
+                "Cet espace de travail est en cours d’effacement et ne peut plus être rouvert.",
+            "apiRefusals.workspaceReopenOwnerOnly":
+                "Seul le propriétaire peut rouvrir cet espace de travail.",
             "apiRefusals.billingAccountRequired":
                 "Terminez le paiement initial pour créer votre compte de facturation.",
             "apiRefusals.billingDowngradeReleaseNumber":

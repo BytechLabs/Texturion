@@ -426,6 +426,18 @@ describe("notifyInboundMessage (§8)", () => {
     expect(world.push.calls).toHaveLength(0);
     expect(world.sb.find("GET", "/rest/v1/company_members")).toHaveLength(0);
   });
+
+  it("tells nobody about a text to a closed workspace's number", async () => {
+    const world = buildWorld({ members: [] });
+    stubFetch(...world.routes);
+
+    await notifyInboundMessage(env, INPUT);
+
+    const [members] = world.sb.find("GET", "/rest/v1/company_members");
+    expect(members.url.searchParams.get("companies.deleted_at")).toBe("is.null");
+    expect(world.resend.calls).toHaveLength(0);
+    expect(world.push.calls).toHaveLength(0);
+  });
 });
 
 // ---------------------------------------------------------------------------

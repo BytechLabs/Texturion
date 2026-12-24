@@ -211,6 +211,12 @@ struct OwnedWorkspace: Codable, Sendable {
     let name: String
 }
 
+/// POST /v1/company/reopen.
+struct ReopenedWorkspace: Codable, Sendable {
+    /// False when the plan ended while it was closed, so it has to be started again.
+    let plan_running: Bool
+}
+
 /// DELETE /v1/account (#346).
 struct AccountDeletionResult: Codable, Sendable {
     let deleted: Bool

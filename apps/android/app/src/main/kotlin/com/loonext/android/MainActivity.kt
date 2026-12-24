@@ -539,6 +539,9 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
                 state = current,
                 onWorkspaceMade = root::openNewWorkspace,
                 onJoin = root::join,
+                onReopen = { companyId ->
+                    root.reopen(companyId) { deepLinks.value = DeepLink.Settings(SettingsSection.Billing) }
+                },
                 onRecheck = root::recheck,
                 onRefresh = root::retry,
                 onSignOut = root::signOut,
@@ -1352,6 +1355,7 @@ private fun ReadyShell(
             onOpenSettings = { push(Overlay.Settings()) },
             onOpenTrash = { openTrash() },
             onSwitchWorkspace = root::switchWorkspace,
+            onOpenClosedWorkspace = root::showClosedWorkspaces,
             onSignOut = root::signOut,
             onDismiss = { sheetOpen = false },
         )

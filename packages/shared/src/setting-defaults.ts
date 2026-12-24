@@ -141,6 +141,7 @@ export const COMPANY_COLUMNS_NOT_SETTINGS = {
   updated_at: "a record of when something happened",
   deleted_at: "workspace closure",
   purge_after: "workspace closure",
+  plan_returns_on_reopen: "workspace closure",
   purged_at: "workspace closure",
   purge_receipt_email: "workspace closure",
   purge_receipt_email_id: "workspace closure",

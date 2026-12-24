@@ -41,7 +41,7 @@ import com.loonext.android.ui.common.contentMaxWidth
 /** A number at another carrier, checked and ready to bring over. */
 internal data class MovingNumber(val e164: String, val check: PortabilityCheck)
 
-/** What a signed-in person sees until they're in a workspace that pays: join a team, or set up a business. */
+/** What a signed-in person sees until they're in a workspace that pays: reopen theirs, join a team, or set up a business. */
 @Composable
 internal fun Setup(
     repo: SettingsRepository,
@@ -49,6 +49,7 @@ internal fun Setup(
     /** Makes a new workspace the active one, which moves [state] on. */
     onWorkspaceMade: suspend (companyId: String) -> Unit,
     onJoin: (Invite, name: String) -> Unit,
+    onReopen: (companyId: String) -> Unit,
     onRecheck: suspend () -> Unit,
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
@@ -70,9 +71,20 @@ internal fun Setup(
         return repo.company(id).also { company = it }
     }
 
-    val invited = (state as? RootState.NeedsWorkspace)?.takeIf { it.invites.isNotEmpty() && !wantsOwnBusiness }
+    val undecided = (state as? RootState.NeedsWorkspace)?.takeUnless { wantsOwnBusiness }
+    val closed = undecided?.takeIf { it.me.closed_workspaces.isNotEmpty() }
+    val invited = undecided?.takeIf { it.invites.isNotEmpty() }
     val movingNumber = moving
     when {
+        closed != null -> ClosedStep(
+            step = closed,
+            onReopen = onReopen,
+            onJoin = onJoin,
+            onStartNew = { wantsOwnBusiness = true },
+            onRefresh = onRefresh,
+            onSignOut = onSignOut,
+        )
+
         invited != null -> InvitedStep(
             step = invited,
             onJoin = onJoin,
@@ -110,7 +122,9 @@ internal fun Setup(
             },
             onBack = when {
                 companyId != null -> ({ changesBusiness = false })
-                state is RootState.NeedsWorkspace && state.invites.isNotEmpty() -> ({ wantsOwnBusiness = false })
+                state is RootState.NeedsWorkspace &&
+                    (state.invites.isNotEmpty() || state.me.closed_workspaces.isNotEmpty()) ->
+                    ({ wantsOwnBusiness = false })
                 else -> null
             },
             onSignOut = onSignOut,

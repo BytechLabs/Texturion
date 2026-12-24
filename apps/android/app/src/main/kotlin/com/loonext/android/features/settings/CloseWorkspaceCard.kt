@@ -1,11 +1,8 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -27,15 +23,12 @@ import kotlinx.coroutines.launch
 private const val CLOSE_WORKSPACE = "close_workspace"
 
 private val CONSEQUENCES = listOf(
-    "settings.closeWorkspaceNumberReleased",
+    "settings.closeWorkspaceKept",
     "settings.closeWorkspaceErased",
     "settings.closeWorkspaceRecordsKept",
 )
 
-/**
- * The owner ends the business's account. Its phone numbers can't be got back, so the
- * owner types the business's name first, and then the server wants a code.
- */
+/** The owner ends the business's account, once the server has checked who is asking. */
 @Composable
 internal fun CloseWorkspaceCard(scope: SettingsScope, workspaceName: String, onClosed: () -> Unit) {
     var isAsking by remember { mutableStateOf(false) }
@@ -115,7 +108,7 @@ internal fun CloseWorkspaceCard(scope: SettingsScope, workspaceName: String, onC
     }
 }
 
-/** What closing does, and the business's name to type before the button works. */
+/** What closing does, before it is done. */
 @Composable
 private fun CloseWorkspaceDialog(
     workspaceName: String,
@@ -124,7 +117,6 @@ private fun CloseWorkspaceDialog(
     onKeep: () -> Unit,
     onClose: () -> Unit,
 ) {
-    var typedName by remember { mutableStateOf("") }
     ConfirmDialog(
         title = t("settings.closeWorkspaceConfirmTitle", "name" to workspaceName),
         body = t("settings.closeWorkspaceConfirmDescription"),
@@ -132,7 +124,6 @@ private fun CloseWorkspaceDialog(
         destructive = true,
         pending = isClosing,
         error = error,
-        confirmEnabled = isNameTyped(typedName, workspaceName),
         dismissLabel = t("settings.closeWorkspaceKeep"),
         onDismiss = onKeep,
         onConfirm = onClose,
@@ -145,19 +136,7 @@ private fun CloseWorkspaceDialog(
                 LinkButton(onClick = onKeep, enabled = !isClosing) {
                     Text(t("settings.closeWorkspaceExportFirst"))
                 }
-                OutlinedTextField(
-                    value = typedName,
-                    onValueChange = { typedName = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    enabled = !isClosing,
-                    label = { Text(t("settingsMore.typeToConfirm", "text" to workspaceName)) },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                )
             }
         },
     )
 }
-
-/** In any case, because phone keyboards add capitals of their own. */
-internal fun isNameTyped(typed: String, name: String): Boolean = typed.trim().equals(name.trim(), ignoreCase = true)

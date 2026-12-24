@@ -12,6 +12,7 @@ import { MobileAccountSheetBody } from "./mobile-account-sheet";
  */
 const state = {
   memberships: [{ company_id: "co-1", name: "Bytech Labs" }],
+  closedWorkspaces: [] as { company_id: string; name: string }[],
   unread: 0,
 };
 
@@ -28,6 +29,7 @@ vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({
     membership: state.memberships[0],
     memberships: state.memberships,
+    closedWorkspaces: state.closedWorkspaces,
     switchCompany: vi.fn(),
     displayName: "Rehman",
   }),
@@ -58,6 +60,7 @@ const noop = () => undefined;
 
 beforeEach(() => {
   state.memberships = [{ company_id: "co-1", name: "Bytech Labs" }];
+  state.closedWorkspaces = [];
   state.unread = 0;
 });
 
@@ -119,5 +122,18 @@ describe("MobileAccountSheetBody (#100)", () => {
     );
     expect(multi).toContain("Workspaces");
     expect(multi).toContain("Acme Plumbing");
+  });
+
+  it("lists a workspace they closed, so it can be reopened", () => {
+    state.closedWorkspaces = [{ company_id: "co-3", name: "Harbour Painting" }];
+    const html = renderToStaticMarkup(
+      <MobileAccountSheetBody
+        onClose={noop}
+        onNavigateClose={noop}
+        onFeedOpened={noop}
+      />,
+    );
+    expect(html).toContain("Harbour Painting");
+    expect(html).toContain("Closed");
   });
 });

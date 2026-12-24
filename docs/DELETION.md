@@ -33,16 +33,19 @@ experiences as deletion:
 2. Every member's sessions end and their push registrations go (the machinery
    from #276 — `api_revoke_user_sessions`, `push_subscriptions`,
    `device_push_tokens`).
-3. The workspace stops resolving: it is gone from `/v1/me`, from every
-   workspace switcher, and from every read path.
-4. The Telnyx number is released, and the Stripe subscription is cancelled.
-   Both are chargeable and neither should wait 30 days.
+3. The workspace stops resolving for reads and writes. `/v1/me` lists it under
+   `closed_workspaces`, with the day it is erased.
+4. Its phone numbers are suspended and held, and its plan is set to end with the
+   period already paid for. Nothing is charged while it is closed.
 
-Nothing is erased yet, and the customer is told exactly that.
+Nothing is erased yet, and the customer is told exactly that. The owner can undo
+all of it with `POST /v1/company/reopen` (D206).
 
 **Phase 2 — the erasure (resumable job, after the window).** The order below,
 running in batches with a recorded position, so an interrupted run resumes
-rather than restarting or stranding the workspace half-erased.
+rather than restarting or stranding the workspace half-erased. The phone numbers
+and the texting campaign go back to Telnyx first, while the rows that name them
+still exist.
 
 Reversal is possible at any point in phase 1 and impossible once phase 2 starts.
 

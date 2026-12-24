@@ -19,6 +19,7 @@ struct AccountSheet: View {
     let onOpenNotifications: @MainActor () -> Void
     let onOpenSettings: @MainActor () -> Void
     let onSwitchWorkspace: @MainActor (String) -> Void
+    let onOpenClosedWorkspace: @MainActor () -> Void
     let onSignOut: @MainActor () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -46,6 +47,10 @@ struct AccountSheet: View {
             : me.display_name
     }
 
+    private var closedWorkspaces: [ClosedWorkspace] {
+        me.closed_workspaces.filter { $0.role == MemberRole.owner }
+    }
+
     private var activeNumbers: [PhoneNumberSummary] {
         me.company?.numbers.filter {
             $0.status == NumberStatus.active && $0.number_e164 != nil
@@ -61,8 +66,8 @@ struct AccountSheet: View {
                     numbersCard
                 }
 
-                // Workspace switcher only when >1 membership.
-                if me.memberships.count > 1 {
+                // Workspace switcher only when there is another, or one they can reopen.
+                if me.memberships.count + closedWorkspaces.count > 1 {
                     workspacesCard
                 }
 
@@ -143,40 +148,57 @@ struct AccountSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(
                 label: AppStrings.translate(appLocale, "shell.workspaces"),
-                count: me.memberships.count
+                count: me.memberships.count + closedWorkspaces.count
             )
             PaperCard {
                 ForEach(Array(me.memberships.enumerated()), id: \.element.company_id) { index, workspace in
                     if index > 0 { RowDivider() }
-                    Button {
-                        guard workspace.company_id != companyId else { return }
+                    let isCurrent = workspace.company_id == companyId
+                    workspaceRow(
+                        workspace.name,
+                        chip: isCurrent
+                            ? DsChip(text: AppStrings.translate(appLocale, "shell.currentWorkspace")) : nil
+                    ) {
                         onSwitchWorkspace(workspace.company_id)
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 10) {
-                            InitialsAvatar(name: workspace.name, size: 30)
-                            Text(workspace.name)
-                                .font(.golos(13.5, weight: .semibold))
-                                .foregroundStyle(BrandColor.ink)
-                            Spacer()
-                            if workspace.company_id == companyId {
-                                DsChip(
-                                    text: AppStrings.translate(
-                                        appLocale,
-                                        "shell.currentWorkspace"
-                                    )
-                                )
-                            }
-                        }
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 11)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .disabled(workspace.company_id == companyId)
+                    .disabled(isCurrent)
+                }
+                ForEach(closedWorkspaces, id: \.company_id) { workspace in
+                    RowDivider()
+                    workspaceRow(
+                        workspace.name,
+                        chip: DsChip(
+                            text: AppStrings.translate(appLocale, "shell.workspaceClosed"),
+                            container: BrandColor.insetDeep,
+                            content: BrandColor.muted700
+                        ),
+                        action: onOpenClosedWorkspace
+                    )
                 }
             }
         }
+    }
+
+    private func workspaceRow(
+        _ name: String, chip: DsChip?, action: @escaping @MainActor () -> Void
+    ) -> some View {
+        Button {
+            action()
+            dismiss()
+        } label: {
+            HStack(spacing: 10) {
+                InitialsAvatar(name: name, size: 30)
+                Text(name)
+                    .font(.golos(13.5, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                Spacer()
+                chip
+            }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var themeCard: some View {
@@ -327,6 +349,7 @@ private func previewAccountSheet() -> AccountSheet {
         onOpenNotifications: {},
         onOpenSettings: {},
         onSwitchWorkspace: { _ in },
+        onOpenClosedWorkspace: {},
         onSignOut: {}
     )
 }

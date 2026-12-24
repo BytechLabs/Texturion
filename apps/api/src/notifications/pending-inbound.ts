@@ -98,9 +98,10 @@ export async function runPendingInboundNotifications(
   db = getDb(env),
 ): Promise<void> {
   const { data, error } = await db.from("messages")
-    .select("id,company_id,conversation_id,body,crew_notify_verdict,conversations!inner(contact_phone_e164)")
+    .select("id,company_id,conversation_id,body,crew_notify_verdict,conversations!inner(contact_phone_e164),companies!inner(deleted_at)")
     .eq("crew_notify_state", "pending")
     .is("deleted_at", null)
+    .is("companies.deleted_at", null)
     .gte("created_at", new Date(now.getTime() - LOOKBACK_MS).toISOString())
     .lte("created_at", new Date(now.getTime() - BACKSTOP_DELAY_MS).toISOString())
     .order("created_at")

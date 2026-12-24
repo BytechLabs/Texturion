@@ -1261,6 +1261,30 @@ describe("§9 event → state table", () => {
     });
   });
 
+  it("says nothing about a plan that is ending because its workspace was closed", async () => {
+    const harness = makeHarness([
+      ...ledgerEndpoints(),
+      endpoint("GET", /api\.stripe\.com\/v1\/subscriptions\/sub_1/, () =>
+        subscriptionFixture({ status: "active", cancelAtPeriodEnd: true }),
+      ),
+      endpoint("GET", /\/rest\/v1\/companies/, () => [{ cancel_at_period_end: false }]),
+      endpoint("PATCH", /\/rest\/v1\/companies/, () => [
+        {
+          id: COMPANY_ID,
+          name: "Acme Plumbing",
+          owner_user_id: OWNER_ID,
+          deleted_at: "2026-07-26T00:00:00+00:00",
+        },
+      ]),
+    ]);
+
+    await deliver(eventOf("customer.subscription.updated", subscriptionFixture()), harness);
+
+    expect(harness.callsTo("PATCH", /companies/)).not.toHaveLength(0);
+    expect(harness.callsTo("POST", /api\.resend\.com\/emails/)).toHaveLength(0);
+    expect(harness.callsTo("POST", /audit_log/)).toHaveLength(0);
+  });
+
   it("customer.subscription.updated syncs a plan change (upgrade rollover)", async () => {
     const harness = makeHarness([
       ...ledgerEndpoints(),

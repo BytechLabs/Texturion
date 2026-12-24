@@ -19,7 +19,6 @@ import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,11 +44,8 @@ class CloseWorkspaceCardTest {
     private var closed = 0
 
     @Test
-    fun `nothing closes until the name is typed, in any case`() {
+    fun `one press in the dialog closes it`() {
         ask()
-        type("Harbour")
-        assertTrue("Close workspace is off", SemanticsProperties.Disabled in button("Close workspace").config)
-        type(" harbour painting")
         press("Close workspace")
         waitUntil("the workspace is closed") { closed == 1 }
         assertEquals(listOf("DELETE /v1/company"), server.sent.toList())
@@ -62,7 +58,6 @@ class CloseWorkspaceCardTest {
             body = """{"error":{"code":"confirmation_code_required","message":"Enter the code."}}""",
         )
         ask()
-        type("Harbour Painting")
         press("Close workspace")
         waitUntil("the code is asked for") { hasText("Confirm it's you") }
         server.answers.remove("DELETE /v1/company")

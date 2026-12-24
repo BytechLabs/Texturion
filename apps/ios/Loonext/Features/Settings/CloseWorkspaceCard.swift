@@ -1,19 +1,12 @@
 import SwiftUI
 
 private let consequences = [
-    "settings.closeWorkspaceNumberReleased",
+    "settings.closeWorkspaceKept",
     "settings.closeWorkspaceErased",
     "settings.closeWorkspaceRecordsKept",
 ]
 
-/// In any case, because phone keyboards add capitals of their own.
-func isNameTyped(_ typed: String, name: String) -> Bool {
-    typed.trimmingCharacters(in: .whitespaces).lowercased()
-        == name.trimmingCharacters(in: .whitespaces).lowercased()
-}
-
-/// The owner ends the business's account. Its phone numbers can't be got back, so the
-/// owner types the business's name first, and then the server wants a code.
+/// The owner ends the business's account, once the server has checked who is asking.
 @MainActor
 struct CloseWorkspaceCard: View {
     let scope: SettingsScope
@@ -107,7 +100,7 @@ struct CloseWorkspaceCard: View {
     }
 }
 
-/// What closing does, and the business's name to type before the button works.
+/// What closing does, before it is done.
 @MainActor
 struct CloseWorkspaceSheet: View {
     let workspaceName: String
@@ -115,8 +108,6 @@ struct CloseWorkspaceSheet: View {
     let problem: String?
     let onKeep: @MainActor () -> Void
     let onClose: @MainActor () -> Void
-
-    @State private var typedName = ""
 
     @Environment(\.appLocale) private var appLocale
 
@@ -128,7 +119,6 @@ struct CloseWorkspaceSheet: View {
             destructive: true,
             pending: isClosing,
             error: problem,
-            confirmEnabled: isNameTyped(typedName, name: workspaceName),
             dismissLabel: t("settings.closeWorkspaceKeep"),
             onConfirm: onClose,
             onDismiss: onKeep
@@ -139,11 +129,6 @@ struct CloseWorkspaceSheet: View {
                 }
                 // The export card is right above this one.
                 LinkButton(t("settings.closeWorkspaceExportFirst"), action: onKeep)
-                    .disabled(isClosing)
-                TextField(t("settingsMore.typeToConfirm", ["text": workspaceName]), text: $typedName)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
                     .disabled(isClosing)
             }
             .padding(.top, 10)

@@ -121,6 +121,9 @@ export const COMPANY_EXEMPT_ROUTES = new Set([
   "GET /v1/mfa",
   "POST /v1/mfa/recovery-codes",
   "POST /v1/mfa/recover",
+  // A closed workspace refuses everybody, its owner included. The route checks that the
+  // caller owns the workspace, and answers with nothing from inside it.
+  "POST /v1/company/reopen",
 ]);
 
 /**

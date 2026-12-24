@@ -8,7 +8,8 @@ enum RootState {
     case loading
     case signedOut
 
-    /// Signed in, but in no workspace that pays: join a team that invited them, or set up a business.
+    /// Signed in, but in no workspace that pays: reopen theirs, join a team that invited them, or
+    /// set up a business.
     case needsSetup(WorkspaceSetup)
 
     /// #496/#314: this session has not satisfied two-factor.
@@ -27,9 +28,9 @@ struct WorkspaceSetup {
     /// The workspace they made and haven't paid for.
     var companyId: String?
     var invites: [Invite] = []
-    /// The invite being accepted.
-    var joining: String?
-    var joinFailure: String?
+    /// The invite being accepted, or the closed workspace being reopened.
+    var opening: String?
+    var failure: String?
 }
 
 /// #483: the waits before each retry of a bootstrap number list that failed.
@@ -203,7 +204,7 @@ final class RootViewModel {
     /// Somebody may have paid in the browser, or been invited, while they were away.
     private var isWaitingForSetup: Bool {
         switch state {
-        case .needsSetup(let setup): setup.joining == nil
+        case .needsSetup(let setup): setup.opening == nil && setup.me.memberships.isEmpty
         default: false
         }
     }
@@ -230,17 +231,42 @@ final class RootViewModel {
     }
 
     func join(_ invite: Invite, name: String) {
-        guard case .needsSetup(let setup) = state, setup.joining == nil else { return }
-        state = .needsSetup(WorkspaceSetup(me: setup.me, invites: setup.invites, joining: invite.id))
+        openFromSetup(invite.id) { [graph] setup in
+            if name != setup.me.display_name { try await graph.meApi.updateDisplayName(name) }
+            return try await graph.meApi.acceptInvite(invite.id).company_id
+        }
+    }
+
+    /// From inside the app, for somebody who has another workspace open.
+    func showClosedWorkspaces() {
+        guard case .ready(let me, _) = state else { return }
+        state = .needsSetup(WorkspaceSetup(me: me))
+    }
+
+    func reopen(_ companyId: String) {
+        openFromSetup(companyId) { [graph] _ in
+            let reopened = try await graph.meApi.reopenWorkspace(companyId)
+            // The plan ended while it was closed, so starting it again comes first.
+            if !reopened.plan_running { AppRouter.shared.openSettingsSection = .billing }
+            return companyId
+        }
+    }
+
+    /// Makes the workspace `open` answers with the active one. `id` is what the button stood for.
+    private func openFromSetup(_ id: String, open: @escaping @MainActor (WorkspaceSetup) async throws -> String) {
+        guard case .needsSetup(var setup) = state, setup.opening == nil else { return }
+        setup.failure = nil
+        let idle = setup
+        setup.opening = id
+        state = .needsSetup(setup)
         Task {
             do {
-                if name != setup.me.display_name { try await graph.meApi.updateDisplayName(name) }
-                let joined = try await graph.meApi.acceptInvite(invite.id)
-                graph.prefs.setActiveCompany(joined.company_id)
+                let companyId = try await open(idle)
+                graph.prefs.setActiveCompany(companyId)
             } catch {
-                state = .needsSetup(
-                    WorkspaceSetup(me: setup.me, invites: setup.invites, joinFailure: error.userMessage)
-                )
+                var failed = idle
+                failed.failure = error.userMessage
+                state = .needsSetup(failed)
                 return
             }
             await bootstrap()

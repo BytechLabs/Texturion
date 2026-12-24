@@ -1,5 +1,6 @@
 "use client";
 
+import { roleHasCapability } from "@loonext/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -20,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { publicEnv } from "@/env";
 import { LocaleProvider, useT } from "@/i18n/provider";
 import { meCompanyQueryOptions, useMe } from "@/lib/api/me";
-import type { MemberRole, Membership } from "@/lib/api/types";
+import type { ClosedWorkspace, MemberRole, Membership } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/use-session-ready";
 
 import {
@@ -78,6 +79,8 @@ export interface CompanyContextValue {
   /** The active membership (name, role, subscription state). */
   membership: Membership;
   memberships: Membership[];
+  /** The ones this member closed and can still reopen. */
+  closedWorkspaces: ClosedWorkspace[];
   role: MemberRole;
   userId: string;
   displayName: string;
@@ -167,11 +170,13 @@ export function CompanyProvider({
     }
   }, [activeId, chosen]);
 
-  // An account with no workspace belongs in onboarding (SPEC §4.1).
+  // An account with no workspace belongs in onboarding (SPEC §4.1), and one whose
+  // workspace is closed where it can be reopened.
   const needsOnboarding = me.isSuccess && memberships.length === 0;
+  const isClosed = needsOnboarding && (me.data.closed_workspaces ?? []).length > 0;
   useEffect(() => {
-    if (needsOnboarding) router.replace("/onboarding");
-  }, [needsOnboarding, router]);
+    if (needsOnboarding) router.replace(isClosed ? "/onboarding/closed" : "/onboarding");
+  }, [needsOnboarding, isClosed, router]);
 
   const switchCompany = useCallback(
     (companyId: string) => {
@@ -196,6 +201,9 @@ export function CompanyProvider({
       companyId: activeId,
       membership,
       memberships,
+      closedWorkspaces: (me.data.closed_workspaces ?? []).filter(({ role }) =>
+        roleHasCapability(role, "workspace.own"),
+      ),
       role: membership.role,
       userId: me.data.user_id,
       displayName: me.data.display_name,
@@ -263,7 +271,7 @@ export function CompanyProvider({
       >
         <Skeleton className="h-8 w-40" />
         <p className="text-sm text-muted-foreground">
-          {needsOnboarding || needsSetup
+          {(needsOnboarding && !isClosed) || needsSetup
             ? t("misc.workspaceTakingYouToSetup")
             : t("misc.workspaceLoading")}
         </p>

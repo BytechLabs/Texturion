@@ -127,6 +127,8 @@ describe(enqueueWebhookEvent, () => {
         data: {},
       }),
     ).resolves.toBe(0);
+    // A closed workspace's number is still held, and its texts go to nobody.
+    expect(select.calls[0].url.searchParams.get("companies.deleted_at")).toBe("is.null");
     expect(insert.calls).toHaveLength(0);
   });
 });

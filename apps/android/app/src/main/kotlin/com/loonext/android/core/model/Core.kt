@@ -254,11 +254,23 @@ data class JoiningNote(
 )
 
 /** GET /v1/me — optionally hydrated with `company` when X-Company-Id is sent. */
+/** A workspace its owner closed, which can be reopened until it is erased. */
+@Serializable
+data class ClosedWorkspace(
+    val company_id: String,
+    val name: String,
+    val role: String,
+    val erased_on: String,
+    /** When the plan bills again if it is reopened now, or null when it won't. */
+    val plan_renews_on: String? = null,
+)
+
 @Serializable
 data class Me(
     val user_id: String,
     val display_name: String,
     val memberships: List<Membership>,
+    val closed_workspaces: List<ClosedWorkspace> = emptyList(),
     /**
      * #228: the language THIS PERSON has said they read the app in.
      *

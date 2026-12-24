@@ -8,9 +8,9 @@ export const legalDeleteMyDataEn = {
     "How to delete your Loonext account or close your workspace, what happens to your data when you do, what we are required to keep, and for how long.",
   title: "Delete your data",
   breadcrumbLabel: "Delete your data",
-  lastUpdated: "November 17, 2026",
+  lastUpdated: "December 24, 2026",
   summary:
-    "You can delete your own account, or close a whole workspace, from inside Loonext. No email to us, and no waiting on support. Deleting your account signs you out everywhere and takes your name off the product. Closing a workspace ends it for everyone on it, releases the phone number, stops billing, and erases everything in it after 30 days. Two things outlive both, and we say plainly why: anyone who replied STOP stays on the do-not-text list, and a stripped record that consent existed is kept for three years because the law requires it.",
+    "You can delete your own account, or close a whole workspace, from inside Loonext. No email to us, and no waiting on support. Deleting your account signs you out everywhere and takes your name off the product. Closing a workspace ends it for everyone on it, stops billing, and erases everything in it after 30 days, including the phone number. Two things outlive both, and we say plainly why: anyone who replied STOP stays on the do-not-text list, and a stripped record that consent existed is kept for three years because the law requires it.",
 
   sectionAccount: "Delete your account",
   sectionWorkspace: "Close a workspace",
@@ -26,11 +26,11 @@ export const legalDeleteMyDataEn = {
   accountTwo:
     "If you own a workspace you will be asked to hand it to someone else or close it first. A workspace cannot be left with nobody in charge of it: the phone number, the billing and the customer history all belong to somebody.",
   workspaceOne:
-    "The owner of a workspace can close it from **Settings → Workspace → Close this workspace** in the web app. It ends the account for everyone on it, so it is deliberately the owner's decision alone, and you type the workspace name to confirm.",
+    "The owner of a workspace can close it from **Settings → Workspace → Close this workspace**. It is in the same place in the web app, the iPhone app and the Android app. It ends the account for everyone on it, so it is deliberately the owner's decision alone, and we ask for a code to confirm it is you.",
   whatGoesAccount:
     "Deleting your **account** removes your name, your notification settings, everything that sends alerts to your devices, and your ability to sign in. You are signed out everywhere immediately.",
   whatGoesWorkspace:
-    "Closing a **workspace** erases everything in it: messages and their photos, voicemail recordings, contacts, tasks, notes, call history and saved replies, along with the files behind them and the billing record at our payment processor. The phone number is released straight away: it returns to the phone company and can be reassigned to another business, so anyone who still has it saved will eventually reach someone else. We cannot get it back for you. If you want to keep the number, port it out to another carrier before you close.",
+    "Closing a **workspace** erases everything in it: messages and their photos, voicemail recordings, contacts, tasks, notes, call history and saved replies, along with the files behind them and the billing record at our payment processor. The phone number goes with it: it returns to the phone company and can be reassigned to another business, so anyone who still has it saved will eventually reach someone else. We cannot get it back for you after that. If you want to keep the number, port it out to another carrier before you close.",
   whatStaysIntro:
     "Two things survive, and we would rather say so than imply an erasure we cannot perform.",
   whatStaysStop:
@@ -42,7 +42,7 @@ export const legalDeleteMyDataEn = {
   whenAccount:
     "**Account deletion is immediate.** There is no waiting period and no way to undo it.",
   whenWorkspace:
-    "**Closing a workspace takes effect immediately and finishes in 30 days.** Access ends, the number is released and billing stops the moment you confirm. The erasing itself happens 30 days later, which is deliberate: it is a window in which a workspace closed by mistake can still be recovered by contacting us. Once that window passes, nobody can undo it, including us.",
+    "**Closing a workspace takes effect immediately and finishes in 30 days.** Access ends, the number stops working and billing stops the moment you confirm. The erasing itself happens 30 days later. Until then the owner can log in and reopen the workspace with everything in it, phone number included. Once that window passes, nobody can undo it, including us.",
   boundaryIntro:
     "Closing a workspace erases what is in it. One thing sits outside every workspace, so it is worth naming rather than leaving to be discovered.",
   boundaryItem:
@@ -65,9 +65,9 @@ export const legalDeleteMyDataFr: Translated<typeof legalDeleteMyDataEn> = {
     "Comment supprimer votre compte Loonext ou fermer votre espace de travail, ce qui arrive à vos données, ce que la loi nous oblige à conserver et pendant combien de temps.",
   title: "Supprimer vos données",
   breadcrumbLabel: "Supprimer vos données",
-  lastUpdated: "17 novembre 2026",
+  lastUpdated: "24 décembre 2026",
   summary:
-    "Vous pouvez supprimer votre propre compte ou fermer tout un espace de travail directement dans Loonext. Aucun courriel à nous envoyer et aucune attente auprès du soutien. La suppression de votre compte vous déconnecte partout et retire votre nom du produit. La fermeture d'un espace de travail y met fin pour tous ses membres, libère le numéro de téléphone, arrête la facturation et efface tout son contenu après 30 jours. Deux éléments subsistent, et nous expliquons clairement pourquoi : toute personne qui a répondu STOP demeure sur la liste d'exclusion des textos, et une preuve minimale du consentement est conservée pendant trois ans parce que la loi l'exige.",
+    "Vous pouvez supprimer votre propre compte ou fermer tout un espace de travail directement dans Loonext. Aucun courriel à nous envoyer et aucune attente auprès du soutien. La suppression de votre compte vous déconnecte partout et retire votre nom du produit. La fermeture d'un espace de travail y met fin pour tous ses membres, arrête la facturation et efface tout son contenu après 30 jours, y compris le numéro de téléphone. Deux éléments subsistent, et nous expliquons clairement pourquoi : toute personne qui a répondu STOP demeure sur la liste d'exclusion des textos, et une preuve minimale du consentement est conservée pendant trois ans parce que la loi l'exige.",
 
   sectionAccount: "Supprimer votre compte",
   sectionWorkspace: "Fermer un espace de travail",
@@ -83,11 +83,11 @@ export const legalDeleteMyDataFr: Translated<typeof legalDeleteMyDataEn> = {
   accountTwo:
     "Si vous êtes propriétaire d'un espace de travail, on vous demandera d'abord d'en confier la responsabilité à quelqu'un d'autre ou de le fermer. Un espace de travail ne peut pas rester sans responsable : le numéro de téléphone, la facturation et l'historique des clients doivent relever de quelqu'un.",
   workspaceOne:
-    "La personne propriétaire d'un espace de travail peut le fermer dans l'application Web à **Paramètres → Espace de travail → Fermer cet espace de travail**. La fermeture met fin au compte pour tous ses membres; cette décision revient donc uniquement à la personne propriétaire, qui doit taper le nom de l'espace de travail pour confirmer.",
+    "La personne propriétaire d'un espace de travail peut le fermer à **Paramètres → Espace de travail → Fermer cet espace de travail**. L'option se trouve au même endroit dans l'application Web, l'application iPhone et l'application Android. La fermeture met fin au compte pour tous les membres; cette décision revient donc uniquement à la personne propriétaire, et nous demandons un code pour confirmer qu'il s'agit bien de vous.",
   whatGoesAccount:
     "La suppression de votre **compte** retire votre nom, vos réglages de notification, tout ce qui envoie des alertes à vos appareils et votre capacité à ouvrir une session. Vous êtes déconnecté partout immédiatement.",
   whatGoesWorkspace:
-    "La fermeture d'un **espace de travail** efface tout son contenu : les messages et leurs photos, les enregistrements de messagerie vocale, les contacts, les tâches, les notes, l'historique des appels et les réponses enregistrées, ainsi que les fichiers connexes et le dossier de facturation chez notre fournisseur de paiement. Le numéro de téléphone est libéré immédiatement : il retourne à la compagnie de téléphone et peut être attribué à une autre entreprise. Une personne qui l'a encore dans ses contacts pourrait donc finir par joindre quelqu'un d'autre. Nous ne pouvons pas le récupérer pour vous. Si vous voulez le garder, transférez-le à un autre fournisseur avant de fermer l'espace.",
+    "La fermeture d'un **espace de travail** efface tout son contenu : les messages et leurs photos, les enregistrements de messagerie vocale, les contacts, les tâches, les notes, l'historique des appels et les réponses enregistrées, ainsi que les fichiers connexes et le dossier de facturation chez notre fournisseur de paiement. Le numéro de téléphone disparaît avec lui : il retourne à la compagnie de téléphone et peut être attribué à une autre entreprise. Une personne qui l'a encore dans ses contacts pourrait donc finir par joindre quelqu'un d'autre. Nous ne pouvons plus le récupérer pour vous ensuite. Si vous voulez le garder, transférez-le à un autre fournisseur avant de fermer l'espace.",
   whatStaysIntro:
     "Deux éléments subsistent, et nous préférons le dire plutôt que de laisser croire à un effacement que nous ne pouvons pas effectuer.",
   whatStaysStop:
@@ -99,7 +99,7 @@ export const legalDeleteMyDataFr: Translated<typeof legalDeleteMyDataEn> = {
   whenAccount:
     "**La suppression du compte est immédiate.** Il n'y a aucun délai d'attente et aucune façon de l'annuler.",
   whenWorkspace:
-    "**La fermeture d'un espace de travail prend effet immédiatement et se termine après 30 jours.** L'accès prend fin, le numéro est libéré et la facturation s'arrête dès votre confirmation. L'effacement lui-même a lieu 30 jours plus tard, volontairement : cette période permet encore de récupérer un espace fermé par erreur en communiquant avec nous. Après ce délai, personne ne peut revenir en arrière, pas même nous.",
+    "**La fermeture d'un espace de travail prend effet immédiatement et se termine après 30 jours.** L'accès prend fin, le numéro cesse de fonctionner et la facturation s'arrête dès votre confirmation. L'effacement lui-même a lieu 30 jours plus tard. D'ici là, la personne propriétaire peut se connecter et rouvrir l'espace avec tout son contenu, y compris le numéro de téléphone. Après ce délai, personne ne peut revenir en arrière, pas même nous.",
   boundaryIntro:
     "La fermeture d'un espace de travail efface ce qu'il contient. Un élément se trouve à l'extérieur de tous les espaces de travail; mieux vaut le nommer que vous laisser le découvrir plus tard.",
   boundaryItem:

@@ -198,6 +198,10 @@ const UNGATED_WRITES: Record<string, string> = {
     "the caller is not a member yet — that is what accepting does. The invite " +
     "token is the authorisation",
 
+  "POST /company/reopen":
+    "a closed workspace has no members as far as the middleware is concerned. " +
+    "The route reads the caller's own membership and asks it for workspace.own",
+
   // YOUR OWN — keyed to the caller, verified rather than assumed.
   "DELETE /account": "your own account",
   "PATCH /me": "your own profile",

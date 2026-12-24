@@ -197,6 +197,10 @@ object ApiErrorStrings : AppStrings.Section {
             "Use multipart/form-data to upload the letter of authorization or a bill.",
         "apiRefusals.workspaceNumberCountry" to
             "The number is from {numberCountry}. Your workspace is registered in {workspaceCountry}.",
+        "apiRefusals.workspaceBeingErased" to
+            "This workspace is being erased and can't be reopened.",
+        "apiRefusals.workspaceReopenOwnerOnly" to
+            "Only the owner can reopen this workspace.",
         "apiRefusals.billingAccountRequired" to
             "No billing account yet — complete checkout first.",
         "apiRefusals.billingDowngradeReleaseNumber" to
@@ -568,6 +572,10 @@ object ApiErrorStrings : AppStrings.Section {
             "Utilisez multipart/form-data pour téléverser la lettre d’autorisation ou une facture.",
         "apiRefusals.workspaceNumberCountry" to
             "Ce numéro provient du pays {numberCountry}. Votre espace de travail est inscrit dans le pays {workspaceCountry}.",
+        "apiRefusals.workspaceBeingErased" to
+            "Cet espace de travail est en cours d’effacement et ne peut plus être rouvert.",
+        "apiRefusals.workspaceReopenOwnerOnly" to
+            "Seul le propriétaire peut rouvrir cet espace de travail.",
         "apiRefusals.billingAccountRequired" to
             "Terminez le paiement initial pour créer votre compte de facturation.",
         "apiRefusals.billingDowngradeReleaseNumber" to

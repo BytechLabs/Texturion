@@ -61,7 +61,15 @@ interface MembershipRow {
   role: string;
   dashboard_hidden: string[] | null;
   dashboard_layout: unknown;
-  companies: { name: string; subscription_status: string; locale: string | null };
+  companies: {
+    name: string;
+    subscription_status: string;
+    locale: string | null;
+    deleted_at: string | null;
+    purge_after: string | null;
+    current_period_end: string | null;
+    plan_returns_on_reopen: boolean;
+  };
 }
 
 /**
@@ -385,11 +393,10 @@ meRoutes.get("/me", async (c) => {
         // know which language to draw itself in BEFORE it paints. A second
         // round trip would cost an English flash on every load for a French
         // workspace, which is the one reader this is for.
-        "company_id,role,dashboard_hidden,dashboard_layout,companies!inner(name,subscription_status,deleted_at,locale)",
+        "company_id,role,dashboard_hidden,dashboard_layout,companies!inner(name,subscription_status,locale,deleted_at,purge_after,current_period_end,plan_returns_on_reopen)",
       )
       .eq("user_id", userId)
-      .is("deactivated_at", null)
-      .is("companies.deleted_at", null),
+      .is("deactivated_at", null),
     // Settings, Account cannot infer this from `user.identities`: setting a
     // password on an OAuth account creates no 'email' identity, so the array
     // says google-only forever. auth.users is the only source that knows.
@@ -410,7 +417,23 @@ meRoutes.get("/me", async (c) => {
     "memberships lookup",
   ) as MembershipRow[];
 
-  const memberships = membershipRows.map((row) => ({
+  const now = Date.now();
+  const isAhead = (date: string | null) => date !== null && Date.parse(date) > now;
+  const closedWorkspaces = membershipRows
+    .filter(({ companies }) => companies.deleted_at && isAhead(companies.purge_after))
+    .map(({ company_id, role, companies }) => ({
+      company_id,
+      name: companies.name,
+      role,
+      erased_on: companies.purge_after,
+      // Reopening starts the plan again, so the owner sees the next bill before choosing it.
+      plan_renews_on:
+        companies.plan_returns_on_reopen && isAhead(companies.current_period_end)
+          ? companies.current_period_end
+          : null,
+    }));
+  const openRows = membershipRows.filter(({ companies }) => !companies.deleted_at);
+  const memberships = openRows.map((row) => ({
     company_id: row.company_id,
     name: row.companies.name,
     role: row.role,
@@ -437,6 +460,8 @@ meRoutes.get("/me", async (c) => {
      */
     locale: profiles[0]?.locale ?? null,
     memberships,
+    // Apart from `memberships`, because every installed app opens whatever is in there.
+    closed_workspaces: closedWorkspaces,
     // A failed lookup reports false, which only ever offers "Set a password" —
     // harmless, and it never claims a password the account may not have.
     has_password: hasPasswordRes.data === true,

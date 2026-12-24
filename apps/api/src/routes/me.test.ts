@@ -111,6 +111,7 @@ describe("GET /v1/me", () => {
           dashboard_layout: null,
         },
       ],
+      closed_workspaces: [],
     });
     // Membership query is scoped to the verified sub and active rows only.
     const [membershipCall] = sb.find("GET", "/rest/v1/company_members");
@@ -836,6 +837,65 @@ describe("PUT /v1/me/dashboard-layout (#736: a member arranges their own page)",
       expect(res.status).toBe(422);
     }
     expect(sb.find("POST", "/rest/v1/rpc/api_set_dashboard_layout")).toHaveLength(0);
+  });
+});
+
+describe("GET /v1/me names the workspaces that are closed", () => {
+  const LATER = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+  const EARLIER = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+  async function closedWorkspaces(company: Record<string, unknown>) {
+    const sb = supabaseStub(env);
+    sb.on("GET", "/rest/v1/profiles", () => []);
+    sb.on("POST", "/rest/v1/rpc/api_user_has_password", () => true);
+    sb.on("GET", "/rest/v1/company_members", () => [
+      {
+        company_id: COMPANY_ID,
+        role: "owner",
+        companies: {
+          name: "Acme Plumbing",
+          subscription_status: "canceled",
+          deleted_at: EARLIER,
+          purge_after: LATER,
+          current_period_end: LATER,
+          plan_returns_on_reopen: true,
+          ...company,
+        },
+      },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/me", { companyId: null });
+    const body = await res.json<{ memberships: unknown[]; closed_workspaces: unknown[] }>();
+    // Installed apps open whatever is listed as a membership.
+    expect(body.memberships).toEqual([]);
+    return body.closed_workspaces;
+  }
+
+  it("with the day it is erased and the day its plan would renew", async () => {
+    await expect(closedWorkspaces({})).resolves.toEqual([
+      {
+        company_id: COMPANY_ID,
+        name: "Acme Plumbing",
+        role: "owner",
+        erased_on: LATER,
+        plan_renews_on: LATER,
+      },
+    ]);
+  });
+
+  it.each([
+    ["the plan had been set to end", { plan_returns_on_reopen: false }],
+    ["the paid month is over", { current_period_end: EARLIER }],
+    ["there was no plan", { plan_returns_on_reopen: false, current_period_end: null }],
+  ])("without a renewal when %s", async (_, company) => {
+    await expect(closedWorkspaces(company)).resolves.toMatchObject([{ plan_renews_on: null }]);
+  });
+
+  it.each([
+    ["its erasure is due", { purge_after: EARLIER }],
+    ["it has been erased", { purge_after: null }],
+  ])("but not once %s", async (_, company) => {
+    await expect(closedWorkspaces(company)).resolves.toEqual([]);
   });
 });
 

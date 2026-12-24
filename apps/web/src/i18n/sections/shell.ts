@@ -48,6 +48,7 @@ export const shellEn = {
   signOutFailed: "Couldn't sign out. Check your connection and try again.",
   workspaces: "Workspaces",
   switchWorkspace: "Switch workspace",
+  workspaceClosed: "Closed",
   workspaceNamed: "Workspace: {name}",
   accountAndSettings: "Account and settings",
   // The phone's account tab reads "You" on screen, so its name starts there.
@@ -485,6 +486,7 @@ export const shellFr: Translated<typeof shellEn> = {
     "Impossible de vous déconnecter. Vérifiez votre connexion et réessayez.",
   workspaces: "Espaces de travail",
   switchWorkspace: "Changer d'espace de travail",
+  workspaceClosed: "Fermé",
   workspaceNamed: "Espace de travail : {name}",
   accountAndSettings: "Compte et paramètres",
   youAccount: "Vous, compte et paramètres",

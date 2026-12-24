@@ -169,6 +169,16 @@ enum ShellStrings {
             "shell.joining": "Joining…",
             "shell.aLoonextWorkspace": "a Loonext workspace",
             "shell.setUpOwnBusiness": "Set up my own business",
+            "shell.workspaceClosed": "Closed",
+            "shell.closedTitle": "{name} is closed",
+            "shell.closedForOwner":
+                "It will be erased on {date}. Until then you can reopen it and get everything "
+                + "back, phone numbers included.",
+            "shell.closedForCrew": "The owner can reopen it until {date}. After that it is erased.",
+            "shell.closedPlanRenews": "Your plan picks up where it left off and renews on {date}.",
+            "shell.reopenWorkspace": "Reopen {name}",
+            "shell.reopening": "Reopening…",
+            "shell.startNewWorkspace": "Start a new workspace",
             /**
              * The bootstrap's own last resort, written where there is no view —
              * see `RootViewModel`. Every OTHER failure on that path renders the
@@ -654,6 +664,17 @@ enum ShellStrings {
             "shell.joining": "Adhésion…",
             "shell.aLoonextWorkspace": "un espace de travail Loonext",
             "shell.setUpOwnBusiness": "Configurer ma propre entreprise",
+            "shell.workspaceClosed": "Fermé",
+            "shell.closedTitle": "{name} est fermé",
+            "shell.closedForOwner":
+                "Cet espace de travail sera effacé le {date}. D’ici là, vous pouvez le rouvrir "
+                + "et tout retrouver, y compris vos numéros de téléphone.",
+            "shell.closedForCrew":
+                "Le propriétaire peut le rouvrir jusqu’au {date}. Ensuite, il sera effacé.",
+            "shell.closedPlanRenews": "Votre forfait reprend là où il en était et se renouvelle le {date}.",
+            "shell.reopenWorkspace": "Rouvrir {name}",
+            "shell.reopening": "Réouverture…",
+            "shell.startNewWorkspace": "Créer un nouvel espace de travail",
             "shell.bootstrapFailed": "Impossible de charger votre espace de travail.",
 
             "shell.navForYou": "Pour vous",

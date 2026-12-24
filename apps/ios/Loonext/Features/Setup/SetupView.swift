@@ -6,7 +6,8 @@ struct MovingNumber {
     let check: PortabilityCheck
 }
 
-/// What a signed-in person sees until they're in a workspace that pays: join a team, or set up a business.
+/// What a signed-in person sees until they're in a workspace that pays: reopen theirs, join a team,
+/// or set up a business.
 @MainActor
 struct SetupView: View {
     let repo: SettingsRepository
@@ -14,6 +15,7 @@ struct SetupView: View {
     /// Makes a new workspace the active one, which moves `setup` on.
     let onWorkspaceMade: @MainActor (_ companyId: String) async -> Void
     let onJoin: @MainActor (_ invite: Invite, _ name: String) -> Void
+    let onReopen: @MainActor (_ companyId: String) -> Void
     let onRecheck: @MainActor () async -> Void
     let onSignOut: @MainActor () -> Void
 
@@ -28,7 +30,16 @@ struct SetupView: View {
     private var companyId: String? { setup.companyId ?? madeCompanyId }
 
     var body: some View {
-        if companyId == nil, !setup.invites.isEmpty, !wantsOwnBusiness {
+        if companyId == nil, !setup.me.closed_workspaces.isEmpty, !wantsOwnBusiness {
+            ClosedStep(
+                setup: setup,
+                onReopen: onReopen,
+                onJoin: onJoin,
+                onStartNew: { wantsOwnBusiness = true },
+                onRefresh: onRecheck,
+                onSignOut: onSignOut
+            )
+        } else if companyId == nil, !setup.invites.isEmpty, !wantsOwnBusiness {
             InvitedStep(
                 setup: setup,
                 onJoin: onJoin,
@@ -75,7 +86,9 @@ struct SetupView: View {
 
     private var goBack: (@MainActor () -> Void)? {
         if companyId != nil { return { changesBusiness = false } }
-        if !setup.invites.isEmpty { return { wantsOwnBusiness = false } }
+        if !setup.invites.isEmpty || !setup.me.closed_workspaces.isEmpty {
+            return { wantsOwnBusiness = false }
+        }
         return nil
     }
 

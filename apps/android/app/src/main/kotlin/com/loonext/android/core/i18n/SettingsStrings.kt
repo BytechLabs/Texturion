@@ -333,18 +333,17 @@ private val LEAVE_EN = mapOf(
     "settings.leaveStay" to "Stay",
     "settings.closeWorkspaceTitle" to "Close this workspace",
     "settings.closeWorkspaceDescription" to
-        "Ends the account for everyone and gives up your phone numbers.",
+        "Ends the account for everyone. You can reopen it for 30 days.",
     "settings.closeWorkspaceAction" to "Close this workspace",
     "settings.closeWorkspaceConfirmTitle" to "Close {name}?",
     "settings.closeWorkspaceConfirmDescription" to
-        "Everyone is signed out and billing stops today.",
-    "settings.closeWorkspaceNumberReleased" to
-        "Your phone numbers go back to the phone company today. Other " +
-        "businesses can get them, and we can't get them back. To keep one, move " +
-        "it to another carrier first.",
+        "Everyone is signed out. Texts, calls and billing stop today.",
+    "settings.closeWorkspaceKept" to
+        "Your phone numbers and everything else are kept for 30 days. Sign in " +
+        "before then to reopen it.",
     "settings.closeWorkspaceErased" to
-        "Everything else is erased in 30 days. The email we send you says how " +
-        "to undo it before then.",
+        "After that, everything is erased and other businesses can get your " +
+        "numbers.",
     "settings.closeWorkspaceRecordsKept" to
         "We keep the list of people who replied STOP and, for three years, a " +
         "record of consent with names and messages removed.",
@@ -368,20 +367,19 @@ private val LEAVE_FR = mapOf(
     "settings.leaveStay" to "Rester",
     "settings.closeWorkspaceTitle" to "Fermer cet espace de travail",
     "settings.closeWorkspaceDescription" to
-        "Met fin au compte pour toute l'équipe et libère vos numéros de " +
-        "téléphone.",
+        "Met fin au compte pour toute l'équipe. Vous pouvez le rouvrir pendant " +
+        "30 jours.",
     "settings.closeWorkspaceAction" to "Fermer cet espace de travail",
     "settings.closeWorkspaceConfirmTitle" to "Fermer {name} ?",
     "settings.closeWorkspaceConfirmDescription" to
-        "Tout le monde est déconnecté et la facturation s'arrête aujourd'hui.",
-    "settings.closeWorkspaceNumberReleased" to
-        "Vos numéros retournent à l'entreprise de téléphonie aujourd'hui. " +
-        "D'autres entreprises peuvent les obtenir, et nous ne pouvons pas les " +
-        "récupérer. Pour en garder un, transférez-le d'abord à un autre " +
-        "fournisseur.",
+        "Tout le monde est déconnecté. Les textos, les appels et la facturation " +
+        "s'arrêtent aujourd'hui.",
+    "settings.closeWorkspaceKept" to
+        "Vos numéros de téléphone et tout le reste sont conservés pendant 30 " +
+        "jours. Connectez-vous d'ici là pour rouvrir l'espace.",
     "settings.closeWorkspaceErased" to
-        "Tout le reste est effacé dans 30 jours. Le courriel que nous vous " +
-        "envoyons explique comment annuler d'ici là.",
+        "Ensuite, tout est effacé et d'autres entreprises peuvent obtenir vos " +
+        "numéros.",
     "settings.closeWorkspaceRecordsKept" to
         "Nous gardons la liste des personnes qui ont répondu STOP et, pendant " +
         "trois ans, une trace du consentement sans les noms ni les textos.",

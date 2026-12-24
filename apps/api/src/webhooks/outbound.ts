@@ -79,9 +79,10 @@ async function enqueue(
 ): Promise<number> {
   const { data: endpoints, error } = await db
     .from("webhook_endpoints")
-    .select("id")
+    .select("id,companies!inner(deleted_at)")
     .eq("company_id", companyId)
     .eq("active", true)
+    .is("companies.deleted_at", null)
     // `contains` is PostgREST's `@>`: endpoints whose subscription list
     // includes this name. The GIN index on `events` is what keeps this from
     // reading every endpoint the workspace owns.

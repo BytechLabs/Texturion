@@ -25,7 +25,8 @@ export default function OnboardingDispatchPage() {
   const state = useOnboardingState();
   const router = useRouter();
   const hasNoCompany = state.status === "ready" && state.companyId === null;
-  const invites = useMyInvites(hasNoCompany);
+  const isClosed = hasNoCompany && state.hasClosedWorkspace;
+  const invites = useMyInvites(hasNoCompany && !isClosed);
   const pendingInvites = hasNoCompany ? (invites.data?.data ?? []) : [];
 
   // Both indirect auth paths (confirm-email link, OAuth callback `next`) land
@@ -69,7 +70,11 @@ export default function OnboardingDispatchPage() {
       : null);
 
   const canContinue =
-    !(hasNoCompany && invites.isPending) && pendingInvites.length === 0;
+    !isClosed && !(hasNoCompany && invites.isPending) && pendingInvites.length === 0;
+
+  useEffect(() => {
+    if (isClosed) router.replace("/onboarding/closed");
+  }, [isClosed, router]);
 
   useEffect(() => {
     if (target && canContinue) router.replace(target);

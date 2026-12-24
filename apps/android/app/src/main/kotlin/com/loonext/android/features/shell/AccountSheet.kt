@@ -72,6 +72,7 @@ import com.loonext.android.AppGraph
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Me
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.ui.common.AppSheet
@@ -107,6 +108,7 @@ fun AccountSheet(
     onOpenSettings: () -> Unit,
     onOpenTrash: () -> Unit = {},
     onSwitchWorkspace: (String) -> Unit,
+    onOpenClosedWorkspace: () -> Unit = {},
     onSignOut: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -132,6 +134,7 @@ fun AccountSheet(
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash,
             onSwitchWorkspace = onSwitchWorkspace,
+            onOpenClosedWorkspace = onOpenClosedWorkspace,
             onSignOut = onSignOut,
             onDismiss = onDismiss,
         )
@@ -158,6 +161,7 @@ internal fun AccountSheetContent(
     onOpenSettings: () -> Unit,
     onOpenTrash: () -> Unit = {},
     onSwitchWorkspace: (String) -> Unit,
+    onOpenClosedWorkspace: () -> Unit = {},
     onSignOut: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -166,6 +170,7 @@ internal fun AccountSheetContent(
     val membership = me.memberships.firstOrNull { it.company_id == companyId }
     val company = me.company
     val workspaceName = membership?.name ?: company?.name
+    val closed = me.closed_workspaces.filter { it.role == MemberRole.OWNER }
 
     Column(
         // #180: rows must stay reachable at ANY viewport height. When the
@@ -345,38 +350,40 @@ internal fun AccountSheetContent(
                 )
             }
 
-            // --- Workspace switcher (multi-membership only) ----------------
-            if (me.memberships.size > 1) {
+            // --- Workspace switcher (more than one, or one they can reopen) -
+            if (me.memberships.size + closed.size > 1) {
                 Column {
                     SectionHeader(t("shell.workspaces"))
                     PaperCard(Modifier.fillMaxWidth()) {
                         me.memberships.forEachIndexed { index, m ->
                             if (index > 0) RowDivider()
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = m.company_id != companyId) {
-                                        onSwitchWorkspace(m.company_id)
-                                        onDismiss()
-                                    }
-                                    .padding(horizontal = 15.dp, vertical = 12.dp),
-                            ) {
-                                InitialsAvatar(m.name, 30.dp, glyph = 11.sp)
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    m.name,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 13.5.sp,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (m.company_id == companyId) {
-                                    DsChip(t("shell.currentWorkspace"))
-                                }
-                            }
+                            val isCurrent = m.company_id == companyId
+                            WorkspaceRow(
+                                name = m.name,
+                                chip = { if (isCurrent) DsChip(t("shell.currentWorkspace")) },
+                                enabled = !isCurrent,
+                                onClick = {
+                                    onSwitchWorkspace(m.company_id)
+                                    onDismiss()
+                                },
+                            )
+                        }
+                        closed.forEach { workspace ->
+                            RowDivider()
+                            WorkspaceRow(
+                                name = workspace.name,
+                                chip = {
+                                    DsChip(
+                                        t("shell.workspaceClosed"),
+                                        container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        content = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                onClick = {
+                                    onOpenClosedWorkspace()
+                                    onDismiss()
+                                },
+                            )
                         }
                     }
                 }
@@ -400,6 +407,33 @@ internal fun AccountSheetContent(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+}
+
+@Composable
+private fun WorkspaceRow(
+    name: String,
+    chip: @Composable () -> Unit,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 12.dp),
+    ) {
+        InitialsAvatar(name, 30.dp, glyph = 11.sp)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            name,
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        chip()
+    }
 }
 
 @Composable

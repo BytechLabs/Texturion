@@ -61,6 +61,7 @@ struct RootView: View {
                     setup: setup,
                     onWorkspaceMade: model.openNewWorkspace,
                     onJoin: model.join,
+                    onReopen: model.reopen,
                     onRecheck: model.recheck,
                     onSignOut: model.signOut
                 )

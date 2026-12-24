@@ -3,9 +3,9 @@ import { capabilityActions, defineMachine } from "./define-machine";
 /**
  * A workspace's lifecycle, derived from paused_at, deleted_at and purged_at on
  * companies. Pause leaves subscription_status active on purpose
- * (billing/pause.ts); closure sets deleted_at and purge_after
- * (20260726000400_workspace_closure.sql), reopen_workspace clears them within
- * the grace window, and purge_workspace_step erases the data and stamps
+ * (billing/pause.ts); closure sets deleted_at and purge_after, and
+ * reopen_workspace clears them within the grace window
+ * (20261226150000_owners_can_reopen_a_closed_workspace.sql), and purge_workspace_step erases the data and stamps
  * purged_at.
  *
  * Phase 1 of #722: definition only, no runtime behaviour. See docs/STATE-MACHINES.md.
