@@ -22,6 +22,7 @@ describe("fetchTasksExport (#745)", () => {
     const out = await fetchTasksExport(
       "co-1",
       { status: "open", assigned_user_id: "me" },
+      "fr-CA",
       d,
     );
     const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
@@ -30,6 +31,7 @@ describe("fetchTasksExport (#745)", () => {
     expect(parsed.pathname).not.toContain("/v1/exports");
     expect(parsed.searchParams.get("status")).toBe("open");
     expect(parsed.searchParams.get("assigned_user_id")).toBe("me");
+    expect(parsed.searchParams.get("lang")).toBe("fr-CA");
     expect(parsed.searchParams.has("cursor")).toBe(false);
     expect((init.headers as Record<string, string>)["X-Company-Id"]).toBe("co-1");
     expect(out.filename).toBe("tasks.csv");
@@ -41,6 +43,6 @@ describe("fetchTasksExport (#745)", () => {
         status: 403,
       }),
     );
-    await expect(fetchTasksExport("co-1", {}, d)).rejects.toMatchObject({ status: 403 });
+    await expect(fetchTasksExport("co-1", {}, "en", d)).rejects.toMatchObject({ status: 403 });
   });
 });

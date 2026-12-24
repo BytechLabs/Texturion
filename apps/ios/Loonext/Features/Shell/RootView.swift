@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// The root router: one screen per `RootState`. External steps (workspace
-/// creation, checkout) hand off to the web app in external Safari — the app
-/// never fakes those flows.
+/// The root router: one screen per `RootState`.
 @MainActor
 struct RootView: View {
     let graph: AppGraph
@@ -10,16 +8,16 @@ struct RootView: View {
     /// #339: owned here rather than in the shell, because the update gate
     /// outranks every routed state including signed-out.
     @State private var updates: UpdateRepository
+    /// The workspace that was being paid for.
+    @State private var unpaidCompanyId: String?
     @Environment(\.scenePhase) private var scenePhase
 
     /// #228: the language this app draws itself in, resolved once here and
     /// published to every screen below.
     ///
-    /// Read from the store rather than from `me` because the router has four
-    /// states that hold no `me` at all — signed out, the two-factor wall, both
-    /// web hand-offs — and every one of them is a screen somebody reads. The
-    /// store answers for all of them: the member's own setting once `/v1/me`
-    /// has landed, and the phone's own language before that.
+    /// From the store rather than from `me`: signed out and the two-factor wall
+    /// have no `me`. It answers with the member's own setting once `/v1/me` has
+    /// landed, and the phone's own language before that.
     private var appLocale: String { UiLocaleStore.shared.resolved }
 
     init(graph: AppGraph) {
@@ -48,41 +46,34 @@ struct RootView: View {
                     onSignOut: model.signOut
                 )
 
-            case .needsWorkspace(let setup) where !setup.invites.isEmpty:
-                InvitedView(setup: setup, onJoin: model.join, onSignOut: model.signOut)
-
-            case .needsWorkspace:
-                ExternalStepView(
-                    headline: AppStrings.translate(appLocale, "shell.needsWorkspaceTitle"),
-                    body: AppStrings.translate(appLocale, "shell.needsWorkspaceBody"),
-                    cta: AppStrings.translate(appLocale, "shell.needsWorkspaceCta"),
-                    url: ExternalStepView.onboardingURL,
-                    onRefresh: model.retry,
+            case .needsSetup(let setup):
+                SetupView(
+                    repo: SettingsRepository(api: graph.api, sessionStore: graph.sessionStore),
+                    setup: setup,
+                    onWorkspaceMade: model.openNewWorkspace,
+                    onJoin: model.join,
+                    onRecheck: model.recheck,
                     onSignOut: model.signOut
                 )
-
-            case .needsCheckout:
-                ExternalStepView(
-                    headline: AppStrings.translate(appLocale, "shell.needsCheckoutTitle"),
-                    body: AppStrings.translate(appLocale, "shell.needsCheckoutBody"),
-                    cta: AppStrings.translate(appLocale, "shell.needsCheckoutCta"),
-                    url: ExternalStepView.planURL,
-                    onRefresh: model.retry,
-                    onSignOut: model.signOut
-                )
+                .onChange(of: setup.companyId, initial: true) { _, companyId in
+                    if let companyId { unpaidCompanyId = companyId }
+                }
 
             case .failed(let message):
                 LoadError(message: message, onRetry: model.retry)
 
             case .ready(let me, let companyId):
-                ShellView(graph: graph, me: me, companyId: companyId, root: model)
-                    .id(companyId) // workspace switch = fresh shell state
+                ShellView(
+                    graph: graph, me: me, companyId: companyId, root: model,
+                    justPaid: unpaidCompanyId == companyId
+                )
+                .id(companyId) // workspace switch = fresh shell state
             }
         }
         // #218: the adaptive Paper & Olive canvas sits behind EVERY gate state,
         // so the loading spinner and the error retry (which draw no surface of
         // their own) are legible in both themes instead of falling back to the
-        // bare system background. AuthFlow / ExternalStepView paint their own
+        // bare system background. AuthFlow / SetupPage paint their own
         // canvas; the ready shell draws edge-to-edge over this.
         .background(BrandColor.canvas.ignoresSafeArea())
         // #228: the one place the app's language is published. Everything below
@@ -128,59 +119,6 @@ struct RootView: View {
             // socket every time somebody pulled down Control Centre.
             default: break
             }
-        }
-    }
-}
-
-/// A signed-in interstitial that hands off to the web app in external Safari.
-@MainActor
-struct ExternalStepView: View {
-    // Static hand-off targets — the web owns onboarding + checkout.
-    static let onboardingURL = AppConfig.appOrigin.appending(path: "onboarding")
-    static let nameURL = AppConfig.appOrigin.appending(path: "onboarding/name")
-    static let planURL = AppConfig.appOrigin.appending(path: "onboarding/plan")
-
-    let headline: String
-    let message: String
-    let cta: String
-    let url: URL
-    let onRefresh: @MainActor () -> Void
-    let onSignOut: @MainActor () -> Void
-
-    @Environment(\.openURL) private var openURL
-    @Environment(\.appLocale) private var appLocale
-
-    init(
-        headline: String,
-        body: String,
-        cta: String,
-        url: URL,
-        onRefresh: @escaping @MainActor () -> Void,
-        onSignOut: @escaping @MainActor () -> Void
-    ) {
-        self.headline = headline
-        self.message = body
-        self.cta = cta
-        self.url = url
-        self.onRefresh = onRefresh
-        self.onSignOut = onSignOut
-    }
-
-    var body: some View {
-        SetupStepView(headline: headline) {
-            Text(message)
-                .font(.golos(13.5))
-                .foregroundStyle(BrandColor.muted600)
-                .multilineTextAlignment(.center)
-                .padding(.bottom, 12)
-            PrimaryButton(title: cta, enabled: true) {
-                openURL(url)
-            }
-            Button(AppStrings.translate(appLocale, "shell.checkAgain"), action: onRefresh)
-                .font(.golos(13, weight: .medium))
-                .padding(.top, 4)
-            Button(AppStrings.translate(appLocale, "shell.signOut"), action: onSignOut)
-                .font(.golos(13, weight: .medium))
         }
     }
 }

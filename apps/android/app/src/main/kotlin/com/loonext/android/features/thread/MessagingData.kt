@@ -573,6 +573,16 @@ class MessagingRepository(private val api: ApiClient) {
     suspend fun leadSources(companyId: String): List<LeadSource> =
         api.get<Page<LeadSource>>("/v1/lead-sources", companyId = companyId).data
 
+    /** Answers with the source that already has [name], brought back if it was archived. */
+    suspend fun createLeadSource(companyId: String, name: String): LeadSource =
+        api.post("/v1/lead-sources", buildJsonObject { put("name", name) }, companyId = companyId)
+
+    suspend fun renameLeadSource(companyId: String, id: String, name: String): LeadSource =
+        api.patch("/v1/lead-sources/$id", buildJsonObject { put("name", name) }, companyId = companyId)
+
+    suspend fun setLeadSourceArchived(companyId: String, id: String, archived: Boolean): LeadSource =
+        api.patch("/v1/lead-sources/$id", buildJsonObject { put("archived", archived) }, companyId = companyId)
+
     /**
      * #250: "this is not spam" against the CLASSIFIER, which is a different
      * sentence from [setSpam] against a person's own mark. The server accepts
@@ -983,6 +993,10 @@ class MessagingRepository(private val api: ApiClient) {
         attachmentId: String,
     ): AttachmentReport =
         api.post("/v1/attachments/$attachmentId/report", companyId = companyId)
+
+    suspend fun deleteAttachment(companyId: String, attachmentId: String) {
+        api.delete("/v1/attachments/$attachmentId", companyId = companyId)
+    }
 
     /**
      * The conversation gallery (D21): MMS + note/task attachments merged,

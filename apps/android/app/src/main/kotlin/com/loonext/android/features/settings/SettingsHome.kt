@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.DataUsage
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.Tag
@@ -175,6 +177,11 @@ enum class SettingsSection(
         "settingsMore.sectionNumbersBlurb",
         Capability.NUMBERS_MANAGE,
     ),
+    BlockedNumbers(
+        "settingsMore.sectionBlockedNumbers",
+        "settingsMore.sectionBlockedNumbersBlurb",
+        Capability.CONVERSATIONS_NOTE,
+    ),
     Usage(
         "settingsMore.sectionUsage",
         "settingsMore.sectionUsageBlurb",
@@ -227,6 +234,13 @@ enum class SettingsSection(
         "settingsMore.sectionDevices",
         "settingsMore.sectionDevicesBlurb",
         Capability.WORKSPACE_ACCESS,
+    ),
+
+    /** Who changed what. In Support, because it is opened to find out what happened. */
+    AuditLog(
+        "settingsMore.sectionAuditLog",
+        "settingsMore.sectionAuditLogBlurb",
+        Capability.HISTORY_READ,
     ),
 
     /**
@@ -299,6 +313,8 @@ class SettingsScope(
     val companyId: String,
     val me: Me,
     val role: String?,
+    /** Reads the signed-in person again, after changing something about them. */
+    val reloadMe: suspend () -> Unit = {},
     val showMessage: (String) -> Unit,
 )
 
@@ -328,6 +344,7 @@ fun SettingsHome(
     anchor: String? = null,
     /** #719: a search result: the section, and the setting to scroll to. */
     onOpenSetting: (SettingsSection, String) -> Unit = { target, _ -> onOpenSection(target) },
+    reloadMe: suspend () -> Unit = {},
 ) {
     val repo = remember(graph) { SettingsRepository(graph.api) }
     val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
@@ -346,6 +363,7 @@ fun SettingsHome(
             companyId = companyId,
             me = me,
             role = role,
+            reloadMe = reloadMe,
             showMessage = { message -> scope.launch { snackbar.showSnackbar(message) } },
         )
     }
@@ -439,6 +457,7 @@ fun SettingsHome(
                             SettingsSection.Workspace -> WorkspaceSection(
                                 settingsScope, company, onCompanyUpdated,
                                 onOpenNumbers = { onOpenSection(SettingsSection.Numbers) },
+                                onClosed = onSignOut,
                             )
 
                             SettingsSection.Hours -> HoursSection(
@@ -460,7 +479,9 @@ fun SettingsHome(
                                 settingsScope, company, onCompanyUpdated,
                             )
 
-                            SettingsSection.Team -> TeamSection(settingsScope, company)
+                            SettingsSection.Team -> TeamSection(
+                                settingsScope, company, onRefreshCompany = { refreshKey++ },
+                            )
 
                             SettingsSection.Numbers -> NumbersSection(
                                 settingsScope, company, onRefreshCompany = { refreshKey++ },
@@ -498,7 +519,9 @@ fun SettingsHome(
                                 settingsScope, workspaceName = company.name, onSignOut = onSignOut,
                             )
 
+                            SettingsSection.BlockedNumbers -> BlockedNumbersSection(settingsScope)
                             SettingsSection.Devices -> DevicesSection(settingsScope)
+                            SettingsSection.AuditLog -> AuditLogSection(settingsScope)
                             SettingsSection.Help -> HelpSection(
                                 settingsScope,
                                 companyName = company.name,
@@ -1031,7 +1054,9 @@ private fun iconFor(section: SettingsSection): ImageVector = when (section) {
     SettingsSection.Notifications -> Icons.Outlined.Notifications
     SettingsSection.Ai -> Icons.Outlined.AutoAwesome
     SettingsSection.Profile -> Icons.Outlined.Person
+    SettingsSection.BlockedNumbers -> Icons.Outlined.Block
     SettingsSection.Devices -> Icons.Outlined.Devices
+    SettingsSection.AuditLog -> Icons.Outlined.History
     SettingsSection.Help -> Icons.Outlined.SupportAgent
     SettingsSection.WhatsNew -> Icons.Outlined.AutoAwesome
     SettingsSection.Webhooks -> Icons.Outlined.Power

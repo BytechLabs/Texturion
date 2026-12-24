@@ -35,6 +35,14 @@ struct PortForm: Equatable, Sendable {
         }
         return fields
     }
+
+    /// The body of POST /v1/port-requests.
+    func createBody(e164: String, wireless: Bool, wantsBridgeNumber: Bool) -> JSONValue {
+        var body = fieldsJson(wireless: wireless)
+        body["phone_e164"] = .string(e164)
+        body["wants_bridge_number"] = .bool(wantsBridgeNumber)
+        return .object(body)
+    }
 }
 
 /// The fields a rejection can send somebody to (#319). These strings are what
@@ -53,7 +61,7 @@ enum PortFixField {
     ]
 }
 
-private struct PortFormFields: View {
+struct PortFormFields: View {
     @Binding var form: PortForm
     let wireless: Bool
     let country: String
@@ -132,13 +140,13 @@ private struct PortFormFields: View {
     }
 
     private func field(_ label: String, text: Binding<String>, key: String? = nil) -> some View {
-        TextField(label, text: text)
+        TextField(label, text: text, prompt: Text(verbatim: ""))
             // Unkeyed fields get a value nothing routes to, rather than a
             // conditional modifier that would change the view's type.
             .focused($focused, equals: key ?? "unrouted:\(label)")
-            .textFieldStyle(.roundedBorder)
             .disabled(!enabled)
-            .padding(.vertical, 4)
+            .fieldBox(label)
+            .padding(.vertical, 6)
     }
 }
 
@@ -351,8 +359,7 @@ private struct PortCard: View {
                             busy ? "settingsMore.submitting" : "settingsMore.submitTransfer"
                         )
                     ) { submit() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(busy)
                 }
                 if canManage && port.status == PortStatus.exception
@@ -361,8 +368,7 @@ private struct PortCard: View {
                         focusField = nil
                         fixing = true
                     }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(busy)
                 }
                 if canCancel && port.status != PortStatus.ported && port.status != PortStatus.cancelPending
@@ -757,8 +763,7 @@ private struct StartPortSheet: View {
                                 pending ? "settingsMore.checking" : "settingsMore.checkNumber"
                             )
                         ) { checkNumber() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(BrandColor.olive)
+                            .buttonStyle(.filled)
                             .disabled(pending || phoneInput.isBlank)
                     } else {
                         Button(
@@ -769,8 +774,7 @@ private struct StartPortSheet: View {
                                     : "settingsMore.createTransfer"
                             )
                         ) { create() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(BrandColor.olive)
+                            .buttonStyle(.filled)
                             .disabled(pending || !form.isComplete(wireless: wireless))
                     }
                 }
@@ -812,14 +816,10 @@ private struct StartPortSheet: View {
         guard let e164 = checkedE164 else { return }
         pending = true
         error = nil
-        var body = form.fieldsJson(wireless: wireless)
-        body["phone_e164"] = .string(e164)
-        body["wants_bridge_number"] = .bool(wantsBridge)
-        let key = idempotencyKey
-        let payload = JSONValue.object(body)
+        let body = form.createBody(e164: e164, wireless: wireless, wantsBridgeNumber: wantsBridge)
         Task {
             do {
-                _ = try await scope.repo.createPort(scope.companyId, idempotencyKey: key, body: payload)
+                _ = try await scope.repo.createPort(scope.companyId, idempotencyKey: idempotencyKey, body: body)
                 scope.showMessage(
                     AppStrings.translate(appLocale, "settingsMore.transferCreated")
                 )
@@ -906,8 +906,7 @@ private struct FixPortSheet: View {
                             pending ? "settingsMore.resubmitting" : "settingsMore.resubmit"
                         )
                     ) { resubmit() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(pending || !form.isComplete(wireless: port.is_wireless))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

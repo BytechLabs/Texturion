@@ -18,8 +18,7 @@ import { toast } from "sonner";
 
 /**
  * Settings → Blocked numbers: every number this workspace sends straight to
- * spam, who blocked it and when. A back-office list, web only, like the other
- * settings lists; the phones block and unblock from the thread and the contact.
+ * spam, who blocked it and when.
  */
 export default function BlockedNumbersPage() {
   const t = useT();
@@ -66,6 +65,7 @@ export default function BlockedNumbersPage() {
               />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium tabular-nums">
+                  {row.contact_name && <span className="mr-2">{row.contact_name}</span>}
                   <CopyablePhoneNumber number={row.phone_e164} />
                 </p>
                 <p className="text-xs text-muted-foreground">

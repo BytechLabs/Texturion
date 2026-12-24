@@ -68,8 +68,7 @@ export type SettingsSectionId =
   // #243: the workspace API keys. Beside Connections because they are the two
   // halves of one subject — what leaves the building, and what may reach in.
   | "apiKeys"
-  // #696: the numbers this workspace sends straight to spam. Web only; the
-  // phones block and unblock from the thread and the contact.
+  // #696: the numbers this workspace sends straight to spam.
   | "blockedNumbers";
 
 /**

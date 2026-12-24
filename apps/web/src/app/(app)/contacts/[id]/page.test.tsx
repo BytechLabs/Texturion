@@ -131,11 +131,6 @@ vi.mock("@/lib/api/blocked-senders", () => ({
   useBlockSender: () => ({ mutate: vi.fn(), isPending: false }),
   useUnblockSender: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// Its request hook reaches the provider too. Not pending and never called — these
-// assertions are about the record above it.
-vi.mock("@/lib/api/exports", () => ({
-  useExportContactHistory: () => ({ isPending: false, mutateAsync: vi.fn() }),
-}));
 vi.mock("@/lib/api/contact-fields", () => ({
   useContactFields: () => ({ isPending: false, data: { data: [], cap: 10 } }),
   useSaveContactFields: () => ({ isPending: false, mutateAsync: vi.fn() }),
@@ -420,7 +415,7 @@ it("shows the affected counts and requires ERASE before submitting", async () =>
 describe("/contacts/[id] menu", () => {
   it("holds the rare actions, and nothing the header already shows", () => {
     expect(openMenu()).toEqual([
-      "Export their messages",
+      "Export texts and calls",
       "Block number",
       "Opt out this contact",
       "Delete contact",

@@ -195,6 +195,7 @@ struct MessagingRepository: Sendable {
         targetStatus: String? = nil,
         targetSpam: Bool? = nil,
         targetUserId: String? = nil,
+        targetTagId: String? = nil,
         /// True when the caller means "unassign", which the server needs as an
         /// explicit null rather than an absent field.
         unassign: Bool = false
@@ -207,6 +208,7 @@ struct MessagingRepository: Sendable {
         }
         if let targetStatus { body["target_status"] = .string(targetStatus) }
         if let targetSpam { body["target_spam"] = .bool(targetSpam) }
+        if let targetTagId { body["target_tag_id"] = .string(targetTagId) }
         if let targetUserId {
             body["target_user_id"] = .string(targetUserId)
         } else if unassign {
@@ -272,6 +274,28 @@ struct MessagingRepository: Sendable {
             companyId: companyId
         )
         return page.data
+    }
+
+    /// Answers with the source that already has the name, brought back if it was archived.
+    @discardableResult
+    func createLeadSource(companyId: String, name: String) async throws -> LeadSource {
+        try await api.post(
+            "/v1/lead-sources", body: JSONValue.object(["name": .string(name)]), companyId: companyId
+        )
+    }
+
+    @discardableResult
+    func renameLeadSource(companyId: String, id: String, name: String) async throws -> LeadSource {
+        try await api.patch(
+            "/v1/lead-sources/\(id)", body: JSONValue.object(["name": .string(name)]), companyId: companyId
+        )
+    }
+
+    @discardableResult
+    func setLeadSourceArchived(companyId: String, id: String, archived: Bool) async throws -> LeadSource {
+        try await api.patch(
+            "/v1/lead-sources/\(id)", body: JSONValue.object(["archived": .bool(archived)]), companyId: companyId
+        )
     }
 
     // MARK: - Blocked numbers (#696)
@@ -1021,6 +1045,10 @@ struct MessagingRepository: Sendable {
         attachmentId: String
     ) async throws -> AttachmentReport {
         try await api.post("/v1/attachments/\(attachmentId)/report", companyId: companyId)
+    }
+
+    func deleteAttachment(companyId: String, attachmentId: String) async throws {
+        try await api.delete("/v1/attachments/\(attachmentId)", companyId: companyId)
     }
 
     /// The conversation gallery (D21): MMS + note/task attachments merged,

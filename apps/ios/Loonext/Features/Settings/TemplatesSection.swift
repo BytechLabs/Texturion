@@ -172,8 +172,7 @@ struct TemplatesSectionView: View {
                     ) {
                         creating = true
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                 }
             }
 
@@ -459,8 +458,7 @@ private struct TemplateEditorSheet: View {
                     .disabled(saving)
                 Spacer()
                 Button(saveLabel) { save() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(saving || trimmedName.isEmpty || trimmedBody.isEmpty)
             }
             .padding(.top, 16)

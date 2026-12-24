@@ -95,6 +95,13 @@ struct TextEnablementOrder: Codable, Sendable {
 
 // MARK: - Number picker (GET /v1/available-numbers → telnyx/inventory.ts)
 
+/// One row of GET /v1/area-codes.
+struct AreaCode: Codable, Equatable, Sendable {
+    let code: String
+    let country: String
+    let region: String
+}
+
 struct AvailableNumber: Codable, Sendable {
     let phone_number: String
     let region: String?
@@ -373,6 +380,14 @@ enum DataExportStatus {
     static let failed = "failed"
 }
 
+/// One line of the audit log. `summary` is the server's sentence, in the language
+/// that was asked for.
+struct AuditEntry: Codable, Sendable, Identifiable {
+    let id: String
+    let summary: String
+    let occurred_at: String
+}
+
 /// One file inside a finished export, with a link minted at read time.
 ///
 /// The URL is signed for an hour and carries a download disposition, so it is
@@ -381,6 +396,7 @@ enum DataExportStatus {
 struct DataExportFile: Codable, Sendable, Identifiable {
     let name: String
     let url: String
+    var size_bytes: Int? = nil
 
     /// The name is unique within one export's prefix, which is all `ForEach`
     /// needs and the only stable thing on the row — the URL changes every time
@@ -389,12 +405,6 @@ struct DataExportFile: Codable, Sendable, Identifiable {
 }
 
 /// GET /v1/exports — one recent export.
-///
-/// WHICH exports arrive is the server's decision and is made in the query
-/// (#581/C13): a caller is sent only the kinds they may collect, so a
-/// bookkeeper's list is their usage summaries and an owner's is everything.
-/// There is deliberately no `kind` here — this client has no filtering of its
-/// own to do, and a field it did not need would invite some.
 ///
 /// `row_counts` is likewise absent: it is a per-table receipt for the workspace
 /// dump and says nothing a usage summary's reader would recognise.

@@ -1,6 +1,7 @@
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 
+import { useT } from "@/i18n/provider";
 import { useCompanyId } from "@/lib/company/provider";
 
 import { CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, formatContactImportColumn, formatVCardProperty } from '@loonext/shared';
@@ -421,6 +422,20 @@ export function useImportContacts() {
       });
       invalidateDuplicates(queryClient, companyId);
     },
+  });
+}
+
+/** A link that saves every text, photo and call with one customer as a page. Days are "2026-12-25". */
+export function useCustomerDocument(contactId: string) {
+  const companyId = useCompanyId();
+  const { locale } = useT();
+  return useMutation({
+    mutationFn: (period: { from?: string; to?: string }) =>
+      apiFetch<{ url: string }>(`/v1/contacts/${contactId}/document`, {
+        method: "POST",
+        companyId,
+        body: { ...period, lang: locale, save: true },
+      }),
   });
 }
 

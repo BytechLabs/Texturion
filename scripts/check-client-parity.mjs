@@ -86,6 +86,14 @@ const SURFACES = [
   // reader who may have been handed a laptop instead.
   { key: "onboarding", web: "onboarding", android: "onboarding", ios: "Onboarding" },
   {
+    key: "setup",
+    // Setting up a business: its name, its number and its plan.
+    web: null,
+    webReason: "the web's steps are pages of their own, under app/onboarding",
+    android: "setup",
+    ios: "Setup",
+  },
+  {
     key: "saved-views",
     // #711: the one Views menu the inbox and Tasks share on web, kept in its
     // own folder because both lists import it.

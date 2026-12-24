@@ -902,22 +902,28 @@ final class InboxController {
         pinnedRows.first { $0.id == conversationId } ?? rows.first { $0.id == conversationId }
     }
 
+    private var people: [Member] { members.filter { $0.deactivated_at == nil } }
+
+    /// Everybody a conversation can go to, and nobody.
+    var assignChoices: [RecordSubAction] {
+        let you = AppStrings.translate(locale, "inbox.assigneeYou")
+        let teammate = AppStrings.translate(locale, "inbox.teammateFallback")
+        var choices = [
+            RecordSubAction(id: Self.unassignedChoice, labelKey: "recordMenu.unassigned")
+        ]
+        choices += people.map { member in
+            let name = member.display_name.isBlank ? teammate : member.display_name
+            let suffix = member.user_id == meUserId ? " (\(you))" : ""
+            return RecordSubAction(id: member.user_id, label: name + suffix)
+        }
+        return choices
+    }
+
     /// What the inbox row offers: the same list the thread's sheet draws, minus what a
     /// row cannot do. It has no gallery to open and no catch-up to run, and it does not
     /// carry the number's blocked or opted-out state, so those are not offered here
     /// rather than offered on a guess.
     func actions(for row: ConversationListItem, viewer: RecordViewer) -> [RecordAction] {
-        let people = members.filter { $0.deactivated_at == nil }
-        let you = AppStrings.translate(locale, "inbox.assigneeYou")
-        let teammate = AppStrings.translate(locale, "inbox.teammateFallback")
-        var assignChoices = [
-            RecordSubAction(id: Self.unassignedChoice, labelKey: "recordMenu.unassigned")
-        ]
-        assignChoices += people.map { member in
-            let name = member.display_name.isBlank ? teammate : member.display_name
-            let suffix = member.user_id == meUserId ? " (\(you))" : ""
-            return RecordSubAction(id: member.user_id, label: name + suffix)
-        }
         return conversationActions(
             ConversationActionsInput(
                 unread: row.unread,
@@ -1050,21 +1056,7 @@ final class InboxController {
                     notifyUndoable(
                         AppStrings.translate(locale, "thread.conversationDeleted")
                     ) { [weak self] in
-                        Task {
-                            do {
-                                let result = try await deletion.restore(
-                                    companyId: companyId,
-                                    kind: .conversation,
-                                    id: row.id
-                                )
-                                await self?.refreshFirstPage()
-                                if let self, (result.scheduled_missed ?? 0) > 0 {
-                                    self.notify(result.notice(locale: self.locale, fallback: "trash.restored"))
-                                }
-                            } catch {
-                                self?.notify(error.userMessage)
-                            }
-                        }
+                        self?.restoreConversations([row.id])
                     }
                 } catch {
                     notify(error.userMessage)
@@ -1147,6 +1139,8 @@ final class InboxController {
     /// whenever a row was on a denied number, already gone, or past the cap, and
     /// #275 requires that difference be named rather than swallowed. The reversible
     /// actions carry one Undo for the whole operation.
+    /// `verb` and `verbMany` are catalogue keys for what happened, to one conversation
+    /// and to several.
     func runBulk(
         action: String,
         verb: String,
@@ -1154,6 +1148,7 @@ final class InboxController {
         targetStatus: String? = nil,
         targetSpam: Bool? = nil,
         targetUserId: String? = nil,
+        targetTagId: String? = nil,
         unassign: Bool = false
     ) {
         let ids = bulkSelection.idsOrNil
@@ -1169,20 +1164,21 @@ final class InboxController {
                     targetStatus: targetStatus,
                     targetSpam: targetSpam,
                     targetUserId: targetUserId,
+                    targetTagId: targetTagId,
                     unassign: unassign
                 )
                 clearBulkSelection()
                 await refreshFirstPage()
                 let message = bulkResultMessage(
-                    verb: verb,
-                    verbMany: verbMany,
+                    verb: AppStrings.translate(locale, verb),
+                    verbMany: AppStrings.translate(locale, verbMany),
                     applied: result.applied.count,
                     failed: result.failed.count,
                     matched: result.matched,
                     capped: result.capped,
                     locale: locale
                 )
-                if let plan = bulkUndoPlan(result) {
+                if let plan = bulkUndoPlan(result, targetTagId: targetTagId) {
                     notifyUndoable(message) { [weak self] in
                         self?.runBulkUndo(plan)
                     }
@@ -1193,6 +1189,71 @@ final class InboxController {
                 notify(error.userMessage)
             }
             bulkRunning = false
+        }
+    }
+
+    /// `choiceId` is one of `assignChoices`.
+    func assignSelected(_ choiceId: String) {
+        let unassign = choiceId == Self.unassignedChoice
+        runBulk(
+            action: "assign",
+            verb: unassign ? "inbox.bulkVerbUnassignedOne" : "inbox.bulkVerbAssignedOne",
+            verbMany: unassign ? "inbox.bulkVerbUnassignedMany" : "inbox.bulkVerbAssignedMany",
+            targetUserId: unassign ? nil : choiceId,
+            unassign: unassign
+        )
+    }
+
+    /// #691: the picked conversations to the Trash. Only named rows, never a whole filter.
+    func deleteSelected() {
+        guard let ids = bulkSelection.idsOrNil else { return }
+        Task {
+            bulkRunning = true
+            do {
+                let deleted = try await RecordDeletionRepository(api: repo.api)
+                    .deleteConversations(companyId: companyId, ids: ids)
+                clearBulkSelection()
+                await refreshFirstPage()
+                let message = bulkResultMessage(
+                    verb: AppStrings.translate(locale, "inbox.bulkVerbDeletedOne"),
+                    verbMany: AppStrings.translate(locale, "inbox.bulkVerbDeletedMany"),
+                    applied: deleted.count,
+                    failed: ids.count - deleted.count,
+                    matched: ids.count,
+                    capped: false,
+                    locale: locale
+                )
+                if deleted.isEmpty {
+                    notify(message)
+                } else {
+                    notifyUndoable(message) { [weak self] in self?.restoreConversations(deleted) }
+                }
+            } catch {
+                notify(error.userMessage)
+            }
+            bulkRunning = false
+        }
+    }
+
+    private func restoreConversations(_ ids: [String]) {
+        let deletion = RecordDeletionRepository(api: repo.api)
+        Task {
+            do {
+                var missed = 0
+                for id in ids {
+                    let restored = try await deletion.restore(
+                        companyId: companyId, kind: .conversation, id: id
+                    )
+                    missed += restored.scheduled_missed ?? 0
+                }
+                if missed > 0 {
+                    let restored = RestoredRecord(scheduled_missed: missed)
+                    notify(restored.notice(locale: locale, fallback: "trash.restored"))
+                }
+            } catch {
+                notify(error.userMessage)
+            }
+            await refreshFirstPage()
         }
     }
 
@@ -1209,6 +1270,7 @@ final class InboxController {
                         targetStatus: group.targetStatus,
                         targetSpam: group.targetSpam,
                         targetUserId: group.targetUserId,
+                        targetTagId: group.targetTagId,
                         unassign: group.unassign
                     )
                 }
@@ -2795,9 +2857,9 @@ private func inboxFixtureList(compact: Bool) -> some View {
 /// it will do.
 ///
 /// *Three actions, then a menu.* Mark read, Close and Spam are the ones #275's own
-/// scenarios name (back from a week off; a robotext blast). Assign lives behind the
-/// overflow, because a row of six controls on a phone is a menu that forgot to
-/// collapse.
+/// scenarios name (back from a week off; a robotext blast). Assign, Tags and Delete
+/// live behind the overflow, because a row of six controls on a phone is a menu that
+/// forgot to collapse.
 ///
 /// There is no send action and nothing to add one to: bulk management only.
 @MainActor
@@ -2807,21 +2869,27 @@ private struct BulkSelectionBar: View {
     let viewer: RecordViewer
     let onOpen: @MainActor (String) -> Void
 
+    @State private var isConfirmingDelete = false
+
     @Environment(\.appLocale) private var appLocale
 
     private var loadedIds: [String] { controller.rows.map(\.id) }
 
+    /// The conversations picked by name, or nil for everything matching the filter.
+    private var pickedIds: Set<String>? {
+        guard case let .ids(ids) = controller.bulkSelection else { return nil }
+        return ids
+    }
+
     /// The one conversation picked, when exactly one is.
     private var single: ConversationListItem? {
-        guard case let .ids(ids) = controller.bulkSelection, ids.count == 1,
-              let id = ids.first
-        else { return nil }
+        guard let pickedIds, pickedIds.count == 1, let id = pickedIds.first else { return nil }
         return controller.row(id: id)
     }
 
     private var showSelectLoaded: Bool {
-        guard case let .ids(ids) = controller.bulkSelection else { return false }
-        return !loadedIds.isEmpty && !loadedIds.allSatisfy { ids.contains($0) }
+        guard let pickedIds else { return false }
+        return !loadedIds.isEmpty && !loadedIds.allSatisfy { pickedIds.contains($0) }
     }
 
     var body: some View {
@@ -2847,86 +2915,12 @@ private struct BulkSelectionBar: View {
 
                 if controller.bulkRunning { ProgressView() }
 
-                // #712: with ONE conversation picked, this is that conversation's own menu, the
-                // same action list the thread's sheet draws. Long-press here is what selects,
-                // so the menu is reached from the selection bar.
-                if let single {
-                    Menu {
-                        RecordMenuContent(
-                            actions: controller.actions(for: single, viewer: viewer),
-                            onSelect: { actionId, subId in
-                                controller.runRowAction(
-                                    single,
-                                    actionId: actionId,
-                                    subId: subId,
-                                    onOpen: onOpen
-                                )
-                            }
-                        )
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.scaled(IconSize.small, weight: .semibold))
-                    }
-                    .disabled(controller.bulkRunning)
-                    .accessibilityLabel(
-                        AppStrings.translate(
-                            appLocale,
-                            "recordMenu.moreActionsFor",
-                            ["name": single.contact.name?.isBlank == false
-                                ? single.contact.name ?? ""
-                                : formatPhone(single.contact.phone_e164)]
-                        )
-                    )
-                } else {
-                Menu {
-                    ForEach(controller.members.filter { $0.deactivated_at == nil }, id: \.user_id) {
-                        member in
-                        Button(
-                            AppStrings.translate(
-                                appLocale,
-                                "inbox.bulkAssignTo",
-                                [
-                                    "name": member.display_name.isBlank
-                                        ? AppStrings.translate(
-                                            appLocale, "inbox.teammateFallback"
-                                        )
-                                        : member.display_name,
-                                ]
-                            )
-                        ) {
-                            controller.runBulk(
-                                action: "assign",
-                                verb: AppStrings.translate(
-                                    appLocale, "inbox.bulkVerbAssignedOne"
-                                ),
-                                verbMany: AppStrings.translate(
-                                    appLocale, "inbox.bulkVerbAssignedMany"
-                                ),
-                                targetUserId: member.user_id
-                            )
-                        }
-                    }
-                    Button(AppStrings.translate(appLocale, "inbox.bulkUnassign")) {
-                        controller.runBulk(
-                            action: "assign",
-                            verb: AppStrings.translate(
-                                appLocale, "inbox.bulkVerbUnassignedOne"
-                            ),
-                            verbMany: AppStrings.translate(
-                                appLocale, "inbox.bulkVerbUnassignedMany"
-                            ),
-                            unassign: true
-                        )
-                    }
-                } label: {
+                Menu { moreActions } label: {
                     Image(systemName: "ellipsis")
                         .font(.scaled(IconSize.small, weight: .semibold))
                 }
                 .disabled(controller.bulkRunning)
-                .accessibilityLabel(
-                    AppStrings.translate(appLocale, "inbox.bulkMoreAria")
-                )
-                }
+                .accessibilityLabel(moreActionsLabel)
             }
 
             // The escalation ladder: the page first, then the filter. Never one
@@ -2968,8 +2962,8 @@ private struct BulkSelectionBar: View {
                 ) {
                     controller.runBulk(
                         action: "mark_read",
-                        verb: AppStrings.translate(appLocale, "inbox.bulkVerbMarkedReadOne"),
-                        verbMany: AppStrings.translate(appLocale, "inbox.bulkVerbMarkedReadMany")
+                        verb: "inbox.bulkVerbMarkedReadOne",
+                        verbMany: "inbox.bulkVerbMarkedReadMany"
                     )
                 }
                 BulkActionButton(
@@ -2978,8 +2972,8 @@ private struct BulkSelectionBar: View {
                 ) {
                     controller.runBulk(
                         action: "set_status",
-                        verb: AppStrings.translate(appLocale, "inbox.bulkVerbClosedOne"),
-                        verbMany: AppStrings.translate(appLocale, "inbox.bulkVerbClosedMany"),
+                        verb: "inbox.bulkVerbClosedOne",
+                        verbMany: "inbox.bulkVerbClosedMany",
                         targetStatus: ConversationStatus.closed
                     )
                 }
@@ -2989,8 +2983,8 @@ private struct BulkSelectionBar: View {
                 ) {
                     controller.runBulk(
                         action: "set_spam",
-                        verb: AppStrings.translate(appLocale, "inbox.bulkVerbMarkedSpamOne"),
-                        verbMany: AppStrings.translate(appLocale, "inbox.bulkVerbMarkedSpamMany"),
+                        verb: "inbox.bulkVerbMarkedSpamOne",
+                        verbMany: "inbox.bulkVerbMarkedSpamMany",
                         targetSpam: true
                     )
                 }
@@ -3000,28 +2994,75 @@ private struct BulkSelectionBar: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(BrandColor.cream)
-    }
-}
-
-/// One pill in the bulk bar. Extracted because three inline button styles in a
-/// stack is where swiftc's type checker starts giving up on this file.
-@MainActor
-private struct BulkActionButton: View {
-    let title: String
-    let disabled: Bool
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(BrandColor.paper, in: Capsule())
+        .confirmDialog(
+            AppStrings.translate(
+                appLocale, "inbox.bulkDeleteTitle", ["count": String(pickedIds?.count ?? 0)]
+            ),
+            isPresented: $isConfirmingDelete,
+            message: AppStrings.translate(appLocale, "inbox.bulkDeleteBody"),
+            confirmLabel: AppStrings.translate(appLocale, "common.delete")
+        ) {
+            controller.deleteSelected()
         }
-        .buttonStyle(.plain)
-        .disabled(disabled)
+    }
+
+    private var moreActionsLabel: String {
+        guard let single else { return AppStrings.translate(appLocale, "inbox.bulkMoreAria") }
+        let name = single.contact.name ?? ""
+        return AppStrings.translate(
+            appLocale,
+            "recordMenu.moreActionsFor",
+            ["name": name.isBlank ? formatPhone(single.contact.phone_e164) : name]
+        )
+    }
+
+    /// With one conversation picked, that conversation's own menu.
+    @ViewBuilder
+    private var moreActions: some View {
+        if let single {
+            tagsMenu
+            RecordMenuContent(
+                actions: controller.actions(for: single, viewer: viewer),
+                onSelect: { actionId, subId in
+                    controller.runRowAction(single, actionId: actionId, subId: subId, onOpen: onOpen)
+                }
+            )
+        } else {
+            if viewer.canWrite {
+                Menu(AppStrings.translate(appLocale, "recordMenu.assign")) {
+                    ForEach(controller.assignChoices) { choice in
+                        Button(choice.label ?? AppStrings.translate(appLocale, choice.labelKey ?? "")) {
+                            controller.assignSelected(choice.id)
+                        }
+                    }
+                }
+            }
+            tagsMenu
+            if viewer.canDelete, pickedIds != nil {
+                Button(AppStrings.translate(appLocale, "common.delete"), role: .destructive) {
+                    isConfirmingDelete = true
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var tagsMenu: some View {
+        if viewer.canWrite, !controller.allTags.isEmpty {
+            TagsMenu(
+                tags: controller.allTags,
+                selectedTagIds: pickedIds?.compactMap { id in
+                    controller.row(id: id)?.tags.map(\.id)
+                }
+            ) { tag, isAdding in
+                controller.runBulk(
+                    action: isAdding ? "add_tag" : "remove_tag",
+                    verb: isAdding ? "inbox.bulkVerbTaggedOne" : "inbox.bulkVerbUntaggedOne",
+                    verbMany: isAdding ? "inbox.bulkVerbTaggedMany" : "inbox.bulkVerbUntaggedMany",
+                    targetTagId: tag.id
+                )
+            }
+        }
     }
 }
 

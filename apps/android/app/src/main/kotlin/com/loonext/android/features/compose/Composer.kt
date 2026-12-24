@@ -447,12 +447,9 @@ fun ThreadComposer(
      * printing a sentence with nothing behind it.
      */
     onOpenAiSettings: (() -> Unit)? = null,
-    /**
-     * Place a call to this customer, offered by a banner that blocks texting
-     * but not calling. Null withholds it (a member without text level on the
-     * number would be refused by the API).
-     */
-    onCallInstead: (() -> Unit)? = null,
+    /** How this reader can end the block the banner is about, if they can. */
+    bannerFix: BannerFix? = null,
+    bannerActions: List<BannerAction> = emptyList(),
     /** #253: report THIS failure. Null withholds the offer entirely. */
     onReportBanner: ((ComposerBanner) -> Unit)? = null,
     /**
@@ -504,7 +501,6 @@ fun ThreadComposer(
     val micDeniedCopy = t("thread.micDeniedWrapUp")
     val micStartFailedCopy = t("thread.micStartFailed")
     val attachLimitTextCopy = t("thread.attachLimitText", "max" to "$MAX_PHOTOS")
-    val attachLimitNoteCopy = t("thread.attachLimitNote")
     val scheduledNoPhotosCopy = t("thread.scheduledNoPhotos")
     val teammateName = t("thread.teammate")
     /** #294: the staged photo open in the markup editor, if any. */
@@ -728,26 +724,17 @@ fun ThreadComposer(
         }
     }
 
-    fun stageNoteFiles(uris: List<Uri>) {
-        var trimmed = false
-        for (uri in uris) {
-            if (state.files.size >= MAX_NOTE_FILES) {
-                trimmed = true
-                break
-            }
-            when (val result = stageNoteFile(context, uri, locale)) {
-                is FileStageResult.Ready -> state.files = state.files + result.file
-                is FileStageResult.Rejected -> onNotice(result.reason)
-            }
-        }
-        if (trimmed) onNotice(attachLimitNoteCopy)
+    fun addNoteFiles(uris: List<Uri>) {
+        val staged = stageNoteFiles(context, uris, alreadyOnNote = state.files.size, locale)
+        state.files = state.files + staged.files
+        staged.problems.forEach(onNotice)
     }
 
     val photoReadFailed = t("thread.photoReadFailed")
     val attachmentPicker = rememberAttachmentPicker(
         mimeTypes = if (isNote) arrayOf("*/*") else MMS_PICKER_MIME_TYPES,
         onPick = { uris ->
-            if (isNote) stageNoteFiles(uris) else stageTextMedia(uris)
+            if (isNote) addNoteFiles(uris) else stageTextMedia(uris)
         },
         onCameraError = { onNotice(photoReadFailed) },
     )
@@ -939,7 +926,8 @@ fun ThreadComposer(
             if (banner != null) {
                 ComposerBannerCard(
                     banner,
-                    onCallInstead = onCallInstead,
+                    fix = bannerFix,
+                    actions = bannerActions,
                     onReport = onReportBanner?.let { report -> { report(banner) } },
                 )
             }
@@ -951,7 +939,8 @@ fun ThreadComposer(
         if (banner != null) {
             ComposerBannerCard(
                 banner,
-                onCallInstead = onCallInstead,
+                fix = bannerFix,
+                actions = bannerActions,
                 onReport = onReportBanner?.let { report -> { report(banner) } },
             )
         }

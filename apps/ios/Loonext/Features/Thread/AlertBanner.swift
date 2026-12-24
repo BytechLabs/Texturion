@@ -43,7 +43,7 @@ struct AlertBanner: View {
                     onClaim(alert.id)
                 }
                     .font(.golos(13, weight: .semibold))
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)

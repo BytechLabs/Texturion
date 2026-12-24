@@ -1,0 +1,106 @@
+import SwiftUI
+import UIKit
+import XCTest
+
+@testable import Loonext
+
+/// Answers each route with its JSON, anything else with a 404, and remembers what was sent.
+actor AnsweringServer: HTTPClient {
+    struct Sent: Sendable {
+        let route: String
+        let body: JSONValue?
+    }
+
+    private let answers: [String: String]
+    private(set) var sent: [Sent] = []
+
+    init(_ answers: [String: String]) {
+        self.answers = answers
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let url = try XCTUnwrap(request.url)
+        let method = request.httpMethod ?? "GET"
+        let query = method == "GET" ? "" : url.query.map { "?\($0)" } ?? ""
+        let body = try request.httpBody.map { try JSONDecoder().decode(JSONValue.self, from: $0) }
+        sent.append(Sent(route: "\(method) \(url.path)\(query)", body: body))
+        let answer = answers["\(method) \(url.path)"]
+        let response = try XCTUnwrap(
+            HTTPURLResponse(url: url, statusCode: answer == nil ? 404 : 200, httpVersion: nil, headerFields: nil)
+        )
+        return (Data((answer ?? "{}").utf8), response)
+    }
+
+    func hasAnswered(_ route: String) -> Bool {
+        sent.contains { $0.route == route }
+    }
+}
+
+func signedInStore() -> SessionStore {
+    let store = SessionStore(storage: InMemorySessionStorage())
+    store.save(
+        Session(
+            accessToken: "token",
+            refreshToken: "refresh",
+            expiresAt: Date().timeIntervalSince1970 + 3600,
+            userId: "u1",
+            email: "jo@example.test"
+        )
+    )
+    return store
+}
+
+extension XCTestCase {
+    /// Keeps a light and a dark picture of a screen, taken once the server has answered `lastRequest`.
+    @MainActor
+    func keepPictures<Screen: View>(
+        _ name: String,
+        height: CGFloat,
+        answers: [String: String] = [:],
+        until lastRequest: String? = nil,
+        @ViewBuilder screen: (AnsweringServer) -> Screen
+    ) async throws {
+        DesignFonts.register()
+        for (theme, scheme, style) in [
+            ("light", ColorScheme.light, UIUserInterfaceStyle.light),
+            ("dark", ColorScheme.dark, UIUserInterfaceStyle.dark),
+        ] {
+            let server = AnsweringServer(answers)
+            let page = screen(server)
+                .tint(BrandColor.olive)
+                .environment(\.appLocale, "en")
+                .environment(\.colorScheme, scheme)
+
+            let bounds = CGRect(x: 0, y: 0, width: 390, height: height)
+            let window = UIWindow(frame: bounds)
+            window.overrideUserInterfaceStyle = style
+            let host = UIHostingController(rootView: page)
+            window.rootViewController = host
+            window.isHidden = false
+            host.view.frame = bounds
+            host.view.layoutIfNeeded()
+
+            if let lastRequest {
+                var hasLoaded = await server.hasAnswered(lastRequest)
+                var waits = 0
+                while !hasLoaded, waits < 100 {
+                    try await Task.sleep(for: .milliseconds(50))
+                    hasLoaded = await server.hasAnswered(lastRequest)
+                    waits += 1
+                }
+                XCTAssertTrue(hasLoaded, "\(name) never asked for \(lastRequest)")
+            }
+            try await Task.sleep(for: .milliseconds(400))
+
+            let image = UIGraphicsImageRenderer(bounds: bounds).image { _ in
+                XCTAssertTrue(host.view.drawHierarchy(in: bounds, afterScreenUpdates: true))
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = "\(name) \(theme)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+    }
+}

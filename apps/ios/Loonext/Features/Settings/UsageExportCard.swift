@@ -2,11 +2,7 @@ import SwiftUI
 
 /// #595 — the bookkeeper's usage export, on the phone.
 ///
-/// The web card (#304) has shipped since March; neither phone had ANY export
-/// surface at all — not usage, not the workspace dump, not contact history. So
-/// this is two things at once: somewhere to ASK for the file, and somewhere the
-/// finished file APPEARS. A phone with only the first half is a button that
-/// posts a request into a screen that does not exist.
+/// Somewhere to ask for the file, and somewhere the finished file appears.
 ///
 /// ## The rule lives in `packages/shared/src/usage-export.ts`
 ///
@@ -222,16 +218,19 @@ enum UsageExport {
 
     /// How many times a screen left open will ask again before it stops.
     ///
-    /// Fifteen seconds apart, matching the Android card, so three minutes of
-    /// watching. An export that takes longer than that is not one somebody is
-    /// holding the phone for, and a poll that never gives up is a request loop
-    /// billed to a founder who cannot eat provider costs. When it runs out the
-    /// card says so and offers the ask again, rather than pretending it is still
-    /// watching.
-    static let maxPolls = 12
+    /// About three minutes of watching. An export that takes longer than that is
+    /// not one somebody is holding the phone for, and a poll that never gives up
+    /// is a request loop billed to a founder who cannot eat provider costs. When
+    /// it runs out the card says so and offers the ask again, rather than
+    /// pretending it is still watching.
+    static let maxPolls = fastPolls + 8
 
-    /// How long between polls.
-    static let pollInterval: Duration = .seconds(15)
+    /// The first minute, when most exports finish.
+    private static let fastPolls = 20
+
+    static func pause(afterPolls polls: Int) -> Duration {
+        polls < fastPolls ? .seconds(3) : .seconds(15)
+    }
 
     // MARK: - Private
 
@@ -356,15 +355,9 @@ struct UsageExportCard: View {
         }
     }
 
-    /// Titled with the words `UsageExport.note` promises a customer by name: it
-    /// tells them the file "appears under Data export", and on a phone this is
-    /// the only screen that could be. On the web that sentence points at a
-    /// different card; here the request and the collect are the same card,
-    /// because a phone with only the first half is a button that posts into a
-    /// screen that does not exist.
     private var card: some View {
         SettingsCard(
-            title: t("settingsMore.dataExport"), anchor: "usage-export",
+            title: t("settingsMore.usageExportTitle"), anchor: "usage-export",
             description: open ? nil : t("settingsMore.exportUsageBlurb")
         ) {
             VStack(alignment: .leading, spacing: 12) {
@@ -437,8 +430,7 @@ struct UsageExportCard: View {
                 Button(
                     starting ? t("settingsMore.starting") : t("settingsMore.startIt")
                 ) { start() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(starting)
                 Button(t("common.cancel")) { open = false }
                     .buttonStyle(.plain)
@@ -453,15 +445,10 @@ struct UsageExportCard: View {
         }
     }
 
-    /// The exports this caller may collect, and nothing else.
-    ///
-    /// For a bookkeeper that is their usage summaries; for an owner it is every
-    /// export the workspace has taken. The server decided that in the query
-    /// (#581/C13) and it is not second-guessed here.
-    ///
-    /// An empty list renders NOTHING rather than an empty state. A workspace
-    /// that has never taken an export is the ordinary case, and a line saying so
-    /// would be permanent furniture explaining an absence nobody asked about.
+    /// The usage files asked for so far. An empty list renders NOTHING rather than
+    /// an empty state. A workspace that has never taken an export is the ordinary
+    /// case, and a line saying so would be permanent furniture explaining an
+    /// absence nobody asked about.
     @ViewBuilder
     private var exports: some View {
         switch recent {
@@ -512,7 +499,7 @@ struct UsageExportCard: View {
                 stoppedWatching = polls >= UsageExport.maxPolls
                 return
             }
-            try? await Task.sleep(for: UsageExport.pollInterval)
+            try? await Task.sleep(for: UsageExport.pause(afterPolls: polls))
             polls += 1
         }
     }
@@ -526,7 +513,7 @@ struct UsageExportCard: View {
     /// Reads the list. `false` means there is no point asking again.
     private func load() async -> Bool {
         do {
-            recent = .ready(try await scope.repo.dataExports(scope.companyId).data)
+            recent = .ready(try await scope.repo.dataExports(scope.companyId, kind: "usage_summary").data)
             return true
         } catch {
             if Task.isCancelled { return false }
@@ -553,15 +540,9 @@ struct UsageExportCard: View {
                     from: period.from,
                     to: period.to
                 )
-                // The same two sentences the web card says, so a crew comparing
-                // a laptop and a phone is told the same thing.
-                scope.showMessage(
-                    t(
-                        result.already_building
-                            ? "settingsMore.exportAlreadyBuilding"
-                            : "settingsMore.exportBuildingNow"
-                    )
-                )
+                if result.already_building {
+                    scope.showMessage(t("settingsMore.exportAlreadyBuilding"))
+                }
                 // The form has done its job; the list below is now the thing
                 // worth looking at. Re-reading also restarts the poll, because
                 // there is finally something in flight to watch.

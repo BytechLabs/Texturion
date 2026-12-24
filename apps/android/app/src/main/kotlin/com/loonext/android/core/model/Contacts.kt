@@ -253,6 +253,10 @@ data class DuplicatePair(
     val reason: String,
 )
 
+/** The contacts a bulk change really changed. */
+@Serializable
+data class ContactBulkResult(val applied: List<BulkAppliedRow> = emptyList())
+
 /** #246: what a merge actually did, so the confirmation can say it back. */
 @Serializable
 data class ContactMergeResult(

@@ -75,6 +75,7 @@ object AppStrings {
         RecordMenuStrings,
         SettingsMoreStrings,
         SettingsStrings,
+        SetupStrings,
         ShellStrings,
         TaskLinksStrings,
         ThreadStrings,

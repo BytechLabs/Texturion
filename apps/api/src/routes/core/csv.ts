@@ -270,6 +270,11 @@ export function csvBytes(rows: (string | null | undefined)[][]): Uint8Array {
   return out;
 }
 
+/** More rows of a file {@link csvBytes} started. A second mark would show up as text in a cell. */
+export function csvMoreBytes(rows: (string | null | undefined)[][]): Uint8Array {
+  return new TextEncoder().encode(serializeCsv(rows));
+}
+
 /**
  * A complete CSV download: body, mark, content type and filename.
  *

@@ -68,7 +68,7 @@ fun normalizeNanpInput(input: String): String? {
 // Port form (create phase 2 + fix-and-resubmit share it)
 // ---------------------------------------------------------------------------
 
-private data class PortForm(
+internal data class PortForm(
     val entityName: String = "",
     val authPersonName: String = "",
     val accountNumber: String = "",
@@ -97,10 +97,17 @@ private data class PortForm(
         put("service_admin_area", adminArea.trim())
         put("service_postal_code", postalCode.trim())
     }
+
+    /** The body of POST /v1/port-requests. */
+    fun createBody(e164: String, wireless: Boolean, wantsBridgeNumber: Boolean): JsonObject = buildJsonObject {
+        fieldsJson(wireless).forEach { (key, value) -> put(key, value) }
+        put("phone_e164", e164)
+        put("wants_bridge_number", wantsBridgeNumber)
+    }
 }
 
 @Composable
-private fun PortFormFields(
+internal fun PortFormFields(
     form: PortForm,
     onForm: (PortForm) -> Unit,
     wireless: Boolean,
@@ -166,6 +173,7 @@ private fun PortFormFields(
         t("settingsMore.portFormIntro"),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 8.dp),
     )
     field(
         form.entityName,
@@ -841,12 +849,11 @@ private fun StartPortDialog(
                         error = null
                         coroutines.launch {
                             try {
-                                val body = buildJsonObject {
-                                    form.fieldsJson(wireless).forEach { (k, v) -> put(k, v) }
-                                    put("phone_e164", e164)
-                                    put("wants_bridge_number", wantsBridge)
-                                }
-                                scope.repo.createPort(scope.companyId, idempotencyKey, body)
+                                scope.repo.createPort(
+                                    scope.companyId,
+                                    idempotencyKey,
+                                    form.createBody(e164, wireless, wantsBridge),
+                                )
                                 scope.showMessage(
                                     AppStrings.translate(
                                         locale,

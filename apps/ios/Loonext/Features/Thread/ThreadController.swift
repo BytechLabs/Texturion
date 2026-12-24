@@ -56,6 +56,8 @@ final class ThreadController {
     /// #716: the message the composer's catch-up hint was last answered for.
     private(set) var catchUpAnsweredId: String?
     private(set) var pendingSends: [PendingSend] = []
+    /// The ids of notes whose files are still uploading.
+    private(set) var notesGettingFiles: Set<String> = []
     /// #691: this conversation was deleted from here. The thread swaps to a
     /// "moved to the Trash" pane with an Undo instead of vanishing, because the
     /// screen that could have held the toast is the one being left.
@@ -665,7 +667,8 @@ final class ThreadController {
         contact = try await repo.contact(companyId: companyId, contactId: contactId)
     }
 
-    private func refreshGates() {
+    /// Whether a text can go: the opt-out, the subscription and this month's use.
+    func refreshGates() {
         Task { try? await self.refreshContact() }
         Task {
             if let me = try? await self.meApi.me(companyId: self.companyId) {
@@ -711,7 +714,7 @@ final class ThreadController {
                 eventsExhausted = page.next_cursor == nil
             }
             try? await refreshPinned()
-            try? await refreshContact()
+            refreshGates()
             try? await refreshBlocked()
             if !scheduled.isEmpty { try? await refreshScheduled() }
         }
@@ -995,42 +998,65 @@ final class ThreadController {
                 return
             }
             messages = mergeMessagesFirstPage(messages, [note])
-            if files.isEmpty { return }
-            var failedCount = 0
-            for file in files {
-                guard let bytes = await Task.detached(operation: { readStagedFile(file) }).value
-                else {
-                    failedCount += 1
-                    continue
-                }
-                do {
-                    let landed = try await uploader.upload(
-                        companyId: companyId,
-                        noteId: note.id,
-                        fileName: file.name,
-                        contentType: file.contentType,
-                        bytes: bytes
-                    )
-                    showFile(landed, onNote: note.id)
-                } catch {
-                    failedCount += 1
-                }
-                Task.detached { discardStagedFile(file) }
-            }
-            if failedCount > 0 {
-                notify(
-                    failedCount == files.count
-                        ? t("thread.noteFilesAllFailed")
-                        : t(
-                            "thread.noteFilesSomeFailed",
-                            [
-                                "failed": String(failedCount),
-                                "total": String(files.count),
-                            ]
-                        )
-                )
-            }
+            await upload(files, toNote: note.id)
         }
+    }
+
+    /// Adds files to a note that is already saved.
+    func addFiles(_ files: [StagedFile], toNote noteId: String) {
+        Task { await upload(files, toNote: noteId) }
+    }
+
+    private func upload(_ files: [StagedFile], toNote noteId: String) async {
+        if files.isEmpty { return }
+        notesGettingFiles.insert(noteId)
+        var failedCount = 0
+        for file in files {
+            guard let bytes = await Task.detached(operation: { readStagedFile(file) }).value
+            else {
+                failedCount += 1
+                continue
+            }
+            do {
+                let landed = try await uploader.upload(
+                    companyId: companyId,
+                    noteId: noteId,
+                    fileName: file.name,
+                    contentType: file.contentType,
+                    bytes: bytes
+                )
+                showFile(landed, onNote: noteId)
+            } catch {
+                failedCount += 1
+            }
+            Task.detached { discardStagedFile(file) }
+        }
+        notesGettingFiles.remove(noteId)
+        if failedCount > 0 {
+            notify(
+                failedCount == files.count
+                    ? t("thread.noteFilesAllFailed")
+                    : t(
+                        "thread.noteFilesSomeFailed",
+                        [
+                            "failed": String(failedCount),
+                            "total": String(files.count),
+                        ]
+                    )
+            )
+        }
+    }
+
+    func deleteFile(_ fileId: String) async {
+        do {
+            try await repo.deleteAttachment(companyId: companyId, attachmentId: fileId)
+        } catch {
+            notify(error.userMessage)
+            return
+        }
+        guard var note = messages.first(where: { $0.attachments.contains { $0.id == fileId } }) else { return }
+        note.attachments.removeAll { $0.id == fileId }
+        replaceMessage(note)
     }
 
     private func showFile(_ file: Attachment, onNote noteId: String) {
@@ -1246,6 +1272,10 @@ final class ThreadController {
     /// #301: the workspace's own source list, for the panel's picker.
     func leadSources() async throws -> [LeadSource] {
         try await repo.leadSources(companyId: companyId)
+    }
+
+    func createLeadSource(_ name: String) async throws -> LeadSource {
+        try await repo.createLeadSource(companyId: companyId, name: name)
     }
 
     /**

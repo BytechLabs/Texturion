@@ -172,7 +172,7 @@ struct AppLockGate<Content: View>: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button(AppStrings.translate(appLocale, "shell.lockAction")) { authenticate() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.filled)
                 .disabled(prompting)
         }
         .padding(32)

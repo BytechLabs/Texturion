@@ -30,6 +30,8 @@ enum ShellRoute: Hashable {
     case contact(contactId: String)
     /// #734: one call's own page, by carrier session id.
     case call(sessionId: String)
+    /// Registering the business with US carriers.
+    case registration
 }
 
 /// Live nav counts. The numeric counts feed screen headers and the app-icon
@@ -100,6 +102,7 @@ struct ShellView: View {
     @State private var shareForThread: (conversationID: String, attachments: SharedAttachments)?
     /// The section the settings sheet opens at, set by a router command.
     @State private var pendingSettingsSection: SettingsSection?
+    @State private var pendingSettingsAnchor: String?
     @State private var counts = ShellCounts()
     @State private var countsKey = 0
     /// #286: has this member been through the joining orientation. Nil until
@@ -131,7 +134,8 @@ struct ShellView: View {
     /// mark-read lands, and an in-flight server count can't resurrect it.
     private let notifReadState: CompanyReadState
 
-    init(graph: AppGraph, me: Me, companyId: String, root: RootViewModel) {
+    /// `justPaid`: setup ended a moment ago, so what US carriers still need comes first.
+    init(graph: AppGraph, me: Me, companyId: String, root: RootViewModel, justPaid: Bool) {
         self.graph = graph
         self.companyId = companyId
         let lineKey = "phone-line/\(me.user_id)/\(companyId)"
@@ -140,6 +144,8 @@ struct ShellView: View {
         self.root = root
         self.notifReadState = NotificationsReadState.shared.forCompany(companyId)
         _hydratedMe = State(initialValue: me)
+        let owesRegistration = me.company?.registration.completion_step != nil
+        _path = State(initialValue: justPaid && owesRegistration ? [.registration] : [])
     }
 
     var body: some View {
@@ -256,8 +262,10 @@ struct ShellView: View {
         .onReceive(router.$openSettingsSection) { section in
             guard let section else { return }
             pendingSettingsSection = section
+            pendingSettingsAnchor = router.openSettingsAnchor
             activeSheet = .settings
             router.openSettingsSection = nil
+            router.openSettingsAnchor = nil
         }
         .onReceive(router.$openSettings) { open in
             guard open else { return }
@@ -429,6 +437,7 @@ struct ShellView: View {
                 get: {
                     notificationAsk.askable
                         && !primerDismissed
+                        && path.isEmpty
                         && !shouldShowOrientation(role, oriented)
                 },
                 // Closing without answering is NOT a refusal, so nothing is
@@ -480,7 +489,8 @@ struct ShellView: View {
             me: hydratedMe,
             onSignOut: { root.signOut() },
             initialSection: .billing,
-            onSwitchWorkspace: { root.switchWorkspace($0) }
+            onSwitchWorkspace: { root.switchWorkspace($0) },
+            reloadMe: { await reloadMe() }
         )
     }
 
@@ -494,9 +504,11 @@ struct ShellView: View {
                     : "shell.regTextingDetailsNeeded"))
                     .font(.footnote)
                 if MemberRole.has(role, Capability.numbersManage) {
-                    Link(AppStrings.translate(appLocale, "shell.regFinishRegistration"),
-                         destination: ExternalStepView.onboardingURL)
-                        .font(.subheadline)
+                    Button(AppStrings.translate(appLocale, "shell.regFinishRegistration")) {
+                        path.append(.registration)
+                    }
+                    .font(.subheadline)
+                    .frame(minHeight: 32)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -531,11 +543,12 @@ struct ShellView: View {
 
     private func refreshTwoFactorDeadline() {
         guard hydratedMe.company?.mfa_setup?.enrolled == false else { return }
-        Task {
-            if let me = try? await graph.meApi.me(companyId: companyId) {
-                hydratedMe = me
-            }
-        }
+        Task { await reloadMe() }
+    }
+
+    private func reloadMe() async {
+        guard let me = try? await graph.meApi.me(companyId: companyId) else { return }
+        hydratedMe = me
     }
 
     // MARK: - The tab shell (root of the navigation stack)
@@ -690,6 +703,7 @@ struct ShellView: View {
                 canUnmerge: MemberRole.atLeast(role, required: MemberRole.admin),
                 canDelete: RecordDeletion.canDelete(role: role),
                 canBlock: MemberRole.has(role, Capability.conversationsNote),
+                role: role,
                 onContactDeleted: showContactDeletion,
                 onComposeNumber: { contactId, number in
                     activeSheet = .compose(prefillContactId: contactId, prefillPhone: number)
@@ -706,6 +720,9 @@ struct ShellView: View {
                 onOpenConversation: { AppRouter.shared.openConversationId = $0 },
                 onOpenContact: { AppRouter.shared.openContactId = $0 }
             )
+        case .registration:
+            RegistrationView(graph: graph, companyId: companyId, me: hydratedMe)
+                .onDisappear { countsKey &+= 1 }
         }
     }
 
@@ -944,7 +961,9 @@ struct ShellView: View {
                 companyId: companyId,
                 me: hydratedMe,
                 onSignOut: { root.signOut() },
-                initialSection: pendingSettingsSection
+                initialSection: pendingSettingsSection,
+                initialAnchor: pendingSettingsAnchor,
+                reloadMe: { await reloadMe() }
             )
         case .trash:
             TrashView(

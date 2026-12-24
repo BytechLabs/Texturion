@@ -167,9 +167,14 @@ private struct ThreadBody: View {
     @State private var detailSheet: ThreadDetailSheet?
     @State private var confirmOptOut = false
     @State private var confirmRevoke = false
+    @State private var raisingCap = false
+    @State private var openingPayment = false
     @State private var confirmBlock = false
     @State private var confirmDiscardQueued: PendingSend?
     @State private var deletingMessage: PendingMessageDeletion?
+    @State private var noteFileSource: NoteFileSource?
+    /// The note the next picked files go on.
+    @State private var addingFilesTo: String?
     @State private var confirmDeleteConversation = false
     @State private var showNewPill = false
     /// #302: who else is on this thread, and this viewer's typing window.
@@ -426,17 +431,6 @@ private struct ThreadBody: View {
         }
     }
 
-    /// #726: owners manage lead sources where a number's source is set;
-    /// everyone else is not offered it.
-    private func addLeadSourceAction() -> (@MainActor () -> Void)? {
-        let role = me.memberships.first(where: { $0.company_id == companyId })?.role
-        guard canAddLeadSource(role: role) else { return nil }
-        return {
-            detailSheet = nil
-            AppRouter.shared.openSettingsSection = .numbers
-        }
-    }
-
     @ViewBuilder
     private var loaded: some View {
         if let detail = controller.conversation {
@@ -664,7 +658,6 @@ private struct ThreadBody: View {
                         onNotNow: { controller.answerCatchUp() }
                     )
                 }
-                optOutHintActions(detail: detail, viewerRole: viewerRole)
                 composerPane(detail: detail)
             }
         // #302: presence for as long as this thread is on screen.
@@ -797,7 +790,9 @@ private struct ThreadBody: View {
                             startCall(detail: detail, contactName: contactName)
                         },
                         calling: placingCall,
-                        onAddLeadSource: addLeadSourceAction()
+                        canAddLeadSource: canAddLeadSource(
+                            role: me.memberships.first(where: { $0.company_id == companyId })?.role
+                        )
                     )
                 case .assignee:
                     AssigneePickerSheet(
@@ -886,6 +881,12 @@ private struct ThreadBody: View {
                     message: $deletingMessage,
                     conversation: $confirmDeleteConversation
                 )
+            )
+            .noteFilePicker(
+                $noteFileSource,
+                room: maxNoteFiles - filesOnNote(addingFilesTo),
+                onPicked: addPickedFiles,
+                onProblem: { controller.notifyExternally($0) }
             )
             .newTaskSheet($newTask, graph: graph, companyId: companyId) { made in
                 if let message = newTask?.message { controller.becameTask(message, made) }
@@ -1220,8 +1221,27 @@ private struct ThreadBody: View {
                 allowFailureActions: allowFailureActions
             ),
             onSelectPhone: onSelectPhone,
-            reaction: reaction
+            reaction: reaction,
+            isGettingFiles: controller.notesGettingFiles.contains(message.id)
         )
+    }
+
+    private func filesOnNote(_ noteId: String?) -> Int {
+        controller.messages.first { $0.id == noteId }?.attachments.count ?? 0
+    }
+
+    private func addPickedFiles(_ files: [StagedFile]) {
+        guard let addingFilesTo else { return }
+        controller.addFiles(files, toNote: addingFilesTo)
+    }
+
+    private func addFiles(to note: Message, from source: NoteFileSource) {
+        guard note.attachments.count < maxNoteFiles else {
+            controller.notifyExternally(AppStrings.translate(appLocale, "thread.attachLimitNote"))
+            return
+        }
+        addingFilesTo = note.id
+        noteFileSource = source
     }
 
     private func messageActions(
@@ -1238,6 +1258,10 @@ private struct ThreadBody: View {
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
             onDelete: deleteMessageAction(for: message)
         )
+        if canWriteConversations {
+            actions.onAddFiles = { addFiles(to: message, from: $0) }
+            actions.onDeleteFile = { file in Task { await controller.deleteFile(file.id) } }
+        }
         if allowFailureActions {
             actions.onSendAgain = { draftFailedText(message.body) }
             actions.onCall = {
@@ -1407,20 +1431,84 @@ private struct ThreadBody: View {
         }
     }
 
-    @ViewBuilder
-    private func optOutHintActions(detail: ConversationDetail, viewerRole: String?) -> some View {
-        if let hintAt = detail.opt_out_hint_at,
-           let viewerRole, viewerRole != MemberRole.readOnly
-        {
-            HStack {
-                Button(AppStrings.translate(appLocale, "thread.optOutHintConfirm")) {
-                    controller.resolveOptOutHint(hintAt, optedOut: true)
+    private func bannerActions(
+        _ banner: ComposerBanner,
+        fix: BannerFix?,
+        detail: ConversationDetail
+    ) -> [BannerAction] {
+        var actions: [BannerAction] = []
+        if let fix {
+            actions.append(BannerAction(labelKey: fix.labelKey, isEnabled: !openingPayment) {
+                run(fix, companyId: detail.company_id)
+            })
+        }
+        if banner == .optOutHint, let hintAt = detail.opt_out_hint_at {
+            actions.append(BannerAction(labelKey: "thread.optOutHintConfirm") {
+                controller.resolveOptOutHint(hintAt, optedOut: true)
+            })
+            actions.append(BannerAction(labelKey: "thread.optOutHintDismiss") {
+                controller.resolveOptOutHint(hintAt, optedOut: false)
+            })
+        }
+        // #106: calling is outreach like texting, so a notes-only member gets
+        // no control the API would refuse.
+        if offersCallInstead(banner), detail.viewer_level == "text" {
+            let name = detail.contact.name ?? formatPhone(detail.contact.phone_e164)
+            actions.append(BannerAction(labelKey: "thread.callThemInstead") {
+                startCall(detail: detail, contactName: name)
+            })
+        }
+        return actions
+    }
+
+    private var settings: SettingsRepository {
+        SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
+    }
+
+    private func run(_ fix: BannerFix, companyId: String) {
+        switch fix {
+        case .removeOptOut: confirmRevoke = true
+        case .openBilling: AppRouter.shared.openSettingsSection = .billing
+        case .addUsTexting: AppRouter.shared.openSettingsSection = .numbers
+        case .raiseCap: raisingCap = true
+        case .updatePayment:
+            openingPayment = true
+            Task {
+                do {
+                    let hosted = try await settings.billingPortal(companyId)
+                    openExternal(hosted.url)
+                } catch {
+                    controller.notifyExternally(error.userMessage)
                 }
-                Button(AppStrings.translate(appLocale, "thread.optOutHintDismiss")) {
-                    controller.resolveOptOutHint(hintAt, optedOut: false)
-                }
+                openingPayment = false
             }
-            .buttonStyle(.bordered)
+        }
+    }
+
+    /// A higher cap lets this month's bill grow, so it asks first.
+    private var capChange: CapChange {
+        let current = controller.company?.overageCapMultiplier
+        return describeCapChange(
+            current: current,
+            next: nextCap(current) ?? current,
+            includedSegments: controller.usage?.included_segments ?? 0,
+            locale: appLocale
+        )
+    }
+
+    private func raiseCap() {
+        guard let company = controller.company,
+              let next = nextCap(company.overageCapMultiplier) else { return }
+        Task {
+            do {
+                _ = try await settings.updateCompany(
+                    company.id,
+                    patch: .object(["overage_cap_multiplier": .number(next)])
+                )
+                controller.refreshGates()
+            } catch {
+                controller.notifyExternally(error.userMessage)
+            }
         }
     }
 
@@ -1428,8 +1516,8 @@ private struct ThreadBody: View {
         // #315: a view-only observer may read this thread and change nothing
         // in it. Resolved from the membership, the same way the settings index
         // does it.
-        let viewerReadOnly = me.memberships
-            .first { $0.company_id == detail.company_id }?.role == MemberRole.readOnly
+        let role = me.memberships.first { $0.company_id == detail.company_id }?.role
+        let viewerReadOnly = role == MemberRole.readOnly
         let banner = selectComposerBanner(
             contactOptedOut: controller.threadOptedOut == true,
             contactOptOutSource: controller.threadOptOutSource,
@@ -1449,15 +1537,14 @@ private struct ThreadBody: View {
             viewerLevel: detail.viewer_level,
             viewerReadOnly: viewerReadOnly
         )
-        // #106: calling is outreach like texting, so a notes-only member gets
-        // no control the API would refuse.
-        //
-        // Assigned through an `if` rather than a ternary. A @MainActor function
-        // type is implicitly @Sendable, and a ternary does not carry that
-        // contextual type into the closure literal: the literal is inferred as
-        // a plain `() -> ()` and then will not convert.
+        let fix: BannerFix? = banner.flatMap {
+            bannerFix($0, role: role, capMultiplier: controller.company?.overageCapMultiplier)
+        }
+        let actions: [BannerAction] = banner.map {
+            bannerActions($0, fix: fix, detail: detail)
+        } ?? []
         // #253: assigned as a local for the same type-checker reason as
-        // `onCallInstead` below — a @MainActor closure literal needs its
+        // `onScheduleSend` below — a @MainActor closure literal needs its
         // contextual type, and this call site has exhausted the budget before.
         // `detail.company_id` rather than a `companyId` of its own: this
         // function has no such binding, and the conversation already carries
@@ -1482,22 +1569,14 @@ private struct ThreadBody: View {
             ) else { return }
             openURL(url)
         }
-        var onCallInstead: (@MainActor () -> Void)?
-        if detail.viewer_level == "text" {
-            let callContactName = detail.contact.name
-                ?? formatPhone(detail.contact.phone_e164)
-            onCallInstead = {
-                startCall(detail: detail, contactName: callContactName)
-            }
-        }
         // #233: queue it instead of sending it. Withheld from a notes-only or
         // view-only member for the same reason the send path is — the API
         // would refuse it, and an affordance that only ever fails is worse than
         // no affordance.
         //
-        // An `if` and a local, not a ternary, for the reason `onCallInstead`
-        // gives above: a @MainActor function type is implicitly @Sendable, and
-        // a ternary does not carry that contextual type into the literal.
+        // An `if` and a local, not a ternary: a @MainActor function type is
+        // implicitly @Sendable, and a ternary does not carry that contextual
+        // type into the literal.
         var onScheduleSend: (@MainActor (String, String, Bool) async -> ScheduleOutcome)?
         if detail.viewer_level == "text", !viewerReadOnly {
             let scheduleController = controller
@@ -1510,7 +1589,7 @@ private struct ThreadBody: View {
             }
         }
         // #408: built as a LOCAL with an explicit type before the view
-        // expression, for the reason the comment above `onCallInstead` gives —
+        // expression, for the reason the comment above `onScheduleSend` gives —
         // this call site has run the Swift type checker out of budget before,
         // and anything inferred inline is what does it.
         let members = controller.members
@@ -1542,7 +1621,7 @@ private struct ThreadBody: View {
         // settings on every thread open to decide).
         //
         // Built as a LOCAL with an explicit type before the view expression,
-        // for the reason `onCallInstead` gives above — this call site has run
+        // for the reason `onScheduleSend` gives above — this call site has run
         // the Swift type checker out of budget before.
         let wrapUpUploader = MultipartClient(
             api: graph.api,
@@ -1587,7 +1666,7 @@ private struct ThreadBody: View {
         } else {
             onSetTheirTimezone = { @MainActor in AppRouter.shared.openContactId = detail.contact.id }
         }
-        return ThreadComposerView(
+        let pane = ThreadComposerView(
             state: composer,
             noteOnly: detail.viewer_level == "note",
             readOnly: viewerReadOnly,
@@ -1666,7 +1745,8 @@ private struct ThreadBody: View {
             reportAiOutcome: { feature, outcome in
                 controller.reportAiOutcome(feature: feature, outcome: outcome)
             },
-            onCallInstead: onCallInstead,
+            bannerFix: fix,
+            bannerActions: actions,
             // #253: the honest banner named exactly what is wrong; without
             // this it is still a dead end. The diagnostics ring is read at
             // TAP time, not here — the useful errors are the ones that
@@ -1695,6 +1775,15 @@ private struct ThreadBody: View {
             onNewQuote: onNewQuote,
             onSetTheirTimezone: onSetTheirTimezone
         )
+        return pane.confirmDialog(
+            capChange.title,
+            isPresented: $raisingCap,
+            message: capChange.summary,
+            confirmLabel: AppStrings.translate(appLocale, "thread.raiseCap"),
+            tone: .standard
+        ) {
+            raiseCap()
+        }
     }
 }
 

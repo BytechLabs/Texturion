@@ -109,21 +109,6 @@ export const trashEn = {
   deleteForeverWorking: "Deleting…",
   deletedForever: "Deleted forever",
   deleteForeverFailed: "Couldn't delete that. Try again in a moment.",
-
-  // Audit sentences (Settings > History)
-  auditActionDeleted: "Deleted a record",
-  auditActionRestored: "Restored from the Trash",
-  auditActionPurged: "Erased for good",
-  auditDeleted: "{who} deleted {what}",
-  auditRestored: "{who} restored {what} from the Trash",
-  auditPurgedByExpiry: "{what} was erased after 30 days in the Trash",
-  auditPurgedByPerson: "{who} erased {what} for good",
-  auditTargetMessage: "a message",
-  auditTargetConversation: "a conversation",
-  auditTargetCall: "a call",
-  auditTargetVoicemail: "a voicemail",
-  auditTargetContact: "a contact",
-  auditTargetOther: "a record",
 } as const;
 
 export const trashFr: Translated<typeof trashEn> = {
@@ -226,18 +211,4 @@ export const trashFr: Translated<typeof trashEn> = {
   deleteForeverWorking: "Suppression…",
   deletedForever: "Supprimé définitivement",
   deleteForeverFailed: "Impossible de supprimer. Réessayez dans un instant.",
-
-  auditActionDeleted: "A supprimé un élément",
-  auditActionRestored: "A restauré depuis la corbeille",
-  auditActionPurged: "A effacé définitivement",
-  auditDeleted: "{who} a supprimé {what}",
-  auditRestored: "{who} a restauré {what} depuis la corbeille",
-  auditPurgedByExpiry: "{what} a été effacé après 30 jours dans la corbeille",
-  auditPurgedByPerson: "{who} a effacé définitivement {what}",
-  auditTargetMessage: "un message",
-  auditTargetConversation: "une conversation",
-  auditTargetCall: "un appel",
-  auditTargetVoicemail: "un message vocal",
-  auditTargetContact: "un contact",
-  auditTargetOther: "un élément",
 };

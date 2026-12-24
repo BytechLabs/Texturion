@@ -121,6 +121,9 @@ import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { purgeClosedWorkspaces } from "./workspace/purge";
 import { accountRoutes } from "./routes/account";
 import { appReleaseRoutes } from "./routes/app-release";
+import { appReturnRoutes } from "./routes/app-return";
+import { customerDocumentPageRoutes, customerDocumentRoutes } from "./routes/customer-document";
+import { exportDownloadRoutes } from "./routes/export-download";
 import { exportsRoutes } from "./routes/exports";
 import { auditLogRoutes } from "./routes/audit-log";
 import { settingChoicesRoutes } from "./routes/setting-choices";
@@ -321,6 +324,7 @@ app.get("/health/db", async (c) => {
  * every copy of the app learns on first launch anyway.
  */
 app.route("/", appReleaseRoutes);
+app.route("/", appReturnRoutes);
 // #294 — the page a customer opens with no account. Mounted at the ROOT, not
 // under /v1, because /v1 is where the auth middleware lives: a public route
 // under it would either be refused or would need an exemption, and an
@@ -330,6 +334,8 @@ app.route("/", publicJobPhotoRoutes);
 // the photo page above: mounted at the ROOT so it never passes through the /v1
 // auth middleware, rather than living under it behind an exemption.
 app.route("/", publicPaymentRoutes);
+app.route("/", exportDownloadRoutes);
+app.route("/", customerDocumentPageRoutes);
 
 /**
  * The /v1 surface (SPEC §7). Every sub-app sits behind the CORS → JWT →
@@ -392,6 +398,7 @@ app.route("/v1", leadSourcesRoutes);
 app.route("/v1", contactsRoutes);
 app.route("/v1", accountRoutes);
 app.route("/v1", exportsRoutes);
+app.route("/v1", customerDocumentRoutes);
 app.route("/v1", auditLogRoutes);
 app.route("/v1", settingChoicesRoutes);
 app.route("/v1", workspaceClosureRoutes);

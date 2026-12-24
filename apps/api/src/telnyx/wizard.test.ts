@@ -2,7 +2,7 @@ import { MESSAGE_AUTOMATIONS } from "@loonext/shared";
 import type { MessageAutomation } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
-import { buildCampaignContent, buildCampaignContentUpdate, buildReviewSample, REVIEW_SAMPLE_LINK, TCR_UPDATE_SAMPLE_MAX_LENGTH } from './wizard';
+import { brandDraftSchema, buildCampaignContent, buildCampaignContentUpdate, buildReviewSample, REVIEW_SAMPLE_LINK, TCR_UPDATE_SAMPLE_MAX_LENGTH } from './wizard';
 import type { CampaignDraft } from './wizard';
 
 /**
@@ -32,6 +32,33 @@ const AUTOMATION_SAMPLES = {
   job_rating: "sample3",
   reminder: "sample4",
 } satisfies Record<MessageAutomation, "sample3" | "sample4" | "sample5">;
+
+describe("a brand draft", () => {
+  const draft = {
+    displayName: "Harbour Painting",
+    email: "jo@example.test",
+    phone: "512-555-0100",
+    street: "1 Main St",
+    city: "Austin",
+    postalCode: "78701",
+    companyName: "Harbour Painting LLC",
+    ein: "12-3456789",
+  };
+
+  it.each([
+    ["US", "Texas", "TX"],
+    ["US", " tx ", "TX"],
+    ["US", "New Hampshire", "NH"],
+    ["CA", "Québec", "QC"],
+    ["CA", "Colombie-Britannique", "BC"],
+  ])("sends carriers the postal code when somebody in %s types %s", (country, state, code) => {
+    expect(brandDraftSchema.parse({ ...draft, country, state })).toMatchObject({ state: code });
+  });
+
+  it("keeps a place it doesn't know as typed", () => {
+    expect(brandDraftSchema.parse({ ...draft, country: "US", state: "Somewhere" })).toMatchObject({ state: "Somewhere" });
+  });
+});
 
 describe(buildReviewSample, () => {
   it("embeds the business name and the review deep link", () => {

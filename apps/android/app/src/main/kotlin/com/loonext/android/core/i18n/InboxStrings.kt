@@ -133,8 +133,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterMe" to "Me",
         "inbox.filterGroupTags" to "Tags",
         "inbox.filterGroupTag" to "Tag",
-        "inbox.filterNoTags" to
-            "No tags yet. Add tags from a conversation on the web.",
+        "inbox.filterNoTags" to "No tags yet. Add them from a conversation.",
         "inbox.filterAnyTag" to "Any tag",
         "inbox.filterUnansweredOnly" to "Unanswered only",
         "inbox.filterUnreadOnly" to "Unread only",
@@ -169,8 +168,6 @@ object InboxStrings : AppStrings.Section {
         // --- The selection bar (#275) ------------------------------------------
         "inbox.bulkClearSelectionAria" to "Clear selection",
         "inbox.bulkMoreAria" to "More bulk actions",
-        "inbox.bulkAssignTo" to "Assign to {name}",
-        "inbox.bulkUnassign" to "Unassign",
         "inbox.bulkSelectAllLoaded" to "Select all {count} loaded",
         "inbox.bulkSelectAllMatching" to "Select all matching this filter",
         "inbox.bulkMarkRead" to "Mark read",
@@ -195,6 +192,16 @@ object InboxStrings : AppStrings.Section {
         "inbox.bulkVerbAssignedMany" to "Assigned",
         "inbox.bulkVerbUnassignedOne" to "Unassigned",
         "inbox.bulkVerbUnassignedMany" to "Unassigned",
+        "inbox.bulkVerbTaggedOne" to "Tagged",
+        "inbox.bulkVerbTaggedMany" to "Tagged",
+        "inbox.bulkVerbUntaggedOne" to "Removed the tag from",
+        "inbox.bulkVerbUntaggedMany" to "Removed the tag from",
+        "inbox.bulkVerbDeletedOne" to "Deleted",
+        "inbox.bulkVerbDeletedMany" to "Deleted",
+        "inbox.bulkDeleteTitle" to "Delete {count} conversations?",
+        "inbox.bulkDeleteBody" to
+            "Their messages, calls and tasks go to the Trash for 30 days, and " +
+            "scheduled texts stop. A customer who texted STOP stays opted out.",
 
         // --- Saved views (#280) -------------------------------------------------
         "inbox.viewsSave" to "Save this view",
@@ -343,10 +350,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.leadSourcesTitle" to "Where your customers come from",
         "inbox.leadSourcesBreakdown" to "New customers {new} · Returning customers {returning} · Your outreach {outreach}",
         "inbox.leadSourcesNoneSetUp" to
-            "You haven't told us yet. Put a source on the numbers you " +
-            "advertise — the one on the truck, the one in the ad — and " +
-            "every call and text to them is counted from then on, with " +
-            "nobody tapping anything.",
+            "Add the places you advertise to see how many customers each one brings.",
         // #540: the door out of the paragraph above. Web has always had it;
         // both phones printed the instruction and offered no way to follow it.
         "inbox.leadSourcesSetOneUp" to "Set one up",
@@ -562,8 +566,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterMe" to "Moi",
         "inbox.filterGroupTags" to "Étiquettes",
         "inbox.filterGroupTag" to "Étiquette",
-        "inbox.filterNoTags" to
-            "Aucune étiquette pour l'instant. Ajoutez-en depuis une conversation sur le web.",
+        "inbox.filterNoTags" to "Aucune étiquette pour l'instant. Ajoutez-en depuis une conversation.",
         "inbox.filterAnyTag" to "Toute étiquette",
         "inbox.filterUnansweredOnly" to "Sans réponse seulement",
         "inbox.filterUnreadOnly" to "Non lues seulement",
@@ -598,8 +601,6 @@ object InboxStrings : AppStrings.Section {
         // --- The selection bar ------------------------------------------------------
         "inbox.bulkClearSelectionAria" to "Effacer la sélection",
         "inbox.bulkMoreAria" to "Plus d'actions groupées",
-        "inbox.bulkAssignTo" to "Assigner à {name}",
-        "inbox.bulkUnassign" to "Retirer l'assignation",
         "inbox.bulkSelectAllLoaded" to "Sélectionner les {count} chargées",
         "inbox.bulkSelectAllMatching" to "Sélectionner tout ce qui correspond à ce filtre",
         "inbox.bulkMarkRead" to "Marquer comme lues",
@@ -625,6 +626,17 @@ object InboxStrings : AppStrings.Section {
         "inbox.bulkVerbAssignedMany" to "Assignées",
         "inbox.bulkVerbUnassignedOne" to "Désassignée",
         "inbox.bulkVerbUnassignedMany" to "Désassignées",
+        "inbox.bulkVerbTaggedOne" to "Étiquetée",
+        "inbox.bulkVerbTaggedMany" to "Étiquetées",
+        "inbox.bulkVerbUntaggedOne" to "Étiquette retirée de",
+        "inbox.bulkVerbUntaggedMany" to "Étiquette retirée de",
+        "inbox.bulkVerbDeletedOne" to "Supprimée",
+        "inbox.bulkVerbDeletedMany" to "Supprimées",
+        "inbox.bulkDeleteTitle" to "Supprimer {count} conversations?",
+        "inbox.bulkDeleteBody" to
+            "Leurs messages, appels et tâches vont à la corbeille pendant 30 jours, " +
+            "et les textos programmés sont interrompus. Un client qui a écrit STOP " +
+            "reste désabonné.",
 
         // --- Saved views --------------------------------------------------------------
         "inbox.viewsSave" to "Enregistrer cette vue",
@@ -769,10 +781,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.leadSourcesTitle" to "D'où viennent vos clients",
         "inbox.leadSourcesBreakdown" to "Nouveaux clients {new} · Clients de retour {returning} · Vos prises de contact {outreach}",
         "inbox.leadSourcesNoneSetUp" to
-            "Vous ne nous l'avez pas encore dit. Attribuez une source aux numéros " +
-            "que vous annoncez — celui sur le camion, celui dans la publicité — et " +
-            "chaque appel et texto vers ces numéros est compté à partir de là, sans " +
-            "que personne n'ait à toucher à quoi que ce soit.",
+            "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
         "inbox.leadSourcesSetOneUp" to "En configurer une",
         "inbox.leadSourcesLeading" to
             "La majorité du travail que vous pouvez attribuer vient de {name} — " +

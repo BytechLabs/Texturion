@@ -6,6 +6,8 @@ struct TaskFilesSection: View {
     let mutations: TaskMutations
     let companyId: String
     let nameOf: (String?) -> String?
+    /// Nil when this member can't delete files.
+    let onDelete: (@MainActor (TaskAttachmentItem) -> Void)?
     let onError: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -21,8 +23,14 @@ struct TaskFilesSection: View {
                     fromCustomer: group.noteId == nil,
                     nameOf: nameOf
                 )
-                TaskFileRow(files: group.items, mutations: mutations, companyId: companyId, onError: onError)
-                    .padding(.bottom, 6)
+                TaskFileRow(
+                    files: group.items,
+                    mutations: mutations,
+                    companyId: companyId,
+                    onDelete: onDelete,
+                    onError: onError
+                )
+                .padding(.bottom, 6)
             }
             if task.allowed_actions?.contains("share_photos") == true {
                 ShareJobPhotos(
@@ -43,16 +51,29 @@ struct TaskFileRow: View {
     let files: [TaskAttachmentItem]
     let mutations: TaskMutations
     let companyId: String
+    var onDelete: (@MainActor (TaskAttachmentItem) -> Void)?
     let onError: @MainActor (String) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(files, id: \.id) { file in
-                    TaskFileCell(item: file, mutations: mutations, companyId: companyId, onError: onError)
+                    TaskFileCell(
+                        item: file,
+                        mutations: mutations,
+                        companyId: companyId,
+                        onDelete: deleteAction(for: file),
+                        onError: onError
+                    )
                 }
             }
         }
+    }
+
+    /// What a customer texted stays, as part of the conversation.
+    private func deleteAction(for file: TaskAttachmentItem) -> (@MainActor () -> Void)? {
+        guard file.source != "mms", let onDelete else { return nil }
+        return { onDelete(file) }
     }
 }
 
@@ -62,55 +83,70 @@ struct TaskFileCell: View {
     let item: TaskAttachmentItem
     let mutations: TaskMutations
     let companyId: String
+    var onDelete: (@MainActor () -> Void)?
     let onError: @MainActor (String) -> Void
 
     @State private var url: URL?
     @State private var failed = false
+    @State private var isOpen = false
     @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Button(action: open) {
-            if item.kind == "image" {
-                photo
-            } else {
-                file
-            }
+        if item.kind == "image" {
+            photo
+        } else {
+            AttachmentFileChip(attachment: summary, mintUrl: address, onOpen: openFile, onDelete: onDelete)
         }
-        .buttonStyle(.plain)
+    }
+
+    private var photoName: String {
+        item.file_name ?? AppStrings.translate(appLocale, "contactsTasks.photo")
     }
 
     private var photo: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(BrandColor.inset)
-            if let url {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image.resizable().scaledToFill()
-                    case .failure:
-                        couldNotLoad
-                    default:
-                        ProgressView()
+        Button { isOpen = true } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(BrandColor.inset)
+                if let url {
+                    AsyncImage(url: url) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image.resizable().scaledToFill()
+                        case .failure:
+                            couldNotLoad
+                        default:
+                            ProgressView()
+                        }
                     }
+                } else if failed {
+                    couldNotLoad
                 }
-            } else if failed {
-                couldNotLoad
             }
+            .frame(width: 96, height: 96)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
         }
-        .frame(width: 96, height: 96)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
         .task(id: item.id) {
             do {
-                url = try await address(variant: "preview")
+                url = URL(string: try await address(item.id, "preview"))
             } catch {
                 failed = !(error is CancellationError)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.file_name ?? AppStrings.translate(appLocale, "contactsTasks.photo"))
+        .accessibilityLabel(photoName)
+        .fullScreenCover(isPresented: $isOpen) {
+            AttachmentViewer(
+                label: photoName,
+                contentType: summary.content_type,
+                fileName: item.file_name,
+                preview: url,
+                mintOriginal: { try await address(item.id, "original") },
+                onDelete: onDelete
+            )
+        }
     }
 
     private var couldNotLoad: some View {
@@ -120,38 +156,23 @@ struct TaskFileCell: View {
             .padding(4)
     }
 
-    private var file: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "doc")
-                .foregroundStyle(BrandColor.muted600)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.file_name ?? AppStrings.translate(appLocale, "contactsTasks.file"))
-                    .font(.golos(14))
-                    .foregroundStyle(BrandColor.ink)
-                    .lineLimit(1)
-                Text(formatBytes(item.size_bytes))
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-            }
-        }
-        .padding(10)
-        .frame(width: TypeScale.scaledValue(for: 180), alignment: .leading)
-        .frame(minHeight: 44)
-        .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 12))
-        .contentShape(Rectangle())
+    private var summary: AttachmentSummary {
+        AttachmentSummary(
+            id: item.id,
+            content_type: item.content_type ?? "application/octet-stream",
+            size_bytes: item.size_bytes,
+            file_name: item.file_name
+        )
     }
 
-    private func address(variant: String) async throws -> URL? {
-        let minted = try await mutations.attachmentUrl(companyId: companyId, attachmentId: item.id, variant: variant)
-        return URL(string: minted.url)
+    private func address(_ fileId: String, _ variant: String) async throws -> String {
+        try await mutations.attachmentUrl(companyId: companyId, attachmentId: fileId, variant: variant).url
     }
 
-    /// The address on screen may have run out, so opening asks for a new one.
-    private func open() {
+    private func openFile() {
         Task {
             do {
-                if let fresh = try await address(variant: "original") { openURL(fresh) }
+                if let url = URL(string: try await address(item.id, "original")) { openURL(url) }
             } catch {
                 onError(error.userMessage)
             }

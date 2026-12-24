@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -21,6 +22,9 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
+import { keys } from "@/lib/api/keys";
+import { linkedAccountsName } from "@/lib/auth/identities";
+import type { LinkedAccount } from "@/lib/auth/identities";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { needsReauth, planPasswordSubmit } from "@/lib/auth/reauth";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
@@ -49,22 +53,21 @@ function makeSchema(t: Translate) {
 type Values = z.infer<ReturnType<typeof makeSchema>>;
 
 /**
- * Change / set password (D18 / APP-FEATURES-V2 §1.6, §1.8).
+ * Changes the password, or adds one for somebody who only signs in with Google or Apple.
  *
- * - OAuth-only account (`oauthOnly`): "Set a password" — the same
- *   updateUser({ password }) call, turning an SSO account into a dual-login
- *   account so the user can sign in on any device. No reauth nonce on a fresh
- *   session.
- * - Account with a password: "Change password". Supabase "Secure password
- *   change" is ON — reauth is required only when the session is older than 24h.
- *   We attempt the direct update; if Supabase asks for reauth, we call
- *   reauthenticate() (emails a 6-digit nonce), reveal the nonce field, and
- *   re-submit updateUser({ password, nonce }).
- *
- * Supabase's leaked-password + min-strength checks (D8 posture) surface inline.
+ * Supabase asks for a fresh proof when the session is older than 24 hours. The update is
+ * tried first; if it asks, a six-digit code is emailed and the same change is sent again
+ * with it.
  */
-export function ChangePasswordCard({ oauthOnly }: { oauthOnly: boolean }) {
+export function ChangePasswordCard({
+  hasPassword,
+  linkedAccounts,
+}: {
+  hasPassword: boolean;
+  linkedAccounts: LinkedAccount[];
+}) {
   const t = useT();
+  const queryClient = useQueryClient();
   // Once true, the nonce field is shown and required (stale-session path).
   const [reauthRequested, setReauthRequested] = useState(false);
 
@@ -126,24 +129,27 @@ export function ChangePasswordCard({ oauthOnly }: { oauthOnly: boolean }) {
 
   function finishSuccess() {
     toast.success(
-      oauthOnly ? t("settings.passwordSet") : t("settings.passwordUpdated"),
+      hasPassword ? t("settings.passwordUpdated") : t("settings.passwordSet"),
     );
+    void queryClient.invalidateQueries({ queryKey: keys.me });
     form.reset({ password: "", confirm: "", nonce: "" });
     setReauthRequested(false);
   }
 
-  const cta = oauthOnly
-    ? t("settings.passwordSetAction")
-    : t("settings.passwordChangeAction");
-  const busyCta = oauthOnly ? t("settings.passwordSetting") : t("common.saving");
+  const cta = hasPassword
+    ? t("settings.passwordChangeAction")
+    : t("settings.passwordSetAction");
+  const accounts = linkedAccountsName(linkedAccounts, t);
 
   return (
     <SettingsCard id="change-password"
       title={cta}
       description={
-        oauthOnly
-          ? t("settings.passwordSetDescription")
-          : t("settings.passwordChangeDescription")
+        accounts === null
+          ? undefined
+          : t(hasPassword ? "settings.passwordAlsoAccounts" : "settings.passwordOnlyAccounts", {
+              accounts,
+            })
       }
     >
       <Form {...form}>
@@ -210,7 +216,7 @@ export function ChangePasswordCard({ oauthOnly }: { oauthOnly: boolean }) {
             </p>
           )}
           <Button type="submit" disabled={form.formState.isSubmitting}>
-            {form.formState.isSubmitting ? busyCta : cta}
+            {form.formState.isSubmitting ? t("common.saving") : cta}
           </Button>
         </form>
       </Form>

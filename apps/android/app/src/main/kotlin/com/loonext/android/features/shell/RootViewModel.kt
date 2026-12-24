@@ -36,17 +36,22 @@ sealed interface RootState {
     data object Loading : RootState
     data object SignedOut : RootState
 
-    /** Signed in, zero memberships: join a team that invited them, or set up a business on the web. */
+    /** Signed in, but in no workspace that pays. */
+    sealed interface NeedsSetup : RootState {
+        val me: Me
+    }
+
+    /** Zero memberships: join a team that invited them, or set up a business. */
     data class NeedsWorkspace(
-        val me: Me,
+        override val me: Me,
         val invites: List<Invite> = emptyList(),
         /** The invite being accepted. */
         val joining: String? = null,
         val joinFailure: String? = null,
-    ) : RootState
+    ) : NeedsSetup
 
-    /** Owner/admin with subscription_status incomplete — finish checkout on web. */
-    data class NeedsCheckout(val me: Me, val companyId: String) : RootState
+    /** Owner or admin of a workspace that hasn't paid yet. */
+    data class NeedsCheckout(override val me: Me, val companyId: String) : NeedsSetup
 
     /**
      * #496/#314: this session has not satisfied two-factor. `enrolmentRequired`
@@ -209,6 +214,19 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch { bootstrap() }
     }
 
+    /** Looks again without leaving the screen. */
+    suspend fun recheck() {
+        viewModelScope.launch { bootstrap() }.join()
+    }
+
+    /** Opens a workspace that was just made. */
+    suspend fun openNewWorkspace(companyId: String) {
+        viewModelScope.launch {
+            graph.prefs.setActiveCompany(companyId)
+            bootstrap()
+        }.join()
+    }
+
     fun switchWorkspace(companyId: String) {
         viewModelScope.launch {
             graph.prefs.setActiveCompany(companyId)
@@ -323,7 +341,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         )
     }
 
-    /** Setup happens in the browser, so coming back is when it may be done. */
+    /** Somebody may have paid in the browser, or been invited, while they were away. */
     private fun recheckSetup() {
         val current = _state.value
         val isWaiting = current is RootState.NeedsCheckout ||
@@ -520,6 +538,8 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
             }
         } catch (cause: ApiException) {
             if (cause.isTransient()) {
+                // The setup screen on show keeps what was typed in it.
+                if (_state.value is RootState.NeedsSetup) return
                 val companyId = graph.prefs.currentCompanyId()
                 val known = companyId?.let {
                     (_state.value as? RootState.Ready)?.takeIf { shown -> shown.companyId == it }?.me

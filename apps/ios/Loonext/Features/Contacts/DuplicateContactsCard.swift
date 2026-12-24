@@ -184,7 +184,7 @@ func describeContact(_ name: String?, _ phone: String) -> String {
 /// stated confirmation. Smart Defaults — the survivor is preselected, so this
 /// is never an unanswered form.*
 @MainActor
-private struct MergeContactsSheet: View {
+struct MergeContactsSheet: View {
     let mutations: ContactMutations
     let companyId: String
     let pair: DuplicatePair

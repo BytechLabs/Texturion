@@ -328,7 +328,7 @@ struct NewTaskSheet: View {
                     .font(.golos(16, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.filled)
             .disabled(isCreating)
         }
         .padding(.horizontal, 18)

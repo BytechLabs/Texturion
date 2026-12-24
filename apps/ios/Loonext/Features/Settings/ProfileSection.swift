@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// Apple makes the addresses at this domain and forwards them, so nobody can change one.
+private let appleRelayDomain = "@privaterelay.appleid.com"
+
 /// Profile & account (#163): your display name (PATCH /v1/me), the theme
 /// choice, who you're signed in as, and the two GoTrue account operations —
 /// change email (double-confirm) and change/set password (with the
@@ -47,9 +50,10 @@ struct ProfileSectionView: View {
 
 // MARK: - Display name
 
-private struct DisplayNameCard: View {
+struct DisplayNameCard: View {
     let scope: SettingsScope
 
+    @State private var savedName: String
     @State private var name: String
     @State private var saving = false
     @State private var error: String?
@@ -58,11 +62,12 @@ private struct DisplayNameCard: View {
 
     init(scope: SettingsScope) {
         self.scope = scope
+        _savedName = State(initialValue: scope.me.display_name)
         _name = State(initialValue: scope.me.display_name)
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var dirty: Bool { trimmed != scope.me.display_name }
+    private var dirty: Bool { trimmed != savedName }
     private var valid: Bool { (1 ... 80).contains(trimmed.count) }
 
     var body: some View {
@@ -72,9 +77,11 @@ private struct DisplayNameCard: View {
         ) {
             TextField(
                 AppStrings.translate(appLocale, "settingsMore.yourName"),
-                text: $name
+                text: $name,
+                prompt: Text(verbatim: "")
             )
-                .textFieldStyle(.roundedBorder)
+                .textContentType(.name)
+                .fieldBox(AppStrings.translate(appLocale, "settingsMore.yourName"))
             if dirty && !valid {
                 Text(AppStrings.translate(appLocale, "settingsMore.nameLength"))
                     .font(.footnote)
@@ -88,8 +95,7 @@ private struct DisplayNameCard: View {
                         appLocale, saving ? "common.saving" : "common.save"
                     )
                 ) { save() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(!valid || saving)
                     .padding(.top, 10)
             }
@@ -103,7 +109,9 @@ private struct DisplayNameCard: View {
         Task {
             do {
                 try await scope.graph.meApi.updateDisplayName(value)
+                savedName = value
                 scope.showMessage(AppStrings.translate(appLocale, "settingsMore.nameSaved"))
+                await scope.reloadMe()
             } catch {
                 self.error = error.userMessage
             }
@@ -129,7 +137,7 @@ private struct ThemeCard: View {
 
 // MARK: - Account (email + password via GoTrue)
 
-private struct AccountCard: View {
+struct AccountCard: View {
     let scope: SettingsScope
 
     @Environment(\.appLocale) private var appLocale
@@ -148,9 +156,15 @@ private struct AccountCard: View {
                 )
             }
         ) {
-            ChangeEmailBlock(scope: scope)
+            SettingsRowAnchor(anchor: "change-email") {
+                if email?.lowercased().hasSuffix(appleRelayDomain) == true {
+                    ReadOnlyLine(AppStrings.translate(appLocale, "settings.emailRelayNote"))
+                } else {
+                    ChangeEmailBlock(scope: scope)
+                }
+            }
             Spacer().frame(height: 16)
-            ChangePasswordBlock(scope: scope)
+            SettingsRowAnchor(anchor: "change-password") { ChangePasswordBlock(scope: scope) }
         }
     }
 }
@@ -175,13 +189,14 @@ private struct ChangeEmailBlock: View {
             VStack(alignment: .leading, spacing: 0) {
                 TextField(
                     AppStrings.translate(appLocale, "settingsMore.newEmail"),
-                    text: $newEmail
+                    text: $newEmail,
+                    prompt: Text(verbatim: "")
                 )
-                    .textFieldStyle(.roundedBorder)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .disabled(saving)
+                    .fieldBox(AppStrings.translate(appLocale, "settingsMore.newEmail"))
                 InlineError(error)
                 Button(
                     AppStrings.translate(
@@ -189,8 +204,7 @@ private struct ChangeEmailBlock: View {
                         saving ? "settingsMore.sending" : "settingsMore.sendConfirmLinks"
                     )
                 ) { submit() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(saving || newEmail.isBlank)
                     .padding(.top, 8)
             }
@@ -234,26 +248,47 @@ private struct ChangePasswordBlock: View {
 
     @Environment(\.appLocale) private var appLocale
 
+    private var hasPassword: Bool { scope.me.has_password }
+
+    /// "Google", "Google or Apple", or nil for somebody who only has a password.
+    private var linkedAccountsName: String? {
+        switch (scope.me.linked_accounts.contains("google"), scope.me.linked_accounts.contains("apple")) {
+        case (true, true): AppStrings.translate(appLocale, "settings.signInGoogleOrApple")
+        case (true, false): "Google"
+        case (false, true): "Apple"
+        case (false, false): nil
+        }
+    }
+
     var body: some View {
         if !editing {
             VStack(alignment: .leading, spacing: 4) {
-                Button(AppStrings.translate(appLocale, "settingsMore.changePassword")) {
+                Button(AppStrings.translate(
+                    appLocale, hasPassword ? "settings.passwordChangeAction" : "settings.passwordSetAction"
+                )) {
                     editing = true
                 }
                     .buttonStyle(.bordered)
-                ReadOnlyLine(
-                    AppStrings.translate(appLocale, "settingsMore.passwordOauthNote")
-                )
+                if let linkedAccountsName {
+                    ReadOnlyLine(
+                        AppStrings.translate(
+                            appLocale,
+                            hasPassword ? "settings.passwordAlsoAccounts" : "settings.passwordOnlyAccounts",
+                            ["accounts": linkedAccountsName]
+                        )
+                    )
+                }
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 SecureField(
                     AppStrings.translate(appLocale, "settingsMore.newPassword"),
-                    text: $password
+                    text: $password,
+                    prompt: Text(verbatim: "")
                 )
-                    .textFieldStyle(.roundedBorder)
                     .textContentType(.newPassword)
                     .disabled(saving)
+                    .fieldBox(AppStrings.translate(appLocale, "settingsMore.newPassword"))
                 Text(AppStrings.translate(appLocale, "settingsMore.atLeast8"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -265,11 +300,13 @@ private struct ChangePasswordBlock: View {
                     .padding(.top, 8)
                     TextField(
                         AppStrings.translate(appLocale, "settingsMore.codeFromEmail"),
-                        text: $nonce
+                        text: $nonce,
+                        prompt: Text(verbatim: "")
                     )
-                        .textFieldStyle(.roundedBorder)
                         .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
                         .disabled(saving)
+                        .fieldBox(AppStrings.translate(appLocale, "settingsMore.codeFromEmail"))
                         .padding(.top, 4)
                 }
                 InlineError(error)
@@ -279,8 +316,7 @@ private struct ChangePasswordBlock: View {
                         saving ? "common.saving" : "settingsMore.savePassword"
                     )
                 ) { submit() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(saving || password.isEmpty || (nonceNeeded && nonce.isBlank))
                     .padding(.top, 8)
             }
@@ -309,8 +345,11 @@ private struct ChangePasswordBlock: View {
                 nonce = ""
                 nonceNeeded = false
                 scope.showMessage(
-                    AppStrings.translate(appLocale, "settingsMore.passwordUpdated")
+                    AppStrings.translate(
+                        appLocale, hasPassword ? "settingsMore.passwordUpdated" : "settings.passwordSet"
+                    )
                 )
+                await scope.reloadMe()
             } catch let cause as ApiError where cause.code == reauthenticationNeededCode && !nonceNeeded {
                 // Stale session: GoTrue wants a fresh proof. Email the
                 // one-time code, then retry the same change with it.

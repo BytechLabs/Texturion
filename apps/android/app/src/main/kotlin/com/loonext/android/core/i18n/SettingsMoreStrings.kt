@@ -115,30 +115,25 @@ object SettingsMoreStrings : AppStrings.Section {
             "What a caller gets when nobody picks up and they hang up.",
 
         // -- Picking a number ------------------------------------------------
-        "settingsMore.areaCode" to "Area code",
-        "settingsMore.containsDigits" to "Contains digits",
-        // Assembled: the clause is optional because a picker with no area code
-        // typed yet has no place to name.
-        "settingsMore.maskedPick" to
-            "Canadian numbers are assigned when the order goes through, so your " +
-            "pick here is the area code. There are numbers available{where}.",
-        "settingsMore.inAreaCode" to " in {areaCode}",
-        "settingsMore.enterAreaCode" to "Enter the 3-digit area code you want above.",
-        "settingsMore.ordering" to "Ordering…",
-        "settingsMore.useAreaCode" to "Use area code {areaCode}",
-        "settingsMore.noNumbersIn" to
-            "No numbers in {areaCode} right now. Nearby area codes usually have plenty.",
-        "settingsMore.thatAreaCode" to "that area code",
-        "settingsMore.showNearby" to "Show nearby numbers",
-        "settingsMore.noNumberContains" to
-            "No available number contains \"{digits}\". Loosen the filter " +
-            "or refresh for a new batch.",
-        "settingsMore.noNumbersBack" to
-            "No numbers came back. Refresh for a new batch, or try another area code.",
-        "settingsMore.refresh" to "Refresh",
-        "settingsMore.showingNearby" to
-            "Showing nearby numbers. The exact area code is out of stock.",
-        "settingsMore.refreshList" to "Refresh the list",
+        "numberPicker.areaCode" to "City or area code",
+        "numberPicker.exampleUs" to "Denver or 720",
+        "numberPicker.exampleCa" to "Toronto or 416",
+        "numberPicker.noMatch" to "No US or Canadian area code matches that.",
+        "numberPicker.assigned" to "You'll get a ({code}) number",
+        "numberPicker.assignedNearby" to
+            "No ({code}) numbers right now, so you'll get one nearby",
+        "numberPicker.assignedNote" to
+            "Canadian carriers show the exact number once it's yours. If ({code}) " +
+            "runs out, you'll get one nearby.",
+        "numberPicker.nearby" to "No ({code}) numbers right now. These are nearby.",
+        "numberPicker.none" to "No numbers here right now. Try another city or area code.",
+        "numberPicker.noneWithDigits" to
+            "No numbers with {digits} right now. Try fewer digits.",
+        "numberPicker.more" to "Show more",
+        "numberPicker.byDigits" to "Search by digits",
+        "numberPicker.digits" to "Digits you'd like",
+        "numberPicker.order" to "Get this number",
+        "numberPicker.ordering" to "Ordering…",
 
         // -- The numbers a workspace holds -----------------------------------
         "settingsMore.yourNumber" to "Your number",
@@ -170,7 +165,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.releaseTitle" to "Release {number}?",
         "settingsMore.releaseConfirm" to "Release number",
         "settingsMore.keepNumber" to "Keep the number",
-        "settingsMore.typeToConfirm" to "Type {number} to confirm",
+        "settingsMore.typeToConfirm" to "Type {text} to confirm",
         "settingsMore.numberReleased" to "{number} released.",
         "settingsMore.codeSent" to "Sent. Check your email.",
         "settingsMore.numberBeingSetUp" to "Your number is being set up.",
@@ -441,11 +436,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "and new address. Nothing changes until you confirm.",
         "settingsMore.sending" to "Sending…",
         "settingsMore.sendConfirmLinks" to "Send confirmation links",
-        "settingsMore.changePassword" to "Change or set password",
-        // Google and Apple are product names, never translated.
-        "settingsMore.passwordOauthNote" to
-            "If you signed up with Google or Apple, this sets a password you can " +
-            "also sign in with.",
         "settingsMore.passwordTooShort" to "Use at least 8 characters.",
         "settingsMore.passwordUpdated" to "Password updated.",
         "settingsMore.newPassword" to "New password",
@@ -461,14 +451,10 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.textingRegistration" to "Texting registration",
         "settingsMore.textingRegistrationDesc" to
-            "US carriers require every business texter to register (10DLC). " +
-            "Approval usually takes a few days; texting US numbers starts once both " +
-            "steps are approved.",
-        "settingsMore.registrationNotStarted" to
-            "Registration hasn't started yet. It's created automatically when " +
-            "your subscription starts.",
-        "settingsMore.businessIdentity" to "Business identity",
-        "settingsMore.messagingCampaign" to "Messaging campaign",
+            "US carriers must approve your business before you can text US numbers. " +
+            "It usually takes a few days.",
+        "settingsMore.businessIdentity" to "Your business",
+        "settingsMore.messagingCampaign" to "Your texts",
         "settingsMore.resubmitRegistration" to "Resubmit registration",
         "settingsMore.submitRegistration" to "Submit registration",
         "settingsMore.registrationResubmitted" to "Registration resubmitted.",
@@ -482,25 +468,29 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approved",
         "settingsMore.regRejected" to "Rejected",
         "settingsMore.regInReview" to "In review",
-        "settingsMore.regDraft" to "Draft",
-        "settingsMore.regDraftLine" to "Draft · not submitted yet",
+        "settingsMore.regDraftLine" to "Not sent yet",
+        "settingsMore.regWaitsForBusiness" to "Carriers read these once your business is approved",
         "settingsMore.agoSuffix" to " {ago}",
-        "settingsMore.submittedSuffix" to " · submitted {ago}",
+        "settingsMore.submittedSuffix" to ", sent {ago}",
         "settingsMore.solePropPin" to
-            "One more step: the registry texted a 6-digit PIN to your registered " +
-            "mobile to confirm it's really you.",
-        "settingsMore.sixDigitPin" to "6-digit PIN",
-        "settingsMore.otpVerified" to "Verified. The registry review continues.",
+            "We texted a 6-digit code to your mobile. Enter it to finish registering.",
+        "settingsMore.sixDigitPin" to "6-digit code",
+        "settingsMore.otpVerified" to "Verified. Carriers are reviewing your registration.",
         "settingsMore.verify" to "Verify",
-        "settingsMore.newPinSent" to "A new PIN is on its way.",
-        "settingsMore.resendPin" to "Resend the PIN",
+        "settingsMore.newPinSent" to "A new code is on its way.",
+        "settingsMore.resendPin" to "Send a new code",
 
         // -- The registration form -------------------------------------------
         "settingsMore.editDetails" to "Edit your details",
-        "settingsMore.registryExactly" to
-            "These go to the carrier registry exactly as typed.",
-        "settingsMore.firstName" to "First name",
-        "settingsMore.lastName" to "Last name",
+        "settingsMore.enterDetails" to "Enter your details",
+        "settingsMore.editTexts" to "Edit your texts",
+        "settingsMore.hasEin" to "Do you have an EIN?",
+        "settingsMore.hasBusinessNumber" to "Do you have a business number?",
+        "settingsMore.hasIdYes" to "Yes",
+        "settingsMore.hasIdNo" to "No",
+        "settingsMore.oneNumberLimit" to "Without one, carriers allow you a single phone number.",
+        "settingsMore.firstName" to "Legal first name",
+        "settingsMore.lastName" to "Legal last name",
         "settingsMore.legalBusinessName" to "Legal business name",
         "settingsMore.knownBusinessName" to "Business name customers know",
         "settingsMore.einLabel" to "EIN",
@@ -509,13 +499,45 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.contactPhone" to "Contact phone",
         "settingsMore.mobileForCode" to "Mobile for the verification text",
         "settingsMore.websiteOptional" to "Website (optional)",
-        "settingsMore.industry" to "Industry",
-        "settingsMore.campaignIntro" to
-            "How customers ask you to text them, and two texts you actually send. " +
-            "Carriers read these.",
-        "settingsMore.howCustomersOptIn" to "How customers opt in",
-        "settingsMore.sampleText1" to "Sample text 1",
-        "settingsMore.sampleText2" to "Sample text 2",
+        "settingsMore.industry" to "Kind of work",
+        "settingsMore.verticalProfessional" to "Professional & home services",
+        "settingsMore.verticalConstruction" to "Construction & trades",
+        "settingsMore.verticalAgriculture" to "Agriculture & landscaping",
+        "settingsMore.verticalRetail" to "Retail",
+        "settingsMore.verticalHospitality" to "Hospitality, food & travel",
+        "settingsMore.verticalRealEstate" to "Real estate & property",
+        "settingsMore.verticalHealthcare" to "Healthcare & wellness",
+        "settingsMore.verticalTransportation" to "Transportation & moving",
+        "settingsMore.verticalEducation" to "Education",
+        "settingsMore.verticalFinancial" to "Financial services",
+        "settingsMore.verticalInsurance" to "Insurance",
+        "settingsMore.verticalLegal" to "Legal",
+        "settingsMore.verticalTechnology" to "Technology",
+        "settingsMore.verticalManufacturing" to "Manufacturing",
+        "settingsMore.verticalEnergy" to "Energy & utilities",
+        "settingsMore.verticalCommunication" to "Communications & media",
+        "settingsMore.verticalEntertainment" to "Entertainment & events",
+        "settingsMore.verticalHumanResources" to "Staffing & HR",
+        "settingsMore.verticalPostal" to "Postal & delivery",
+        "settingsMore.verticalNgo" to "Nonprofit",
+        "settingsMore.verticalGovernment" to "Government",
+        "settingsMore.verticalPolitical" to "Political",
+        "settingsMore.verticalGambling" to "Gambling",
+        "settingsMore.campaignIntro" to "What carriers read about your texts",
+        "settingsMore.howCustomersOptIn" to "How customers agree to texts",
+        "settingsMore.sampleText1" to "A text you'd send",
+        "settingsMore.sampleText2" to "Another text you'd send",
+        "settingsMore.changeCarrierTexts" to "Change",
+        "settingsMore.defaultOptIn" to
+            "Customers text or call our business, ask us to text them in person or " +
+            "by phone, or request a text on our website. We never send marketing " +
+            "blasts.",
+        "settingsMore.defaultSample1" to
+            "Hi, it's {name}. We can fit you in tomorrow between 9 and 11am. Does " +
+            "that still work for you?",
+        "settingsMore.defaultSample2" to
+            "{name} here. Your quote is ready. Reply YES to book it, or text us with " +
+            "any questions.",
         "settingsMore.registrationSubmitted" to
             "Submitted. We'll email you when carriers approve it.",
         // One message at a time, and the field's name is substituted in — see
@@ -592,6 +614,39 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionNumbers" to "Numbers",
         "settingsMore.sectionNumbersBlurb" to
             "Your numbers, ports, text-enablement, registration",
+        "settingsMore.sectionBlockedNumbers" to "Blocked numbers",
+        "settingsMore.sectionBlockedNumbersBlurb" to "Their texts and calls go straight to spam",
+        "settingsMore.blockedNumbersIntro" to
+            "Texts and calls from these numbers go straight to spam.",
+        "settingsMore.blockedNumbersEmpty" to "No blocked numbers",
+        "settingsMore.blockedNumbersEmptyBody" to
+            "Texts and calls from a number you block go straight to spam. Block one " +
+            "from its conversation or contact page.",
+        "settingsMore.blockedNumbersBy" to "Blocked by {name}, {date}",
+        "settingsMore.blockedNumbersOn" to "Blocked {date}",
+        "settingsMore.blockedNumbersReason" to "Reason: {reason}",
+        "settingsMore.blockedNumbersUnblock" to "Unblock",
+        "settingsMore.blockedNumbersBlock" to "Block",
+        "settingsMore.sectionAuditLog" to "Audit log",
+        "settingsMore.sectionAuditLogBlurb" to "Who changed what in the last 12 months",
+        "settingsMore.auditPerson" to "Person",
+        "settingsMore.auditChange" to "Change",
+        "settingsMore.auditAllChanges" to "All changes",
+        "settingsMore.auditWhen" to "When",
+        "settingsMore.auditAnyTime" to "Any time",
+        "settingsMore.auditLastWeek" to "Last 7 days",
+        "settingsMore.auditKindTeam" to "Team",
+        "settingsMore.auditKindCustomers" to "Customers",
+        "settingsMore.auditKindDeletions" to "Deletions and exports",
+        "settingsMore.auditKindNumbers" to "Phone numbers",
+        "settingsMore.auditKindSettings" to "Settings",
+        "settingsMore.auditKindBilling" to "Billing and account",
+        "settingsMore.auditShowOlder" to "Show older",
+        "settingsMore.auditEmpty" to "No changes yet",
+        "settingsMore.auditEmptyBody" to
+            "Changes to your team, numbers and settings show up here.",
+        "settingsMore.auditNoMatch" to "No changes match",
+        "settingsMore.auditExported" to "Audit log saved",
         "settingsMore.sectionUsage" to "Usage",
         "settingsMore.sectionUsageBlurb" to "Fair use, your spending cap, and the numbers",
         "settingsMore.sectionBilling" to "Billing",
@@ -909,16 +964,34 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.turnItOff" to "Turn it off",
         "settingsMore.twoFactorOff" to "Two-factor authentication is off.",
 
+        // -- Two-factor for the whole team -------------------------------------
+        "settingsMore.securityTitle" to "Security",
+        "settingsMore.requireTwoFactor" to "Require two-factor for everyone",
+        "settingsMore.requireTwoFactorOff" to
+            "Without it, a stolen password is enough to text your customers as you.",
+        "settingsMore.twoFactorRequiredFrom" to "Required from {when}.",
+        "settingsMore.twoFactorInForce" to "Nobody gets in without it.",
+        "settingsMore.twoFactorTeamReady" to "{enrolled} of {total} people have set it up.",
+        "settingsMore.requireTwoFactorTitle" to "Require two-factor for everyone?",
+        "settingsMore.requireTwoFactorBody" to
+            "We email everyone the deadline and how to set it up. After that, nobody " +
+            "gets in without it.",
+        "settingsMore.requireTwoFactorConfirm" to "Require two-factor",
+        "settingsMore.graceLabel" to "Time to set it up",
+        "settingsMore.graceDays" to "{count} days",
+        "settingsMore.graceNone" to "None, starts now",
+        "settingsMore.graceNoneWarning" to
+            "Anyone without it is locked out until they set it up.",
+        "settingsMore.graceNoneYou" to "You don't have it yet.",
+
         // -- The usage export ------------------------------------------------
         // EXPORT_USAGE_ACTION / _BLURB / _NOTE stay in `UsageExportCard` — they
         // are asserted against `packages/shared/src/usage-export.ts`.
-        "settingsMore.dataExport" to "Data export",
+        "settingsMore.usageExportTitle" to "Usage export",
         "settingsMore.exportFrom" to "From",
         "settingsMore.exportTo" to "To",
         "settingsMore.exportAlreadyBuilding" to
-            "One is already being put together. It will appear under Data export.",
-        "settingsMore.exportBuildingNow" to
-            "Usually ready within 15 minutes. It will appear under Data export.",
+            "Another one is still being put together. Ask again once it's ready.",
         "settingsMore.startIt" to "Start it",
         "settingsMore.export" to "Export",
         "settingsMore.download" to "Download",
@@ -928,6 +1001,20 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportExpired" to "Ready, but the file has expired.",
         "settingsMore.exportReady" to "Ready.",
         "settingsMore.useThisDay" to "Use this day",
+
+        // -- A copy of the whole workspace -----------------------------------
+        "settingsMore.exportDataTitle" to "Export your data",
+        "settingsMore.exportDataDescription" to
+            "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every " +
+            "photo, file and voicemail in a folder for each contact.",
+        "settingsMore.exportDataAction" to "Export my data",
+        "settingsMore.exportDataBuilding" to "Putting it together. We'll email you when it's ready.",
+        "settingsMore.exportDataFailed" to "The last export didn't finish. Try again.",
+        "settingsMore.exportDataDownload" to "Download",
+        "settingsMore.exportDataDownloadSize" to "Download ({size})",
+        "settingsMore.exportDataDownloadPart" to "Download {number} of {total} ({size})",
+        "settingsMore.exportDataKept" to "Made on {made}. We delete it on {deleted}.",
+        "settingsMore.exportDataAgain" to "Make a new one",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageTitle" to "Usage",
@@ -1154,9 +1241,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Your texts, calls and storage for a period, as a file for whoever does " +
             "your books.",
         "settingsMore.exportUsageNote" to
-            "It counts what we measured — it is not a copy of your Stripe invoice, and " +
-            "nothing on it is priced. It is put together in the background and appears " +
-            "under Data export.",
+            "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
 
         // -- The two refusals the settings screens raise themselves -----------
         // Everything the API refuses with arrives already phrased for a person
@@ -1302,32 +1387,27 @@ object SettingsMoreStrings : AppStrings.Section {
             "Ce qu'un appelant reçoit quand personne ne répond et qu'il raccroche.",
 
         // -- Picking a number ------------------------------------------------
-        "settingsMore.areaCode" to "Indicatif régional",
-        "settingsMore.containsDigits" to "Contient les chiffres",
-        "settingsMore.maskedPick" to
-            "Les numéros canadiens sont attribués au moment de la commande : " +
-            "votre choix ici est l'indicatif régional. Des numéros sont " +
-            "disponibles{where}.",
-        "settingsMore.inAreaCode" to " dans le {areaCode}",
-        "settingsMore.enterAreaCode" to
-            "Entrez ci-dessus l'indicatif régional à 3 chiffres que vous voulez.",
-        "settingsMore.ordering" to "Commande en cours…",
-        "settingsMore.useAreaCode" to "Utiliser l'indicatif {areaCode}",
-        "settingsMore.noNumbersIn" to
-            "Aucun numéro dans le {areaCode} en ce moment. Les indicatifs voisins " +
-            "en ont presque toujours.",
-        "settingsMore.thatAreaCode" to "cet indicatif régional",
-        "settingsMore.showNearby" to "Montrer les numéros voisins",
-        "settingsMore.noNumberContains" to
-            "Aucun numéro disponible ne contient « {digits} ». Élargissez le filtre " +
-            "ou actualisez pour une nouvelle sélection.",
-        "settingsMore.noNumbersBack" to
-            "Aucun numéro n'est revenu. Actualisez pour une nouvelle sélection ou " +
-            "essayez un autre indicatif régional.",
-        "settingsMore.refresh" to "Actualiser",
-        "settingsMore.showingNearby" to
-            "Voici des numéros voisins. L'indicatif exact est en rupture.",
-        "settingsMore.refreshList" to "Actualiser la liste",
+        "numberPicker.areaCode" to "Ville ou indicatif régional",
+        "numberPicker.exampleUs" to "Denver ou 720",
+        "numberPicker.exampleCa" to "Toronto ou 416",
+        "numberPicker.noMatch" to
+            "Aucun indicatif régional américain ou canadien ne correspond.",
+        "numberPicker.assigned" to "Vous aurez un numéro en ({code})",
+        "numberPicker.assignedNearby" to
+            "Aucun numéro en ({code}) en ce moment, vous en aurez donc un tout près",
+        "numberPicker.assignedNote" to
+            "Les opérateurs canadiens montrent le numéro exact une fois qu'il est à vous. " +
+            "S'il n'y en a plus en ({code}), vous en aurez un tout près.",
+        "numberPicker.nearby" to "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
+        "numberPicker.none" to
+            "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
+        "numberPicker.noneWithDigits" to
+            "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
+        "numberPicker.more" to "En voir plus",
+        "numberPicker.byDigits" to "Chercher par chiffres",
+        "numberPicker.digits" to "Chiffres souhaités",
+        "numberPicker.order" to "Obtenir ce numéro",
+        "numberPicker.ordering" to "Commande en cours…",
 
         // -- The numbers a workspace holds -----------------------------------
         "settingsMore.yourNumber" to "Votre numéro",
@@ -1360,7 +1440,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.releaseTitle" to "Libérer {number} ?",
         "settingsMore.releaseConfirm" to "Libérer le numéro",
         "settingsMore.keepNumber" to "Garder le numéro",
-        "settingsMore.typeToConfirm" to "Tapez {number} pour confirmer",
+        "settingsMore.typeToConfirm" to "Tapez {text} pour confirmer",
         "settingsMore.numberReleased" to "{number} libéré.",
         "settingsMore.codeSent" to "Envoyé. Vérifiez vos courriels.",
         "settingsMore.numberBeingSetUp" to "Votre numéro est en cours de configuration.",
@@ -1643,10 +1723,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "change tant que vous n'avez pas confirmé.",
         "settingsMore.sending" to "Envoi…",
         "settingsMore.sendConfirmLinks" to "Envoyer les liens de confirmation",
-        "settingsMore.changePassword" to "Changer ou définir le mot de passe",
-        "settingsMore.passwordOauthNote" to
-            "Si vous vous êtes inscrit avec Google ou Apple, ceci définit un mot de " +
-            "passe avec lequel vous pourrez aussi vous connecter.",
         "settingsMore.passwordTooShort" to "Utilisez au moins 8 caractères.",
         "settingsMore.passwordUpdated" to "Mot de passe mis à jour.",
         "settingsMore.newPassword" to "Nouveau mot de passe",
@@ -1662,15 +1738,11 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.textingRegistration" to "Inscription pour les textos",
         "settingsMore.textingRegistrationDesc" to
-            "Les fournisseurs américains exigent que chaque entreprise qui texte " +
-            "s'inscrive (10DLC). L'approbation prend généralement quelques jours ; " +
-            "les textos vers les numéros américains démarrent une fois les deux " +
-            "étapes approuvées.",
-        "settingsMore.registrationNotStarted" to
-            "L'inscription n'a pas encore commencé. Elle est créée automatiquement " +
-            "au début de votre abonnement.",
-        "settingsMore.businessIdentity" to "Identité de l'entreprise",
-        "settingsMore.messagingCampaign" to "Campagne de messagerie",
+            "Les fournisseurs américains doivent approuver votre entreprise avant " +
+            "que vous puissiez texter des numéros américains. Cela prend " +
+            "généralement quelques jours.",
+        "settingsMore.businessIdentity" to "Votre entreprise",
+        "settingsMore.messagingCampaign" to "Vos textos",
         "settingsMore.resubmitRegistration" to "Soumettre l'inscription de nouveau",
         "settingsMore.submitRegistration" to "Soumettre l'inscription",
         "settingsMore.registrationResubmitted" to "Inscription soumise de nouveau.",
@@ -1684,26 +1756,32 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approuvé",
         "settingsMore.regRejected" to "Refusé",
         "settingsMore.regInReview" to "En révision",
-        "settingsMore.regDraft" to "Brouillon",
-        "settingsMore.regDraftLine" to "Brouillon · pas encore soumis",
+        "settingsMore.regDraftLine" to "Pas encore envoyé",
+        "settingsMore.regWaitsForBusiness" to
+            "Les opérateurs les lisent une fois votre entreprise approuvée",
         "settingsMore.agoSuffix" to " {ago}",
-        "settingsMore.submittedSuffix" to " · soumis {ago}",
+        "settingsMore.submittedSuffix" to ", envoyé {ago}",
         "settingsMore.solePropPin" to
-            "Une dernière étape : le registre a envoyé un NIP à 6 chiffres par texto " +
-            "à votre mobile inscrit pour confirmer que c'est bien vous.",
-        "settingsMore.sixDigitPin" to "NIP à 6 chiffres",
-        "settingsMore.otpVerified" to "Vérifié. La révision du registre se poursuit.",
+            "Nous avons envoyé un code à 6 chiffres à votre mobile. Entrez-le pour " +
+            "terminer l'inscription.",
+        "settingsMore.sixDigitPin" to "Code à 6 chiffres",
+        "settingsMore.otpVerified" to "Vérifié. Les fournisseurs examinent votre inscription.",
         "settingsMore.verify" to "Vérifier",
-        "settingsMore.newPinSent" to "Un nouveau NIP est en route.",
-        "settingsMore.resendPin" to "Renvoyer le NIP",
+        "settingsMore.newPinSent" to "Un nouveau code est en route.",
+        "settingsMore.resendPin" to "Envoyer un nouveau code",
 
         // -- The registration form -------------------------------------------
         "settingsMore.editDetails" to "Modifier vos renseignements",
-        "settingsMore.registryExactly" to
-            "Ces renseignements sont transmis au registre des fournisseurs " +
-            "exactement comme vous les tapez.",
-        "settingsMore.firstName" to "Prénom",
-        "settingsMore.lastName" to "Nom de famille",
+        "settingsMore.enterDetails" to "Entrer vos renseignements",
+        "settingsMore.editTexts" to "Modifier vos textos",
+        "settingsMore.hasEin" to "Avez-vous un EIN ?",
+        "settingsMore.hasBusinessNumber" to "Avez-vous un numéro d'entreprise ?",
+        "settingsMore.hasIdYes" to "Oui",
+        "settingsMore.hasIdNo" to "Non",
+        "settingsMore.oneNumberLimit" to
+            "Sans cela, les fournisseurs vous permettent un seul numéro de téléphone.",
+        "settingsMore.firstName" to "Prénom légal",
+        "settingsMore.lastName" to "Nom de famille légal",
         "settingsMore.legalBusinessName" to "Dénomination sociale",
         "settingsMore.knownBusinessName" to "Nom d'entreprise que les clients connaissent",
         "settingsMore.einLabel" to "EIN",
@@ -1712,13 +1790,45 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.contactPhone" to "Téléphone de contact",
         "settingsMore.mobileForCode" to "Mobile pour le texto de vérification",
         "settingsMore.websiteOptional" to "Site Web (facultatif)",
-        "settingsMore.industry" to "Secteur d'activité",
-        "settingsMore.campaignIntro" to
-            "Comment vos clients vous demandent de leur écrire, et deux textos que " +
-            "vous envoyez vraiment. Les fournisseurs les lisent.",
-        "settingsMore.howCustomersOptIn" to "Comment les clients donnent leur accord",
-        "settingsMore.sampleText1" to "Exemple de texto 1",
-        "settingsMore.sampleText2" to "Exemple de texto 2",
+        "settingsMore.industry" to "Type de travail",
+        "settingsMore.verticalProfessional" to "Services professionnels et à domicile",
+        "settingsMore.verticalConstruction" to "Construction et métiers",
+        "settingsMore.verticalAgriculture" to "Agriculture et aménagement paysager",
+        "settingsMore.verticalRetail" to "Commerce de détail",
+        "settingsMore.verticalHospitality" to "Hôtellerie, restauration et voyage",
+        "settingsMore.verticalRealEstate" to "Immobilier et gestion immobilière",
+        "settingsMore.verticalHealthcare" to "Santé et mieux-être",
+        "settingsMore.verticalTransportation" to "Transport et déménagement",
+        "settingsMore.verticalEducation" to "Éducation",
+        "settingsMore.verticalFinancial" to "Services financiers",
+        "settingsMore.verticalInsurance" to "Assurance",
+        "settingsMore.verticalLegal" to "Droit",
+        "settingsMore.verticalTechnology" to "Technologie",
+        "settingsMore.verticalManufacturing" to "Fabrication",
+        "settingsMore.verticalEnergy" to "Énergie et services publics",
+        "settingsMore.verticalCommunication" to "Communications et médias",
+        "settingsMore.verticalEntertainment" to "Divertissement et événements",
+        "settingsMore.verticalHumanResources" to "Dotation et ressources humaines",
+        "settingsMore.verticalPostal" to "Services postaux et livraison",
+        "settingsMore.verticalNgo" to "Organisme sans but lucratif",
+        "settingsMore.verticalGovernment" to "Gouvernement",
+        "settingsMore.verticalPolitical" to "Politique",
+        "settingsMore.verticalGambling" to "Jeux d'argent",
+        "settingsMore.campaignIntro" to "Ce que les fournisseurs lisent sur vos textos",
+        "settingsMore.howCustomersOptIn" to "Comment vos clients acceptent les textos",
+        "settingsMore.sampleText1" to "Un texto que vous enverriez",
+        "settingsMore.sampleText2" to "Un autre texto que vous enverriez",
+        "settingsMore.changeCarrierTexts" to "Modifier",
+        "settingsMore.defaultOptIn" to
+            "Customers text or call our business, ask us to text them in person or " +
+            "by phone, or request a text on our website. We never send marketing " +
+            "blasts.",
+        "settingsMore.defaultSample1" to
+            "Hi, it's {name}. We can fit you in tomorrow between 9 and 11am. Does " +
+            "that still work for you?",
+        "settingsMore.defaultSample2" to
+            "{name} here. Your quote is ready. Reply YES to book it, or text us with " +
+            "any questions.",
         "settingsMore.registrationSubmitted" to
             "Soumis. Nous vous écrirons quand les fournisseurs l'approuveront.",
         "settingsMore.enterField" to "Entrez {field}.",
@@ -1797,6 +1907,40 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionNumbers" to "Numéros",
         "settingsMore.sectionNumbersBlurb" to
             "Vos numéros, transferts, activation des textos, inscription",
+        "settingsMore.sectionBlockedNumbers" to "Numéros bloqués",
+        "settingsMore.sectionBlockedNumbersBlurb" to "Leurs textos et appels vont aux pourriels",
+        "settingsMore.blockedNumbersIntro" to
+            "Les textos et appels de ces numéros vont directement aux pourriels.",
+        "settingsMore.blockedNumbersEmpty" to "Aucun numéro bloqué",
+        "settingsMore.blockedNumbersEmptyBody" to
+            "Les textos et appels d’un numéro bloqué vont directement aux pourriels. " +
+            "Bloquez-en un depuis sa conversation ou sa fiche client.",
+        "settingsMore.blockedNumbersBy" to "Bloqué par {name}, {date}",
+        "settingsMore.blockedNumbersOn" to "Bloqué le {date}",
+        "settingsMore.blockedNumbersReason" to "Raison : {reason}",
+        "settingsMore.blockedNumbersUnblock" to "Débloquer",
+        "settingsMore.blockedNumbersBlock" to "Bloquer",
+        "settingsMore.sectionAuditLog" to "Journal d'audit",
+        "settingsMore.sectionAuditLogBlurb" to "Qui a changé quoi depuis 12 mois",
+        "settingsMore.auditPerson" to "Personne",
+        "settingsMore.auditChange" to "Changement",
+        "settingsMore.auditAllChanges" to "Tous les changements",
+        "settingsMore.auditWhen" to "Quand",
+        "settingsMore.auditAnyTime" to "N'importe quand",
+        "settingsMore.auditLastWeek" to "7 derniers jours",
+        "settingsMore.auditKindTeam" to "Équipe",
+        "settingsMore.auditKindCustomers" to "Clients",
+        "settingsMore.auditKindDeletions" to "Suppressions et exportations",
+        "settingsMore.auditKindNumbers" to "Numéros de téléphone",
+        "settingsMore.auditKindSettings" to "Paramètres",
+        "settingsMore.auditKindBilling" to "Facturation et compte",
+        "settingsMore.auditShowOlder" to "Afficher plus ancien",
+        "settingsMore.auditEmpty" to "Aucun changement pour l'instant",
+        "settingsMore.auditEmptyBody" to
+            "Les changements à votre équipe, à vos numéros et à vos paramètres " +
+            "apparaissent ici.",
+        "settingsMore.auditNoMatch" to "Aucun changement ne correspond",
+        "settingsMore.auditExported" to "Journal d'audit enregistré",
         "settingsMore.sectionUsage" to "Utilisation",
         "settingsMore.sectionUsageBlurb" to
             "Usage raisonnable, votre plafond de dépenses et les chiffres",
@@ -2139,15 +2283,33 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.turnItOff" to "Désactiver",
         "settingsMore.twoFactorOff" to "L'authentification à deux facteurs est désactivée.",
 
+        // -- La double authentification pour toute l'équipe --------------------
+        "settingsMore.securityTitle" to "Sécurité",
+        "settingsMore.requireTwoFactor" to "Exiger la double authentification pour tout le monde",
+        "settingsMore.requireTwoFactorOff" to
+            "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
+        "settingsMore.twoFactorRequiredFrom" to "Exigée à partir du {when}.",
+        "settingsMore.twoFactorInForce" to "Personne n'entre sans elle.",
+        "settingsMore.twoFactorTeamReady" to "{enrolled} personnes sur {total} l'ont configurée.",
+        "settingsMore.requireTwoFactorTitle" to
+            "Exiger la double authentification pour tout le monde ?",
+        "settingsMore.requireTwoFactorBody" to
+            "Nous envoyons à tout le monde la date limite et la marche à suivre par " +
+            "courriel. Ensuite, personne n'entre sans elle.",
+        "settingsMore.requireTwoFactorConfirm" to "Exiger",
+        "settingsMore.graceLabel" to "Délai pour la configurer",
+        "settingsMore.graceDays" to "{count} jours",
+        "settingsMore.graceNone" to "Aucun, dès maintenant",
+        "settingsMore.graceNoneWarning" to
+            "Toute personne qui ne l'a pas est bloquée jusqu'à ce qu'elle la configure.",
+        "settingsMore.graceNoneYou" to "Vous ne l'avez pas encore.",
+
         // -- The usage export ------------------------------------------------
-        "settingsMore.dataExport" to "Exportation de données",
+        "settingsMore.usageExportTitle" to "Exportation de l'utilisation",
         "settingsMore.exportFrom" to "Du",
         "settingsMore.exportTo" to "Au",
         "settingsMore.exportAlreadyBuilding" to
-            "Une exportation est déjà en préparation. Elle apparaîtra sous " +
-            "Exportation de données.",
-        "settingsMore.exportBuildingNow" to
-            "Généralement prête dans les 15 minutes. Elle apparaîtra sous Exportation de données.",
+            "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
         "settingsMore.startIt" to "Lancer",
         "settingsMore.export" to "Exportation",
         "settingsMore.download" to "Télécharger",
@@ -2157,6 +2319,21 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportExpired" to "Prête, mais le fichier a expiré.",
         "settingsMore.exportReady" to "Prête.",
         "settingsMore.useThisDay" to "Utiliser ce jour",
+
+        // -- Une copie de tout l'espace --------------------------------------
+        "settingsMore.exportDataTitle" to "Exporter vos données",
+        "settingsMore.exportDataDescription" to
+            "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et " +
+            "chaque photo, fichier et message vocal dans un dossier par client.",
+        "settingsMore.exportDataAction" to "Exporter mes données",
+        "settingsMore.exportDataBuilding" to "En préparation. Nous vous écrirons quand ce sera prêt.",
+        "settingsMore.exportDataFailed" to
+            "La dernière exportation ne s'est pas terminée. Réessayez.",
+        "settingsMore.exportDataDownload" to "Télécharger",
+        "settingsMore.exportDataDownloadSize" to "Télécharger ({size})",
+        "settingsMore.exportDataDownloadPart" to "Télécharger {number} sur {total} ({size})",
+        "settingsMore.exportDataKept" to "Créée le {made}. Nous la supprimons le {deleted}.",
+        "settingsMore.exportDataAgain" to "En créer une nouvelle",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageTitle" to "Utilisation",
@@ -2387,9 +2564,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "Vos textos, vos appels et votre stockage pour une période, sous forme " +
             "de fichier pour la personne qui tient vos livres.",
         "settingsMore.exportUsageNote" to
-            "Le fichier compte ce que nous avons mesuré — ce n'est pas une copie de " +
-            "votre facture Stripe, et rien n'y est chiffré en dollars. Il est " +
-            "assemblé en arrière-plan et apparaît sous Exportation de données.",
+            "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas " +
+            "une copie de votre facture Stripe.",
 
         // Copié de `thread.cantReachLoonext` : même refus, mêmes mots.
         "settingsMore.cantReachLoonext" to

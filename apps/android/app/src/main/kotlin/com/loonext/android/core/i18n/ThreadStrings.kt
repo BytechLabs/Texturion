@@ -195,8 +195,7 @@ object ThreadStrings : AppStrings.Section {
             "Scheduled texts and reminders stop while the conversation is there. " +
             "Their opt-out status is kept. Texts you already sent stay on their phone.",
         "thread.conversationDeleted" to "Conversation deleted",
-        "thread.conversationDeletedHint" to
-            "It is in the Trash for 30 days. You can restore it there on the web.",
+        "thread.conversationDeletedHint" to "It stays in the Trash for 30 days.",
         "thread.restoreFailed" to "Couldn't restore it. Try again, or open Trash from your account.",
         // --- Mute and follow (#694) ------------------------------------------
         "thread.muteMenu" to "Mute notifications",
@@ -354,6 +353,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.loadMore" to "Load more",
         "thread.noAppForFile" to "No app on this device can open that file.",
         "thread.fileActions" to "Actions for {name}",
+        "thread.addingFiles" to "Adding files…",
+        "thread.deleteFile" to "Delete file",
+        "thread.deleteFileTitle" to "Delete this file?",
+        "thread.deleteFileNamedBody" to "\"{name}\" is removed for everyone on the crew. This can't be undone.",
+        "thread.deleteFileBody" to "This file is removed for everyone on the crew. This can't be undone.",
         "thread.reportThisFile" to "Report this file",
         "thread.reportPhotoAction" to "Report this photo",
         "thread.reportFileTitle" to "Report this file?",
@@ -392,6 +396,10 @@ object ThreadStrings : AppStrings.Section {
         "thread.sentInOnePart" to "Sent in 1 part",
         "thread.sentInParts" to "Sent in {count} parts",
         "thread.callThemInstead" to "Call them instead",
+        "thread.updatePayment" to "Update payment",
+        "thread.openBilling" to "Open billing",
+        "thread.addUsTexting" to "Add US texting",
+        "thread.raiseCap" to "Raise the cap",
         "thread.reportThis" to "Report this",
 
         // --- The send boundary (#408) ---------------------------------------------
@@ -443,8 +451,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Saved replies (#274 / #475) ----------------------------------------------
         "thread.templates" to "Templates",
         "thread.savedReplies" to "Saved replies",
-        "thread.noTemplates" to
-            "No saved replies yet. Create them on the web under Settings.",
+        "thread.noTemplates" to "No saved replies yet. Add them in Settings.",
         "thread.nothingMatches" to "Nothing matches.",
         "thread.templateHint" to
             "Type / in the composer to open these inline · shared with the crew",
@@ -486,9 +493,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Starting a conversation (#183) ------------------------------------------------
         "thread.newTextTitle" to "New text",
         "thread.numberNotReady" to "Your number isn't ready yet.",
-        "thread.numberNotReadyBody" to
-            "You need an active number to start a conversation. Check the web " +
-            "app for its status.",
+        "thread.numberNotReadyBody" to "You can start a conversation once it's active.",
         "thread.toLabel" to "To",
         "thread.messageLabel" to "Message",
         "thread.recipientPlaceholder" to "Name or phone number",
@@ -525,8 +530,8 @@ object ThreadStrings : AppStrings.Section {
             "they can undo it, by texting START to your number. Internal notes " +
             "still work.",
         "thread.bannerOptedOutManualBody" to
-            "Someone marked them opted out. You can undo that on their contact. " +
-            "Internal notes still work.",
+            "Someone on your team marked them opted out. If they agreed to texts " +
+            "again, remove it. Internal notes still work.",
         "thread.bannerReadOnlyTitle" to "You have view-only access",
         "thread.bannerReadOnlyBody" to
             "You can read this conversation but not reply or leave notes. An " +
@@ -540,6 +545,12 @@ object ThreadStrings : AppStrings.Section {
         "thread.bannerSubscriptionBody" to
             "Your subscription isn't active, so outbound texts are blocked. An " +
             "owner can fix this in billing. Internal notes still work.",
+        "thread.bannerPastDueFixBody" to
+            "Your last payment didn't go through. Update your payment to text " +
+            "customers again. Internal notes still work.",
+        "thread.bannerSubscriptionFixBody" to
+            "Your subscription isn't active. Restart it to text customers again. " +
+            "Internal notes still work.",
         "thread.bannerRegistrationPendingTitle" to "US texting isn't approved yet",
         "thread.bannerRegistrationPendingBody" to
             "Carriers are still reviewing your registration. Texts to US numbers " +
@@ -549,6 +560,9 @@ object ThreadStrings : AppStrings.Section {
             "This is a US number, and texting US numbers is an add-on your " +
             "workspace hasn't turned on. An owner can add it in settings. Calls " +
             "to this customer still work, and internal notes still work.",
+        "thread.bannerUsTextingOffFixBody" to
+            "This is a US number. Add US texting to text this customer. Calls and " +
+            "internal notes still work.",
         "thread.bannerRegistrationSuspendedTitle" to "US texting is paused",
         "thread.bannerRegistrationSuspendedBody" to
             "The carrier paused your US registration, so texts to US numbers " +
@@ -559,6 +573,9 @@ object ThreadStrings : AppStrings.Section {
         "thread.bannerUsageCapBody" to
             "Outbound texts pause until the cap is raised or the month rolls " +
             "over. Internal notes still work.",
+        "thread.bannerUsageCapFixBody" to
+            "Texts stopped at the cap you set, so nothing bills past it. Raise the " +
+            "cap to keep texting this month. Internal notes still work.",
         "thread.bannerOptOutHintTitle" to "They asked not to be contacted",
         "thread.bannerOptOutHintBody" to
             "Someone on this conversation asked to be left alone. That request is " +
@@ -984,8 +1001,7 @@ object ThreadStrings : AppStrings.Section {
             "Les textos programmés et les rappels sont interrompus tant que la conversation s’y trouve. " +
             "Son statut de désabonnement est conservé. Les textos déjà envoyés restent sur son téléphone.",
         "thread.conversationDeleted" to "Conversation supprimée",
-        "thread.conversationDeletedHint" to
-            "Elle reste 30 jours dans la corbeille. Vous pouvez l'y restaurer sur le web.",
+        "thread.conversationDeletedHint" to "Elle reste 30 jours dans la corbeille.",
         "thread.restoreFailed" to "Impossible de la restaurer. Réessayez, ou ouvrez la corbeille depuis votre compte.",
         "thread.muteMenu" to "Mettre les notifications en sourdine",
         "thread.muteHint" to "Le garde dans votre boîte, sans alertes",
@@ -1144,6 +1160,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.noAppForFile" to
             "Aucune application sur cet appareil ne peut ouvrir ce fichier.",
         "thread.fileActions" to "Actions pour {name}",
+        "thread.addingFiles" to "Ajout des fichiers…",
+        "thread.deleteFile" to "Supprimer le fichier",
+        "thread.deleteFileTitle" to "Supprimer ce fichier ?",
+        "thread.deleteFileNamedBody" to "« {name} » est retiré pour toute l'équipe. Cette action est irréversible.",
+        "thread.deleteFileBody" to "Ce fichier est retiré pour toute l'équipe. Cette action est irréversible.",
         "thread.reportThisFile" to "Signaler ce fichier",
         "thread.reportPhotoAction" to "Signaler cette photo",
         "thread.reportFileTitle" to "Signaler ce fichier ?",
@@ -1186,6 +1207,10 @@ object ThreadStrings : AppStrings.Section {
         "thread.sentInOnePart" to "Envoyé en 1 partie",
         "thread.sentInParts" to "Envoyé en {count} parties",
         "thread.callThemInstead" to "Appelez-le plutôt",
+        "thread.updatePayment" to "Mettre à jour le paiement",
+        "thread.openBilling" to "Ouvrir la facturation",
+        "thread.addUsTexting" to "Ajouter les textos vers les États-Unis",
+        "thread.raiseCap" to "Relever le plafond",
         "thread.reportThis" to "Signaler ceci",
 
         // --- The send boundary (#408) ---------------------------------------------
@@ -1239,8 +1264,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Saved replies (#274 / #475) ----------------------------------------------
         "thread.templates" to "Modèles",
         "thread.savedReplies" to "Réponses enregistrées",
-        "thread.noTemplates" to
-            "Aucune réponse enregistrée. Créez-les sur le web dans Paramètres.",
+        "thread.noTemplates" to "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
         "thread.nothingMatches" to "Aucun résultat.",
         "thread.templateHint" to
             "Tapez / dans la zone de rédaction pour les ouvrir · partagées avec " +
@@ -1283,9 +1307,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Starting a conversation (#183) ------------------------------------------------
         "thread.newTextTitle" to "Nouveau texto",
         "thread.numberNotReady" to "Votre numéro n'est pas encore prêt.",
-        "thread.numberNotReadyBody" to
-            "Il vous faut un numéro actif pour démarrer une conversation. " +
-            "Vérifiez son état dans l'application web.",
+        "thread.numberNotReadyBody" to "Vous pourrez démarrer une conversation dès qu'il sera actif.",
         "thread.toLabel" to "À",
         "thread.messageLabel" to "Message",
         "thread.recipientPlaceholder" to "Nom ou numéro de téléphone",
@@ -1322,8 +1344,9 @@ object ThreadStrings : AppStrings.Section {
             "annuler ce blocage, en textant START à votre numéro. Les notes " +
             "internes fonctionnent toujours.",
         "thread.bannerOptedOutManualBody" to
-            "Quelqu'un l'a marqué comme désabonné. Vous pouvez annuler cela dans " +
-            "sa fiche de contact. Les notes internes fonctionnent toujours.",
+            "Quelqu'un de votre équipe l'a marqué comme désabonné. S'il accepte de " +
+            "nouveau les textos, retirez-le. Les notes internes fonctionnent " +
+            "toujours.",
         "thread.bannerReadOnlyTitle" to "Vous avez un accès en lecture seule",
         "thread.bannerReadOnlyBody" to
             "Vous pouvez lire cette conversation, mais pas répondre ni laisser " +
@@ -1340,6 +1363,13 @@ object ThreadStrings : AppStrings.Section {
             "Votre abonnement n'est pas actif : les textos sortants sont bloqués. " +
             "Un propriétaire peut corriger cela dans la facturation. Les notes " +
             "internes fonctionnent toujours.",
+        "thread.bannerPastDueFixBody" to
+            "Votre dernier paiement n'a pas été accepté. Mettez à jour votre " +
+            "paiement pour texter vos clients de nouveau. Les notes internes " +
+            "fonctionnent toujours.",
+        "thread.bannerSubscriptionFixBody" to
+            "Votre abonnement n'est pas actif. Relancez-le pour texter vos clients " +
+            "de nouveau. Les notes internes fonctionnent toujours.",
         "thread.bannerRegistrationPendingTitle" to
             "Les textos vers les États-Unis ne sont pas encore approuvés",
         "thread.bannerRegistrationPendingBody" to
@@ -1353,6 +1383,10 @@ object ThreadStrings : AppStrings.Section {
             "une option que votre espace de travail n'a pas activée. Un " +
             "propriétaire peut l'ajouter dans les paramètres. Les appels vers ce " +
             "client fonctionnent toujours, et les notes internes aussi.",
+        "thread.bannerUsTextingOffFixBody" to
+            "Ceci est un numéro américain. Ajoutez les textos vers les États-Unis " +
+            "pour texter ce client. Les appels et les notes internes fonctionnent " +
+            "toujours.",
         "thread.bannerRegistrationSuspendedTitle" to
             "Les textos vers les États-Unis sont en pause",
         "thread.bannerRegistrationSuspendedBody" to
@@ -1366,6 +1400,10 @@ object ThreadStrings : AppStrings.Section {
             "Les textos sortants sont en pause jusqu'à ce que le plafond soit " +
             "relevé ou que le mois change. Les notes internes fonctionnent " +
             "toujours.",
+        "thread.bannerUsageCapFixBody" to
+            "Les textos se sont arrêtés au plafond que vous avez fixé : rien n'est " +
+            "facturé au-delà. Relevez-le pour continuer ce mois-ci. Les notes " +
+            "internes fonctionnent toujours.",
         "thread.bannerOptOutHintTitle" to "Il a demandé à ne plus être contacté",
         "thread.bannerOptOutHintBody" to
             "Quelqu'un dans cette conversation a demandé à ne plus être contacté. " +

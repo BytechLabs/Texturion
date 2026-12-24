@@ -1,18 +1,13 @@
 import { z } from "zod";
 /**
- * #227 — requesting and collecting a workspace's data export.
+ * Asking for a data export and collecting it.
  *
- * ADMIN ONLY. An export is a copy of every message, contact and note the
- * business holds; it is not a thing any member should be able to take.
+ * An export is a copy of every message, contact and note a business holds, so a member
+ * cannot take one. It is built after the response goes out, because a busy workspace takes
+ * longer than a request may, and a scheduled run finishes one that was cut short.
  *
- * POST enqueues and returns immediately. The building happens on the cron
- * (workspace/export.ts) because a busy workspace would blow the Worker's
- * limits inside a request, and the customers most likely to want an export are
- * exactly the ones with the most data.
- *
- * GET lists recent exports with a freshly-minted signed URL per file. The URLs
- * are minted at read time and short-lived rather than stored, so a link in an
- * old email cannot outlive the export it points at.
+ * Links are made when the list is read and last an hour, so a link in an old email cannot
+ * outlive the export it points at.
  */
 import { roleHasCapability, stateMachines } from '@loonext/shared';
 import type { Capability, MemberRole } from '@loonext/shared';
@@ -25,11 +20,13 @@ import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
-import { ApiError,errorResponse } from "../http/errors";
+import { afterResponse } from "../http/after-response";
+import { ApiError, errorResponse } from "../http/errors";
+import { reportHandledFailure } from "../observability/capture";
 import { dispositionOptions } from "../storage/disposition";
-import { EXPORTS_BUCKET, listExportFileNames } from "../workspace/export";
-import { listWorkspaceMedia, signWorkspaceMedia } from "../workspace/export-media";
+import { buildDataExports, EXPORTS_BUCKET, listExportFileNames } from "../workspace/export";
 import { parseJsonBody, parseWith, unwrap } from "./core/http";
+import { exportZipLinks } from "./export-download";
 
 export const exportsRoutes = new Hono<AppEnv>();
 
@@ -41,10 +38,12 @@ const LIST_LIMIT = 5;
 
 interface ExportRow {
   id: string;
+  company_id: string;
   kind: string;
   status: "pending" | "running" | "ready" | "failed";
   storage_prefix: string | null;
   stored_files?: Record<string, string> | null;
+  zip_sizes?: number[] | null;
   erasure_revoked_at?: string | null;
   row_counts: Record<string, number>;
   error: string | null;
@@ -55,7 +54,7 @@ interface ExportRow {
 
 /** Every column the list and detail routes read. Named once so they cannot diverge. */
 const EXPORT_COLUMNS =
-  "id,kind,status,storage_prefix,stored_files,row_counts,error,requested_at,completed_at,expires_at,erasure_revoked_at";
+  "id,company_id,kind,status,storage_prefix,stored_files,zip_sizes,row_counts,error,requested_at,completed_at,expires_at,erasure_revoked_at";
 
 /**
  * Who may COLLECT an export, decided per export.
@@ -68,11 +67,9 @@ const EXPORT_COLUMNS =
  * no way to list it or download it. The file was written, charged for, and unreachable
  * by the only role that asked for it.
  *
- * The fix is per-row rather than a looser gate on the route, because the other kinds
- * really are customer data: a workspace export is a copy of every message and contact,
- * conversation history quotes what people wrote, and every task hangs off a
- * conversation (D17) so a task list names customers too. Handing a bookkeeper the list
- * route would hand them all of that.
+ * The fix is per-row rather than a looser gate on the route, because the other kind
+ * really is customer data: a workspace export is a copy of every message and contact.
+ * Handing a bookkeeper the list route would hand them all of that.
  *
  * Fails CLOSED on a kind it does not recognise. A new export kind is then invisible
  * until somebody decides who may collect it, which is the safe direction: the
@@ -81,12 +78,8 @@ const EXPORT_COLUMNS =
 const EXPORT_KIND_CAPABILITY: Record<string, Capability> = {
   // Counts of messages, minutes and money. Names nobody.
   usage_summary: "billing.manage",
-  // All three are customer data: a workspace export is a copy of every message and
-  // contact, conversation history quotes what people wrote, and every task hangs off a
-  // conversation (D17) so a task list names customers and what they asked for.
+  // A copy of every message and contact.
   workspace: "contacts.bulk",
-  conversation_history: "contacts.bulk",
-  tasks: "contacts.bulk",
 };
 
 /**
@@ -110,6 +103,15 @@ function collectableKinds(role: MemberRole | undefined): string[] {
   return Object.entries(EXPORT_KIND_CAPABILITY)
     .filter(([, capability]) => roleHasCapability(role, capability))
     .map(([kind]) => kind);
+}
+
+/** Begins right away instead of waiting up to fifteen minutes for the scheduled run. */
+function startBuilding(c: Context<AppEnv>): void {
+  const env = getEnv(c.env);
+  afterResponse(
+    c,
+    buildDataExports(env).catch((error: unknown) => reportHandledFailure(env, "start-data-export", error)),
+  );
 }
 
 exportsRoutes.post("/exports", requireCapability("contacts.bulk"), async (c) => {
@@ -155,100 +157,17 @@ exportsRoutes.post("/exports", requireCapability("contacts.bulk"), async (c) => 
     count: 0,
   });
 
+  startBuilding(c);
   return c.json({ export_id: result.export_id, already_building: false }, 202);
 });
 
 /**
- * #304 — one customer's message history, over a date range.
- *
- * `contacts.bulk`, the same gate as the workspace dump, and deliberately not
- * `conversations.read`. The difference between reading a thread on screen and
- * exporting it is that the export LEAVES: it is a permanent copy of one
- * relationship, outside the product and outside its access rules. That is the
- * axis #231 calls "the departing-employee signature", and one customer's whole
- * correspondence is on it.
- *
- * The builder resolves the requester's number access again at build time, so a
- * thread they cannot see is not in the file. This route does not repeat that
- * check: two implementations of one security decision is the drift class D79
- * exists to prevent, and the builder is the side that must be right because it
- * is the side that writes the bytes.
- */
-const historySchema = z.object({
-  contact_id: z.uuid(),
-  /** ISO instants. Absent means from the beginning / until now. */
-  from: z.iso.datetime().optional(),
-  to: z.iso.datetime().optional(),
-});
-
-exportsRoutes.post(
-  "/exports/history",
-  requireCapability("contacts.bulk"),
-  async (c) => {
-    const companyId = c.get("companyId");
-    const db = getDb(getEnv(c.env));
-    const body = await parseJsonBody(c, historySchema);
-
-    if (body.from && body.to && body.from > body.to) {
-      throw new ApiError(
-        "validation_failed",
-        "The end of the period is before its start.",
-      );
-    }
-
-    const { data, error } = await db.rpc("request_data_export", {
-      p_company_id: companyId,
-      p_user_id: c.get("userId"),
-      p_kind: "conversation_history",
-      p_filters: body,
-    });
-    if (error) throw new Error(`request_data_export failed: ${error.message}`);
-    const result = data as { outcome: "queued" | "in_flight"; export_id: string };
-
-    if (result.outcome === "in_flight") {
-      // One scoped export at a time, per the same cost rule as the dump — and
-      // scoped to the KIND, so this never waits behind a full workspace export.
-      return c.json({ export_id: result.export_id, already_building: true });
-    }
-
-    // #231/#304: WHICH customer, not merely that an export happened. "Who
-    // exported what" is the question an owner asks after somebody leaves, and
-    // an audit row saying only "history" does not answer it.
-    await recordAuditFromRequest(db, c, {
-      companyId,
-      action: "contacts.exported",
-      targetType: "data_export",
-      targetId: result.export_id,
-      after: {
-        scope: "conversation_history",
-        contact_id: body.contact_id,
-        from: body.from ?? null,
-        to: body.to ?? null,
-      },
-    });
-
-    // No count: it is built asynchronously, and one customer's whole history is
-    // not a lookup whatever its length. Never fires for the owner's own.
-    alarmOnBulkContactAccess(c, getEnv(c.env), db, {
-      companyId,
-      actorUserId: c.get("userId"),
-      event: "history_exported",
-      count: 0,
-    });
-
-    return c.json({ export_id: result.export_id, already_building: false }, 202);
-  },
-);
-
-/**
  * #304 — POST /v1/exports/usage: what a bookkeeper needs beside the invoice.
  *
- * GATED ON `billing.manage`, NOT `contacts.bulk`. The history export next door
- * guards customer correspondence, and its capability is the right one for
- * that. This document contains no customer data at all — no names, no numbers,
- * no messages, only counts — and gating it on the bulk-customer capability
- * would lock out the BOOKKEEPER, whose whole preset (#315) is the books and
- * who is the person this exists for.
+ * GATED ON `billing.manage`, NOT `contacts.bulk`. This document contains no
+ * customer data at all — no names, no numbers, no messages, only counts — and
+ * gating it on the bulk-customer capability would lock out the BOOKKEEPER,
+ * whose whole preset (#315) is the books and who is the person this exists for.
  *
  * `from` is required. An absent start would mean "since the beginning", which
  * is a different document; a bookkeeper works in periods and asking them to
@@ -302,18 +221,10 @@ exportsRoutes.post(
       after: { from: body.from, to: body.to ?? null },
     });
 
+    startBuilding(c);
     return c.json({ export_id: result.export_id, already_building: false }, 202);
   },
 );
-
-/**
- * #745 — there is no POST /v1/exports/tasks. A list of tasks is a direct download
- * (`GET /v1/tasks/export.csv`), not a job on the regulatory export queue.
- *
- * The `tasks` kind stays in [EXPORT_KIND_CAPABILITY] and in the cron builder only
- * so a row queued before this change is still built, listed and collectable by
- * the right people. Nothing creates a new one.
- */
 
 /**
  * The floor is `workspace.access`; which exports exist AS FAR AS THIS CALLER IS
@@ -325,7 +236,7 @@ exportsRoutes.get("/exports", requireCapability("workspace.access"), async (c) =
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
   const role = c.get("role");
-  const kind = parseWith(z.literal("usage_summary").optional(), c.req.query("kind"));
+  const kind = parseWith(z.enum(["workspace", "usage_summary"]).optional(), c.req.query("kind"));
   const kinds = collectableKinds(role).filter((allowed) => kind === undefined || allowed === kind);
   if (kinds.length === 0) return c.json({ data: [], next_cursor: null });
 
@@ -351,7 +262,7 @@ exportsRoutes.get("/exports", requireCapability("workspace.access"), async (c) =
       requested_at: row.requested_at,
       completed_at: row.completed_at,
       expires_at: row.expires_at,
-      files: await signFiles(db, row, role),
+      files: await signFiles(c, row),
     })),
   );
   return c.json({ data, next_cursor: null });
@@ -378,17 +289,17 @@ function exportActions(
   };
 }
 
-/**
- * One signed URL per file, minted now rather than stored. An expired export
- * lists nothing: the objects are gone, and offering links to them would be a
- * download that fails instead of an explanation.
- */
+/** An expired export lists nothing, because its files are gone. */
 async function signFiles(
-  db: ReturnType<typeof getDb>,
+  c: Context<AppEnv>,
   row: ExportRow,
-  role: MemberRole,
-): Promise<{ name: string; url: string }[]> {
-  if (!exportActions(row, role).allowed_actions.includes("download")) return [];
+): Promise<{ name: string; url: string; size_bytes?: number }[]> {
+  if (!exportActions(row, c.get("role")).allowed_actions.includes("download")) return [];
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  if (row.kind === "workspace") {
+    return exportZipLinks(env, db, row, Date.now() + DOWNLOAD_TTL_SECONDS * 1000);
+  }
   const prefix = row.storage_prefix;
   if (!prefix) return [];
 
@@ -445,31 +356,6 @@ exportsRoutes.get("/exports/:id", requireCapability("workspace.access"), async (
     requested_at: row.requested_at,
     completed_at: row.completed_at,
     expires_at: row.expires_at,
-    files: await signFiles(db, row, role),
+    files: await signFiles(c, row),
   });
 });
-
-async function workspaceExportCutoff(c: Context<AppEnv>) {
-  const db = getDb(getEnv(c.env));
-  const id = parseWith(z.uuid(), c.req.param("id"));
-  const [row] = unwrap<ExportRow[]>(
-    await db.from("data_exports").select(EXPORT_COLUMNS)
-      .eq("company_id", c.get("companyId"))
-      .eq("id", id).eq("kind", "workspace").eq("status", "ready").limit(1),
-    "workspace export lookup",
-  );
-  if (!row?.completed_at || !exportActions(row, c.get("role")).allowed_actions.includes("download")) {
-    throw new ApiError("not_found", "No ready workspace export with that ID.", {
-      key: "apiRefusals.workspaceExportNotReady",
-    });
-  }
-  return row.completed_at;
-}
-
-exportsRoutes.get("/exports/:id/media", requireCapability("contacts.bulk"), async (c) =>
-  listWorkspaceMedia(c, await workspaceExportCutoff(c)),
-);
-
-exportsRoutes.get("/exports/:id/media/:kind/:mediaId", requireCapability("contacts.bulk"), async (c) =>
-  signWorkspaceMedia(c, await workspaceExportCutoff(c)),
-);

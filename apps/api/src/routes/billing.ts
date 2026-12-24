@@ -68,6 +68,7 @@ import { callerIp } from "../public-links/guard";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { ApiError, errorResponse } from "../http/errors";
+import { returnApp, returnUrl } from "./app-return";
 import { expectOk, parseJsonBody } from "./core/http";
 import {
   handleCheckoutCompleted,
@@ -553,6 +554,7 @@ billingRoutes.post("/checkout", async (c) => {
     }
   }
 
+  const app = returnApp(c);
   const checkoutParams: Stripe.Checkout.SessionCreateParams = {
     mode: "subscription",
     // #328: the currency this session charges in — see checkout-currency.ts.
@@ -583,8 +585,8 @@ billingRoutes.post("/checkout", async (c) => {
     // machine routes a just-paid company to setting-up, an unpaid one back to
     // plan). Avoids a /dashboard 307 hop whose extra navigation the offline
     // service worker could mask as "You're offline" on a slow return.
-    success_url: `${env.APP_ORIGIN}/onboarding/setting-up?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${env.APP_ORIGIN}/onboarding/plan?checkout=canceled`,
+    success_url: returnUrl(env, app, "/onboarding/setting-up?checkout=success&session_id={CHECKOUT_SESSION_ID}"),
+    cancel_url: returnUrl(env, app, "/onboarding/plan?checkout=canceled"),
   };
   const checkoutOptions = {
     // Stable, cart-derived key: two concurrent identical submits collapse to ONE
@@ -603,7 +605,10 @@ billingRoutes.post("/checkout", async (c) => {
     // way out. Deriving the key from the cart it describes means any future
     // line-item input is covered by construction rather than by remembering to
     // add it here.
-    idempotencyKey: idempotencyKey(company.id, "checkout", cartSignature(lineItems)),
+    //
+    // The app is part of it too: it changes the return addresses, and Stripe refuses a
+    // key it has seen with other parameters.
+    idempotencyKey: idempotencyKey(company.id, "checkout", cartSignature(lineItems), ...(app ? [app] : [])),
   };
   const checkout = getStripe(env).checkout.sessions;
   let session: Stripe.Checkout.Session;
@@ -625,7 +630,7 @@ billingRoutes.post("/checkout", async (c) => {
   if (!session.url) {
     throw new Error(`Stripe checkout session ${session.id} returned no URL.`);
   }
-  return c.json({ url: session.url });
+  return c.json({ url: session.url, session_id: session.id });
 });
 
 /**
@@ -864,7 +869,7 @@ billingRoutes.post("/portal", async (c) => {
       const session = await getStripe(env).billingPortal.sessions.create({
         configuration,
         customer: company.stripe_customer_id,
-        return_url: `${env.APP_ORIGIN}/settings/billing`,
+        return_url: returnUrl(env, returnApp(c), "/settings/billing"),
       });
       return c.json({ url: session.url, scope });
     }
@@ -1544,6 +1549,7 @@ billingRoutes.post("/prepay", async (c) => {
     );
   }
 
+  const app = returnApp(c);
   const session = await getStripe(env).checkout.sessions.create(
     {
       mode: "payment",
@@ -1569,14 +1575,14 @@ billingRoutes.post("/prepay", async (c) => {
         [PREPAY_METADATA_FIELD]: PREPAY_METADATA_KIND,
         [PREPAY_PLAN_FIELD]: plan,
       },
-      success_url: `${env.APP_ORIGIN}/settings/billing?prepay=success`,
-      cancel_url: `${env.APP_ORIGIN}/settings/billing?prepay=canceled`,
+      success_url: returnUrl(env, app, "/settings/billing?prepay=success"),
+      cancel_url: returnUrl(env, app, "/settings/billing?prepay=canceled"),
     },
     {
       // Keyed on the plan too: a workspace that upgrades between two attempts is
       // buying a different thing at a different price, and reusing the key would
       // replay the cheaper session.
-      idempotencyKey: idempotencyKey(company.id, "prepaid_year", plan),
+      idempotencyKey: idempotencyKey(company.id, "prepaid_year", plan, ...(app ? [app] : [])),
     },
   );
 

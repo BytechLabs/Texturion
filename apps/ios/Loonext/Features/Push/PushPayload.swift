@@ -287,6 +287,8 @@ func pushSettingsSection(_ slug: String?) -> SettingsSection? {
     case "billing": .billing
     case "payments": .payments
     case "numbers": .numbers
+    case "blocked-numbers": .blockedNumbers
+    case "audit-log": .auditLog
     case "usage": .usage
     case "team": .team
     case "workspace": .workspace

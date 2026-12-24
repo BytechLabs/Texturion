@@ -22,7 +22,7 @@ import { useExportContacts } from "@/lib/api/contacts-export-hook";
 import { ApiError } from "@/lib/api/error";
 import { useTags } from "@/lib/api/tags";
 import type { ContactListItem } from "@/lib/api/types";
-import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
+import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
 
 /**
  * #695 - the selection bar over the customer list.
@@ -34,10 +34,9 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
  * holding the two the crew reaches for least (merge, delete). The brain holds
  * three or four.
  *
- * *Ethical Friction.* Tag and untag are reversible, so they apply at once and
- * offer an Undo toast built from what the server says it changed. Delete is the
- * only thing here that cannot be taken back, so it asks first
- * (docs/UNDO-AUDIT.md).
+ * *Ethical Friction.* Tag and untag apply at once. Delete asks first, because it
+ * takes many customers off the list. All three offer an Undo built from what the
+ * server says it changed (docs/UNDO-AUDIT.md).
  *
  * There is no bulk text. Selecting customers and composing to all of them is a
  * mass-texting tool, which this product deliberately does not have.
@@ -57,6 +56,7 @@ export function ContactsBulkBar({
 }) {
   const t = useT();
   const canDeleteRecords = useCanDeleteRecords();
+  const announceDeleted = useDeletedToast();
   const tags = useTags();
   const bulk = useBulkContacts();
   const exportContacts = useExportContacts();
@@ -215,7 +215,12 @@ export function ContactsBulkBar({
         onConfirm={() =>
           run({ action: "delete", ids }, (applied) => {
             setConfirmingDelete(false);
-            toast.success(t("contacts.bulkDeleted", { count: applied.length }));
+            announceDeleted(
+              applied.length === 1
+                ? t("trash.contactDeleted")
+                : t("contacts.bulkDeleted", { count: applied.length }),
+              applied.map((id) => ({ kind: "contact" as const, id })),
+            );
             onClear();
           })
         }

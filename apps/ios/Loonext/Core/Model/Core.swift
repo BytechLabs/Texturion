@@ -88,6 +88,7 @@ enum MemberRole {
             Capability.teamManage,
             Capability.numbersManage,
             Capability.historyRead,
+            Capability.contactsBulk,
             Capability.recordsDelete,
         ],
         owner: Capability.all,
@@ -134,6 +135,8 @@ enum Capability {
     static let teamManage = "team.manage"
     static let numbersManage = "numbers.manage"
     static let historyRead = "history.read"
+    /// Import the customer list, or take a copy of customer data out.
+    static let contactsBulk = "contacts.bulk"
     /// Delete a message, conversation, call, voicemail or contact, and run the Trash (#691).
     static let recordsDelete = "records.delete"
 
@@ -148,6 +151,7 @@ enum Capability {
         teamManage,
         numbersManage,
         historyRead,
+        contactsBulk,
         recordsDelete,
     ]
 }
@@ -222,6 +226,10 @@ struct Me: Codable, Sendable {
     /// only other symptom is that their notifications stop, which looks
     /// exactly like a quiet week.
     let email_state: EmailState?
+    /// Whether this person can sign in with a password.
+    @Default<DefaultTrue> var has_password: Bool = true
+    /// The other accounts they can sign in with: "google", "apple".
+    @Default<DefaultEmptyList<String>> var linked_accounts: [String] = []
     let company: CompanyView?
     /// #283: the client-side flags for the active workspace.
     ///
@@ -459,6 +467,13 @@ enum DefaultEmptyRegistrationPair: DefaultCodableProvider {
 struct CompanyMfaSetup: Codable, Sendable {
     let enrolled: Bool
     let grace_until: String?
+    /// Sent to the owner only.
+    var team: TeamMfaProgress? = nil
+}
+
+struct TeamMfaProgress: Codable, Sendable {
+    let enrolled: Int
+    let total: Int
 }
 
 /// GET /v1/company and the GET /v1/me `company` hydration.
@@ -474,6 +489,9 @@ struct CompanyView: Codable, Sendable {
     let subscription_status: String
     let current_period_start: String?
     let current_period_end: String?
+    /// When the owner required two-factor for everyone. Nil while it is off.
+    var mfa_required_at: String? = nil
+    var mfa_grace_until: String? = nil
     var mfa_setup: CompanyMfaSetup? = nil
     /// Wire union number|string|null — read via `overageCapMultiplier`.
     let overage_cap_multiplier: JSONValue?
@@ -856,4 +874,6 @@ struct LeadSource: Codable, Sendable, Identifiable {
     let name: String
     /// Non-nil once retired: off the pickers, kept in the record.
     let archived_at: String?
+    /// The phone numbers it is on: their calls and texts are counted under it.
+    @Default<DefaultEmptyList<String>> var number_ids: [String]
 }

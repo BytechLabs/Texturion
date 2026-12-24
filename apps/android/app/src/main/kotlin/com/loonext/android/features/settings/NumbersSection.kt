@@ -267,6 +267,7 @@ fun NumbersSection(
             // of three rules they set months ago produced it.
             MyAccessCard(scope)
             AddNumberCard(scope, company, data.numbers, onChanged = refresh)
+            LeadSourceSettingsCard(scope, data.numbers)
             // #523: the trackers read the SAME rows the cards above were built
             // from. A transfer's card and its number's card describe one line, so
             // they may not disagree about whether it works — and the only way to
@@ -668,7 +669,7 @@ private fun ReleaseNumberDialog(
                     .padding(top = 10.dp),
                 singleLine = true,
                 enabled = !pending,
-                label = { Text(t("settingsMore.typeToConfirm", "number" to display)) },
+                label = { Text(t("settingsMore.typeToConfirm", "text" to display)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             )
         },
@@ -1034,24 +1035,12 @@ private fun AddNumberCard(
             pending = pending,
             error = error,
             onDismiss = { if (!pending) picking = false },
-            onPick = { choice ->
+            onPick = { pick ->
                 pending = true
                 error = null
                 coroutines.launch {
                     try {
-                        when (choice) {
-                            is NumberChoice.Exact -> scope.repo.provisionNumber(
-                                scope.companyId,
-                                idempotencyKey,
-                                chosenNumberE164 = choice.e164,
-                            )
-
-                            is NumberChoice.AreaCode -> scope.repo.provisionNumber(
-                                scope.companyId,
-                                idempotencyKey,
-                                requestedAreaCode = choice.code,
-                            )
-                        }
+                        scope.repo.provisionNumber(scope.companyId, idempotencyKey, pick)
                         picking = false
                         haptics.confirm()
                         scope.showMessage(
@@ -1091,24 +1080,12 @@ private fun RemediateNumberFlow(
         pending = pending,
         error = error,
         onDismiss = { if (!pending) onDismiss() },
-        onPick = { choice ->
+        onPick = { pick ->
             pending = true
             error = null
             coroutines.launch {
                 try {
-                    when (choice) {
-                        is NumberChoice.Exact -> scope.repo.remediateNumber(
-                            scope.companyId,
-                            number.id,
-                            chosenNumberE164 = choice.e164,
-                        )
-
-                        is NumberChoice.AreaCode -> scope.repo.remediateNumber(
-                            scope.companyId,
-                            number.id,
-                            requestedAreaCode = choice.code,
-                        )
-                    }
+                    scope.repo.remediateNumber(scope.companyId, number.id, pick)
                     haptics.confirm()
                     scope.showMessage(
                         AppStrings.translate(locale, "settingsMore.setupRestarted"),

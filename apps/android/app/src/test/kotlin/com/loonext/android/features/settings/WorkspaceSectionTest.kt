@@ -156,6 +156,7 @@ class WorkspaceSectionTest {
                         company,
                         onCompanyUpdated = { company = it },
                         onOpenNumbers = { openedNumbers = true },
+                        onClosed = {},
                     )
                 }
             }

@@ -658,7 +658,7 @@ struct A11ySettingsSurface: View {
             OnCallCard(scope: scope)
         case .team:
             if let company {
-                TeamSectionView(scope: scope, company: company)
+                TeamSectionView(scope: scope, company: company, onRefreshCompany: {})
             }
         case .calling:
             if let loaded = company {

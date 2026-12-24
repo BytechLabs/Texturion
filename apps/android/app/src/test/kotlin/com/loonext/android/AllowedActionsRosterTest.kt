@@ -36,7 +36,7 @@ class AllowedActionsRosterTest {
         Row("payment_request", "features/payments/PaymentsData.kt", "features/thread/PaymentStrip.kt"),
         Row("subscription", "core/model/Core.kt", "features/settings/BillingSection.kt"),
         Row("workspace", "core/model/Core.kt", "features/settings/BillingSection.kt"),
-        Row("registration", "features/settings/SettingsModels.kt", "features/settings/RegistrationFixForm.kt"),
+        Row("registration", "features/settings/SettingsModels.kt", "features/settings/RegistrationForm.kt"),
         Row("port", "features/settings/SettingsModels.kt", "features/settings/PortCards.kt"),
         Row("phone_number", "core/model/Core.kt", "features/settings/NumbersSection.kt"),
         Row("text_enablement", "features/settings/SettingsModels.kt", "features/settings/TextEnableCards.kt"),

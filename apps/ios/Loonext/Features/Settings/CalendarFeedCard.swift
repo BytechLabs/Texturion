@@ -175,8 +175,7 @@ struct CalendarFeedCard: View {
                     url = nil
                     copied = false
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -258,8 +257,7 @@ struct CalendarFeedCard: View {
         Button { Task { await mint() } } label: {
             Label(t("calendarFeed.create"), systemImage: "calendar.badge.plus")
         }
-        .buttonStyle(.borderedProminent)
-        .tint(BrandColor.olive)
+        .buttonStyle(.filled)
         .disabled(working)
     }
 

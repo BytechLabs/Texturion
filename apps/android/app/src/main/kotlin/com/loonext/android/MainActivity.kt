@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,10 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -91,6 +88,7 @@ import com.loonext.android.ui.common.TrashSnackbarHost
 import com.loonext.android.features.auth.AuthCallbacks
 import com.loonext.android.features.auth.AuthFlow
 import com.loonext.android.features.auth.AuthViewModel
+import com.loonext.android.features.auth.OAUTH_REDIRECT_HOST
 import com.loonext.android.features.auth.OAUTH_REDIRECT_SCHEME
 import com.loonext.android.features.calls.CallDetailScreen
 import com.loonext.android.features.calls.CallsOverlay
@@ -108,12 +106,14 @@ import com.loonext.android.features.notifications.NotificationsScreen
 import com.loonext.android.features.onboarding.MemberOrientation
 import com.loonext.android.features.onboarding.NotificationPrimer
 import com.loonext.android.features.onboarding.shouldShowOrientation
+import com.loonext.android.features.settings.RegistrationScreen
+import com.loonext.android.features.settings.LEAD_SOURCES_ANCHOR
 import com.loonext.android.features.settings.SettingsHome
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.settings.TrashScreen
+import com.loonext.android.features.setup.Setup
 import com.loonext.android.ui.common.LocalOpenTrash
 import com.loonext.android.features.shell.AccountSheet
-import com.loonext.android.features.shell.InvitedStep
 import com.loonext.android.features.shell.MainShell
 import com.loonext.android.features.auth.MfaGate
 import com.loonext.android.features.shell.RootState
@@ -122,7 +122,6 @@ import com.loonext.android.features.shell.ShellContent
 import com.loonext.android.features.shell.ShellCounts
 import com.loonext.android.features.shell.readShellData
 import com.loonext.android.features.shell.selectedPhoneLine
-import com.loonext.android.features.shell.SetupStep
 import com.loonext.android.features.shell.ShellTab
 import com.loonext.android.features.shell.WorkspaceMenu
 import com.loonext.android.features.tasks.TaskNoticeHost
@@ -130,8 +129,6 @@ import com.loonext.android.features.tasks.TaskDetailScreen
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.ThreadScreen
-import com.loonext.android.features.thread.canAddLeadSource
-import com.loonext.android.push.APP_ORIGIN
 import com.loonext.android.push.CALLBACK_PATTERN
 import com.loonext.android.push.PushHooks
 import com.loonext.android.push.clearConversationNotifications
@@ -298,6 +295,8 @@ fun settingsSectionFor(slug: String?): SettingsSection? = when (slug?.trim()) {
     // they were just on.
     "payments" -> SettingsSection.Payments
     "numbers" -> SettingsSection.Numbers
+    "blocked-numbers" -> SettingsSection.BlockedNumbers
+    "audit-log" -> SettingsSection.AuditLog
     "usage" -> SettingsSection.Usage
     "team" -> SettingsSection.Team
     "workspace" -> SettingsSection.Workspace
@@ -372,7 +371,7 @@ class MainActivity : FragmentActivity() {
             // on the tapped contact data row — resolve it to a Dial/ComposeTo link.
             parseContactsActionIntent(intent)?.let { deepLinks.value = it }
             // OAuth redirect (#166) — buffered until AuthFlow mounts on cold start.
-            intent?.data?.takeIf { it.scheme == OAUTH_REDIRECT_SCHEME }
+            intent?.data?.takeIf { it.scheme == OAUTH_REDIRECT_SCHEME && it.host == OAUTH_REDIRECT_HOST }
                 ?.let(AuthCallbacks::deliver)
         }
         val graph = (application as LoonextApp).graph
@@ -465,7 +464,7 @@ class MainActivity : FragmentActivity() {
         parseDeepLink(intent.data)?.let { deepLinks.value = it }
         runCatching { incomingShareFrom(intent) }.getOrNull()?.let { deepLinks.value = DeepLink.ShareTo(it) }
         parseContactsActionIntent(intent)?.let { deepLinks.value = it }
-        intent.data?.takeIf { it.scheme == OAUTH_REDIRECT_SCHEME }
+        intent.data?.takeIf { it.scheme == OAUTH_REDIRECT_SCHEME && it.host == OAUTH_REDIRECT_HOST }
             ?.let(AuthCallbacks::deliver)
     }
 
@@ -509,6 +508,10 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
     val factory = remember(graph) { GraphVmFactory(graph) }
     val root: RootViewModel = viewModel(factory = factory)
     val state by root.state.collectAsStateWithLifecycle()
+    var paidCompanyId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(state) {
+        (state as? RootState.NeedsCheckout)?.let { paidCompanyId = it.companyId }
+    }
 
     when (val current = state) {
         RootState.Loading -> PreShellHost { CenteredLoading() }
@@ -517,32 +520,13 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
             AuthFlow(auth)
         }
 
-        is RootState.NeedsWorkspace -> PreShellHost {
-            if (current.invites.isEmpty()) {
-                ExternalStep(
-                    headline = t("shell.setupWorkspaceTitle"),
-                    body = t("shell.setupWorkspaceBody"),
-                    cta = t("shell.setupWorkspaceAction"),
-                    url = "$APP_ORIGIN/onboarding",
-                    onRefresh = root::retry,
-                    onSignOut = root::signOut,
-                )
-            } else {
-                InvitedStep(
-                    step = current,
-                    onJoin = root::join,
-                    onRefresh = root::retry,
-                    onSignOut = root::signOut,
-                )
-            }
-        }
-
-        is RootState.NeedsCheckout -> PreShellHost {
-            ExternalStep(
-                headline = t("shell.finishSetupTitle"),
-                body = t("shell.finishSetupBody"),
-                cta = t("shell.finishSetupAction"),
-                url = "$APP_ORIGIN/onboarding/plan",
+        is RootState.NeedsSetup -> PreShellHost {
+            Setup(
+                repo = graph.settingsRepo,
+                state = current,
+                onWorkspaceMade = root::openNewWorkspace,
+                onJoin = root::join,
+                onRecheck = root::recheck,
                 onRefresh = root::retry,
                 onSignOut = root::signOut,
             )
@@ -565,7 +549,11 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
         }
 
         is RootState.Ready -> key(current.companyId) {
-            ReadyShell(graph, current.me, current.companyId, root, deepLinks, staleWorkspace = current.stale)
+            ReadyShell(
+                graph, current.me, current.companyId, root, deepLinks,
+                staleWorkspace = current.stale,
+                justPaid = paidCompanyId == current.companyId,
+            )
         }
     }
 }
@@ -636,10 +624,15 @@ private sealed interface Overlay {
     @Serializable
     data object Trash : Overlay
 
-    /** [section] opens straight at one section, for a surface that is offering
-     *  a specific setting as the fix for what the reader is looking at. */
+    /** Registering the business with US carriers. */
     @Serializable
-    data class Settings(val section: SettingsSection? = null) : Overlay
+    data object Registration : Overlay
+
+    /** [section] opens straight at one section, for a surface that is offering
+     *  a specific setting as the fix for what the reader is looking at, and
+     *  [anchor] scrolls to that setting. */
+    @Serializable
+    data class Settings(val section: SettingsSection? = null, val anchor: String? = null) : Overlay
 }
 
 private val OverlayStackSaver = Saver<SnapshotStateList<Overlay>, String>(
@@ -655,6 +648,8 @@ private fun ReadyShell(
     root: RootViewModel,
     deepLinks: MutableStateFlow<DeepLink?>,
     staleWorkspace: Boolean,
+    /** Setup ended a moment ago, so what US carriers still need comes first. */
+    justPaid: Boolean,
 ) {
     val context = LocalContext.current
     var sheetOpen by remember { mutableStateOf(false) }
@@ -668,7 +663,9 @@ private fun ReadyShell(
         mutableStateOf(linePreferences.getString(linePreferenceKey, null))
     }
     val routeStack = rememberSaveable(saver = OverlayStackSaver) {
-        androidx.compose.runtime.mutableStateListOf<Overlay>()
+        androidx.compose.runtime.mutableStateListOf<Overlay>().apply {
+            if (justPaid && me.company?.registration?.completion_step != null) add(Overlay.Registration)
+        }
     }
     fun push(route: Overlay) = routeStack.add(route)
     fun openTrash() { if (routeStack.lastOrNull() !is Overlay.Trash) push(Overlay.Trash) }
@@ -680,7 +677,8 @@ private fun ReadyShell(
     var counts by remember(companyId) { mutableStateOf(ShellCounts()) }
     var countsKey by remember(companyId) { mutableIntStateOf(0) }
     fun pop() {
-        if (routeStack.removeLastOrNull() is Overlay.Settings) countsKey++
+        val closed = routeStack.removeLastOrNull()
+        if (closed is Overlay.Settings || closed is Overlay.Registration) countsKey++
     }
     // #508: the filter another surface has asked the inbox to land on, held
     // HERE rather than inside the inbox because the request outlives the tab
@@ -953,7 +951,9 @@ private fun ReadyShell(
                     TwoFactorDeadlineBanner(hydratedMe.company) {
                         push(Overlay.Settings(SettingsSection.Profile))
                     }
-                    RegistrationSetupBanner(hydratedMe.company?.registration?.completion_step, role)
+                    RegistrationSetupBanner(hydratedMe.company?.registration?.completion_step, role) {
+                        push(Overlay.Registration)
+                    }
                 },
                 floatingAction = if (tab == ShellTab.Inbox) {
                     {
@@ -990,6 +990,9 @@ private fun ReadyShell(
                     // #503: the waiting-room card's setup buttons. Pushed as an
                     // overlay, like every other settings entry.
                     onOpenSettings = { push(Overlay.Settings(it)) },
+                    onOpenLeadSources = {
+                        push(Overlay.Settings(SettingsSection.Numbers, LEAD_SOURCES_ANCHOR))
+                    },
                     // Single surface: For You's "Recent calls" header switches to
                     // the Calls tab (the pager animates) instead of pushing a
                     // duplicate route.
@@ -1038,7 +1041,7 @@ private fun ReadyShell(
             // Suppressed while the orientation is up: that flow ends on the
             // same ask with three screens of reason in front of it, and two
             // dialogs about one permission is the cold ask with extra steps.
-            NotificationPrimer(suppressed = shouldShowOrientation(role, oriented))
+            NotificationPrimer(suppressed = shouldShowOrientation(role, oriented) || routeStack.isNotEmpty())
 
             // The persistent call chip (renders nothing while idle). Mounting it is
             // what makes this member ring-eligible while the app is open (#155).
@@ -1103,21 +1106,8 @@ private fun ReadyShell(
                         onOpenTask = { push(Overlay.Task(it)) },
                         onDialPhone = ::openDialer,
                         onTextPhone = { push(Overlay.Compose(prefillContactId = null, prefillPhone = it)) },
-                        onOpenAiSettings = {
-                            push(Overlay.Settings(SettingsSection.Ai))
-                        },
+                        onOpenSettings = { push(Overlay.Settings(it)) },
                         onOpenContact = { push(Overlay.Contact(it)) },
-                        // #726: owners manage lead sources where a number's
-                        // source is set; everyone else is not offered it.
-                        onAddLeadSource = if (
-                            canAddLeadSource(
-                                hydratedMe.memberships.firstOrNull { it.company_id == companyId }?.role,
-                            )
-                        ) {
-                            { push(Overlay.Settings(SettingsSection.Numbers)) }
-                        } else {
-                            null
-                        },
                     )
 
                     is Overlay.Task -> TaskDetailScreen(
@@ -1150,6 +1140,7 @@ private fun ReadyShell(
                         canUnmerge = MemberRole.atLeast(role, MemberRole.ADMIN),
                         canDelete = canDeleteRecords(role),
                         canBlock = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
+                        role = role,
                         // #228: the contact's language row names what "same as
                         // workspace" currently means, which it cannot do
                         // without the workspace's own setting.
@@ -1231,6 +1222,13 @@ private fun ReadyShell(
                         )
                     }
 
+                    Overlay.Registration -> OverlayScaffold(
+                        t("settingsMore.textingRegistration"),
+                        onBack = { pop() },
+                    ) {
+                        RegistrationScreen(graph = graph, companyId = companyId, me = hydratedMe, modifier = it)
+                    }
+
                     is Overlay.Settings -> {
                         // #200: the section state lives HERE so the host's ONE
                         // header slot can carry the section title. SettingsHome
@@ -1250,7 +1248,7 @@ private fun ReadyShell(
                         // #719: the setting a search result named, kept with the
                         // section it opened; leaving the section drops it.
                         var settingAnchor by rememberSaveable(companyId, active.section) {
-                            mutableStateOf<String?>(null)
+                            mutableStateOf<String?>(active.anchor)
                         }
                         // Composed AFTER the host's pop BackHandler, so system
                         // back returns a section to the hub before popping the
@@ -1303,6 +1301,9 @@ private fun ReadyShell(
                                         settingAnchor = anchor
                                     },
                                     onSignOut = root::signOut,
+                                    reloadMe = {
+                                        readShellData { graph.meRepo.me(companyId) }?.let { hydratedMe = it }
+                                    },
                                 )
                             }
                         }
@@ -1364,20 +1365,17 @@ private fun ReadyShellFrame(connectionNotice: String?, content: @Composable BoxS
 }
 
 @Composable
-private fun RegistrationSetupBanner(step: String?, role: String?) {
+private fun RegistrationSetupBanner(step: String?, role: String?, onOpen: () -> Unit) {
     val message = when (step) {
         "business" -> t("shell.regBusinessDetailsNeeded")
         "texting" -> t("shell.regTextingDetailsNeeded")
         else -> return
     }
-    val context = LocalContext.current
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(message, style = MaterialTheme.typography.bodySmall)
             if (MemberRole.has(role, Capability.NUMBERS_MANAGE)) {
-                TextButton(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, "$APP_ORIGIN/onboarding".toUri()))
-                }) { Text(t("shell.regFinishRegistration")) }
+                TextButton(onClick = onOpen) { Text(t("shell.regFinishRegistration")) }
             }
         }
     }
@@ -1448,33 +1446,6 @@ private fun OverlayScaffold(
             // phones. The header above stays full-width.
             content(Modifier.fillMaxSize().contentMaxWidth())
         }
-    }
-}
-
-/** A signed-in interstitial that hands off to the web app in the browser. */
-@Composable
-internal fun ExternalStep(
-    headline: String,
-    body: String,
-    cta: String,
-    url: String,
-    onRefresh: () -> Unit,
-    onSignOut: () -> Unit,
-) {
-    val context = LocalContext.current
-    SetupStep(headline, onRefresh) {
-        Text(
-            body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 20.dp),
-        )
-        Button(onClick = {
-            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        }) { Text(cta) }
-        TextButton(onClick = onRefresh) { Text(t("shell.checkAgain")) }
-        TextButton(onClick = onSignOut) { Text(t("shell.signOut")) }
     }
 }
 

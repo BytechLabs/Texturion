@@ -3,62 +3,62 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-24",
-        title: "whatsNew.tasksOneFormTitle",
-        body: "whatsNew.tasksOneFormBody"
+        title: "whatsNew.closeWorkspaceOnPhonesTitle",
+        body: "whatsNew.closeWorkspaceOnPhonesBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.bookBeforeChoosingWhoTitle",
-        body: "whatsNew.bookBeforeChoosingWhoBody"
+        date: "2026-12-24",
+        title: "whatsNew.exportTaskListTitle",
+        body: "whatsNew.exportTaskListBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.joinFromInviteTitle",
-        body: "whatsNew.joinFromInviteBody"
+        date: "2026-12-24",
+        title: "whatsNew.exportTextsAndCallsTitle",
+        body: "whatsNew.exportTextsAndCallsBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.removedTeammateWorkTitle",
-        body: "whatsNew.removedTeammateWorkBody"
+        date: "2026-12-24",
+        title: "whatsNew.exportOneZipTitle",
+        body: "whatsNew.exportOneZipBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.bookedVisitsReachCustomersTitle",
-        body: "whatsNew.bookedVisitsReachCustomersBody"
+        date: "2026-12-24",
+        title: "whatsNew.auditLogEverywhereTitle",
+        body: "whatsNew.auditLogEverywhereBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.tasksOneListTitle",
-        body: "whatsNew.tasksOneListBody"
+        date: "2026-12-24",
+        title: "whatsNew.leadSourcesCardTitle",
+        body: "whatsNew.leadSourcesCardBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.plannerOneWeekTitle",
-        body: "whatsNew.plannerOneWeekBody"
+        date: "2026-12-24",
+        title: "whatsNew.requireTwoFactorTitle",
+        body: "whatsNew.requireTwoFactorBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.bookedPeopleAssignedTitle",
-        body: "whatsNew.bookedPeopleAssignedBody"
+        date: "2026-12-24",
+        title: "whatsNew.severalContactsTitle",
+        body: "whatsNew.severalContactsBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.forYouNeedsAnswerTitle",
-        body: "whatsNew.forYouNeedsAnswerBody"
+        date: "2026-12-24",
+        title: "whatsNew.filesOnThePhoneTitle",
+        body: "whatsNew.filesOnThePhoneBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.fasterHoursAndMessagesTitle",
-        body: "whatsNew.fasterHoursAndMessagesBody"
+        date: "2026-12-24",
+        title: "whatsNew.inboxOnThePhoneTitle",
+        body: "whatsNew.inboxOnThePhoneBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.notificationsInOneStepTitle",
-        body: "whatsNew.notificationsInOneStepBody"
+        date: "2026-12-24",
+        title: "whatsNew.registerInTheAppTitle",
+        body: "whatsNew.registerInTheAppBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.notePhotosInConversationTitle",
-        body: "whatsNew.notePhotosInConversationBody"
+        date: "2026-12-24",
+        title: "whatsNew.setupInTheAppTitle",
+        body: "whatsNew.setupInTheAppBody"
     ),
 ]

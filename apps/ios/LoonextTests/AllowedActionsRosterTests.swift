@@ -31,7 +31,7 @@ final class AllowedActionsRosterTests: XCTestCase {
         RosterRow(machine: "payment_request", model: "Features/Payments/PaymentsApi.swift", screen: "Features/Payments/ThreadPayments.swift"),
         RosterRow(machine: "subscription", model: "Core/Model/Core.swift", screen: "Features/Settings/BillingSection.swift"),
         RosterRow(machine: "workspace", model: "Core/Model/Core.swift", screen: "Features/Settings/BillingSection.swift"),
-        RosterRow(machine: "registration", model: "Features/Settings/SettingsModels.swift", screen: "Features/Settings/RegistrationFixForm.swift"),
+        RosterRow(machine: "registration", model: "Features/Settings/SettingsModels.swift", screen: "Features/Settings/RegistrationForm.swift"),
         RosterRow(machine: "port", model: "Features/Settings/SettingsModels.swift", screen: "Features/Settings/PortCards.swift"),
         RosterRow(machine: "phone_number", model: "Core/Model/Core.swift", screen: "Features/Settings/NumbersSection.swift"),
         RosterRow(machine: "text_enablement", model: "Features/Settings/SettingsModels.swift", screen: "Features/Settings/TextEnableCards.swift"),

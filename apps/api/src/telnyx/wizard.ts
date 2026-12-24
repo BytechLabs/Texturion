@@ -1,4 +1,6 @@
-import { isUsCaDestination, trimTrailingCharacters } from "@loonext/shared";
+import { isUsCaDestination, LOCALES, trimTrailingCharacters } from "@loonext/shared";
+import { regionNames } from "@loonext/shared/area-codes";
+import { normalizePlaceSearch } from "@loonext/shared/city-npas";
 import { z } from "zod";
 
 import type { Env } from "../env";
@@ -104,10 +106,21 @@ export const soleProprietorBrandSchema = z.strictObject({
   website: optionalWebsite,
 }).transform(({ ein: _legacyEin, ...draft }) => draft);
 
-export const brandDraftSchema = z.union([
-  standardBrandSchema,
-  soleProprietorBrandSchema,
-]);
+/** "Texas" → "TX". Carriers take the postal code, people type the name. */
+function regionCode(country: "US" | "CA", typed: string): string {
+  const wanted = normalizePlaceSearch(typed);
+  for (const locale of LOCALES) {
+    const found = Object.entries(regionNames(country, locale)).find(
+      ([code, name]) => code.toLowerCase() === wanted || normalizePlaceSearch(name) === wanted,
+    );
+    if (found) return found[0];
+  }
+  return typed;
+}
+
+export const brandDraftSchema = z
+  .union([standardBrandSchema, soleProprietorBrandSchema])
+  .transform((draft) => ({ ...draft, state: regionCode(draft.country, draft.state) }));
 
 export type BrandDraft = z.infer<typeof brandDraftSchema>;
 

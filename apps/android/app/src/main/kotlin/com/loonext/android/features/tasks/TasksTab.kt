@@ -38,10 +38,13 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.canDeleteRecords
+import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
@@ -52,6 +55,7 @@ import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.ScreenTitle
 import com.loonext.android.ui.common.cappedAtLargeText
 import com.loonext.android.ui.common.rememberCacheFirst
+import com.loonext.android.ui.common.rememberCsvSave
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.userMessage
@@ -214,6 +218,16 @@ fun TasksTab(
         }
     }
 
+    val csv = rememberCsvSave(load = { mutations.exportCsv(companyId, filters, showDone, locale) }) { cause ->
+        say(
+            when (cause) {
+                null -> translate("contactsTasks.tasksExported")
+                is ApiException -> cause.message
+                else -> translate("contactsTasks.exportFailed")
+            },
+        )
+    }
+
     fun loadMoreDone(page: Page<Task>) {
         loadingMore = true
         scope.launch {
@@ -239,6 +253,8 @@ fun TasksTab(
                 TasksHeader(
                     onPlanner = { plannerOpen = true },
                     onSelect = { selection = emptySet() }.takeIf { selection == null && !openTasks.isNullOrEmpty() },
+                    onExport = { csv.start("tasks.csv") }.takeIf { MemberRole.has(role, Capability.CONTACTS_BULK) },
+                    isExporting = csv.isSaving,
                 )
                 val chosen = selection
                 if (chosen == null) {
@@ -379,9 +395,14 @@ fun TasksTab(
     }
 }
 
-/** [onSelect] is null when there is nothing to pick. */
+/** [onSelect] is null when there is nothing to pick, and [onExport] for someone who may not export. */
 @Composable
-private fun TasksHeader(onPlanner: () -> Unit, onSelect: (() -> Unit)?) {
+private fun TasksHeader(
+    onPlanner: () -> Unit,
+    onSelect: (() -> Unit)?,
+    onExport: (() -> Unit)?,
+    isExporting: Boolean,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth(),
@@ -401,6 +422,16 @@ private fun TasksHeader(onPlanner: () -> Unit, onSelect: (() -> Unit)?) {
                         onSelect?.invoke()
                     },
                 )
+                if (onExport != null) {
+                    DropdownMenuItem(
+                        text = { Text(t(if (isExporting) "contactsTasks.exporting" else "contactsTasks.exportCsv")) },
+                        enabled = !isExporting,
+                        onClick = {
+                            menuOpen = false
+                            onExport()
+                        },
+                    )
+                }
             }
         }
     }

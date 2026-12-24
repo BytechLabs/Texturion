@@ -39,8 +39,11 @@ internal val TaskListFiltersSaver = listSaver<TaskListFilters, String?>(
     },
 )
 
-/** The GET /v1/tasks query. The API reads "all" and "me" in `assigned_user_id` itself. */
-fun taskQueryParams(filters: TaskListFilters, status: String, cursor: String? = null): Map<String, String?> {
+/**
+ * The GET /v1/tasks query. The API reads "all" and "me" in `assigned_user_id` itself. Null
+ * for [status] asks for open and done tasks.
+ */
+fun taskQueryParams(filters: TaskListFilters, status: String?, cursor: String? = null): Map<String, String?> {
     val unassigned = filters.assignee == ASSIGNEE_NONE
     return mapOf(
         "status" to status,

@@ -21,6 +21,9 @@ data class DeletedRecord(
 )
 
 @Serializable
+data class DeletedConversations(val deleted: List<String> = emptyList())
+
+@Serializable
 data class TrashLinkedTask(val id: String, val number: Long, val trashed: Boolean = false)
 
 @Serializable

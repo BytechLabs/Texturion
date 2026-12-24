@@ -98,6 +98,7 @@ private struct PendingRole: Identifiable {
 struct TeamSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
+    let onRefreshCompany: @MainActor () -> Void
 
     @State private var state: LoadState<TeamData> = .loading
     @State private var refreshKey = 0
@@ -129,6 +130,9 @@ struct TeamSectionView: View {
                     state: data.ownership,
                     members: data.members
                 ) { refreshKey += 1 }
+                if scope.role == MemberRole.owner {
+                    RequireTwoFactorCard(scope: scope, company: company, onChanged: onRefreshCompany)
+                }
                 if canManage, let invites = data.invites {
                     InvitesCard(
                         scope: scope,
@@ -536,8 +540,7 @@ private struct InvitesCard: View {
             RoleField(role: role, enabled: !(seat.full || sending), showsDetail: true) { role = $0 }
             Spacer().frame(height: 8)
             Button(sending ? t("settingsMore.inviting") : t("settingsMore.invite")) { invite() }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(seat.full || sending || email.isBlank)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             InlineError(formError)

@@ -121,8 +121,7 @@ private struct BusinessHoursCard: View {
                     Button(
                         saving ? t("common.saving") : t("settings.hoursSaveAction")
                     ) { save() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BrandColor.olive)
+                        .buttonStyle(.filled)
                         .disabled(!allValid || saving)
                         .padding(.top, 10)
                 }

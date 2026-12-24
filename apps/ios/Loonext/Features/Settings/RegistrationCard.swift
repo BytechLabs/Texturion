@@ -1,9 +1,6 @@
 import SwiftUI
 
-/// US 10DLC registration (#163): brand + campaign status with honest dates,
-/// rejection reason + resubmit (POST /v1/registration/submit), and the
-/// sole-proprietor SMS OTP verify/resend step. The full wizard form stays on
-/// the web — this surface tracks and unblocks.
+/// Settings' card for US texting: turning it on in Canada, then the registration itself.
 @MainActor
 struct RegistrationBlock: View {
     let scope: SettingsScope
@@ -11,14 +8,7 @@ struct RegistrationBlock: View {
     let registration: RegistrationDetailPair
     let onChanged: @MainActor () -> Void
 
-    @State private var submitting = false
-    @State private var error: String?
-    /// #352: which field the rejection notice asked the form to focus.
-    @State private var focusField: String?
-
     @Environment(\.appLocale) private var appLocale
-
-    private var canManage: Bool { SettingsRoleGate.canManageNumbers(scope.role) }
 
     var body: some View {
         // CA without US texting has nothing to register yet — but turning it on
@@ -39,104 +29,126 @@ struct RegistrationBlock: View {
                     appLocale, "settingsMore.textingRegistrationDesc"
                 )
             ) {
-                let brand = registration.brand
-                let campaign = registration.campaign
-                if brand == nil && campaign == nil {
-                    Text(
-                        AppStrings.translate(appLocale, "settingsMore.registrationNotStarted")
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                } else {
-                    RegistrationRow(
-                        label: AppStrings.translate(
-                            appLocale, "settingsMore.businessIdentity"
-                        ),
-                        detail: brand
-                    )
-                    Spacer().frame(height: 8)
-                    RegistrationRow(
-                        label: AppStrings.translate(
-                            appLocale, "settingsMore.messagingCampaign"
-                        ),
-                        detail: campaign
-                    )
-
-                    let rejected = [brand, campaign]
-                        .compactMap { $0 }
-                        .first { $0.status == RegistrationStatus.rejected }
-                    if let rejected {
-                        Spacer().frame(height: 8)
-                        // #352: the carrier's token translated into what
-                        // happened and the one thing to change, with a jump to
-                        // the field it concerns. G7 has required plain language
-                        // here since before launch; the raw reason shipped.
-                        RejectionNotice(
-                            domain: .registration,
-                            reason: rejected.rejection_reason,
-                            submissionCount: rejected.submission_count,
-                            onGoToField: { focusField = $0 }
-                        )
-                    }
-
-                    // Draft and rejected rows are both editable, and both are
-                    // dead ends without this: a rejection you cannot act on, or
-                    // a draft that never goes out. Resubmitting without an edit
-                    // stays possible.
-                    if canManage,
-                       registrationEditable(brand) || registrationEditable(campaign) {
-                        InlineError(error)
-                        RegistrationFixForm(
-                            scope: scope,
-                            country: company.country,
-                            brand: brand,
-                            campaign: campaign,
-                            submitLabel: AppStrings.translate(
-                                appLocale,
-                                rejected != nil
-                                    ? "settingsMore.resubmitRegistration"
-                                    : "settingsMore.submitRegistration"
-                            ),
-                            onSubmitted: onChanged,
-                            focusField: $focusField
-                        )
-                        if let rejected, rejected.allowed_actions.allows("submit") {
-                            Button(
-                                AppStrings.translate(
-                                    appLocale,
-                                    submitting
-                                        ? "settingsMore.resubmitting"
-                                        : "settingsMore.resubmitNoChanges"
-                                )
-                            ) { resubmit() }
-                                .buttonStyle(.bordered)
-                                .disabled(submitting)
-                                .padding(.top, 8)
-                        }
-                    }
-
-                    // Sole-proprietor brands verify ownership with an SMS PIN to
-                    // the registered mobile — the one in-app unblock the registry
-                    // needs.
-                    if canManage, let brand, brand.sole_proprietor,
-                       brand.status != RegistrationStatus.approved,
-                       brand.status != RegistrationStatus.draft,
-                       brand.status != RegistrationStatus.rejected {
-                        Spacer().frame(height: 10)
-                        SolePropOtpRow(scope: scope, onChanged: onChanged)
-                    }
-
-                    if !canManage {
-                        Spacer().frame(height: 6)
-                        ReadOnlyLine(
-                            AppStrings.translate(
-                                appLocale, "settingsMore.onlyAdminsRegistration"
-                            )
-                        )
-                    }
-                }
+                RegistrationSteps(
+                    scope: scope, company: company, registration: registration, onChanged: onChanged
+                )
             }
         }
+    }
+}
+
+/// Where the registration stands, and whatever it needs from the business next.
+@MainActor
+struct RegistrationSteps: View {
+    let scope: SettingsScope
+    let company: CompanyView
+    let registration: RegistrationDetailPair
+    /// Shows the form straight away, instead of a button that opens it.
+    var startsOpen = false
+    let onChanged: @MainActor () -> Void
+
+    @State private var submitting = false
+    @State private var error: String?
+    /// #352: which field the rejection notice asked the form to focus.
+    @State private var focusField: String?
+
+    @Environment(\.appLocale) private var appLocale
+
+    private var canManage: Bool { SettingsRoleGate.canManageNumbers(scope.role) }
+
+    private var parts: [RegistrationDetail] {
+        [registration.brand, registration.campaign].compactMap { $0 }
+    }
+
+    private var wasSent: Bool {
+        parts.contains { $0.status != RegistrationStatus.draft }
+    }
+
+    /// The server sends the texts by itself once the business is approved.
+    private var textsWait: Bool {
+        let business = registration.brand?.status
+        return business == RegistrationStatus.submitted || business == RegistrationStatus.pending
+    }
+
+    private var rejected: RegistrationDetail? {
+        parts.first { $0.status == RegistrationStatus.rejected }
+    }
+
+    private var canEdit: Bool {
+        canManage && (registrationEditable(registration.brand) || registrationEditable(registration.campaign))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if wasSent {
+                RegistrationRow(
+                    label: text("settingsMore.businessIdentity"),
+                    detail: registration.brand,
+                    draftLine: text("settingsMore.regDraftLine")
+                )
+                Spacer().frame(height: 8)
+                RegistrationRow(
+                    label: text("settingsMore.messagingCampaign"),
+                    detail: registration.campaign,
+                    draftLine: text(textsWait ? "settingsMore.regWaitsForBusiness" : "settingsMore.regDraftLine")
+                )
+            }
+
+            if let rejected {
+                Spacer().frame(height: 8)
+                // #352: the carrier's token translated into what happened and
+                // the one thing to change, with a jump to the field it concerns.
+                // G7 has required plain language here since before launch; the
+                // raw reason shipped.
+                RejectionNotice(
+                    domain: .registration,
+                    reason: rejected.rejection_reason,
+                    submissionCount: rejected.submission_count,
+                    onGoToField: { focusField = $0 }
+                )
+            }
+
+            // Sole-proprietor brands verify ownership with an SMS PIN to the
+            // registered mobile — the one in-app unblock the registry needs.
+            if canManage, let brand = registration.brand, brand.sole_proprietor,
+               brand.status != RegistrationStatus.approved,
+               brand.status != RegistrationStatus.draft,
+               brand.status != RegistrationStatus.rejected {
+                Spacer().frame(height: 10)
+                SolePropOtpRow(scope: scope, onChanged: onChanged)
+            }
+
+            if canEdit {
+                RegistrationForm(
+                    scope: scope,
+                    company: company,
+                    registration: registration,
+                    startsOpen: startsOpen && (!wasSent || rejected != nil),
+                    focusField: $focusField,
+                    onSubmitted: onChanged
+                )
+                // The first save gives the rows their ids, and the form its saved values.
+                .id([registration.brand?.id, registration.campaign?.id])
+                InlineError(error)
+                if let rejected, rejected.allowed_actions.allows("submit") {
+                    Button(
+                        text(submitting ? "settingsMore.resubmitting" : "settingsMore.resubmitNoChanges")
+                    ) { resubmit() }
+                        .buttonStyle(.bordered)
+                        .disabled(submitting)
+                        .padding(.top, 8)
+                }
+            }
+
+            if !canManage {
+                Spacer().frame(height: 6)
+                ReadOnlyLine(text("settingsMore.onlyAdminsRegistration"))
+            }
+        }
+    }
+
+    private func text(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 
     private func resubmit() {
@@ -145,9 +157,7 @@ struct RegistrationBlock: View {
         Task {
             do {
                 _ = try await scope.repo.submitRegistration(scope.companyId)
-                scope.showMessage(
-                    AppStrings.translate(appLocale, "settingsMore.registrationResubmitted")
-                )
+                scope.showMessage(text("settingsMore.registrationResubmitted"))
                 onChanged()
             } catch {
                 self.error = error.userMessage
@@ -160,88 +170,42 @@ struct RegistrationBlock: View {
 private struct RegistrationRow: View {
     let label: String
     let detail: RegistrationDetail?
+    let draftLine: String
 
     @Environment(\.appLocale) private var appLocale
 
-    /// " 3 days ago", or nothing when there is no timestamp.
-    private func ago(_ iso: String?, _ time: (String?) -> String) -> String {
-        iso.map {
-            AppStrings.translate(
-                appLocale, "settingsMore.agoSuffix", ["ago": time($0)]
-            )
-        } ?? ""
-    }
-
     private var line: TimedText {
         timedText(locale: appLocale) { time in
+            func ago(_ key: String, _ iso: String?) -> String {
+                iso.map { AppStrings.translate(appLocale, key, ["ago": time($0)]) } ?? ""
+            }
             guard let detail else {
                 return AppStrings.translate(appLocale, "settingsMore.regNotStarted")
             }
             switch detail.status {
             case RegistrationStatus.approved:
                 return AppStrings.translate(appLocale, "settingsMore.regApproved")
-                    + ago(detail.approved_at, time)
+                    + ago("settingsMore.agoSuffix", detail.approved_at)
             case RegistrationStatus.rejected:
                 return AppStrings.translate(appLocale, "settingsMore.regRejected")
-                    + ago(detail.rejected_at, time)
+                    + ago("settingsMore.agoSuffix", detail.rejected_at)
             case RegistrationStatus.submitted, RegistrationStatus.pending:
                 return AppStrings.translate(appLocale, "settingsMore.regInReview")
-                    + (detail.submitted_at.map {
-                        AppStrings.translate(
-                            appLocale,
-                            "settingsMore.submittedSuffix",
-                            ["ago": time($0)]
-                        )
-                    } ?? "")
+                    + ago("settingsMore.submittedSuffix", detail.submitted_at)
             default:
-                return AppStrings.translate(appLocale, "settingsMore.regDraftLine")
+                return draftLine
             }
         }
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .font(.body)
-                Text(line.visible)
-                    .spokenAs(line)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            pill
-        }
-    }
-
-    @ViewBuilder
-    private var pill: some View {
-        switch detail?.status {
-        case nil:
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.regNotStarted"),
-                tone: .neutral
-            )
-        case RegistrationStatus.approved:
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.regApproved"),
-                tone: .positive
-            )
-        case RegistrationStatus.rejected:
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.regRejected"),
-                tone: .bad
-            )
-        case RegistrationStatus.submitted, RegistrationStatus.pending:
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.regInReview"),
-                tone: .warn
-            )
-        default:
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.regDraft"),
-                tone: .neutral
-            )
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.body)
+            Text(line.visible)
+                .spokenAs(line)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -282,8 +246,7 @@ private struct SolePropOtpRow: View {
                     verifying ? "settingsMore.checking" : "settingsMore.verify"
                 )
             ) { verify() }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(verifying || resending || code.count != 6)
         }
         .padding(.top, 6)
@@ -426,7 +389,7 @@ private struct EnableUsCard: View {
             }
             if canEnable {
                 Button(cardCopy.buttonLabel) { confirming = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
             } else {
                 ReadOnlyLine(cardCopy.readOnlyLine)
             }

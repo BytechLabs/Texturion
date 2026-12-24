@@ -33,13 +33,13 @@ object SettingsStrings : AppStrings.Section {
         AI_EN + CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN + HELP_EN +
             SUPPORT_EN + DELETE_ACCOUNT_EN + EMERGENCY_EN + DEVICES_EN +
             HOURS_EN + CALLING_EN + HELD_EN + HOLD_COPY_EN + REGISTRATION_EN +
-            BILLING_EN
+            BILLING_EN + LEAD_SOURCES_EN + SIGN_IN_EN
 
     override val frCA: Map<String, String> =
         AI_FR + CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR + HELP_FR +
             SUPPORT_FR + DELETE_ACCOUNT_FR + EMERGENCY_FR + DEVICES_FR +
             HOURS_FR + CALLING_FR + HELD_FR + HOLD_COPY_FR + REGISTRATION_FR +
-            BILLING_FR
+            BILLING_FR + LEAD_SOURCES_FR + SIGN_IN_FR
 }
 
 // ---------------------------------------------------------------------------
@@ -331,6 +331,26 @@ private val LEAVE_EN = mapOf(
         "your open work goes back to the team. To come back, someone will need " +
         "to invite you again.",
     "settings.leaveStay" to "Stay",
+    "settings.closeWorkspaceTitle" to "Close this workspace",
+    "settings.closeWorkspaceDescription" to
+        "Ends the account for everyone and gives up your phone numbers.",
+    "settings.closeWorkspaceAction" to "Close this workspace",
+    "settings.closeWorkspaceConfirmTitle" to "Close {name}?",
+    "settings.closeWorkspaceConfirmDescription" to
+        "Everyone is signed out and billing stops today.",
+    "settings.closeWorkspaceNumberReleased" to
+        "Your phone numbers go back to the phone company today. Other " +
+        "businesses can get them, and we can't get them back. To keep one, move " +
+        "it to another carrier first.",
+    "settings.closeWorkspaceErased" to
+        "Everything else is erased in 30 days. The email we send you says how " +
+        "to undo it before then.",
+    "settings.closeWorkspaceRecordsKept" to
+        "We keep the list of people who replied STOP and, for three years, a " +
+        "record of consent with names and messages removed.",
+    "settings.closeWorkspaceExportFirst" to "Export your data first",
+    "settings.closeWorkspaceKeep" to "Keep it",
+    "settings.closeWorkspaceConfirmAction" to "Close workspace",
 )
 
 private val LEAVE_FR = mapOf(
@@ -346,6 +366,28 @@ private val LEAVE_FR = mapOf(
         "que vous avez envoyés restent, et votre travail en cours retourne à " +
         "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay" to "Rester",
+    "settings.closeWorkspaceTitle" to "Fermer cet espace de travail",
+    "settings.closeWorkspaceDescription" to
+        "Met fin au compte pour toute l'équipe et libère vos numéros de " +
+        "téléphone.",
+    "settings.closeWorkspaceAction" to "Fermer cet espace de travail",
+    "settings.closeWorkspaceConfirmTitle" to "Fermer {name} ?",
+    "settings.closeWorkspaceConfirmDescription" to
+        "Tout le monde est déconnecté et la facturation s'arrête aujourd'hui.",
+    "settings.closeWorkspaceNumberReleased" to
+        "Vos numéros retournent à l'entreprise de téléphonie aujourd'hui. " +
+        "D'autres entreprises peuvent les obtenir, et nous ne pouvons pas les " +
+        "récupérer. Pour en garder un, transférez-le d'abord à un autre " +
+        "fournisseur.",
+    "settings.closeWorkspaceErased" to
+        "Tout le reste est effacé dans 30 jours. Le courriel que nous vous " +
+        "envoyons explique comment annuler d'ici là.",
+    "settings.closeWorkspaceRecordsKept" to
+        "Nous gardons la liste des personnes qui ont répondu STOP et, pendant " +
+        "trois ans, une trace du consentement sans les noms ni les textos.",
+    "settings.closeWorkspaceExportFirst" to "Exporter d’abord vos données",
+    "settings.closeWorkspaceKeep" to "Le garder",
+    "settings.closeWorkspaceConfirmAction" to "Fermer l'espace de travail",
 )
 
 // ---------------------------------------------------------------------------
@@ -1376,8 +1418,7 @@ private val BILLING_EN = mapOf(
     "settings.starterStarts" to "Starter starts {date}.",
     "settings.keepPro" to "Keep Pro",
     "settings.keepingPro" to "Your Pro plan will continue.",
-    "settings.planNone" to
-        "No plan yet. Finish setup on the web to pick one and get your number.",
+    "settings.planNone" to "No plan yet.",
     "settings.planNameAndPrice" to "{name} · {price}",
     "settings.planPillPaused" to "Paused",
     "settings.planPillActive" to "Active",
@@ -1745,9 +1786,7 @@ private val BILLING_FR = mapOf(
     "settings.starterStarts" to "Le forfait Starter commence le {date}.",
     "settings.keepPro" to "Garder Pro",
     "settings.keepingPro" to "Votre forfait Pro reste en vigueur.",
-    "settings.planNone" to
-        "Aucun forfait pour l'instant. Terminez la configuration sur le Web pour en " +
-        "choisir un et obtenir votre numéro.",
+    "settings.planNone" to "Aucun forfait pour l'instant.",
     "settings.planNameAndPrice" to "{name} · {price}",
     "settings.planPillPaused" to "En pause",
     "settings.planPillActive" to "Actif",
@@ -2329,4 +2368,69 @@ private val REGISTRATION_FR = mapOf(
         "Inscription américaine lancée. Nous vous écrirons quand les " +
         "fournisseurs l'auront approuvée, et les textos américains " +
         "fonctionneront à votre reprise.",
+)
+
+private val LEAD_SOURCES_EN = mapOf(
+    "settings.leadSourcesTitle" to "Where customers come from",
+    "settings.leadSourcesDescription" to
+        "Put a source on a number and its calls and texts are counted for you.",
+    "settings.leadSourcesEmpty" to
+        "Add the places you advertise to see how many customers each one brings.",
+    "settings.leadSourceNotTracked" to "Not tracked",
+    "settings.leadSourceTruck" to "Truck",
+    "settings.leadSourceYardSign" to "Yard sign",
+    "settings.leadSourceGoogle" to "Google",
+    "settings.leadSourceFacebook" to "Facebook",
+    "settings.leadSourceWordOfMouth" to "Word of mouth",
+    "settings.leadSourceOther" to "Other",
+    "settings.leadSourceNameLabel" to "Source name",
+    "settings.leadSourceRenameAction" to "Rename",
+    "settings.leadSourceArchiveAction" to "Archive",
+    "settings.leadSourceRestoreAction" to "Bring back",
+    "settings.leadSourcesArchived" to "Archived ({count})",
+    "settings.addAction" to "Add",
+)
+
+private val LEAD_SOURCES_FR = mapOf(
+    "settings.leadSourcesTitle" to "D'où viennent les clients",
+    "settings.leadSourcesDescription" to
+        "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
+    "settings.leadSourcesEmpty" to
+        "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
+    "settings.leadSourceNotTracked" to "Non suivi",
+    "settings.leadSourceTruck" to "Camion",
+    "settings.leadSourceYardSign" to "Affiche de chantier",
+    "settings.leadSourceGoogle" to "Google",
+    "settings.leadSourceFacebook" to "Facebook",
+    "settings.leadSourceWordOfMouth" to "Bouche à oreille",
+    "settings.leadSourceOther" to "Autre",
+    "settings.leadSourceNameLabel" to "Nom de la source",
+    "settings.leadSourceRenameAction" to "Renommer",
+    "settings.leadSourceArchiveAction" to "Archiver",
+    "settings.leadSourceRestoreAction" to "Réactiver",
+    "settings.leadSourcesArchived" to "Archivées ({count})",
+    "settings.addAction" to "Ajouter",
+)
+
+private val SIGN_IN_EN = mapOf(
+    "settings.emailRelayNote" to "Apple made this address and forwards it to your own email.",
+    "settings.passwordSetAction" to "Set a password",
+    "settings.passwordChangeAction" to "Change password",
+    "settings.passwordSet" to "Password set.",
+    "settings.passwordOnlyAccounts" to
+        "You sign in with {accounts}. A password gives you another way in.",
+    "settings.passwordAlsoAccounts" to "You can also sign in with {accounts}.",
+    "settings.signInGoogleOrApple" to "Google or Apple",
+)
+
+private val SIGN_IN_FR = mapOf(
+    "settings.emailRelayNote" to
+        "Apple a créé cette adresse et la transfère à votre propre courriel.",
+    "settings.passwordSetAction" to "Définir un mot de passe",
+    "settings.passwordChangeAction" to "Changer le mot de passe",
+    "settings.passwordSet" to "Mot de passe défini.",
+    "settings.passwordOnlyAccounts" to
+        "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
+    "settings.passwordAlsoAccounts" to "Vous pouvez aussi vous connecter avec {accounts}.",
+    "settings.signInGoogleOrApple" to "Google ou Apple",
 )

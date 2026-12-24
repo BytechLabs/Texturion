@@ -110,7 +110,7 @@ describe("#301 where your customers come from", () => {
     // about the fix, and a link to it.
     reportRef.current = report({ sources: [], unknown: 40, total: 40, coverage: 0 });
     render(<LeadSourcesCard />);
-    expect(screen.getByText(/haven't told us yet/i)).toBeInstanceOf(Element);
+    expect(screen.getByText(/add the places you advertise/i)).toBeInstanceOf(Element);
     expect(screen.getByRole("link", { name: /set one up/i })).toBeInstanceOf(Element);
     // And no bar chart of a single bleak row.
     expect(screen.queryByText("Don't know")).toBeNull();
@@ -141,7 +141,7 @@ describe("#301 where your customers come from", () => {
   });
 
   it("LC-9: a website-only workspace is not told to go set sources up", () => {
-    // Its attribution is already working. The "you haven't told us yet"
+    // Its attribution is already working. The "add the places you advertise"
     // paragraph would be a reproach aimed at somebody doing it right.
     reportRef.current = report({
       sources: [],
@@ -151,7 +151,7 @@ describe("#301 where your customers come from", () => {
       coverage: 1,
     });
     render(<LeadSourcesCard />);
-    expect(screen.queryByText(/haven't told us yet/i)).toBeNull();
+    expect(screen.queryByText(/add the places you advertise/i)).toBeNull();
     expect(screen.getByText("Your website")).toBeInstanceOf(Element);
   });
 

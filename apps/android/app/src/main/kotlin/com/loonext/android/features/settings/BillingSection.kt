@@ -1,12 +1,10 @@
 package com.loonext.android.features.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -69,17 +67,15 @@ import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.asButton
-import com.loonext.android.ui.common.csvExportBytes
 import com.loonext.android.ui.common.rememberCacheFirst
+import com.loonext.android.ui.common.rememberCsvSave
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -420,7 +416,6 @@ private fun CancelCard(
     var detail by rememberSaveable { mutableStateOf("") }
     var opening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var exporting by remember { mutableStateOf(false) }
 
     val contacts = remember(scope.graph) {
         ContactMutations(scope.graph.api, BuildConfig.API_URL)
@@ -439,29 +434,8 @@ private fun CancelCard(
     // `ExitPathGuard` scans from the card's first statement to wherever that key
     // appears, so a copy up here would move the finish line to the top of the
     // card and leave the guard reading four lines instead of the whole path.
-    // The same save-as-file path the contacts list uses: a 50k-row CSV through
-    // a share-sheet intent would blow the binder transaction limit.
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/csv"),
-    ) { uri ->
-        if (uri != null) {
-            exporting = true
-            coroutines.launch {
-                try {
-                    val csv = contacts.exportCsv(scope.companyId, null)
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
-                            stream.write(csvExportBytes(csv))
-                        } ?: throw IllegalStateException("no stream")
-                    }
-                    scope.showMessage(exportedMessage)
-                } catch (cause: Exception) {
-                    scope.showMessage(cause.userMessage(locale))
-                } finally {
-                    exporting = false
-                }
-            }
-        }
+    val csv = rememberCsvSave(load = { contacts.exportCsv(scope.companyId, null) }) { cause ->
+        scope.showMessage(cause?.userMessage(locale) ?: exportedMessage)
     }
 
     SettingsCard(title = t("settings.cancelTitle"), anchor = "cancel-subscription") {
@@ -537,9 +511,9 @@ private fun CancelCard(
         )
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
-            onClick = { exportLauncher.launch("contacts.csv") },
-            enabled = !exporting,
-        ) { Text(if (exporting) exportingLabel else exportLabel) }
+            onClick = { csv.start("contacts.csv") },
+            enabled = !csv.isSaving,
+        ) { Text(if (csv.isSaving) exportingLabel else exportLabel) }
 
         Spacer(Modifier.height(20.dp))
         ReadOnlyLine(t("settings.cancelHandoffNote"))

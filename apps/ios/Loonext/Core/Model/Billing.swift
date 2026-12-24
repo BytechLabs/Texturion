@@ -5,6 +5,20 @@ struct HostedUrl: Codable, Sendable {
     let url: String
 }
 
+struct CreatedCompany: Codable, Sendable {
+    let id: String
+}
+
+/// A Stripe payment page, with the id that says later whether it was paid.
+struct CheckoutPage: Codable, Sendable {
+    let url: String
+    let session_id: String
+}
+
+struct CheckoutConfirmation: Codable, Sendable {
+    let confirmed: Bool
+}
+
 struct UsageMonth: Codable, Sendable {
     let month: String
     let segments: Int

@@ -13,7 +13,6 @@ let taskTitleMax = 500
 let taskDescriptionMax = 5000
 let noteBodyMax = 4096
 let noteFileMaxBytes = 25 * 1024 * 1024
-let noteFilesMax = 10
 
 /// Encode a picked due date as ISO 8601 WITH the zone's UTC offset at that
 /// instant (the API requires an offset-bearing string; "Z" only when the zone

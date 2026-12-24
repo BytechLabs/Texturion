@@ -3,7 +3,7 @@ import SwiftUI
 // system share sheet, which is UIKit's.
 import UIKit
 
-private let fairUseUrl = "https://loonext.com/legal/fair-use"
+let fairUseUrl = "https://loonext.com/legal/fair-use"
 
 /// #490: "today" / "yesterday" / "on 12 July".
 ///
@@ -248,8 +248,7 @@ private struct PortalButton: View {
         VStack(alignment: .leading, spacing: 0) {
             if solid {
                 Button(caption) { open() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(opening)
             } else {
                 Button(caption) { open() }
@@ -472,8 +471,7 @@ private struct PlanCard: View {
                     ) {
                         resubscribe(plan: company.plan ?? "starter")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(opening)
                     .padding(.top, 10)
                 }
@@ -530,15 +528,9 @@ private struct PlanCard: View {
                 if canManage && company.pending_plan == "starter",
                    let date = TimestampFormat.longDate(company.pending_plan_effective_at, locale: appLocale) {
                     Text(t("settings.starterStarts", ["date": date]))
-                    Button(t("settings.keepPro")) {
-                        if company.billing_writes_enabled {
-                            keepPro()
-                        } else {
-                            openExternal(AppConfig.appOrigin.appending(path: "settings/billing").absoluteString)
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(keepingPro)
+                    Button(t("settings.keepPro")) { keepPro() }
+                        .buttonStyle(.bordered)
+                        .disabled(keepingPro)
                 }
                 if canManage && company.subscriptionActive && company.pending_plan == nil {
                     if company.billing_writes_enabled {
@@ -727,8 +719,7 @@ private struct PlanCard: View {
                 ) {
                     resume()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(resuming)
                 .padding(.top, 10)
                 InlineError(resumeError)
@@ -1481,7 +1472,7 @@ private struct CancelCard: View {
     @State private var error: String?
     @State private var exporting = false
     @State private var exportError: String?
-    @State private var exported: StagedContactsCsv?
+    @State private var exported: ExportedCsv?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -1572,7 +1563,7 @@ private struct CancelCard: View {
             }
         }
         .sheet(item: $exported) { file in
-            ContactsCsvShareSheet(url: file.url) { exported = nil }
+            CsvShareSheet(url: file.url) { _ in exported = nil }
         }
     }
 
@@ -1613,8 +1604,7 @@ private struct CancelCard: View {
             // line the walk anchors on. The guard is right to be structural, so
             // the structure stays.
             Button(opening ? t("settings.billingOpening") : t("settings.cancelExitAction")) { handOff() }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 // The request already in flight, and nothing else, ever.
                 .disabled(opening)
                 .padding(.top, 10)
@@ -1746,7 +1736,7 @@ private struct CancelCard: View {
         Task {
             do {
                 let csv = try await scope.repo.contactsCsvExport(scope.companyId)
-                exported = StagedContactsCsv(url: try stageContactsCsv(csv))
+                exported = try ExportedCsv(csv, name: "contacts.csv")
             } catch {
                 exportError = error.userMessage
             }
@@ -2296,50 +2286,6 @@ private struct WinbackNote: View {
             opening = false
         }
     }
-}
-
-// MARK: - Handing the export to the phone
-
-/// One finished export, staged on disk for the share sheet.
-private struct StagedContactsCsv: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
-/// Stage the CSV as `contacts.csv` in a unique temp folder so the share sheet
-/// offers a well-named file rather than a wall of text.
-///
-/// The server emits a UTF-8 BOM so Excel round-trips accents; it is re-attached
-/// defensively here in case a transport layer stripped it, which is the same
-/// thing the contacts screen does with the same bytes.
-private func stageContactsCsv(_ text: String) throws -> URL {
-    let data = csvExportData(text)
-
-    let folder = FileManager.default.temporaryDirectory
-        .appendingPathComponent(UUID().uuidString, isDirectory: true)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let url = folder.appendingPathComponent("contacts.csv")
-    try data.write(to: url)
-    return url
-}
-
-/// The real system share sheet (AirDrop, Messages, Mail, Save to Files), where
-/// a file exporter could only save.
-private struct ContactsCsvShareSheet: UIViewControllerRepresentable {
-    let url: URL
-    let onFinish: @MainActor () -> Void
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        let onFinish = onFinish
-        controller.completionWithItemsHandler = { _, _, _, _ in
-            // UIKit calls this on the main thread.
-            MainActor.assumeIsolated { onFinish() }
-        }
-        return controller
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 // MARK: - Previews

@@ -6,14 +6,15 @@ private let companyNameMax = 200
 /// The space between two settings in one card.
 private let settingGap: CGFloat = 20
 
-/// The Workspace page: the business, first texts, what carriers hold, and the extra
-/// contact fields.
+/// The Workspace page: the business, first texts, what carriers hold, the extra contact
+/// fields, and a copy of it all.
 @MainActor
 struct WorkspaceSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
     let onOpenNumbers: @MainActor () -> Void
+    let onClosed: @MainActor () -> Void
 
     var body: some View {
         BusinessCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
@@ -22,6 +23,10 @@ struct WorkspaceSectionView: View {
             scope: scope, country: company.country, onOpenNumbers: onOpenNumbers
         )
         ContactFieldsCard(scope: scope)
+        WorkspaceExportCard(scope: scope)
+        if scope.role == MemberRole.owner {
+            CloseWorkspaceCard(scope: scope, workspaceName: company.name, onClosed: onClosed)
+        }
     }
 }
 
@@ -68,8 +73,7 @@ private struct BusinessCard: View {
                 Button(pendingValue("name") == nil ? t("common.save") : t("common.saving")) {
                     save("name", trimmedName, message: t("settingsMore.workspaceNameSaved"))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandColor.olive)
+                .buttonStyle(.filled)
                 .disabled(trimmedName.isEmpty || pending != nil)
                 .padding(.top, 10)
             }

@@ -28,34 +28,6 @@ final class TaskFiltersTests: XCTestCase {
         )
     }
 
-    func testAllSentinelInjectsStatusOpen() {
-        // "all" is UI sugar: the assignee pin is dropped and status=open is
-        // injected so the route's Open·Mine default is not re-applied.
-        XCTAssertEqual(
-            sent(TaskListFilters(assignedUserId: assigneeAll)),
-            ["status": "open", "limit": "25"]
-        )
-    }
-
-    func testAllSentinelSuppressedWhenAnotherExplicitParamSurvives() {
-        XCTAssertEqual(
-            sent(TaskListFilters(assignedUserId: assigneeAll, q: "roof")),
-            ["q": "roof", "limit": "25"]
-        )
-        XCTAssertEqual(
-            sent(TaskListFilters(status: "done", assignedUserId: assigneeAll)),
-            ["status": "done", "limit": "25"]
-        )
-        XCTAssertEqual(
-            sent(TaskListFilters(assignedUserId: assigneeAll, priority: ["high"])),
-            ["priority": "high", "limit": "25"]
-        )
-        XCTAssertEqual(
-            sent(TaskListFilters(assignedUserId: assigneeAll, tagId: "t1")),
-            ["tag_id": "t1", "limit": "25"]
-        )
-    }
-
     func testMeAndConcreteAssigneesAreSentVerbatim() {
         XCTAssertEqual(
             sent(TaskListFilters(status: "open", assignedUserId: assigneeMe)),
@@ -64,6 +36,10 @@ final class TaskFiltersTests: XCTestCase {
         XCTAssertEqual(
             sent(TaskListFilters(status: "open", assignedUserId: "user-7")),
             ["status": "open", "assigned_user_id": "user-7", "limit": "25"]
+        )
+        XCTAssertEqual(
+            sent(TaskListFilters(assignedUserId: assigneeAll)),
+            ["assigned_user_id": "all", "limit": "25"]
         )
     }
 
@@ -84,11 +60,9 @@ final class TaskFiltersTests: XCTestCase {
         XCTAssertEqual(params["limit"], "100")
     }
 
-    func testConversationScopeSerializesAndSuppressesTheSentinel() {
-        // A conversation pin is itself an explicit param — the "all" sugar
-        // must not inject status=open on top of it.
+    func testConversationScopeRidesAlong() {
         XCTAssertEqual(
-            sent(TaskListFilters(assignedUserId: assigneeAll, conversationId: "conv-1")),
+            sent(TaskListFilters(conversationId: "conv-1")),
             ["conversation_id": "conv-1", "limit": "25"]
         )
     }
@@ -100,8 +74,12 @@ final class TaskFiltersTests: XCTestCase {
     }
 
     func testTheListStartsWithEveryonesOpenTasks() {
-        XCTAssertEqual(asked(TaskNarrowing()), ["status": "open", "limit": "25"])
+        XCTAssertEqual(asked(TaskNarrowing()), ["status": "open", "assigned_user_id": "all", "limit": "25"])
         XCTAssertFalse(TaskNarrowing().isNarrowed)
+    }
+
+    func testNoStatusAsksForOpenAndDoneTasks() {
+        XCTAssertEqual(sent(TaskNarrowing().filters(status: nil)), ["assigned_user_id": "all", "limit": "25"])
     }
 
     func testWhoseTasks() {

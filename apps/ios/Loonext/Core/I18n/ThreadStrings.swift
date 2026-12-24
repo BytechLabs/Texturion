@@ -358,6 +358,12 @@ enum ThreadStrings {
             "thread.loadAnyway": "Load",
             "thread.fileCantOpen": "This file can't be opened.",
             "thread.reportThisFile": "Report this file",
+            "thread.fileActions": "Actions for {name}",
+            "thread.addingFiles": "Adding files…",
+            "thread.deleteFile": "Delete file",
+            "thread.deleteFileTitle": "Delete this file?",
+            "thread.deleteFileNamedBody": "\"{name}\" is removed for everyone on the crew. This can't be undone.",
+            "thread.deleteFileBody": "This file is removed for everyone on the crew. This can't be undone.",
             "thread.reportFileTitle": "Report this file?",
             "thread.reportFileBody":
                 "Nobody on your team will be able to open {name} until an owner or "
@@ -395,6 +401,10 @@ enum ThreadStrings {
                 "Couldn't read that photo. Try attaching it again.",
             "thread.sendsAs": "Sends as: ",
             "thread.callThemInstead": "Call them instead",
+            "thread.updatePayment": "Update payment",
+            "thread.openBilling": "Open billing",
+            "thread.addUsTexting": "Add US texting",
+            "thread.raiseCap": "Raise the cap",
             "thread.reportThis": "Report this",
 
             // --- The send boundary (#408) -------------------------------------------
@@ -442,8 +452,7 @@ enum ThreadStrings {
             // --- Saved replies (#274 / #475) ---------------------------------------------
             "thread.templates": "Templates",
             "thread.savedReplies": "Saved replies",
-            "thread.noTemplates":
-                "No saved replies yet. Create them on the web under Settings.",
+            "thread.noTemplates": "No saved replies yet. Add them in Settings.",
             "thread.nothingMatches": "Nothing matches.",
             "thread.templateHint":
                 "Type / in the composer to open these inline · shared with the crew",
@@ -466,9 +475,7 @@ enum ThreadStrings {
             // --- Starting a conversation (#183) ---------------------------------------------
             "thread.newTextTitle": "New text",
             "thread.numberNotReady": "Your number isn't ready yet.",
-            "thread.numberNotReadyBody":
-                "You need an active number to start a conversation. Check the web "
-                + "app for its status.",
+            "thread.numberNotReadyBody": "You can start a conversation once it's active.",
             "thread.toLabel": "To",
             "thread.messageLabel": "Message",
             "thread.recipientPlaceholder": "Name or phone number",
@@ -518,8 +525,7 @@ enum ThreadStrings {
             "thread.callDeleted": "Call deleted",
             "thread.voicemailDeleted": "Voicemail deleted",
             "thread.conversationDeleted": "Conversation deleted",
-            "thread.conversationDeletedBody":
-                "It stays in the Trash for 30 days. You can restore it now or later from the web app.",
+            "thread.conversationDeletedBody": "It stays in the Trash for 30 days.",
             "thread.messageRestored": "Message restored",
             "thread.callRestored": "Call restored",
             "thread.voicemailRestored": "Voicemail restored",
@@ -590,12 +596,18 @@ enum ThreadStrings {
                 + "they can undo it, by texting START to your number. Internal notes "
                 + "still work.",
             "thread.bannerOptedOutManualBody":
-                "Someone marked them opted out. You can undo that on their contact. "
-                + "Internal notes still work.",
+                "Someone on your team marked them opted out. If they agreed to texts "
+                + "again, remove it. Internal notes still work.",
             "thread.bannerSubscriptionTitle": "Texting is paused",
             "thread.bannerSubscriptionBody":
                 "Your subscription isn't active, so outbound texts are blocked. An "
                 + "owner can fix this in billing. Internal notes still work.",
+            "thread.bannerPastDueFixBody":
+                "Your last payment didn't go through. Update your payment to text "
+                + "customers again. Internal notes still work.",
+            "thread.bannerSubscriptionFixBody":
+                "Your subscription isn't active. Restart it to text customers again. "
+                + "Internal notes still work.",
             "thread.bannerRegistrationPendingTitle": "US texting isn't approved yet",
             "thread.bannerRegistrationPendingBody":
                 "Carriers are still reviewing your registration. Texts to US "
@@ -605,6 +617,9 @@ enum ThreadStrings {
                 "This is a US number, and texting US numbers is an add-on your "
                 + "workspace hasn't turned on. An owner can add it in settings. Calls "
                 + "to this customer still work, and internal notes still work.",
+            "thread.bannerUsTextingOffFixBody":
+                "This is a US number. Add US texting to text this customer. Calls and "
+                + "internal notes still work.",
             "thread.bannerRegistrationSuspendedTitle": "US texting is paused",
             "thread.bannerRegistrationSuspendedBody":
                 "The carrier paused your US registration, so texts to US numbers "
@@ -615,6 +630,9 @@ enum ThreadStrings {
             "thread.bannerUsageCapBody":
                 "Outbound texts pause until the cap is raised or the month rolls "
                 + "over. Internal notes still work.",
+            "thread.bannerUsageCapFixBody":
+                "Texts stopped at the cap you set, so nothing bills past it. Raise the "
+                + "cap to keep texting this month. Internal notes still work.",
             "thread.bannerReadOnlyTitle": "You have view-only access",
             "thread.bannerReadOnlyBody":
                 "You can read this conversation but not reply or leave notes. An "
@@ -1145,6 +1163,12 @@ enum ThreadStrings {
             "thread.loadAnyway": "Charger",
             "thread.fileCantOpen": "Impossible d'ouvrir ce fichier.",
             "thread.reportThisFile": "Signaler ce fichier",
+            "thread.fileActions": "Actions pour {name}",
+            "thread.addingFiles": "Ajout des fichiers…",
+            "thread.deleteFile": "Supprimer le fichier",
+            "thread.deleteFileTitle": "Supprimer ce fichier ?",
+            "thread.deleteFileNamedBody": "« {name} » est retiré pour toute l'équipe. Cette action est irréversible.",
+            "thread.deleteFileBody": "Ce fichier est retiré pour toute l'équipe. Cette action est irréversible.",
             "thread.reportFileTitle": "Signaler ce fichier ?",
             "thread.reportFileBody":
                 "Personne dans votre équipe ne pourra ouvrir {name} tant qu'un "
@@ -1185,6 +1209,10 @@ enum ThreadStrings {
                 "Impossible de lire cette photo. Joignez-la de nouveau.",
             "thread.sendsAs": "S'envoie ainsi : ",
             "thread.callThemInstead": "Appelez-le plutôt",
+            "thread.updatePayment": "Mettre à jour le paiement",
+            "thread.openBilling": "Ouvrir la facturation",
+            "thread.addUsTexting": "Ajouter les textos vers les États-Unis",
+            "thread.raiseCap": "Relever le plafond",
             "thread.reportThis": "Signaler ceci",
 
             // --- The send boundary (#408) -------------------------------------------
@@ -1233,8 +1261,7 @@ enum ThreadStrings {
             // --- Saved replies (#274 / #475) ---------------------------------------------
             "thread.templates": "Modèles",
             "thread.savedReplies": "Réponses enregistrées",
-            "thread.noTemplates":
-                "Aucune réponse enregistrée. Créez-les sur le web dans Paramètres.",
+            "thread.noTemplates": "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
             "thread.nothingMatches": "Aucun résultat.",
             "thread.templateHint":
                 "Tapez / dans la zone de rédaction pour les ouvrir · partagées avec "
@@ -1258,9 +1285,7 @@ enum ThreadStrings {
             // --- Starting a conversation (#183) ---------------------------------------------
             "thread.newTextTitle": "Nouveau texto",
             "thread.numberNotReady": "Votre numéro n'est pas encore prêt.",
-            "thread.numberNotReadyBody":
-                "Il vous faut un numéro actif pour démarrer une conversation. "
-                + "Vérifiez son état dans l'application web.",
+            "thread.numberNotReadyBody": "Vous pourrez démarrer une conversation dès qu'il sera actif.",
             "thread.toLabel": "À",
             "thread.messageLabel": "Message",
             "thread.recipientPlaceholder": "Nom ou numéro de téléphone",
@@ -1314,9 +1339,7 @@ enum ThreadStrings {
             "thread.callDeleted": "Appel supprimé",
             "thread.voicemailDeleted": "Message vocal supprimé",
             "thread.conversationDeleted": "Conversation supprimée",
-            "thread.conversationDeletedBody":
-                "Elle reste dans la corbeille pendant 30 jours. Vous pouvez la restaurer "
-                + "maintenant ou plus tard depuis l'application web.",
+            "thread.conversationDeletedBody": "Elle reste 30 jours dans la corbeille.",
             "thread.messageRestored": "Message restauré",
             "thread.callRestored": "Appel restauré",
             "thread.voicemailRestored": "Message vocal restauré",
@@ -1394,14 +1417,21 @@ enum ThreadStrings {
                 + "annuler ce blocage, en textant START à votre numéro. Les notes "
                 + "internes fonctionnent toujours.",
             "thread.bannerOptedOutManualBody":
-                "Quelqu'un l'a marqué comme désabonné. Vous pouvez annuler cela "
-                + "dans sa fiche de contact. Les notes internes fonctionnent "
+                "Quelqu'un de votre équipe l'a marqué comme désabonné. S'il accepte de "
+                + "nouveau les textos, retirez-le. Les notes internes fonctionnent "
                 + "toujours.",
             "thread.bannerSubscriptionTitle": "Les textos sont en pause",
             "thread.bannerSubscriptionBody":
                 "Votre abonnement n'est pas actif : les textos sortants sont "
                 + "bloqués. Un propriétaire peut corriger cela dans la facturation. "
                 + "Les notes internes fonctionnent toujours.",
+            "thread.bannerPastDueFixBody":
+                "Votre dernier paiement n'a pas été accepté. Mettez à jour votre "
+                + "paiement pour texter vos clients de nouveau. Les notes internes "
+                + "fonctionnent toujours.",
+            "thread.bannerSubscriptionFixBody":
+                "Votre abonnement n'est pas actif. Relancez-le pour texter vos clients "
+                + "de nouveau. Les notes internes fonctionnent toujours.",
             "thread.bannerRegistrationPendingTitle":
                 "Les textos vers les États-Unis ne sont pas encore approuvés",
             "thread.bannerRegistrationPendingBody":
@@ -1416,6 +1446,10 @@ enum ThreadStrings {
                 + "une option que votre espace de travail n'a pas activée. Un "
                 + "propriétaire peut l'ajouter dans les paramètres. Les appels vers "
                 + "ce client fonctionnent toujours, et les notes internes aussi.",
+            "thread.bannerUsTextingOffFixBody":
+                "Ceci est un numéro américain. Ajoutez les textos vers les États-Unis "
+                + "pour texter ce client. Les appels et les notes internes fonctionnent "
+                + "toujours.",
             "thread.bannerRegistrationSuspendedTitle":
                 "Les textos vers les États-Unis sont en pause",
             "thread.bannerRegistrationSuspendedBody":
@@ -1429,6 +1463,10 @@ enum ThreadStrings {
                 "Les textos sortants sont en pause jusqu'à ce que le plafond soit "
                 + "relevé ou que le mois change. Les notes internes fonctionnent "
                 + "toujours.",
+            "thread.bannerUsageCapFixBody":
+                "Les textos se sont arrêtés au plafond que vous avez fixé : rien n'est "
+                + "facturé au-delà. Relevez-le pour continuer ce mois-ci. Les notes "
+                + "internes fonctionnent toujours.",
             "thread.bannerReadOnlyTitle": "Vous avez un accès en lecture seule",
             "thread.bannerReadOnlyBody":
                 "Vous pouvez lire cette conversation, mais pas répondre ni laisser "

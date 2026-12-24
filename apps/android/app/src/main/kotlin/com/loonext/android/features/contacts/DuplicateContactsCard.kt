@@ -168,7 +168,7 @@ internal fun describeContact(name: String?, phone: String): String {
  * and the one most likely to be assumed wrong.
  */
 @Composable
-private fun MergeContactsDialog(
+internal fun MergeContactsDialog(
     repo: ContactMutations,
     companyId: String,
     pair: DuplicatePair,

@@ -1,196 +1,276 @@
 "use client";
 
+import { Archive, ChevronDown, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { Archive, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LeadSourceNameForm } from "@/components/settings/lead-source-name-form";
 import { SettingsCard } from "@/components/settings/section";
+import { Button } from "@/components/ui/button";
+import { ChoiceChip } from "@/components/ui/choice-chip";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { RecordOverflowMenu } from "@/components/ui/record-menu";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import {
+  activeSources,
   useCreateLeadSource,
   useLeadSources,
+  useSetNumberLeadSource,
   useUpdateLeadSource,
 } from "@/lib/api/lead-sources";
+import type { LeadSource } from "@/lib/api/lead-sources";
+import type { PhoneNumberSummary } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
+
+const NOT_TRACKED = "none";
+
+const SUGGESTIONS: MessageKey[] = [
+  "settings.leadSourceTruck",
+  "settings.leadSourceYardSign",
+  "settings.leadSourceGoogle",
+  "settings.leadSourceFacebook",
+  "settings.leadSourceWordOfMouth",
+];
 
 /**
- * #301 — the workspace's own words for where customers come from.
+ * #301: where customers come from. A source on a number counts every call and text to it,
+ * so the numbers come first; the list itself is only named and tidied.
  *
- * Design notes, and the principles behind them:
- *
- * - **The list starts empty, and the card says what to do with it.** A
- *   taxonomy we chose would be wrong for everyone: "Neighbour" matters to a
- *   plumber and "Trade counter" to an electrician. Same argument #298 settled
- *   for tags — suggest, never impose. So instead of seeding names, the empty
- *   state names the two ways attribution actually happens, in the order of
- *   effort. *Applying: Prioritize Intent.*
- *
- * - **The field is pre-filled with a suggestion.** An empty required box is a
- *   blank page, and the fastest first source for most of this trade is the one
- *   on the van. *Applying: Smart Defaults — never an empty form.*
- *
- * - **Archive, never delete, and the copy says why.** Removing a source would
- *   erase where existing customers came from; the button says "Archive" and
- *   the explanation says the history stays. *Applying: Ethical Friction on the
- *   action whose damage is invisible from this screen.*
- *
- * - **Archived rows stay visible, greyed, with a way back.** Hiding them would
- *   leave an owner unable to explain why a name they retired still appears in
- *   last quarter's report.
+ * Sources are archived, never deleted: a report about last quarter still has to name them.
  */
-export function LeadSourcesCard({ canEdit }: { canEdit: boolean }) {
+export function LeadSourcesCard({
+  numbers,
+  canEdit,
+}: {
+  numbers: PhoneNumberSummary[];
+  canEdit: boolean;
+}) {
   const t = useT();
   const sources = useLeadSources();
-  const create = useCreateLeadSource();
   const update = useUpdateLeadSource();
-  const defaultName = t("settings.leadSourceDefaultName");
-  const [name, setName] = useState(defaultName);
+  const [showsArchived, setShowsArchived] = useState(false);
 
   const rows = sources.data?.data ?? [];
-  const active = rows.filter((row) => row.archived_at === null);
+  const active = activeSources(rows);
   const archived = rows.filter((row) => row.archived_at !== null);
+  // One number carries every customer, so a source on it says nothing about any of them.
+  const isTracking = rows.some((row) => row.number_ids.length > 0);
+  const showsNumbers = canEdit && active.length > 0 && (numbers.length > 1 || isTracking);
 
-  async function add() {
-    const trimmed = name.trim();
-    if (trimmed.length === 0) return;
-    try {
-      await create.mutateAsync(trimmed);
-      setName(defaultName);
-      toast.success(t("settings.leadSourceAdded", { name: trimmed }));
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t("settings.leadSourceAddFailed"),
-      );
-    }
+  function setArchived(id: string, isArchived: boolean) {
+    update.mutate(
+      { id, archived: isArchived },
+      { onError: (error) => toast.error(saveError(error, t("settings.leadSourceSaveFailed"))) },
+    );
   }
 
-  async function setArchived(id: string, nextArchived: boolean) {
-    try {
-      await update.mutateAsync({ id, archived: nextArchived });
-      toast.success(
-        nextArchived
-          ? t("settings.leadSourceArchived")
-          : t("settings.leadSourceRestored"),
-      );
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t("settings.leadSourceSaveFailed"),
-      );
-    }
-  }
+  if (!sources.data || (rows.length === 0 && !canEdit)) return null;
 
   return (
     <SettingsCard
       id="lead-sources"
       title={t("settings.leadSourcesTitle")}
-      description={t("settings.leadSourcesDescription")}
+      description={
+        rows.length === 0
+          ? t("settings.leadSourcesEmpty")
+          : (showsNumbers ? t("settings.leadSourcesDescription") : undefined)
+      }
     >
-      <div className="space-y-4">
-        {rows.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            {t("settings.leadSourcesEmpty")}
-          </p>
-        )}
-
-        {active.length > 0 && (
-          <ul className="space-y-2">
-            {active.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center gap-3 border-b border-border-subtle pb-2 last:border-b-0 last:pb-0"
-              >
-                <span className="min-w-[9rem] text-sm">{row.name}</span>
-                {canEdit && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="ml-auto h-auto px-1.5 py-0.5 text-[12px]"
-                    disabled={update.isPending}
-                    onClick={() => void setArchived(row.id, true)}
-                  >
-                    <Archive className="mr-1 size-3.5" />
-                    {t("settings.leadSourceArchiveAction")}
-                  </Button>
-                )}
-              </li>
+      <div className="space-y-5">
+        {showsNumbers && (
+          <ul className="space-y-3">
+            {numbers.map((number) => (
+              <NumberSource key={number.id} number={number} sources={active} />
             ))}
           </ul>
         )}
 
-        {archived.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-[12px] text-app-muted-2">
-              {t("settings.leadSourcesArchivedNote")}
-            </p>
-            <ul className="space-y-2">
-              {archived.map((row) => (
-                <li key={row.id} className="flex flex-wrap items-center gap-3">
-                  <span className="min-w-[9rem] text-sm text-muted-foreground line-through">
-                    {row.name}
-                  </span>
-                  {canEdit && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="ml-auto h-auto px-1.5 py-0.5 text-[12px]"
-                      disabled={update.isPending}
-                      onClick={() => void setArchived(row.id, false)}
-                    >
-                      <RotateCcw className="mr-1 size-3.5" />
+        {active.length > 0 && (
+          <ul>
+            {active.map((source) => (
+              <SourceRow
+                key={source.id}
+                source={source}
+                canEdit={canEdit}
+                onArchive={() => setArchived(source.id, true)}
+              />
+            ))}
+          </ul>
+        )}
+
+        {canEdit && <AddSource taken={rows} />}
+
+        {canEdit && archived.length > 0 && (
+          <div>
+            <button
+              type="button"
+              aria-expanded={showsArchived}
+              className="tap-target flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+              onClick={() => setShowsArchived(!showsArchived)}
+            >
+              {t("settings.leadSourcesArchived", { count: archived.length })}
+              <ChevronDown
+                aria-hidden
+                className={cn("size-4 transition-transform", showsArchived && "rotate-180")}
+              />
+            </button>
+            {showsArchived && (
+              <ul>
+                {archived.map((source) => (
+                  <li key={source.id} className="flex min-h-10 items-center justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate text-muted-foreground">{source.name}</span>
+                    <Button variant="ghost" size="sm" onClick={() => setArchived(source.id, false)}>
                       {t("settings.leadSourceRestoreAction")}
                     </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        )}
-
-        {canEdit && (
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[12rem] flex-1 space-y-1.5">
-              <Label htmlFor="lead-source-name">
-                {t("settings.leadSourceAddLabel")}
-              </Label>
-              <Input
-                id="lead-source-name"
-                value={name}
-                maxLength={40}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <Button
-              onClick={() => void add()}
-              disabled={create.isPending || name.trim().length === 0}
-            >
-              <Plus className="mr-1.5 size-4" />
-              {create.isPending
-                ? t("settings.leadSourceAdding")
-                : t("settings.addAction")}
-            </Button>
-          </div>
-        )}
-
-        {!canEdit && (
-          <p className="text-xs text-muted-foreground">
-            {t("settings.leadSourcesAdminOnly")}
-          </p>
         )}
       </div>
     </SettingsCard>
   );
 }
 
-/*
- * The suggestion in the box — `settings.leadSourceDefaultName` — is the fastest
- * first source for most of this trade, so the field is never blank. Editable,
- * obviously, but somebody who has never thought about attribution should not
- * have to invent a vocabulary before they can add the first entry.
- */
+function NumberSource({ number, sources }: { number: PhoneNumberSummary; sources: LeadSource[] }) {
+  const t = useT();
+  const setSource = useSetNumberLeadSource();
+  const current = sources.find((source) => source.number_ids.includes(number.id));
+  const fieldId = `lead-source-${number.id}`;
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+      <label htmlFor={fieldId} className="min-w-0 text-sm">
+        {number.label ? <span className="mr-2">{number.label}</span> : null}
+        {number.number_e164 && (
+          <CopyablePhoneNumber
+            number={number.number_e164}
+            className={number.label ? "text-muted-foreground" : undefined}
+          />
+        )}
+      </label>
+      <SimpleSelect
+        id={fieldId}
+        className="w-full sm:w-52"
+        value={current?.id ?? NOT_TRACKED}
+        options={[
+          { value: NOT_TRACKED, label: t("settings.leadSourceNotTracked") },
+          ...sources.map((source) => ({ value: source.id, label: source.name })),
+        ]}
+        onValueChange={(next) =>
+          setSource.mutate(
+            { numberId: number.id, sourceId: next === NOT_TRACKED ? null : next },
+            { onError: (error) => toast.error(saveError(error, t("settings.leadSourceSaveFailed"))) },
+          )
+        }
+      />
+    </li>
+  );
+}
+
+function SourceRow({
+  source,
+  canEdit,
+  onArchive,
+}: {
+  source: LeadSource;
+  canEdit: boolean;
+  onArchive: () => void;
+}) {
+  const t = useT();
+  const update = useUpdateLeadSource();
+  const [isRenaming, setIsRenaming] = useState(false);
+
+  if (isRenaming) {
+    return (
+      <li className="py-1">
+        <LeadSourceNameForm
+          initialName={source.name}
+          submitLabel={t("common.save")}
+          onClose={() => setIsRenaming(false)}
+          onSubmit={async (name) => {
+            await update.mutateAsync({ id: source.id, name });
+          }}
+        />
+      </li>
+    );
+  }
+  return (
+    <li className="flex min-h-10 items-center justify-between gap-3 text-sm">
+      <span className="min-w-0 truncate">{source.name}</span>
+      <RecordOverflowMenu
+        label={t("recordMenu.moreActionsFor", { name: source.name })}
+        actions={[
+          {
+            id: "rename",
+            label: t("settings.leadSourceRenameAction"),
+            icon: Pencil,
+            group: "primary",
+            allowed: canEdit,
+            onSelect: () => setIsRenaming(true),
+          },
+          {
+            id: "archive",
+            label: t("settings.leadSourceArchiveAction"),
+            icon: Archive,
+            group: "primary",
+            allowed: canEdit,
+            onSelect: onArchive,
+          },
+        ]}
+      />
+    </li>
+  );
+}
+
+/** The usual places are one press each; anything else is typed. */
+function AddSource({ taken }: { taken: LeadSource[] }) {
+  const t = useT();
+  const create = useCreateLeadSource();
+  const [isTyping, setIsTyping] = useState(false);
+
+  const names = new Set(taken.map((source) => source.name.toLowerCase()));
+  const suggestions = SUGGESTIONS.map((key) => t(key)).filter((name) => !names.has(name.toLowerCase()));
+
+  if (isTyping) {
+    return (
+      <LeadSourceNameForm
+        submitLabel={t("settings.addAction")}
+        onClose={() => setIsTyping(false)}
+        onSubmit={async (name) => {
+          await create.mutateAsync(name);
+        }}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {suggestions.map((name) => (
+        <ChoiceChip
+          key={name}
+          chosen={false}
+          disabled={create.isPending}
+          onClick={() =>
+            create.mutate(name, {
+              onError: (error) => toast.error(saveError(error, t("settings.leadSourceAddFailed"))),
+            })
+          }
+        >
+          <Plus className="size-3.5" aria-hidden />
+          {name}
+        </ChoiceChip>
+      ))}
+      <ChoiceChip chosen={false} onClick={() => setIsTyping(true)}>
+        <Plus className="size-3.5" aria-hidden />
+        {t("settings.leadSourceOther")}
+      </ChoiceChip>
+    </div>
+  );
+}
+
+function saveError(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback;
+}

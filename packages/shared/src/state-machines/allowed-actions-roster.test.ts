@@ -93,8 +93,8 @@ const ROSTER: Record<string, Served> = {
   registration: {
     api: "apps/api/src/routes/registration.ts",
     web: "apps/web/src/components/settings/registration-section.tsx",
-    android: `${ANDROID  }features/settings/RegistrationFixForm.kt`,
-    ios: `${IOS  }Features/Settings/RegistrationFixForm.swift`,
+    android: `${ANDROID  }features/settings/RegistrationForm.kt`,
+    ios: `${IOS  }Features/Settings/RegistrationForm.swift`,
   },
   payment_request: {
     api: "apps/api/src/routes/payments.ts",
@@ -128,7 +128,7 @@ const ROSTER: Record<string, Served> = {
   },
   data_export: {
     api: "apps/api/src/routes/exports.ts",
-    web: "apps/web/src/components/settings/export-data-card.tsx",
+    web: "apps/web/src/components/settings/export-usage.tsx",
     android: `${ANDROID  }features/settings/UsageExportCard.kt`,
     ios: `${IOS  }Features/Settings/UsageExportCard.swift`,
   },

@@ -245,12 +245,12 @@ struct MemberOrientationSheet: View {
                             onFinished()
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
                 } else {
                     Button(AppStrings.translate(appLocale, "shell.orientationNext")) {
                         index += 1
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
                 }
             }
         }

@@ -664,8 +664,7 @@ private struct AskForPaymentSheet: View {
                     .disabled(sending)
                 Spacer()
                 Button(sendLabel) { send() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                     .disabled(chargeable == nil || sending)
             }
             .padding(.top, 16)

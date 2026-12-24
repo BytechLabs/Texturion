@@ -31,9 +31,12 @@ struct AttachmentViewer: View {
     var preview: URL?
     var previewImage: Image?
     let mintOriginal: @MainActor () async throws -> String
+    /// Nil for a file that can't be deleted.
+    var onDelete: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmDelete = false
     @State private var original: URL?
     @State private var attempt = 0
     @State private var failed = false
@@ -98,6 +101,9 @@ struct AttachmentViewer: View {
                     .disabled((original == nil && preview == nil && previewImage == nil) || zoom >= maximumZoom)
                 }
                 Spacer(minLength: 2)
+                if onDelete != nil {
+                    iconButton("trash", key: "thread.deleteFile") { confirmDelete = true }
+                }
                 AttachmentSaveButton(
                     fileName: fileName ?? attachmentFileName(contentType),
                     mintOriginal: mintOriginal,
@@ -109,6 +115,10 @@ struct AttachmentViewer: View {
             .padding(.vertical, 6)
         }
         .background(BrandColor.paper.ignoresSafeArea())
+        .deleteFileDialog(isPresented: $confirmDelete, fileName: fileName) {
+            dismiss()
+            onDelete?()
+        }
         .task(id: attempt) {
             original = nil
             failed = false
@@ -241,8 +251,11 @@ struct AttachmentSaveButton: View {
     let fileName: String
     let mintOriginal: @MainActor () async throws -> String
     var withLabel = false
+    /// Puts save in a menu with delete.
+    var onDelete: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
+    @State private var confirmDelete = false
     @State private var saving = false
     @State private var failed = false
     @State private var savedURL: URL?
@@ -252,34 +265,59 @@ struct AttachmentSaveButton: View {
         let label = AppStrings.translate(
             appLocale, failed ? "thread.mediaSaveFailed" : "thread.saveAttachment"
         )
-        Button {
-            failed = false
-            saving = true
-            Task { await save() }
-        } label: {
-            Group {
-                if saving {
-                    ProgressView().accessibilityLabel(AppStrings.translate(appLocale, "thread.savingAttachment"))
-                } else if withLabel {
-                    Label(label, systemImage: failed ? "arrow.clockwise" : "square.and.arrow.down")
-                        .font(.golos(13, weight: .semibold))
-                } else {
-                    Image(systemName: failed ? "exclamationmark.circle" : "square.and.arrow.down")
-                        .font(.scaled(IconSize.standard, weight: .medium))
-                        .accessibilityLabel(label)
+        Group {
+            if onDelete != nil {
+                Menu {
+                    Button(action: startSaving) { Label(label, systemImage: "square.and.arrow.down") }
+                    Button(role: .destructive) { confirmDelete = true } label: {
+                        Label(AppStrings.translate(appLocale, "thread.deleteFile"), systemImage: "trash")
+                    }
+                } label: {
+                    face(
+                        icon: failed ? "exclamationmark.circle" : "ellipsis",
+                        name: AppStrings.translate(appLocale, "thread.fileActions", ["name": fileName])
+                    )
+                }
+            } else {
+                let failedIcon = withLabel ? "arrow.clockwise" : "exclamationmark.circle"
+                Button(action: startSaving) {
+                    face(icon: failed ? failedIcon : "square.and.arrow.down", name: label)
                 }
             }
-            .foregroundStyle(BrandColor.ink)
-            .frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain)
         .disabled(saving || sharing)
+        .deleteFileDialog(isPresented: $confirmDelete, fileName: fileName) { onDelete?() }
         .sheet(isPresented: $sharing, onDismiss: {
             if let savedURL { try? FileManager.default.removeItem(at: savedURL.deletingLastPathComponent()) }
             savedURL = nil
         }) {
             if let savedURL { AttachmentShareSheet(url: savedURL) }
         }
+    }
+
+    private func face(icon: String, name: String) -> some View {
+        Group {
+            if saving {
+                ProgressView().accessibilityLabel(AppStrings.translate(appLocale, "thread.savingAttachment"))
+            } else if withLabel {
+                Label(name, systemImage: icon)
+                    .font(.golos(13, weight: .semibold))
+            } else {
+                Image(systemName: icon)
+                    .font(.scaled(IconSize.standard, weight: .medium))
+                    .accessibilityLabel(name)
+            }
+        }
+        .foregroundStyle(BrandColor.ink)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
+    private func startSaving() {
+        failed = false
+        saving = true
+        Task { await save() }
     }
 
     private func save() async {
@@ -309,6 +347,37 @@ struct AttachmentSaveButton: View {
         } catch {
             failed = true
         }
+    }
+}
+
+extension View {
+    /// Asks before deleting a file, since a deleted file can't be put back.
+    func deleteFileDialog(
+        isPresented: Binding<Bool>,
+        fileName: String?,
+        onConfirm: @escaping @MainActor () -> Void
+    ) -> some View {
+        modifier(DeleteFileDialogModifier(isPresented: isPresented, fileName: fileName, onConfirm: onConfirm))
+    }
+}
+
+private struct DeleteFileDialogModifier: ViewModifier {
+    let isPresented: Binding<Bool>
+    let fileName: String?
+    let onConfirm: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    func body(content: Content) -> some View {
+        content.confirmDialog(
+            AppStrings.translate(appLocale, "thread.deleteFileTitle"),
+            isPresented: isPresented,
+            message: fileName.map {
+                AppStrings.translate(appLocale, "thread.deleteFileNamedBody", ["name": $0])
+            } ?? AppStrings.translate(appLocale, "thread.deleteFileBody"),
+            confirmLabel: AppStrings.translate(appLocale, "thread.deleteFile"),
+            onConfirm: onConfirm
+        )
     }
 }
 

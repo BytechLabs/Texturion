@@ -690,7 +690,8 @@ internal fun ScopeDialog(
 internal fun BulkLabelSheet(
     title: String,
     loadTags: suspend () -> List<Tag>,
-    selectedLabelIds: List<List<String>>,
+    /** Null when the selected rows are not all loaded. */
+    selectedLabelIds: List<List<String>>?,
     onAdd: (Tag) -> Unit,
     onRemove: (Tag) -> Unit,
     onDismiss: () -> Unit,

@@ -473,7 +473,7 @@ describe("releasing a text-enabled number, when the server asks who is doing thi
     // this test fail on the wording before it ever pressed anything, and the thing
     // worth failing on is the DELETE.
     const submit = screen.getByRole("button", {
-      name: new RegExp(`^(${HANDOVER_CONFIRM_SUBMIT}|${HANDOVER_CONFIRM_SUBMITTING})$`),
+      name: new RegExp(`^(${sayEnglish(HANDOVER_CONFIRM_SUBMIT)}|${sayEnglish(HANDOVER_CONFIRM_SUBMITTING)})$`),
     });
     await act(async () => {
       fireEvent.click(submit);
@@ -484,7 +484,7 @@ describe("releasing a text-enabled number, when the server asks who is doing thi
       "a second DELETE went out at a number whose release was already asked for",
     ).toHaveBeenCalledOnce();
     // And it said so, rather than sitting there looking pressable.
-    expect(submit.textContent).toBe(HANDOVER_CONFIRM_SUBMITTING);
+    expect(submit.textContent).toBe(sayEnglish(HANDOVER_CONFIRM_SUBMITTING));
   });
 
   it("refreshes the order row it was reached from, not just the numbers list", async () => {

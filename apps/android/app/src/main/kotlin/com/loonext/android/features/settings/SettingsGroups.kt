@@ -5,9 +5,7 @@ package com.loonext.android.features.settings
  *
  * Hand-ported from packages/shared/src/settings-groups.ts; SettingsGroupsTest
  * pins this table to that one. Entries are the SHARED section ids, because the
- * shared "hours" id covers both Hours and Automatic texts here. A section this
- * phone does not have (Blocked numbers, History) is simply absent from the
- * rows, never from the table.
+ * shared "hours" id covers both Hours and Automatic texts here.
  */
 internal enum class SettingsGroup(
     val id: String,
@@ -32,6 +30,7 @@ internal val SettingsSection.sharedId: String
         SettingsSection.Templates -> "templates"
         SettingsSection.Team -> "team"
         SettingsSection.Numbers -> "numbers"
+        SettingsSection.BlockedNumbers -> "blockedNumbers"
         SettingsSection.Usage -> "usage"
         SettingsSection.Billing -> "billing"
         SettingsSection.Payments -> "payments"
@@ -39,6 +38,7 @@ internal val SettingsSection.sharedId: String
         SettingsSection.Ai -> "ai"
         SettingsSection.Profile -> "profile"
         SettingsSection.Devices -> "devices"
+        SettingsSection.AuditLog -> "history"
         SettingsSection.Help -> "help"
         SettingsSection.WhatsNew -> "whatsNew"
         SettingsSection.Webhooks -> "webhooks"

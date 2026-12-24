@@ -18,6 +18,7 @@ const state = {
     reason: string | null;
     blocked_by: string | null;
     created_at: string;
+    contact_name?: string | null;
   }[],
 };
 
@@ -60,9 +61,11 @@ describe("/settings/blocked-numbers", () => {
         reason: "Keeps calling at night",
         blocked_by: "u-1",
         created_at: "2026-01-02T10:00:00Z",
+        contact_name: "Dana Whitfield",
       },
     ];
     render(<BlockedNumbersPage />);
+    expect(screen.getByText("Dana Whitfield")).toBeInstanceOf(Element);
     expect(screen.getByText("(416) 555-0182")).toBeInstanceOf(Element);
     expect(screen.getByText(/Blocked by Priya Natarajan/)).toBeInstanceOf(Element);
     expect(screen.getByText("Reason: Keeps calling at night")).toBeInstanceOf(Element);

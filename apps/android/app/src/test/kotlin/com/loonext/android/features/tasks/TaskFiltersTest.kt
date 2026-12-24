@@ -33,6 +33,13 @@ class TaskFiltersTest {
     }
 
     @Test
+    fun `no status asks for open and done tasks`() {
+        val params = taskQueryParams(TaskListFilters(), status = null)
+        assertNull(params["status"])
+        assertEquals("all", params["assigned_user_id"])
+    }
+
+    @Test
     fun `unassigned names nobody`() {
         val params = taskQueryParams(TaskListFilters(assignee = ASSIGNEE_NONE), TaskStatus.OPEN)
         assertEquals("true", params["unassigned"])

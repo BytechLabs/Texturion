@@ -207,8 +207,7 @@ private struct ClosureForm: View {
                 Button(
                     saving ? t("common.saving") : t("settings.closedDatesAdd")
                 ) { save() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.filled)
                 Button(t("common.cancel")) { onCancel() }
             }
         }

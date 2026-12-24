@@ -1,5 +1,14 @@
 package com.loonext.android.features.thread
 
+import com.loonext.android.features.compose.BannerAction
+import com.loonext.android.features.compose.BannerFix
+import com.loonext.android.features.compose.ComposerBanner
+import com.loonext.android.features.compose.bannerFix
+import com.loonext.android.features.compose.nextCap
+import com.loonext.android.features.compose.offersCallInstead
+import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.features.settings.SettingsSection
+import com.loonext.android.features.settings.describeCapChange
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.showUndo
@@ -97,6 +106,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -172,11 +182,14 @@ import com.loonext.android.features.compose.IncomingShare
 import com.loonext.android.features.compose.stageIncomingShare
 import com.loonext.android.features.compose.DraftSuggestionsCache
 import com.loonext.android.features.compose.Nanp
+import com.loonext.android.features.compose.MAX_NOTE_FILES
 import com.loonext.android.features.compose.NoteFileUploader
 import com.loonext.android.features.compose.ThreadComposer
 import com.loonext.android.features.compose.WrapUpTranscriber
+import com.loonext.android.features.compose.rememberAttachmentPicker
 import com.loonext.android.features.compose.rememberComposerState
 import com.loonext.android.features.compose.selectComposerBanner
+import com.loonext.android.features.compose.stageNoteFiles
 import com.loonext.android.features.compose.usSendApproved
 import com.loonext.android.features.compose.usSuspended
 import com.loonext.android.features.compose.usTextingOff
@@ -205,10 +218,12 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import androidx.compose.ui.platform.LocalView
@@ -239,12 +254,10 @@ fun ThreadScreen(
     onOpenTask: ((taskId: String) -> Unit)? = null,
     /** Search-result jump: scroll to this message and flash it briefly. */
     highlightMessageId: String? = null,
-    /** Open the AI settings, offered under the drafts (MainActivity Overlay.Settings). */
-    onOpenAiSettings: (() -> Unit)? = null,
+    /** Open a settings page: what the business does, under the drafts, or the fix for a blocked text. */
+    onOpenSettings: (SettingsSection) -> Unit = {},
     /** #465: open the full contact screen from the conversation panel. */
     onOpenContact: ((contactId: String) -> Unit)? = null,
-    /** #726: where lead sources are managed; null for a role that cannot add one. */
-    onAddLeadSource: (() -> Unit)? = null,
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
     onShareConsumed: () -> Unit = {},
@@ -409,9 +422,8 @@ fun ThreadScreen(
                         findQuery = findQuery,
                         incomingShare = incomingShare,
                         onShareConsumed = onShareConsumed,
-                        onOpenAiSettings = onOpenAiSettings,
+                        onOpenSettings = onOpenSettings,
                         onOpenContact = onOpenContact,
-                        onAddLeadSource = onAddLeadSource,
                         onDialPhone = onDialPhone,
                         onTextPhone = onTextPhone,
                         onBack = onBack,
@@ -487,9 +499,8 @@ private fun ThreadLoaded(
     onOpenGallery: () -> Unit,
     onOpenConversation: ((conversationId: String) -> Unit)?,
     onOpenTask: ((taskId: String) -> Unit)?,
-    onOpenAiSettings: (() -> Unit)?,
+    onOpenSettings: (SettingsSection) -> Unit,
     onOpenContact: ((contactId: String) -> Unit)?,
-    onAddLeadSource: (() -> Unit)? = null,
     highlightMessageId: String? = null,
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
@@ -500,7 +511,8 @@ private fun ThreadLoaded(
     val haptics = rememberHaptics()
     val detail = controller.conversation ?: return
     val canLinkPhones = controller.canLinkMessagePhones && !detail.is_spam && detail.spam_suspected_at == null
-    val viewerReadOnly = me.memberships.firstOrNull { it.company_id == companyId }?.role == MemberRole.READ_ONLY
+    val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+    val viewerReadOnly = role == MemberRole.READ_ONLY
     val canContactPhone = detail.viewer_level == "text" && !viewerReadOnly
     var messagePhone by remember { mutableStateOf<String?>(null) }
     val selectMessagePhone: (String) -> Unit = remember { { messagePhone = it } }
@@ -745,6 +757,24 @@ private fun ThreadLoaded(
         Capability.CONVERSATIONS_NOTE,
     )
     var makeTaskFor by remember { mutableStateOf<Message?>(null) }
+    var deletingFile by remember { mutableStateOf<AttachmentSummary?>(null) }
+    var pickingFiles by remember { mutableStateOf(false) }
+    // Saved, because the camera can close this app while it takes the photo.
+    var addingFilesTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val noteIsFull = t("thread.attachLimitNote")
+    val photoReadFailed = t("thread.photoReadFailed")
+    val filePicker = rememberAttachmentPicker(
+        mimeTypes = arrayOf("*/*"),
+        onCameraError = { onNotice(photoReadFailed) },
+        onPick = { uris ->
+            addingFilesTo?.let { noteId ->
+                val alreadyOnNote = controller.messages.find { it.id == noteId }?.attachments?.size ?: 0
+                val staged = stageNoteFiles(context, uris, alreadyOnNote, locale)
+                staged.problems.forEach(onNotice)
+                controller.addFiles(noteId, staged.files)
+            }
+        },
+    )
     var quoteDraftOpen by remember(controller.conversationId) { mutableStateOf(false) }
 
     // #520: is there a job on this thread due TODAY? Asked here rather than in
@@ -993,6 +1023,8 @@ private fun ThreadLoaded(
                                         repo.attachmentUrl(companyId, id, "original").url
                                     },
                                     onOpenAttachment = onOpenAttachment,
+                                    onDeleteFile = if (canWrite) ({ deletingFile = it }) else null,
+                                    gettingFiles = message.id in controller.notesGettingFiles,
                                     onOpenTask = onOpenTask,
                                 )
                             }
@@ -1353,16 +1385,60 @@ private fun ThreadLoaded(
             )
         }
 
-        val hintAt = detail.opt_out_hint_at
-        if (hintAt != null && !viewerReadOnly) {
-            Row(Modifier.padding(horizontal = 8.dp)) {
-                TextButton(onClick = { controller.resolveOptOutHint(hintAt, true) }) {
-                    Text(t("thread.optOutHintConfirm"))
-                }
-                TextButton(onClick = { controller.resolveOptOutHint(hintAt, false) }) {
-                    Text(t("thread.optOutHintDismiss"))
+        val capMultiplier = controller.company?.overageCapMultiplier
+        val fix = banner?.let { bannerFix(it, role, capMultiplier) }
+        var openingPayment by remember { mutableStateOf(false) }
+        var confirmingOptIn by remember { mutableStateOf(false) }
+        var raisingCap by remember { mutableStateOf(false) }
+        val runFix: (BannerFix) -> Unit = { chosen ->
+            when (chosen) {
+                BannerFix.RemoveOptOut -> confirmingOptIn = true
+                BannerFix.OpenBilling -> onOpenSettings(SettingsSection.Billing)
+                BannerFix.AddUsTexting -> onOpenSettings(SettingsSection.Numbers)
+                BannerFix.RaiseCap -> raisingCap = true
+                BannerFix.UpdatePayment -> scope.launch {
+                    openingPayment = true
+                    try {
+                        openExternal(context, SettingsRepository(graph.api).billingPortal(companyId).url)
+                    } catch (cause: CancellationException) {
+                        throw cause
+                    } catch (cause: Exception) {
+                        onNotice(cause.userMessage(locale))
+                    } finally {
+                        openingPayment = false
+                    }
                 }
             }
+        }
+        val hintAt = detail.opt_out_hint_at
+        val bannerActions = buildList {
+            if (fix != null) {
+                add(BannerAction(fix.labelKey, enabled = !openingPayment) { runFix(fix) })
+            }
+            if (banner is ComposerBanner.OptOutHint && hintAt != null) {
+                add(BannerAction("thread.optOutHintConfirm") { controller.resolveOptOutHint(hintAt, true) })
+                add(BannerAction("thread.optOutHintDismiss") { controller.resolveOptOutHint(hintAt, false) })
+            }
+            // #106: calling is outreach like texting, so a notes-only member
+            // gets no control the API would refuse.
+            if (banner != null && offersCallInstead(banner) && detail.viewer_level == "text") {
+                add(BannerAction("thread.callThemInstead") { placeCall() })
+            }
+        }
+        if (confirmingOptIn) {
+            RemoveOptOutDialog(controller, onDismiss = { confirmingOptIn = false })
+        }
+        nextCap(capMultiplier)?.takeIf { raisingCap }?.let { next ->
+            RaiseCapDialog(
+                current = capMultiplier,
+                next = next,
+                includedSegments = controller.usage?.included_segments ?: 0,
+                save = { patch ->
+                    SettingsRepository(graph.api).updateCompany(companyId, patch)
+                    controller.refreshGates()
+                },
+                onDismiss = { raisingCap = false },
+            )
         }
 
         ThreadComposer(
@@ -1435,10 +1511,9 @@ private fun ThreadLoaded(
             // send, and the reply they send twenty times a day should not be
             // wherever its name happens to fall.
             loadTemplates = { repo.templates(companyId, byUse = true).data },
-            onOpenAiSettings = onOpenAiSettings,
-            // #106: calling is outreach like texting, so a notes-only member
-            // gets no control the API would refuse.
-            onCallInstead = if (detail.viewer_level == "text") ({ placeCall() }) else null,
+            onOpenAiSettings = { onOpenSettings(SettingsSection.Ai) },
+            bannerFix = fix,
+            bannerActions = bannerActions,
             // #253: the honest banner told them exactly what is wrong; without
             // this it is still a dead end. Reads the recent-failure ring at TAP
             // time, not at render — the useful errors are the ones that happened
@@ -1525,6 +1600,19 @@ private fun ThreadLoaded(
                 actionsFor = null
                 makeTaskFor = message
             },
+            onAddFiles = if (canWrite) {
+                {
+                    actionsFor = null
+                    if (message.attachments.size >= MAX_NOTE_FILES) {
+                        onNotice(noteIsFull)
+                    } else {
+                        addingFilesTo = message.id
+                        pickingFiles = true
+                    }
+                }
+            } else {
+                null
+            },
             onCopied = { onNotice(copiedCopy) },
             onDelete = if (canDelete) {
                 {
@@ -1535,6 +1623,15 @@ private fun ThreadLoaded(
                 null
             },
             onDismiss = { actionsFor = null },
+        )
+    }
+    if (pickingFiles) AddFilesSheet(filePicker, onDismiss = { pickingFiles = false })
+    deletingFile?.let { file ->
+        DeleteFileDialog(
+            file = file,
+            delete = controller::deleteFile,
+            onDeleted = { deletingFile = null },
+            onDismiss = { deletingFile = null },
         )
     }
     messagePhone?.takeIf { canLinkPhones }?.let { number ->
@@ -1615,12 +1712,7 @@ private fun ThreadLoaded(
                 }
             },
             calling = placingCall,
-            onAddLeadSource = onAddLeadSource?.let { open ->
-                {
-                    contactPanelOpen = false
-                    open()
-                }
-            },
+            canAddLeadSource = canAddLeadSource(role),
         )
     }
 
@@ -2136,20 +2228,66 @@ private fun ThreadHeader(
         )
     }
     if (confirmRevoke) {
-        ConfirmDialog(
-            title = t("thread.revokeTitle"),
-            body = t("thread.revokeBody"),
-            confirmLabel = t("thread.removeOptOut"),
-            onConfirm = {
-                haptics.confirm()
-                confirmRevoke = false
-                controller.setThreadOptOut(enabled = false)
-            },
-            onDismiss = {
-                confirmRevoke = false
-            },
-        )
+        RemoveOptOutDialog(controller, onDismiss = { confirmRevoke = false })
     }
+}
+
+@Composable
+private fun RemoveOptOutDialog(controller: ThreadController, onDismiss: () -> Unit) {
+    val haptics = rememberHaptics()
+    ConfirmDialog(
+        title = t("thread.revokeTitle"),
+        body = t("thread.revokeBody"),
+        confirmLabel = t("thread.removeOptOut"),
+        onConfirm = {
+            haptics.confirm()
+            onDismiss()
+            controller.setThreadOptOut(enabled = false)
+        },
+        onDismiss = onDismiss,
+    )
+}
+
+/** Asks first: a higher cap lets this month's bill grow. */
+@Composable
+private fun RaiseCapDialog(
+    current: Double?,
+    next: Double,
+    includedSegments: Long,
+    save: suspend (JsonObject) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val locale = LocalAppLocale.current
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val change = describeCapChange(current, next, includedSegments, locale)
+    ConfirmDialog(
+        title = change.title,
+        body = change.summary,
+        confirmLabel = t("thread.raiseCap"),
+        pending = saving,
+        error = error,
+        onDismiss = onDismiss,
+        onConfirm = {
+            saving = true
+            error = null
+            scope.launch {
+                try {
+                    save(buildJsonObject { put("overage_cap_multiplier", next) })
+                    haptics.confirm()
+                    onDismiss()
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    error = cause.userMessage(locale)
+                } finally {
+                    saving = false
+                }
+            }
+        },
+    )
 }
 
 /** Active-member picker with an Unassigned entry. */

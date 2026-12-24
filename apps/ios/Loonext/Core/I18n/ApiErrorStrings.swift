@@ -343,14 +343,8 @@ enum ApiErrorStrings {
                 "Custom fields must be a JSON object of text values.",
             "apiRefusals.contactImportTooManyOtherNumbers":
                 "Row {row} exceeds {limit} other phone numbers.",
-            "apiRefusals.exportFileNotFound":
-                "No such export file.",
-            "apiRefusals.exportFileSizeUnavailable":
-                "This file's size could not be read. Try again later.",
             "apiRefusals.noActiveSendingNumber":
                 "There is no active number available to send from.",
-            "apiRefusals.workspaceExportNotReady":
-                "No ready workspace export with that ID.",
             "apiErrors.unauthorized": "You're signed out. Sign in again to carry on.",
             "apiErrors.forbidden": "You don't have access to that.",
             "apiErrors.subscription_inactive": "Your subscription isn't active.",
@@ -723,14 +717,8 @@ enum ApiErrorStrings {
                 "Les champs personnalisés doivent être dans un objet JSON contenant des valeurs textuelles.",
             "apiRefusals.contactImportTooManyOtherNumbers":
                 "La ligne {row} contient plus de {limit} autres numéros de téléphone.",
-            "apiRefusals.exportFileNotFound":
-                "Ce fichier d’exportation est introuvable.",
-            "apiRefusals.exportFileSizeUnavailable":
-                "Impossible de lire la taille de ce fichier. Réessayez plus tard.",
             "apiRefusals.noActiveSendingNumber":
                 "Il n’y a aucun numéro actif pour envoyer ce texto.",
-            "apiRefusals.workspaceExportNotReady":
-                "Aucune exportation prête ne correspond à cet identifiant.",
             "apiErrors.unauthorized":
                 "Vous êtes déconnecté. Reconnectez-vous pour continuer.",
             "apiErrors.forbidden": "Vous n'avez pas accès à cela.",

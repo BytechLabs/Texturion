@@ -49,6 +49,9 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
+/** Apple makes the addresses at this domain and forwards them, so nobody can change one. */
+private const val APPLE_RELAY_DOMAIN = "@privaterelay.appleid.com"
+
 /**
  * Profile & account (#157): your display name (PATCH /v1/me), the theme
  * choice, who you're signed in as, and the two GoTrue account operations —
@@ -98,14 +101,15 @@ fun ProfileSection(scope: SettingsScope, workspaceName: String, onSignOut: () ->
 }
 
 @Composable
-private fun DisplayNameCard(scope: SettingsScope) {
-    var name by remember { mutableStateOf(scope.me.display_name) }
+internal fun DisplayNameCard(scope: SettingsScope) {
+    var savedName by remember { mutableStateOf(scope.me.display_name) }
+    var name by remember { mutableStateOf(savedName) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
     val trimmed = name.trim()
-    val dirty = trimmed != scope.me.display_name
+    val dirty = trimmed != savedName
     val valid = trimmed.length in 1..80
 
     SettingsCard(
@@ -134,6 +138,8 @@ private fun DisplayNameCard(scope: SettingsScope) {
                     coroutines.launch {
                         try {
                             scope.graph.meRepo.updateDisplayName(trimmed)
+                            savedName = trimmed
+                            scope.reloadMe()
                             scope.showMessage(
                                 AppStrings.translate(locale, "settingsMore.nameSaved"),
                             )
@@ -289,7 +295,7 @@ private fun ThemeCard(scope: SettingsScope) {
 }
 
 @Composable
-private fun AccountCard(scope: SettingsScope, authClient: SettingsAuthClient) {
+internal fun AccountCard(scope: SettingsScope, authClient: SettingsAuthClient) {
     val email by produceState<String?>(initialValue = null) {
         scope.graph.sessionStore.session.collect { value = it?.email }
     }
@@ -300,9 +306,15 @@ private fun AccountCard(scope: SettingsScope, authClient: SettingsAuthClient) {
         title = t("settingsMore.account"),
         description = signedInAs,
     ) {
-        ChangeEmailBlock(scope, authClient)
+        SettingsRowAnchor("change-email") {
+            if (email?.endsWith(APPLE_RELAY_DOMAIN, ignoreCase = true) == true) {
+                ReadOnlyLine(t("settings.emailRelayNote"))
+            } else {
+                ChangeEmailBlock(scope, authClient)
+            }
+        }
         Spacer(Modifier.height(16.dp))
-        ChangePasswordBlock(scope, authClient)
+        SettingsRowAnchor("change-password") { ChangePasswordBlock(scope, authClient) }
     }
 }
 
@@ -385,13 +397,25 @@ private fun ChangePasswordBlock(scope: SettingsScope, authClient: SettingsAuthCl
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
 
+    val hasPassword = scope.me.has_password
+
     if (!editing) {
         Column {
             OutlinedButton(onClick = { editing = true }) {
-                Text(t("settingsMore.changePassword"))
+                Text(
+                    if (hasPassword) t("settings.passwordChangeAction") else t("settings.passwordSetAction"),
+                )
             }
-            Spacer(Modifier.height(4.dp))
-            ReadOnlyLine(t("settingsMore.passwordOauthNote"))
+            linkedAccountsName(scope.me.linked_accounts)?.let { accounts ->
+                Spacer(Modifier.height(4.dp))
+                ReadOnlyLine(
+                    if (hasPassword) {
+                        t("settings.passwordAlsoAccounts", "accounts" to accounts)
+                    } else {
+                        t("settings.passwordOnlyAccounts", "accounts" to accounts)
+                    },
+                )
+            }
         }
         return
     }
@@ -422,8 +446,12 @@ private fun ChangePasswordBlock(scope: SettingsScope, authClient: SettingsAuthCl
                 nonce = ""
                 nonceNeeded = false
                 scope.showMessage(
-                    AppStrings.translate(locale, "settingsMore.passwordUpdated"),
+                    AppStrings.translate(
+                        locale,
+                        if (hasPassword) "settingsMore.passwordUpdated" else "settings.passwordSet",
+                    ),
                 )
+                scope.reloadMe()
             } catch (cause: ApiException) {
                 if (cause.code == REAUTHENTICATION_NEEDED && !nonceNeeded) {
                     // Stale session: GoTrue wants a fresh proof. Email the
@@ -492,6 +520,19 @@ private fun ChangePasswordBlock(scope: SettingsScope, authClient: SettingsAuthCl
                 if (saving) t("common.saving") else t("settingsMore.savePassword"),
             )
         }
+    }
+}
+
+/** "Google", "Google or Apple", or null for somebody who only has a password. */
+@Composable
+private fun linkedAccountsName(accounts: List<String>): String? {
+    val google = "google" in accounts
+    val apple = "apple" in accounts
+    return when {
+        google && apple -> t("settings.signInGoogleOrApple")
+        google -> "Google"
+        apple -> "Apple"
+        else -> null
     }
 }
 

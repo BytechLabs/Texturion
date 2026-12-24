@@ -2274,6 +2274,25 @@ describe("GET/PATCH /v1/numbers/:id/identity (#307)", () => {
     const audits = harness.rest.rows("audit_log");
     expect(JSON.stringify(audits)).toContain("number.identity_changed");
   });
+
+  it("ID-8: records that a greeting changed, never its words", async () => {
+    const harness = buildHarness(COMPANY_IDENTITY);
+    harness.rest.table("audit_log");
+    withNumber(harness);
+    const save = () =>
+      harness.request(`/v1/numbers/${ID}/identity`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voicemail_greeting: "You've reached the sales line." }),
+      });
+
+    await save();
+    await save();
+
+    const audits = harness.rest.rows("audit_log");
+    expect(audits).toHaveLength(1);
+    expect(audits[0].after).toEqual({ voicemail_greeting: "set" });
+  });
 });
 
 describe("GET /v1/numbers allowed actions (#722)", () => {

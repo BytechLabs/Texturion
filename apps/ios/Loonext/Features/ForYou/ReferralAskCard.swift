@@ -85,7 +85,7 @@ struct ReferralAskCard: View {
                                     action: onOpen
                                 )
                                     .font(.golos(13, weight: .medium))
-                                    .buttonStyle(.borderedProminent)
+                                    .buttonStyle(.filled)
                                 Button(
                                     AppStrings.translate(
                                         appLocale, ReferralShare.askDismissKey

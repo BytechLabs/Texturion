@@ -139,15 +139,7 @@ export const HANDOVER_CONFIRM_SUBMIT = "domain.handoverSubmit";
  * the sort of difference a retyped copy loses: `getByRole` matches the accessible
  * name exactly, so the two spellings are simply different buttons.
  */
-/*
- * #228: NOT a key, and that is a gap rather than a decision.
- *
- * No client has one for it — neither phone catalogue holds a handover
- * "confirming" state at all, so converting this means inventing a key in three
- * catalogues for a button label that shows for the length of one request. Left
- * English and counted, so the ledger keeps saying so.
- */
-export const HANDOVER_CONFIRM_SUBMITTING = "Confirming…";
+export const HANDOVER_CONFIRM_SUBMITTING = "domain.handoverSubmitting";
 
 /**
  * Only offered on the email path.

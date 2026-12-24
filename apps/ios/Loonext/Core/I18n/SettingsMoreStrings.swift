@@ -165,7 +165,7 @@ private let settingsMoreNumbersEn: [String: String] = [
     "settingsMore.statusSettingUp": "Setting up",
     "settingsMore.teammate": "Teammate",
     "settingsMore.thisNumber": "this number",
-    "settingsMore.typeToConfirm": "Type {number} to confirm",
+    "settingsMore.typeToConfirm": "Type {text} to confirm",
     "settingsMore.whatYouReach": "What you can reach",
     "settingsMore.whatYouReachDesc":
         "Some of this workspace's numbers are not shared with you. Here is "
@@ -231,7 +231,7 @@ private let settingsMoreNumbersFr: [String: String] = [
     "settingsMore.statusSettingUp": "Configuration en cours",
     "settingsMore.teammate": "Coéquipier",
     "settingsMore.thisNumber": "ce numéro",
-    "settingsMore.typeToConfirm": "Tapez {number} pour confirmer",
+    "settingsMore.typeToConfirm": "Tapez {text} pour confirmer",
     "settingsMore.whatYouReach": "Ce que vous pouvez joindre",
     "settingsMore.whatYouReachDesc":
         "Certains numéros de cet espace de travail ne sont pas partagés avec "
@@ -498,59 +498,43 @@ private let settingsMoreHoursFr: [String: String] = [
 // --------------------------------------------------------------------------
 
 private let settingsMorePickerEn: [String: String] = [
-    "settingsMore.areaCode": "Area code",
-    "settingsMore.containsDigits": "Contains digits",
-    "settingsMore.enterAreaCode": "Enter the 3-digit area code you want above.",
-    "settingsMore.inAreaCode": " in {areaCode}",
-    "settingsMore.maskedPick":
-        "Canadian numbers are assigned when the order goes through, so your "
-        + "pick here is the area code. There are numbers available{where}.",
-    "settingsMore.noNumberContains":
-        "No available number contains \"{digits}\". Loosen the filter or "
-        + "refresh for a new batch.",
-    "settingsMore.noNumbersBack":
-        "No numbers came back. Refresh for a new batch, or try another area "
-        + "code.",
-    "settingsMore.noNumbersIn":
-        "No numbers in {areaCode} right now. Nearby area codes usually have "
-        + "plenty.",
-    "settingsMore.ordering": "Ordering…",
-    "settingsMore.refresh": "Refresh",
-    "settingsMore.refreshList": "Refresh the list",
-    "settingsMore.showNearby": "Show nearby numbers",
-    "settingsMore.showingNearby":
-        "Showing nearby numbers. The exact area code is out of stock.",
-    "settingsMore.thatAreaCode": "that area code",
-    "settingsMore.useAreaCode": "Use area code {areaCode}",
+    "numberPicker.areaCode": "City or area code",
+    "numberPicker.exampleUs": "Denver or 720",
+    "numberPicker.exampleCa": "Toronto or 416",
+    "numberPicker.noMatch": "No US or Canadian area code matches that.",
+    "numberPicker.assigned": "You'll get a ({code}) number",
+    "numberPicker.assignedNearby": "No ({code}) numbers right now, so you'll get one nearby",
+    "numberPicker.assignedNote":
+        "Canadian carriers show the exact number once it's yours. If ({code}) "
+        + "runs out, you'll get one nearby.",
+    "numberPicker.nearby": "No ({code}) numbers right now. These are nearby.",
+    "numberPicker.none": "No numbers here right now. Try another city or area code.",
+    "numberPicker.noneWithDigits": "No numbers with {digits} right now. Try fewer digits.",
+    "numberPicker.more": "Show more",
+    "numberPicker.byDigits": "Search by digits",
+    "numberPicker.digits": "Digits you'd like",
+    "numberPicker.order": "Get this number",
+    "numberPicker.ordering": "Ordering…",
 ]
 
 private let settingsMorePickerFr: [String: String] = [
-    "settingsMore.areaCode": "Indicatif régional",
-    "settingsMore.containsDigits": "Contient les chiffres",
-    "settingsMore.enterAreaCode":
-        "Entrez ci-dessus l'indicatif régional à 3 chiffres que vous voulez.",
-    "settingsMore.inAreaCode": " dans le {areaCode}",
-    "settingsMore.maskedPick":
-        "Les numéros canadiens sont attribués au moment de la commande : "
-        + "votre choix ici est l'indicatif régional. Des numéros sont "
-        + "disponibles{where}.",
-    "settingsMore.noNumberContains":
-        "Aucun numéro disponible ne contient « {digits} ». Élargissez le "
-        + "filtre ou actualisez pour une nouvelle sélection.",
-    "settingsMore.noNumbersBack":
-        "Aucun numéro n'est revenu. Actualisez pour une nouvelle sélection ou "
-        + "essayez un autre indicatif régional.",
-    "settingsMore.noNumbersIn":
-        "Aucun numéro dans le {areaCode} en ce moment. Les indicatifs voisins "
-        + "en ont presque toujours.",
-    "settingsMore.ordering": "Commande en cours…",
-    "settingsMore.refresh": "Actualiser",
-    "settingsMore.refreshList": "Actualiser la liste",
-    "settingsMore.showNearby": "Montrer les numéros voisins",
-    "settingsMore.showingNearby":
-        "Voici des numéros voisins. L'indicatif exact est en rupture.",
-    "settingsMore.thatAreaCode": "cet indicatif régional",
-    "settingsMore.useAreaCode": "Utiliser l'indicatif {areaCode}",
+    "numberPicker.areaCode": "Ville ou indicatif régional",
+    "numberPicker.exampleUs": "Denver ou 720",
+    "numberPicker.exampleCa": "Toronto ou 416",
+    "numberPicker.noMatch": "Aucun indicatif régional américain ou canadien ne correspond.",
+    "numberPicker.assigned": "Vous aurez un numéro en ({code})",
+    "numberPicker.assignedNearby": "Aucun numéro en ({code}) en ce moment, vous en aurez donc un tout près",
+    "numberPicker.assignedNote":
+        "Les opérateurs canadiens montrent le numéro exact une fois qu'il est à vous. "
+        + "S'il n'y en a plus en ({code}), vous en aurez un tout près.",
+    "numberPicker.nearby": "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
+    "numberPicker.none": "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
+    "numberPicker.noneWithDigits": "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
+    "numberPicker.more": "En voir plus",
+    "numberPicker.byDigits": "Chercher par chiffres",
+    "numberPicker.digits": "Chiffres souhaités",
+    "numberPicker.order": "Obtenir ce numéro",
+    "numberPicker.ordering": "Commande en cours…",
 ]
 
 // --------------------------------------------------------------------------
@@ -674,74 +658,66 @@ private let settingsMoreOwnershipFr: [String: String] = [
 
 private let settingsMoreRegistrationEn: [String: String] = [
     "settingsMore.agoSuffix": " {ago}",
-    "settingsMore.businessIdentity": "Business identity",
-    "settingsMore.messagingCampaign": "Messaging campaign",
-    "settingsMore.newPinSent": "A new PIN is on its way.",
+    "settingsMore.businessIdentity": "Your business",
+    "settingsMore.messagingCampaign": "Your texts",
+    "settingsMore.newPinSent": "A new code is on its way.",
     "settingsMore.notNow": "Not now",
     "settingsMore.onlyAdminsRegistration": "Only owners and admins can change registration.",
-    "settingsMore.otpVerified": "Verified. The registry review continues.",
+    "settingsMore.otpVerified": "Verified. Carriers are reviewing your registration.",
     "settingsMore.regApproved": "Approved",
-    "settingsMore.regDraft": "Draft",
-    "settingsMore.regDraftLine": "Draft · not submitted yet",
+    "settingsMore.regDraftLine": "Not sent yet",
+    "settingsMore.regWaitsForBusiness": "Carriers read these once your business is approved",
     "settingsMore.regInReview": "In review",
     "settingsMore.regNotStarted": "Not started",
     "settingsMore.regRejected": "Rejected",
-    "settingsMore.registrationNotStarted":
-        "Registration hasn't started yet. It's created automatically when "
-        + "your subscription starts.",
     "settingsMore.registrationResubmitted": "Registration resubmitted.",
-    "settingsMore.resendPin": "Resend the PIN",
+    "settingsMore.resendPin": "Send a new code",
     "settingsMore.resubmitNoChanges": "Resubmit without changes",
     "settingsMore.resubmitRegistration": "Resubmit registration",
-    "settingsMore.sixDigitPin": "6-digit PIN",
+    "settingsMore.sixDigitPin": "6-digit code",
     "settingsMore.solePropPin":
-        "One more step: the registry texted a 6-digit PIN to your registered "
-        + "mobile to confirm it's really you.",
+        "We texted a 6-digit code to your mobile. Enter it to finish registering.",
     "settingsMore.submitRegistration": "Submit registration",
-    "settingsMore.submittedSuffix": " · submitted {ago}",
+    "settingsMore.submittedSuffix": ", sent {ago}",
     "settingsMore.textingRegistration": "Texting registration",
     "settingsMore.textingRegistrationDesc":
-        "US carriers require every business texter to register (10DLC). "
-        + "Approval usually takes a few days; texting US numbers starts once "
-        + "both steps are approved.",
+        "US carriers must approve your business before you can text US numbers. "
+        + "It usually takes a few days.",
     "settingsMore.usTexting": "US texting",
 ]
 
 private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.agoSuffix": " {ago}",
-    "settingsMore.businessIdentity": "Identité de l'entreprise",
-    "settingsMore.messagingCampaign": "Campagne de messagerie",
-    "settingsMore.newPinSent": "Un nouveau NIP est en route.",
+    "settingsMore.businessIdentity": "Votre entreprise",
+    "settingsMore.messagingCampaign": "Vos textos",
+    "settingsMore.newPinSent": "Un nouveau code est en route.",
     "settingsMore.notNow": "Pas maintenant",
     "settingsMore.onlyAdminsRegistration":
         "Seuls les propriétaires et les admins peuvent modifier "
         + "l'inscription.",
-    "settingsMore.otpVerified": "Vérifié. La révision du registre se poursuit.",
+    "settingsMore.otpVerified": "Vérifié. Les fournisseurs examinent votre inscription.",
     "settingsMore.regApproved": "Approuvé",
-    "settingsMore.regDraft": "Brouillon",
-    "settingsMore.regDraftLine": "Brouillon · pas encore soumis",
+    "settingsMore.regDraftLine": "Pas encore envoyé",
+    "settingsMore.regWaitsForBusiness":
+        "Les opérateurs les lisent une fois votre entreprise approuvée",
     "settingsMore.regInReview": "En révision",
     "settingsMore.regNotStarted": "Pas commencé",
     "settingsMore.regRejected": "Refusé",
-    "settingsMore.registrationNotStarted":
-        "L'inscription n'a pas encore commencé. Elle est créée "
-        + "automatiquement au début de votre abonnement.",
     "settingsMore.registrationResubmitted": "Inscription soumise de nouveau.",
-    "settingsMore.resendPin": "Renvoyer le NIP",
+    "settingsMore.resendPin": "Envoyer un nouveau code",
     "settingsMore.resubmitNoChanges": "Soumettre de nouveau sans changement",
     "settingsMore.resubmitRegistration": "Soumettre l'inscription de nouveau",
-    "settingsMore.sixDigitPin": "NIP à 6 chiffres",
+    "settingsMore.sixDigitPin": "Code à 6 chiffres",
     "settingsMore.solePropPin":
-        "Une dernière étape : le registre a envoyé un NIP à 6 chiffres par "
-        + "texto à votre mobile inscrit pour confirmer que c'est bien vous.",
+        "Nous avons envoyé un code à 6 chiffres à votre mobile. Entrez-le pour "
+        + "terminer l'inscription.",
     "settingsMore.submitRegistration": "Soumettre l'inscription",
-    "settingsMore.submittedSuffix": " · soumis {ago}",
+    "settingsMore.submittedSuffix": ", envoyé {ago}",
     "settingsMore.textingRegistration": "Inscription pour les textos",
     "settingsMore.textingRegistrationDesc":
-        "Les fournisseurs américains exigent que chaque entreprise qui texte "
-        + "s'inscrive (10DLC). L'approbation prend généralement quelques jours "
-        + "; les textos vers les numéros américains démarrent une fois les deux "
-        + "étapes approuvées.",
+        "Les fournisseurs américains doivent approuver votre entreprise avant "
+        + "que vous puissiez texter des numéros américains. Cela prend "
+        + "généralement quelques jours.",
     "settingsMore.usTexting": "Textos vers les États-Unis",
 ]
 
@@ -753,7 +729,6 @@ private let settingsMoreProfileEn: [String: String] = [
     "settingsMore.account": "Account",
     "settingsMore.atLeast8": "At least 8 characters.",
     "settingsMore.changeEmail": "Change email",
-    "settingsMore.changePassword": "Change or set password",
     "settingsMore.codeFromEmail": "Code from the email",
     "settingsMore.emailConfirmSent":
         "Check both inboxes. Confirmation links went to your old and new "
@@ -763,9 +738,6 @@ private let settingsMoreProfileEn: [String: String] = [
     "settingsMore.nameSaved": "Name saved.",
     "settingsMore.newEmail": "New email",
     "settingsMore.newPassword": "New password",
-    "settingsMore.passwordOauthNote":
-        "If you signed up with Google or Apple, this sets a password you can "
-        + "also sign in with.",
     "settingsMore.passwordTooShort": "Use at least 8 characters.",
     "settingsMore.passwordUpdated": "Password updated.",
     "settingsMore.reauthCodeNote":
@@ -787,7 +759,6 @@ private let settingsMoreProfileFr: [String: String] = [
     "settingsMore.account": "Compte",
     "settingsMore.atLeast8": "Au moins 8 caractères.",
     "settingsMore.changeEmail": "Changer le courriel",
-    "settingsMore.changePassword": "Changer ou définir le mot de passe",
     "settingsMore.codeFromEmail": "Code reçu par courriel",
     "settingsMore.emailConfirmSent":
         "Vérifiez les deux boîtes de réception. Des liens de confirmation ont "
@@ -798,9 +769,6 @@ private let settingsMoreProfileFr: [String: String] = [
     "settingsMore.nameSaved": "Nom enregistré.",
     "settingsMore.newEmail": "Nouveau courriel",
     "settingsMore.newPassword": "Nouveau mot de passe",
-    "settingsMore.passwordOauthNote":
-        "Si vous vous êtes inscrit avec Google ou Apple, ceci définit un mot "
-        + "de passe avec lequel vous pourrez aussi vous connecter.",
     "settingsMore.passwordTooShort": "Utilisez au moins 8 caractères.",
     "settingsMore.passwordUpdated": "Mot de passe mis à jour.",
     "settingsMore.reauthCodeNote":
@@ -1273,6 +1241,38 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionNotificationsBlurb": "Email and push for new conversations",
     "settingsMore.sectionNumbers": "Numbers",
     "settingsMore.sectionNumbersBlurb": "Your numbers, ports, text-enablement, registration",
+    "settingsMore.sectionBlockedNumbers": "Blocked numbers",
+    "settingsMore.sectionBlockedNumbersBlurb": "Their texts and calls go straight to spam",
+    "settingsMore.blockedNumbersIntro": "Texts and calls from these numbers go straight to spam.",
+    "settingsMore.blockedNumbersEmpty": "No blocked numbers",
+    "settingsMore.blockedNumbersEmptyBody":
+        "Texts and calls from a number you block go straight to spam. Block one "
+        + "from its conversation or contact page.",
+    "settingsMore.blockedNumbersBy": "Blocked by {name}, {date}",
+    "settingsMore.blockedNumbersOn": "Blocked {date}",
+    "settingsMore.blockedNumbersReason": "Reason: {reason}",
+    "settingsMore.blockedNumbersUnblock": "Unblock",
+    "settingsMore.blockedNumbersBlock": "Block",
+    "settingsMore.sectionAuditLog": "Audit log",
+    "settingsMore.sectionAuditLogBlurb": "Who changed what in the last 12 months",
+    "settingsMore.auditPerson": "Person",
+    "settingsMore.auditChange": "Change",
+    "settingsMore.auditAllChanges": "All changes",
+    "settingsMore.auditWhen": "When",
+    "settingsMore.auditAnyTime": "Any time",
+    "settingsMore.auditLastWeek": "Last 7 days",
+    "settingsMore.auditKindTeam": "Team",
+    "settingsMore.auditKindCustomers": "Customers",
+    "settingsMore.auditKindDeletions": "Deletions and exports",
+    "settingsMore.auditKindNumbers": "Phone numbers",
+    "settingsMore.auditKindSettings": "Settings",
+    "settingsMore.auditKindBilling": "Billing and account",
+    "settingsMore.auditShowOlder": "Show older",
+    "settingsMore.auditEmpty": "No changes yet",
+    "settingsMore.auditEmptyBody":
+        "Changes to your team, numbers and settings show up here.",
+    "settingsMore.auditNoMatch": "No changes match",
+    "settingsMore.auditExported": "Audit log saved",
     "settingsMore.sectionPayments": "Getting paid",
     "settingsMore.sectionPaymentsBlurb":
         "Take a deposit or a final payment straight from a conversation",
@@ -1335,6 +1335,40 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionNumbers": "Numéros",
     "settingsMore.sectionNumbersBlurb":
         "Vos numéros, transferts, activation des textos, inscription",
+    "settingsMore.sectionBlockedNumbers": "Numéros bloqués",
+    "settingsMore.sectionBlockedNumbersBlurb": "Leurs textos et appels vont aux pourriels",
+    "settingsMore.blockedNumbersIntro":
+        "Les textos et appels de ces numéros vont directement aux pourriels.",
+    "settingsMore.blockedNumbersEmpty": "Aucun numéro bloqué",
+    "settingsMore.blockedNumbersEmptyBody":
+        "Les textos et appels d’un numéro bloqué vont directement aux pourriels. "
+        + "Bloquez-en un depuis sa conversation ou sa fiche client.",
+    "settingsMore.blockedNumbersBy": "Bloqué par {name}, {date}",
+    "settingsMore.blockedNumbersOn": "Bloqué le {date}",
+    "settingsMore.blockedNumbersReason": "Raison : {reason}",
+    "settingsMore.blockedNumbersUnblock": "Débloquer",
+    "settingsMore.blockedNumbersBlock": "Bloquer",
+    "settingsMore.sectionAuditLog": "Journal d'audit",
+    "settingsMore.sectionAuditLogBlurb": "Qui a changé quoi depuis 12 mois",
+    "settingsMore.auditPerson": "Personne",
+    "settingsMore.auditChange": "Changement",
+    "settingsMore.auditAllChanges": "Tous les changements",
+    "settingsMore.auditWhen": "Quand",
+    "settingsMore.auditAnyTime": "N'importe quand",
+    "settingsMore.auditLastWeek": "7 derniers jours",
+    "settingsMore.auditKindTeam": "Équipe",
+    "settingsMore.auditKindCustomers": "Clients",
+    "settingsMore.auditKindDeletions": "Suppressions et exportations",
+    "settingsMore.auditKindNumbers": "Numéros de téléphone",
+    "settingsMore.auditKindSettings": "Paramètres",
+    "settingsMore.auditKindBilling": "Facturation et compte",
+    "settingsMore.auditShowOlder": "Afficher plus ancien",
+    "settingsMore.auditEmpty": "Aucun changement pour l'instant",
+    "settingsMore.auditEmptyBody":
+        "Les changements à votre équipe, à vos numéros et à vos paramètres "
+        + "apparaissent ici.",
+    "settingsMore.auditNoMatch": "Aucun changement ne correspond",
+    "settingsMore.auditExported": "Journal d'audit enregistré",
     "settingsMore.sectionPayments": "Encaisser les paiements",
     "settingsMore.sectionPaymentsBlurb":
         "Prenez un acompte ou un paiement final directement depuis une "
@@ -1459,6 +1493,24 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
         + "six-digit code it shows. We will give you backup codes for the day "
         + "you lose the phone.",
     "settingsMore.twoFactorOff": "Two-factor authentication is off.",
+    "settingsMore.graceDays": "{count} days",
+    "settingsMore.graceLabel": "Time to set it up",
+    "settingsMore.graceNone": "None, starts now",
+    "settingsMore.graceNoneWarning":
+        "Anyone without it is locked out until they set it up.",
+    "settingsMore.graceNoneYou": "You don't have it yet.",
+    "settingsMore.requireTwoFactor": "Require two-factor for everyone",
+    "settingsMore.requireTwoFactorBody":
+        "We email everyone the deadline and how to set it up. After that, nobody "
+        + "gets in without it.",
+    "settingsMore.requireTwoFactorConfirm": "Require two-factor",
+    "settingsMore.requireTwoFactorOff":
+        "Without it, a stolen password is enough to text your customers as you.",
+    "settingsMore.requireTwoFactorTitle": "Require two-factor for everyone?",
+    "settingsMore.securityTitle": "Security",
+    "settingsMore.twoFactorInForce": "Nobody gets in without it.",
+    "settingsMore.twoFactorRequiredFrom": "Required from {when}.",
+    "settingsMore.twoFactorTeamReady": "{enrolled} of {total} people have set it up.",
     "settingsMore.twoFactorOn": "Two-factor authentication is on.",
     "settingsMore.twoFactorTitle": "Two-factor authentication",
 ]
@@ -1534,6 +1586,24 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
         + "donnerons des codes de secours pour le jour où vous perdrez le "
         + "téléphone.",
     "settingsMore.twoFactorOff": "L'authentification à deux facteurs est désactivée.",
+    "settingsMore.graceDays": "{count} jours",
+    "settingsMore.graceLabel": "Délai pour la configurer",
+    "settingsMore.graceNone": "Aucun, dès maintenant",
+    "settingsMore.graceNoneWarning":
+        "Toute personne qui ne l'a pas est bloquée jusqu'à ce qu'elle la configure.",
+    "settingsMore.graceNoneYou": "Vous ne l'avez pas encore.",
+    "settingsMore.requireTwoFactor": "Exiger la double authentification pour tout le monde",
+    "settingsMore.requireTwoFactorBody":
+        "Nous envoyons à tout le monde la date limite et la marche à suivre par "
+        + "courriel. Ensuite, personne n'entre sans elle.",
+    "settingsMore.requireTwoFactorConfirm": "Exiger",
+    "settingsMore.requireTwoFactorOff":
+        "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
+    "settingsMore.requireTwoFactorTitle": "Exiger la double authentification pour tout le monde ?",
+    "settingsMore.securityTitle": "Sécurité",
+    "settingsMore.twoFactorInForce": "Personne n'entre sans elle.",
+    "settingsMore.twoFactorRequiredFrom": "Exigée à partir du {when}.",
+    "settingsMore.twoFactorTeamReady": "{enrolled} personnes sur {total} l'ont configurée.",
     "settingsMore.twoFactorOn": "L'authentification à deux facteurs est active.",
     "settingsMore.twoFactorTitle": "Authentification à deux facteurs",
 ]
@@ -2050,12 +2120,17 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
 
 private let settingsMoreIosRegistrationEn: [String: String] = [
     "settingsMore.businessNumberLabel": "Business number",
-    "settingsMore.campaignIntro":
-        "How customers ask you to text them, and two texts you actually "
-        + "send. Carriers read these.",
+    "settingsMore.campaignIntro": "What carriers read about your texts",
     "settingsMore.contactEmail": "Contact email",
     "settingsMore.contactPhone": "Contact phone",
     "settingsMore.editDetails": "Edit your details",
+    "settingsMore.enterDetails": "Enter your details",
+    "settingsMore.editTexts": "Edit your texts",
+    "settingsMore.hasEin": "Do you have an EIN?",
+    "settingsMore.hasBusinessNumber": "Do you have a business number?",
+    "settingsMore.hasIdYes": "Yes",
+    "settingsMore.hasIdNo": "No",
+    "settingsMore.oneNumberLimit": "Without one, carriers allow you a single phone number.",
     "settingsMore.einLabel": "EIN",
     "settingsMore.enterContactEmail": "Enter a contact email address.",
     "settingsMore.enterContactPhone": "Enter a contact phone number.",
@@ -2078,11 +2153,34 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
     "settingsMore.fieldStreet": "the street address",
     "settingsMore.fieldTooLong": "Keep {field} under {max} characters.",
     "settingsMore.fieldZip": "the ZIP code",
-    "settingsMore.firstName": "First name",
-    "settingsMore.howCustomersOptIn": "How customers opt in",
-    "settingsMore.industry": "Industry",
+    "settingsMore.firstName": "Legal first name",
+    "settingsMore.howCustomersOptIn": "How customers agree to texts",
+    "settingsMore.industry": "Kind of work",
+    "settingsMore.verticalProfessional": "Professional & home services",
+    "settingsMore.verticalConstruction": "Construction & trades",
+    "settingsMore.verticalAgriculture": "Agriculture & landscaping",
+    "settingsMore.verticalRetail": "Retail",
+    "settingsMore.verticalHospitality": "Hospitality, food & travel",
+    "settingsMore.verticalRealEstate": "Real estate & property",
+    "settingsMore.verticalHealthcare": "Healthcare & wellness",
+    "settingsMore.verticalTransportation": "Transportation & moving",
+    "settingsMore.verticalEducation": "Education",
+    "settingsMore.verticalFinancial": "Financial services",
+    "settingsMore.verticalInsurance": "Insurance",
+    "settingsMore.verticalLegal": "Legal",
+    "settingsMore.verticalTechnology": "Technology",
+    "settingsMore.verticalManufacturing": "Manufacturing",
+    "settingsMore.verticalEnergy": "Energy & utilities",
+    "settingsMore.verticalCommunication": "Communications & media",
+    "settingsMore.verticalEntertainment": "Entertainment & events",
+    "settingsMore.verticalHumanResources": "Staffing & HR",
+    "settingsMore.verticalPostal": "Postal & delivery",
+    "settingsMore.verticalNgo": "Nonprofit",
+    "settingsMore.verticalGovernment": "Government",
+    "settingsMore.verticalPolitical": "Political",
+    "settingsMore.verticalGambling": "Gambling",
     "settingsMore.knownBusinessName": "Business name customers know",
-    "settingsMore.lastName": "Last name",
+    "settingsMore.lastName": "Legal last name",
     "settingsMore.legalBusinessName": "Legal business name",
     "settingsMore.mobileForCode": "Mobile for the verification text",
     "settingsMore.optInTooLong": "Keep the opt-in description under 2,048 characters.",
@@ -2093,9 +2191,19 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
     "settingsMore.provinceLabel": "Province",
     "settingsMore.registrationSubmitted":
         "Submitted. We'll email you when carriers approve it.",
-    "settingsMore.registryExactly": "These go to the carrier registry exactly as typed.",
-    "settingsMore.sampleText1": "Sample text 1",
-    "settingsMore.sampleText2": "Sample text 2",
+    "settingsMore.sampleText1": "A text you'd send",
+    "settingsMore.sampleText2": "Another text you'd send",
+    "settingsMore.changeCarrierTexts": "Change",
+    "settingsMore.defaultOptIn":
+        "Customers text or call our business, ask us to text them in person or "
+        + "by phone, or request a text on our website. We never send marketing "
+        + "blasts.",
+    "settingsMore.defaultSample1":
+        "Hi, it's {name}. We can fit you in tomorrow between 9 and 11am. Does "
+        + "that still work for you?",
+    "settingsMore.defaultSample2":
+        "{name} here. Your quote is ready. Reply YES to book it, or text us with "
+        + "any questions.",
     "settingsMore.sampleTooLong": "Keep each sample under 1,024 characters.",
     "settingsMore.sampleTooShort":
         "Each sample needs at least 20 characters: a real text you'd send.",
@@ -2107,12 +2215,18 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
 
 private let settingsMoreIosRegistrationFr: [String: String] = [
     "settingsMore.businessNumberLabel": "Numéro d'entreprise",
-    "settingsMore.campaignIntro":
-        "Comment vos clients vous demandent de leur écrire, et deux textos "
-        + "que vous envoyez vraiment. Les fournisseurs les lisent.",
+    "settingsMore.campaignIntro": "Ce que les fournisseurs lisent sur vos textos",
     "settingsMore.contactEmail": "Courriel de contact",
     "settingsMore.contactPhone": "Téléphone de contact",
     "settingsMore.editDetails": "Modifier vos renseignements",
+    "settingsMore.enterDetails": "Entrer vos renseignements",
+    "settingsMore.editTexts": "Modifier vos textos",
+    "settingsMore.hasEin": "Avez-vous un EIN ?",
+    "settingsMore.hasBusinessNumber": "Avez-vous un numéro d'entreprise ?",
+    "settingsMore.hasIdYes": "Oui",
+    "settingsMore.hasIdNo": "Non",
+    "settingsMore.oneNumberLimit":
+        "Sans cela, les fournisseurs vous permettent un seul numéro de téléphone.",
     "settingsMore.einLabel": "EIN",
     "settingsMore.enterContactEmail": "Entrez une adresse courriel de contact.",
     "settingsMore.enterContactPhone": "Entrez un numéro de téléphone de contact.",
@@ -2138,11 +2252,34 @@ private let settingsMoreIosRegistrationFr: [String: String] = [
     "settingsMore.fieldStreet": "l'adresse",
     "settingsMore.fieldTooLong": "Limitez {field} à {max} caractères.",
     "settingsMore.fieldZip": "le code ZIP",
-    "settingsMore.firstName": "Prénom",
-    "settingsMore.howCustomersOptIn": "Comment les clients donnent leur accord",
-    "settingsMore.industry": "Secteur d'activité",
+    "settingsMore.firstName": "Prénom légal",
+    "settingsMore.howCustomersOptIn": "Comment vos clients acceptent les textos",
+    "settingsMore.industry": "Type de travail",
+    "settingsMore.verticalProfessional": "Services professionnels et à domicile",
+    "settingsMore.verticalConstruction": "Construction et métiers",
+    "settingsMore.verticalAgriculture": "Agriculture et aménagement paysager",
+    "settingsMore.verticalRetail": "Commerce de détail",
+    "settingsMore.verticalHospitality": "Hôtellerie, restauration et voyage",
+    "settingsMore.verticalRealEstate": "Immobilier et gestion immobilière",
+    "settingsMore.verticalHealthcare": "Santé et mieux-être",
+    "settingsMore.verticalTransportation": "Transport et déménagement",
+    "settingsMore.verticalEducation": "Éducation",
+    "settingsMore.verticalFinancial": "Services financiers",
+    "settingsMore.verticalInsurance": "Assurance",
+    "settingsMore.verticalLegal": "Droit",
+    "settingsMore.verticalTechnology": "Technologie",
+    "settingsMore.verticalManufacturing": "Fabrication",
+    "settingsMore.verticalEnergy": "Énergie et services publics",
+    "settingsMore.verticalCommunication": "Communications et médias",
+    "settingsMore.verticalEntertainment": "Divertissement et événements",
+    "settingsMore.verticalHumanResources": "Dotation et ressources humaines",
+    "settingsMore.verticalPostal": "Services postaux et livraison",
+    "settingsMore.verticalNgo": "Organisme sans but lucratif",
+    "settingsMore.verticalGovernment": "Gouvernement",
+    "settingsMore.verticalPolitical": "Politique",
+    "settingsMore.verticalGambling": "Jeux d'argent",
     "settingsMore.knownBusinessName": "Nom d'entreprise que les clients connaissent",
-    "settingsMore.lastName": "Nom de famille",
+    "settingsMore.lastName": "Nom de famille légal",
     "settingsMore.legalBusinessName": "Dénomination sociale",
     "settingsMore.mobileForCode": "Mobile pour le texto de vérification",
     "settingsMore.optInTooLong": "Limitez la description du consentement à 2 048 caractères.",
@@ -2153,11 +2290,19 @@ private let settingsMoreIosRegistrationFr: [String: String] = [
     "settingsMore.provinceLabel": "Province",
     "settingsMore.registrationSubmitted":
         "Soumis. Nous vous écrirons quand les fournisseurs l'approuveront.",
-    "settingsMore.registryExactly":
-        "Ces renseignements sont transmis au registre des fournisseurs "
-        + "exactement comme vous les tapez.",
-    "settingsMore.sampleText1": "Exemple de texto 1",
-    "settingsMore.sampleText2": "Exemple de texto 2",
+    "settingsMore.sampleText1": "Un texto que vous enverriez",
+    "settingsMore.sampleText2": "Un autre texto que vous enverriez",
+    "settingsMore.changeCarrierTexts": "Modifier",
+    "settingsMore.defaultOptIn":
+        "Customers text or call our business, ask us to text them in person or "
+        + "by phone, or request a text on our website. We never send marketing "
+        + "blasts.",
+    "settingsMore.defaultSample1":
+        "Hi, it's {name}. We can fit you in tomorrow between 9 and 11am. Does "
+        + "that still work for you?",
+    "settingsMore.defaultSample2":
+        "{name} here. Your quote is ready. Reply YES to book it, or text us with "
+        + "any questions.",
     "settingsMore.sampleTooLong": "Limitez chaque exemple à 1 024 caractères.",
     "settingsMore.sampleTooShort":
         "Chaque exemple doit compter au moins 20 caractères : un vrai texto "
@@ -2215,13 +2360,22 @@ private let settingsMoreIosPortFr: [String: String] = [
 ]
 
 private let settingsMoreIosExportEn: [String: String] = [
-    "settingsMore.dataExport": "Data export",
+    "settingsMore.usageExportTitle": "Usage export",
     "settingsMore.exportAlreadyBuilding":
-        "One is already being put together. It will appear under Data "
-        + "export.",
-    "settingsMore.exportBuildingNow":
-        "Usually ready within 15 minutes. It will appear under Data export.",
+        "Another one is still being put together. Ask again once it's ready.",
     "settingsMore.exportCheckAgain": "Check again",
+    "settingsMore.exportDataTitle": "Export your data",
+    "settingsMore.exportDataDescription":
+        "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every "
+        + "photo, file and voicemail in a folder for each contact.",
+    "settingsMore.exportDataAction": "Export my data",
+    "settingsMore.exportDataBuilding": "Putting it together. We'll email you when it's ready.",
+    "settingsMore.exportDataFailed": "The last export didn't finish. Try again.",
+    "settingsMore.exportDataDownload": "Download",
+    "settingsMore.exportDataDownloadSize": "Download ({size})",
+    "settingsMore.exportDataDownloadPart": "Download {number} of {total} ({size})",
+    "settingsMore.exportDataKept": "Made on {made}. We delete it on {deleted}.",
+    "settingsMore.exportDataAgain": "Make a new one",
     "settingsMore.exportDidNotFinish": "It didn't finish. Ask for another one.",
     "settingsMore.exportFrom": "From",
     "settingsMore.exportLinksExpired":
@@ -2238,22 +2392,29 @@ private let settingsMoreIosExportEn: [String: String] = [
         "Your texts, calls and storage for a period, as a file for whoever "
         + "does your books.",
     "settingsMore.exportUsageNote":
-        "It counts what we measured — it is not a copy of your Stripe "
-        + "invoice, and nothing on it is priced. It is put together in the "
-        + "background and appears under Data export.",
+        "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
     "settingsMore.startIt": "Start it",
     "settingsMore.starting": "Starting…",
 ]
 
 private let settingsMoreIosExportFr: [String: String] = [
-    "settingsMore.dataExport": "Exportation de données",
+    "settingsMore.usageExportTitle": "Exportation de l'utilisation",
     "settingsMore.exportAlreadyBuilding":
-        "Une exportation est déjà en préparation. Elle apparaîtra sous "
-        + "Exportation de données.",
-    "settingsMore.exportBuildingNow":
-        "Généralement prête dans les 15 minutes. Elle apparaîtra sous Exportation de "
-        + "données.",
+        "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
     "settingsMore.exportCheckAgain": "Vérifier de nouveau",
+    "settingsMore.exportDataTitle": "Exporter vos données",
+    "settingsMore.exportDataDescription":
+        "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et "
+        + "chaque photo, fichier et message vocal dans un dossier par client.",
+    "settingsMore.exportDataAction": "Exporter mes données",
+    "settingsMore.exportDataBuilding": "En préparation. Nous vous écrirons quand ce sera prêt.",
+    "settingsMore.exportDataFailed":
+        "La dernière exportation ne s'est pas terminée. Réessayez.",
+    "settingsMore.exportDataDownload": "Télécharger",
+    "settingsMore.exportDataDownloadSize": "Télécharger ({size})",
+    "settingsMore.exportDataDownloadPart": "Télécharger {number} sur {total} ({size})",
+    "settingsMore.exportDataKept": "Créée le {made}. Nous la supprimons le {deleted}.",
+    "settingsMore.exportDataAgain": "En créer une nouvelle",
     "settingsMore.exportDidNotFinish": "Elle n'a pas abouti. Demandez-en une autre.",
     "settingsMore.exportFrom": "Du",
     "settingsMore.exportLinksExpired":
@@ -2271,10 +2432,8 @@ private let settingsMoreIosExportFr: [String: String] = [
         "Vos textos, vos appels et votre stockage pour une période, sous "
         + "forme de fichier pour la personne qui tient vos livres.",
     "settingsMore.exportUsageNote":
-        "Le fichier compte ce que nous avons mesuré — ce n'est pas une "
-        + "copie de votre facture Stripe, et rien n'y est chiffré en dollars. "
-        + "Il est assemblé en arrière-plan et apparaît sous Exportation de "
-        + "données.",
+        "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas "
+        + "une copie de votre facture Stripe.",
     "settingsMore.startIt": "Lancer",
     "settingsMore.starting": "Démarrage…",
 ]

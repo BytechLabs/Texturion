@@ -130,8 +130,7 @@ enum InboxStrings {
             "inbox.filterGroupLine": "Line",
             "inbox.filterAnyLine": "Any line",
             "inbox.filterAnyTag": "Any tag",
-            "inbox.filterNoTags":
-                "No tags yet. Add tags from a conversation on the web.",
+            "inbox.filterNoTags": "No tags yet. Add them from a conversation.",
             "inbox.youSuffix": " (you)",
 
             // --- Global search ----------------------------------------------------
@@ -152,8 +151,6 @@ enum InboxStrings {
             // --- The multi-select bar (#275) ----------------------------------------
             "inbox.bulkClearSelectionAria": "Clear selection",
             "inbox.bulkMoreAria": "More bulk actions",
-            "inbox.bulkAssignTo": "Assign to {name}",
-            "inbox.bulkUnassign": "Unassign",
             "inbox.bulkSelectAllLoaded": "Select all {count} loaded",
             "inbox.bulkSelectAllMatching": "Select all matching this filter",
             "inbox.bulkMarkRead": "Mark read",
@@ -191,6 +188,16 @@ enum InboxStrings {
             "inbox.bulkVerbAssignedMany": "Assigned",
             "inbox.bulkVerbUnassignedOne": "Unassigned",
             "inbox.bulkVerbUnassignedMany": "Unassigned",
+            "inbox.bulkVerbTaggedOne": "Tagged",
+            "inbox.bulkVerbTaggedMany": "Tagged",
+            "inbox.bulkVerbUntaggedOne": "Removed the tag from",
+            "inbox.bulkVerbUntaggedMany": "Removed the tag from",
+            "inbox.bulkVerbDeletedOne": "Deleted",
+            "inbox.bulkVerbDeletedMany": "Deleted",
+            "inbox.bulkDeleteTitle": "Delete {count} conversations?",
+            "inbox.bulkDeleteBody":
+                "Their messages, calls and tasks go to the Trash for 30 days, and "
+                + "scheduled texts stop. A customer who texted STOP stays opted out.",
 
             // --- Saved views (#280) ---------------------------------------------------
             "inbox.viewsSave": "Save this view",
@@ -341,10 +348,7 @@ enum InboxStrings {
             "inbox.leadSourcesTitle": "Where your customers come from",
             "inbox.leadSourcesBreakdown": "New customers {new} · Returning customers {returning} · Your outreach {outreach}",
             "inbox.leadSourcesNoneSetUp":
-                "You haven't told us yet. Put a source on the numbers you "
-                + "advertise — the one on the truck, the one in the ad — and "
-                + "every call and text to them is counted from then on, with "
-                + "nobody tapping anything.",
+                "Add the places you advertise to see how many customers each one brings.",
             // #540: the door out of the paragraph above. Web has always had it;
             // both phones printed the instruction and offered no way to follow it.
             "inbox.leadSourcesSetOneUp": "Set one up",
@@ -612,9 +616,7 @@ enum InboxStrings {
             "inbox.filterGroupLine": "Ligne",
             "inbox.filterAnyLine": "Toutes les lignes",
             "inbox.filterAnyTag": "Toute étiquette",
-            "inbox.filterNoTags":
-                "Aucune étiquette pour l'instant. Ajoutez-en depuis une "
-                + "conversation sur le web.",
+            "inbox.filterNoTags": "Aucune étiquette pour l'instant. Ajoutez-en depuis une conversation.",
             "inbox.youSuffix": " (vous)",
 
             // --- Global search ----------------------------------------------------
@@ -635,8 +637,6 @@ enum InboxStrings {
             // --- The multi-select bar (#275) ----------------------------------------
             "inbox.bulkClearSelectionAria": "Effacer la sélection",
             "inbox.bulkMoreAria": "Plus d'actions groupées",
-            "inbox.bulkAssignTo": "Assigner à {name}",
-            "inbox.bulkUnassign": "Retirer l'assignation",
             "inbox.bulkSelectAllLoaded": "Sélectionner les {count} chargées",
             "inbox.bulkSelectAllMatching":
                 "Sélectionner tout ce qui correspond à ce filtre",
@@ -663,6 +663,17 @@ enum InboxStrings {
             "inbox.bulkVerbAssignedMany": "Assignées",
             "inbox.bulkVerbUnassignedOne": "Désassignée",
             "inbox.bulkVerbUnassignedMany": "Désassignées",
+            "inbox.bulkVerbTaggedOne": "Étiquetée",
+            "inbox.bulkVerbTaggedMany": "Étiquetées",
+            "inbox.bulkVerbUntaggedOne": "Étiquette retirée de",
+            "inbox.bulkVerbUntaggedMany": "Étiquette retirée de",
+            "inbox.bulkVerbDeletedOne": "Supprimée",
+            "inbox.bulkVerbDeletedMany": "Supprimées",
+            "inbox.bulkDeleteTitle": "Supprimer {count} conversations?",
+            "inbox.bulkDeleteBody":
+                "Leurs messages, appels et tâches vont à la corbeille pendant 30 jours, "
+                + "et les textos programmés sont interrompus. Un client qui a écrit STOP "
+                + "reste désabonné.",
 
             // --- Saved views (#280) ---------------------------------------------------
             "inbox.viewsSave": "Enregistrer cette vue",
@@ -809,11 +820,7 @@ enum InboxStrings {
             "inbox.leadSourcesTitle": "D'où viennent vos clients",
             "inbox.leadSourcesBreakdown": "Nouveaux clients {new} · Clients de retour {returning} · Vos prises de contact {outreach}",
             "inbox.leadSourcesNoneSetUp":
-                "Vous ne nous l'avez pas encore dit. Attribuez une source aux "
-                + "numéros que vous annoncez — celui sur le camion, celui dans "
-                + "la publicité — et chaque appel et texto vers ces numéros est "
-                + "compté à partir de là, sans que personne n'ait à toucher à "
-                + "quoi que ce soit.",
+                "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
             "inbox.leadSourcesSetOneUp": "En configurer une",
             "inbox.leadSourcesLeading":
                 "La majorité du travail que vous pouvez attribuer vient de {name} — "

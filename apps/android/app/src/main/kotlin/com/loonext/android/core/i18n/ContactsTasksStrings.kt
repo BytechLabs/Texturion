@@ -288,7 +288,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.callUnknownCaller" to "Unknown caller",
         "contactsTasks.activity" to "Activity",
         "contactsTasks.photo" to "Photo",
-        "contactsTasks.file" to "File",
         "contactsTasks.couldntLoad" to "Couldn't load",
         "contactsTasks.attachFiles" to "Attach files",
         "contactsTasks.postNote" to "Post",
@@ -298,7 +297,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentDelete" to "Delete",
         "contactsTasks.commentSave" to "Save",
         "contactsTasks.commentActions" to "Comment actions",
-        "contactsTasks.noteFilesCap" to "Up to {count} files per note.",
         "contactsTasks.noteFileTooBig" to "Files must be 25 MB or less.",
         "contactsTasks.noteUploading" to "Uploading file {file} of {total}…",
         "contactsTasks.noteUploadFailedOne" to
@@ -439,7 +437,30 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.exporting" to "Exporting…",
         "contactsTasks.exportCsv" to "Export CSV",
         "contactsTasks.contactsExported" to "Contacts exported.",
+        "contactsTasks.tasksExported" to "Tasks exported.",
         "contactsTasks.exportFailed" to "The export didn't go through. Try again.",
+        "contactsTasks.exportHistoryNote" to
+            "Opens your texts, photos and calls with them as one page you can print or send.",
+        "contactsTasks.exportHistoryNoteOwnerTold" to
+            "Opens your texts, photos and calls with them as one page you can print or send. " +
+            "The owner gets an email about it.",
+        "contactsTasks.exportAll" to "All of them",
+        "contactsTasks.exportDates" to "Choose dates",
+        "contactsTasks.exportHistoryConfirm" to "Export",
+
+        // Several contacts at once
+        "contactsTasks.selectContact" to "Select",
+        "contactsTasks.contactsSelected" to "{count} selected",
+        "contactsTasks.selectAllContacts" to "Select all {count}",
+        "contactsTasks.contactsTaggedOne" to "{tag} added to 1 contact.",
+        "contactsTasks.contactsTaggedMany" to "{tag} added to {count} contacts.",
+        "contactsTasks.contactsUntaggedOne" to "{tag} removed from 1 contact.",
+        "contactsTasks.contactsUntaggedMany" to "{tag} removed from {count} contacts.",
+        "contactsTasks.deleteContactsTitle" to "Delete {count} contacts?",
+        "contactsTasks.deleteContactsBody" to
+            "They disappear from your contact list. Conversations and messages " +
+            "stay, and a contact comes back automatically if they text you again.",
+        "contactsTasks.contactsDeletedMany" to "{count} contacts moved to Trash",
         "contactsTasks.importFinished" to "Import finished",
         "contactsTasks.replaceExistingDetails" to "Replace existing details",
         "contactsTasks.vcardImportDetail" to "Import this detail",
@@ -773,7 +794,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.deleteScopeFuture" to "Delete this and future",
         "contactsTasks.labelMore" to "+{count}",
         "contactsTasks.labels" to "Tags",
-        "contactsTasks.noLabelsYet" to "No tags yet. Type a name below to make the first.",
+        "contactsTasks.noLabelsYet" to "No tags yet.",
         "contactsTasks.nthFirst" to "first",
         "contactsTasks.nthSecond" to "second",
         "contactsTasks.nthThird" to "third",
@@ -1118,7 +1139,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.callUnknownCaller" to "Appelant inconnu",
         "contactsTasks.activity" to "Activité",
         "contactsTasks.photo" to "Photo",
-        "contactsTasks.file" to "Fichier",
         "contactsTasks.couldntLoad" to "Chargement impossible",
         "contactsTasks.attachFiles" to "Joindre des fichiers",
         "contactsTasks.postNote" to "Publier",
@@ -1128,7 +1148,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentDelete" to "Supprimer",
         "contactsTasks.commentSave" to "Enregistrer",
         "contactsTasks.commentActions" to "Actions du commentaire",
-        "contactsTasks.noteFilesCap" to "Jusqu'à {count} fichiers par note.",
         "contactsTasks.noteFileTooBig" to "Les fichiers doivent faire 25 Mo ou moins.",
         "contactsTasks.noteUploading" to "Téléversement du fichier {file} sur {total}…",
         "contactsTasks.noteUploadFailedOne" to
@@ -1268,7 +1287,31 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.exporting" to "Exportation…",
         "contactsTasks.exportCsv" to "Exporter en CSV",
         "contactsTasks.contactsExported" to "Clients exportés.",
+        "contactsTasks.tasksExported" to "Tâches exportées.",
         "contactsTasks.exportFailed" to "L'exportation n'a pas abouti. Réessayez.",
+        "contactsTasks.exportHistoryNote" to
+            "Ouvre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer.",
+        "contactsTasks.exportHistoryNoteOwnerTold" to
+            "Ouvre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer. " +
+            "Le propriétaire en est avisé par courriel.",
+        "contactsTasks.exportAll" to "Tous",
+        "contactsTasks.exportDates" to "Choisir les dates",
+        "contactsTasks.exportHistoryConfirm" to "Exporter",
+
+        // Plusieurs clients à la fois
+        "contactsTasks.selectContact" to "Sélectionner",
+        "contactsTasks.contactsSelected" to "Sélection : {count}",
+        "contactsTasks.selectAllContacts" to "Tout sélectionner ({count})",
+        "contactsTasks.contactsTaggedOne" to "Étiquette {tag} ajoutée à 1 client.",
+        "contactsTasks.contactsTaggedMany" to "Étiquette {tag} ajoutée à {count} clients.",
+        "contactsTasks.contactsUntaggedOne" to "Étiquette {tag} retirée de 1 client.",
+        "contactsTasks.contactsUntaggedMany" to "Étiquette {tag} retirée de {count} clients.",
+        "contactsTasks.deleteContactsTitle" to "Supprimer {count} clients ?",
+        "contactsTasks.deleteContactsBody" to
+            "Ils disparaissent de votre liste de clients. Les conversations et les " +
+            "textos restent, et un client revient automatiquement s'il vous texte " +
+            "de nouveau.",
+        "contactsTasks.contactsDeletedMany" to "{count} clients déplacés dans la corbeille",
         "contactsTasks.importFinished" to "Importation terminée",
         "contactsTasks.replaceExistingDetails" to "Remplacer les renseignements existants",
         "contactsTasks.vcardImportDetail" to "Importer ce renseignement",
@@ -1608,7 +1651,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.deleteScopeFuture" to "Supprimer celle-ci et les suivantes",
         "contactsTasks.labelMore" to "+{count}",
         "contactsTasks.labels" to "Étiquettes",
-        "contactsTasks.noLabelsYet" to "Aucune étiquette pour l'instant. Écrivez un nom ci-dessous pour créer la première.",
+        "contactsTasks.noLabelsYet" to "Aucune étiquette pour l'instant.",
         "contactsTasks.nthFirst" to "premier",
         "contactsTasks.nthSecond" to "deuxième",
         "contactsTasks.nthThird" to "troisième",

@@ -251,8 +251,10 @@ final class BulkSelectionTests: XCTestCase {
                     ("already", ["had_tag": .bool(true)]),
                     ("fresh", ["had_tag": .bool(false)]),
                 ]
-            )
+            ),
+            targetTagId: "tag-1"
         )
+        XCTAssertEqual(plan?.first?.targetTagId, "tag-1")
         XCTAssertEqual(plan?.count, 1)
         XCTAssertEqual(plan?.first?.action, "remove_tag")
         XCTAssertEqual(plan?.first?.ids, ["fresh"])
@@ -266,8 +268,10 @@ final class BulkSelectionTests: XCTestCase {
                     ("had", ["had_tag": .bool(true)]),
                     ("never", ["had_tag": .bool(false)]),
                 ]
-            )
+            ),
+            targetTagId: "tag-1"
         )
+        XCTAssertEqual(plan?.first?.targetTagId, "tag-1")
         XCTAssertEqual(plan?.count, 1)
         XCTAssertEqual(plan?.first?.action, "add_tag")
         XCTAssertEqual(plan?.first?.ids, ["had"])

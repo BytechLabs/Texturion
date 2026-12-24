@@ -266,14 +266,16 @@ struct SettingsRepository: Sendable {
         )
     }
 
-    /// GET /v1/exports — the recent exports, with links minted at read time.
-    ///
-    /// Gated on `workspace.access`, and the KINDS are filtered SQL-side to the
-    /// ones this caller may collect (#581/C13). No client-side role logic here
-    /// for exactly that reason: a second implementation of one access decision
-    /// is the drift D79 exists to prevent.
-    func dataExports(_ companyId: String) async throws -> Page<DataExport> {
-        try await api.get("/v1/exports", companyId: companyId)
+    /// POST /v1/exports: asks for a copy of the whole workspace.
+    func requestWorkspaceExport(_ companyId: String) async throws -> DataExportRequested {
+        try await api.post("/v1/exports", companyId: companyId)
+    }
+
+    /// GET /v1/exports: the recent exports of one kind, newest first, each with a download
+    /// link made for this read. The server leaves out a kind this person may not have, so
+    /// there is no role check here.
+    func dataExports(_ companyId: String, kind: String) async throws -> Page<DataExport> {
+        try await api.get("/v1/exports", query: ["kind": kind], companyId: companyId)
     }
 
     // MARK: - AI enrichment settings (#214)
@@ -324,6 +326,28 @@ struct SettingsRepository: Sendable {
             body: JSONValue.object(body),
             companyId: companyId
         )
+    }
+
+    // MARK: - Audit log
+
+    func auditLog(
+        _ companyId: String, query: [String: String?], cursor: String? = nil
+    ) async throws -> Page<AuditEntry> {
+        try await api.get(
+            "/v1/audit-log",
+            query: query.merging(["cursor": cursor]) { _, new in new },
+            companyId: companyId
+        )
+    }
+
+    func auditLogCsv(_ companyId: String, query: [String: String?]) async throws -> String {
+        let data = try await api.raw(
+            "GET",
+            "/v1/audit-log",
+            query: query.merging(["format": "csv"]) { _, new in new },
+            companyId: companyId
+        )
+        return String(decoding: data, as: UTF8.self)
     }
 
     // MARK: - Team
@@ -388,6 +412,14 @@ struct SettingsRepository: Sendable {
         try await api.delete("/v1/members/me", companyId: companyId)
     }
 
+    /// Owner only. `code` is the #537 confirmation, sent once the server has asked for it.
+    func closeWorkspace(_ companyId: String, code: String?) async throws {
+        let body = try code.map {
+            try JSONEncoder().encode(JSONValue.object(["confirmation_code": .string($0)]))
+        }
+        _ = try await api.raw("DELETE", "/v1/company", body: body, companyId: companyId)
+    }
+
     // MARK: - Two-factor (#314)
     //
     // Enrolment itself is SettingsAuthClient's (GoTrue directly, the D8
@@ -417,10 +449,7 @@ struct SettingsRepository: Sendable {
         _ companyId: String,
         required: Bool,
         graceDays: Int = 14,
-        /// The #537 confirmation, read by the server only when this turns the
-        /// requirement OFF. No screen on this phone does that yet — the workspace
-        /// switch is web-only — but the parameter belongs with the call rather than
-        /// with whoever adds the screen.
+        /// The #537 confirmation, read by the server only when this turns the requirement off.
         code: String? = nil
     ) async throws -> WorkspaceMfa {
         var body: [String: JSONValue] = [
@@ -640,6 +669,16 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/numbers", companyId: companyId)
     }
 
+    /// Area codes for a city, province, state or digits. With no `search`, the one local to
+    /// this phone, or nothing when the server can't tell.
+    func areaCodes(search: String = "", country: String? = nil, locale: String) async throws -> [AreaCode] {
+        let page: Page<AreaCode> = try await api.get(
+            "/v1/area-codes",
+            query: ["q": search.isBlank ? nil : search, "country": country, "locale": locale]
+        )
+        return page.data
+    }
+
     func availableNumbers(
         country: String,
         areaCode: String? = nil,
@@ -671,12 +710,11 @@ struct SettingsRepository: Sendable {
     func provisionNumber(
         _ companyId: String,
         idempotencyKey: String,
-        chosenNumberE164: String? = nil,
-        requestedAreaCode: String? = nil
+        number: NumberPick
     ) async throws -> PhoneNumberSummary {
         try await api.post(
             "/v1/numbers/provision",
-            body: numberChoiceBody(chosenNumberE164: chosenNumberE164, requestedAreaCode: requestedAreaCode),
+            body: orderBody(number),
             companyId: companyId,
             idempotencyKey: idempotencyKey
         )
@@ -686,21 +724,18 @@ struct SettingsRepository: Sendable {
     func remediateNumber(
         _ companyId: String,
         numberId: String,
-        chosenNumberE164: String? = nil,
-        requestedAreaCode: String? = nil
+        number: NumberPick
     ) async throws -> PhoneNumberSummary {
         try await api.post(
             "/v1/numbers/\(numberId)/remediate",
-            body: numberChoiceBody(chosenNumberE164: chosenNumberE164, requestedAreaCode: requestedAreaCode),
+            body: orderBody(number),
             companyId: companyId
         )
     }
 
-    private func numberChoiceBody(chosenNumberE164: String?, requestedAreaCode: String?) -> JSONValue {
-        if let chosenNumberE164 {
-            return .object(["chosen_number_e164": .string(chosenNumberE164)])
-        }
-        return .object(["requested_area_code": .string(requestedAreaCode ?? "")])
+    private func orderBody(_ number: NumberPick) -> JSONValue {
+        if let e164 = number.e164 { return .object(["chosen_number_e164": .string(e164)]) }
+        return .object(["requested_area_code": .string(number.areaCode)])
     }
 
     /// DELETE /v1/numbers/:id — owner-only; returns the released row.
@@ -1145,16 +1180,64 @@ struct SettingsRepository: Sendable {
 
     /// Hosted Stripe Billing Portal URL — open in an EXTERNAL browser.
     func billingPortal(_ companyId: String) async throws -> HostedUrl {
-        try await api.post("/v1/billing/portal", companyId: companyId)
+        try await api.post("/v1/billing/portal?return_to=ios", companyId: companyId)
     }
 
-    /// Hosted Stripe Checkout URL (resubscribe) — EXTERNAL browser only.
-    func checkout(_ companyId: String, plan: String) async throws -> HostedUrl {
-        try await api.post(
-            "/v1/billing/checkout",
-            body: JSONValue.object(["plan": .string(plan)]),
+    /// Stripe's payment page. It leads back to this app. EXTERNAL browser only.
+    func checkout(_ companyId: String, plan: String, expectedCurrency: String? = nil) async throws -> CheckoutPage {
+        var body: [String: JSONValue] = ["plan": .string(plan)]
+        if let expectedCurrency { body["expected_currency"] = .string(expectedCurrency) }
+        return try await api.post(
+            "/v1/billing/checkout?return_to=ios",
+            body: JSONValue.object(body),
             companyId: companyId
         )
+    }
+
+    // MARK: - Setting up a business
+
+    /// Makes the workspace, unpaid, and answers with its id.
+    func createCompany(name: String, number: NumberPick, locale: String) async throws -> String {
+        var body: [String: JSONValue] = [
+            "name": .string(name),
+            "country": .string(number.country),
+            "requested_area_code": .string(number.areaCode),
+            "us_texting_enabled": .bool(number.country == "US"),
+            "locale": .string(locale),
+        ]
+        if let e164 = number.e164 { body["chosen_number_e164"] = .string(e164) }
+        let created: CreatedCompany = try await api.post("/v1/companies", body: JSONValue.object(body))
+        return created.id
+    }
+
+    /// Changes a workspace that hasn't paid yet.
+    func updateUnpaidCompany(_ company: CompanyView, name: String, number: NumberPick) async throws -> CompanyView {
+        let keepsUsTexting = company.country == "CA" && company.us_texting_enabled
+        return try await updateCompany(
+            company.id,
+            patch: .object([
+                "name": .string(name),
+                "country": .string(number.country),
+                "requested_area_code": .string(number.areaCode),
+                "chosen_number_e164": number.e164.map { JSONValue.string($0) } ?? .null,
+                "us_texting_enabled": .bool(number.country == "US" || keepsUsTexting),
+            ])
+        )
+    }
+
+    /// The currency each plan would be charged in.
+    func checkoutCurrencies(_ companyId: String) async throws -> [String: String] {
+        try await api.get("/v1/billing/checkout-currencies", companyId: companyId)
+    }
+
+    /// Whether the payment went through. Safe to ask again.
+    func confirmCheckout(_ companyId: String, sessionId: String) async throws -> Bool {
+        let answer: CheckoutConfirmation = try await api.post(
+            "/v1/billing/confirm-checkout",
+            body: JSONValue.object(["sessionId": .string(sessionId)]),
+            companyId: companyId
+        )
+        return answer.confirmed
     }
 
     // MARK: - Token access (GoTrue account ops + multipart)

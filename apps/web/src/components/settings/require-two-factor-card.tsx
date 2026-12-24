@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/api/error";
 import { useSetWorkspaceMfa } from "@/lib/api/mfa";
 import { useActionConfirmation } from "@/lib/hooks/use-action-confirmation";
 import { HandoverConfirmDialog } from "@/components/ownership/handover-confirm-dialog";
-import { formatAbsoluteDateTime } from "@/lib/format/time";
+import { formatAbsoluteDateTime, formatCalendarDate } from "@/lib/format/time";
 
 /**
  * #314 — the owner requires a second factor for the whole crew.
@@ -22,17 +22,18 @@ import { formatAbsoluteDateTime } from "@/lib/format/time";
  * starts the instant somebody toggles a setting is how a security feature
  * becomes a crew standing in a customer's kitchen unable to open the app.
  *
- * Once set, the deadline never moves. The server refuses to extend it on a
- * later save, and this screen says so — an owner who tells their crew "you
- * have until the 12th" needs that to stay true.
+ * Once set, the deadline never moves: the server refuses to extend it on a
+ * later save, so an owner who tells their crew "you have until the 12th" is right.
  */
 export function RequireTwoFactorCard({
   required,
   graceUntil,
+  ownerHasIt,
   progress,
 }: {
   required: boolean;
   graceUntil: string | null;
+  ownerHasIt: boolean;
   progress?: { enrolled: number; total: number } | null;
 }) {
   const t = useT();
@@ -44,7 +45,11 @@ export function RequireTwoFactorCard({
   const [confirming, setConfirming] = useState(false);
   const [graceDays, setGraceDays] = useState("14");
 
-  const enforcing = graceUntil !== null && Date.parse(graceUntil) <= Date.now();
+  const isWaiting = graceUntil !== null && Date.parse(graceUntil) > Date.now();
+  const whenItStarts = isWaiting
+    ? t("settingsMore.mfaRequiredFrom", { when: formatCalendarDate(graceUntil, t.locale) })
+    : t("settingsMore.mfaInForce");
+  const teamProgress = progress ? ` ${t("settingsMore.mfaTeamProgress", progress)}` : "";
 
   function apply(nextRequired: boolean, code?: string) {
     setMfa.mutate(
@@ -87,56 +92,21 @@ export function RequireTwoFactorCard({
   return (
     <SettingsCard id="require-two-factor"
       title={t("settingsMore.mfaTitle")}
-      description={t("settingsMore.mfaDescription")}
     >
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm font-medium">
-              {required
-                ? (enforcing
-                  ? t("settingsMore.mfaStateInForce")
-                  : t("settingsMore.mfaStateGrace"))
-                : t("settingsMore.mfaStateOff")}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {required && graceUntil ? (
-                enforcing ? (
-                  <>{t("settingsMore.mfaInForceBody")}</>
-                ) : (
-                  <>
-                    {t("settingsMore.mfaGraceBody", {
-                      when: formatAbsoluteDateTime(graceUntil, undefined, t.locale),
-                    })}
-                  </>
-                )
-              ) : (
-                <>{t("settingsMore.mfaOffBody")}</>
-              )}
-            </p>
-          </div>
-          <Switch
-            className="tap-target"
-            checked={required}
-            disabled={setMfa.isPending}
-            aria-label={t("settingsMore.mfaSwitchAria")}
-            onCheckedChange={(next) => {
-              if (next) setConfirming(true);
-              else apply(false);
-            }}
-          />
-        </div>
-
-        {required && graceUntil && !enforcing && (
-          <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            {t("settingsMore.mfaDeadlineFixed")}
-          </p>
-        )}
-        {required && progress && (
-          <p className="text-sm text-muted-foreground">
-            {t("settingsMore.mfaTeamProgress", { enrolled: progress.enrolled, total: progress.total })}
-          </p>
-        )}
+      <div className="flex items-center justify-between gap-4">
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {required ? whenItStarts + teamProgress : t("settingsMore.mfaOffBody")}
+        </p>
+        <Switch
+          className="tap-target"
+          checked={required}
+          disabled={setMfa.isPending}
+          aria-label={t("settingsMore.mfaTitle")}
+          onCheckedChange={(next) => {
+            if (next) setConfirming(true);
+            else apply(false);
+          }}
+        />
       </div>
 
       <ConfirmDialog
@@ -169,6 +139,7 @@ export function RequireTwoFactorCard({
           {graceDays === "0" && (
             <p className="text-sm text-amber-600 dark:text-amber-500">
               {t("settingsMore.mfaGrace0Warning")}
+              {ownerHasIt ? null : ` ${t("settingsMore.mfaGrace0You")}`}
             </p>
           )}
         </div>

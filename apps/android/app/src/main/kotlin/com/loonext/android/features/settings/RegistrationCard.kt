@@ -37,10 +37,7 @@ import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
 /**
- * US 10DLC registration (#157): brand + campaign status with honest dates,
- * rejection reason + resubmit (POST /v1/registration/submit), and the
- * sole-proprietor SMS OTP verify/resend step. The full wizard form stays on
- * the web — this surface tracks and unblocks.
+ * Settings' card for US texting: turning it on in Canada, then the registration itself.
  */
 @Composable
 fun RegistrationBlock(
@@ -66,123 +63,121 @@ fun RegistrationBlock(
         EnableUsCard(scope, company, pause, onChanged)
         return
     }
-
-    val brand = registration.brand
-    val campaign = registration.campaign
-    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
-    var submitting by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
-    val locale = LocalAppLocale.current
-
     SettingsCard(
         title = t("settingsMore.textingRegistration"),
         description = t("settingsMore.textingRegistrationDesc"),
     ) {
-        if (brand == null && campaign == null) {
-            Text(
-                t("settingsMore.registrationNotStarted"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            return@SettingsCard
-        }
+        RegistrationSteps(scope, company, registration, onChanged)
+    }
+}
 
-        // #352: which field the rejection notice asked the form to focus.
-        var focusField by remember { mutableStateOf<String?>(null) }
+/** Where the registration stands, and whatever it needs from the business next. */
+@Composable
+internal fun RegistrationSteps(
+    scope: SettingsScope,
+    company: CompanyView,
+    registration: RegistrationDetailPair,
+    onChanged: () -> Unit,
+    /** Shows the form straight away, instead of a button that opens it. */
+    startsOpen: Boolean = false,
+) {
+    val (brand, campaign) = registration
+    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
+    var submitting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    // #352: which field the rejection notice asked the form to focus.
+    var focusField by remember { mutableStateOf<String?>(null) }
+    val coroutines = rememberCoroutineScope()
+    val locale = LocalAppLocale.current
 
-        RegistrationRow(label = t("settingsMore.businessIdentity"), detail = brand)
+    val wasSent = listOfNotNull(brand, campaign).any { it.status != RegistrationStatus.DRAFT }
+    if (wasSent) {
+        RegistrationRow(t("settingsMore.businessIdentity"), brand, draftLine = t("settingsMore.regDraftLine"))
         Spacer(Modifier.height(8.dp))
-        RegistrationRow(label = t("settingsMore.messagingCampaign"), detail = campaign)
+        // The server sends the texts by itself once the business is approved.
+        val textsWait = brand?.status == RegistrationStatus.SUBMITTED || brand?.status == RegistrationStatus.PENDING
+        RegistrationRow(
+            t("settingsMore.messagingCampaign"),
+            campaign,
+            draftLine = t(if (textsWait) "settingsMore.regWaitsForBusiness" else "settingsMore.regDraftLine"),
+        )
+    }
 
-        val rejected = listOfNotNull(brand, campaign)
-            .firstOrNull { it.status == RegistrationStatus.REJECTED }
-        if (rejected != null) {
-            Spacer(Modifier.height(8.dp))
-            // #352: the carrier's token, translated into what happened and the
-            // one thing to change, with a jump to the field it concerns. G7 has
-            // required "rejection reason in plain language" since before launch;
-            // what shipped was the reason, raw.
-            RejectionNotice(
-                domain = RejectionDomain.REGISTRATION,
-                reason = rejected.rejection_reason,
-                submissionCount = rejected.submission_count,
-                onGoToField = { focusField = it },
-            )
-        }
+    val rejected = listOfNotNull(brand, campaign)
+        .firstOrNull { it.status == RegistrationStatus.REJECTED }
+    if (rejected != null) {
+        Spacer(Modifier.height(8.dp))
+        // #352: the carrier's token, translated into what happened and the
+        // one thing to change, with a jump to the field it concerns. G7 has
+        // required "rejection reason in plain language" since before launch;
+        // what shipped was the reason, raw.
+        RejectionNotice(
+            domain = RejectionDomain.REGISTRATION,
+            reason = rejected.rejection_reason,
+            submissionCount = rejected.submission_count,
+            onGoToField = { focusField = it },
+        )
+    }
 
-        // Draft and rejected rows are both editable, and both are dead ends
-        // without this: a rejection you cannot act on, or a draft that never
-        // goes out. Resubmitting without an edit stays possible.
-        val editable = registrationEditable(brand) || registrationEditable(campaign)
-        if (canManage && editable) {
-            InlineError(error)
-            RegistrationFixForm(
-                scope = scope,
-                country = company.country,
-                brand = brand,
-                campaign = campaign,
-                submitLabel = if (rejected != null) {
-                    t("settingsMore.resubmitRegistration")
-                } else {
-                    t("settingsMore.submitRegistration")
-                },
-                onSubmitted = onChanged,
-                focusField = focusField,
-                onFocusHandled = { focusField = null },
-            )
-            if (rejected != null && rejected.allowed_actions.allows("submit")) {
-                Button(
-                    onClick = {
-                        submitting = true
-                        error = null
-                        coroutines.launch {
-                            try {
-                                scope.repo.submitRegistration(scope.companyId)
-                                scope.showMessage(
-                                    AppStrings.translate(
-                                        locale,
-                                        "settingsMore.registrationResubmitted",
-                                    ),
-                                )
-                                onChanged()
-                            } catch (cause: Exception) {
-                                error = cause.userMessage(locale)
-                            } finally {
-                                submitting = false
-                            }
+    // Sole-proprietor brands verify ownership with an SMS PIN to the
+    // registered mobile — the one in-app unblock the registry needs.
+    if (canManage && brand != null && brand.sole_proprietor &&
+        brand.status != RegistrationStatus.APPROVED &&
+        brand.status != RegistrationStatus.DRAFT &&
+        brand.status != RegistrationStatus.REJECTED
+    ) {
+        Spacer(Modifier.height(10.dp))
+        SolePropOtpRow(scope, onChanged)
+    }
+
+    if (canManage && (registrationEditable(brand) || registrationEditable(campaign))) {
+        RegistrationForm(
+            scope = scope,
+            company = company,
+            registration = registration,
+            onSubmitted = onChanged,
+            startsOpen = startsOpen && (!wasSent || rejected != null),
+            focusField = focusField,
+            onFocusHandled = { focusField = null },
+        )
+        InlineError(error)
+        if (rejected != null && rejected.allowed_actions.allows("submit")) {
+            OutlinedButton(
+                onClick = {
+                    submitting = true
+                    error = null
+                    coroutines.launch {
+                        try {
+                            scope.repo.submitRegistration(scope.companyId)
+                            scope.showMessage(
+                                AppStrings.translate(
+                                    locale,
+                                    "settingsMore.registrationResubmitted",
+                                ),
+                            )
+                            onChanged()
+                        } catch (cause: Exception) {
+                            error = cause.userMessage(locale)
+                        } finally {
+                            submitting = false
                         }
+                    }
+                },
+                enabled = !submitting,
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                Text(
+                    if (submitting) {
+                        t("settingsMore.resubmitting")
+                    } else {
+                        t("settingsMore.resubmitNoChanges")
                     },
-                    enabled = !submitting,
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    Text(
-                        if (submitting) {
-                            t("settingsMore.resubmitting")
-                        } else {
-                            t("settingsMore.resubmitNoChanges")
-                        },
-                    )
-                }
+                )
             }
         }
-
-        // Sole-proprietor brands verify ownership with an SMS PIN to the
-        // registered mobile — the one in-app unblock the registry needs.
-        if (canManage && brand != null && brand.sole_proprietor &&
-            brand.status != RegistrationStatus.APPROVED &&
-            brand.status != RegistrationStatus.DRAFT &&
-            brand.status != RegistrationStatus.REJECTED
-        ) {
-            Spacer(Modifier.height(10.dp))
-            SolePropOtpRow(scope, onChanged)
-        }
-
-        if (!canManage) {
-            Spacer(Modifier.height(6.dp))
-            ReadOnlyLine(t("settingsMore.onlyAdminsRegistration"))
-        }
     }
+
+    if (!canManage) ReadOnlyLine(t("settingsMore.onlyAdminsRegistration"), Modifier.padding(top = 6.dp))
 }
 
 /**
@@ -408,66 +403,30 @@ fun enableUsCopy(fee: String, paused: Boolean, locale: String? = null): EnableUs
 }
 
 @Composable
-private fun RegistrationRow(label: String, detail: RegistrationDetail?) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            // The status word and the "how long ago" clause are separate keys:
-            // the clause is optional on every branch, and a language that puts
-            // its time expression somewhere else can move it without rewriting
-            // four status words.
-            val line = timedText { time ->
-                when {
-                    detail == null -> t("settingsMore.regNotStarted")
-                    detail.status == RegistrationStatus.APPROVED ->
-                        t("settingsMore.regApproved") + (
-                            detail.approved_at?.let {
-                                t("settingsMore.agoSuffix", "ago" to time(it))
-                            } ?: ""
-                            )
-
-                    detail.status == RegistrationStatus.REJECTED ->
-                        t("settingsMore.regRejected") + (
-                            detail.rejected_at?.let {
-                                t("settingsMore.agoSuffix", "ago" to time(it))
-                            } ?: ""
-                            )
-
-                    detail.status == RegistrationStatus.SUBMITTED ||
-                        detail.status == RegistrationStatus.PENDING ->
-                        t("settingsMore.regInReview") + (
-                            detail.submitted_at?.let {
-                                t("settingsMore.submittedSuffix", "ago" to time(it))
-                            } ?: ""
-                            )
-
-                    else -> t("settingsMore.regDraftLine")
-                }
-            }
-            Text(
-                line.visible,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.spokenAs(line),
-            )
-        }
-        Spacer(Modifier.width(8.dp))
+private fun RegistrationRow(label: String, detail: RegistrationDetail?, draftLine: String) {
+    // The status word and the "how long ago" clause are separate keys: the
+    // clause is optional on every branch, and a language that puts its time
+    // expression somewhere else can move it without rewriting the status words.
+    val line = timedText { time ->
+        @Composable
+        fun ago(key: String, at: String?) = at?.let { t(key, "ago" to time(it)) }.orEmpty()
         when (detail?.status) {
-            null -> StatusPill(t("settingsMore.regNotStarted"), PillTone.Neutral)
-            RegistrationStatus.APPROVED ->
-                StatusPill(t("settingsMore.regApproved"), PillTone.Positive)
-
-            RegistrationStatus.REJECTED ->
-                StatusPill(t("settingsMore.regRejected"), PillTone.Bad)
-
+            null -> t("settingsMore.regNotStarted")
+            RegistrationStatus.APPROVED -> t("settingsMore.regApproved") + ago("settingsMore.agoSuffix", detail.approved_at)
+            RegistrationStatus.REJECTED -> t("settingsMore.regRejected") + ago("settingsMore.agoSuffix", detail.rejected_at)
             RegistrationStatus.SUBMITTED, RegistrationStatus.PENDING ->
-                StatusPill(t("settingsMore.regInReview"), PillTone.Warn)
-
-            else -> StatusPill(t("settingsMore.regDraft"), PillTone.Neutral)
+                t("settingsMore.regInReview") + ago("settingsMore.submittedSuffix", detail.submitted_at)
+            else -> draftLine
         }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            line.visible,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.spokenAs(line),
+        )
     }
 }
 

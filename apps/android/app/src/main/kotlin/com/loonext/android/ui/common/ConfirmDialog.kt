@@ -2,8 +2,11 @@ package com.loonext.android.ui.common
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,7 +62,7 @@ fun ConfirmDialog(
             // above the keyboard (default DialogProperties). The debug guard
             // watches extraContent text fields (release-confirm, start-order)
             // in case that ever stops being true.
-            Column(Modifier.assertAboveIme("dialog")) {
+            Column(Modifier.assertAboveIme("dialog").verticalScroll(rememberScrollState())) {
                 Text(
                     body,
                     style = MaterialTheme.typography.bodyMedium,
@@ -109,12 +112,15 @@ fun LinkButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** Starts and ends with the text, for a link among fields rather than in a row of buttons. */
+    flush: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     TextButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        contentPadding = if (flush) PaddingValues(vertical = 8.dp) else ButtonDefaults.TextButtonContentPadding,
         colors = ButtonDefaults.textButtonColors(
             contentColor = MaterialTheme.colorScheme.secondary,
         ),

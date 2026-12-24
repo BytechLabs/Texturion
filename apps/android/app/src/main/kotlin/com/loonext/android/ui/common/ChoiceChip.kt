@@ -2,7 +2,9 @@ package com.loonext.android.ui.common
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -49,5 +51,18 @@ fun ChoiceChip(
             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
             selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
         ),
+    )
+}
+
+/** A chip among choices that adds something instead of choosing it. */
+@Composable
+fun AddChip(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    AssistChip(
+        onClick = onClick,
+        enabled = enabled,
+        label = { Text(label) },
+        leadingIcon = {
+            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(IconSize.Default))
+        },
     )
 }

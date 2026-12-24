@@ -56,6 +56,8 @@ const ALLOWED: Record<string, string> = {
     "switch. Makes no decision with it",
   "routes/companies.ts":
     "transport only — accepts an admin's PATCH. Makes no send decision",
+  "audit/setting-names.ts":
+    "names the setting in the audit log. Never reads its value",
 };
 
 function productionSources(): string[] {

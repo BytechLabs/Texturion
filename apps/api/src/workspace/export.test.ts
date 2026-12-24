@@ -1,11 +1,6 @@
 /**
- * #227 — building a workspace's data export.
- *
- * The acceptance criterion that matters is "completes for a large workspace
- * without blowing the Worker limits; it is a queued job, not a request", so
- * what these pin is the machinery that makes that true: pages, a per-run
- * budget, resumption at the table it stopped on, and a manifest that lands
- * only when the export is whole.
+ * Building the parts of a workspace's data export: pages, a budget per run, and carrying on
+ * in the middle of a table. The zip they become is tested in export-zip.test.ts.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -76,6 +71,7 @@ function world(options: WorldOptions = {}): {
     const queued = options.queueFor?.() ?? options.queue ?? [{}];
     return queued.map((row) => ({
       id: EXPORT_ID,
+      kind: "workspace",
       company_id: COMPANY_ID,
       requested_by: USER_ID,
       completed_tables: [],
@@ -98,6 +94,7 @@ function world(options: WorldOptions = {}): {
       (options.rowsFor?.table === table ? options.rowsFor.rows : []),
     );
   }
+  sb.on("POST", "/rest/v1/rpc/api_workspace_export_zip_sizes", () => [48_000_000]);
   sb.on("GET", "/rest/v1/profiles", () => [{ user_id: USER_ID, display_name: "Owner" }]);
   sb.on("GET", /^\/auth\/v1\/admin\/users\//, () => ({
     id: USER_ID,
@@ -164,16 +161,20 @@ describe(buildDataExports, () => {
     stubFetch(...routes);
 
     expect((await buildDataExports(env)).completed).toBe(1);
-    expect(uploads.get(`${LEASE}-messages-0001.jsonl`)).toBe('{"id":"live-message","body":"See you at noon"}');
-    expect(uploads.get(`${LEASE}-attachments-0001.jsonl`)).toContain("standalone-attachment");
-    expect(uploads.has(`${LEASE}-message_attachments-0001.jsonl`)).toBe(false);
-    expect(uploads.get(`${LEASE}-calls-0001.jsonl`)).toBe('{"id":"call","voicemail_seconds":null,"voicemail_transcript":null}');
+    expect(uploads.get(`${LEASE}-messages-0001.csv`)).toBe(
+      "customer,customer_phone,id,body\r\n,,live-message,See you at noon",
+    );
+    expect(uploads.get(`${LEASE}-attachments-0001.csv`)).toContain("standalone-attachment");
+    expect(uploads.has(`${LEASE}-message_attachments-0001.csv`)).toBe(false);
+    expect(uploads.get(`${LEASE}-calls-0001.csv`)).toBe("id,voicemail_seconds,voicemail_transcript\r\ncall,,");
     const mmsFilters = sb.find("GET", "/rest/v1/message_attachments")[0].url.searchParams;
-    expect(mmsFilters.get("select")).toContain("active_parent:messages!inner(id,conversations!inner(id))");
+    expect(mmsFilters.get("select")).toContain(
+      "active_parent:messages!inner(id,conversations!inner(id,contacts(name,phone_e164)))",
+    );
     expect(mmsFilters.get("active_parent.conversations.purged_at")).toBe("is.null");
   });
 
-  it("writes a file per table and lands the manifest last", async () => {
+  it("writes a spreadsheet per table and records how big the zips will be", async () => {
     const { sb, routes, uploaded } = world({
       rowsFor: { table: "messages", rows: [{ id: "m-1", body: "hi" }] },
     });
@@ -182,29 +183,57 @@ describe(buildDataExports, () => {
     const summary = await buildDataExports(env);
 
     expect(summary).toMatchObject({ exports: 1, completed: 1 });
-    expect(uploaded).toContain(`${PREFIX}/${LEASE}-messages-0001.jsonl`);
-    // The manifest is the "this export is whole" marker, so it goes last.
-    expect(uploaded[uploaded.length - 1]).toBe(
-      `${PREFIX}/${LEASE}-manifest.json`,
-    );
-    // Every table is recorded, including the empty ones — a reader has to be
-    // able to tell "no contacts" from "contacts were skipped".
+    expect(uploaded).toEqual([`${PREFIX}/${LEASE}-messages-0001.csv`]);
+    // Every table is recorded, the empty ones too.
     const writes = checkpointWrites(sb);
     expect(writes).toHaveLength(TABLES.length + 1);
     expect(writes.at(-1)?.body).toMatchObject({
-      stored_files: {
-        "messages-0001.jsonl": `${LEASE}-messages-0001.jsonl`,
-        "manifest.json": `${LEASE}-manifest.json`,
-      },
+      status: "ready",
+      stored_files: { "messages-0001.csv": `${LEASE}-messages-0001.csv` },
+      zip_sizes: [48_000_000],
     });
-    const ready = sb.find("PATCH", "/rest/v1/data_exports")
-      .map(({ body }) => body as { status: string; completed_at: string; expires_at: string })
-      .find((patch) => patch.status === "ready");
-    const expiry = Date.parse(ready?.expires_at ?? "");
-    const completion = Date.parse(ready?.completed_at ?? "");
-    expect(expiry - completion).toBe(7 * 86_400_000);
-    expect(sb.find("GET", "/rest/v1/contacts")[0].url.searchParams.get("select"))
-      .toContain("email,business_name,address,notes,custom_fields");
+    const { completed_at: completed, expires_at: expires } =
+      writes.at(-1)!.body as { completed_at: string; expires_at: string };
+    expect(Date.parse(expires) - Date.parse(completed)).toBe(7 * 86_400_000);
+  });
+
+  it("puts the customer in front of each text, and the task in front of each booking", async () => {
+    const uploads = new Map<string, string>();
+    const { routes } = world({
+      tablePage: (table) => {
+        switch (table) {
+          case "messages": {
+            return [{
+              active_parent: { id: "c", contacts: { name: "Maria Alvarez", phone_e164: "+15065550111" } },
+              id: "m",
+              body: "=HYPERLINK(1)",
+            }];
+          }
+          case "tasks": {
+            return [{ customer: null, id: "t", contact_id: null, title: "Pick up paint" }];
+          }
+          case "task_schedule_blocks": {
+            return [{ active_parent: { id: "t", title: "Paint the porch" }, id: "b" }];
+          }
+          default: {
+            return [];
+          }
+        }
+      },
+      onUpload: (path, body) => uploads.set(path.split("/").at(-1)!, body),
+    });
+    stubFetch(...routes);
+
+    await buildDataExports(env);
+
+    // A leading + or = is kept as text, so a spreadsheet does not run it.
+    expect(uploads.get(`${LEASE}-messages-0001.csv`)).toBe(
+      "customer,customer_phone,id,body\r\nMaria Alvarez,'+15065550111,m,'=HYPERLINK(1)",
+    );
+    expect(uploads.get(`${LEASE}-tasks-0001.csv`)).toBe(
+      "customer,customer_phone,id,contact_id,title\r\n,,t,,Pick up paint",
+    );
+    expect(uploads.get(`${LEASE}-task_schedule_blocks-0001.csv`)).toBe("task,id\r\nPaint the porch,b");
   });
 
   it("skips the tables a previous run finished", async () => {
@@ -219,6 +248,7 @@ describe(buildDataExports, () => {
           storage_prefix: `${COMPANY_ID}/${EXPORT_ID}`,
           completed_tables: ["contacts", "conversations", "messages"],
           row_counts: { contacts: 4, conversations: 2, messages: 9 },
+          stored_files: { "contacts-0001.csv": "earlier-lease-contacts-0001.csv" },
         },
       ],
     });
@@ -229,11 +259,11 @@ describe(buildDataExports, () => {
     expect(sb.find("GET", "/rest/v1/contacts")).toHaveLength(0);
     expect(sb.find("GET", "/rest/v1/messages")).toHaveLength(0);
     expect(sb.find("GET", "/rest/v1/tasks")).toHaveLength(1);
-    // And the finished tables keep their counts in the manifest.
     const writes = checkpointWrites(sb);
     expect(writes).toHaveLength(TABLES.length - 3 + 1);
     expect(writes.at(-1)?.body).toMatchObject({
-      stored_files: { "contacts-0001.jsonl": "contacts-0001.jsonl" },
+      row_counts: { contacts: 4 },
+      stored_files: { "contacts-0001.csv": "earlier-lease-contacts-0001.csv" },
     });
   });
 
@@ -263,17 +293,17 @@ describe(buildDataExports, () => {
   });
 
   it("adds display names to the workspace member directory", async () => {
-    const members: unknown[] = [];
+    const members: string[] = [];
     const { routes } = world({
       rowsFor: { table: "company_members", rows: [{ id: "member", user_id: USER_ID, role: "owner" }] },
       onUpload: (path, body) => {
-        if (path.endsWith("company_members-0001.jsonl")) members.push(JSON.parse(body));
+        if (path.endsWith("company_members-0001.csv")) members.push(body);
       },
     });
     stubFetch(...routes);
 
     expect((await buildDataExports(env)).completed).toBe(1);
-    expect(members).toEqual([{ id: "member", user_id: USER_ID, role: "owner", display_name: "Owner" }]);
+    expect(members).toEqual([`id,user_id,role,display_name\r\nmember,${USER_ID},owner,Owner`]);
   });
 
   it("resumes a 61-page table at its last exported row on the next run", async () => {
@@ -294,24 +324,27 @@ describe(buildDataExports, () => {
     await expect(buildDataExports(env)).resolves.toEqual({ exports: 1, parts: 60, completed: 0 });
     expect(row.completed_tables).toEqual(TABLES.slice(0, TABLES.indexOf("messages")));
     expect(first.uploaded).toHaveLength(60);
-    expect(first.uploaded.at(-1)).toMatch(/messages-0060\.jsonl$/);
+    expect(first.uploaded.at(-1)).toMatch(/messages-0060\.csv$/);
 
+    let lastPart = "";
     const second = world({
       queue: [row],
       lease: "second-lease",
       tablePage: messagePages,
+      onUpload: (_, body) => { lastPart = body; },
     });
     stubFetch(...second.routes);
     await expect(buildDataExports(env)).resolves.toEqual({ exports: 1, parts: 1, completed: 1 });
     expect(second.uploaded.map((path) => path.split("/").at(-1))).toEqual([
-      "second-lease-messages-0061.jsonl",
-      "second-lease-manifest.json",
+      "second-lease-messages-0061.csv",
     ]);
+    // Only the first part names the columns: the parts become one spreadsheet.
+    expect(lastPart).toMatch(/^,,60001\r\n/);
     expect(checkpointWrites(second.sb).at(-1)?.body).toMatchObject({
       row_counts: { messages: 61_000 },
       stored_files: {
-        "messages-0060.jsonl": `${LEASE}-messages-0060.jsonl`,
-        "messages-0061.jsonl": "second-lease-messages-0061.jsonl",
+        "messages-0060.csv": `${LEASE}-messages-0060.csv`,
+        "messages-0061.csv": "second-lease-messages-0061.csv",
       },
     });
   });
@@ -319,7 +352,7 @@ describe(buildDataExports, () => {
   it("tells the customer when it fails instead of leaving them waiting", async () => {
     // Someone is waiting on a legal right. An export that dies silently is
     // worse than one that says it failed.
-    const { sb, routes } = world({ uploadFails: true });
+    const { sb, routes } = world({ uploadFails: true, rowsFor: { table: "contacts", rows: [{ id: "c" }] } });
     stubFetch(...routes);
 
     const summary = await buildDataExports(env);
@@ -334,6 +367,16 @@ describe(buildDataExports, () => {
       error: expect.stringContaining("data export failed"),
       context: expect.not.objectContaining({ level: "warning" }),
     });
+  });
+
+  it("fails a kind it no longer makes, instead of building the whole workspace for it", async () => {
+    const { sb, routes, uploaded } = world({ queue: [{ kind: "conversation_history" }] });
+    stubFetch(...routes);
+
+    await expect(buildDataExports(env)).resolves.toMatchObject({ exports: 1, completed: 0 });
+
+    expect(uploaded).toEqual([]);
+    expect(checkpointWrites(sb).map((write) => write.body)).toMatchObject([{ status: "failed" }]);
   });
 
   it("emails the person who asked, and a failed email does not un-finish it", async () => {

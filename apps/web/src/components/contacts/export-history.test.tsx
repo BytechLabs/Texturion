@@ -1,99 +1,96 @@
 /**
  * @vitest-environment happy-dom
  *
- * #304 — asking for one customer's history from their record.
- *
  * Who is offered it is the contact menu's own list (record-actions.test.tsx).
  */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ExportHistoryDialog } from "./export-history";
-// #228: these sentences moved out of the component and into the catalogue.
-// Read through it rather than re-typed here, so a reworded export note still
-// has exactly one source and this test cannot drift from what ships.
-import { contactsEn } from "@/i18n/sections/contacts";
+
 import { ApiError } from "@/lib/api/error";
 
-const { requestExport, toastSuccess, toastError } = vi.hoisted(() => ({
-  requestExport: vi.fn(),
-  toastSuccess: vi.fn(),
+import { ExportHistoryDialog } from "./export-history";
+
+const { askForLink, viewer, toastError, openLink, onOpenChange } = vi.hoisted(() => ({
+  askForLink: vi.fn(),
+  viewer: { role: "owner" },
   toastError: vi.fn(),
+  openLink: vi.fn(),
+  onOpenChange: vi.fn(),
 }));
 
-vi.mock("@/lib/api/exports", () => ({
-  useExportContactHistory: () => ({
-    isPending: false,
-    mutateAsync: requestExport,
-  }),
+vi.mock("@/lib/api/contacts", () => ({
+  useCustomerDocument: () => ({ isPending: false, mutateAsync: askForLink }),
 }));
-vi.mock("sonner", () => ({
-  toast: { success: toastSuccess, error: toastError },
-}));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => viewer }));
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
+const DOCUMENT_URL = "https://api.example/customer-document/c1?signature=1";
 
-const EXPORT_HISTORY_NOTE = contactsEn.exportHistoryNote;
+function show() {
+  render(<ExportHistoryDialog contactId="c1" open onOpenChange={onOpenChange} />);
+}
+
+function pressExport() {
+  fireEvent.click(screen.getByRole("button", { name: "Export" }));
+}
 
 beforeEach(() => {
-  requestExport.mockReset();
-  requestExport.mockResolvedValue({ export_id: "e1", already_building: false });
-  toastSuccess.mockReset();
-  toastError.mockReset();
+  vi.resetAllMocks();
+  viewer.role = "owner";
+  askForLink.mockResolvedValue({ url: DOCUMENT_URL });
+  vi.spyOn(window.location, "assign").mockImplementation(openLink);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
-describe("#304 exporting one customer's history", () => {
-  it("EH-1: says the dates are optional, and what happens after", () => {
-    // Both are surprises otherwise, and being told afterwards that the owner
-    // was emailed is the kind that makes somebody feel watched rather than
-    // protected.
-    render(<ExportHistoryDialog contactId="c1" open onOpenChange={vi.fn()} />);
-    const note = screen.getByText(EXPORT_HISTORY_NOTE);
-    expect(note.textContent).toContain("whole history");
-    expect(note.textContent).toContain("owner is told");
+describe("exporting one customer's texts and calls", () => {
+  it("saves all of them without asking for a date", async () => {
+    show();
+    expect(screen.queryByLabelText("From")).toBeNull();
+
+    pressExport();
+
+    await waitFor(() => expect(openLink).toHaveBeenCalledWith(DOCUMENT_URL));
+    expect(askForLink).toHaveBeenCalledWith({});
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("EH-2: sends no range when the dates are empty", () => {
-    // The API's contract: absent means everything. Sending an empty string
-    // would be a date the server has to reject.
-    render(<ExportHistoryDialog contactId="c1" open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    expect(requestExport).toHaveBeenCalledWith({ from: undefined, to: undefined });
+  it("starts from the last 30 days when dates are wanted", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 24, 12), toFake: ["Date"] });
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Choose dates" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-01" } });
+
+    pressExport();
+
+    await waitFor(() => expect(askForLink).toHaveBeenCalledWith({ from: "2026-12-01", to: "2026-12-24" }));
   });
 
-  it("EH-3: the last day of a range is INCLUDED", async () => {
-    // Somebody who types "the 1st to the 31st" means the 31st. Sending the
-    // start of the 31st would drop that whole day, and the export would come
-    // back a day short with nothing to say it had.
-    render(<ExportHistoryDialog contactId="c1" open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("To"), {
-      target: { value: "2026-07-31" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-
-    await waitFor(() => expect(requestExport).toHaveBeenCalledOnce());
-    const sent = requestExport.mock.calls[0][0] as { to: string };
-    expect(new Date(sent.to).getHours()).toBe(23);
+  it("cannot be pressed with half a period", () => {
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Choose dates" }));
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "" } });
+    expect(screen.getByRole("button", { name: "Export" }).hasAttribute("disabled")).toBe(true);
   });
 
-  it("EH-4: says where to collect it, not merely that it worked", async () => {
-    // It is asynchronous. "Done" with no destination is a person refreshing
-    // this page waiting for something that will never appear on it.
-    render(<ExportHistoryDialog contactId="c1" open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
-    expect(toastSuccess.mock.calls[0][0]).toContain("Data export");
+  it("tells anybody but the owner that the owner hears about it", () => {
+    show();
+    expect(screen.queryByText(/The owner gets an email/)).toBeNull();
+    cleanup();
+    viewer.role = "admin";
+    show();
+    expect(screen.getByText(/The owner gets an email/).tagName).toBe("P");
   });
 
-  it("EH-5: shows the server's reason when it refuses", async () => {
-    requestExport.mockRejectedValue(
-      new ApiError("validation_failed", "The end of the period is before its start.", 422),
-    );
-    render(<ExportHistoryDialog contactId="c1" open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-
-    await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
-    expect(toastError.mock.calls[0][0]).toContain("before its start");
+  it("stays open with the server's reason when it refuses", async () => {
+    askForLink.mockRejectedValue(new ApiError("not_found", "No such contact.", 404));
+    show();
+    pressExport();
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("No such contact."));
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

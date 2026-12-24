@@ -10,6 +10,162 @@
   ],
   "entries": [
     {
+      "id": "closeWorkspaceOnPhones",
+      "date": "2026-12-24",
+      "href": "/settings/workspace",
+      "en": {
+        "title": "Close your workspace from your phone",
+        "body": "Owners can now do it in the app, at the bottom of Settings, Workspace. It says what happens to your numbers and data first."
+      },
+      "fr": {
+        "title": "Fermez votre espace de travail depuis votre téléphone",
+        "body": "Le propriétaire peut maintenant le faire dans l'application, au bas de Paramètres, Espace de travail. Vous y voyez d'abord ce qui arrive à vos numéros et à vos données."
+      }
+    },
+    {
+      "id": "exportTaskList",
+      "date": "2026-12-24",
+      "href": "/tasks",
+      "en": {
+        "title": "Take your task list with you",
+        "body": "Export CSV in the menu on Tasks saves the tasks on your list as a spreadsheet: customer, phone, address, booked time and who is on it. It's on your phone too."
+      },
+      "fr": {
+        "title": "Emportez votre liste de tâches",
+        "body": "Exporter en CSV, dans le menu des Tâches, enregistre votre liste dans un tableur : client, téléphone, adresse, heure planifiée et équipe. Aussi sur votre téléphone."
+      }
+    },
+    {
+      "id": "exportTextsAndCalls",
+      "date": "2026-12-24",
+      "href": "/contacts",
+      "en": {
+        "title": "Print or send everything said with a customer",
+        "body": "Open a contact, then the menu, then Export texts and calls. You get one page with every text, photo and call, who said it and when. It's on your phone too."
+      },
+      "fr": {
+        "title": "Imprimez ou envoyez tout ce qui a été dit avec un client",
+        "body": "Ouvrez un client, puis le menu, puis Exporter les textos et les appels. Vous obtenez une page avec chaque texto, photo et appel, qui l’a dit et quand. Aussi sur votre téléphone."
+      }
+    },
+    {
+      "id": "exportOneZip",
+      "date": "2026-12-24",
+      "href": "/settings/workspace",
+      "en": {
+        "title": "Take all your data with you, in one zip",
+        "body": "Settings, Workspace now gives you one file: spreadsheets of your customers, texts, calls and tasks, plus every photo and voicemail in a folder for each customer. It's on your phone too."
+      },
+      "fr": {
+        "title": "Emportez toutes vos données dans un seul zip",
+        "body": "Paramètres, Espace de travail vous donne un seul fichier : clients, textos, appels et tâches en feuilles de calcul, et chaque photo et message vocal dans un dossier par client. Aussi sur votre téléphone."
+      }
+    },
+    {
+      "id": "auditLogEverywhere",
+      "date": "2026-12-24",
+      "href": "/settings/audit-log",
+      "en": {
+        "title": "See who changed what, on any app",
+        "body": "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down."
+      },
+      "fr": {
+        "title": "Voyez qui a changé quoi, sur toutes les applis",
+        "body": "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois."
+      }
+    },
+    {
+      "id": "leadSourcesCard",
+      "date": "2026-12-24",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "See where your customers come from",
+        "body": "In Settings, Numbers, say which number is on the truck or in the ad, on the website or your phone. Its calls and texts are counted for you, and For you shows which source brings the most customers."
+      },
+      "fr": {
+        "title": "Sachez d’où viennent vos clients",
+        "body": "Dans Paramètres, Numéros, dites quel numéro est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients."
+      }
+    },
+    {
+      "id": "requireTwoFactor",
+      "date": "2026-12-24",
+      "href": "/settings/team",
+      "en": {
+        "title": "Protect the whole team from your phone",
+        "body": "Owners can require two-factor for everyone in Settings, Team. We email the team the deadline, and you see how many people are ready."
+      },
+      "fr": {
+        "title": "Protégez toute l’équipe depuis votre téléphone",
+        "body": "Le propriétaire peut exiger la double authentification dans Paramètres, Équipe. Nous écrivons la date limite à l’équipe, et vous voyez combien de personnes sont prêtes."
+      }
+    },
+    {
+      "id": "severalContacts",
+      "date": "2026-12-24",
+      "href": "/contacts",
+      "en": {
+        "title": "Change several contacts at once on your phone",
+        "body": "Hold a contact, tap the others, then tag, export, merge or delete them together. Undo is there if you pick the wrong ones, and now on the website too when you delete several."
+      },
+      "fr": {
+        "title": "Modifiez plusieurs clients à la fois sur votre téléphone",
+        "body": "Maintenez un client, touchez les autres, puis étiquetez, exportez, fusionnez ou supprimez-les ensemble. Vous pouvez annuler, et maintenant aussi sur le site quand vous en supprimez plusieurs."
+      }
+    },
+    {
+      "id": "filesOnThePhone",
+      "date": "2026-12-24",
+      "href": "/tasks",
+      "en": {
+        "title": "Add and delete files from your phone",
+        "body": "Add photos and files to a note you already saved, and delete a wrong one from a note or task. Task photos now open inside the app, with zoom."
+      },
+      "fr": {
+        "title": "Ajoutez et supprimez des fichiers sur votre téléphone",
+        "body": "Ajoutez des photos et des fichiers à une note déjà enregistrée, et supprimez-en un d'une note ou d'une tâche. Les photos d'une tâche s'ouvrent maintenant dans l'app, avec zoom."
+      }
+    },
+    {
+      "id": "inboxOnThePhone",
+      "date": "2026-12-24",
+      "href": "/inbox",
+      "en": {
+        "title": "Do more from your phone's inbox",
+        "body": "Tag or delete several conversations at once, see and unblock blocked numbers in Settings, and fix a paused text right where you write it: payment, monthly cap or US texting."
+      },
+      "fr": {
+        "title": "Faites-en plus dans la boîte de réception du téléphone",
+        "body": "Étiquetez ou supprimez plusieurs conversations à la fois, débloquez un numéro dans les Paramètres et réglez un texto bloqué sur place : paiement, plafond du mois ou textos américains."
+      }
+    },
+    {
+      "id": "registerInTheApp",
+      "date": "2026-12-24",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "Register for US texting from your phone",
+        "body": "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer."
+      },
+      "fr": {
+        "title": "Inscrivez-vous aux textos américains sur votre téléphone",
+        "body": "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis."
+      }
+    },
+    {
+      "id": "setupInTheApp",
+      "date": "2026-12-24",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "Set up a business from your phone",
+        "body": "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan."
+      },
+      "fr": {
+        "title": "Configurez une entreprise sur votre téléphone",
+        "body": "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait."
+      }
+    },
+    {
       "id": "tasksOneForm",
       "date": "2026-12-24",
       "href": "/tasks",

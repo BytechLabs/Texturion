@@ -164,9 +164,7 @@ export const settingsEn = {
   opening: "Opening…",
 
   /* Sign-in methods. "Google" and "Apple" are product names and stay put. */
-  signInPassword: "Password",
-  signInLinked: "Linked",
-  signInNotLinked: "Not linked",
+  signInGoogleOrApple: "Google or Apple",
 
   /* After-hours calling (#278). */
   afterHoursTitle: "After hours",
@@ -278,8 +276,7 @@ export const settingsEn = {
     "it, sending pauses until you raise it, and nothing is billed past it.",
 
   /* Typing a word to confirm, on the two screens that ask for one. */
-  typeToConfirmLead: "Type",
-  typeToConfirmTail: "to confirm",
+  typeToConfirm: "Type {text} to confirm",
   neverMind: "Never mind",
   addAction: "Add",
 
@@ -302,9 +299,9 @@ export const settingsEn = {
     "Your phone numbers go back to the phone company today. Other " +
     "businesses can get them, and we can't get them back. To keep one, " +
     "move it to another carrier first.",
-  closeWorkspaceUndoLead: "Everything else is erased in 30 days. Until then,",
-  closeWorkspaceEmailUs: "email us",
-  closeWorkspaceUndoTail: "and we can bring it back.",
+  closeWorkspaceErased:
+    "Everything else is erased in 30 days. The email we send you says how " +
+    "to undo it before then.",
   closeWorkspaceRecordsKept:
     "We keep the list of people who replied STOP and, for three years, a " +
     "record of consent with names and messages removed.",
@@ -455,39 +452,21 @@ export const settingsEn = {
   /* Taking a copy of the workspace (#227). */
   exportDataTitle: "Export your data",
   exportDataDescription:
-    "A copy of everything in this workspace: contacts, messages, calls, " +
-    "tasks and more. We'll email you when it's ready.",
-  exportMediaTitle: "Photos, files and recordings",
-  exportMediaType: "File type",
-  exportMediaAttachments: "Attachments",
-  exportMediaMessages: "Text message files",
-  exportMediaVoicemail: "Voicemail recordings",
-  exportMediaLoading: "Loading files…",
-  exportMediaRetry: "Try loading files again",
-  exportMediaEmpty: "No files of this type in this export.",
-  exportMediaMore: "Load more files",
-  exportMediaDownloadFailed: "Could not download this file.",
-  closeWorkspaceExportFirst: "Export your data first",
-  exportDataBuilding:
-    "Building your export. We'll email you when it's ready, usually within " +
-    "15 minutes.",
+    "One zip file with your customers, texts, calls and tasks as spreadsheets, and " +
+    "every photo, file and voicemail in a folder for each customer.",
   exportDataAction: "Export my data",
-  exportDataStarting: "Starting…",
-  exportDataAlready: "One is already being built.",
-  exportDataStarted:
-    "We're building your export. We'll email you when it's ready.",
+  exportDataBuilding: "Putting it together. We'll email you when it's ready.",
   exportDataStartFailed: "Couldn't start the export. Try again in a moment.",
-  exportDataFailed:
-    "The last export didn't finish {when}. Try again, and if it keeps failing " +
-    "let us know.",
-  exportDataLatest: "Latest export",
-  exportDataRecords: "{count} records",
-  exportDataExpired:
-    "The download links have expired and the copy has been deleted. Ask for a " +
-    "fresh one above.",
-  exportDataLinksExpire: "These links work until {when}, then the copy is deleted.",
+  exportDataFailed: "The last export didn't finish. Try again.",
+  exportDataDownload: "Download",
+  exportDataDownloadSize: "Download ({size})",
+  exportDataDownloadPart: "Download {number} of {total} ({size})",
+  exportDataKept: "Made on {made}. We delete it on {deleted}.",
+  exportDataAgain: "Make a new one",
+  closeWorkspaceExportFirst: "Export your data first",
 
   /* A period's metered usage, as a file (#304). */
+  exportUsageExpired: "This file was deleted after 7 days. Ask for a new one.",
   exportUsageFrom: "From",
   exportUsageTo: "To",
   exportUsageStart: "Start it",
@@ -569,27 +548,20 @@ export const settingsEn = {
 
   /* Where customers come from (#301). */
   leadSourcesTitle: "Where customers come from",
-  leadSourcesDescription:
-    "Your own list — the truck, the yard sign, the ad, a neighbour. Put one on " +
-    "a number and every call and text to that number is counted automatically.",
-  leadSourcesEmpty:
-    'Nothing yet, so every conversation reads as "don\'t know". The cheapest ' +
-    "way to start is to name the number you advertise — attribution then costs " +
-    "the crew nothing at all.",
-  leadSourcesArchivedNote:
-    "Archived — off the pickers, still named in reports about the period they " +
-    "ran.",
-  leadSourcesAdminOnly:
-    "Only owners and admins can change this list. Anyone can tag a " +
-    "conversation with one.",
-  leadSourceDefaultName: "Truck",
-  leadSourceAddLabel: "Add one",
-  leadSourceAdding: "Adding…",
+  leadSourcesDescription: "Put a source on a number and its calls and texts are counted for you.",
+  leadSourcesEmpty: "Add the places you advertise to see how many customers each one brings.",
+  leadSourceNotTracked: "Not tracked",
+  leadSourceTruck: "Truck",
+  leadSourceYardSign: "Yard sign",
+  leadSourceGoogle: "Google",
+  leadSourceFacebook: "Facebook",
+  leadSourceWordOfMouth: "Word of mouth",
+  leadSourceOther: "Other",
+  leadSourceNameLabel: "Source name",
+  leadSourceRenameAction: "Rename",
   leadSourceArchiveAction: "Archive",
   leadSourceRestoreAction: "Bring back",
-  leadSourceAdded: '"{name}" added. Put it on a number to start counting.',
-  leadSourceArchived: "Archived.",
-  leadSourceRestored: "Back in the list.",
+  leadSourcesArchived: "Archived ({count})",
   leadSourceAddFailed: "That could not be added.",
   leadSourceSaveFailed: "That could not be saved.",
 
@@ -637,10 +609,7 @@ export const settingsEn = {
 
   /* Changing the email on the account (D18 §1.5). */
   emailCardTitle: "Email",
-  emailCardDescription: "The address we use to reach you.",
-  emailRelayNote:
-    "Email is routed through Apple. To sign in on another device, set a " +
-    "password below.",
+  emailRelayNote: "Apple made this address and forwards it to your own email.",
   emailSignedInAs: "You're signed in as {email}.",
   emailAddOne: "Add an email to your account.",
   emailChangeSent:
@@ -657,12 +626,8 @@ export const settingsEn = {
   /* Setting or changing the password (D18 §1.6, §1.8). */
   passwordSetAction: "Set a password",
   passwordChangeAction: "Change password",
-  passwordSetting: "Setting…",
-  passwordSetDescription:
-    "Add a password so you can sign in on any device, not just with Google or " +
-    "Apple.",
-  passwordChangeDescription:
-    "Pick a new password. We may ask you to confirm it's you.",
+  passwordOnlyAccounts: "You sign in with {accounts}. A password gives you another way in.",
+  passwordAlsoAccounts: "You can also sign in with {accounts}.",
   passwordNewLabel: "New password",
   passwordConfirmLabel: "Confirm password",
   passwordCodeLabel: "Confirmation code",
@@ -853,9 +818,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   clearAction: "Effacer",
   opening: "Ouverture…",
 
-  signInPassword: "Mot de passe",
-  signInLinked: "Lié",
-  signInNotLinked: "Non lié",
+  signInGoogleOrApple: "Google ou Apple",
 
   afterHoursTitle: "En dehors des heures",
   afterHoursNoHours:
@@ -960,8 +923,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "l'atteint, l'envoi s'arrête jusqu'à ce que vous l'augmentiez, et rien " +
     "n'est facturé au-delà.",
 
-  typeToConfirmLead: "Tapez",
-  typeToConfirmTail: "pour confirmer",
+  typeToConfirm: "Tapez {text} pour confirmer",
   neverMind: "Laisser tomber",
   addAction: "Ajouter",
 
@@ -984,9 +946,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "D'autres entreprises peuvent les obtenir, et nous ne pouvons pas les " +
     "récupérer. Pour en garder un, transférez-le d'abord à un autre " +
     "fournisseur.",
-  closeWorkspaceUndoLead: "Tout le reste est effacé dans 30 jours. D'ici là,",
-  closeWorkspaceEmailUs: "écrivez-nous",
-  closeWorkspaceUndoTail: "et nous pouvons tout rétablir.",
+  closeWorkspaceErased:
+    "Tout le reste est effacé dans 30 jours. Le courriel que nous vous " +
+    "envoyons explique comment annuler d'ici là.",
   closeWorkspaceRecordsKept:
     "Nous gardons la liste des personnes qui ont répondu STOP et, pendant " +
     "trois ans, une trace du consentement sans les noms ni les textos.",
@@ -1140,41 +1102,21 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   exportDataTitle: "Exporter vos données",
   exportDataDescription:
-    "Une copie de tout ce que contient cet espace de travail : clients, " +
-    "textos, appels, tâches et plus. Nous vous écrirons quand elle sera " +
-    "prête.",
-  exportMediaTitle: "Photos, fichiers et enregistrements",
-  exportMediaType: "Type de fichier",
-  exportMediaAttachments: "Pièces jointes",
-  exportMediaMessages: "Fichiers des messages texte",
-  exportMediaVoicemail: "Enregistrements des messages vocaux",
-  exportMediaLoading: "Chargement des fichiers…",
-  exportMediaRetry: "Réessayer de charger les fichiers",
-  exportMediaEmpty: "Cette exportation ne contient aucun fichier de ce type.",
-  exportMediaMore: "Charger plus de fichiers",
-  exportMediaDownloadFailed: "Impossible de télécharger ce fichier.",
-  closeWorkspaceExportFirst: "Exporter d’abord vos données",
-  exportDataBuilding:
-    "Votre exportation est en préparation. Nous vous écrirons quand elle " +
-    "sera prête, en général dans les 15 minutes.",
+    "Un seul fichier zip : vos clients, textos, appels et tâches dans des feuilles de " +
+    "calcul, et chaque photo, fichier et message vocal dans un dossier par client.",
   exportDataAction: "Exporter mes données",
-  exportDataStarting: "Démarrage…",
-  exportDataAlready: "Une exportation est déjà en préparation.",
-  exportDataStarted:
-    "Nous préparons votre exportation. Nous vous écrirons quand ce sera prêt.",
+  exportDataBuilding: "En préparation. Nous vous écrirons quand ce sera prêt.",
   exportDataStartFailed:
     "Impossible de démarrer l'exportation. Réessayez dans un moment.",
-  exportDataFailed:
-    "La dernière exportation ne s'est pas terminée {when}. Réessayez, et si " +
-    "cela continue d'échouer, dites-le-nous.",
-  exportDataLatest: "Dernière exportation",
-  exportDataRecords: "{count} enregistrements",
-  exportDataExpired:
-    "Les liens de téléchargement sont expirés et la copie a été supprimée. " +
-    "Demandez-en une nouvelle ci-dessus.",
-  exportDataLinksExpire:
-    "Ces liens fonctionnent jusqu'au {when}, après quoi la copie est supprimée.",
+  exportDataFailed: "La dernière exportation ne s'est pas terminée. Réessayez.",
+  exportDataDownload: "Télécharger",
+  exportDataDownloadSize: "Télécharger ({size})",
+  exportDataDownloadPart: "Télécharger {number} sur {total} ({size})",
+  exportDataKept: "Créée le {made}. Nous la supprimons le {deleted}.",
+  exportDataAgain: "En créer une nouvelle",
+  closeWorkspaceExportFirst: "Exporter d’abord vos données",
 
+  exportUsageExpired: "Ce fichier a été supprimé après 7 jours. Demandez-en un nouveau.",
   exportUsageFrom: "Du",
   exportUsageTo: "Au",
   exportUsageStart: "Lancer",
@@ -1259,28 +1201,21 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   leadSourcesTitle: "D'où viennent les clients",
   leadSourcesDescription:
-    "Votre propre liste — le camion, l'affiche sur le terrain, la publicité, " +
-    "un voisin. Attribuez-en une à un numéro et chaque appel et chaque texto " +
-    "vers cette ligne est compté automatiquement.",
+    "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
   leadSourcesEmpty:
-    "Rien pour l'instant, alors chaque conversation se lit comme « ne sais " +
-    "pas ». La façon la moins coûteuse de commencer est de nommer le numéro " +
-    "que vous annoncez — l'attribution ne coûte alors rien à l'équipe.",
-  leadSourcesArchivedNote:
-    "Archivées — retirées des sélecteurs, toujours nommées dans les rapports " +
-    "sur la période où elles étaient actives.",
-  leadSourcesAdminOnly:
-    "Seuls les propriétaires et les administrateurs peuvent modifier cette " +
-    "liste. Tout le monde peut en attribuer une à une conversation.",
-  leadSourceDefaultName: "Camion",
-  leadSourceAddLabel: "En ajouter une",
-  leadSourceAdding: "Ajout…",
+    "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
+  leadSourceNotTracked: "Non suivi",
+  leadSourceTruck: "Camion",
+  leadSourceYardSign: "Affiche de chantier",
+  leadSourceGoogle: "Google",
+  leadSourceFacebook: "Facebook",
+  leadSourceWordOfMouth: "Bouche à oreille",
+  leadSourceOther: "Autre",
+  leadSourceNameLabel: "Nom de la source",
+  leadSourceRenameAction: "Renommer",
   leadSourceArchiveAction: "Archiver",
   leadSourceRestoreAction: "Réactiver",
-  leadSourceAdded:
-    "« {name} » ajoutée. Attribuez-la à un numéro pour commencer à compter.",
-  leadSourceArchived: "Archivée.",
-  leadSourceRestored: "De retour dans la liste.",
+  leadSourcesArchived: "Archivées ({count})",
   leadSourceAddFailed: "Impossible d'ajouter cela.",
   leadSourceSaveFailed: "Impossible d'enregistrer cela.",
 
@@ -1330,10 +1265,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   myAccessUnnamedNumber: "Un numéro",
 
   emailCardTitle: "Courriel",
-  emailCardDescription: "L'adresse que nous utilisons pour vous joindre.",
-  emailRelayNote:
-    "Le courriel passe par Apple. Pour vous connecter sur un autre appareil, " +
-    "définissez un mot de passe ci-dessous.",
+  emailRelayNote: "Apple a créé cette adresse et la transfère à votre propre courriel.",
   emailSignedInAs: "Vous êtes connecté en tant que {email}.",
   emailAddOne: "Ajoutez un courriel à votre compte.",
   emailChangeSent:
@@ -1351,13 +1283,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   passwordSetAction: "Définir un mot de passe",
   passwordChangeAction: "Changer le mot de passe",
-  passwordSetting: "Définition…",
-  passwordSetDescription:
-    "Ajoutez un mot de passe pour vous connecter sur n'importe quel appareil, " +
-    "pas seulement avec Google ou Apple.",
-  passwordChangeDescription:
-    "Choisissez un nouveau mot de passe. Nous pourrions vous demander de " +
-    "confirmer votre identité.",
+  passwordOnlyAccounts:
+    "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
+  passwordAlsoAccounts: "Vous pouvez aussi vous connecter avec {accounts}.",
   passwordNewLabel: "Nouveau mot de passe",
   passwordConfirmLabel: "Confirmer le mot de passe",
   passwordCodeLabel: "Code de confirmation",

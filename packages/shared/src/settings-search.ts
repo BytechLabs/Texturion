@@ -267,8 +267,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 
   // Audit log (#755: "History" and "Activity log" before)
   entry("history", "audit-log",
-    ["Audit log", "history", "activity log", "audit", "who changed", "log", "trash", "deleted", "restore"],
-    ["Journal d'audit", "historique", "journal d'activité", "audit", "qui a modifié", "journal", "corbeille", "supprimé", "restaurer"]),
+    ["Audit log", "history", "activity log", "audit", "who changed", "log", "deleted"],
+    ["Journal d'audit", "historique", "journal d'activité", "audit", "qui a modifié", "journal", "supprimé"]),
 
   // Notifications
   entry("notifications", "notification-types",
@@ -302,18 +302,15 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["Calendrier", "synchronisation bidirectionnelle du calendrier", "google agenda", "outlook", "connexion au calendrier", "fuseau horaire", "agenda", "flux de calendrier", "ics", "s'abonner au calendrier", "calendrier en lecture seule"]),
 
   // Account
-  entry("account", "sign-in-methods",
-    ["Sign-in methods", "login", "google sign in", "apple sign in", "linked accounts", "passkey", "connected accounts"],
-    ["Méthodes de connexion", "connexion", "comptes liés", "clé d'accès", "comptes connectés"]),
   entry("account", "change-email",
     ["Email", "change email", "email address", "login email"],
     ["Courriel", "changer le courriel", "adresse courriel", "adresse e-mail"]),
   entry("account", "change-password",
-    ["Password", "change password", "reset password", "set password", "forgot"],
-    ["Mot de passe", "changer le mot de passe", "réinitialiser", "oublié"]),
+    ["Password", "change password", "reset password", "set password", "forgot", "sign-in methods", "login", "google sign in", "apple sign in", "linked accounts", "connected accounts"],
+    ["Mot de passe", "changer le mot de passe", "réinitialiser", "oublié", "méthodes de connexion", "connexion", "comptes liés", "comptes connectés"]),
   entry("account", "two-factor",
-    ["Two-factor authentication", "2fa", "mfa", "authenticator", "security", "recovery codes", "totp"],
-    ["Authentification à deux facteurs", "2fa", "mfa", "sécurité", "codes de récupération"]),
+    ["Two-factor authentication", "2fa", "mfa", "authenticator", "security", "recovery codes", "totp", "passkey"],
+    ["Authentification à deux facteurs", "2fa", "mfa", "sécurité", "codes de récupération", "clé d'accès"]),
   entry("account", "leave-workspace",
     ["Leave this workspace", "quit", "exit", "leave"],
     ["Quitter cet espace", "partir", "quitter"]),
