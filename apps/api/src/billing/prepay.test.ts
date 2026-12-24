@@ -264,7 +264,7 @@ describe("#400 eligibility", () => {
      * shipped, which is what makes its absence here an omission.
      */
     const withMonth = subscriptionWith([
-      { id: "di_ref", coupon: { id: env.STRIPE_REFERRAL_MONTH_COUPON_ID } },
+      { id: "di_ref", source: { type: "coupon", coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID } },
     ]);
     const r = await prepayEligibility(env, fakeDb(), company, withMonth as never);
     expect(r).toMatchObject({ eligible: false, reason: "referral_month_pending" });
@@ -444,7 +444,7 @@ describe("#400 grantPrepaidYear", () => {
   it("does not re-apply a coupon the item already carries", async () => {
     // The other half of the restart hazard: a resume whose Stripe write DID
     // land must stamp and stop, not write again.
-    const stub = stripeStub(subscriptionWith([{ coupon: { id: COUPON } }]));
+    const stub = stripeStub(subscriptionWith([{ id: "di_1", source: { type: "coupon", coupon: COUPON } }]));
     const r = await withStripe(stub, () =>
       grantPrepaidYear(env, fakeDb({ claim: "resume" }), session()),
     );
@@ -460,7 +460,7 @@ describe("#400 grantPrepaidYear", () => {
     // to be $0 anyway.
     const stub = stripeStub(
       subscriptionWith([
-        { id: "di_ref", coupon: { id: env.STRIPE_REFERRAL_MONTH_COUPON_ID } },
+        { id: "di_ref", source: { type: "coupon", coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID } },
       ]),
     );
     await withStripe(stub, () => grantPrepaidYear(env, fakeDb(), session()));
@@ -513,18 +513,21 @@ describe("#400 grantPrepaidYear", () => {
 });
 
 describe("#400 itemHasDiscount", () => {
-  it("reads both the id form and the expanded form", () => {
-    const item = (discounts: unknown[]) =>
-      ({ discounts }) as unknown as Parameters<typeof itemHasDiscount>[0];
-    // The shape Stripe actually returns: a Discount whose own id is di_..., and
-    // whose `coupon` is the thing we applied. Comparing the wrong one makes a
-    // landed grant look un-granted, and re-applying RESTARTS the year.
-    expect(itemHasDiscount(item([{ id: "di_1", coupon: { id: COUPON } }]), COUPON)).toBe(true);
-    expect(itemHasDiscount(item([{ id: "di_1", coupon: COUPON }]), COUPON)).toBe(true);
-    expect(itemHasDiscount(item([COUPON]), COUPON)).toBe(true);
-    expect(itemHasDiscount(item([{ id: COUPON }]), COUPON)).toBe(true);
+  const item = (discounts: unknown[]) =>
+    ({ id: "si_1", discounts }) as unknown as Parameters<typeof itemHasDiscount>[0];
+  const discount = (coupon: unknown) => ({ id: "di_1", source: { type: "coupon", coupon } });
+
+  it("compares the coupon, not the discount's own id", () => {
+    expect(itemHasDiscount(item([discount(COUPON)]), COUPON)).toBe(true);
+    expect(itemHasDiscount(item([discount({ id: COUPON })]), COUPON)).toBe(true);
+    expect(itemHasDiscount(item([discount("other"), discount(COUPON)]), COUPON)).toBe(true);
+    expect(itemHasDiscount(item([discount("other")]), COUPON)).toBe(false);
+    expect(itemHasDiscount(item([discount(null)]), COUPON)).toBe(false);
     expect(itemHasDiscount(item([]), COUPON)).toBe(false);
-    expect(itemHasDiscount(item([{ id: "di_1", coupon: { id: "other" } }]), COUPON)).toBe(false);
+  });
+
+  it("throws on a subscription read without its discounts, which would look like none", () => {
+    expect(() => itemHasDiscount(item(["di_1"]), COUPON)).toThrow(/retrieveSubscription/);
   });
 });
 
@@ -886,7 +889,7 @@ describe("#584 the prepaid coupon family", () => {
       const item = {
         id: "si_licensed",
         price: { id: env.STRIPE_STARTER_PRICE_ID },
-        discounts: [{ coupon: { id } }],
+        discounts: [{ id: "di_1", source: { type: "coupon", coupon: id } }],
       } as unknown as Parameters<typeof itemHasPrepaidCoupon>[1];
       expect(itemHasPrepaidCoupon(env, item)).toBe(true);
     }
@@ -899,7 +902,7 @@ describe("#584 the prepaid coupon family", () => {
     const item = {
       id: "si_licensed",
       price: { id: env.STRIPE_STARTER_PRICE_ID },
-      discounts: [{ coupon: { id: env.STRIPE_REFERRAL_MONTH_COUPON_ID } }],
+      discounts: [{ id: "di_1", source: { type: "coupon", coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID } }],
     } as unknown as Parameters<typeof itemHasPrepaidCoupon>[1];
     expect(itemHasPrepaidCoupon(env, item)).toBe(false);
   });
@@ -909,7 +912,7 @@ describe("#584 the prepaid coupon family", () => {
     // is the backstop `change-plan` and `pause` use when the claim row is missing;
     // a repaired year wearing a remainder coupon must not be invisible to it.
     const withRemainder = subscriptionWith([
-      { coupon: { id: `${COUPON}_remainder_7` } },
+      { id: "di_1", source: { type: "coupon", coupon: `${COUPON}_remainder_7` } },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ]) as any;
     expect(prepaidCouponPending(env, withRemainder)).toBe(true);
@@ -1087,7 +1090,7 @@ describe("#584 ensurePrepaidDiscount", () => {
       .discounts as { coupon: string }[];
 
     await withStripe(stripe as never, () =>
-      ensurePrepaidDiscount(env, db, COMPANY_ID, bare([{ coupon: { id: applied[0].coupon } }])),
+      ensurePrepaidDiscount(env, db, COMPANY_ID, bare([{ id: "di_1", source: { type: "coupon", coupon: applied[0].coupon } }])),
     );
 
     expect(stripe.updates).toHaveLength(1);
@@ -1098,7 +1101,7 @@ describe("#584 ensurePrepaidDiscount", () => {
     const db = dbWith(openYear());
     for (const id of prepaidCouponIds(env)) {
       await withStripe(stripe as never, () =>
-        ensurePrepaidDiscount(env, db, COMPANY_ID, bare([{ coupon: { id } }])),
+        ensurePrepaidDiscount(env, db, COMPANY_ID, bare([{ id: "di_1", source: { type: "coupon", coupon: id } }])),
       );
     }
     expect(stripe.updates).toHaveLength(0);
@@ -1141,7 +1144,7 @@ describe("#584 ensurePrepaidDiscount", () => {
     const db = dbWith(openYear());
 
     await withStripe(stripe as never, () =>
-      ensurePrepaidDiscount(env, db, COMPANY_ID, bare([{ coupon: { id: referral } }])),
+      ensurePrepaidDiscount(env, db, COMPANY_ID, bare([{ id: "di_1", source: { type: "coupon", coupon: referral } }])),
     );
 
     const items = stripe.updates[0].params.items as { discounts: unknown }[];
