@@ -1898,7 +1898,7 @@ private val BILLING_FR = mapOf(
     "settings.prepaidMonthsUsed" to "Mois utilisés : {months} sur 12",
     "settings.prepaidCredit" to "Remis à votre compte : {amount}",
 
-    "settings.modulesTitle" to "Options",
+    "settings.modulesTitle" to "Modules complémentaires",
     "settings.modulesIntro" to "Extras facultatifs facturés avec votre forfait.",
     "settings.moduleRow" to "{name} · {price}/mois",
     "settings.moduleAddTitle" to "Ajouter {name} ?",

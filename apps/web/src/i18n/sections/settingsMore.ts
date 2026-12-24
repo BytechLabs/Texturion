@@ -507,20 +507,14 @@ export const settingsMoreEn = {
     "A recent bill from your current carrier, less than 30 days old, showing this number and your service address.",
 
   /* Pay for a year (#400) */
-  prepaidYearOpenTitle: "Your year",
-  prepaidYearOpenLead:
-    "You paid for a year on this plan. Your monthly plan fee is covered until",
-  prepaidYearOpenTail:
-    ". Texts beyond your included allowance are still billed each month.",
+  prepaidYearOpenTitle: "Your plan is paid until {date}",
   prepaidYearTitle: "Pay for a year",
-  prepaidYearPriceLead: "{price} for {months} months",
-  prepaidYearComparison:
-    "instead of {twelve} — that's {saving} saved, about {perDay}¢ a day.",
-  prepaidYearOneCharge:
-    "One charge today. Your plan fee is covered for {months} months; texts " +
-    "beyond your included allowance are still billed each month, as now. " +
-    "Nothing else about your account changes.",
-  prepaidYearOpeningCheckout: "Opening checkout...",
+  prepaidYearOffer:
+    "Pay {price} now instead of {monthly} over {months} months. That's about " +
+    "{perDay} a day, and you save {saving}.",
+  prepaidYearExtras:
+    "Extra texts, extra numbers and add-ons are still billed each month.",
+  prepaidYearPaid: "We got your payment. Your plan updates in a moment.",
   prepaidYearPayAction: "Pay {price}",
 
   /* Adding a second number */
@@ -1685,24 +1679,16 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portHintInvoice:
     "Une facture récente de votre fournisseur actuel, datant de moins de 30 jours, indiquant ce numéro et l'adresse de votre service.",
 
-  prepaidYearOpenTitle: "Votre année",
-  prepaidYearOpenLead:
-    "Vous avez payé une année sur ce forfait. Vos frais mensuels sont " +
-    "couverts jusqu'au",
-  prepaidYearOpenTail:
-    ". Les textos au-delà de votre allocation incluse sont toujours facturés " +
-    "chaque mois.",
-  prepaidYearTitle: "Payer une année",
-  prepaidYearPriceLead: "{price} pour {months} mois",
-  prepaidYearComparison:
-    "au lieu de {twelve} — c'est {saving} d'économie, soit environ " +
-    "{perDay} ¢ par jour.",
-  prepaidYearOneCharge:
-    "Un seul paiement aujourd'hui. Vos frais de forfait sont couverts pour " +
-    "{months} mois ; les textos au-delà de votre allocation incluse sont " +
-    "toujours facturés chaque mois, comme maintenant. Rien d'autre ne change " +
-    "dans votre compte.",
-  prepaidYearOpeningCheckout: "Ouverture du paiement...",
+  prepaidYearOpenTitle: "Votre forfait est payé jusqu'au {date}",
+  prepaidYearTitle: "Payer pour un an",
+  prepaidYearOffer:
+    "Payez {price} maintenant au lieu de {monthly} sur {months} mois. Cela " +
+    "revient à environ {perDay} par jour, et vous économisez {saving}.",
+  prepaidYearExtras:
+    "Les textos et numéros supplémentaires et les modules complémentaires " +
+    "restent facturés chaque mois.",
+  prepaidYearPaid:
+    "Nous avons reçu votre paiement. Votre forfait sera à jour dans un instant.",
   prepaidYearPayAction: "Payer {price}",
 
   provisionAddNumber: "Ajouter un numéro",

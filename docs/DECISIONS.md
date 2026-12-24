@@ -11131,3 +11131,13 @@ Signing up and resetting a password both ended in a link, and a link opens the w
 - **An email that has an account is told so at sign-up.** Supabase only hides this in an answer our screens ignored, and waiting for an email that isn't coming is worse for the person than what hiding it protects.
 - **A code that was sent is said to be sent, and no other.** Asking again within the minute opens the first code, which still works. A refused second request says so.
 - **Releases publish the emails** (`scripts/ops/push-auth-emails.mjs`). They used to be pasted into Supabase by hand, and a screen that asks for a code can't wait for that.
+
+## D196 - a year can be paid for from any app (amends D107, D187)
+
+Paying for a year up front was sold only on the website, though the phones already said what happens to a paid year when the plan changes. The website also gave no sign that a payment had arrived. Stripe tells our server a moment after its page closes, so somebody who had just paid came back to the same offer and the same "Pay" button.
+
+- **The same card on the website and both phones**, for whoever may manage billing. The server still decides who gets the offer, and a workspace that can't take it sees nothing.
+- **One sentence carries the offer**: the price, what the same months cost now, what that is a day and what it saves. A year that saves nothing is not offered. The daily figure is written as money, because Pro in cents read "216¢".
+- **What stays monthly is named**: extra texts, extra numbers and add-ons.
+- **Stripe's page opens in the browser and leads back to the app.** The card then looks again for a few seconds, and becomes "Your plan is paid until" with the date. The website says the payment arrived while it waits.
+- **On the phones it sits below the cancel card**, because nothing new goes between an owner and leaving. It is not offered while the server has buying switched off in the apps.

@@ -18,9 +18,7 @@ import { PLAN_FACTS } from "./plan-facts";
 
 // #725: the effect note reads company and query context these tests do not mount.
 vi.mock("@/components/settings/call-effect-note", () => ({ CallEffectNote: () => null }));
-
-
-
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 describe("billing plan facts trace to PLAN_PRICING (findings 6 + 9)", () => {
   it("derives every plan's price from the shared constant", () => {

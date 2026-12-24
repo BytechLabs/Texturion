@@ -422,12 +422,7 @@ enum DefaultOtherCountry: DefaultCodableProvider {
     static var defaultValue: String { "other" }
 }
 
-/// #583 — a prepaid year, as far as this client needs it.
-///
-/// The phones do not SELL a year (that lives on web, where an up-front payment
-/// belongs), so this is deliberately not the whole `GET /v1/billing/prepay` shape.
-/// What a phone needs is the half that changes what a plan switch does: a year is
-/// running, and this much of it comes back if you end it.
+/// What ending a prepaid year early gives back.
 ///
 /// EVERY FIGURE IS IN `currency`, which is what was COLLECTED — a year bought
 /// before the CAD option was filed is genuinely USD even on a workspace billed in
@@ -451,5 +446,11 @@ struct OpenPrepaidYear: Decodable, Sendable, Equatable {
 }
 
 struct PrepayOffer: Decodable, Sendable, Equatable {
-    var open: OpenPrepaidYear?
+    let eligible: Bool
+    let price_cents: Int?
+    let monthly_cents: Int?
+    /// The money both prices above are in.
+    let currency: String
+    let months: Int
+    let open: OpenPrepaidYear?
 }

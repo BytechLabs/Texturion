@@ -571,6 +571,16 @@ object SettingsMoreStrings : AppStrings.Section {
             "Each sample needs at least 20 characters: a real text you'd send.",
         "settingsMore.sampleTooLong" to "Keep each sample under 1,024 characters.",
 
+        // -- Paying for a year -----------------------------------------------
+        "settingsMore.prepaidYearOpenTitle" to "Your plan is paid until {date}",
+        "settingsMore.prepaidYearTitle" to "Pay for a year",
+        "settingsMore.prepaidYearOffer" to
+            "Pay {price} now instead of {monthly} over {months} months. That's about " +
+            "{perDay} a day, and you save {saving}.",
+        "settingsMore.prepaidYearExtras" to
+            "Extra texts, extra numbers and add-ons are still billed each month.",
+        "settingsMore.prepaidYearPayAction" to "Pay {price}",
+
         // -- Referrals -------------------------------------------------------
         // The share draft itself lives in `core/referral/ReferralShare`, which
         // is asserted against the shared TypeScript. Only the card's own lines
@@ -1862,6 +1872,17 @@ object SettingsMoreStrings : AppStrings.Section {
             "Chaque exemple doit compter au moins 20 caractères : un vrai texto que " +
             "vous enverriez.",
         "settingsMore.sampleTooLong" to "Limitez chaque exemple à 1 024 caractères.",
+
+        // -- Paying for a year -----------------------------------------------
+        "settingsMore.prepaidYearOpenTitle" to "Votre forfait est payé jusqu'au {date}",
+        "settingsMore.prepaidYearTitle" to "Payer pour un an",
+        "settingsMore.prepaidYearOffer" to
+            "Payez {price} maintenant au lieu de {monthly} sur {months} mois. Cela " +
+            "revient à environ {perDay} par jour, et vous économisez {saving}.",
+        "settingsMore.prepaidYearExtras" to
+            "Les textos et numéros supplémentaires et les modules complémentaires " +
+            "restent facturés chaque mois.",
+        "settingsMore.prepaidYearPayAction" to "Payer {price}",
 
         // -- Referrals -------------------------------------------------------
         "settingsMore.noReferralsYet" to "Personne n'a encore utilisé votre lien.",

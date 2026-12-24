@@ -236,6 +236,10 @@ fun BillingSection(
         if (company.subscriptionActive) {
             CancelCard(scope, company, onRefreshCompany, onOpenHelp, pause, onPauseChanged)
         }
+        // Below the way out, like the referral card under it.
+        if (company.plan != null && company.subscriptionActive) {
+            PrepaidYearCard(scope, canBuy = company.billing_writes_enabled)
+        }
         // #288/#399: the referral link, on the billing screen because the reward
         // is a month off the invoice, and behind the same billing.manage gate for
         // the same reason. Only on a plan we are told is running — a workspace

@@ -942,14 +942,15 @@ class SettingsRepository(
         )
 
     /**
-     * #583 — is a prepaid year running, and what would ending it pay back?
-     *
-     * Read only where it changes a decision: the change-plan confirmation. It costs
-     * a Stripe round trip server-side, so it is never part of loading the settings
-     * screen.
+     * May this workspace pay for a year, is one already running, and what would ending
+     * it pay back? Our server asks Stripe each time, so only the billing screen reads it.
      */
     suspend fun prepayOffer(companyId: String): PrepayOffer =
         api.get("/v1/billing/prepay", companyId = companyId)
+
+    /** Stripe's page for paying a year up front. EXTERNAL browser only. */
+    suspend fun buyPrepaidYear(companyId: String): HostedUrl =
+        api.post("/v1/billing/prepay?return_to=android", companyId = companyId)
 
     /**
      * @param convertPrepaid #583: "yes, end my prepaid year and credit me the rest".

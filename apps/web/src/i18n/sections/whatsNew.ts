@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  prepaidYearOnPhonesTitle: "Pay for a year from your phone",
+  prepaidYearOnPhonesBody: "Pay once and your plan is covered for 12 months, for less than paying monthly. It's in Billing settings on the website and in both apps, once you've sent your first text.",
   emailCodesTitle: "Reset your password without leaving the app",
   emailCodesBody: "We email you a six-digit code instead of a link. Type it where you asked for it, on the website or in either app. New accounts are confirmed the same way.",
   closeWorkspaceOnPhonesTitle: "Close your workspace from your phone",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   filesOnThePhoneBody: "Add photos and files to a note you already saved, and delete a wrong one from a note or task. Task photos now open inside the app, with zoom.",
   inboxOnThePhoneTitle: "Do more from your phone's inbox",
   inboxOnThePhoneBody: "Tag or delete several conversations at once, see and unblock blocked numbers in Settings, and fix a paused text right where you write it: payment, monthly cap or US texting.",
-  registerInTheAppTitle: "Register for US texting from your phone",
-  registerInTheAppBody: "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  prepaidYearOnPhonesTitle: "Payez pour un an depuis votre téléphone",
+  prepaidYearOnPhonesBody: "Payez une seule fois et votre forfait est couvert pour 12 mois, pour moins cher qu'au mois. C'est dans les paramètres de facturation, sur le site et dans les deux applications, dès votre premier texto envoyé.",
   emailCodesTitle: "Réinitialisez votre mot de passe sans quitter l'application",
   emailCodesBody: "Nous vous envoyons un code à six chiffres au lieu d'un lien. Entrez-le là où vous l'avez demandé, sur le site ou dans l'application. Les nouveaux comptes se confirment de la même façon.",
   closeWorkspaceOnPhonesTitle: "Fermez votre espace de travail depuis votre téléphone",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   filesOnThePhoneBody: "Ajoutez des photos et des fichiers à une note déjà enregistrée, et supprimez-en un d'une note ou d'une tâche. Les photos d'une tâche s'ouvrent maintenant dans l'app, avec zoom.",
   inboxOnThePhoneTitle: "Faites-en plus dans la boîte de réception du téléphone",
   inboxOnThePhoneBody: "Étiquetez ou supprimez plusieurs conversations à la fois, débloquez un numéro dans les Paramètres et réglez un texto bloqué sur place : paiement, plafond du mois ou textos américains.",
-  registerInTheAppTitle: "Inscrivez-vous aux textos américains sur votre téléphone",
-  registerInTheAppBody: "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis.",
 };

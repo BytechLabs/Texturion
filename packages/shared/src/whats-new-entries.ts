@@ -4,6 +4,12 @@ import type { WhatsNewEntry } from "./whats-new";
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
     date: "2026-12-24",
+    title: "whatsNew.prepaidYearOnPhonesTitle",
+    body: "whatsNew.prepaidYearOnPhonesBody",
+    href: "/settings/billing",
+  },
+  {
+    date: "2026-12-24",
     title: "whatsNew.emailCodesTitle",
     body: "whatsNew.emailCodesBody",
     href: "/for-you",
@@ -67,11 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.inboxOnThePhoneTitle",
     body: "whatsNew.inboxOnThePhoneBody",
     href: "/inbox",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.registerInTheAppTitle",
-    body: "whatsNew.registerInTheAppBody",
-    href: "/settings/numbers",
   },
 ];

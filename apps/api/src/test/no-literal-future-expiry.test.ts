@@ -92,11 +92,6 @@ const ALLOWED: Allowed[] = [
     why: "printed as the takeover deadline; whether the claim is ready comes from the server",
   },
   {
-    file: "apps/web/src/components/settings/prepaid-year-card.render.test.tsx",
-    key: "granted_through",
-    why: "printed as the covered-until date, never compared against now",
-  },
-  {
     file: "apps/web/src/lib/settings/trash-row.test.ts",
     key: "purge_after",
     why: "the row-label tests never read it; the days-left tests pass their own now",
@@ -105,6 +100,16 @@ const ALLOWED: Allowed[] = [
     file: "apps/android/app/src/test/kotlin/com/loonext/android/core/data/TrashRepositoryTest.kt",
     key: "purge_after",
     why: "decoded from the fake server's JSON and never compared against now",
+  },
+  {
+    file: "apps/android/app/src/test/kotlin/com/loonext/android/features/settings/PrepaidYearCardTest.kt",
+    key: "granted_through",
+    why: "printed as the paid-until date, never compared against now",
+  },
+  {
+    file: "apps/ios/LoonextTests/PrepaidYearCardTests.swift",
+    key: "granted_through",
+    why: "printed as the paid-until date, never compared against now",
   },
 ];
 

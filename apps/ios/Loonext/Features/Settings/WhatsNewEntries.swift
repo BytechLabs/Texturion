@@ -3,6 +3,11 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-24",
+        title: "whatsNew.prepaidYearOnPhonesTitle",
+        body: "whatsNew.prepaidYearOnPhonesBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
         title: "whatsNew.emailCodesTitle",
         body: "whatsNew.emailCodesBody"
     ),
@@ -55,10 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-24",
         title: "whatsNew.inboxOnThePhoneTitle",
         body: "whatsNew.inboxOnThePhoneBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.registerInTheAppTitle",
-        body: "whatsNew.registerInTheAppBody"
     ),
 ]

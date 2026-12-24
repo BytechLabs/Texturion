@@ -553,6 +553,8 @@ data class CompanyView(
     val offramp_message: String? = null,
     val offramp_opted_in_at: String? = null,
     val cancel_at_period_end: Boolean = false,
+    /** False while the server has buying switched off in the phone apps. */
+    val billing_writes_enabled: Boolean = true,
     val pending_plan: String? = null,
     val pending_plan_effective_at: String? = null,
     /** weekday (mon..sun) -> window; missing/null weekday = closed all day. */
