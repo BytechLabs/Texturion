@@ -310,7 +310,7 @@ Declared in `apps/api/wrangler.jsonc:11-21` (9 expressions), mapped to jobs in
 | `0 13 * * *` | `pollRegistrations` (daily 10DLC registration poller + approved-campaign content migration) |
 | `10 13 * * *` | `pollPortRequests` (daily port reconcile & resume) |
 | `0 14 * * *` | `runGraceJob` (daily grace warnings + day-30 release) |
-| `0 15 * * *` | `runSubscriptionReconcileJob` (daily subscription reconcile) |
+| `0 15 * * *` | `runSubscriptionReconcileJob` (daily subscription reconcile), `runReferralMonthsJob` |
 
 Operational details in [08 — operations](./08-operations.md).
 

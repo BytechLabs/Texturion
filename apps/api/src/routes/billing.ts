@@ -61,7 +61,6 @@ import type { RegistrationRow } from '../billing/registration-draft';
 import {
   applyPriceToSchedulePhases,
 } from "../billing/schedule-phases";
-import { payPendingReferralRewards } from "../referrals/referrals";
 import { getStripe, retrieveSubscription, Stripe } from '../billing/stripe';
 import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
@@ -1993,13 +1992,6 @@ billingRoutes.post("/resume", async (c) => {
       { key: "apiRefusals.billingResumeMayTakeTime" },
     );
   }
-
-  // #399/#277: a free month that qualified while this workspace was paused was
-  // deliberately NOT applied — it would have been spent on the holding fee
-  // instead of the plan month it was earned against. The licensed item is a plan
-  // again, so this is the moment it is worth what it was earned for. Never
-  // throws: the customer has already been charged for this resume.
-  await payPendingReferralRewards(env, db, company.id);
 
   await recordAuditFromRequest(db, c, {
     companyId: company.id,

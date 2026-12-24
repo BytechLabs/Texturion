@@ -9,15 +9,17 @@
  *     attribution is a customer we still have.
  *  2. Referral bookkeeping never fails a text that already went out.
  */
-import { describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Stripe } from "stripe";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as stripeModule from "../billing/stripe";
 import { completeEnv } from "../test/support";
 import {
   attributeReferral,
   ensureReferralCode,
-  payPendingReferralRewards,
-  qualifyReferralForSender,
-  rewardQualifiedReferral,
+  payReferralMonths,
+  qualifyReferral,
 } from "./referrals";
 
 const env = completeEnv();
@@ -102,8 +104,8 @@ describe("#399 ensureReferralCode", () => {
 describe("#399 attributeReferral", () => {
   const facts = {
     referrer_company_id: REFERRER,
-    referrer_owner_user_id: "user-a",
-    referrer_rewards_this_year: 0,
+    referee_is_referrer: false,
+    referee_was_customer: false,
     referee_already_referred: false,
   };
 
@@ -112,7 +114,6 @@ describe("#399 attributeReferral", () => {
     const result = await attributeReferral(db, {
       rawCode: "hjkm-npqr",
       refereeCompanyId: COMPANY,
-      refereeOwnerUserId: "user-b",
     });
     expect(result.recorded).toBe(true);
     // Normalised before it reaches the database: the link may have been typed
@@ -131,7 +132,6 @@ describe("#399 attributeReferral", () => {
     const result = await attributeReferral(db, {
       rawCode: "ABCDEFGO",
       refereeCompanyId: COMPANY,
-      refereeOwnerUserId: "user-b",
     });
     expect(result).toEqual({ recorded: false, refusal: "not_a_code" });
     expect(db.calls).toHaveLength(0);
@@ -144,20 +144,18 @@ describe("#399 attributeReferral", () => {
       attributeReferral(db, {
         rawCode: "HJKMNPQR",
         refereeCompanyId: COMPANY,
-        refereeOwnerUserId: "user-b",
-      }),
+        }),
     ).resolves.toEqual({ recorded: false, refusal: "unknown_code" });
   });
 
-  it("refuses a self-referral before writing anything", async () => {
-    const db = fakeDb({ facts });
-    const result = await attributeReferral(db, {
-      rawCode: "HJKMNPQR",
-      refereeCompanyId: COMPANY,
-      // The SAME human as the referring workspace's owner.
-      refereeOwnerUserId: "user-a",
-    });
-    expect(result).toEqual({ recorded: false, refusal: "self_referral" });
+  it.each([
+    ["self_referral", { referee_is_referrer: true }],
+    ["not_new", { referee_was_customer: true }],
+  ])("refuses %s before writing anything", async (refusal, fact) => {
+    const db = fakeDb({ facts: { ...facts, ...fact } });
+    await expect(
+      attributeReferral(db, { rawCode: "HJKMNPQR", refereeCompanyId: COMPANY }),
+    ).resolves.toEqual({ recorded: false, refusal });
     expect((db.calls as RpcCall[]).some((c) => c.fn === "record_referral")).toBe(false);
   });
 
@@ -168,390 +166,268 @@ describe("#399 attributeReferral", () => {
     const result = await attributeReferral(db, {
       rawCode: "HJKMNPQR",
       refereeCompanyId: COMPANY,
-      refereeOwnerUserId: "user-b",
     });
     expect(result).toEqual({ recorded: false, refusal: "already_referred" });
   });
 });
 
-describe("#399 qualifyReferralForSender", () => {
-  it("reports the transition so a reward is issued once", async () => {
-    const db = fakeDb({
-      // No referral_id/referee id, so the payout leg is skipped and this test
-      // stays about the transition itself. The payout has its own coverage.
-      qualify: { outcome: "qualified", referrer_company_id: REFERRER },
-    });
-    await expect(qualifyReferralForSender(env, db, COMPANY)).resolves.toEqual({
-      qualified: true,
-      referrerCompanyId: REFERRER,
-    });
-  });
+const NOW = new Date("2026-12-24T15:00:00Z");
+const DAY = 24 * 60 * 60;
+const COUPON = env.STRIPE_REFERRAL_MONTH_COUPON_ID!;
 
-  it("is a no-op on every send after the first", async () => {
-    const db = fakeDb({ qualify: { outcome: "noop" } });
-    await expect(qualifyReferralForSender(env, db, COMPANY)).resolves.toEqual({
-      qualified: false,
-    });
-  });
+function daysAgo(days: number): number {
+  return NOW.getTime() / 1000 - days * DAY;
+}
 
-  it("swallows a failure rather than failing a text that already went out", async () => {
-    // This runs on the send path. A referral bookkeeping problem must never be
-    // able to break a customer's message, so the error is logged and the send
-    // stands.
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const db = fakeDb({ qualifyError: "connection reset" });
-    await expect(qualifyReferralForSender(env, db, COMPANY)).resolves.toEqual({
-      qualified: false,
-    });
-    expect(spy).toHaveBeenCalled();
-    spy.mockRestore();
-  });
-});
+/** The new business's first payment, on its own card. */
+function charge(overrides: Record<string, unknown> = {}) {
+  return {
+    paid: true,
+    amount: 2900,
+    amount_refunded: 0,
+    refunded: false,
+    disputed: false,
+    created: daysAgo(31),
+    payment_method_details: { card: { fingerprint: "card_a" } },
+    ...overrides,
+  };
+}
 
-describe("#399 rewardQualifiedReferral", () => {
-  /** A subscription carrying `licensed` as its non-metered line. */
-  function subscriptionOn(licensed: string) {
-    return {
-      id: "sub_1",
-      items: {
-        data: [
-          { id: "si_licensed", price: { id: licensed }, discounts: [] },
-          { id: "si_metered", price: { id: env.STRIPE_STARTER_OVERAGE_PRICE_ID } },
-        ],
-      },
-    };
-  }
+function due(overrides: Record<string, unknown> = {}) {
+  return {
+    referral_id: "ref-1",
+    referrer_subscription_id: "sub_referrer",
+    referee_subscription_id: "sub_referee",
+    referee_customer_id: "cus_referee",
+    referee_status: "active",
+    referrer_due: true,
+    referee_due: false,
+    ...overrides,
+  };
+}
 
-  function stripeStub(subscription: unknown = subscriptionOn(env.STRIPE_STARTER_PRICE_ID)) {
-    const updates: { id: string; params: Record<string, unknown> }[] = [];
-    return {
-      updates,
-      api: {
-        subscriptions: {
-          retrieve: vi.fn(async () => subscription),
-          update: vi.fn(async (id: string, params: Record<string, unknown>) => {
-            updates.push({ id, params });
-            return {};
-          }),
-        },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any,
-    };
-  }
-
-  function subDb() {
-    const calls: RpcCall[] = [];
-    return {
-      calls,
-      rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
-        calls.push({ fn, args });
-        return { data: { outcome: "stamped" }, error: null };
-      }),
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            limit: async () => ({
-              data: [{ stripe_subscription_id: "sub_1" }],
-              error: null,
-            }),
-          }),
-        }),
-      }),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any;
-  }
-
-  async function withStripe<T>(stub: ReturnType<typeof stripeStub>, run: () => Promise<T>) {
-    const mod = await import("../billing/stripe");
-    const spy = vi.spyOn(mod, "getStripe").mockReturnValue(stub.api);
-    try {
-      return await run();
-    } finally {
-      spy.mockRestore();
-    }
-  }
-
-  it("discounts the LICENSED line only, for both sides", async () => {
-    // A subscription-level coupon would make the metered overage free too —
-    // and that overage is a carrier cost we have already paid. A free month
-    // covers the plan fee and nothing else.
-    const stub = stripeStub();
-    const db = subDb();
-    await withStripe(stub, () =>
-      rewardQualifiedReferral(env, db, {
-        referralId: "ref-1",
-        referrerCompanyId: REFERRER,
-        refereeCompanyId: COMPANY,
-      }),
-    );
-    expect(stub.updates).toHaveLength(2);
-    for (const update of stub.updates) {
-      const items = update.params.items as { id: string; discounts: unknown }[];
-      expect(items).toHaveLength(1);
-      expect(items[0].id).toBe("si_licensed");
-      expect(items[0].discounts).toEqual([
-        { coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID },
-      ]);
-    }
-    // Each side is stamped separately, so a half-completed payout is visible.
-    const sides = (db.calls as RpcCall[])
-      .filter((c) => c.fn === "stamp_referral_reward")
-      .map((c) => c.args.p_side);
-    expect(sides).toEqual(["referrer", "referee"]);
-  });
-
-  it("pays nobody when the coupon is not provisioned", async () => {
-    // The honest half-state: referrals record and display, but nothing pays out
-    // until the catalog is complete.
-    const stub = stripeStub();
-    const db = subDb();
-    await withStripe(stub, () =>
-      rewardQualifiedReferral(
-        { ...env, STRIPE_REFERRAL_MONTH_COUPON_ID: undefined },
-        db,
-        { referralId: "ref-1", referrerCompanyId: REFERRER, refereeCompanyId: COMPANY },
-      ),
-    );
-    expect(stub.updates).toHaveLength(0);
-  });
-
-  it("#277 HOLDS the month when the workspace is paused, and leaves it unstamped", async () => {
-    // A paused workspace's licensed item is priced at the ~$5 holding fee, so a
-    // free month applied now buys the customer a hold instead of the $29/$79
-    // plan month they earned. Nothing here can tell that apart from a healthy
-    // workspace — `companies.plan` is intact and the subscription is active — so
-    // the pause price on the item is the only signal there is.
-    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
-    const stub = stripeStub(subscriptionOn(env.STRIPE_PAUSE_PRICE_ID!));
-    const db = subDb();
-    await withStripe(stub, () =>
-      rewardQualifiedReferral(env, db, {
-        referralId: "ref-1",
-        referrerCompanyId: REFERRER,
-        refereeCompanyId: COMPANY,
-      }),
-    );
-    expect(stub.updates).toHaveLength(0);
-    // Unstamped is what makes it RECOVERABLE. A stamp here would record a month
-    // as paid that was never worth anything, and nothing would ever pay it.
-    expect((db.calls as RpcCall[]).some((c) => c.fn === "stamp_referral_reward")).toBe(
-      false,
-    );
-    spy.mockRestore();
-  });
-
-  it("HOLDS the month while a prepaid year rides the same item, and leaves it unstamped", async () => {
-    /**
-     * The write is `discounts: [{ coupon }]`, and a POPULATED array REPLACES.
-     * (An EMPTY one does not clear — it is ignored — which is why
-     * `clearItemDiscounts` sends the empty string.) A prepaid year is a
-     * 100%-off/12-month coupon on this exact
-     * item, so paying the reward here DELETES it: the customer keeps being billed
-     * the full plan price for months they already paid for, up to $790, while
-     * `prepayments.granted_through` still records them as covered.
-     *
-     * `itemHasDiscount` cannot see this — it is asked only about the referral
-     * coupon — which is why the check has to be separate and come first.
-     *
-     * Held rather than merged: with the plan line already at $0 a `duration:
-     * once` coupon would be consumed against a $0 invoice and evaporate.
-     */
-    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
-    const prepaid = subscriptionOn(env.STRIPE_STARTER_PRICE_ID);
-    prepaid.items.data[0].discounts = [
-      { id: "di_prepaid", source: { type: "coupon", coupon: env.STRIPE_PREPAID_YEAR_COUPON_ID } },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ] as any;
-    const stub = stripeStub(prepaid);
-    const db = subDb();
-    await withStripe(stub, () =>
-      rewardQualifiedReferral(env, db, {
-        referralId: "ref-1",
-        referrerCompanyId: REFERRER,
-        refereeCompanyId: COMPANY,
-      }),
-    );
-    expect(stub.updates).toHaveLength(0);
-    // Unstamped is what makes it recoverable: `payPendingReferralRewards` retries
-    // unstamped qualified rows behind every send, so the month lands by itself
-    // once the year ends.
-    expect((db.calls as RpcCall[]).some((c) => c.fn === "stamp_referral_reward")).toBe(
-      false,
-    );
-    spy.mockRestore();
-  });
-
-  it("still pays the referee when the referrer's side fails", async () => {
-    // A referrer who has since cancelled must not cost the referee the month
-    // they earned by actually using the product.
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const stub = stripeStub();
-    stub.api.subscriptions.retrieve
-      .mockRejectedValueOnce(new Error("no such subscription"));
-    const db = subDb();
-    await withStripe(stub, () =>
-      rewardQualifiedReferral(env, db, {
-        referralId: "ref-1",
-        referrerCompanyId: REFERRER,
-        refereeCompanyId: COMPANY,
-      }),
-    );
-    expect(stub.updates).toHaveLength(1);
-    expect(
-      (db.calls as RpcCall[]).filter((c) => c.fn === "stamp_referral_reward")
-        .map((c) => c.args.p_side),
-    ).toEqual(["referee"]);
-    spy.mockRestore();
-  });
-
-  /**
-   * #277 — the other half of the pause.
-   *
-   * `rewardSide` refusing to spend a free month on a holding fee is only half a
-   * decision: nothing in this product sweeps unstamped rewards, so without a
-   * retry "paid on resume" would be a comment rather than a behaviour, and the
-   * month would be lost exactly as surely as if it had been spent.
-   */
-  describe(payPendingReferralRewards, () => {
-    /** Records the PostgREST filters, so the scoping can be asserted. */
-    function pendingDb(rows: Record<string, unknown>[], answer?: unknown) {
-      const calls: RpcCall[] = [];
-      const filters: [string, unknown][] = [];
-      const referrals = {
-        select: () => referrals,
-        eq: (column: string, value: unknown) => {
-          filters.push([`eq:${column}`, value]);
-          return referrals;
-        },
-        not: (column: string, op: string, value: unknown) => {
-          filters.push([`not:${column}.${op}`, value]);
-          return referrals;
-        },
-        is: (column: string, value: unknown) => {
-          filters.push([`is:${column}`, value]);
-          return referrals;
-        },
-    // oxlint-disable-next-line unicorn/no-thenable -- The Supabase query double has to be awaitable.
-    then: (resolve: (r: unknown) => void) =>
-          resolve(answer ?? { data: rows, error: null }),
-      };
-      return {
-        calls,
-        filters,
-        rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
-          calls.push({ fn, args });
-          return { data: { outcome: "stamped" }, error: null };
-        }),
-        from: (table: string) =>
-          table === "referrals"
-            ? referrals
-            : {
-                select: () => ({
-                  eq: () => ({
-                    limit: async () => ({
-                      data: [{ stripe_subscription_id: "sub_1" }],
-                      error: null,
-                    }),
-                  }),
-                }),
-              },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any;
-    }
-
-    it("pays the month the resumed workspace earned while it was paused", async () => {
-      const stub = stripeStub();
-      const db = pendingDb([{ id: "ref-1" }]);
-      await expect(
-        withStripe(stub, () => payPendingReferralRewards(env, db, REFERRER)),
-      ).resolves.toBe(1);
-
-      expect(stub.updates).toHaveLength(1);
-      const items = stub.updates[0].params.items as { id: string; discounts: unknown }[];
-      expect(items[0].id).toBe("si_licensed");
-      expect(items[0].discounts).toEqual([
-        { coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID },
-      ]);
-      const stamps = (db.calls as RpcCall[]).filter(
-        (c) => c.fn === "stamp_referral_reward",
-      );
-      expect(stamps.map((c) => c.args.p_side)).toEqual(["referrer"]);
-    });
-
-    it("pays ONE month per call, and leaves the rest owed rather than spent", async () => {
-      // A referrer away for the winter can come back to several qualified
-      // referrals at once. The coupon is `duration: once` and `rewardSide`
-      // writes `discounts: [{ coupon }]`, which REPLACES the item's discounts —
-      // so a second one applied before the first reaches an invoice is the same
-      // month written twice, not two months. Walking the whole list stamped
-      // every row while Stripe held one coupon: three referrals earned, one
-      // month delivered, three recorded as paid and none recoverable.
-      //
-      // This stub answers `retrieve` with what the updates actually did, which
-      // is what makes the over-stamp visible at all — a frozen subscription
-      // reports a clean discount-free item forever and every row "succeeds".
-      const applied: unknown[] = [];
-      const live = {
-        id: "sub_1",
+/** Stripe with subscriptions that keep the discounts and metadata written to them. */
+function stripeWith(options: {
+  charges?: unknown[];
+  sameCardElsewhere?: boolean;
+  priceId?: string;
+  status?: string;
+  waitingCoupon?: string;
+  metadata?: Record<string, string>;
+} = {}) {
+  const updates: { id: string; params: Stripe.SubscriptionUpdateParams }[] = [];
+  const discounts: Record<string, unknown[]> = {};
+  const metadata: Record<string, Record<string, string>> = {};
+  const discountOf = (coupon: unknown) => ({ id: "di_1", source: { type: "coupon", coupon } });
+  const api = {
+    charges: {
+      list: vi.fn(async () => ({ data: options.charges ?? [charge()] })),
+      search: vi.fn(async (_params: { query: string }) => ({
+        data: options.sameCardElsewhere === true ? [charge()] : [],
+      })),
+    },
+    subscriptions: {
+      retrieve: vi.fn(async (id: string) => ({
+        id,
+        status: options.status ?? "active",
+        metadata: metadata[id] ?? options.metadata ?? {},
         items: {
           data: [
             {
-              id: "si_licensed",
-              price: { id: env.STRIPE_STARTER_PRICE_ID },
-              get discounts() {
-                return applied;
-              },
+              id: "si_plan",
+              price: { id: options.priceId ?? env.STRIPE_STARTER_PRICE_ID },
+              discounts:
+                discounts[id] ?? (options.waitingCoupon ? [discountOf(options.waitingCoupon)] : []),
             },
+            { id: "si_usage", price: { id: env.STRIPE_STARTER_OVERAGE_PRICE_ID } },
           ],
         },
-      };
-      const stub = stripeStub(live);
-      stub.api.subscriptions.update.mockImplementation(
-        async (id: string, params: Record<string, unknown>) => {
-          stub.updates.push({ id, params });
-          applied.push({ id: "di_1", source: { type: "coupon", coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID } });
-          return {};
+      })),
+      update: vi.fn(async (id: string, params: Stripe.SubscriptionUpdateParams) => {
+        updates.push({ id, params });
+        discounts[id] = [discountOf(COUPON)];
+        metadata[id] = params.metadata as Record<string, string>;
+        return {};
+      }),
+    },
+  };
+  return { api: api as unknown as Stripe, updates, search: api.charges.search };
+}
+
+function dueDb(rows: unknown[], stampError?: string) {
+  const calls: RpcCall[] = [];
+  const db = {
+    rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
+      calls.push({ fn, args });
+      if (fn === "referral_months_due") return { data: rows, error: null };
+      if (fn === "qualify_referral") {
+        return { data: { outcome: "qualified", referral_id: "ref-1" }, error: null };
+      }
+      if (fn === "stamp_referral_reward" && stampError) {
+        return { data: null, error: { message: stampError } };
+      }
+      return { data: null, error: null };
+    }),
+  };
+  return {
+    db: db as unknown as SupabaseClient,
+    stamped: () =>
+      calls
+        .filter((c) => c.fn === "stamp_referral_reward")
+        .map((c) => `${String(c.args.p_referral_id)}:${String(c.args.p_side)}`),
+    voided: () =>
+      calls.filter((c) => c.fn === "void_referral").map((c) => c.args.p_reason),
+    calls,
+  };
+}
+
+describe("a referral's free months", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function useStripe(stripe: ReturnType<typeof stripeWith>) {
+    vi.spyOn(stripeModule, "getStripe").mockReturnValue(stripe.api);
+    return stripe;
+  }
+
+  it("pays the referrer once the new business has paid and stayed 30 days", async () => {
+    const stripe = useStripe(stripeWith());
+    const { db, stamped } = dueDb([due()]);
+    await payReferralMonths(env, db, NOW);
+    expect(stripe.updates).toEqual([
+      {
+        id: "sub_referrer",
+        // The plan's own line only: usage beyond the plan is still charged.
+        params: {
+          items: [{ id: "si_plan", discounts: [{ coupon: COUPON }] }],
+          metadata: { referral_reward: "ref-1:referrer" },
         },
-      );
-      const db = pendingDb([{ id: "ref-1" }, { id: "ref-2" }, { id: "ref-3" }]);
+      },
+    ]);
+    expect(stamped()).toEqual(["ref-1:referrer"]);
+  });
 
-      await expect(
-        withStripe(stub, () => payPendingReferralRewards(env, db, REFERRER)),
-      ).resolves.toBe(1);
+  it("gives the new business its month at once and makes the referrer wait", async () => {
+    const stripe = useStripe(stripeWith({ charges: [charge({ created: daysAgo(2) })] }));
+    const { db, stamped, voided } = dueDb([due({ referee_due: true })]);
+    await payReferralMonths(env, db, NOW);
+    expect(stripe.updates.map((update) => update.id)).toEqual(["sub_referee"]);
+    expect(stamped()).toEqual(["ref-1:referee"]);
+    expect(voided()).toEqual([]);
+  });
 
-      expect(stub.updates).toHaveLength(1);
-      const stamps = (db.calls as RpcCall[]).filter(
-        (c) => c.fn === "stamp_referral_reward",
-      );
-      // One coupon, ONE stamp. The other two rows keep their null timestamps,
-      // which is what "still owed" is recorded as everywhere else here.
-      expect(stamps).toHaveLength(1);
-      expect(stamps[0].args.p_referral_id).toBe("ref-1");
+  it.each([
+    ["disputed", { charges: [charge({ disputed: true })] }, "active"],
+    [
+      "refunded",
+      { charges: [charge({ refunded: true, amount_refunded: 2900 })] },
+      "active",
+    ],
+    ["card_used_before", { sameCardElsewhere: true }, "active"],
+    ["left", {}, "canceled"],
+  ])("pays nobody when it was %s", async (reason, options, status) => {
+    const stripe = useStripe(stripeWith(options));
+    const { db, stamped, voided } = dueDb([
+      due({ referee_due: true, referee_status: status }),
+    ]);
+    await payReferralMonths(env, db, NOW);
+    expect(voided()).toEqual([reason]);
+    expect(stamped()).toEqual([]);
+    expect(stripe.updates).toEqual([]);
+  });
+
+  it("asks Stripe whether the card has paid under any other customer", async () => {
+    const stripe = useStripe(stripeWith());
+    await payReferralMonths(env, dueDb([due()]).db, NOW);
+    expect(stripe.search).toHaveBeenCalledExactlyOnceWith({
+      query:
+        'payment_method_details.card.fingerprint:"card_a" AND status:"succeeded" ' +
+        'AND -customer:"cus_referee"',
+      limit: 1,
     });
+  });
 
-    it("asks only for THIS company's own qualified, unpaid, unvoided referrals", async () => {
-      // Tenant-scoped on the referrer column, which is what owns the row. The
-      // referee side is deliberately not read: a referee's month is earned by an
-      // accepted outbound send, and a paused workspace cannot send, so it can
-      // never be the side a pause held back — and reading it would mean
-      // selecting rows belonging to another tenant.
-      const stub = stripeStub();
-      const db = pendingDb([]);
-      await withStripe(stub, () => payPendingReferralRewards(env, db, REFERRER));
-      expect(db.filters).toEqual([
-        ["eq:company_id", REFERRER],
-        ["not:qualified_at.is", null],
-        ["is:voided_at", null],
-        ["is:referrer_rewarded_at", null],
-      ]);
-    });
+  it.each([
+    ["nothing has been paid yet", { charges: [] }, "active"],
+    ["the new business is behind on its bill", {}, "past_due"],
+    ["the new business is paused", {}, "paused"],
+  ])("waits when %s", async (_why, options, status) => {
+    const stripe = useStripe(stripeWith(options));
+    const { db, stamped, voided } = dueDb([due({ referee_status: status })]);
+    await payReferralMonths(env, db, NOW);
+    expect(stripe.updates).toEqual([]);
+    expect(stamped()).toEqual([]);
+    expect(voided()).toEqual([]);
+  });
 
-    it("swallows a lookup failure rather than 500ing a resume that already charged", async () => {
-      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-      const db = pendingDb([], { data: null, error: { message: "connection reset" } });
-      await expect(payPendingReferralRewards(env, db, REFERRER)).resolves.toBe(0);
-      expect(spy).toHaveBeenCalled();
-      spy.mockRestore();
-    });
+  it.each([
+    ["a prepaid year", { waitingCoupon: env.STRIPE_PREPAID_YEAR_COUPON_ID }],
+    ["a paused plan", { priceId: env.STRIPE_PAUSE_PRICE_ID }],
+    ["an unpaid bill", { status: "past_due" }],
+  ])("keeps the month owed behind %s", async (_why, options) => {
+    const stripe = useStripe(stripeWith(options));
+    const { db, stamped } = dueDb([due()]);
+    await payReferralMonths(env, db, NOW);
+    expect(stripe.updates).toEqual([]);
+    expect(stamped()).toEqual([]);
+  });
+
+  it("pays a second referral's month after the first has been used", async () => {
+    const stripe = useStripe(stripeWith());
+    const { db, stamped } = dueDb([due(), due({ referral_id: "ref-2" })]);
+    await payReferralMonths(env, db, NOW);
+    expect(stripe.updates).toHaveLength(1);
+    expect(stamped()).toEqual(["ref-1:referrer"]);
+  });
+
+  it("records a month Stripe already took instead of giving it twice", async () => {
+    const stripe = useStripe(stripeWith());
+    const failing = dueDb([due()], "connection reset");
+    await payReferralMonths(env, failing.db, NOW);
+    const retry = dueDb([due()]);
+    await payReferralMonths(env, retry.db, NOW);
+    expect(stripe.updates).toHaveLength(1);
+    expect(retry.stamped()).toEqual(["ref-1:referrer"]);
+  });
+
+  it("goes on to the next referral when one fails", async () => {
+    const stripe = useStripe(stripeWith());
+    vi.mocked(stripe.api.charges.list).mockRejectedValueOnce(new Error("Stripe is down"));
+    const { db, stamped } = dueDb([due(), due({ referral_id: "ref-2" })]);
+    await payReferralMonths(env, db, NOW);
+    expect(stamped()).toEqual(["ref-2:referrer"]);
+  });
+
+  it("does nothing until the coupon is set up", async () => {
+    const stripe = useStripe(stripeWith());
+    const { db, calls } = dueDb([due()]);
+    await payReferralMonths({ ...env, STRIPE_REFERRAL_MONTH_COUPON_ID: undefined }, db, NOW);
+    expect(calls).toEqual([]);
+    expect(stripe.updates).toEqual([]);
+  });
+
+  it("looks only at the referral that was just earned", async () => {
+    useStripe(stripeWith());
+    const { db, calls } = dueDb([]);
+    await qualifyReferral(env, db, COMPANY);
+    expect(calls.map((c) => [c.fn, c.args.p_referral_id])).toEqual([
+      ["qualify_referral", undefined],
+      ["referral_months_due", "ref-1"],
+    ]);
+  });
+
+  it("does nothing for a referral that isn't earned yet", async () => {
+    const db = fakeDb({ qualify: { outcome: "not_yet" } });
+    await qualifyReferral(env, db, COMPANY);
+    expect((db.calls as RpcCall[]).map((c) => c.fn)).toEqual(["qualify_referral"]);
+  });
+
+  it("never fails the text it runs behind", async () => {
+    const db = fakeDb({ qualifyError: "connection reset" });
+    await expect(qualifyReferral(env, db, COMPANY)).resolves.toBeUndefined();
   });
 });

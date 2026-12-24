@@ -228,8 +228,8 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "0 15 * * *",
       "class": "run",
-      "jobs": ["job:subscription-reconcile"],
-      "note": "Re-mirrors subscriptions from Stripe's shared test mode."
+      "jobs": ["job:subscription-reconcile", "job:referral-months"],
+      "note": "Re-mirrors subscriptions from Stripe's shared test mode, then puts the referral months that are due on them."
     },
     {
       "config": "apps/api/wrangler.jsonc",

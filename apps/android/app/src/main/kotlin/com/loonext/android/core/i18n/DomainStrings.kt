@@ -512,8 +512,8 @@ object DomainStrings : AppStrings.Section {
             "Sign up with my link and we both get a free month.",
         "domain.referralTitle" to "Refer another business",
         "domain.referralRewardLine" to
-            "When another business signs up with your link and a customer texts " +
-            "them back, you both get a free month.",
+            "When another business signs up with your link, gets a reply from a " +
+            "customer and stays 30 days, you both get a free month.",
         "domain.referralStageInvited" to "Signed up, no replies yet",
         "domain.referralStageSignedUp" to "Up and running",
         "domain.referralStageActive" to "Still going after 30 days",
@@ -1118,8 +1118,8 @@ object DomainStrings : AppStrings.Section {
             "lien et nous obtenons tous les deux un mois gratuit.",
         "domain.referralTitle" to "Recommander Loonext",
         "domain.referralRewardLine" to
-            "Quand une autre entreprise s'inscrit avec votre lien et qu'un client " +
-            "lui répond par texto, vous obtenez tous les deux un mois gratuit.",
+            "Quand une autre entreprise s'inscrit avec votre lien, reçoit une réponse " +
+            "d'un client et reste 30 jours, vous obtenez tous les deux un mois gratuit.",
         "domain.referralStageInvited" to "Inscrite, aucune réponse encore",
         "domain.referralStageSignedUp" to "En service",
         "domain.referralStageActive" to "Toujours active après 30 jours",

@@ -633,7 +633,6 @@ companiesRoutes.post("/companies", async (c) => {
       await attributeReferral(db, {
         rawCode: body.referral_code,
         refereeCompanyId: company.id as string,
-        refereeOwnerUserId: c.get("userId"),
       });
     } catch (error) {
       void reportHandledFailure(workerEnv(), "signup-referral-attribution", error, {

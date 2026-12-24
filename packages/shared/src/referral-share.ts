@@ -31,9 +31,9 @@ export const REFERRAL_SHARE_TITLE = "domain.referralTitle";
 /**
  * What the referrer gets, and when. The card and the ask both say it.
  *
- * It names what the payout waits for: D12 activation, so the other business has
- * to send a text AND be answered. No amount, because each side gets a month of
- * its own plan and we don't know which one the other business will pick.
+ * It names what the month waits for: a customer's answer, then 30 days as a customer. No
+ * amount, because each side gets a month of its own plan and we don't know which one the
+ * other business will pick.
  */
 export const REFERRAL_REWARD_LINE = "domain.referralRewardLine";
 
@@ -169,11 +169,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * DISMISSED. They said no, or they have already shared. That answer holds for a
  * quarter.
  *
- * CAPPED — and this one is about honesty rather than timing. A referrer already
- * at the yearly cap cannot earn another month, and `decideReferral` will refuse
- * the claim their friend makes. Asking anyway would be offering a reward we have
- * already decided not to pay, and the person who finds out is the one who did us
- * the favour.
+ * CAPPED. A referrer at the yearly cap waits months for the next free one, so asking now
+ * would offer something they can't have yet.
  */
 export function referralAskDecision(
   facts: ReferralAskFacts,

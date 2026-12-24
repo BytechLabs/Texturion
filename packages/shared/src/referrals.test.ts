@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { decideReferral, isReferralCode, mintReferralCode, normalizeReferralCode, REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, REFERRAL_REWARDS_PER_YEAR, referralStage } from './referrals';
+import { decideReferral, isReferralCode, mintReferralCode, normalizeReferralCode, REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, referralStage } from './referrals';
 import type { ReferralClaim } from './referrals';
 
 /** Deterministic bytes, so the minting test asserts a value rather than a shape. */
@@ -72,68 +72,25 @@ describe("#399 referral codes", () => {
   });
 });
 
-describe("#399 decideReferral — the fraud rules", () => {
+describe("#399 decideReferral", () => {
   const base: ReferralClaim = {
     referrerCompanyId: "company-a",
-    referrerOwnerUserId: "user-a",
-    referrerRewardsThisYear: 0,
+    refereeIsReferrer: false,
+    refereeWasCustomer: false,
     refereeAlreadyReferred: false,
   };
 
-  it("accepts a genuine referral", () => {
-    expect(decideReferral(base, "user-b")).toEqual({ accepted: true });
+  it("accepts a new business", () => {
+    expect(decideReferral(base)).toEqual({ accepted: true });
   });
 
-  it("refuses a self-referral by OWNER, not by workspace", () => {
-    // The cheap attack is one person opening a second workspace to refer
-    // themselves. Comparing company ids would miss it entirely, because the
-    // two companies really are different.
-    expect(decideReferral(base, "user-a")).toEqual({
-      accepted: false,
-      refusal: "self_referral",
-    });
-  });
-
-  it("refuses a workspace that has already been referred, ever", () => {
-    // Without this, one signup can be claimed by an unbounded number of codes.
-    expect(
-      decideReferral({ ...base, refereeAlreadyReferred: true }, "user-b"),
-    ).toEqual({ accepted: false, refusal: "already_referred" });
-  });
-
-  it("caps how much one referrer can earn in a year", () => {
-    // An uncapped free month is an uncapped bill, and this product has one
-    // founder. Twelve is far above any plausible honest referrer.
-    expect(
-      decideReferral(
-        { ...base, referrerRewardsThisYear: REFERRAL_REWARDS_PER_YEAR },
-        "user-b",
-      ),
-    ).toEqual({ accepted: false, refusal: "referrer_capped" });
-    expect(
-      decideReferral(
-        { ...base, referrerRewardsThisYear: REFERRAL_REWARDS_PER_YEAR - 1 },
-        "user-b",
-      ).accepted,
-    ).toBe(true);
-  });
-
-  it("treats an unknown code as no attribution, never as an error", () => {
-    // Codes get retyped and mis-heard. A signup that proceeds without
-    // attribution is a customer we still have; a signup blocked on a typo is
-    // one we do not.
-    expect(decideReferral({ ...base, referrerCompanyId: null }, "user-b")).toEqual({
-      accepted: false,
-      refusal: "unknown_code",
-    });
-  });
-
-  it("checks the referee before the self-check, so a repeat is not mislabelled", () => {
-    // Both rules fire for a workspace re-referred by its own owner. The
-    // already-referred answer is the accurate one to report.
-    expect(
-      decideReferral({ ...base, refereeAlreadyReferred: true }, "user-a").refusal,
-    ).toBe("already_referred");
+  it.each([
+    ["a code nobody has", { referrerCompanyId: null }, "unknown_code"],
+    ["a workspace referred before", { refereeAlreadyReferred: true }, "already_referred"],
+    ["somebody referring themselves", { refereeIsReferrer: true }, "self_referral"],
+    ["an owner who has paid before", { refereeWasCustomer: true }, "not_new"],
+  ] as const)("refuses %s", (_who, claim, refusal) => {
+    expect(decideReferral({ ...base, ...claim })).toEqual({ accepted: false, refusal });
   });
 });
 

@@ -66,6 +66,7 @@ import {
   deliverOutboundWebhooks,
   pruneWebhookDeliveries,
 } from "./webhooks/outbound-deliver";
+import { runReferralMonthsJob } from "./referrals/referrals";
 import { composeRoutes } from "./routes/compose";
 import { conversationsRoutes } from "./routes/conversations";
 import { pollPortRequests } from "./telnyx/porting";
@@ -577,7 +578,10 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
     ]);
     expect(runs("10 13 * * *")).toEqual([pollPortRequests]);
     expect(runs("0 14 * * *")).toEqual([runGraceJob]);
-    expect(runs("0 15 * * *")).toEqual([runSubscriptionReconcileJob]);
+    expect(runs("0 15 * * *")).toEqual([
+      runSubscriptionReconcileJob,
+      runReferralMonthsJob,
+    ]);
     // #331: our opt-out list against the carrier's.
     expect(runs("45 15 * * *")).toEqual([reconcileOptOuts]);
     // Both ledger retentions ride the same daily slot (#231).

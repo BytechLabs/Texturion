@@ -2300,7 +2300,6 @@ describe("#277 the seasonal pause", () => {
       endpoint("GET", /\/rest\/v1\/phone_numbers/, () => []),
       // #399/#277: a resume pays whatever qualified while the workspace was
       // paused. Nothing owed is the ambient case.
-      endpoint("GET", /\/rest\/v1\/referrals/, () => []),
     ];
   }
 
@@ -2486,7 +2485,6 @@ describe("#277 the seasonal pause", () => {
       }),
       endpoint("POST", /\/rest\/v1\/audit_log/, () => [{ id: "a1" }]),
       endpoint("GET", /\/rest\/v1\/phone_numbers/, () => []),
-      endpoint("GET", /\/rest\/v1\/referrals/, () => []),
     ]);
     const response = await post("/v1/billing/resume", {}, harness);
     expect(response.status).toBe(200);
@@ -2494,30 +2492,6 @@ describe("#277 the seasonal pause", () => {
     const fallback = harness.callsTo("PATCH", /\/rest\/v1\/companies/)[1].json();
     expect(fallback).toEqual({ paused_at: null, paused_price_cents: null });
     spy.mockRestore();
-  });
-
-  it("resume pays a referral month that qualified while the workspace was paused", async () => {
-    // `rewardSide` refuses to spend a $29/$79 credit on a ~$5 holding fee and
-    // leaves the row unstamped. Nothing in this product sweeps unstamped
-    // rewards, so without this the month is lost just as surely as if it had
-    // been spent on the hold.
-    const harness = resumeHarness([
-      endpoint("GET", /\/rest\/v1\/referrals/, () => [{ id: "ref-1" }]),
-      endpoint("POST", /\/rest\/v1\/rpc\/stamp_referral_reward/, () => ({
-        outcome: "stamped",
-      })),
-    ]);
-    const response = await post("/v1/billing/resume", {}, harness);
-    expect(response.status).toBe(200);
-
-    // The coupon lands on the RESUMED plan line — the whole point of waiting.
-    const rewardWrite = harness.callsTo("POST", /subscriptions\/sub_1/)[1].form();
-    expect(rewardWrite.get("items[0][discounts][0][coupon]")).toBe(
-      env.STRIPE_REFERRAL_MONTH_COUPON_ID,
-    );
-    expect(
-      harness.callsTo("POST", /rpc\/stamp_referral_reward/)[0].json(),
-    ).toMatchObject({ p_side: "referrer" });
   });
 
   it("#722: 409s on pause when the workspace is already paused, before asking Stripe", async () => {

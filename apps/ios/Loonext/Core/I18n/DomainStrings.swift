@@ -450,8 +450,8 @@ enum DomainStrings {
                 + "per-seat fee. Sign up with my link and we both get a free month.",
             "domain.referralTitle": "Refer another business",
             "domain.referralRewardLine":
-                "When another business signs up with your link and a customer texts "
-                + "them back, you both get a free month.",
+                "When another business signs up with your link, gets a reply from a "
+                + "customer and stays 30 days, you both get a free month.",
             "domain.referralStageInvited": "Signed up, no replies yet",
             "domain.referralStageSignedUp": "Up and running",
             "domain.referralStageActive": "Still going after 30 days",
@@ -959,8 +959,8 @@ enum DomainStrings {
                 + "gratuit.",
             "domain.referralTitle": "Recommander Loonext",
             "domain.referralRewardLine":
-                "Quand une autre entreprise s'inscrit avec votre lien et qu'un client "
-                + "lui répond par texto, vous obtenez tous les deux un mois gratuit.",
+                "Quand une autre entreprise s'inscrit avec votre lien, reçoit une réponse "
+                + "d'un client et reste 30 jours, vous obtenez tous les deux un mois gratuit.",
             "domain.referralStageInvited": "Inscrite, aucune réponse encore",
             "domain.referralStageSignedUp": "En service",
             "domain.referralStageActive": "Toujours active après 30 jours",

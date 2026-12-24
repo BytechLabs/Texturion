@@ -11167,3 +11167,13 @@ The referral card opened on a box holding our message, a line explaining that th
 - **Sharing answers the ask.** It then stays away for as long as "Not now" would keep it. On Android the share sheet can't say whether anything was sent, so pressing the button counts.
 - **No amount.** The website promised "$79 each", but each side gets a month of its own plan, and the other business may be on a different one.
 - **The card lists referrals only once there are some**, and names no business.
+
+## D205 - a referral pays only for a new business that stays (amends #399)
+
+A referral paid both sides a free month as soon as the new business sent a text and got a reply, while the new business could still have all its money back for 30 days. Nothing checked that the new business was new. Honest referrers could lose out too: two referrals in one billing period paid one month, and a month earned while a prepaid year was waiting was never paid.
+
+- **The new business gets its month when it gets its first reply.** The referrer gets theirs after the new business has been a paying customer for 30 days, as long as the money-back guarantee runs.
+- **The new business must be new.** Its owner can't be the referrer, work for them, or have paid for another workspace, and its card can't have paid for one either. A refund, a dispute or leaving within the 30 days ends the referral.
+- **Every month earned is paid.** One is put on a plan at a time, and the rest wait for the next bill. A daily job does this, so nobody has to do anything.
+- **Twelve months a year at most**, counted when a month is paid. A referral past that waits for the year to roll on.
+- **Nobody is told a referral was refused.** The card lists it as "Not counted", and the person signing up is a customer either way.
