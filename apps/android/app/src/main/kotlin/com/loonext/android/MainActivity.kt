@@ -1140,6 +1140,7 @@ private fun ReadyShell(
                         canUnmerge = MemberRole.atLeast(role, MemberRole.ADMIN),
                         canDelete = canDeleteRecords(role),
                         canBlock = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
+                        role = role,
                         // #228: the contact's language row names what "same as
                         // workspace" currently means, which it cannot do
                         // without the workspace's own setting.

@@ -558,7 +558,7 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     kind: "deletions",
     en: ({ who, name, after }) => {
       if (after.scope === "workspace") return `${who} exported all the workspace's data`;
-      if (after.scope === "conversation_history") return `${who} exported the history with ${name}`;
+      if (after.scope === "conversation_history") return `${who} exported the texts and calls with ${name}`;
       const [one, many] = after.scope === "tasks" ? ["task", "tasks"] : ["customer", "customers"];
       return `${who} exported ${counted(count(after.count), one, many, "en")}`;
     },
@@ -567,7 +567,7 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
         return `${who} a exporté toutes les données de l'espace de travail`;
       }
       if (after.scope === "conversation_history") {
-        return `${who} a exporté l'historique avec ${name}`;
+        return `${who} a exporté les textos et les appels avec ${name}`;
       }
       const [one, many] = after.scope === "tasks" ? ["tâche", "tâches"] : ["client", "clients"];
       return `${who} a exporté ${counted(count(after.count), one, many, "fr-CA")}`;

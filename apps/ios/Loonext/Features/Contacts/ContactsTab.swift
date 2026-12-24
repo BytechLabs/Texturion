@@ -158,7 +158,8 @@ struct ContactsTab: View {
                 carrierEnforced: isCarrierEnforcedOptOut(contact.opt_out_source),
                 blocked: nil,
                 canBlock: false,
-                canDelete: RecordDeletion.canDelete(role: listRole)
+                canDelete: RecordDeletion.canDelete(role: listRole),
+                canExport: false
             )
         )
     }

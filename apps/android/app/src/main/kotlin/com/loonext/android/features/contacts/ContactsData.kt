@@ -31,6 +31,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.time.Clock
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /** Field limits mirrored client-side (server is authoritative). */
@@ -40,6 +41,9 @@ const val CONTACT_ADDRESS_MAX = 500
 /** #291: the DB caps this at 254, which is the RFC's own limit. */
 const val CONTACT_EMAIL_MAX = 254
 const val CONTACT_NOTES_MAX = 5000
+
+@Serializable
+data class HistoryLink(val url: String)
 
 @Serializable
 data class CustomerErasure(
@@ -68,6 +72,23 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
 
     suspend fun erase(companyId: String, contactId: String, confirmation: String): CustomerErasure =
         api.post("/v1/contacts/$contactId/erase", buildJsonObject { put("confirmation", confirmation) }, companyId = companyId)
+
+    /** A link that opens every text, photo and call with this customer as one page. Without days, all of them. */
+    suspend fun historyLink(
+        companyId: String,
+        contactId: String,
+        locale: String,
+        from: LocalDate?,
+        to: LocalDate?,
+    ): HistoryLink = api.post(
+        "/v1/contacts/$contactId/document",
+        buildJsonObject {
+            put("lang", locale)
+            if (from != null) put("from", from.toString())
+            if (to != null) put("to", to.toString())
+        },
+        companyId = companyId,
+    )
 
     suspend fun members(companyId: String): Page<Member> =
         api.get("/v1/members", companyId = companyId)

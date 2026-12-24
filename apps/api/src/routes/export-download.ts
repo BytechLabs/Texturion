@@ -2,12 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { companySettingDefault } from "@loonext/shared";
 import { Hono } from "hono";
 
-import { purposeKey } from "../auth/purpose-key";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import type { Env } from "../env";
 import { publicLinkGuard } from "../public-links/guard";
+import { isSignedLink, signLink } from "../public-links/signature";
+import { contentDisposition } from "../storage/disposition";
 import { exportZipEntries, safeName } from "../workspace/export-zip";
 import type { ReadyExport } from "../workspace/export-zip";
 import { zipStream } from "../workspace/zip-stream";
@@ -32,10 +33,7 @@ interface FinishedExport {
   zip_sizes?: number[] | null;
 }
 
-/**
- * GET /export-download/:id/:number sends one zip of a workspace's export. A browser follows
- * the link, so it cannot carry a sign-in: the signature in it is the permission.
- */
+/** GET /export-download/:id/:number sends one zip of a workspace's export. */
 export const exportDownloadRoutes = new Hono<AppEnv>();
 
 exportDownloadRoutes.use("/export-download/*", publicLinkGuard());
@@ -47,14 +45,9 @@ exportDownloadRoutes.get("/export-download/:id/:number", async (c) => {
   const french = c.req.header("Accept-Language")?.trim().toLowerCase().startsWith("fr") === true;
   const ended = () => c.text(french ? LINK_ENDED.fr : LINK_ENDED.en, 404);
 
-  const signature = fromHex(c.req.query("signature") ?? "");
-  const signed = await crypto.subtle.verify(
-    "HMAC",
-    await purposeKey(env, LINK_PURPOSE),
-    signature,
-    signedText(id, number, until),
-  );
-  if (!signed || Number(until) <= Date.now()) return ended();
+  const signature = c.req.query("signature") ?? "";
+  const isSigned = await isSignedLink(env, LINK_PURPOSE, `${id}/${number}/${until}`, signature);
+  if (!isSigned || Number(until) <= Date.now()) return ended();
 
   const db = getDb(env);
   const row = unwrapOptional<FinishedExport & ReadyExport>(
@@ -78,8 +71,7 @@ exportDownloadRoutes.get("/export-download/:id/:number", async (c) => {
   return new Response(zipStream(await exportZipEntries(db, row, zip, timeZone)), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition":
-        `attachment; filename="${name.replaceAll(/[^\u0020-\u007E]|"/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "Content-Disposition": contentDisposition("attachment", name),
     },
   });
 });
@@ -94,15 +86,14 @@ export async function exportZipLinks(
   if (row.completed_at === null) return [];
   const company = await companyNaming(db, row.company_id);
   const timeZone = company.timezone ?? companySettingDefault("timezone");
-  const key = await purposeKey(env, LINK_PURPOSE);
   const completedAt = row.completed_at;
   const sizes = row.zip_sizes ?? [0];
   return Promise.all(sizes.map(async (bytes, index) => {
     const number = index + 1;
-    const signature = await crypto.subtle.sign("HMAC", key, signedText(row.id, String(number), String(until)));
+    const signature = await signLink(env, LINK_PURPOSE, `${row.id}/${number}/${until}`);
     return {
       name: zipName(company.name, completedAt, timeZone, { number, total: sizes.length }),
-      url: `${env.API_ORIGIN}/export-download/${row.id}/${number}?until=${until}&signature=${toHex(signature)}`,
+      url: `${env.API_ORIGIN}/export-download/${row.id}/${number}?until=${until}&signature=${signature}`,
       size_bytes: bytes,
     };
   }));
@@ -125,16 +116,4 @@ function zipName(
 ): string {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(new Date(completedAt));
   return `${safeName(company)} ${day}${zip.total > 1 ? ` (${zip.number})` : ""}.zip`;
-}
-
-function signedText(id: string, number: string, until: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(new TextEncoder().encode(`${id}/${number}/${until}`));
-}
-
-function toHex(bytes: ArrayBuffer): string {
-  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function fromHex(text: string): Uint8Array<ArrayBuffer> {
-  return new Uint8Array((text.match(/../g) ?? []).map((pair) => Number.parseInt(pair, 16)));
 }

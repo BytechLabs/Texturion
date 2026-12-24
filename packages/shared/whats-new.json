@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "exportTextsAndCalls",
+      "date": "2026-12-24",
+      "href": "/contacts",
+      "en": {
+        "title": "Print or send everything said with a customer",
+        "body": "Open a contact, then the menu, then Export texts and calls. You get one page with every text, photo and call, who said it and when. It's on your phone too."
+      },
+      "fr": {
+        "title": "Imprimez ou envoyez tout ce qui a été dit avec un client",
+        "body": "Ouvrez un client, puis le menu, puis Exporter les textos et les appels. Vous obtenez une page avec chaque texto, photo et appel, qui l’a dit et quand. Aussi sur votre téléphone."
+      }
+    },
+    {
       "id": "exportOneZip",
       "date": "2026-12-24",
       "href": "/settings/workspace",

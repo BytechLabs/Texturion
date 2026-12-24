@@ -438,6 +438,14 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.exportCsv" to "Export CSV",
         "contactsTasks.contactsExported" to "Contacts exported.",
         "contactsTasks.exportFailed" to "The export didn't go through. Try again.",
+        "contactsTasks.exportHistoryNote" to
+            "Opens your texts, photos and calls with them as one page you can print or send.",
+        "contactsTasks.exportHistoryNoteOwnerTold" to
+            "Opens your texts, photos and calls with them as one page you can print or send. " +
+            "The owner gets an email about it.",
+        "contactsTasks.exportAll" to "All of them",
+        "contactsTasks.exportDates" to "Choose dates",
+        "contactsTasks.exportHistoryConfirm" to "Export",
 
         // Several contacts at once
         "contactsTasks.selectContact" to "Select",
@@ -1279,6 +1287,14 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.exportCsv" to "Exporter en CSV",
         "contactsTasks.contactsExported" to "Clients exportés.",
         "contactsTasks.exportFailed" to "L'exportation n'a pas abouti. Réessayez.",
+        "contactsTasks.exportHistoryNote" to
+            "Ouvre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer.",
+        "contactsTasks.exportHistoryNoteOwnerTold" to
+            "Ouvre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer. " +
+            "Le propriétaire en est avisé par courriel.",
+        "contactsTasks.exportAll" to "Tous",
+        "contactsTasks.exportDates" to "Choisir les dates",
+        "contactsTasks.exportHistoryConfirm" to "Exporter",
 
         // Plusieurs clients à la fois
         "contactsTasks.selectContact" to "Sélectionner",

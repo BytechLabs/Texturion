@@ -288,18 +288,17 @@ export const contactsEn = {
   bulkDeleted: "{count} customers moved to Trash",
 
   // ── This customer's history, as a document ──────────────────────────────
-  exportHistoryAction: "Export their messages",
-  exportHistoryNote:
-    "Leave the dates empty for the whole history. It is put together in the " +
-    "background, and the owner is told an export was taken.",
+  exportHistoryAction: "Export texts and calls",
+  exportHistoryNote: "Saves your texts, photos and calls with them as one page you can print or send.",
+  exportHistoryNoteOwnerTold:
+    "Saves your texts, photos and calls with them as one page you can print or send. " +
+    "The owner gets an email about it.",
+  exportPeriod: "Which texts and calls",
+  exportAll: "All of them",
+  exportDates: "Choose dates",
   exportFrom: "From",
   exportTo: "To",
   exportStart: "Export",
-  exportAlreadyBuilding:
-    "One is already being put together. It will appear in Settings › Data export.",
-  exportBuilding:
-    "Being put together now. It will appear in Settings › Data export.",
-  exportStartFailed: "That could not be started.",
 
   // ── The call history on the contact page ────────────────────────────────
   callHistory: "Call history",
@@ -775,19 +774,18 @@ export const contactsFr: Translated<typeof contactsEn> = {
   bulkDeleted: "{count} clients mis à la corbeille",
 
   // ── L'historique de ce client, en document ──────────────────────────────
-  exportHistoryAction: "Exporter ses messages",
+  exportHistoryAction: "Exporter les textos et les appels",
   exportHistoryNote:
-    "Laissez les dates vides pour tout l'historique. Le document est préparé en " +
-    "arrière-plan, et le propriétaire est avisé qu'une exportation a été faite.",
+    "Enregistre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer.",
+  exportHistoryNoteOwnerTold:
+    "Enregistre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer. " +
+    "Le propriétaire en est avisé par courriel.",
+  exportPeriod: "Quels textos et appels",
+  exportAll: "Tous",
+  exportDates: "Choisir les dates",
   exportFrom: "Du",
   exportTo: "Au",
   exportStart: "Exporter",
-  exportAlreadyBuilding:
-    "Une exportation est déjà en préparation. Elle apparaîtra dans Paramètres › " +
-    "Exportation de données.",
-  exportBuilding:
-    "En préparation. Elle apparaîtra dans Paramètres › Exportation de données.",
-  exportStartFailed: "Impossible de lancer l'exportation.",
 
   // ── L'historique d'appels sur la fiche ──────────────────────────────────
   callHistory: "Historique d'appels",
