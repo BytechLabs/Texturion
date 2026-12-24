@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "inboxOnThePhone",
+      "date": "2026-12-24",
+      "href": "/inbox",
+      "en": {
+        "title": "Do more from your phone's inbox",
+        "body": "Tag or delete several conversations at once, see and unblock blocked numbers in Settings, and fix a paused text right where you write it: payment, monthly cap or US texting."
+      },
+      "fr": {
+        "title": "Faites-en plus dans la boîte de réception du téléphone",
+        "body": "Étiquetez ou supprimez plusieurs conversations à la fois, débloquez un numéro dans les Paramètres et réglez un texto bloqué sur place : paiement, plafond du mois ou textos américains."
+      }
+    },
+    {
       "id": "registerInTheApp",
       "date": "2026-12-24",
       "href": "/settings/numbers",

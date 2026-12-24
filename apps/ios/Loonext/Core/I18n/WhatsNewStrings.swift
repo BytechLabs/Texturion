@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.inboxOnThePhoneTitle": "Do more from your phone's inbox",
+            "whatsNew.inboxOnThePhoneBody": "Tag or delete several conversations at once, see and unblock blocked numbers in Settings, and fix a paused text right where you write it: payment, monthly cap or US texting.",
             "whatsNew.registerInTheAppTitle": "Register for US texting from your phone",
             "whatsNew.registerInTheAppBody": "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer.",
             "whatsNew.setupInTheAppTitle": "Set up a business from your phone",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.bookedPeopleAssignedBody": "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
             "whatsNew.forYouNeedsAnswerTitle": "For you lists only who needs an answer",
             "whatsNew.forYouNeedsAnswerBody": "Each customer appears once, with what they wrote. Answering takes them off the list, and their next text or missed call puts them back.",
-            "whatsNew.fasterHoursAndMessagesTitle": "Set your hours and automatic messages in minutes",
-            "whatsNew.fasterHoursAndMessagesBody": "Start business hours from a usual week, pick days off on a calendar, and edit your automatic messages instead of retyping them.",
         ],
         frCA: [
+            "whatsNew.inboxOnThePhoneTitle": "Faites-en plus dans la boîte de réception du téléphone",
+            "whatsNew.inboxOnThePhoneBody": "Étiquetez ou supprimez plusieurs conversations à la fois, débloquez un numéro dans les Paramètres et réglez un texto bloqué sur place : paiement, plafond du mois ou textos américains.",
             "whatsNew.registerInTheAppTitle": "Inscrivez-vous aux textos américains sur votre téléphone",
             "whatsNew.registerInTheAppBody": "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis.",
             "whatsNew.setupInTheAppTitle": "Configurez une entreprise sur votre téléphone",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.bookedPeopleAssignedBody": "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
             "whatsNew.forYouNeedsAnswerTitle": "Pour vous : seulement ceux à qui répondre",
             "whatsNew.forYouNeedsAnswerBody": "Chaque client apparaît une seule fois, avec son message. Répondre le retire de la liste, et son prochain texto ou appel manqué l’y remet.",
-            "whatsNew.fasterHoursAndMessagesTitle": "Vos heures et messages automatiques en minutes",
-            "whatsNew.fasterHoursAndMessagesBody": "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et modifiez vos messages automatiques sans les réécrire.",
         ]
     )
 }

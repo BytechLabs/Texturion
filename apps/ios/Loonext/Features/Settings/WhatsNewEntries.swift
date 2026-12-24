@@ -3,6 +3,11 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-24",
+        title: "whatsNew.inboxOnThePhoneTitle",
+        body: "whatsNew.inboxOnThePhoneBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-24",
         title: "whatsNew.registerInTheAppTitle",
         body: "whatsNew.registerInTheAppBody"
     ),
@@ -55,10 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-23",
         title: "whatsNew.forYouNeedsAnswerTitle",
         body: "whatsNew.forYouNeedsAnswerBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-23",
-        title: "whatsNew.fasterHoursAndMessagesTitle",
-        body: "whatsNew.fasterHoursAndMessagesBody"
     ),
 ]

@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  inboxOnThePhoneTitle: "Do more from your phone's inbox",
+  inboxOnThePhoneBody: "Tag or delete several conversations at once, see and unblock blocked numbers in Settings, and fix a paused text right where you write it: payment, monthly cap or US texting.",
   registerInTheAppTitle: "Register for US texting from your phone",
   registerInTheAppBody: "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer.",
   setupInTheAppTitle: "Set up a business from your phone",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   bookedPeopleAssignedBody: "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
   forYouNeedsAnswerTitle: "For you lists only who needs an answer",
   forYouNeedsAnswerBody: "Each customer appears once, with what they wrote. Answering takes them off the list, and their next text or missed call puts them back.",
-  fasterHoursAndMessagesTitle: "Set your hours and automatic messages in minutes",
-  fasterHoursAndMessagesBody: "Start business hours from a usual week, pick days off on a calendar, and edit your automatic messages instead of retyping them.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  inboxOnThePhoneTitle: "Faites-en plus dans la boîte de réception du téléphone",
+  inboxOnThePhoneBody: "Étiquetez ou supprimez plusieurs conversations à la fois, débloquez un numéro dans les Paramètres et réglez un texto bloqué sur place : paiement, plafond du mois ou textos américains.",
   registerInTheAppTitle: "Inscrivez-vous aux textos américains sur votre téléphone",
   registerInTheAppBody: "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis.",
   setupInTheAppTitle: "Configurez une entreprise sur votre téléphone",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   bookedPeopleAssignedBody: "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
   forYouNeedsAnswerTitle: "Pour vous : seulement ceux à qui répondre",
   forYouNeedsAnswerBody: "Chaque client apparaît une seule fois, avec son message. Répondre le retire de la liste, et son prochain texto ou appel manqué l’y remet.",
-  fasterHoursAndMessagesTitle: "Vos heures et messages automatiques en minutes",
-  fasterHoursAndMessagesBody: "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et modifiez vos messages automatiques sans les réécrire.",
 };
