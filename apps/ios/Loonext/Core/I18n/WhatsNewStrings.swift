@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.registerInTheAppTitle": "Register for US texting from your phone",
+            "whatsNew.registerInTheAppBody": "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer.",
             "whatsNew.setupInTheAppTitle": "Set up a business from your phone",
             "whatsNew.setupInTheAppBody": "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
             "whatsNew.tasksOneFormTitle": "Make a task in one line",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.forYouNeedsAnswerBody": "Each customer appears once, with what they wrote. Answering takes them off the list, and their next text or missed call puts them back.",
             "whatsNew.fasterHoursAndMessagesTitle": "Set your hours and automatic messages in minutes",
             "whatsNew.fasterHoursAndMessagesBody": "Start business hours from a usual week, pick days off on a calendar, and edit your automatic messages instead of retyping them.",
-            "whatsNew.notificationsInOneStepTitle": "Choose how often you are notified in one step",
-            "whatsNew.notificationsInOneStepBody": "Get push notifications straight away, grouped up or once a day. Quiet hours and the daily summary come with times already filled in.",
         ],
         frCA: [
+            "whatsNew.registerInTheAppTitle": "Inscrivez-vous aux textos américains sur votre téléphone",
+            "whatsNew.registerInTheAppBody": "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis.",
             "whatsNew.setupInTheAppTitle": "Configurez une entreprise sur votre téléphone",
             "whatsNew.setupInTheAppBody": "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
             "whatsNew.tasksOneFormTitle": "Un seul formulaire de tâche",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.forYouNeedsAnswerBody": "Chaque client apparaît une seule fois, avec son message. Répondre le retire de la liste, et son prochain texto ou appel manqué l’y remet.",
             "whatsNew.fasterHoursAndMessagesTitle": "Vos heures et messages automatiques en minutes",
             "whatsNew.fasterHoursAndMessagesBody": "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et modifiez vos messages automatiques sans les réécrire.",
-            "whatsNew.notificationsInOneStepTitle": "Choisissez vos notifications en une étape",
-            "whatsNew.notificationsInOneStepBody": "Recevez vos notifications tout de suite, regroupées ou une fois par jour. Les heures calmes et le résumé quotidien ont déjà des heures proposées.",
         ]
     )
 }

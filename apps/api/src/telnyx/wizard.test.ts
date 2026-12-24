@@ -33,7 +33,7 @@ const AUTOMATION_SAMPLES = {
   reminder: "sample4",
 } satisfies Record<MessageAutomation, "sample3" | "sample4" | "sample5">;
 
-describe("brandDraftSchema", () => {
+describe("a brand draft", () => {
   const draft = {
     displayName: "Harbour Painting",
     email: "jo@example.test",

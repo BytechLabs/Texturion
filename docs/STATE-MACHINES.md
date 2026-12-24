@@ -188,7 +188,7 @@ Each entry lists the transitions the definition allows, the guards that exist to
 - **States:** `draft`, `submitted`, `pending`, `approved`, `rejected`, `suspended`. The table is `ALLOWED_TRANSITIONS` in `apps/api/src/telnyx/registration.ts:442`; the submit route moves `draft -> submitted` (line 1024). A test asserts the definition equals the table.
 - **The model to copy:** the write is conditional on the status just judged (`applyTransitionPatch`, line 540) and effects run only for the delivery that won (#581), so an overlapping webhook and poller send one email.
 - **Effects (E):** suspension notice to owner and ops (#423), rejection notice, approval push and the one-per-workspace PostHog capture, campaign submission after brand approval.
-- **Open question (see Unclassified):** `rejected` is terminal in the table, yet clients have a fix form (`apps/android/app/src/main/kotlin/com/loonext/android/features/settings/RegistrationFixForm.kt`).
+- **Open question (see Unclassified):** `rejected` is terminal in the table, yet clients have a fix form (`apps/android/app/src/main/kotlin/com/loonext/android/features/settings/RegistrationForm.kt`).
 - **Writers:** `apps/api/src/telnyx/registration.ts:177,211,514,1832`, `apps/api/src/routes/registration.ts:155,161`.
 - **Entry-only proof:** `apps/api/src/telnyx/registration.test.ts`, "tells the owner, sends ops one notice". Approval is `a duplicate approval event neither re-assigns nor re-emails`.
 - **Recorded:** PostHog by `state_transition_registration` and `state_entered_registration` on `messaging_registrations`. Activity: audit log `registration.status_changed`, written by a trigger in `supabase/migrations/20261111420000_every_state_transition_is_recorded.sql` (actor null: the system).

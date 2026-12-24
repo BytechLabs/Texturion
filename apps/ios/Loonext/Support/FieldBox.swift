@@ -22,7 +22,7 @@ private struct FieldBox: ViewModifier {
                 .font(.golos(15))
                 .foregroundStyle(BrandColor.ink)
                 .accessibilityLabel(label)
-                .frame(height: height)
+                .frame(minHeight: height)
                 .padding(.horizontal, 14)
                 .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(

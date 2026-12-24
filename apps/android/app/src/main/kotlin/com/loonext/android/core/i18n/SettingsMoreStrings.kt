@@ -456,14 +456,10 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.textingRegistration" to "Texting registration",
         "settingsMore.textingRegistrationDesc" to
-            "US carriers require every business texter to register (10DLC). " +
-            "Approval usually takes a few days; texting US numbers starts once both " +
-            "steps are approved.",
-        "settingsMore.registrationNotStarted" to
-            "Registration hasn't started yet. It's created automatically when " +
-            "your subscription starts.",
-        "settingsMore.businessIdentity" to "Business identity",
-        "settingsMore.messagingCampaign" to "Messaging campaign",
+            "US carriers must approve your business before you can text US numbers. " +
+            "It usually takes a few days.",
+        "settingsMore.businessIdentity" to "Your business",
+        "settingsMore.messagingCampaign" to "Your texts",
         "settingsMore.resubmitRegistration" to "Resubmit registration",
         "settingsMore.submitRegistration" to "Submit registration",
         "settingsMore.registrationResubmitted" to "Registration resubmitted.",
@@ -477,25 +473,29 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approved",
         "settingsMore.regRejected" to "Rejected",
         "settingsMore.regInReview" to "In review",
-        "settingsMore.regDraft" to "Draft",
-        "settingsMore.regDraftLine" to "Draft · not submitted yet",
+        "settingsMore.regDraftLine" to "Not sent yet",
+        "settingsMore.regWaitsForBusiness" to "Carriers read these once your business is approved",
         "settingsMore.agoSuffix" to " {ago}",
-        "settingsMore.submittedSuffix" to " · submitted {ago}",
+        "settingsMore.submittedSuffix" to ", sent {ago}",
         "settingsMore.solePropPin" to
-            "One more step: the registry texted a 6-digit PIN to your registered " +
-            "mobile to confirm it's really you.",
-        "settingsMore.sixDigitPin" to "6-digit PIN",
-        "settingsMore.otpVerified" to "Verified. The registry review continues.",
+            "We texted a 6-digit code to your mobile. Enter it to finish registering.",
+        "settingsMore.sixDigitPin" to "6-digit code",
+        "settingsMore.otpVerified" to "Verified. Carriers are reviewing your registration.",
         "settingsMore.verify" to "Verify",
-        "settingsMore.newPinSent" to "A new PIN is on its way.",
-        "settingsMore.resendPin" to "Resend the PIN",
+        "settingsMore.newPinSent" to "A new code is on its way.",
+        "settingsMore.resendPin" to "Send a new code",
 
         // -- The registration form -------------------------------------------
         "settingsMore.editDetails" to "Edit your details",
-        "settingsMore.registryExactly" to
-            "These go to the carrier registry exactly as typed.",
-        "settingsMore.firstName" to "First name",
-        "settingsMore.lastName" to "Last name",
+        "settingsMore.enterDetails" to "Enter your details",
+        "settingsMore.editTexts" to "Edit your texts",
+        "settingsMore.hasEin" to "Do you have an EIN?",
+        "settingsMore.hasBusinessNumber" to "Do you have a business number?",
+        "settingsMore.hasIdYes" to "Yes",
+        "settingsMore.hasIdNo" to "No",
+        "settingsMore.oneNumberLimit" to "Without one, carriers allow you a single phone number.",
+        "settingsMore.firstName" to "Legal first name",
+        "settingsMore.lastName" to "Legal last name",
         "settingsMore.legalBusinessName" to "Legal business name",
         "settingsMore.knownBusinessName" to "Business name customers know",
         "settingsMore.einLabel" to "EIN",
@@ -504,13 +504,45 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.contactPhone" to "Contact phone",
         "settingsMore.mobileForCode" to "Mobile for the verification text",
         "settingsMore.websiteOptional" to "Website (optional)",
-        "settingsMore.industry" to "Industry",
-        "settingsMore.campaignIntro" to
-            "How customers ask you to text them, and two texts you actually send. " +
-            "Carriers read these.",
-        "settingsMore.howCustomersOptIn" to "How customers opt in",
-        "settingsMore.sampleText1" to "Sample text 1",
-        "settingsMore.sampleText2" to "Sample text 2",
+        "settingsMore.industry" to "Kind of work",
+        "settingsMore.verticalProfessional" to "Professional & home services",
+        "settingsMore.verticalConstruction" to "Construction & trades",
+        "settingsMore.verticalAgriculture" to "Agriculture & landscaping",
+        "settingsMore.verticalRetail" to "Retail",
+        "settingsMore.verticalHospitality" to "Hospitality, food & travel",
+        "settingsMore.verticalRealEstate" to "Real estate & property",
+        "settingsMore.verticalHealthcare" to "Healthcare & wellness",
+        "settingsMore.verticalTransportation" to "Transportation & moving",
+        "settingsMore.verticalEducation" to "Education",
+        "settingsMore.verticalFinancial" to "Financial services",
+        "settingsMore.verticalInsurance" to "Insurance",
+        "settingsMore.verticalLegal" to "Legal",
+        "settingsMore.verticalTechnology" to "Technology",
+        "settingsMore.verticalManufacturing" to "Manufacturing",
+        "settingsMore.verticalEnergy" to "Energy & utilities",
+        "settingsMore.verticalCommunication" to "Communications & media",
+        "settingsMore.verticalEntertainment" to "Entertainment & events",
+        "settingsMore.verticalHumanResources" to "Staffing & HR",
+        "settingsMore.verticalPostal" to "Postal & delivery",
+        "settingsMore.verticalNgo" to "Nonprofit",
+        "settingsMore.verticalGovernment" to "Government",
+        "settingsMore.verticalPolitical" to "Political",
+        "settingsMore.verticalGambling" to "Gambling",
+        "settingsMore.campaignIntro" to "What carriers read about your texts",
+        "settingsMore.howCustomersOptIn" to "How customers agree to texts",
+        "settingsMore.sampleText1" to "A text you'd send",
+        "settingsMore.sampleText2" to "Another text you'd send",
+        "settingsMore.changeCarrierTexts" to "Change",
+        "settingsMore.defaultOptIn" to
+            "Customers text or call our business, ask us to text them in person or " +
+            "by phone, or request a text on our website. We never send marketing " +
+            "blasts.",
+        "settingsMore.defaultSample1" to
+            "Hi, it's {name}. We can fit you in tomorrow between 9 and 11am. Does " +
+            "that still work for you?",
+        "settingsMore.defaultSample2" to
+            "{name} here. Your quote is ready. Reply YES to book it, or text us with " +
+            "any questions.",
         "settingsMore.registrationSubmitted" to
             "Submitted. We'll email you when carriers approve it.",
         // One message at a time, and the field's name is substituted in — see
@@ -1652,15 +1684,11 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.textingRegistration" to "Inscription pour les textos",
         "settingsMore.textingRegistrationDesc" to
-            "Les fournisseurs américains exigent que chaque entreprise qui texte " +
-            "s'inscrive (10DLC). L'approbation prend généralement quelques jours ; " +
-            "les textos vers les numéros américains démarrent une fois les deux " +
-            "étapes approuvées.",
-        "settingsMore.registrationNotStarted" to
-            "L'inscription n'a pas encore commencé. Elle est créée automatiquement " +
-            "au début de votre abonnement.",
-        "settingsMore.businessIdentity" to "Identité de l'entreprise",
-        "settingsMore.messagingCampaign" to "Campagne de messagerie",
+            "Les fournisseurs américains doivent approuver votre entreprise avant " +
+            "que vous puissiez texter des numéros américains. Cela prend " +
+            "généralement quelques jours.",
+        "settingsMore.businessIdentity" to "Votre entreprise",
+        "settingsMore.messagingCampaign" to "Vos textos",
         "settingsMore.resubmitRegistration" to "Soumettre l'inscription de nouveau",
         "settingsMore.submitRegistration" to "Soumettre l'inscription",
         "settingsMore.registrationResubmitted" to "Inscription soumise de nouveau.",
@@ -1674,26 +1702,32 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approuvé",
         "settingsMore.regRejected" to "Refusé",
         "settingsMore.regInReview" to "En révision",
-        "settingsMore.regDraft" to "Brouillon",
-        "settingsMore.regDraftLine" to "Brouillon · pas encore soumis",
+        "settingsMore.regDraftLine" to "Pas encore envoyé",
+        "settingsMore.regWaitsForBusiness" to
+            "Les opérateurs les lisent une fois votre entreprise approuvée",
         "settingsMore.agoSuffix" to " {ago}",
-        "settingsMore.submittedSuffix" to " · soumis {ago}",
+        "settingsMore.submittedSuffix" to ", envoyé {ago}",
         "settingsMore.solePropPin" to
-            "Une dernière étape : le registre a envoyé un NIP à 6 chiffres par texto " +
-            "à votre mobile inscrit pour confirmer que c'est bien vous.",
-        "settingsMore.sixDigitPin" to "NIP à 6 chiffres",
-        "settingsMore.otpVerified" to "Vérifié. La révision du registre se poursuit.",
+            "Nous avons envoyé un code à 6 chiffres à votre mobile. Entrez-le pour " +
+            "terminer l'inscription.",
+        "settingsMore.sixDigitPin" to "Code à 6 chiffres",
+        "settingsMore.otpVerified" to "Vérifié. Les fournisseurs examinent votre inscription.",
         "settingsMore.verify" to "Vérifier",
-        "settingsMore.newPinSent" to "Un nouveau NIP est en route.",
-        "settingsMore.resendPin" to "Renvoyer le NIP",
+        "settingsMore.newPinSent" to "Un nouveau code est en route.",
+        "settingsMore.resendPin" to "Envoyer un nouveau code",
 
         // -- The registration form -------------------------------------------
         "settingsMore.editDetails" to "Modifier vos renseignements",
-        "settingsMore.registryExactly" to
-            "Ces renseignements sont transmis au registre des fournisseurs " +
-            "exactement comme vous les tapez.",
-        "settingsMore.firstName" to "Prénom",
-        "settingsMore.lastName" to "Nom de famille",
+        "settingsMore.enterDetails" to "Entrer vos renseignements",
+        "settingsMore.editTexts" to "Modifier vos textos",
+        "settingsMore.hasEin" to "Avez-vous un EIN ?",
+        "settingsMore.hasBusinessNumber" to "Avez-vous un numéro d'entreprise ?",
+        "settingsMore.hasIdYes" to "Oui",
+        "settingsMore.hasIdNo" to "Non",
+        "settingsMore.oneNumberLimit" to
+            "Sans cela, les fournisseurs vous permettent un seul numéro de téléphone.",
+        "settingsMore.firstName" to "Prénom légal",
+        "settingsMore.lastName" to "Nom de famille légal",
         "settingsMore.legalBusinessName" to "Dénomination sociale",
         "settingsMore.knownBusinessName" to "Nom d'entreprise que les clients connaissent",
         "settingsMore.einLabel" to "EIN",
@@ -1702,13 +1736,45 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.contactPhone" to "Téléphone de contact",
         "settingsMore.mobileForCode" to "Mobile pour le texto de vérification",
         "settingsMore.websiteOptional" to "Site Web (facultatif)",
-        "settingsMore.industry" to "Secteur d'activité",
-        "settingsMore.campaignIntro" to
-            "Comment vos clients vous demandent de leur écrire, et deux textos que " +
-            "vous envoyez vraiment. Les fournisseurs les lisent.",
-        "settingsMore.howCustomersOptIn" to "Comment les clients donnent leur accord",
-        "settingsMore.sampleText1" to "Exemple de texto 1",
-        "settingsMore.sampleText2" to "Exemple de texto 2",
+        "settingsMore.industry" to "Type de travail",
+        "settingsMore.verticalProfessional" to "Services professionnels et à domicile",
+        "settingsMore.verticalConstruction" to "Construction et métiers",
+        "settingsMore.verticalAgriculture" to "Agriculture et aménagement paysager",
+        "settingsMore.verticalRetail" to "Commerce de détail",
+        "settingsMore.verticalHospitality" to "Hôtellerie, restauration et voyage",
+        "settingsMore.verticalRealEstate" to "Immobilier et gestion immobilière",
+        "settingsMore.verticalHealthcare" to "Santé et mieux-être",
+        "settingsMore.verticalTransportation" to "Transport et déménagement",
+        "settingsMore.verticalEducation" to "Éducation",
+        "settingsMore.verticalFinancial" to "Services financiers",
+        "settingsMore.verticalInsurance" to "Assurance",
+        "settingsMore.verticalLegal" to "Droit",
+        "settingsMore.verticalTechnology" to "Technologie",
+        "settingsMore.verticalManufacturing" to "Fabrication",
+        "settingsMore.verticalEnergy" to "Énergie et services publics",
+        "settingsMore.verticalCommunication" to "Communications et médias",
+        "settingsMore.verticalEntertainment" to "Divertissement et événements",
+        "settingsMore.verticalHumanResources" to "Dotation et ressources humaines",
+        "settingsMore.verticalPostal" to "Services postaux et livraison",
+        "settingsMore.verticalNgo" to "Organisme sans but lucratif",
+        "settingsMore.verticalGovernment" to "Gouvernement",
+        "settingsMore.verticalPolitical" to "Politique",
+        "settingsMore.verticalGambling" to "Jeux d'argent",
+        "settingsMore.campaignIntro" to "Ce que les fournisseurs lisent sur vos textos",
+        "settingsMore.howCustomersOptIn" to "Comment vos clients acceptent les textos",
+        "settingsMore.sampleText1" to "Un texto que vous enverriez",
+        "settingsMore.sampleText2" to "Un autre texto que vous enverriez",
+        "settingsMore.changeCarrierTexts" to "Modifier",
+        "settingsMore.defaultOptIn" to
+            "Customers text or call our business, ask us to text them in person or " +
+            "by phone, or request a text on our website. We never send marketing " +
+            "blasts.",
+        "settingsMore.defaultSample1" to
+            "Hi, it's {name}. We can fit you in tomorrow between 9 and 11am. Does " +
+            "that still work for you?",
+        "settingsMore.defaultSample2" to
+            "{name} here. Your quote is ready. Reply YES to book it, or text us with " +
+            "any questions.",
         "settingsMore.registrationSubmitted" to
             "Soumis. Nous vous écrirons quand les fournisseurs l'approuveront.",
         "settingsMore.enterField" to "Entrez {field}.",
