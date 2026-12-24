@@ -163,12 +163,11 @@ struct TaskFields: View {
     @ViewBuilder
     private var dateMarks: some View {
         if values.isHeld {
-            Text(text("contactsTasks.calendarHold")).frame(minHeight: 44)
+            Text(text("contactsTasks.calendarHold"))
         }
         if values.isConfirmed {
             Text(text("contactsTasks.confirmed"))
                 .foregroundStyle(BrandColor.olive)
-                .frame(minHeight: 44)
         }
     }
 

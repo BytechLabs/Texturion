@@ -454,7 +454,7 @@ private struct NewConversationLoaded: View {
     @ViewBuilder
     private var recipientField: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(label: t("thread.toLabel"))
+            FieldLabel(t("thread.toLabel")).padding([.horizontal, .bottom], 6)
             if let selectedContact {
                 let recipientNumber = alternate?.phone_e164 ?? selectedContact.phone_e164
                 HStack {
@@ -604,7 +604,7 @@ private struct NewConversationLoaded: View {
 
     private func bodyField(composer: ComposerState) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(label: t("thread.messageLabel"))
+            FieldLabel(t("thread.messageLabel")).padding([.horizontal, .bottom], 6)
             TextField(
                 t("thread.textPlaceholder"),
                 text: Binding(

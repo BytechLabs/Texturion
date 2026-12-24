@@ -34,7 +34,6 @@ fun isConversationFlaggedUrgent(emergencyAt: String?, closedAt: String?): Boolea
 
 /**
  * The word on the mark, in one place so the inbox and the thread cannot drift
- * into saying different things about the same thread. Upper-cased by the badge's
- * own styling — a screen reader should say "Urgent", not spell it.
+ * into saying different things about the same thread.
  */
 const val URGENT_BADGE_LABEL: String = "Urgent"

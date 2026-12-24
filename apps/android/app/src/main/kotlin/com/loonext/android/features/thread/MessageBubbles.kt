@@ -70,7 +70,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.loonext.android.core.i18n.AppStrings
@@ -754,15 +753,14 @@ fun EventLine(
     }
 }
 
-/** Centered tracked-uppercase day label ("TODAY") — no hairlines (spec 21). */
+/** Centered day label ("Today"), no hairlines (spec 21). */
 @Composable
 fun DayDividerLine(label: String, modifier: Modifier = Modifier) {
     Text(
-        label.uppercase(),
+        label,
         style = MaterialTheme.typography.labelSmall.copy(
-            fontSize = 10.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.1.em,
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

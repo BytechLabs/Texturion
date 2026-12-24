@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.loonext.android.R
 
 /**
@@ -69,13 +70,14 @@ val LoonextTypography = Typography(
     headlineSmall = Defaults.headlineSmall.copy(
         fontFamily = BricolageGrotesque, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em,
     ),
-    titleLarge = Defaults.titleLarge.copy(fontFamily = GolosText, fontWeight = FontWeight.SemiBold),
-    titleMedium = Defaults.titleMedium.copy(fontFamily = GolosText, fontWeight = FontWeight.SemiBold),
-    titleSmall = Defaults.titleSmall.copy(fontFamily = GolosText, fontWeight = FontWeight.SemiBold),
-    bodyLarge = Defaults.bodyLarge.copy(fontFamily = GolosText),
-    bodyMedium = Defaults.bodyMedium.copy(fontFamily = GolosText),
-    bodySmall = Defaults.bodySmall.copy(fontFamily = GolosText),
-    labelLarge = Defaults.labelLarge.copy(fontFamily = GolosText),
-    labelMedium = Defaults.labelMedium.copy(fontFamily = GolosText),
-    labelSmall = Defaults.labelSmall.copy(fontFamily = GolosText),
+    // Material's own spacing is set for Roboto; Golos is already open.
+    titleLarge = Defaults.titleLarge.copy(fontFamily = GolosText, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+    titleMedium = Defaults.titleMedium.copy(fontFamily = GolosText, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+    titleSmall = Defaults.titleSmall.copy(fontFamily = GolosText, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+    bodyLarge = Defaults.bodyLarge.copy(fontFamily = GolosText, letterSpacing = 0.sp),
+    bodyMedium = Defaults.bodyMedium.copy(fontFamily = GolosText, letterSpacing = 0.sp),
+    bodySmall = Defaults.bodySmall.copy(fontFamily = GolosText, letterSpacing = 0.sp),
+    labelLarge = Defaults.labelLarge.copy(fontFamily = GolosText, letterSpacing = 0.sp),
+    labelMedium = Defaults.labelMedium.copy(fontFamily = GolosText, letterSpacing = 0.sp),
+    labelSmall = Defaults.labelSmall.copy(fontFamily = GolosText, letterSpacing = 0.sp),
 )

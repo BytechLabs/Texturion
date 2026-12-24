@@ -126,7 +126,7 @@ enum ThreadStrings {
                 + "Allow it in Settings › Loonext.",
 
             // --- Status ---------------------------------------------------
-            "thread.statusHeading": "STATUS",
+            "thread.statusHeading": "Status",
             "thread.statusNew": "New",
             "thread.statusOpen": "Open",
             "thread.statusWaiting": "Waiting",
@@ -926,7 +926,7 @@ enum ThreadStrings {
                 + "Autorisez-le dans Réglages › Loonext.",
 
             // --- Status ---------------------------------------------------
-            "thread.statusHeading": "STATUT",
+            "thread.statusHeading": "Statut",
             "thread.statusNew": "Nouveau",
             "thread.statusOpen": "Ouvert",
             "thread.statusWaiting": "En attente",

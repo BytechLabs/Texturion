@@ -46,7 +46,7 @@ import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.PickerOption
 import com.loonext.android.ui.common.SearchablePicker
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SectionLabel
+import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
 import java.time.LocalDate
@@ -103,7 +103,7 @@ internal fun BookingSheet(
         }
         if (week.people.size > 1) {
             Column {
-                SectionLabel(t("contactsTasks.planWho"))
+                FieldLabel(t("contactsTasks.planWho"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (person in week.people) {
                         ChoiceChip(
@@ -174,7 +174,7 @@ private fun BookingDays(
     val locale = LocalAppLocale.current
     val counted = week.people.filter { people.isEmpty() || it.id in people }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionLabel(t("contactsTasks.planDays"))
+        FieldLabel(t("contactsTasks.planDays"))
         Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (day in week.days.take(WEEK_DAYS)) {
                 Text(
@@ -224,7 +224,7 @@ private fun BookingDays(
 @Composable
 private fun BookingTime(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionLabel(label, Modifier.clearAndSetSemantics {})
+        FieldLabel(label, Modifier.clearAndSetSemantics {})
         TimeButton(label, value, onChange, Modifier.fillMaxWidth().heightIn(min = 48.dp))
     }
 }

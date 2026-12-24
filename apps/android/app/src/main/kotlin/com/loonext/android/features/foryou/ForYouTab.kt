@@ -1168,7 +1168,7 @@ internal fun ForYouList(
     }
 }
 
-/** Tracked micro-header + a radius-22 paper card of rows. */
+/** A [SectionHeader] over a radius-22 paper card of rows. */
 @Composable
 internal fun QueueSection(
     label: String,

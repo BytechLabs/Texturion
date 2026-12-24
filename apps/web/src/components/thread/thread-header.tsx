@@ -264,7 +264,7 @@ export function ThreadHeader({
               <span
                 role="img"
                 aria-label={URGENT_BADGE_LABEL}
-                className="flex shrink-0 items-center gap-1 rounded-full bg-app-clay/12 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-app-clay uppercase"
+                className="flex shrink-0 items-center gap-1 rounded-full bg-app-clay/12 px-1.5 py-0.5 text-[11px] font-semibold text-app-clay"
               >
                 <TriangleAlert className="size-3" strokeWidth={2.25} />
                 <span aria-hidden className="hidden @[28rem]/header:inline">
@@ -292,7 +292,7 @@ export function ThreadHeader({
               <span
                 role="img"
                 aria-label={t("blockedNumbers.blockedBadge")}
-                className="flex shrink-0 items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase"
+                className="flex shrink-0 items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground"
               >
                 <Ban className="size-3" strokeWidth={2.25} />
                 <span aria-hidden className="hidden @[28rem]/header:inline">

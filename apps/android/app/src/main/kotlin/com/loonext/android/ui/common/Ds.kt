@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.loonext.android.ui.theme.BrandColor
 
@@ -32,7 +31,7 @@ import com.loonext.android.ui.theme.BrandColor
  * The shared "paper & olive" design-system kit (Loonext Mobile.dc.html).
  * Every surface composes these instead of re-deriving the grammar:
  *  - [PaperCard]      rounded-22 paper card that rows live inside
- *  - [SectionHeader]  tracked uppercase micro-label + olive tabular count
+ *  - [SectionHeader]  small label + olive tabular count
  *  - [ScreenTitle]    the Bricolage display heading ("For you", "Inbox"…)
  *  - [DsChip]         pill status chip (lime by default)
  *  - [RowDivider]     hairline between card rows
@@ -53,20 +52,17 @@ fun PaperCard(
 
 /**
  * #731: what a group heading is, so it never reads as one of the rows under it.
- * Small, bold, upper case, tracked and muted, against a row's 13.5sp title in
- * the ink colour (web: `GROUP_HEADING_CLASS` against `NAV_LINK_CLASS`).
+ * Smaller and muted, against a row's 13.5sp title in the ink colour (web:
+ * `GROUP_HEADING_CLASS` against `NAV_LINK_CLASS`).
  * `SectionHeadingStyleTest` pins the difference.
  */
 object SectionHeadingStyle {
-    val fontSize: TextUnit = 10.5.sp
-    val weight: FontWeight = FontWeight.Bold
-    val tracking: TextUnit = 0.12.em
-
-    fun text(label: String): String = label.uppercase()
+    val fontSize: TextUnit = 12.5.sp
+    val weight: FontWeight = FontWeight.SemiBold
 }
 
 /**
- * #733: the small uppercase label over a group, a field or a list. Every such
+ * #733: the small label over a group or a list. Every such
  * label on the phone is this one; `SectionLabelGuardTest` fails a screen that
  * draws its own. [color] is for the few that carry a state (a cap, a pacing warning).
  */
@@ -77,14 +73,24 @@ fun SectionLabel(
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     Text(
-        SectionHeadingStyle.text(label),
+        label,
         modifier = modifier,
         style = MaterialTheme.typography.labelSmall.copy(
             fontSize = SectionHeadingStyle.fontSize,
             fontWeight = SectionHeadingStyle.weight,
-            letterSpacing = SectionHeadingStyle.tracking,
         ),
         color = color,
+    )
+}
+
+/** The name of a form field or a choice, written above it. A [SectionLabel] heads a group. */
+@Composable
+fun FieldLabel(label: String, modifier: Modifier = Modifier) {
+    Text(
+        label,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+        color = MaterialTheme.colorScheme.onSurface,
     )
 }
 

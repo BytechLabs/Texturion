@@ -46,6 +46,7 @@ struct TaskRowWithActions<Row: View, Actions: View>: View {
         layout {
             row()
             HStack(spacing: 4) { actions() }
+                .frame(minHeight: 44)
                 .font(.golos(14))
                 .foregroundStyle(BrandColor.muted600)
         }

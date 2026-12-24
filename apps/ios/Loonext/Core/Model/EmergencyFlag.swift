@@ -32,8 +32,7 @@ func isConversationFlaggedUrgent(emergencyAt: String?, closedAt: String?) -> Boo
 }
 
 /// The word on the mark, in one place so the inbox and the thread cannot drift
-/// into saying different things about the same thread. Upper-cased by the badge's
-/// own styling — a screen reader should say "Urgent", not spell it.
+/// into saying different things about the same thread.
 let urgentBadgeLabel = "Urgent"
 
 /// #414: the one row state worth breaking the row's own visual rhythm for.
@@ -53,8 +52,8 @@ struct UrgentBadge: View {
         HStack(spacing: 3) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.scaled(8.5, weight: .bold))
-            Text(urgentBadgeLabel.uppercased())
-                .font(.golos(9.5, weight: .bold))
+            Text(urgentBadgeLabel)
+                .font(.golos(11, weight: .semibold))
         }
         .foregroundStyle(BrandColor.destructive)
         .padding(.horizontal, 6)

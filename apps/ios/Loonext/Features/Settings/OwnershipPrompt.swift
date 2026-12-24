@@ -51,16 +51,13 @@ struct OwnershipPrompt: View {
         }
     }
 
-    // PaperCard + the index's own 18/15 padding and micro-label caption, NOT
+    // PaperCard + the index's own 18/15 padding, NOT
     // `SettingsCard`: that one carries its own 16pt horizontal inset for the
     // section screens, and inside the index's 18pt column it would sit visibly
     // narrower than every card around it.
     private func card(_ current: Ownership, kind: String) -> some View {
         PaperCard {
             VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(
-                    label: AppStrings.translate(appLocale, "settingsMore.ownershipCaption")
-                )
                 Text(handoverPromptHeadline(kind, locale: appLocale))
                     .font(.golos(13, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)

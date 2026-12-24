@@ -65,14 +65,14 @@ class TalkBackSemanticsTest {
             SectionHeader("Pinned", count = 1)
         }
         compose.onNodeWithText("Inbox").assert(isHeading)
-        compose.onNode(hasText("PINNED", substring = true)).assert(isHeading)
+        compose.onNode(hasText("Pinned", substring = true)).assert(isHeading)
     }
 
     @Test fun `a section header and its count are one stop`() {
         show { SectionHeader("Pinned", count = 1) }
         val spoken = compose.onNode(isHeading).fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
-        assertTrue(spoken, "PINNED" in spoken && "1" in spoken)
+        assertTrue(spoken, "Pinned" in spoken && "1" in spoken)
     }
 
     @Test fun `initials are not read as a word`() {
@@ -99,7 +99,7 @@ class TalkBackSemanticsTest {
 
     @Test fun `a sign-in field label is not a second stop`() {
         show { AuthFrontDoorPreviewBody(AuthScreen.Login) }
-        val label = compose.onNode(hasText("WORK EMAIL")).fetchSemanticsNode().config
+        val label = compose.onNode(hasText("Work email")).fetchSemanticsNode().config
         assertTrue(
             "the field carries its own name, so the label must be hidden from the reader",
             label.contains(SemanticsProperties.HideFromAccessibility),

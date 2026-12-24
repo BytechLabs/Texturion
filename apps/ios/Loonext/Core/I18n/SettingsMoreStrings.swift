@@ -585,7 +585,6 @@ private let settingsMoreOwnershipEn: [String: String] = [
     "settingsMore.offerIt": "Offer it",
     "settingsMore.offeredTo": "Offered to {name}. They have 7 days to accept.",
     "settingsMore.owner": "Owner",
-    "settingsMore.ownershipCaption": "OWNERSHIP",
     "settingsMore.ownershipDesc":
         "The owner controls billing, the spending cap, and your numbers. Only "
         + "they can hand that on.",
@@ -644,7 +643,6 @@ private let settingsMoreOwnershipFr: [String: String] = [
     "settingsMore.offerIt": "Proposer",
     "settingsMore.offeredTo": "Proposé à {name}. La personne a 7 jours pour accepter.",
     "settingsMore.owner": "Propriétaire",
-    "settingsMore.ownershipCaption": "PROPRIÉTÉ",
     "settingsMore.ownershipDesc":
         "Le propriétaire contrôle la facturation, le plafond de dépenses et "
         + "vos numéros. Lui seul peut céder ce rôle.",

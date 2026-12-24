@@ -565,7 +565,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.connected" to "Connected",
         "contactsTasks.connecting" to "Connecting…",
         "contactsTasks.reconnectingLine" to "Reconnecting your line…",
-        "contactsTasks.incomingCallEyebrow" to "INCOMING CALL",
         "contactsTasks.decline" to "Decline",
         "contactsTasks.answer" to "Answer",
         "contactsTasks.hangUp" to "Hang up",
@@ -602,7 +601,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.endCall" to "End call",
         "contactsTasks.allowMicToAnswer" to
             "Allow microphone access to answer this call.",
-        "contactsTasks.callNoteEyebrow" to "CALL NOTE · SAVES TO THE CONVERSATION",
         "contactsTasks.addNoteAction" to "Add a note in the conversation",
         "contactsTasks.addNotePlaceholder" to "Add a note in the conversation…",
         "contactsTasks.transferThisCall" to "Transfer this call",
@@ -1426,7 +1424,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.connected" to "Connecté",
         "contactsTasks.connecting" to "Connexion…",
         "contactsTasks.reconnectingLine" to "Reconnexion de votre ligne…",
-        "contactsTasks.incomingCallEyebrow" to "APPEL ENTRANT",
         "contactsTasks.decline" to "Refuser",
         "contactsTasks.answer" to "Répondre",
         "contactsTasks.hangUp" to "Raccrocher",
@@ -1463,8 +1460,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.endCall" to "Terminer l'appel",
         "contactsTasks.allowMicToAnswer" to
             "Autorisez l'accès au microphone pour répondre à cet appel.",
-        "contactsTasks.callNoteEyebrow" to
-            "NOTE D'APPEL · ENREGISTRÉE DANS LA CONVERSATION",
         "contactsTasks.addNoteAction" to "Ajouter une note dans la conversation",
         "contactsTasks.addNotePlaceholder" to
             "Ajouter une note dans la conversation…",

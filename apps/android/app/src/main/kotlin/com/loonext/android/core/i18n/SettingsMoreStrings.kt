@@ -232,7 +232,6 @@ object SettingsMoreStrings : AppStrings.Section {
          */
         "settingsMore.ownershipStopThis" to "Stop this",
         "settingsMore.ownershipTitle" to "Ownership",
-        "settingsMore.ownershipCaption" to "OWNERSHIP",
         "settingsMore.ownershipDesc" to
             "The owner controls billing, the spending cap, and your numbers. " +
             "Only they can hand that on.",
@@ -687,9 +686,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.groupSupport" to "Help and what's new",
         "settingsMore.sectionWhatsNew" to "What's new",
         "settingsMore.sectionWhatsNewBlurb" to "What shipped recently, and where to find it",
-        "settingsMore.captionSpendingCap" to "SPENDING CAP",
-        "settingsMore.captionPacing" to "PACING AHEAD",
-        "settingsMore.captionFairUse" to "FAIR USE",
+        "settingsMore.captionSpendingCap" to "Spending cap",
+        "settingsMore.captionPacing" to "Pacing ahead",
+        "settingsMore.captionFairUse" to "Fair use",
         "settingsMore.hubCapReached" to
             "Spending cap reached. Sending and calling are paused until you raise it.",
         "settingsMore.hubCapPercent" to
@@ -1065,7 +1064,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.capReadOnly" to
             "Spending cap: {cap} your included usage. Only the account owner can " +
             "change it.",
-        "settingsMore.sendingPausesAt" to "SENDING PAUSES AT",
+        "settingsMore.sendingPausesAt" to "Sending pauses at",
         "settingsMore.messagesThisPeriod" to "messages this period",
         "settingsMore.oneTimesIncluded" to "1x included",
         "settingsMore.capMax" to "{cap} max",
@@ -1516,7 +1515,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "L'arrêter prend effet immédiatement.",
         "settingsMore.ownershipStopThis" to "Arrêter",
         "settingsMore.ownershipTitle" to "Propriété",
-        "settingsMore.ownershipCaption" to "PROPRIÉTÉ",
         "settingsMore.ownershipDesc" to
             "Le propriétaire contrôle la facturation, le plafond de dépenses et vos " +
             "numéros. Lui seul peut céder ce rôle.",
@@ -1995,9 +1993,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionWhatsNew" to "Nouveautés",
         "settingsMore.sectionWhatsNewBlurb" to
             "Ce qui a été livré récemment, et où le trouver",
-        "settingsMore.captionSpendingCap" to "PLAFOND DE DÉPENSES",
-        "settingsMore.captionPacing" to "RYTHME ÉLEVÉ",
-        "settingsMore.captionFairUse" to "USAGE RAISONNABLE",
+        "settingsMore.captionSpendingCap" to "Plafond de dépenses",
+        "settingsMore.captionPacing" to "Rythme élevé",
+        "settingsMore.captionFairUse" to "Utilisation équitable",
         "settingsMore.hubCapReached" to
             "Plafond de dépenses atteint. Les envois et les appels sont en pause " +
             "tant que vous ne l'augmentez pas.",
@@ -2399,7 +2397,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.capReadOnly" to
             "Plafond de dépenses : {cap} l'utilisation comprise. Seul le " +
             "propriétaire du compte peut le changer.",
-        "settingsMore.sendingPausesAt" to "LES ENVOIS S'ARRÊTENT À",
+        "settingsMore.sendingPausesAt" to "Les envois s'arrêtent à",
         "settingsMore.messagesThisPeriod" to "textos pour cette période",
         "settingsMore.oneTimesIncluded" to "1x compris",
         "settingsMore.capMax" to "{cap} max",

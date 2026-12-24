@@ -19,9 +19,9 @@ describe("#731 settings navigation hierarchy", () => {
     expect(heading).not.toBe(link);
   });
 
-  it("headings and links differ in weight and case", () => {
+  it("headings and links differ in weight and size", () => {
     expect(token(GROUP_HEADING_CLASS, /^font-/)).not.toBe(token(NAV_LINK_CLASS, /^font-/));
-    expect(GROUP_HEADING_CLASS).toContain("uppercase");
-    expect(NAV_LINK_CLASS).not.toContain("uppercase");
+    expect(token(GROUP_HEADING_CLASS, /^text-(xs|sm)$/)).toBe("text-xs");
+    expect(token(NAV_LINK_CLASS, /^text-(xs|sm)$/)).toBe("text-sm");
   });
 });
