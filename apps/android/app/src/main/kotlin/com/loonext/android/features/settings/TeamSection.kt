@@ -149,7 +149,7 @@ private fun RoleField(
 
 /**
  * Team (#157): who can see and answer your customers' texts. Members list with
- * inline role change + deactivation (admin+), the invite form gated by the
+ * inline role change + removal (admin+), the invite form gated by the
  * seat formula, and the pending-invite list with the Copy-link fallback.
  */
 @Composable
@@ -206,7 +206,7 @@ fun TeamSection(scope: SettingsScope, company: CompanyView) {
 @Composable
 private fun MembersCard(scope: SettingsScope, members: List<Member>, onChanged: () -> Unit) {
     val active = members.filter { it.deactivated_at == null }
-    val deactivated = members.filter { it.deactivated_at != null }
+    val removed = members.filter { it.deactivated_at != null }
 
     SettingsCard(
         anchor = "team-members",
@@ -215,18 +215,18 @@ private fun MembersCard(scope: SettingsScope, members: List<Member>, onChanged: 
     ) {
         active.forEachIndexed { index, member ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MemberRow(scope, member, onChanged)
+            MemberRow(scope, member, active, onChanged)
         }
-        if (deactivated.isNotEmpty()) {
+        if (removed.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
             Text(
-                t("settingsMore.deactivatedHeading"),
+                t("settingsMore.removedHeading"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Column(Modifier.alpha(0.6f)) {
-                deactivated.forEach { member ->
-                    MemberRow(scope, member, onChanged)
+                removed.forEach { member ->
+                    MemberRow(scope, member, active, onChanged)
                 }
             }
         }
@@ -234,7 +234,7 @@ private fun MembersCard(scope: SettingsScope, members: List<Member>, onChanged: 
 }
 
 @Composable
-private fun MemberRow(scope: SettingsScope, member: Member, onChanged: () -> Unit) {
+private fun MemberRow(scope: SettingsScope, member: Member, active: List<Member>, onChanged: () -> Unit) {
     val isSelf = member.user_id == scope.me.user_id
     // #538: the role this person has asked to give themselves, held until they
     // confirm. Null the rest of the time, which is almost always.
@@ -242,15 +242,14 @@ private fun MemberRow(scope: SettingsScope, member: Member, onChanged: () -> Uni
 
     val name = member.display_name.ifBlank { t("settingsMore.teammate") }
     val canChangeRole = SettingsRoleGate.canChangeRoleOf(scope.role, member)
-    val canDeactivate = SettingsRoleGate.canDeactivate(scope.role, member, scope.me.user_id)
+    val canRemove = SettingsRoleGate.canRemove(scope.role, member, scope.me.user_id)
     var busy by remember { mutableStateOf(false) }
-    var confirmingDeactivate by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
     // #348: what this person actually reaches, on demand.
     var showingAccess by remember { mutableStateOf(false) }
     if (showingAccess) {
         MemberAccessDialog(scope, member, name) { showingAccess = false }
     }
-    var actionError by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
@@ -260,7 +259,6 @@ private fun MemberRow(scope: SettingsScope, member: Member, onChanged: () -> Uni
      */
     fun changeRole(role: String, acknowledged: Boolean = false) {
         busy = true
-        actionError = null
         coroutines.launch {
             try {
                 scope.repo.setMemberRole(
@@ -317,7 +315,7 @@ private fun MemberRow(scope: SettingsScope, member: Member, onChanged: () -> Uni
 
     // Two lines, because a phone cannot fit a name, the role field and two links
     // side by side: the name was squeezed to one letter per line. Who and their
-    // role on the first line; the quieter Numbers and Deactivate links under the
+    // role on the first line; the quieter Numbers and Remove links under the
     // name. *Applying: Zen of Clarity, Relationship Strength.*
     Row(
         Modifier
@@ -337,7 +335,7 @@ private fun MemberRow(scope: SettingsScope, member: Member, onChanged: () -> Uni
                     val deactivatedAt = member.deactivated_at
                     val membership = timedText { time ->
                         if (deactivatedAt != null) {
-                            t("settingsMore.deactivatedAgo", "ago" to time(deactivatedAt))
+                            t("settingsMore.removedAgo", "ago" to time(deactivatedAt))
                         } else {
                             t("settingsMore.joinedAgo", "ago" to time(member.created_at))
                         }
@@ -385,7 +383,7 @@ private fun MemberRow(scope: SettingsScope, member: Member, onChanged: () -> Uni
                     )
                 }
             }
-            if (member.deactivated_at == null || canDeactivate) {
+            if (member.deactivated_at == null || canRemove) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     // #348: the access model was complete and entirely invisible.
                     // Quiet and text-only, because it answers a question rather
@@ -395,10 +393,10 @@ private fun MemberRow(scope: SettingsScope, member: Member, onChanged: () -> Uni
                             Text(t("settingsMore.numbersLink"))
                         }
                     }
-                    if (canDeactivate) {
-                        LinkButton(onClick = { confirmingDeactivate = true }, enabled = !busy) {
+                    if (canRemove) {
+                        LinkButton(onClick = { removing = true }, enabled = !busy) {
                             Text(
-                                t("settingsMore.deactivate"),
+                                t("settingsMore.remove"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -408,37 +406,17 @@ private fun MemberRow(scope: SettingsScope, member: Member, onChanged: () -> Uni
         }
     }
 
-    if (confirmingDeactivate) {
-        ConfirmDialog(
-            title = t("settingsMore.deactivateTitle", "name" to name),
-            body = t("settingsMore.deactivateBody"),
-            confirmLabel = t("settingsMore.deactivate"),
-            destructive = true,
-            pending = busy,
-            error = actionError,
-            onDismiss = { confirmingDeactivate = false },
-            onConfirm = {
-                haptics.reject()
-                busy = true
-                actionError = null
-                coroutines.launch {
-                    try {
-                        scope.repo.deactivateMember(scope.companyId, member.id)
-                        confirmingDeactivate = false
-                        scope.showMessage(
-                            AppStrings.translate(
-                                locale,
-                                "settingsMore.deactivated",
-                                mapOf("name" to name),
-                            ),
-                        )
-                        onChanged()
-                    } catch (cause: Exception) {
-                        actionError = cause.userMessage(locale)
-                    } finally {
-                        busy = false
-                    }
-                }
+    if (removing) {
+        RemoveMemberDialog(
+            scope = scope,
+            member = member,
+            name = name,
+            teammates = active - member,
+            onDismiss = { removing = false },
+            onRemoved = {
+                removing = false
+                scope.showMessage(AppStrings.translate(locale, "settingsMore.memberRemoved", mapOf("name" to name)))
+                onChanged()
             },
         )
     }

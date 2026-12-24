@@ -39,13 +39,13 @@ enum ApiErrorStrings {
             "apiRefusals.billingCheckoutCurrencyChanged":
                 "The checkout currency changed. Review the updated plan price.",
             "apiRefusals.billingCheckoutSeatLimit":
-                "The {plan} plan allows {seats} members. Your workspace has {members}. Deactivate {over} before checking out.",
+                "The {plan} plan allows {seats} members. Your workspace has {members}. Remove {over} before checking out.",
             "apiRefusals.billingConfirmPrepaidConversion":
                 "Your prepaid year of {plan} runs through {date}. Switching plans ends it. Confirm the change to continue.",
             "apiRefusals.billingConfirmPrepaidConversionCredit":
                 "Your prepaid year of {plan} runs through {date}. Confirm the change to end it and apply {credit} to your next invoices.",
             "apiRefusals.billingDowngradeMemberLimit":
-                "Starter allows {seats} members. Deactivate extra members before downgrading.",
+                "Starter allows {seats} members. Remove extra members before downgrading.",
             "apiRefusals.billingDowngradeSeatLimit":
                 "Starter allows {seats} seats. Revoke extra invites or remove members before downgrading.",
             "apiRefusals.billingInvalidModuleRequest":
@@ -243,7 +243,7 @@ enum ApiErrorStrings {
             "apiRefusals.teamInviteScheduledSeatLimit":
                 "This workspace has reached the seat limit for its scheduled plan.",
             "apiRefusals.teamOwnerCannotDeactivate":
-                "The owner cannot be deactivated.",
+                "The owner can't be removed.",
             "apiRefusals.teamOwnerCannotLeave":
                 "An owner can't leave their own workspace. Close it in settings, or contact us to move it to someone else.",
             "apiRefusals.teamOwnerRoleFixed":
@@ -417,13 +417,13 @@ enum ApiErrorStrings {
             "apiRefusals.billingCheckoutCurrencyChanged":
                 "La devise du paiement a changé. Vérifiez le nouveau prix du forfait.",
             "apiRefusals.billingCheckoutSeatLimit":
-                "Le forfait {plan} permet {seats} membres. Votre espace de travail en compte {members}. Désactivez-en {over} avant de payer.",
+                "Le forfait {plan} permet {seats} membres. Votre espace de travail en compte {members}. Retirez-en {over} avant de payer.",
             "apiRefusals.billingConfirmPrepaidConversion":
                 "Votre année prépayée au forfait {plan} se termine le {date}. Le changement de forfait y mettra fin. Confirmez le changement pour continuer.",
             "apiRefusals.billingConfirmPrepaidConversionCredit":
                 "Votre année prépayée au forfait {plan} se termine le {date}. Confirmez le changement pour y mettre fin et appliquer un crédit de {credit} à vos prochaines factures.",
             "apiRefusals.billingDowngradeMemberLimit":
-                "Le forfait Starter permet {seats} membres. Désactivez les membres excédentaires avant de changer de forfait.",
+                "Le forfait Starter permet {seats} membres. Retirez les membres excédentaires avant de changer de forfait.",
             "apiRefusals.billingDowngradeSeatLimit":
                 "Le forfait Starter permet {seats} places. Révoquez des invitations ou retirez des membres avant de changer de forfait.",
             "apiRefusals.billingInvalidModuleRequest":
@@ -621,7 +621,7 @@ enum ApiErrorStrings {
             "apiRefusals.teamInviteScheduledSeatLimit":
                 "Cet espace de travail a atteint la limite de places du forfait prévu.",
             "apiRefusals.teamOwnerCannotDeactivate":
-                "Le compte du propriétaire ne peut pas être désactivé.",
+                "Le propriétaire ne peut pas être retiré.",
             "apiRefusals.teamOwnerCannotLeave":
                 "Un propriétaire ne peut pas quitter son espace de travail. Fermez l’espace dans les paramètres ou écrivez-nous pour transférer la propriété.",
             "apiRefusals.teamOwnerRoleFixed":

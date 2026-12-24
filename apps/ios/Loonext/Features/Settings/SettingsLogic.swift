@@ -14,7 +14,7 @@ enum SettingsRoleGate {
         MemberRole.atLeast(role, required: MemberRole.admin)
     }
 
-    /// Invite / role change / deactivate — admin+ (owner row immutable).
+    /// Invite / role change / remove — admin+ (owner row immutable).
     static func canManageTeam(_ role: String?) -> Bool {
         MemberRole.atLeast(role, required: MemberRole.admin)
     }
@@ -80,7 +80,7 @@ enum SettingsRoleGate {
             && target.deactivated_at == nil
     }
 
-    static func canDeactivate(actorRole: String?, target: Member, selfUserId: String) -> Bool {
+    static func canRemove(actorRole: String?, target: Member, selfUserId: String) -> Bool {
         canManageTeam(actorRole)
             && target.role != MemberRole.owner
             && target.deactivated_at == nil

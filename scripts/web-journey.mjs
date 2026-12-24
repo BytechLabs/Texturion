@@ -242,7 +242,7 @@ async function checkNarrowTeamMember(page, web, api) {
     const actions = [
       ["Role", role],
       ["Numbers", row.getByRole("button", { name: "Numbers", exact: true })],
-      ["Deactivate", row.getByRole("button", { name: "Deactivate", exact: true })],
+      ["Remove", row.getByRole("button", { name: "Remove", exact: true })],
     ];
     for (const [label, action] of actions) {
       const fits = await action.evaluate((element) => {

@@ -83,7 +83,7 @@ private struct RoleField: View {
 }
 
 /// Team (#163): who can see and answer your customers' texts. Members list
-/// with inline role change + deactivation (admin+), the invite form gated by
+/// with inline role change + removal (admin+), the invite form gated by
 /// the seat formula, and the pending-invite list with the Copy-link fallback.
 /// #538: a role awaiting confirmation, wrapped so `.sheet(item:)` can key on it.
 ///
@@ -187,19 +187,19 @@ private struct MembersCard: View {
             description: t("settingsMore.membersDesc")
         ) {
             let active = members.filter { $0.deactivated_at == nil }
-            let deactivated = members.filter { $0.deactivated_at != nil }
+            let removed = members.filter { $0.deactivated_at != nil }
             ForEach(Array(active.enumerated()), id: \.element.id) { index, member in
                 if index > 0 { Divider() }
-                MemberRow(scope: scope, member: member, onChanged: onChanged)
+                MemberRow(scope: scope, member: member, active: active, onChanged: onChanged)
             }
-            if !deactivated.isEmpty {
+            if !removed.isEmpty {
                 Spacer().frame(height: 14)
-                Text(t("settingsMore.deactivatedHeading"))
+                Text(t("settingsMore.removedHeading"))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(deactivated, id: \.id) { member in
-                        MemberRow(scope: scope, member: member, onChanged: onChanged)
+                    ForEach(removed, id: \.id) { member in
+                        MemberRow(scope: scope, member: member, active: active, onChanged: onChanged)
                     }
                 }
                 .opacity(0.6)
@@ -211,11 +211,11 @@ private struct MembersCard: View {
 private struct MemberRow: View {
     let scope: SettingsScope
     let member: Member
+    let active: [Member]
     let onChanged: @MainActor () -> Void
 
     @State private var busy = false
-    @State private var confirmingDeactivate = false
-    @State private var actionError: String?
+    @State private var removing = false
     // #348: what this person actually reaches, on demand.
     @State private var showingAccess = false
     /// #538: the role this person has asked to give themselves, held until they
@@ -233,14 +233,14 @@ private struct MemberRow: View {
         member.display_name.isBlank ? t("settingsMore.teammate") : member.display_name
     }
     private var canChangeRole: Bool { SettingsRoleGate.canChangeRoleOf(actorRole: scope.role, target: member) }
-    private var canDeactivate: Bool {
-        SettingsRoleGate.canDeactivate(actorRole: scope.role, target: member, selfUserId: scope.me.user_id)
+    private var canRemove: Bool {
+        SettingsRoleGate.canRemove(actorRole: scope.role, target: member, selfUserId: scope.me.user_id)
     }
 
     var body: some View {
         // Two lines, as on Android: a phone cannot fit a name, the role field and
         // two links side by side, and the role was squeezed to one letter per line.
-        // Who and their role on the first line; Numbers and Deactivate under the name.
+        // Who and their role on the first line; Numbers and Remove under the name.
         HStack(alignment: .top, spacing: 12) {
             InitialsAvatar(name: name, size: 36)
             VStack(alignment: .leading, spacing: 6) {
@@ -250,7 +250,7 @@ private struct MemberRow: View {
                             .font(.body)
                         let membership = timedText(locale: appLocale) { time in
                             member.deactivated_at.map {
-                                t("settingsMore.deactivatedAgo", ["ago": time($0)])
+                                t("settingsMore.removedAgo", ["ago": time($0)])
                             }
                                 ?? t(
                                     "settingsMore.joinedAgo",
@@ -275,7 +275,7 @@ private struct MemberRow: View {
                             .fixedSize()
                     }
                 }
-                if member.deactivated_at == nil || canDeactivate {
+                if member.deactivated_at == nil || canRemove {
                     HStack(spacing: 16) {
                         // #348: the access model was complete and entirely invisible.
                         // Quiet and text-only, because it answers a question rather
@@ -286,8 +286,8 @@ private struct MemberRow: View {
                                 .foregroundStyle(BrandColor.muted500)
                                 .buttonStyle(.plain)
                         }
-                        if canDeactivate {
-                            Button(t("settingsMore.deactivate")) { confirmingDeactivate = true }
+                        if canRemove {
+                            Button(t("settingsMore.remove")) { removing = true }
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .buttonStyle(.borderless)
@@ -298,16 +298,18 @@ private struct MemberRow: View {
             }
         }
         .padding(.vertical, 10)
-        .sheet(isPresented: $confirmingDeactivate) {
-            ConfirmSheet(
-                title: t("settingsMore.deactivateTitle", ["name": name]),
-                message: t("settingsMore.deactivateBody"),
-                confirmLabel: t("settingsMore.deactivate"),
-                destructive: true,
-                pending: busy,
-                error: actionError,
-                onConfirm: { deactivate() },
-                onDismiss: { confirmingDeactivate = false }
+        .sheet(isPresented: $removing) {
+            RemoveMemberSheet(
+                scope: scope,
+                member: member,
+                name: name,
+                teammates: active.filter { $0.id != member.id },
+                onDismiss: { removing = false },
+                onRemoved: {
+                    removing = false
+                    scope.showMessage(t("settingsMore.memberRemoved", ["name": name]))
+                    onChanged()
+                }
             )
         }
         .sheet(isPresented: $showingAccess) {
@@ -336,7 +338,6 @@ private struct MemberRow: View {
                 ),
                 destructive: true,
                 pending: busy,
-                error: actionError,
                 onConfirm: {
                     let role = pending.id
                     givingUp = nil
@@ -363,7 +364,6 @@ private struct MemberRow: View {
             return
         }
         busy = true
-        actionError = nil
         Task {
             do {
                 _ = try await scope.repo.setMemberRole(
@@ -381,22 +381,6 @@ private struct MemberRow: View {
                 onChanged()
             } catch {
                 scope.showMessage(error.userMessage)
-            }
-            busy = false
-        }
-    }
-
-    private func deactivate() {
-        busy = true
-        actionError = nil
-        Task {
-            do {
-                try await scope.repo.deactivateMember(scope.companyId, memberId: member.id)
-                confirmingDeactivate = false
-                scope.showMessage(t("settingsMore.deactivated", ["name": name]))
-                onChanged()
-            } catch {
-                actionError = error.userMessage
             }
             busy = false
         }

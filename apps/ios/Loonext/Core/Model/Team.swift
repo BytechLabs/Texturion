@@ -9,6 +9,13 @@ struct Member: Codable, Sendable {
     @Default<DefaultEmptyString> var display_name: String
 }
 
+/// The open work somebody holds: what needs a new person when they leave.
+struct MemberHoldings: Codable, Sendable {
+    @Default<DefaultZero> var conversations: Int
+    @Default<DefaultZero> var tasks: Int
+    @Default<DefaultZero> var bookings: Int
+}
+
 struct Invite: Codable, Sendable {
     let id: String
     let company_id: String

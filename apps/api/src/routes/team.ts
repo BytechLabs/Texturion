@@ -50,10 +50,12 @@ import { getDb } from "../db";
 import { sendEmail } from "../email/resend";
 import { getEnv } from '../env';
 import type { Env } from '../env';
+import { notifyAssigned } from "../notifications/assignment";
 import { reportHandledFailure } from "../observability/capture";
 import { revokeMemberTelephonyCredential } from "./webrtc";
 import { ApiError, errorResponse } from "../http/errors";
 import {
+  executionCtxOf,
   expectOk,
   isUniqueViolation,
   parseJsonBody,
@@ -347,10 +349,11 @@ teamRoutes.get("/members/:id/holdings", requireCapability("team.manage"), async 
     p_user_id: rows[0].user_id,
   });
   if (error) throw new Error(`api_member_holdings failed: ${error.message}`);
-  const holdings = data as { conversations: number; tasks: number };
+  const holdings = data as { conversations: number; tasks: number; bookings: number };
   return c.json({
     conversations: (holdings.conversations ?? 0),
     tasks: (holdings.tasks ?? 0),
+    bookings: (holdings.bookings ?? 0),
   });
 });
 
@@ -422,6 +425,7 @@ teamRoutes.delete("/members/me", requireCapability("workspace.access"), async (c
     outcome: "deactivated" | "already" | "not_found" | "owner" | "bad_destination";
     conversations?: number;
     tasks?: number;
+    bookings?: number;
   };
   if (result.outcome === "not_found" || result.outcome === "owner") {
     return errorResponse(c, "conflict", "You can't leave this workspace.", { key: "apiRefusals.teamCannotLeave" });
@@ -430,6 +434,7 @@ teamRoutes.delete("/members/me", requireCapability("workspace.access"), async (c
   const moved = {
     conversations: (result.conversations ?? 0),
     tasks: (result.tasks ?? 0),
+    bookings: (result.bookings ?? 0),
   };
 
   // Same best-effort tail as an owner-initiated removal, and for the same
@@ -455,6 +460,7 @@ teamRoutes.delete("/members/me", requireCapability("workspace.access"), async (c
       self: true,
       conversations_released: moved.conversations,
       tasks_released: moved.tasks,
+      bookings_moved: moved.bookings,
       sessions_ended: ended.sessions,
       push_devices_removed: ended.devices,
       // A softphone that kept ringing after somebody was removed is exactly the
@@ -484,7 +490,7 @@ async function notifyOwnerOfDeparture(
   db: Db,
   companyId: string,
   userId: string,
-  moved: { conversations: number; tasks: number },
+  moved: { conversations: number; tasks: number; bookings: number },
 ): Promise<void> {
   try {
     const [{ data: user }, companies, to] = await Promise.all([
@@ -511,7 +517,11 @@ ${
         : `Nothing they were working was still open.
 
 ` 
-      }Everything they sent stays on the record under their name.
+      }${moved.bookings > 0
+        ? `Their ${moved.bookings} upcoming booking(s) in Planner went to the workspace owner, so every visit still has somebody going.
+
+`
+        : ""}Everything they sent stays on the record under their name.
 
 Loonext`;
     await sendEmail(env, {
@@ -550,6 +560,7 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
     user_id?: string;
     conversations?: number;
     tasks?: number;
+    bookings?: number;
   };
 
   if (result.outcome === "not_found") {
@@ -557,7 +568,7 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
   }
   if (result.outcome === "owner") {
     // The owner membership cannot be deactivated (SPEC §10).
-    return errorResponse(c, "conflict", "The owner cannot be deactivated.", { key: "apiRefusals.teamOwnerCannotDeactivate" });
+    return errorResponse(c, "conflict", "The owner can't be removed.", { key: "apiRefusals.teamOwnerCannotDeactivate" });
   }
   if (result.outcome === "bad_destination") {
     return errorResponse(
@@ -572,6 +583,7 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
   const moved = {
     conversations: (result.conversations ?? 0),
     tasks: (result.tasks ?? 0),
+    bookings: (result.bookings ?? 0),
   };
 
   // Removing someone has to mean their access is over, not that they are
@@ -600,6 +612,7 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
       reassigned_to: query.reassign_to ?? null,
       conversations_moved: moved.conversations,
       tasks_moved: moved.tasks,
+      bookings_moved: moved.bookings,
       sessions_ended: ended.sessions,
       push_devices_removed: ended.devices,
       // A softphone that kept ringing after somebody was removed is exactly the
@@ -608,6 +621,15 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
     },
   });
 
+  if (query.reassign_to) {
+    const tell = tellWhoTakesOver(env, db, {
+      companyId, actorUserId: c.get("userId"), assigneeUserId: query.reassign_to, leaverUserId: userId, ...moved,
+    });
+    const ctx = executionCtxOf(c);
+    if (ctx) ctx.waitUntil(tell);
+    else await tell;
+  }
+
   return c.json({
     conversations_moved: moved.conversations,
     tasks_moved: moved.tasks,
@@ -615,6 +637,28 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
     push_devices_removed: ended.devices,
   });
 });
+
+/** One alert for everything somebody was handed. Best-effort: the work has already moved. */
+async function tellWhoTakesOver(
+  env: Env,
+  db: Db,
+  { leaverUserId, ...handed }: {
+    companyId: string;
+    actorUserId: string;
+    assigneeUserId: string;
+    leaverUserId: string;
+    conversations: number;
+    tasks: number;
+  },
+): Promise<void> {
+  try {
+    const { data } = await db.from("profiles").select("display_name").eq("user_id", leaverUserId).maybeSingle();
+    const leaverName = data?.display_name?.trim() || null;
+    await notifyAssigned(env, { kind: "take_over", leaverName, ...handed }, db);
+  } catch (error) {
+    await reportHandledFailure(env, "take-over-alert", error, { ids: { companyId: handed.companyId } });
+  }
+}
 
 /**
  * #236/#276: end the person's sessions and stop push reaching their devices.

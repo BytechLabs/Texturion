@@ -1798,6 +1798,8 @@ export interface Member {
 export interface MemberHoldings {
   conversations: number;
   tasks: number;
+  /** Visits they are booked for, on those tasks. */
+  bookings: number;
 }
 
 /** What removing someone actually did (#276) — so the confirmation can say. */

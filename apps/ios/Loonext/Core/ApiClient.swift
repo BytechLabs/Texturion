@@ -149,8 +149,8 @@ actor ApiClient {
         try Self.decode(path, await raw("PUT", path, body: Self.encode(body), companyId: companyId))
     }
 
-    func delete(_ path: String, companyId: String? = nil) async throws {
-        _ = try await raw("DELETE", path, companyId: companyId)
+    func delete(_ path: String, query: [String: String?] = [:], companyId: String? = nil) async throws {
+        _ = try await raw("DELETE", path, query: query, companyId: companyId)
     }
 
     /// DELETE whose response body matters. Most of ours return 204 and the

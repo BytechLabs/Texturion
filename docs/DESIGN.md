@@ -251,7 +251,7 @@ swaps to a green "You're live — US texting is on" toast + email already sent s
 Left-nav settings layout (mobile: stacked list → detail pages). Sections:
 - **Workspace:** company name, business identification (used for carrier registration),
   timezone display.
-- **Team:** member rows (avatar, name, role select, deactivate), invite by email + role,
+- **Team:** member rows (avatar, name, role select, remove), invite by email + role,
   pending invites with expiry + revoke, seat usage line ("3 of 3 seats — upgrade for more").
 - **Numbers:** number card(s) with status, registration state machine rendered as a
   friendly stepper, DELETE guarded by typed confirmation.

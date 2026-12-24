@@ -5,6 +5,8 @@ object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
         "whatsNew.tasksOneFormTitle" to "Make a task in one line",
         "whatsNew.tasksOneFormBody" to "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+        "whatsNew.removedTeammateWorkTitle" to "Somebody leaves, their work doesn’t",
+        "whatsNew.removedTeammateWorkBody" to "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
         "whatsNew.bookedVisitsReachCustomersTitle" to "Customers hear about booked visits",
         "whatsNew.bookedVisitsReachCustomersBody" to "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change.",
         "whatsNew.tasksOneListTitle" to "One simple Tasks list",
@@ -25,13 +27,13 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.customerDetailsInOneCardBody" to "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
         "whatsNew.whatLouDoesTitle" to "See what Lou does and where to find it",
         "whatsNew.whatLouDoesBody" to "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on.",
-        "whatsNew.inboxDisplayOptionsTitle" to "Choose how your inbox looks",
-        "whatsNew.inboxDisplayOptionsBody" to "Pick a compact or roomy inbox, choose what each conversation shows and keep your choice on every device.",
     )
 
     override val frCA = mapOf(
         "whatsNew.tasksOneFormTitle" to "Un seul formulaire de tâche",
         "whatsNew.tasksOneFormBody" to "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+        "whatsNew.removedTeammateWorkTitle" to "Quelqu’un part, son travail reste",
+        "whatsNew.removedTeammateWorkBody" to "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
         "whatsNew.bookedVisitsReachCustomersTitle" to "Vos clients sont avisés des visites",
         "whatsNew.bookedVisitsReachCustomersBody" to "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto.",
         "whatsNew.tasksOneListTitle" to "Une seule liste de tâches",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.customerDetailsInOneCardBody" to "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
         "whatsNew.whatLouDoesTitle" to "Voyez ce que fait Lou et où le trouver",
         "whatsNew.whatLouDoesBody" to "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé.",
-        "whatsNew.inboxDisplayOptionsTitle" to "Choisissez l’affichage de votre boîte",
-        "whatsNew.inboxDisplayOptionsBody" to "Optez pour une boîte compacte ou aérée, choisissez ce que chaque conversation affiche et gardez ce choix sur tous vos appareils.",
     )
 }

@@ -1335,7 +1335,7 @@ describe("PATCH /v1/members/:id (O/A; owner immutable)", () => {
 describe("DELETE /v1/members/:id (offboard, not delete)", () => {
   /** The stubs an offboarding needs: the RPC, the softphone, and the cleanups. */
   function offboardStub(outcome?: Record<string, unknown>): SupabaseStub {
-    const response = outcome ?? { outcome: "deactivated", user_id: "u-target", conversations: 2, tasks: 3 };
+    const response = outcome ?? { outcome: "deactivated", user_id: "u-target", conversations: 2, tasks: 3, bookings: 1 };
     const sb = stubWithRole("owner");
     sb.on("POST", "/rest/v1/rpc/offboard_member", () => response);
     // D43 (#135): deactivation revokes the softphone — no credential row here.
@@ -1352,6 +1352,9 @@ describe("DELETE /v1/members/:id (offboard, not delete)", () => {
       { id: "d-1" },
       { id: "d-2" },
     ]);
+    sb.on("GET", "/rest/v1/profiles", () => [{ display_name: "Sam Rivera" }]);
+    sb.on("GET", "/rest/v1/company_members", () => [{ user_id: REASSIGN_TO }]);
+    sb.on("GET", "/rest/v1/notification_prefs", () => [{ user_id: REASSIGN_TO, push_enabled: false }]);
     return sb;
   }
 
@@ -1397,6 +1400,10 @@ describe("DELETE /v1/members/:id (offboard, not delete)", () => {
     expect(sb.find("DELETE", "/rest/v1/push_subscriptions")).toHaveLength(1);
     expect(sb.find("DELETE", "/rest/v1/device_push_tokens")).toHaveLength(1);
 
+    // Whoever takes over is told, unless their alerts are off as they are here.
+    expect(sb.find("GET", "/rest/v1/notification_prefs")[0].url.searchParams.get("user_id"))
+      .toBe(`eq.${REASSIGN_TO}`);
+
     // #231: the offboarding and everything it moved, on the record.
     expect(auditRow(sb)).toMatchObject({
       company_id: COMPANY_ID,
@@ -1408,6 +1415,7 @@ describe("DELETE /v1/members/:id (offboard, not delete)", () => {
         reassigned_to: REASSIGN_TO,
         conversations_moved: 2,
         tasks_moved: 3,
+        bookings_moved: 1,
         sessions_ended: 2,
         push_devices_removed: 3,
       },
@@ -1532,6 +1540,7 @@ describe("GET /v1/members/:id/holdings (#276)", () => {
     sb.on("POST", "/rest/v1/rpc/api_member_holdings", () => ({
       conversations: 4,
       tasks: 7,
+      bookings: 2,
     }));
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -1543,7 +1552,7 @@ describe("GET /v1/members/:id/holdings (#276)", () => {
       { companyId: COMPANY_ID },
     );
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({ conversations: 4, tasks: 7 });
+    await expect(res.json()).resolves.toEqual({ conversations: 4, tasks: 7, bookings: 2 });
     expect(sb.find("POST", "/rest/v1/rpc/api_member_holdings")[0].body).toEqual({
       p_company_id: COMPANY_ID,
       p_user_id: "u-target",
@@ -1679,6 +1688,7 @@ describe("DELETE /v1/members/me (#406 — leaving on your own)", () => {
       user_id: auth.subject,
       conversations: 2,
       tasks: 1,
+      bookings: 2,
     }));
     // The same cleanup surface an owner-initiated removal touches — leaving
     // has to mean the access is over, not that a name left a list (#236).
@@ -1774,5 +1784,6 @@ describe("DELETE /v1/members/me (#406 — leaving on your own)", () => {
     // Says what actually happened to the work, so the owner knows whether
     // anything needs picking up.
     expect(mail.text).toContain("unassigned");
+    expect(mail.text).toContain("2 upcoming booking(s) in Planner went to the workspace owner");
   });
 });

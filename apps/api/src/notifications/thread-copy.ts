@@ -53,6 +53,9 @@ interface ThreadPushCopy {
   assignBulkTitle(actorName: string, count: number): string;
   /** The bulk alert's body, and its withheld form: a count has nothing to hide. */
   assignBulkBody: string;
+  /** Everything somebody who left was working on, taken over by one person. */
+  takeOverTitle(leaverName: string | null): string;
+  takeOverBody(conversations: number, tasks: number): string;
   /** A single task handed to one person. */
   assignTaskTitle(actorName: string): string;
   /** The task alert's body when the member typed no title. */
@@ -61,6 +64,11 @@ interface ThreadPushCopy {
   assignWithheldBody: string;
   /** A single thread handed to one person. */
   assignConversationTitle(actorName: string): string;
+}
+
+function counted(and: string, counts: [count: number, one: string, many: string][]): string {
+  return counts.filter(([count]) => count > 0)
+    .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`).join(and);
 }
 
 const EN: ThreadPushCopy = {
@@ -76,6 +84,10 @@ const EN: ThreadPushCopy = {
   assignBulkTitle: (actorName, count) =>
     `${actorName} assigned you ${count} ${count === 1 ? "conversation" : "conversations"}`,
   assignBulkBody: "Open your inbox to see them",
+  takeOverTitle: (leaverName) => `You're taking over from ${leaverName ?? "a teammate"}`,
+  takeOverBody: (conversations, tasks) => counted(" and ", [
+    [conversations, "conversation", "conversations"], [tasks, "task", "tasks"],
+  ]),
   assignTaskTitle: (actorName) => `${actorName} assigned you a task`,
   taskTitleFallback: "A task",
   assignWithheldBody: "Open the app to see it",
@@ -111,6 +123,12 @@ const FR: ThreadPushCopy = {
   // Bodies are not truncated at ~40 chars the way titles are, so the full
   // house phrase ("boîte de réception", shell.ts navInbox) fits.
   assignBulkBody: "Ouvrez votre boîte de réception pour les voir",
+  takeOverTitle: (leaverName) => leaverName
+    ? `Vous prenez le relais de ${leaverName}`
+    : "Vous prenez le relais d'un coéquipier",
+  takeOverBody: (conversations, tasks) => counted(" et ", [
+    [conversations, "conversation", "conversations"], [tasks, "tâche", "tâches"],
+  ]),
   assignTaskTitle: (actorName) => `${actorName} vous a assigné une tâche`,
   taskTitleFallback: "Une tâche",
   // "la" agrees with the two current referents, une tâche and une conversation.

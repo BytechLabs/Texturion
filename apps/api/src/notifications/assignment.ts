@@ -69,6 +69,8 @@ export type AssignmentNotification = {
    * it says what happened and sends them to the one place that shows it.
    */
   | { kind: "conversation_bulk"; count: number }
+  /** Somebody was removed, and all their open work went to one person. */
+  | { kind: "take_over"; leaverName: string | null; conversations: number; tasks: number }
 );
 
 interface PrefsRow {
@@ -139,7 +141,7 @@ export async function notifyAssigned(
   // alert names no contact, and the inbox it links to applies the reader's own
   // access when it loads. So it falls to the membership branch below.
   const conversationId: string | null =
-    input.kind === "conversation_bulk" ? null : input.conversationId;
+    "conversationId" in input ? input.conversationId : null;
 
   if (conversationId === null) {
     // Check membership again so an assignee deactivated after the assignment
@@ -303,6 +305,21 @@ export function assignmentAlert(
       // Per PERSON, not per conversation: a second bulk assign replaces the
       // first rather than stacking, because the newer count supersedes it.
       collapseKey: `assigned:bulk:${input.assigneeUserId}`,
+    };
+  }
+
+  if (input.kind === "take_over") {
+    const { leaverName, conversations, tasks } = input;
+    if (conversations + tasks === 0) return null;
+    const body = (locale: Locale) => THREAD_PUSH_COPY[locale].takeOverBody(conversations, tasks);
+    return {
+      title: (locale) => THREAD_PUSH_COPY[locale].takeOverTitle(leaverName),
+      body,
+      url: `${env.APP_ORIGIN}/${tasks > 0 ? "tasks" : "inbox"}`,
+      nativeKind: tasks > 0 ? "task_assigned" : "conversation_assigned",
+      written: "us",
+      withheld: (locale) => ({ body: body(locale) }),
+      collapseKey: `assigned:take-over:${input.assigneeUserId}`,
     };
   }
 

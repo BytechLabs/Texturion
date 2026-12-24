@@ -237,6 +237,18 @@ describe("what the alert actually says", () => {
     expect(many?.url).toBe(`${ORIGIN}/inbox`);
   });
 
+  it("sums up everything taken over from somebody who left", () => {
+    const takeOver = (conversations: number, tasks: number) => assignmentAlert(
+      ORIGIN, { kind: "take_over", leaverName: "Dana Reyes", conversations, tasks, ...BASE }, null, null);
+
+    expect(takeOver(3, 1)?.title("en")).toBe("You're taking over from Dana Reyes");
+    expect(takeOver(3, 1)?.body("en")).toBe("3 conversations and 1 task");
+    expect(takeOver(3, 1)?.url).toBe(`${ORIGIN}/tasks`);
+    expect(takeOver(1, 0)?.body("fr-CA")).toBe("1 conversation");
+    expect(takeOver(1, 0)?.url).toBe(`${ORIGIN}/inbox`);
+    expect(takeOver(0, 0)).toBeNull();
+  });
+
   it("collapses per thing, so a re-assignment replaces rather than stacks", () => {
     const first = assignmentAlert(
       ORIGIN,

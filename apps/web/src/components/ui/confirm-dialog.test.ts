@@ -37,8 +37,6 @@ const EXCEPTIONS: Record<string, string> = {
  * the dialog has fields to fill, so these name why each is not one.
  */
 const DEFAULT_EXCEPTIONS: Record<string, string> = {
-  "app/(app)/settings/team/page.tsx":
-    "deactivation: a reassignment picker, and a tone that depends on the member",
   "app/(app)/settings/templates/template-dialog.tsx": "form: name and body",
   "components/attachments/photo-markup-dialog.tsx": "editor: a drawing canvas",
   "components/contacts/duplicate-contacts-card.tsx":

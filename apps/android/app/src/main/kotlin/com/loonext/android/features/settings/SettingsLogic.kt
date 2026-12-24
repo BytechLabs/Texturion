@@ -32,7 +32,7 @@ object SettingsRoleGate {
     /** Workspace name/timezone/hours/away/calling writes — admin+. */
     fun canEditWorkspace(role: String?): Boolean = MemberRole.atLeast(role, MemberRole.ADMIN)
 
-    /** Invite / role change / deactivate — admin+ (owner row immutable). */
+    /** Invite / role change / remove — admin+ (owner row immutable). */
     fun canManageTeam(role: String?): Boolean = MemberRole.atLeast(role, MemberRole.ADMIN)
 
     /** Buy/port/text-enable numbers, registration writes — admin+. */
@@ -86,7 +86,7 @@ object SettingsRoleGate {
             target.role != MemberRole.OWNER &&
             target.deactivated_at == null
 
-    fun canDeactivate(actorRole: String?, target: Member, selfUserId: String): Boolean =
+    fun canRemove(actorRole: String?, target: Member, selfUserId: String): Boolean =
         canManageTeam(actorRole) &&
             target.role != MemberRole.OWNER &&
             target.deactivated_at == null &&

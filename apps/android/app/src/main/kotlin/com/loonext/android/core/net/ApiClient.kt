@@ -213,8 +213,8 @@ class ApiClient(
         throw ApiDecodeException(path, cause)
     }
 
-    suspend fun delete(path: String, companyId: String? = null) {
-        raw("DELETE", path, companyId = companyId)
+    suspend fun delete(path: String, companyId: String? = null, query: Map<String, String?> = emptyMap()) {
+        raw("DELETE", path, query = query, companyId = companyId)
     }
 
     /**

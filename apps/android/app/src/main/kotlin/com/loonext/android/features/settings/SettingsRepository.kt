@@ -14,6 +14,7 @@ import com.loonext.android.core.model.SettingChoices
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.ReinstateResult
 import com.loonext.android.core.model.Member
+import com.loonext.android.core.model.MemberHoldings
 import com.loonext.android.core.model.MemberNumberAccess
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.PhoneNumberSummary
@@ -341,8 +342,12 @@ class SettingsRepository(
             companyId,
         )
 
-    suspend fun deactivateMember(companyId: String, memberId: String) {
-        api.delete("/v1/members/$memberId", companyId = companyId)
+    suspend fun memberHoldings(companyId: String, memberId: String): MemberHoldings =
+        api.get("/v1/members/$memberId/holdings", companyId = companyId)
+
+    /** [takesOver] gets their open work. Null leaves it unassigned. */
+    suspend fun removeMember(companyId: String, memberId: String, takesOver: String?) {
+        api.delete("/v1/members/$memberId", companyId, mapOf("reassign_to" to takesOver))
     }
 
     /**

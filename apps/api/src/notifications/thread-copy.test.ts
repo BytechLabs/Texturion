@@ -40,6 +40,9 @@ function rendered(locale: Locale): Record<string, string> {
     assignBulkTitleOne: copy.assignBulkTitle(ACTOR, 1),
     assignBulkTitleMany: copy.assignBulkTitle(ACTOR, 14),
     assignBulkBody: copy.assignBulkBody,
+    takeOverTitle: copy.takeOverTitle(ACTOR),
+    takeOverTitleNoName: copy.takeOverTitle(null),
+    takeOverBody: copy.takeOverBody(3, 1),
     assignTaskTitle: copy.assignTaskTitle(ACTOR),
     taskTitleFallback: copy.taskTitleFallback,
     assignWithheldBody: copy.assignWithheldBody,
@@ -60,6 +63,9 @@ describe("the English a crew reads today", () => {
       assignBulkTitleOne: "Sam Ortiz assigned you 1 conversation",
       assignBulkTitleMany: "Sam Ortiz assigned you 14 conversations",
       assignBulkBody: "Open your inbox to see them",
+      takeOverTitle: "You're taking over from Sam Ortiz",
+      takeOverTitleNoName: "You're taking over from a teammate",
+      takeOverBody: "3 conversations and 1 task",
       assignTaskTitle: "Sam Ortiz assigned you a task",
       taskTitleFallback: "A task",
       assignWithheldBody: "Open the app to see it",
@@ -69,13 +75,13 @@ describe("the English a crew reads today", () => {
 });
 
 describe("the French half", () => {
-  it("actually says something else, in all 14 renderings", () => {
+  it("actually says something else, in all 17 renderings", () => {
     const en = rendered("en");
     const fr = rendered("fr-CA");
     const keys = Object.keys(en);
     // The sample size, stated: an empty table would otherwise walk this loop
     // and report clean.
-    expect(keys).toHaveLength(14);
+    expect(keys).toHaveLength(17);
     for (const key of keys) {
       expect(fr[key], `${key} was never translated`).not.toBe(en[key]);
       expect(Boolean(fr[key]?.trim()), `${key} is empty in French`).toBe(true);
