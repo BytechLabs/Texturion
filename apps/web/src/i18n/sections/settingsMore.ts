@@ -620,39 +620,23 @@ export const settingsMoreEn = {
 
   /* Require two-factor for everyone (#314) */
   mfaTitle: "Require two-factor for everyone",
-  mfaDescription:
-    "Every person on this workspace has to set up an authenticator app. You " +
-    "choose how long they get.",
-  mfaStateInForce: "Required — in force now",
-  mfaStateGrace: "Required — grace period running",
-  mfaStateOff: "Not required",
-  mfaInForceBody:
-    "Anyone without it is asked to set it up before they can use the " +
-    "workspace.",
-  mfaGraceBody:
-    "In force from {when}. Until then everyone keeps working as normal.",
-  mfaOffBody:
-    "A stolen password is enough to text your customers as you. This is the " +
-    "setting that stops that.",
-  mfaSwitchAria: "Require two-factor authentication",
-  mfaTeamProgress: "{enrolled} of {total} set up",
-  mfaDeadlineFixed:
-    "This deadline is fixed. Saving again won't move it — so what you tell " +
-    "your crew stays true.",
+  mfaOffBody: "Without it, a stolen password is enough to text your customers as you.",
+  mfaRequiredFrom: "Required from {when}.",
+  mfaInForce: "Nobody gets in without it.",
+  mfaTeamProgress: "{enrolled} of {total} people have set it up.",
   mfaConfirmTitle: "Require two-factor for everyone?",
   mfaConfirmBody:
-    "Everyone gets a grace period to set it up. After that, anyone without it " +
-    "is sent to the setup screen instead of the app — so give the crew long " +
-    "enough to do it between jobs.",
-  mfaGraceLabel: "Grace period",
+    "We email everyone the deadline and how to set it up. After that, nobody " +
+    "gets in without it.",
+  mfaGraceLabel: "Time to set it up",
   mfaGrace7: "7 days",
-  mfaGrace14: "14 days (recommended)",
+  mfaGrace14: "14 days",
   mfaGrace30: "30 days",
-  mfaGrace0: "Immediately",
+  mfaGrace0: "None, starts now",
   mfaGrace0Warning:
-    "Anyone without it right now — including you, if you have not set it up — " +
-    "is locked out of the workspace until they do.",
-  mfaRequireIt: "Require it",
+    "Anyone without it is locked out until they set it up.",
+  mfaGrace0You: "You don't have it yet.",
+  mfaRequireIt: "Require two-factor",
   mfaOn: "Two-factor is now required.",
   mfaOnWithDeadline: "On. Everyone has until {when}.",
   mfaOff: "Two-factor is no longer required.",
@@ -1826,42 +1810,24 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   remindersUpdatingMany: "Enregistré. Les rappels de {count} tâches planifiées sont en cours de mise à jour.",
 
   mfaTitle: "Exiger la double authentification pour tout le monde",
-  mfaDescription:
-    "Chaque personne de cet espace de travail doit configurer une application " +
-    "d'authentification. Vous choisissez combien de temps elle a pour le faire.",
-  mfaStateInForce: "Exigée — en vigueur maintenant",
-  mfaStateGrace: "Exigée — période de grâce en cours",
-  mfaStateOff: "Non exigée",
-  mfaInForceBody:
-    "Toute personne qui ne l'a pas doit la configurer avant de pouvoir " +
-    "utiliser l'espace de travail.",
-  mfaGraceBody:
-    "En vigueur à partir du {when}. D'ici là, tout le monde continue de " +
-    "travailler normalement.",
   mfaOffBody:
-    "Un mot de passe volé suffit pour texter vos clients en votre nom. C'est " +
-    "le réglage qui empêche cela.",
-  mfaSwitchAria: "Exiger la double authentification",
-  mfaTeamProgress: "{enrolled} sur {total} l’ont configurée",
-  mfaDeadlineFixed:
-    "Cette échéance est fixe. Enregistrer de nouveau ne la déplacera pas — " +
-    "ce que vous dites à votre équipe reste donc vrai.",
+    "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
+  mfaRequiredFrom: "Exigée à partir du {when}.",
+  mfaInForce: "Personne n'entre sans elle.",
+  mfaTeamProgress: "{enrolled} personnes sur {total} l'ont configurée.",
   mfaConfirmTitle: "Exiger la double authentification pour tout le monde ?",
   mfaConfirmBody:
-    "Tout le monde obtient une période de grâce pour la configurer. Après " +
-    "cela, toute personne qui ne l'a pas est dirigée vers l'écran de " +
-    "configuration plutôt que vers l'application — donnez donc à l'équipe " +
-    "assez de temps pour le faire entre deux tâches.",
-  mfaGraceLabel: "Période de grâce",
+    "Nous envoyons à tout le monde la date limite et la marche à suivre par " +
+    "courriel. Ensuite, personne n'entre sans elle.",
+  mfaGraceLabel: "Délai pour la configurer",
   mfaGrace7: "7 jours",
-  mfaGrace14: "14 jours (recommandé)",
+  mfaGrace14: "14 jours",
   mfaGrace30: "30 jours",
-  mfaGrace0: "Immédiatement",
+  mfaGrace0: "Aucun, dès maintenant",
   mfaGrace0Warning:
-    "Toute personne qui ne l'a pas en ce moment — vous y compris, si vous ne " +
-    "l'avez pas configurée — est bloquée hors de l'espace de travail jusqu'à " +
-    "ce qu'elle le fasse.",
-  mfaRequireIt: "L'exiger",
+    "Toute personne qui ne l'a pas est bloquée jusqu'à ce qu'elle la configure.",
+  mfaGrace0You: "Vous ne l'avez pas encore.",
+  mfaRequireIt: "Exiger",
   mfaOn: "La double authentification est maintenant exigée.",
   mfaOnWithDeadline: "Activée. Tout le monde a jusqu'au {when}.",
   mfaOff: "La double authentification n'est plus exigée.",

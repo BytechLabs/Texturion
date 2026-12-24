@@ -20,7 +20,7 @@ import { HANDOVER_CONFIRM_FIELD, HANDOVER_CONFIRM_REJECTED, HANDOVER_CONFIRM_RES
 import type { ApiErrorCode } from '@loonext/shared';
 import { sayEnglish } from "@/i18n/translate";
 import { ApiError } from "@/lib/api/error";
-import { formatAbsoluteDateTime } from "@/lib/format/time";
+import { formatAbsoluteDateTime, formatCalendarDate } from "@/lib/format/time";
 import { toast } from "sonner";
 import { RequireTwoFactorCard } from "./require-two-factor-card";
 
@@ -137,43 +137,32 @@ function tidy() {
 /** The card's one control. Which way it goes is decided by what it is showing. */
 function flipTheSwitch() {
   fireEvent.click(
-    screen.getByRole("switch", { name: "Require two-factor authentication" }),
+    screen.getByRole("switch", { name: "Require two-factor for everyone" }),
   );
 }
 
 describe(RequireTwoFactorCard, () => {
   it("says why it matters when nothing is required yet", () => {
     const html = renderToStaticMarkup(
-      <RequireTwoFactorCard required={false} graceUntil={null} />,
+      <RequireTwoFactorCard required={false} graceUntil={null} ownerHasIt progress={{ enrolled: 1, total: 4 }} />,
     );
-    expect(html).toContain("Not required");
-    expect(html).toContain("stolen password");
+    expect(html).toContain("a stolen password is enough");
+    expect(html).not.toContain("1 of 4");
   });
 
-  it("tells a crew inside the grace window that they keep working", () => {
+  it("names the day it starts and how many people are ready", () => {
     const html = renderToStaticMarkup(
-      <RequireTwoFactorCard required graceUntil={future} />,
+      <RequireTwoFactorCard required graceUntil={future} ownerHasIt progress={{ enrolled: 1, total: 4 }} />,
     );
-    expect(html).toContain("grace period running");
-    // The reassurance is the point: enforcement that starts the instant
-    // somebody toggles a setting is how this becomes an outage mid-shift.
-    expect(html).toContain("everyone keeps working as normal");
+    expect(html).toContain(`Required from ${formatCalendarDate(future)}. 1 of 4 people have set it up.`);
   });
 
-  it("promises the deadline will not move, because an owner repeats it to their crew", () => {
+  it("says plainly when it is in force", () => {
     const html = renderToStaticMarkup(
-      <RequireTwoFactorCard required graceUntil={future} />,
+      <RequireTwoFactorCard required graceUntil={past} ownerHasIt />,
     );
-    expect(html).toContain("won&#x27;t move it");
-  });
-
-  it("says plainly when it is actually in force", () => {
-    const html = renderToStaticMarkup(
-      <RequireTwoFactorCard required graceUntil={past} />,
-    );
-    expect(html).toContain("in force now");
-    // And no stale promise about a deadline that has already passed.
-    expect(html).not.toContain("grace period running");
+    expect(html).toContain("Nobody gets in without it.");
+    expect(html).not.toContain("Required from");
   });
 });
 
@@ -199,7 +188,7 @@ describe("…and the window the crew gets to comply", () => {
 
   /** Open the card with nothing required yet, and ask for it. */
   function openTheDialog() {
-    mount(<RequireTwoFactorCard required={false} graceUntil={null} />);
+    mount(<RequireTwoFactorCard required={false} graceUntil={null} ownerHasIt={false} />);
     flipTheSwitch();
   }
 
@@ -226,7 +215,7 @@ describe("…and the window the crew gets to comply", () => {
     });
     openTheDialog();
 
-    fireEvent.click(screen.getByRole("button", { name: "Require it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Require two-factor" }));
 
     expect(mutate.mock.calls[0][0]).toEqual({ required: true, graceDays: 14 });
     // And the date read back is the one the SERVER settled on, because that is the
@@ -236,23 +225,22 @@ describe("…and the window the crew gets to comply", () => {
     );
   });
 
-  it("calls Immediately what it is, and sends the zero that means it", () => {
+  it("says who a start without a delay locks out, and sends the zero that means it", () => {
     mutate.mockImplementation(() => {});
     openTheDialog();
 
     // Nothing alarming while the recommended window stands.
-    expect(screen.queryByText(/locked out of the workspace/)).toBeNull();
+    expect(screen.queryByText(/is locked out/)).toBeNull();
 
-    pickGrace("Immediately");
+    pickGrace("None, starts now");
 
-    // "Immediately" reads like a speed setting. It is an outage: the person choosing
-    // it can be the first one shut out of their own workspace, and this is the only
-    // sentence anywhere that says so before they press the button.
+    // The person choosing it can be the first one shut out of their own workspace,
+    // and this is the only sentence that says so before they press the button.
     expect(
-      screen.queryByText(/including you, if you have not set it up/),
+      screen.queryByText(/You don't have it yet/),
     ).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Require it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Require two-factor" }));
 
     // And the zero has to survive the trip. A grace window that is not the one on
     // screen is the same outage arriving on a day nobody was told about.
@@ -267,11 +255,11 @@ describe("…and the window the crew gets to comply", () => {
     // holding exactly that, having decided against it.
     mutate.mockImplementation(() => {});
     openTheDialog();
-    expect(screen.queryByRole("button", { name: "Require it" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Require two-factor" })).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.queryByRole("button", { name: "Require it" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Require two-factor" })).toBeNull();
     // And nothing was written on the way out.
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -298,7 +286,7 @@ describe("…and the window the crew gets to comply", () => {
 const FACTOR = "totp-factor-id";
 
 /** The card as an owner sees it when the requirement is already in force. */
-const card = () => <RequireTwoFactorCard required graceUntil={past} />;
+const card = () => <RequireTwoFactorCard required graceUntil={past} ownerHasIt />;
 
 /**
  * Refuse the first attempt the way the server does, then let the retry through.
@@ -662,14 +650,14 @@ describe("…and the second press before the first save lands", () => {
     // happens. Two of these racing drop the crew's protection or restore it purely on
     // arrival order — an owner who ends up on the wrong side of that race believes
     // the opposite of the truth about their own workspace.
-    mount(<RequireTwoFactorCard required graceUntil={past} />);
+    mount(<RequireTwoFactorCard required graceUntil={past} ownerHasIt />);
 
     flipTheSwitch();
     expect(mutate).toHaveBeenCalledOnce();
 
     const toggle = () =>
       screen.getByRole<HTMLButtonElement>("switch", {
-        name: "Require two-factor authentication",
+        name: "Require two-factor for everyone",
       });
     expect(toggle().disabled).toBe(true);
 
@@ -687,11 +675,11 @@ describe("…and the second press before the first save lands", () => {
     // will not move it. So a duplicate press is not a harmless retry: it is a second
     // attempt to set the one number the owner has already repeated to their crew,
     // against a server that will refuse to change it.
-    mount(<RequireTwoFactorCard required={false} graceUntil={null} />);
+    mount(<RequireTwoFactorCard required={false} graceUntil={null} ownerHasIt />);
     flipTheSwitch();
 
     const requireIt = () =>
-      screen.getByRole<HTMLButtonElement>("button", { name: "Require it" });
+      screen.getByRole<HTMLButtonElement>("button", { name: "Require two-factor" });
 
     fireEvent.click(requireIt());
     expect(mutate).toHaveBeenCalledOnce();
@@ -742,10 +730,10 @@ describe("…and the second press after the first save landed", () => {
   afterEach(tidy);
 
   it("puts the way-on prompt away once the save has answered", () => {
-    mount(<RequireTwoFactorCard required={false} graceUntil={null} />);
+    mount(<RequireTwoFactorCard required={false} graceUntil={null} ownerHasIt />);
     flipTheSwitch();
 
-    fireEvent.click(screen.getByRole("button", { name: "Require it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Require two-factor" }));
     expect(mutate).toHaveBeenCalledOnce();
     expect(toast.success).toHaveBeenCalledOnce();
 
@@ -753,7 +741,7 @@ describe("…and the second press after the first save landed", () => {
     // refuse to move the deadline — a prompt left up here is a dialog asking for a
     // decision that has already been made, on the one screen that promises in as
     // many words that saving again changes nothing.
-    expect(screen.queryByRole("button", { name: "Require it" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Require two-factor" })).toBeNull();
 
     // And press whatever is left, because that is what a hand does to a button that
     // still looks live. There has to be nothing left to press: the pending guard is
