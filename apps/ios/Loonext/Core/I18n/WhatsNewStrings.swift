@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.exportTextsAndCallsTitle": "Print or send everything said with a customer",
+            "whatsNew.exportTextsAndCallsBody": "Open a contact, then the menu, then Export texts and calls. You get one page with every text, photo and call, who said it and when. It's on your phone too.",
             "whatsNew.exportOneZipTitle": "Take all your data with you, in one zip",
             "whatsNew.exportOneZipBody": "Settings, Workspace now gives you one file: spreadsheets of your customers, texts, calls and tasks, plus every photo and voicemail in a folder for each customer. It's on your phone too.",
             "whatsNew.auditLogEverywhereTitle": "See who changed what, on any app",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.tasksOneFormBody": "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
             "whatsNew.bookBeforeChoosingWhoTitle": "Book the day now, choose who later",
             "whatsNew.bookBeforeChoosingWhoBody": "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder.",
-            "whatsNew.joinFromInviteTitle": "Invited people can join from any app",
-            "whatsNew.joinFromInviteBody": "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
         ],
         frCA: [
+            "whatsNew.exportTextsAndCallsTitle": "Imprimez ou envoyez tout ce qui a été dit avec un client",
+            "whatsNew.exportTextsAndCallsBody": "Ouvrez un client, puis le menu, puis Exporter les textos et les appels. Vous obtenez une page avec chaque texto, photo et appel, qui l’a dit et quand. Aussi sur votre téléphone.",
             "whatsNew.exportOneZipTitle": "Emportez toutes vos données dans un seul zip",
             "whatsNew.exportOneZipBody": "Paramètres, Espace de travail vous donne un seul fichier : clients, textos, appels et tâches en feuilles de calcul, et chaque photo et message vocal dans un dossier par client. Aussi sur votre téléphone.",
             "whatsNew.auditLogEverywhereTitle": "Voyez qui a changé quoi, sur toutes les applis",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.tasksOneFormBody": "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
             "whatsNew.bookBeforeChoosingWhoTitle": "Planifiez le jour, choisissez qui plus tard",
             "whatsNew.bookBeforeChoosingWhoBody": "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel.",
-            "whatsNew.joinFromInviteTitle": "Rejoindre l’équipe depuis toutes les apps",
-            "whatsNew.joinFromInviteBody": "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
         ]
     )
 }
