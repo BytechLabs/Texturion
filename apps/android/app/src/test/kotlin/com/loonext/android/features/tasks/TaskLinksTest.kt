@@ -3,7 +3,6 @@ package com.loonext.android.features.tasks
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
-import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
@@ -28,11 +27,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** #690 and #689 G: links, references, saved task views and the Filters model. */
+/** #690 and #689 G: links, references and quick add. */
 class TaskLinksTest {
     private val me = "11111111-1111-4111-8111-111111111111"
     private val sam = "22222222-2222-4222-8222-222222222222"
-    private val tag = "33333333-3333-4333-8333-333333333333"
     private val customer = "44444444-4444-4444-8444-444444444444"
 
     private fun obj(vararg pairs: Pair<String, Any>): JsonObject = buildJsonObject {
@@ -42,134 +40,6 @@ class TaskLinksTest {
                 else -> put(k, JsonPrimitive(v.toString()))
             }
         }
-    }
-
-    // --- saved views -----------------------------------------------------------
-
-    @Test
-    fun `every task filter the shared list names is kept, and a stale key is dropped`() {
-        val all = obj(
-            "status" to "open", "assigned_user_id" to sam, "unassigned" to true, "overdue" to true,
-            "has_location" to true, "due_before" to "2026-11-12T00:00:00Z", "due_after" to "2026-11-10",
-            "priority" to "urgent,high", "tag_id" to tag, "sort" to "updated", "contact_id" to customer,
-            "conversation_id" to customer, "created_by" to "me", "source" to "call",
-            "has_attachments" to true, "has_references" to true, "group" to "priority",
-        )
-        assertEquals(all.keys, sanitizeTaskFilters(all).keys)
-        val stale = obj("status" to "archived", "sort" to "newest", "made_up" to "x", "source" to "fax")
-        assertTrue(sanitizeTaskFilters(stale).isEmpty())
-        // A "true" typed as text is not a boolean, and a bad uuid is not a uuid.
-        assertTrue(sanitizeTaskFilters(obj("overdue" to "true", "tag_id" to "nope")).isEmpty())
-        assertTrue(sanitizeTaskFilters(obj("priority" to "urgent,whenever")).isEmpty())
-    }
-
-    private fun state(
-        tab: TasksTabKind,
-        chip: String? = null,
-        unassigned: Boolean = false,
-        due: DueChip? = null,
-        extra: TaskExtraFilters = TaskExtraFilters(),
-    ) = TaskViewState(tab, chip, unassigned, due, extra)
-
-    @Test
-    fun `a view reopens as the arrangement that saved it`() {
-        val extra = TaskExtraFilters(
-            priorities = setOf("urgent", "high"), tagId = tag, sort = TaskSort.Updated,
-            contactId = customer, createdBy = "me", source = "text", hasAttachments = true,
-            hasReferences = true, group = TaskGroup.Assignee,
-        )
-        val cases = listOf(
-            state(TasksTabKind.Open),
-            state(TasksTabKind.Done),
-            state(TasksTabKind.Mine),
-            state(TasksTabKind.All),
-            state(TasksTabKind.Open, chip = sam),
-            state(TasksTabKind.Open, chip = ASSIGNEE_ALL),
-            state(TasksTabKind.Open, unassigned = true),
-            state(TasksTabKind.Mine, due = DueChip.Overdue, extra = extra),
-            state(TasksTabKind.All, extra = extra.copy(dueAfter = "2026-11-10T00:00:00Z", dueBefore = "2026-11-17T00:00:00Z")),
-        )
-        for (case in cases) {
-            val stored = taskStateToView(case, me)
-            assertEquals("stored view is clean for $case", stored, sanitizeTaskFilters(stored))
-            assertEquals("round trip of $case", case, taskViewToState(stored, me))
-        }
-    }
-
-    @Test
-    fun `the group is a view setting that no list request carries`() {
-        val arms = taskListArms(
-            TasksTabKind.Open, null, false, null, null,
-            extra = TaskExtraFilters(group = TaskGroup.Priority),
-        )
-        assertFalse(taskQueryParams(arms[0]).keys.any { it == "group" })
-        assertEquals("priority", taskStateToView(state(TasksTabKind.Open, extra = TaskExtraFilters(group = TaskGroup.Priority)), me)["group"]?.let { (it as JsonPrimitive).content })
-    }
-
-    @Test
-    fun `relative due filters reopen without an old date window`() {
-        val stored = taskStateToView(state(TasksTabKind.Open, due = DueChip.Today), me)
-        assertFalse(stored.containsKey("due_after"))
-        assertFalse(stored.containsKey("due_before"))
-        assertEquals(DueChip.Today, taskViewToState(stored, me).dueChip)
-        assertTrue(taskStateToView(state(TasksTabKind.Open, due = DueChip.Overdue), me).containsKey("overdue"))
-    }
-
-    @Test
-    fun `the new filters ride the list query, and the bulk filter, under the names the server takes`() {
-        val extra = TaskExtraFilters(
-            contactId = customer, createdBy = "me", source = "call", hasAttachments = true, hasReferences = true,
-            sort = TaskSort.Updated,
-        )
-        val params = taskQueryParams(taskListArms(TasksTabKind.Open, null, false, null, null, extra = extra)[0])
-        assertEquals(customer, params["contact_id"])
-        assertEquals("me", params["created_by"])
-        assertEquals("call", params["source"])
-        assertEquals("true", params["has_attachments"])
-        assertEquals("true", params["has_references"])
-        assertEquals("updated", params["sort"])
-        assertEquals("updated", orderingKey(taskListArms(TasksTabKind.Open, null, false, null, null, extra = extra)[0]))
-    }
-
-    @Test
-    fun `a view applies as the open arrangement only when it holds something`() {
-        val open = state(TasksTabKind.Open)
-        val stored = taskStateToView(open, me)
-        assertTrue(taskViewMatches(stored, open, me))
-        assertFalse(taskViewMatches(JsonObject(emptyMap()), state(TasksTabKind.All), me))
-    }
-
-    @Test
-    fun `the Filters pill counts what the sheet holds`() {
-        assertEquals(0, TaskExtraFilters().activeCount)
-        assertEquals(
-            3,
-            TaskExtraFilters(contactId = customer, hasReferences = true, source = "text").activeCount,
-        )
-    }
-
-    // --- grouping --------------------------------------------------------------
-
-    private fun task(id: String, priority: String = "normal", assignee: String? = null, done: Boolean = false) = Task(
-        id = id, company_id = "c", title = id, created_by_user_id = me, created_at = "2026-11-01T00:00:00Z",
-        updated_at = "2026-11-01T00:00:00Z", priority = priority, assigned_user_id = assignee, done = done,
-    )
-
-    @Test
-    fun `tasks group by priority most pressing first, and by assignee with nobody last`() {
-        val tasks = listOf(
-            task("a", "low", sam), task("b", "urgent", me), task("c", "normal", null), task("d", "urgent", sam),
-        )
-        assertEquals(
-            listOf("urgent", "normal", "low"),
-            bucketTasks(tasks, TaskGroup.Priority) { null }.map { it.id },
-        )
-        val byPerson = bucketTasks(tasks, TaskGroup.Assignee) { if (it.assigned_user_id == sam) "Sam" else "Rehman" }
-        assertEquals(listOf("Rehman", "Sam", null), byPerson.map { it.name })
-        assertEquals("nobody", byPerson.last().id)
-        assertEquals(listOf("a", "d"), byPerson[1].tasks.map { it.id })
-        val byStatus = bucketTasks(listOf(task("x", done = true), task("y")), TaskGroup.Status) { null }
-        assertEquals(listOf("todo", "done"), byStatus.map { it.id })
     }
 
     // --- activity sentences ------------------------------------------------------

@@ -2,10 +2,9 @@ import XCTest
 @testable import Loonext
 
 /// #693: task priority, labels and repeating jobs on iOS. Decoding with and
-/// without the new fields, the exact request bodies, the filter query, the
-/// sentence a repeat reads as, which edits ask "this one or this and future",
-/// and the draft the New task sheet builds. The vectors mirror the API contract
-/// and the Android twin.
+/// without the new fields, the exact request bodies, the sentence a repeat reads
+/// as, which edits ask "this one or this and future", and the draft the New task
+/// sheet builds. The vectors mirror the API contract and the Android twin.
 final class TaskPriorityRepeatTests: XCTestCase {
     private func decode<T: Decodable>(_ json: String) throws -> T {
         try JSONDecoder().decode(T.self, from: Data(json.utf8))
@@ -181,135 +180,25 @@ final class TaskPriorityRepeatTests: XCTestCase {
         )
     }
 
-    func testBulkBodiesForPriorityAndLabels() {
-        XCTAssertEqual(
-            taskBulkBody(
-                action: "set_priority", ids: ["a", "b"], filters: nil,
-                targetUserId: nil, unassign: false, priority: "high"
-            ),
-            .object([
-                "action": .string("set_priority"),
-                "ids": .array([.string("a"), .string("b")]),
-                "priority": .string("high"),
-            ])
-        )
-        XCTAssertEqual(
-            taskBulkBody(
-                action: "add_label", ids: ["a"], filters: nil,
-                targetUserId: nil, unassign: false, tagId: "t1"
-            ),
-            .object([
-                "action": .string("add_label"),
-                "ids": .array([.string("a")]),
-                "tag_id": .string("t1"),
-            ])
-        )
-    }
-
-    func testABulkFilterCarriesThePriorityAndLabelFilters() {
-        let filters = TaskListFilters(
-            status: "open", assignedUserId: "me", priority: ["urgent", "high"], tagId: "t1"
-        )
-        XCTAssertEqual(
-            taskBulkBody(
-                action: "remove_label", ids: nil, filters: filters,
-                targetUserId: nil, unassign: false, tagId: "t2"
-            ),
-            .object([
-                "action": .string("remove_label"),
-                "filter": .object([
-                    "status": .string("open"),
-                    "assigned_user_id": .string("me"),
-                    "priority": .array([.string("urgent"), .string("high")]),
-                    "tag_id": .string("t1"),
-                ]),
-                "tag_id": .string("t2"),
-            ])
-        )
-    }
-
-    func testTheOldBulkShapesAreUnchanged() {
-        XCTAssertEqual(
-            taskBulkBody(
-                action: "assign", ids: ["a"], filters: nil, targetUserId: nil, unassign: true
-            ),
-            .object([
-                "action": .string("assign"),
-                "ids": .array([.string("a")]),
-                "target_user_id": .null,
-            ])
-        )
-    }
-
-    // MARK: filters
-
-    private func sent(_ filters: TaskListFilters) -> [String: String] {
-        taskQueryParams(filters).compactMapValues { $0 }
-    }
-
-    func testPriorityLabelAndSortReachTheQuery() {
-        let params = sent(
-            TaskListFilters(
-                status: "open", assignedUserId: "me",
-                priority: ["urgent", "high"], tagId: "t1", sort: "priority"
-            )
-        )
-        XCTAssertEqual(params["priority"], "urgent,high")
-        XCTAssertEqual(params["tag_id"], "t1")
-        XCTAssertEqual(params["sort"], "priority")
-    }
-
-    func testTheDefaultSortAndNoFilterSendNothingExtra() {
-        XCTAssertEqual(sent(TaskListFilters()), ["limit": "25"])
-        XCTAssertNil(sent(TaskListFilters(sort: "created"))["sort"])
-        XCTAssertEqual(sent(TaskListFilters(sort: "due"))["sort"], "due")
-    }
-
-    func testAPriorityFilterIsAnExplicitParamSoAllNeedsNoSentinel() {
-        // "All" with a priority filter already opts out of the Open-Mine default.
-        let params = sent(TaskListFilters(assignedUserId: assigneeAll, priority: ["high"]))
-        XCTAssertNil(params["status"])
-        XCTAssertNil(params["assigned_user_id"])
-        XCTAssertEqual(params["priority"], "high")
-        let byLabel = sent(TaskListFilters(assignedUserId: assigneeAll, tagId: "t1"))
-        XCTAssertNil(byLabel["status"])
-    }
-
-    func testAPrioritySortMintsItsOwnCursorOrdering() {
-        XCTAssertEqual(orderingKey(TaskListFilters(sort: "priority")), "priority")
-        XCTAssertEqual(orderingKey(TaskListFilters(sort: "due")), "due")
-        XCTAssertEqual(orderingKey(TaskListFilters()), "created")
-    }
-
-    func testTheMetaFiltersRideEveryArm() {
-        let meta = TaskMetaFilters(priority: ["urgent"], tagId: "t1", sort: "priority")
-        XCTAssertTrue(meta.hasFilter)
-        XCTAssertFalse(TaskMetaFilters(sort: "due").hasFilter)
-        let arms = taskListArms(
-            tab: .mine, assigneeUserId: nil, unassigned: false, due: nil, q: nil, meta: meta
-        )
-        XCTAssertEqual(arms.count, 2)
-        for arm in arms {
-            XCTAssertEqual(arm.priority, ["urgent"])
-            XCTAssertEqual(arm.tagId, "t1")
-            XCTAssertEqual(arm.sort, "priority")
+    func testBulkBodies() {
+        func body(_ action: String, _ more: [String: JSONValue] = [:]) -> JSONValue {
+            let base: [String: JSONValue] = ["action": .string(action), "ids": .array([.string("a"), .string("b")])]
+            return .object(base.merging(more) { _, new in new })
         }
-        // Without meta the arms are what they always were.
-        XCTAssertEqual(
-            taskListArms(tab: .open, assigneeUserId: nil, unassigned: false, due: nil, q: nil),
-            [TaskListFilters(status: "open", assignedUserId: assigneeMe)]
-        )
-    }
-
-    func testTheMetaTokenChangesWhenAnyPartDoes() {
-        let base = TaskMetaFilters()
-        XCTAssertNotEqual(base.token, TaskMetaFilters(priority: ["high"]).token)
-        XCTAssertNotEqual(base.token, TaskMetaFilters(tagId: "t1").token)
-        XCTAssertNotEqual(base.token, TaskMetaFilters(sort: "due").token)
-        XCTAssertEqual(
-            TaskMetaFilters(priority: ["a", "b"]).token,
-            TaskMetaFilters(priority: ["b", "a"]).token
-        )
+        let cases: [(TaskBulkChange, JSONValue)] = [
+            (.markDone, body("mark_done")),
+            (.markNotDone, body("mark_undone")),
+            (.delete, body("delete")),
+            (.setPriority(.high), body("set_priority", ["priority": .string("high")])),
+            (.addTag("t1"), body("add_label", ["tag_id": .string("t1")])),
+            (.removeTag("t1"), body("remove_label", ["tag_id": .string("t1")])),
+            (.assign(["u1", "u2"]), body("assign", ["assignee_ids": .array([.string("u1"), .string("u2")])])),
+            // An explicit null is what unassigns.
+            (.unassign, body("assign", ["target_user_id": .null])),
+        ]
+        for (change, expected) in cases {
+            XCTAssertEqual(change.body(ids: ["a", "b"]), expected, "\(change)")
+        }
     }
 
     // MARK: priority

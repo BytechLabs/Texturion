@@ -278,13 +278,13 @@ describe("GET /v1/tasks: the #690 filters", () => {
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => []);
     stubFetch(jwksRoute(auth), members(), noRules(), list.route, ...tail());
     await request("GET", `/v1/tasks?q=${encodeURIComponent(q)}`);
-    expect(list.calls[0].url.searchParams.get("or")).toBe("(title.ilike.%142%,number.eq.142)");
+    expect(list.calls[0].url.searchParams.get("or")).toBe("(task_search_text.ilike.%142%,number.eq.142)");
   });
 
-  it("a plain q is still only a title search", async () => {
+  it("q looks through the title, notes, address and customer", async () => {
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => []);
     stubFetch(jwksRoute(auth), members(), noRules(), list.route, ...tail());
     await request("GET", "/v1/tasks?q=furnace");
-    expect(list.calls[0].url.searchParams.get("title")).toBe("ilike.%furnace%");
+    expect(list.calls[0].url.searchParams.get("task_search_text")).toBe("ilike.%furnace%");
   });
 });

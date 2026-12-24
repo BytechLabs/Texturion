@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.tasksOneListTitle" to "One simple Tasks list",
+        "whatsNew.tasksOneListBody" to "Your tasks are in one list, soonest first. Search by customer or address, and get directions to every stop in a teammate’s day. This replaces the board, calendar, map and saved views.",
         "whatsNew.plannerOneWeekTitle" to "A simpler Planner",
         "whatsNew.plannerOneWeekBody" to "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo.",
         "whatsNew.bookedPeopleAssignedTitle" to "Booking someone puts the task on their list",
@@ -19,8 +21,6 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.customerDetailsInOneCardBody" to "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
         "whatsNew.whatLouDoesTitle" to "See what Lou does and where to find it",
         "whatsNew.whatLouDoesBody" to "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on.",
-        "whatsNew.interactivePlannerTitle" to "Drag and resize visits on the Planner timeline",
-        "whatsNew.interactivePlannerBody" to "Drag unscheduled tasks onto a teammate's timeline, move booked visits between crew members and adjust visit durations directly on the schedule across web, Android and iOS.",
         "whatsNew.inboxDisplayOptionsTitle" to "Choose how your inbox looks",
         "whatsNew.inboxDisplayOptionsBody" to "Pick a compact or roomy inbox, choose what each conversation shows and keep your choice on every device.",
         "whatsNew.inboxClearFiltersTitle" to "Clearer inbox filters",
@@ -30,6 +30,8 @@ object WhatsNewStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
+        "whatsNew.tasksOneListTitle" to "Une seule liste de tâches",
+        "whatsNew.tasksOneListBody" to "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou adresse et obtenez l’itinéraire de la journée. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
         "whatsNew.plannerOneWeekTitle" to "Un planificateur plus simple",
         "whatsNew.plannerOneWeekBody" to "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler.",
         "whatsNew.bookedPeopleAssignedTitle" to "Planifier quelqu’un ajoute la tâche à sa liste",
@@ -46,8 +48,6 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.customerDetailsInOneCardBody" to "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
         "whatsNew.whatLouDoesTitle" to "Voyez ce que fait Lou et où le trouver",
         "whatsNew.whatLouDoesBody" to "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé.",
-        "whatsNew.interactivePlannerTitle" to "Glissez et ajustez les visites au planificateur",
-        "whatsNew.interactivePlannerBody" to "Glissez les tâches à planifier sur l’horaire d’un coéquipier, déplacez les visites réservées et ajustez leur durée directement sur la grille sur le Web, Android et iOS.",
         "whatsNew.inboxDisplayOptionsTitle" to "Choisissez l’affichage de votre boîte",
         "whatsNew.inboxDisplayOptionsBody" to "Optez pour une boîte compacte ou aérée, choisissez ce que chaque conversation affiche et gardez ce choix sur tous vos appareils.",
         "whatsNew.inboxClearFiltersTitle" to "Des filtres de boîte plus clairs",

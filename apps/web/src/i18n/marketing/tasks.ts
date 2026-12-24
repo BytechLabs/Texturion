@@ -28,7 +28,7 @@ import type { MarketingLocale } from "./footer";
 export const tasksEn = {
   metaTitle: "Turn a text or a call into a job",
   metaDescription:
-    "Promote any customer message or call into a task with an owner, an address and a due date, still linked to what they said. Work it from a list, a board, a calendar or a map. One flat price for the crew.",
+    "Promote any customer message or call into a task with an owner, an address and a due date, still linked to what they said. See the crew's work in one list and book people in Planner. One flat price for the crew.",
 
   breadcrumbHome: "Home",
   breadcrumbSelf: "Tasks",
@@ -36,9 +36,9 @@ export const tasksEn = {
   dateline: "THE JOB KEEPS ITS RECEIPT",
   h1: "Book the Hendersons for Tuesday. Now it lives somewhere.",
   heroSub:
-    "A customer asks for something in a text or on the phone, and right now that promise lives in the head of whoever heard it. Promote the message into a task and it gets an owner, a due date and an address, and it stays linked to the exact words the customer used. Work it from a list, a board, a calendar or a map of where everything is.",
-  boardCaption: "Thursday's board: what the crew promised, and who owns it.",
-  boardAria: "The Loonext task board with to-do and done columns",
+    "A customer asks for something in a text or on the phone, and right now that promise lives in the head of whoever heard it. Promote the message into a task and it gets an owner, a due date and an address, and it stays linked to the exact words the customer used. The crew works from one list, soonest first, and you book people for it in Planner.",
+  listCaption: "Thursday's list: what the crew promised, and who owns it.",
+  listAria: "The Loonext task list, grouped by day",
 
   coreEyebrow: "The core idea",
   coreTitle: "A task remembers where it came from.",
@@ -51,17 +51,17 @@ export const tasksEn = {
 
   leadToJob:
     "Turn an inquiry from your website widget into an assigned job. Send a quote from the customer’s conversation so your team can follow up in the same place.",
-  viewsEyebrow: "Four ways to look at the same work",
-  viewsTitle: "Whichever view matches the question you are asking.",
-  viewListTitle: "List and board",
+  viewsEyebrow: "From promised to done",
+  viewsTitle: "See what is next, then decide who goes.",
+  viewListTitle: "One list, soonest first",
   viewListBody:
-    "The flat list for working through, and a to-do and done board for the morning stand-up. Same tasks, same owners; only the arrangement changes.",
-  viewCalendarTitle: "Calendar",
-  viewCalendarBody:
-    "See what is due by week or by month. Subscribe to your assigned jobs in Outlook with your calendar link.",
-  viewMapTitle: "Map",
-  viewMapBody:
-    "Every job with an address, plotted. Two calls on the same street stop being two separate trips, which is the one view that saves fuel rather than time.",
+    "Overdue work is at the top, then today, tomorrow and the rest of the week. Tick a job off, assign it or change its date without opening it.",
+  viewPlannerTitle: "Planner",
+  viewPlannerBody:
+    "The crew's week on one screen. Press a day, pick the job, and it is booked. Subscribe to your assigned jobs in Outlook with your calendar link.",
+  viewDirectionsTitle: "Directions",
+  viewDirectionsBody:
+    "When the day's jobs have addresses, Directions opens Google Maps with the stops in the order of your list.",
   viewThreadTitle: "In the conversation",
   viewThreadBody:
     "Open a customer's conversation and the jobs attached to it are right there as a checklist. You never have to remember whether you promised them something; the conversation tells you.",
@@ -72,7 +72,7 @@ export const tasksEn = {
   factsTwo:
     "Lou can fill in the address and the due date from what the customer wrote. Two separate switches, both on by default, both switchable off.",
   factsThree:
-    "This is the work that comes out of a conversation, not a construction suite. No Gantt charts, no dependencies, no crew dispatch, no time tracking, no invoicing.",
+    "This is the work that comes out of a conversation, not a construction suite. No Gantt charts, no dependencies, no time tracking, no invoicing.",
   factsFour:
     "Tasks are included on every plan. There is no per-task charge and no separate project add-on.",
 
@@ -98,10 +98,10 @@ export const tasksEn = {
   faqTitle: "Task questions, straight answers.",
   faqReplacementQ: "Is this a replacement for my job-management software?",
   faqReplacementA:
-    "No, and it is not trying to be. There are no Gantt charts, no dependencies between jobs, no crew dispatch or scheduling board, no time tracking and no invoicing. What it does is stop a promise made in a text from evaporating: it becomes a job with an owner and a date, attached to what the customer said. If you run a full estimating and invoicing suite, this sits in front of it, not instead of it.",
+    "No, and it is not trying to be. There are no Gantt charts, no dependencies between jobs, no time tracking and no invoicing. What it does is stop a promise made in a text from evaporating: it becomes a job with an owner and a date, attached to what the customer said. If you run a full estimating and invoicing suite, this sits in front of it, not instead of it.",
   faqDoneQ: "What is the difference between marking a message done and making a task?",
   faqDoneA:
-    'Weight. A done-mark is one tap on a message with no owner and no date, which is right for "paint the hall Hale Navy". A task has an owner, a due date and an address, and shows up on the board and the calendar, which is right for something that has to happen on a particular day by a particular person. Most crews use both, and the message is the source either way.',
+    'Weight. A done-mark is one tap on a message with no owner and no date, which is right for "paint the hall Hale Navy". A task has an owner, a due date and an address, and shows up in the task list and in Planner, which is right for something that has to happen on a particular day by a particular person. Most crews use both, and the message is the source either way.',
   faqAssignQ: "Can I assign a job to someone who is not in the conversation?",
   faqAssignA:
     "Yes. Assignment on a task is separate from who owns the conversation, because the person who answers the phone is often not the person who does the work. They get the job with the customer's own words attached, so they are not starting from a summary.",
@@ -110,22 +110,20 @@ export const tasksEn = {
     "They stay, like the conversations they came from. Deactivate the departing teammate in settings and their jobs remain exactly where they are, ready to be reassigned. Nothing belongs to a person's account.",
   faqPhoneQ: "Do tasks work on a phone?",
   faqPhoneA:
-    "Yes, all four views. The map and the calendar are the two that earn their keep on a phone specifically: what is near me, and what is due today, answered from the van without calling the office.",
+    "Yes. The list and Planner are both in the iPhone and Android apps, so you can see what is due today and who is going without calling the office.",
 
   ctaTitle: "Stop keeping the schedule in your head.",
 
-  boardSourceHeater: "leaking all over the basement floor",
-  boardSourceQuote: "can somebody come out Tuesday?",
-  boardSourceDrain: "backing up again",
-  boardDueTue: "Tue",
-  boardAddressHeater: "114 Bishop St",
-  boardToDo: "To do",
-  boardDone: "Done",
-  boardToday: "Today",
-  boardYesterday: "Yesterday",
-  boardCardHeater: "Water heater swap, Bishop St",
-  boardCardQuote: "Quote the Hendersons",
-  boardCardDrain: "Drain clear, Marcus T",
+  listSourceHeater: "leaking all over the basement floor",
+  listSourceQuote: "can somebody come out Tuesday?",
+  listSourceDrain: "backing up again",
+  listTuesday: "Tuesday",
+  listAddressHeater: "114 Bishop St",
+  listDone: "Done",
+  listToday: "Today",
+  listRowHeater: "Water heater swap, Bishop St",
+  listRowQuote: "Quote the Hendersons",
+  listRowDrain: "Drain clear, Marcus T",
   ctaSubBefore:
     "Texts and calls that turn into jobs with owners and dates,",
   ctaSubAfter: ". See the price.",
@@ -134,7 +132,7 @@ export const tasksEn = {
 export const tasksFr: Translated<typeof tasksEn> = {
   metaTitle: "Transformez un texto ou un appel en travail",
   metaDescription:
-    "Transformez n'importe quel message ou appel de client en tâche avec un responsable, une adresse et une échéance, toujours liée à ce qu'il a dit. Travaillez-la depuis une liste, un tableau, un calendrier ou une carte. Un seul prix fixe pour toute l'équipe.",
+    "Transformez n'importe quel message ou appel de client en tâche avec un responsable, une adresse et une échéance, toujours liée à ce qu'il a dit. Voyez le travail de l'équipe dans une seule liste et planifiez les personnes dans le Planificateur. Un seul prix fixe pour toute l'équipe.",
 
   breadcrumbHome: "Accueil",
   breadcrumbSelf: "Tâches",
@@ -142,10 +140,10 @@ export const tasksFr: Translated<typeof tasksEn> = {
   dateline: "LE TRAVAIL GARDE SON REÇU",
   h1: "Réservez les Henderson pour mardi. Maintenant, ça existe quelque part.",
   heroSub:
-    "Un client demande quelque chose par texto ou au téléphone, et pour l'instant cette promesse vit dans la tête de celui qui l'a entendue. Transformez le message en tâche et elle obtient un responsable, une échéance et une adresse, et elle reste liée aux mots exacts qu'a employés le client. Travaillez-la depuis une liste, un tableau, un calendrier ou une carte de tout ce qu'il y a à faire.",
-  boardCaption:
-    "Le tableau de jeudi : ce que l'équipe a promis, et qui en est responsable.",
-  boardAria: "Le tableau des tâches Loonext avec les colonnes à faire et terminé",
+    "Un client demande quelque chose par texto ou au téléphone, et pour l'instant cette promesse vit dans la tête de celui qui l'a entendue. Transformez le message en tâche et elle obtient un responsable, une échéance et une adresse, et elle reste liée aux mots exacts qu'a employés le client. L'équipe travaille à partir d'une seule liste, le plus urgent en premier, et vous planifiez les personnes dans le Planificateur.",
+  listCaption:
+    "La liste de jeudi : ce que l'équipe a promis, et qui en est responsable.",
+  listAria: "La liste des tâches Loonext, groupée par jour",
 
   coreEyebrow: "L'idée de départ",
   coreTitle: "Une tâche se souvient d'où elle vient.",
@@ -158,17 +156,17 @@ export const tasksFr: Translated<typeof tasksEn> = {
 
   leadToJob:
     "Transformez une demande reçue par le bouton de texto de votre site en travail attribué. Envoyez une soumission depuis la conversation du client pour que votre équipe y fasse le suivi.",
-  viewsEyebrow: "Quatre façons de regarder le même travail",
-  viewsTitle: "La vue qui correspond à la question que vous posez.",
-  viewListTitle: "Liste et tableau",
+  viewsEyebrow: "De la promesse au travail terminé",
+  viewsTitle: "Voyez ce qui vient, puis décidez qui y va.",
+  viewListTitle: "Une seule liste, le plus urgent en premier",
   viewListBody:
-    "La liste simple pour avancer, et un tableau à faire et terminé pour la réunion du matin. Mêmes tâches, mêmes responsables ; seule la disposition change.",
-  viewCalendarTitle: "Calendrier",
-  viewCalendarBody:
-    "Voyez les échéances par semaine ou par mois. Utilisez votre lien de calendrier pour vous abonner à vos travaux planifiés dans Outlook.",
-  viewMapTitle: "Carte",
-  viewMapBody:
-    "Chaque travail avec une adresse, placé sur la carte. Deux appels sur la même rue cessent d'être deux déplacements distincts, et c'est la seule vue qui économise du carburant plutôt que du temps.",
+    "Le travail en retard est en haut, puis aujourd'hui, demain et le reste de la semaine. Cochez un travail, attribuez-le ou changez sa date sans l'ouvrir.",
+  viewPlannerTitle: "Planificateur",
+  viewPlannerBody:
+    "La semaine de l'équipe sur un seul écran. Appuyez sur un jour, choisissez le travail, et c'est planifié. Utilisez votre lien de calendrier pour vous abonner à vos travaux planifiés dans Outlook.",
+  viewDirectionsTitle: "Itinéraire",
+  viewDirectionsBody:
+    "Quand les travaux du jour ont une adresse, Itinéraire ouvre Google Maps avec les arrêts dans l'ordre de votre liste.",
   viewThreadTitle: "Dans la conversation",
   viewThreadBody:
     "Ouvrez le fil d'un client et les travaux qui y sont rattachés sont là, en liste à cocher. Vous n'avez jamais à vous rappeler si vous leur avez promis quelque chose ; le fil vous le dit.",
@@ -179,7 +177,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   factsTwo:
     "Lou peut remplir l'adresse et l'échéance à partir de ce qu'a écrit le client. Deux interrupteurs distincts, tous deux activés par défaut, tous deux désactivables.",
   factsThree:
-    "C'est le travail qui sort d'une conversation, pas une suite de gestion de chantier. Aucun diagramme de Gantt, aucune dépendance, aucune répartition d'équipe, aucun suivi du temps, aucune facturation.",
+    "C'est le travail qui sort d'une conversation, pas une suite de gestion de chantier. Aucun diagramme de Gantt, aucune dépendance, aucun suivi du temps, aucune facturation.",
   factsFour:
     "Les tâches sont incluses dans tous les forfaits. Aucuns frais par tâche et aucun supplément de projet distinct.",
 
@@ -207,11 +205,11 @@ export const tasksFr: Translated<typeof tasksEn> = {
   faqTitle: "Questions sur les tâches, réponses directes.",
   faqReplacementQ: "Est-ce que ça remplace mon logiciel de gestion de chantier ?",
   faqReplacementA:
-    "Non, et ça n'essaie pas de le faire. Il n'y a aucun diagramme de Gantt, aucune dépendance entre les travaux, aucune répartition d'équipe ni tableau de planification, aucun suivi du temps et aucune facturation. Ce que ça fait, c'est empêcher une promesse faite dans un texto de s'évaporer : elle devient un travail avec un responsable et une date, rattaché à ce que le client a dit. Si vous utilisez une suite complète de soumissions et de facturation, ceci se place devant elle, pas à sa place.",
+    "Non, et ça n'essaie pas de le faire. Il n'y a aucun diagramme de Gantt, aucune dépendance entre les travaux, aucun suivi du temps et aucune facturation. Ce que ça fait, c'est empêcher une promesse faite dans un texto de s'évaporer : elle devient un travail avec un responsable et une date, rattaché à ce que le client a dit. Si vous utilisez une suite complète de soumissions et de facturation, ceci se place devant elle, pas à sa place.",
   faqDoneQ:
     "Quelle est la différence entre marquer un message comme terminé et créer une tâche ?",
   faqDoneA:
-    "Le poids. Marquer comme terminé, c'est une seule touche sur un message, sans responsable ni date, ce qui convient à « peindre le corridor en Hale Navy ». Une tâche a un responsable, une échéance et une adresse, et elle apparaît sur le tableau et le calendrier, ce qui convient à quelque chose qui doit se faire un jour précis par une personne précise. La plupart des équipes utilisent les deux, et le message reste la source dans les deux cas.",
+    "Le poids. Marquer comme terminé, c'est une seule touche sur un message, sans responsable ni date, ce qui convient à « peindre le corridor en Hale Navy ». Une tâche a un responsable, une échéance et une adresse, et elle apparaît dans la liste de l'équipe et dans le Planificateur, ce qui convient à quelque chose qui doit se faire un jour précis par une personne précise. La plupart des équipes utilisent les deux, et le message reste la source dans les deux cas.",
   faqAssignQ: "Puis-je attribuer un travail à quelqu'un qui n'est pas dans la conversation ?",
   faqAssignA:
     "Oui. L'attribution d'une tâche est distincte de qui possède la conversation, parce que la personne qui répond au téléphone n'est souvent pas celle qui fait le travail. Elle reçoit le travail avec les mots mêmes du client, alors elle ne part pas d'un résumé.",
@@ -220,22 +218,20 @@ export const tasksFr: Translated<typeof tasksEn> = {
     "Elles restent, comme les conversations d'où elles viennent. Désactivez le collègue qui part dans les réglages et ses travaux demeurent exactement où ils sont, prêts à être réattribués. Rien n'appartient au compte d'une personne.",
   faqPhoneQ: "Est-ce que les tâches fonctionnent sur un téléphone ?",
   faqPhoneA:
-    "Oui, les quatre vues. La carte et le calendrier sont les deux qui valent particulièrement leur place sur un téléphone : ce qui est près de moi, et ce qui est dû aujourd'hui, répondus depuis la camionnette sans appeler le bureau.",
+    "Oui. La liste et le Planificateur sont tous deux dans les applications iPhone et Android, alors vous voyez ce qui est dû aujourd'hui et qui y va sans appeler le bureau.",
 
   ctaTitle: "Arrêtez de garder l'horaire dans votre tête.",
 
-  boardSourceHeater: "ça coule partout sur le plancher du sous-sol",
-  boardSourceQuote: "quelqu'un peut passer mardi ?",
-  boardSourceDrain: "ça refoule encore",
-  boardDueTue: "mar.",
-  boardAddressHeater: "114, rue Bishop",
-  boardToDo: "À faire",
-  boardDone: "Terminé",
-  boardToday: "Aujourd'hui",
-  boardYesterday: "Hier",
-  boardCardHeater: "Remplacement de chauffe-eau, rue Bishop",
-  boardCardQuote: "Faire la soumission des Henderson",
-  boardCardDrain: "Débouchage de drain, Marcus T",
+  listSourceHeater: "ça coule partout sur le plancher du sous-sol",
+  listSourceQuote: "quelqu'un peut passer mardi ?",
+  listSourceDrain: "ça refoule encore",
+  listTuesday: "Mardi",
+  listAddressHeater: "114, rue Bishop",
+  listDone: "Terminé",
+  listToday: "Aujourd'hui",
+  listRowHeater: "Remplacement de chauffe-eau, rue Bishop",
+  listRowQuote: "Faire la soumission des Henderson",
+  listRowDrain: "Débouchage de drain, Marcus T",
   ctaSubBefore:
     "Des textos et des appels qui deviennent des jobs avec un responsable et une date,",
   ctaSubAfter: ". Voyez le prix.",

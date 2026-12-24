@@ -1,35 +1,26 @@
 package com.loonext.android.features.tasks
 
-import com.loonext.android.ui.common.PaperIconButton
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -37,13 +28,11 @@ import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.touchTarget
-import com.loonext.android.ui.common.asToggleButton
-import com.loonext.android.ui.common.asTab
+import com.loonext.android.ui.theme.BrandColor
 
 /**
- * Tasks-local pieces of the "paper & olive" grammar (screens 22–24, 31):
- * paper icon circles, the derived-done ring, pill filters/views, and the
- * 28dp assignee avatar on the secondaryContainer tint.
+ * What the list, Planner and the task's own screen share: the done circle, the
+ * assignee avatar and the colour of a warning.
  */
 
 /**
@@ -103,7 +92,7 @@ internal fun DoneCircle(
             Box(
                 Modifier
                     .size(ring)
-                    .border(ringWidth, MaterialTheme.colorScheme.outline, CircleShape),
+                    .border(ringWidth, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
             )
         }
     }
@@ -131,53 +120,7 @@ internal fun TaskAvatar(
     InitialsAvatar(name, size, modifier = modifier, glyph = fontSize, memberId = memberId)
 }
 
-
-/** Small filter pill: avatar-tint fill when selected, paper when idle. */
+/** Amber follows the app's own light or dark choice, not the phone's. */
 @Composable
-internal fun FilterPill(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
-        else MaterialTheme.colorScheme.surface,
-        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.asToggleButton(selected),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text,
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            trailing?.invoke()
-        }
-    }
-}
-
-/**
- * Card-group shape for a lazy list rendered as ONE paper card: the first row
- * rounds the top 22, the last rounds the bottom 22, middles stay square.
- */
-internal fun cardGroupShape(index: Int, count: Int): RoundedCornerShape {
-    val top = if (index == 0) 22.dp else 0.dp
-    val bottom = if (index == count - 1) 22.dp else 0.dp
-    return RoundedCornerShape(
-        topStart = top,
-        topEnd = top,
-        bottomEnd = bottom,
-        bottomStart = bottom,
-    )
-}
+internal fun warningInk(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) BrandColor.DarkAmber else BrandColor.Amber

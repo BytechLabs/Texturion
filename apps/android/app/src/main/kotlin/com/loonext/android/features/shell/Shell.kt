@@ -135,11 +135,6 @@ fun MainShell(
                 initialPage = shellPageForTab(tab) ?: 0,
             ) { SHELL_PAGE_TABS.size }
 
-            // Pages whose own horizontal surface asked shell paging off while
-            // active (LocalShellPagerBlocker — today only the Tasks map).
-            // Keyed by page so a stale flag can never lock another tab.
-            val pagerBlocks = remember { mutableStateMapOf<Int, Boolean>() }
-
             // The caller's tab state stays the ONE source of truth. Pill taps
             // and sheet jumps set it and this effect walks the pager there
             // (animateScrollToPage, so taps glide exactly like drags settle);
@@ -209,12 +204,9 @@ fun MainShell(
                 // 1 — not all 3 — keeps the cold-start fetch fan-out at two
                 // tabs (For you + Inbox) instead of four.
                 beyondViewportPageCount = 1,
-                // Two deliberate gesture cutouts: Contacts overlays the pager
-                // without occluding pointer input (Compose hit-tests through
-                // painted-but-inert siblings), and a page may block paging
-                // while a child-first resolution is impossible (Tasks map).
-                userScrollEnabled = tab != ShellTab.Contacts &&
-                    pagerBlocks[pagerState.settledPage] != true,
+                // Contacts overlays the pager without occluding pointer input:
+                // Compose hit-tests through painted-but-inert siblings.
+                userScrollEnabled = tab != ShellTab.Contacts,
                 modifier = contentInsets.then(
                     // While Contacts covers the pager, keep the hidden pages
                     // out of the accessibility tree.
@@ -225,16 +217,7 @@ fun MainShell(
                     },
                 ),
             ) { page ->
-                // Remembered so the provided value is STABLE: a fresh lambda
-                // per recomposition would invalidate the static local's whole
-                // subtree every frame.
-                val blocker = remember(page) {
-                    { blocked: Boolean -> pagerBlocks[page] = blocked }
-                }
-                CompositionLocalProvider(
-                    LocalShellPagerBlocker provides blocker,
-                    LocalShellPageActive provides (pagerState.settledPage == page),
-                ) {
+                CompositionLocalProvider(LocalShellPageActive provides (pagerState.settledPage == page)) {
                     // #180: cap + centre the tab content on wide viewports
                     // (tablets, foldable inner displays) so lists and headers
                     // don't stretch edge-to-edge; a no-op on phones. The pill

@@ -1,7 +1,6 @@
 package com.loonext.android.features.shell
 
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.staticCompositionLocalOf
 
 // Messages and Calls share the Conversations page. Contacts opens through More.
 val SHELL_PAGE_TABS: List<ShellTab> = listOf(
@@ -51,26 +50,9 @@ fun shellIndicatorCenter(fromCenter: Float, toCenter: Float, fraction: Float): F
     fromCenter + (toCenter - fromCenter) * fraction
 
 /**
- * Escape hatch a PAGE surface uses when its own horizontal gesture cannot
- * coexist with shell paging child-first (#203). Today's one caller: the Tasks
- * map view — its pan lives inside an osmdroid AndroidView, and the deliberate
- * trade is to disable pager drags while the map is the settled surface rather
- * than risk a pan turning into a page (the pill's nav taps still switch tabs,
- * animateScrollToPage ignores userScrollEnabled). Every Compose-native
- * horizontal gesture (SwipeActionRow, sliders, horizontal filter rails) wins
- * over the pager by consuming its drag after slop and must NOT use this.
- *
- * Pages call it with true while the conflicting surface is active and MUST
- * call it with false when the surface goes away (or on dispose). The shell
- * scopes the flag to the providing page, so a stale flag can never lock a
- * different tab.
- */
-val LocalShellPagerBlocker = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
-
-/**
  * Whether this composition is the shell pager's SETTLED page (#203). Pages
  * kept composed off-screen (beyondViewportPageCount) must gate global
- * side-channels on this — today the Inbox search's BackHandler, which would
+ * side-channels on this, such as the Inbox search's BackHandler, which would
  * otherwise intercept the back button while another tab is showing. Defaults
  * to true so surfaces hosted outside the pager (routes, Contacts) behave as
  * if visible.

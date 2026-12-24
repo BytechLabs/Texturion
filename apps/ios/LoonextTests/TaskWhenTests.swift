@@ -1,0 +1,136 @@
+import XCTest
+@testable import Loonext
+
+/// The rules of the web's `task-when.test.ts`, on the same dates.
+final class TaskWhenTests: XCTestCase {
+    /// Wednesday 23 December 2026, 10 in the morning on this phone.
+    private let now = TaskWhenTests.at(23, 10)
+
+    private static func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        Calendar(identifier: .gregorian).date(
+            from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute)
+        )!
+    }
+
+    private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date { Self.at(day, hour, minute) }
+
+    private func task(_ id: String, on day: String? = nil, due: Date? = nil, booked: Date? = nil) -> TaskItem {
+        TaskItem(
+            id: id,
+            company_id: "c1",
+            message_id: nil,
+            conversation_id: nil,
+            title: id,
+            description: "",
+            assigned_user_id: nil,
+            due_at: due.map { encodeDueAt($0) },
+            due_on: day,
+            scheduled_at: booked.map { encodeDueAt($0) },
+            created_by_user_id: "u1",
+            created_at: "2026-12-01T00:00:00Z",
+            updated_at: "2026-12-01T00:00:00Z",
+            done: false,
+            status: "open",
+            contact: nil,
+            attachment_count: nil
+        )
+    }
+
+    // MARK: taskWhen
+
+    func testABookingToComeWinsThenTheDueDateThenAVisitThatHasPassed() {
+        XCTAssertEqual(
+            taskWhen(task("a", on: "2026-12-30", booked: at(24, 9)), now: now),
+            TaskWhen(day: "2026-12-24", at: at(24, 9), booked: true)
+        )
+        XCTAssertEqual(
+            taskWhen(task("a", on: "2026-12-30", booked: at(21, 9)), now: now),
+            TaskWhen(day: "2026-12-30", at: nil, booked: false)
+        )
+        XCTAssertEqual(
+            taskWhen(task("a", booked: at(21, 9)), now: now),
+            TaskWhen(day: "2026-12-21", at: at(21, 9), booked: true)
+        )
+        XCTAssertNil(taskWhen(task("a"), now: now))
+    }
+
+    // MARK: groupTasks
+
+    func testEachTaskIsUnderItsDaySoonestFirstAndUntimedLast() {
+        let groups = groupTasks([
+            task("someday"),
+            task("next month", on: "2027-01-20"),
+            task("next week", on: "2026-12-28"),
+            task("sunday", on: "2026-12-27"),
+            task("tomorrow, any time", on: "2026-12-24"),
+            task("tomorrow at 1", booked: at(24, 13)),
+            task("tomorrow at 9", booked: at(24, 9)),
+            task("this morning", due: at(23, 8)),
+            task("tonight", due: at(23, 18)),
+            task("last week", on: "2026-12-15"),
+        ], now: now)
+        XCTAssertEqual(groups.map(\.group), TaskDayGroup.allCases)
+        XCTAssertEqual(groups.map { $0.rows.map(\.id) }, [
+            ["last week", "this morning"],
+            ["tonight"],
+            ["tomorrow at 9", "tomorrow at 1", "tomorrow, any time"],
+            ["sunday"],
+            ["next week"],
+            ["next month"],
+            ["someday"],
+        ])
+    }
+
+    func testABookingEarlierTodayIsNotLate() {
+        let groups = groupTasks([task("visit", booked: at(23, 8))], now: now)
+        XCTAssertEqual(groups.map(\.group), [.today])
+    }
+
+    func testTasksForTheSameMomentKeepTheirOrder() {
+        let groups = groupTasks([task("b", on: "2026-12-24"), task("a", on: "2026-12-24")], now: now)
+        XCTAssertEqual(groups.first?.rows.map(\.id), ["b", "a"])
+    }
+
+    // MARK: formatWhen
+
+    private func said(_ task: TaskItem, underHeading: Bool = false, locale: String = MessageLocale.en) -> String? {
+        taskWhen(task, now: now).map {
+            formatWhen($0, now: now, underHeading: underHeading, locale: locale)
+        }
+    }
+
+    func testADayIsAsShortAsItCanBeAndStillClear() {
+        XCTAssertEqual(said(task("a", booked: at(24, 9)), underHeading: true), "9 AM")
+        XCTAssertEqual(said(task("a", booked: at(24, 9))), "tomorrow 9 AM")
+        XCTAssertEqual(said(task("a", due: at(23, 17, 30))), "today 5:30 PM")
+        XCTAssertEqual(said(task("a", due: at(25, 15))), "Fri 3 PM")
+        XCTAssertEqual(said(task("a", on: "2027-01-20")), "Jan 20")
+        XCTAssertEqual(said(task("a", on: "2027-09-01")), "Sep 1, 2027")
+        XCTAssertEqual(said(task("a", on: "2026-11-20")), "Nov 20")
+    }
+
+    func testAnUntimedTaskUnderItsOwnDaySaysNothing() {
+        XCTAssertEqual(said(task("a", on: "2026-12-24"), underHeading: true), "")
+    }
+
+    func testFrenchTimesDropTheMinutesOnTheHour() {
+        XCTAssertEqual(said(task("a", booked: at(24, 9)), underHeading: true, locale: MessageLocale.frCA), "9 h")
+        XCTAssertEqual(said(task("a", due: at(23, 17, 30)), underHeading: true, locale: MessageLocale.frCA), "17 h 30")
+    }
+
+    // MARK: days on a clock
+
+    func testADayIsWrittenOnTheCalendarsOwnClock() throws {
+        for zone in ["America/Toronto", "America/Los_Angeles"] {
+            let calendar = workspaceCalendar(timeZoneId: zone, base: Calendar(identifier: .gregorian))
+            let midnight = try XCTUnwrap(taskDay("2026-11-12", calendar: calendar))
+            XCTAssertEqual(taskDateKey(midnight, calendar: calendar), "2026-11-12", zone)
+        }
+    }
+
+    func testTheWorkspaceCalendarFallsBackToThePhonesZone() {
+        XCTAssertEqual(workspaceCalendar(timeZoneId: "America/Toronto").timeZone.identifier, "America/Toronto")
+        XCTAssertEqual(workspaceCalendar(timeZoneId: nil).timeZone, Calendar.current.timeZone)
+        XCTAssertEqual(workspaceCalendar(timeZoneId: "Not/AZone").timeZone, Calendar.current.timeZone)
+    }
+}

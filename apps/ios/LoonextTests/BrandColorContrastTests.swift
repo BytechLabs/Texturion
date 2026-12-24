@@ -167,10 +167,6 @@ final class BrandColorContrastTests: XCTestCase {
                 assertReadable(BrandColor.destructive, "destructive", on: bg, bgName, floor: aa, dark: dark)
                 assertReadable(BrandColor.overdueAmber, "overdueAmber", on: bg, bgName, floor: aa, dark: dark)
             }
-            assertReadable(
-                BrandColor.paperFixed, "map stop number",
-                on: BrandColor.mapPin, "mapPin", floor: aa, dark: dark
-            )
         }
     }
 

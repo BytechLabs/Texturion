@@ -271,10 +271,10 @@ struct InboxApi: Sendable {
 struct SavedViewsApi: Sendable {
     let api: ApiClient
 
-    func list(companyId: String, surface: String = "conversations") async throws -> SavedViewPage {
+    func list(companyId: String) async throws -> SavedViewPage {
         try await api.get(
             "/v1/saved-views",
-            query: ["surface": surface],
+            query: ["surface": "conversations"],
             companyId: companyId
         )
     }
@@ -283,15 +283,11 @@ struct SavedViewsApi: Sendable {
     ///
     /// Capped on this side as well as the server's, so the two ends agree about
     /// what was asked. A badge that silently never arrives looks like a bug.
-    func counts(
-        companyId: String,
-        ids: [String],
-        surface: String = "conversations"
-    ) async throws -> SavedViewCounts {
+    func counts(companyId: String, ids: [String]) async throws -> SavedViewCounts {
         try await api.get(
             "/v1/saved-views/counts",
             query: [
-                "surface": surface,
+                "surface": "conversations",
                 "ids": ids.prefix(SavedViewLimits.countMaxViews).joined(separator: ","),
             ],
             companyId: companyId
@@ -302,13 +298,12 @@ struct SavedViewsApi: Sendable {
         companyId: String,
         name: String,
         filters: [String: JSONValue],
-        shared: Bool,
-        surface: String = "conversations"
+        shared: Bool
     ) async throws -> SavedView {
         try await api.post(
             "/v1/saved-views",
             body: JSONValue.object([
-                "surface": .string(surface),
+                "surface": .string("conversations"),
                 "name": .string(name),
                 "filters": .object(filters),
                 "shared": .bool(shared),
@@ -338,15 +333,11 @@ struct SavedViewsApi: Sendable {
     }
 
     /// Land on this view, or on nothing when `viewId` is nil.
-    func setDefault(
-        companyId: String,
-        viewId: String?,
-        surface: String = "conversations"
-    ) async throws {
+    func setDefault(companyId: String, viewId: String?) async throws {
         let _: JSONValue = try await api.put(
             "/v1/saved-views/default",
             body: JSONValue.object([
-                "surface": .string(surface),
+                "surface": .string("conversations"),
                 "view_id": viewId.map { JSONValue.string($0) } ?? .null,
             ]),
             companyId: companyId
@@ -373,45 +364,27 @@ struct TasksApi: Sendable {
         )
     }
 
-    /// #478: one action, every task matching either explicit ids or the
-    /// CURRENT filter.
-    ///
-    /// The filter branch sends the SAME field names GET /v1/tasks takes,
-    /// because the server resolves them with the same query builder the list
-    /// uses — "everything I am looking at" cannot mean something different
-    /// here.
+    /// The first `count` full pages as one. `next_cursor` is set when there are more.
+    func pages(companyId: String, filters: TaskListFilters, count: Int) async throws -> Page<TaskItem> {
+        var tasks: [TaskItem] = []
+        var cursor: String?
+        for _ in 0 ..< count {
+            let page = try await list(
+                companyId: companyId, filters: filters, cursor: cursor, limit: taskPageLimit
+            )
+            tasks += page.data
+            cursor = page.next_cursor
+            if cursor == nil { break }
+        }
+        return Page(data: tasks, next_cursor: cursor)
+    }
+
+    /// #478: one change to every task in `ids`.
     ///
     /// There is no send action and there never can be: the server's zod enum
     /// and the SQL enum are the two gates, and this method cannot express one.
-    func bulk(
-        companyId: String,
-        action: String,
-        ids: [String]? = nil,
-        filters: TaskListFilters? = nil,
-        targetUserId: String? = nil,
-        /// True when the caller means "unassign", which is a null the server needs.
-        unassign: Bool = false,
-        /// #693: for `set_priority`.
-        priority: String? = nil,
-        /// #693: for `add_label` and `remove_label`.
-        tagId: String? = nil,
-        /// #689 C: for `assign`, people added to every selected task.
-        assigneeIds: [String]? = nil
-    ) async throws -> BulkTasksResult {
-        return try await api.post(
-            "/v1/tasks/bulk",
-            body: taskBulkBody(
-                action: action,
-                ids: ids,
-                filters: filters,
-                targetUserId: targetUserId,
-                unassign: unassign,
-                priority: priority,
-                tagId: tagId,
-                assigneeIds: assigneeIds
-            ),
-            companyId: companyId
-        )
+    func bulk(companyId: String, change: TaskBulkChange, ids: [String]) async throws -> BulkTasksResult {
+        try await api.post("/v1/tasks/bulk", body: change.body(ids: ids), companyId: companyId)
     }
 
     /// #693: the workspace tags, for the label filter, the label picker and the
@@ -438,7 +411,7 @@ struct TasksApi: Sendable {
     }
 
     func members(companyId: String) async throws -> Page<Member> {
-        try await api.get("/v1/members", companyId: companyId)
+        try await api.get("/v1/members", companyId: companyId, cacheInMemory: true)
     }
 }
 

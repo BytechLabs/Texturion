@@ -19,8 +19,6 @@ class EmptyStateGuardTest {
         roster = listOf(
             GuardException("features/calls/CallKit.kt", "centred box of text", 1, "The caller avatar's initials inside its ring, not a message."),
             GuardException("features/calls/InCallScreen.kt", "centred column of text", 1, "The dial pad's number readout and its caption."),
-            GuardException("features/tasks/TaskCalendar.kt", "centred box of text", 1, "A day number inside the calendar grid."),
-            GuardException("features/tasks/TaskMap.kt", "centred column of text", 1, "The floating note laid over the map when no task has a location; the map is behind it, so it is an overlay and not a page."),
             GuardException("features/tasks/TaskPlanningUi.kt", "centred box of text", 1, "A button label centred in its own box."),
             GuardException("MainActivity.kt", "centred column of text", 1, "The external-step interstitial: a headline, a body and three actions, not an empty state."),
         ),

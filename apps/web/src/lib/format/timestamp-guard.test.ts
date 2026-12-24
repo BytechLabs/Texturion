@@ -253,14 +253,14 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: "The date goes into the name stored on a new factor, which is text the user keeps, not a label drawn on a screen.",
   },
   {
+    file: "components/tasks/task-when.ts",
+    call: "getFormatter(",
+    reason: "Names a task's day, and only the hour when it has one: most tasks hold a yyyy-MM-dd day, not a moment.",
+  },
+  {
     file: "components/tasks/task-planning.ts",
     call: "Intl.DateTimeFormat(",
     reason: "A weekday NAME for a repeat rule, built from a fixed Monday; not a moment.",
-  },
-  {
-    file: "components/tasks/views/calendar-view.tsx",
-    call: "date-fns",
-    reason: "Calendar grid: day keys (yyyy-MM-dd), the month title and the day numbers, not timestamps.",
   },
   {
     file: "components/thread/clusters.ts",

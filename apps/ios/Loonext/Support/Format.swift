@@ -106,6 +106,26 @@ private func firstGlyph(_ word: Substring) -> String {
     return String(Character(scalar))
 }
 
+/// The workspace's clock. A zone this phone doesn't know leaves the phone's own.
+func workspaceCalendar(timeZoneId: String?, base: Calendar = .current) -> Calendar {
+    var calendar = base
+    if let timeZoneId, let zone = TimeZone(identifier: timeZoneId) { calendar.timeZone = zone }
+    return calendar
+}
+
+/// "2026-12-24", the way the API writes a day with no time.
+func taskDateKey(_ date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
+    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+}
+
+/// Midnight on the day `taskDateKey` wrote.
+func taskDay(_ key: String, calendar: Calendar = Calendar(identifier: .gregorian)) -> Date? {
+    let parts = key.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+}
+
 /// A not-done task whose due date is in the past.
 func isOverdue(_ task: TaskItem, now: Date = Date()) -> Bool {
     guard !task.done else { return false }

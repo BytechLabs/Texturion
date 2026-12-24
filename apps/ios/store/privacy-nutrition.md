@@ -33,12 +33,11 @@ stated.
 | User content | Audio data | Voicemail recordings |
 | User content | Other user content | Files attached to notes and jobs; a spreadsheet or vCard the user imports contacts from |
 | Contacts | Contacts | Customer records the business keeps |
-| Location | Coarse location | Job addresses geocoded to a point; the map's "my location"; the city a device signed in from, shown on the signed-in-devices list (#236) |
+| Location | Coarse location | Job addresses geocoded to a point; the city a device signed in from, shown on the signed-in-devices list (#236) |
 | Usage data | Product interaction | Call history: who called, when, how it ended |
 | Diagnostics | Crash data, Performance data | Stack traces. Message bodies are excluded before they leave |
 
-**Precise Location: not collected.** The map uses when-in-use coarse location
-only, and only when the location button is tapped.
+**Precise Location: not collected.** The app never asks for the phone's location.
 
 **Financial Info: not collected.** Stripe holds the card; we store identifiers.
 
@@ -76,7 +75,6 @@ not here.
 |---|---|
 | `NSMicrophoneUsageDescription` | "Loonext uses the microphone for phone calls, to write down the wrap-up you speak after one, and to record your voicemail greeting in your own voice." |
 | `NSCameraUsageDescription` | "Loonext uses the camera when you take a photo to attach to a message or a note." |
-| `NSLocationWhenInUseUsageDescription` | "Loonext shows where you are on the job map so you can see which jobs are nearby." |
 | `NSContactsUsageDescription` | "Loonext shows your phone's contacts alongside your crew's, so you can text someone without adding them first. Your contacts stay on your phone." |
 | `NSFaceIDUsageDescription` | "Loonext uses Face ID to keep customer conversations locked when you hand your phone to someone else." |
 

@@ -235,6 +235,8 @@ interface TaskFilters {
   confirmed?: boolean;
   scheduled?: boolean;
   search?: string;
+  /** `task_search_text`, or `title` on the map view, which has no such column. */
+  searchCol: string;
   /** #693: any of these priorities. */
   priorities?: string[];
   /** #693: carries this tag. The caller adds the `task_tags!inner` embed. */
@@ -321,8 +323,8 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
   if (filters.search) {
     const number = /^#?t?-?(\d{1,9})$/i.exec(filters.search)?.[1];
     q = number === undefined
-      ? q.ilike("title", `%${escapeLike(filters.search)}%`)
-      : q.or(`title.ilike.%${number}%,number.eq.${Number(number)}`);
+      ? q.ilike(filters.searchCol, `%${escapeLike(filters.search)}%`)
+      : q.or(`${filters.searchCol}.ilike.%${number}%,number.eq.${Number(number)}`);
   }
   if (filters.referencedHidden !== undefined && filters.referencedHidden.length > 0) {
     // A reference written on a denied number does not count for this member.
@@ -502,6 +504,7 @@ export const TASK_COLUMNS =
  * an embedded one, so the list selects and filters on this instead.
  */
 const TASK_DONE_AT = "task_done_at";
+const TASK_SEARCH_TEXT = "task_search_text";
 const TASK_DONE_SELECT = `done_state:${TASK_DONE_AT}`;
 
 /**
@@ -1543,6 +1546,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
   // predicate has to live on a flat view column. `done_at` is therefore a plain
   // column on this path, so status/overdue filters reference it directly.
   const doneAtCol = hasLocation ? "done_at" : TASK_DONE_AT;
+  const searchCol = hasLocation ? "title" : TASK_SEARCH_TEXT;
   let query = hasLocation
     ? db
         .from("task_map_rows")
@@ -1579,6 +1583,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     dueOnBefore: extraInput.due_on_before,
     dueOnAfter: extraInput.due_on_after,
     search,
+    searchCol,
     priorities,
     tagId,
     ...extra,
@@ -1788,6 +1793,7 @@ tasksRoutes.get("/tasks/export.csv", requireCapability("contacts.bulk"), async (
         dueOnBefore: q.extraInput.due_on_before,
         dueOnAfter: q.extraInput.due_on_after,
         search: q.search,
+        searchCol: TASK_SEARCH_TEXT,
         priorities: q.priorities,
         tagId: q.tagId,
         ...extra,
@@ -1976,6 +1982,7 @@ tasksRoutes.post(
           dueOnBefore: filter.due_on_before,
           dueOnAfter: filter.due_on_after,
           search: filter.q,
+          searchCol: filter.has_location ? "title" : TASK_SEARCH_TEXT,
           priorities: filter.priority,
           tagId: filter.tag_id,
           ...extra,

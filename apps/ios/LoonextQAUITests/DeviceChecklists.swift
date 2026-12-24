@@ -198,7 +198,6 @@ final class DeviceChecklists: XCTestCase {
         app.launch()
         try waitFor(app.buttons["Tasks"].firstMatch).tap()
         try waitFor(label("Test boiler")).press(forDuration: 1.1)
-        try waitFor(app.buttons["More actions for Test boiler"].firstMatch).tap()
         try waitFor(app.buttons["Delete task"].firstMatch).tap()
         try waitFor(label("This task will be removed for everyone on your team."))
         shot("805 task list delete confirmation")

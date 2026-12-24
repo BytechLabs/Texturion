@@ -2,15 +2,9 @@
  * /features/tasks, on the v4 "FIRST RESPONSE" FEATURE template
  * (DESIGN-DIRECTION v4 §6, COPY-DECK v2).
  *
- * WHY THIS PAGE EXISTS (#491). Tasks have shipped as a whole app tab — list,
- * board, calendar and map, per docs/TASKS-V2.md — and the marketing site not
- * only omitted them, /for/contractors actively told buyers there was "no
- * separate screen, no board, no counts to maintain". This is the positive
- * half of that correction.
- *
  * THE LINE THIS PAGE HOLDS is the one in the FAQ: a job that came out of a
  * conversation, not a construction suite. Every absence named here (Gantt,
- * dependencies, dispatch, time tracking, invoicing) is a real absence, and
+ * dependencies, time tracking, invoicing) is a real absence, and
  * naming them is what makes the presences believable.
  *
  * D64: a task promotes a SOURCE, and the source is a message OR a call. That
@@ -25,7 +19,7 @@ import { localizedPath } from "@/lib/marketing/translated-pages";
 
 import { JsonLd } from "@/components/marketing/ui/json-ld";
 import { PanelFrame } from "@/components/marketing/fr";
-import { TaskBoardVisual } from "@/components/marketing/features/task-board-visual";
+import { TaskListVisual } from "@/components/marketing/features/task-list-visual";
 import { PlanPrice } from "@/components/marketing/pricing/plan-price";
 import {
   FeatureCta,
@@ -60,10 +54,10 @@ export function TasksPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
         sub={copy.heroSub}
         panel={
           <PanelFrame
-            caption={copy.boardCaption}
-            ariaLabel={copy.boardAria}
+            caption={copy.listCaption}
+            ariaLabel={copy.listAria}
           >
-            <TaskBoardVisual locale={locale} />
+            <TaskListVisual locale={locale} />
           </PanelFrame>
         }
       />
@@ -95,12 +89,12 @@ export function TasksPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
             body: copy.viewListBody,
           },
           {
-            title: copy.viewCalendarTitle,
-            body: copy.viewCalendarBody,
+            title: copy.viewPlannerTitle,
+            body: copy.viewPlannerBody,
           },
           {
-            title: copy.viewMapTitle,
-            body: copy.viewMapBody,
+            title: copy.viewDirectionsTitle,
+            body: copy.viewDirectionsBody,
           },
           {
             title: copy.viewThreadTitle,

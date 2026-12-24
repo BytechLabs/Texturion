@@ -1,12 +1,7 @@
 import SwiftUI
 
-/// #711: the header every filterable list shares. One row under the search box: the
-/// list's own status tabs on the left, then the Filter button and the Views menu. The
-/// applied filters show as removable chips only while any is on.
-///
-/// Applying: Zen of Clarity (secondary actions live in two controls and a menu), Chunking
-/// (one control per concept) and the Safety principle (the inbox, Tasks and Contacts
-/// lists all read the same).
+/// #711: what every filterable list shares: the Filter button, as a button that opens a
+/// sheet or as a menu, the Views menu, and the applied filters as removable chips.
 
 /// One saved view in the Views menu.
 struct ViewsMenuEntry: Identifiable, Equatable {
@@ -36,47 +31,6 @@ struct ListViewsModel {
     let onDelete: @MainActor (String) -> Void
 }
 
-/// The scrollable status tabs, followed by Filter and any Sort and Views controls.
-@MainActor
-struct ListFilterRow<Tabs: View>: View {
-    let filterCount: Int
-    let onFilter: @MainActor () -> Void
-    let views: ListViewsModel?
-    let sortMenu: AnyView?
-    let tabs: Tabs
-
-    init(
-        filterCount: Int,
-        onFilter: @escaping @MainActor () -> Void,
-        views: ListViewsModel? = nil,
-        sortMenu: AnyView? = nil,
-        @ViewBuilder tabs: () -> Tabs
-    ) {
-        self.filterCount = filterCount
-        self.onFilter = onFilter
-        self.views = views
-        self.sortMenu = sortMenu
-        self.tabs = tabs()
-    }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 7) {
-                    tabs
-                }
-                .padding(.vertical, 4)
-            }
-            ListFilterButton(count: filterCount, onTap: onFilter)
-            if let sortMenu { sortMenu }
-            if let views {
-                ListViewsMenu(model: views)
-            }
-        }
-        .padding(.horizontal, 18)
-    }
-}
-
 /// The Filter button: an icon that says how many filters are on.
 @MainActor
 struct ListFilterButton: View {
@@ -85,29 +39,53 @@ struct ListFilterButton: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var name: String {
-        count > 0
-            ? AppStrings.translate(appLocale, "inbox.filterActionCount", ["count": String(count)])
-            : AppStrings.translate(appLocale, "inbox.filterAction")
+    var body: some View {
+        Button(action: onTap) { ListFilterIcon(count: count) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(filterActionName(count, locale: appLocale))
     }
+}
+
+/// The same button for a list whose few filters fit in a menu.
+@MainActor
+struct ListFilterMenu<Choices: View>: View {
+    let count: Int
+    @ViewBuilder let choices: () -> Choices
+
+    @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 5) {
-                Image(systemName: "line.3.horizontal.decrease")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
-                if count > 0 {
-                    CountPill(count, tone: .primary)
-                }
-            }
-            .foregroundStyle(BrandColor.muted700)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(BrandColor.paper, in: Capsule())
-            .contentShape(Capsule())
+        Menu {
+            choices()
+        } label: {
+            ListFilterIcon(count: count)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
+        .accessibilityLabel(filterActionName(count, locale: appLocale))
+    }
+}
+
+private func filterActionName(_ count: Int, locale: String?) -> String {
+    count > 0
+        ? AppStrings.translate(locale, "inbox.filterActionCount", ["count": String(count)])
+        : AppStrings.translate(locale, "inbox.filterAction")
+}
+
+private struct ListFilterIcon: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.scaled(IconSize.standard, weight: .semibold))
+            if count > 0 {
+                CountPill(count, tone: .primary)
+            }
+        }
+        .foregroundStyle(BrandColor.muted700)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        .background(BrandColor.paper, in: Capsule())
+        .contentShape(Capsule())
     }
 }
 

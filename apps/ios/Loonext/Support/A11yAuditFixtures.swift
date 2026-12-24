@@ -1,9 +1,9 @@
 #if DEBUG
 import SwiftUI
 
-/// Fixture backend for the audit host's data-backed screens (#739 #740 #744 #746
-/// #749 #752): the REAL views, fed by canned `/v1` answers instead of a network.
-/// Debug only, and reachable only through `-a11yAuditSurface`.
+/// Fixture backend for the audit host's data-backed screens (#740 #744 #746 #749): the
+/// REAL views, fed by canned `/v1` answers instead of a network. Debug only, and reachable
+/// only through `-a11yAuditSurface`.
 ///
 /// Fixture strings stay at two words or fewer so the hardcoded-strings scanner,
 /// which reads three-word string literals as interface copy, has nothing to count.
@@ -87,12 +87,9 @@ enum A11yFixtureData {
         case "/v1/calendar/feed": return json(["active": false])
         case "/v1/on-call": return json(["data": [Any]()])
         case "/v1/tags": return json(page(tags()))
-        case "/v1/saved-views": return json(["data": [Any]()])
         case "/v1/contact-fields": return json(["data": [Any](), "cap": 10] as [String: Any])
         case "/v1/conversations": return json(page([]))
-        case "/v1/tasks":
-            if query.contains("schedule_after=") { return json(page(publishedTasks())) }
-            return json(page(query.contains("has_location=true") ? mapTasks() : calendarTasks()))
+        case "/v1/tasks": return json(page(query.contains("status=done") ? doneTasks() : openTasks()))
         case "/v1/planner": return json(planner())
         case "/v1/calls": return json(page(calls()))
         case "/v1/contacts/\(contactId)": return json(contact())
@@ -125,16 +122,6 @@ enum A11yFixtureData {
 
     private static func ahead(days: Double) -> String {
         iso(Date().addingTimeInterval(days * 86_400))
-    }
-
-    /// Noon of `day` in the current month, in the workspace's zone.
-    private static func thisMonth(day: Int) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: zoneId) ?? .current
-        var parts = calendar.dateComponents([.year, .month], from: Date())
-        parts.day = day
-        parts.hour = 12
-        return iso(calendar.date(from: parts) ?? Date())
     }
 
     // MARK: Me and the workspace
@@ -234,13 +221,9 @@ enum A11yFixtureData {
     // MARK: Tasks
 
     private static func task(
-        _ id: String,
-        _ title: String,
-        due: String? = nil,
-        done: Bool = false,
-        site: (lat: Double, lng: Double)? = nil
+        _ id: String, _ title: String, done: Bool = false, _ more: [String: Any] = [:]
     ) -> [String: Any] {
-        var row: [String: Any] = [
+        let row: [String: Any] = [
             "id": id,
             "company_id": companyId,
             "title": title,
@@ -251,52 +234,41 @@ enum A11yFixtureData {
             "done": done,
             "status": done ? "done" : "open",
         ]
-        if let due { row["due_at"] = due }
-        if let site {
-            row["lat"] = site.lat
-            row["lng"] = site.lng
-            row["contact"] = ["id": contactId, "name": "Dana Whitcomb"]
+        return row.merging(more) { _, new in new }
+    }
+
+    /// Something under every heading of the list, whichever day it runs. The list goes by
+    /// the phone's clock, so these do too.
+    private static func openTasks() -> [[String: Any]] {
+        let today = Calendar.current.startOfDay(for: Date())
+        func day(_ offset: Int) -> Date {
+            Calendar.current.date(byAdding: .day, value: offset, to: today) ?? today
         }
-        return row
-    }
-
-    /// #739: dated tasks across the month. Days 17 and 18 stay empty: the UI test
-    /// taps 17, or 18 when 17 is today.
-    private static func calendarTasks() -> [[String: Any]] {
-        let plan: [(Int, String, Bool)] = [
-            (3, "Fix boiler", true), (6, "Quote roof", false), (6, "Order tiles", false),
-            (9, "Swap panel", false), (12, "Check furnace", false), (14, "Install sink", false),
-            (19, "Flush tank", false), (22, "Pay invoice", false), (22, "Send quote", false),
-            (22, "Seal deck", false), (26, "Fit vents", false), (28, "Clear drain", false),
-        ]
-        return plan.enumerated().map { index, entry in
-            task("t\(index)", entry.1, due: thisMonth(day: entry.0), done: entry.2)
-        }
-    }
-
-    /// #752: jobs around downtown Toronto.
-    private static func mapTasks() -> [[String: Any]] {
-        [
-            task("m1", "Fix boiler", site: (43.6426, -79.3871)),
-            task("m2", "Quote roof", site: (43.6453, -79.3806)),
-            task("m3", "Swap panel", site: (43.6487, -79.3715)),
-            task("m4", "Install sink", site: (43.6435, -79.3791)),
-            task("m5", "Check furnace", site: (43.6503, -79.3596)),
+        func time(_ offset: Int, _ hour: Int) -> String { iso(day(offset).addingTimeInterval(Double(hour) * 3600)) }
+        let dana: [String: Any] = ["id": contactId, "name": "Dana Whitcomb"]
+        let landlord: [[String: Any]] = [["id": "tg1", "name": "Landlord"]]
+        let monthly: [String: Any] = ["kind": "schedule", "unit": "month", "every": 1]
+        return [
+            task("t1", "Fix boiler", [
+                "due_on": taskDateKey(day(-2)), "priority": "urgent", "contact": dana, "addr_street": "88 Queen St",
+            ]),
+            task("t2", "Install sink", [
+                "scheduled_at": time(0, 9), "contact": dana, "addr_street": "41 Bay St",
+                "assignee_ids": ["u1", "u3"], "confirmed_at": ago(days: 1),
+            ]),
+            task("t3", "Order tiles", ["due_on": taskDateKey(today), "assigned_user_id": NSNull()]),
+            task("t4", "Swap panel", [
+                "scheduled_at": time(1, 13), "contact": dana, "priority": "high", "assigned_user_id": "u2",
+            ]),
+            task("t5", "Check furnace", ["due_on": taskDateKey(day(3)), "repeat": monthly, "labels": landlord]),
+            task("t6", "Send quote", ["due_at": time(8, 15), "assigned_user_id": "u3"]),
+            task("t7", "Seal deck", ["due_on": taskDateKey(day(24)), "assigned_user_id": NSNull()]),
+            task("t8", "Clear drain"),
         ]
     }
 
-    private static func publishedTasks() -> [[String: Any]] {
-        let calendar = workspaceCalendar(timeZoneId: zoneId)
-        let today = calendar.startOfDay(for: Date())
-        let starts = calendar.date(byAdding: .hour, value: 10, to: today) ?? today
-        let finish = starts.addingTimeInterval(40 * 60)
-        var row = task("job-kitchen", "Install sink", due: nil, site: (43.64, -79.38))
-        row["published_work"] = [
-            ["id": "work-am", "starts_at": iso(starts), "ends_at": iso(finish), "assignee_id": "u1", "visit": true] as [String: Any],
-            ["id": "work-pm", "starts_at": iso(starts.addingTimeInterval(4 * 3600)),
-             "ends_at": iso(finish.addingTimeInterval(4 * 3600)), "assignee_id": "u1", "visit": true] as [String: Any],
-        ]
-        return [row]
+    private static func doneTasks() -> [[String: Any]] {
+        [task("d1", "Flush tank", done: true), task("d2", "Pay invoice", done: true)]
     }
 
     private static func planner() -> [String: Any] {
@@ -415,21 +387,12 @@ enum A11yFixtureData {
 
 // MARK: - Screens
 
-/// #739 and #752: the real Tasks tab, opened on one of its views.
 @MainActor
 struct A11yTasksSurface: View {
-    let initialView: TaskViewKind
-
     @State private var graph = A11yFixtureGraph.make()
-    @State private var me = A11yFixtureData.me()
 
     var body: some View {
-        TasksTab(
-            graph: graph,
-            companyId: A11yFixtureData.companyId,
-            me: me,
-            initialView: initialView
-        )
+        TasksTab(graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me())
     }
 }
 

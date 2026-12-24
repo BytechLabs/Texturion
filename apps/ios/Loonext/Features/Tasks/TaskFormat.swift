@@ -18,10 +18,12 @@ let noteFilesMax = 10
 /// Encode a picked due date as ISO 8601 WITH the zone's UTC offset at that
 /// instant (the API requires an offset-bearing string; "Z" only when the zone
 /// genuinely is UTC). Example: 2026-07-15 15:00 in America/Toronto →
-/// "2026-07-15T15:00:00-04:00". Delegates to the same formatter the due-chip
-/// windows use so the two encoders can never drift.
+/// "2026-07-15T15:00:00-04:00".
 func encodeDueAt(_ date: Date, timeZone: TimeZone = .current) -> String {
-    isoOffsetString(date, timeZone: timeZone)
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime]
+    formatter.timeZone = timeZone
+    return formatter.string(from: date)
 }
 
 /// "3:00 PM" / "Jul 8, 9:00 AM" for a due-set activity line, from the shared timestamp rule.

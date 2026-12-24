@@ -1103,11 +1103,11 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     }
   });
 
-  it("q applies a title trgm ilike (escaped)", async () => {
+  it("q applies an escaped ilike", async () => {
     const list = listStub([]);
     stubFetch(jwksRoute(auth), membersRoute(), list.route);
     await request("GET", "/v1/tasks?q=leak");
-    expect(list.calls[0].url.searchParams.get("title")).toBe("ilike.%leak%");
+    expect(list.calls[0].url.searchParams.get("task_search_text")).toBe("ilike.%leak%");
   });
 
   it("422s an unknown status value", async () => {
@@ -2246,8 +2246,8 @@ describe("POST /v1/tasks/bulk (#478)", () => {
   });
 
   it.each([
-    { q: " gutter ", predicate: "title", value: "ilike.%gutter%" },
-    { q: "T-142", predicate: "or", value: "(title.ilike.%142%,number.eq.142)" },
+    { q: " gutter ", predicate: "task_search_text", value: "ilike.%gutter%" },
+    { q: "T-142", predicate: "or", value: "(task_search_text.ilike.%142%,number.eq.142)" },
   ])("uses the list's search for $q and resolves me", async ({ q, predicate, value }) => {
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => [{ id: TASK_ID }]);
     const rpc = rpcStub(ok);

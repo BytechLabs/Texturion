@@ -35,7 +35,6 @@ import com.loonext.android.features.thread.MakeTaskSheet
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import java.time.ZoneId
 
 /**
  * #689: "New task", a task with no text or call behind it. The same sheet a
@@ -53,9 +52,7 @@ fun NewTaskSheetHost(
     contactName: String,
     onDismiss: () -> Unit,
     onCreated: () -> Unit = {},
-    initialDueOn: String? = null,
     initialAddress: String? = null,
-    zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val context = LocalContext.current
     val locale = LocalAppLocale.current
@@ -104,7 +101,6 @@ fun NewTaskSheetHost(
         companyId = companyId,
         conversationId = pickedConversation.orEmpty(),
         standalone = true,
-        initialDueOn = initialDueOn,
         customerField = {
             TextButton(onClick = { pickCustomer = true }) {
                 Text(t("contactsTasks.bookingCustomer", "name" to activeName.ifBlank { t("taskViews.pickCustomer") }))
@@ -112,7 +108,6 @@ fun NewTaskSheetHost(
         },
         customerAddress = addressSeed,
         customerReady = customerReady,
-        zone = zone,
         linked = pickedConversation != null || activeContact != null,
         tagsLoader = { TaskMutations(graph.api).tags(companyId).data },
         onCreate = { _, _, _, _, _ -> },

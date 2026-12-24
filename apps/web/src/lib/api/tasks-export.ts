@@ -31,12 +31,7 @@ export async function fetchTasksExport(
   if (!token) throw new ApiError("unauthorized", t("misc.apiSignedOut"), 401);
 
   const url = new URL(`${deps.baseUrl.replace(/\/$/, "")}/v1/tasks/export.csv`);
-  // The file is not a page of a list, and the map's flag means a different view.
-  const params = taskSearchParams(
-    { ...filters, has_location: undefined, sort: undefined },
-    undefined,
-  );
-  for (const [key, value] of Object.entries(params)) {
+  for (const [key, value] of Object.entries(taskSearchParams(filters, undefined))) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
 

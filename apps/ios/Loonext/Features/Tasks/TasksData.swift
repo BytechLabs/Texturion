@@ -150,67 +150,6 @@ func taskTagAddBody(tagId: String?, name: String?, scope: String?) -> JSONValue 
     return taskScoped(.object(object), scope: scope)
 }
 
-/// POST /v1/tasks/bulk body. Pulled out of `TasksApi.bulk` so the exact shapes
-/// (the filter keys, the null that means unassign) are testable.
-func taskBulkBody(
-    action: String,
-    ids: [String]?,
-    filters: TaskListFilters?,
-    targetUserId: String?,
-    unassign: Bool,
-    priority: String? = nil,
-    tagId: String? = nil,
-    /// #689 C: for `assign`, people ADDED to every selected task (nobody is
-    /// removed). Wins over `targetUserId`.
-    assigneeIds: [String]? = nil
-) -> JSONValue {
-    var body: [String: JSONValue] = ["action": .string(action)]
-    if let ids {
-        body["ids"] = .array(ids.map { .string($0) })
-    } else if let filters {
-        var filter: [String: JSONValue] = [:]
-        if let status = filters.status { filter["status"] = .string(status) }
-        if let assignee = filters.assignedUserId, assignee != assigneeAll {
-            filter["assigned_user_id"] = .string(assignee)
-        }
-        if filters.unassigned { filter["unassigned"] = .bool(true) }
-        if filters.overdue { filter["overdue"] = .bool(true) }
-        if let conversation = filters.conversationId { filter["conversation_id"] = .string(conversation) }
-        if let q = filters.q { filter["q"] = .string(q) }
-        if !filters.priority.isEmpty {
-            filter["priority"] = .array(filters.priority.map { .string($0) })
-        }
-        if let filterTag = filters.tagId { filter["tag_id"] = .string(filterTag) }
-        // #690: the same names the list takes, so "everything I am looking at"
-        // stays the same set.
-        if let dueBefore = filters.dueBefore { filter["due_before"] = .string(dueBefore) }
-        if let dueAfter = filters.dueAfter { filter["due_after"] = .string(dueAfter) }
-        if let contactId = filters.contactId { filter["contact_id"] = .string(contactId) }
-        if let createdBy = filters.createdBy { filter["created_by"] = .string(createdBy) }
-        if let source = filters.source { filter["source"] = .string(source) }
-        if let line = filters.sourceLineId { filter["source_line_id"] = .string(line) }
-        if filters.hasAttachments { filter["has_attachments"] = .bool(true) }
-        if filters.hasReferences { filter["has_references"] = .bool(true) }
-        if let confirmed = filters.confirmed { filter["confirmed"] = .bool(confirmed) }
-        if let scheduled = filters.scheduled { filter["scheduled"] = .bool(scheduled) }
-        if let day = filters.dueOnBefore { filter["due_on_before"] = .string(day) }
-        if let day = filters.dueOnAfter { filter["due_on_after"] = .string(day) }
-        body["filter"] = .object(filter)
-    }
-    // Explicit null is meaningful (unassign), so it is only written when the
-    // caller says so rather than whenever the id is absent.
-    if let assigneeIds, !assigneeIds.isEmpty {
-        body["assignee_ids"] = .array(assigneeIds.map { .string($0) })
-    } else if let targetUserId {
-        body["target_user_id"] = .string(targetUserId)
-    } else if unassign {
-        body["target_user_id"] = .null
-    }
-    if let priority { body["priority"] = .string(priority) }
-    if let tagId { body["tag_id"] = .string(tagId) }
-    return .object(body)
-}
-
 /// #214: the structured `address` block for POST /v1/tasks and PATCH
 /// /v1/tasks/:id. Each field trims to a JSON string-or-null; `provenance` is
 /// the enrichment's own value for a confirmed suggestion, or "manual" once the

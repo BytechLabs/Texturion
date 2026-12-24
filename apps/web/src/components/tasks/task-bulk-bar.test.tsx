@@ -1,134 +1,95 @@
 /**
  * @vitest-environment happy-dom
- *
- * #691 The bulk Delete item shows only to a member holding records.delete.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import type { Task } from "@/lib/api/types";
+
 import { TaskBulkBar } from "./task-bulk-bar";
 
-afterEach(cleanup);
+const state = vi.hoisted(() => ({ canDelete: true, people: 2 }));
+const mutate = vi.hoisted(() => vi.fn());
 
-const state = { canDelete: true };
-
-vi.mock("@/lib/hooks/use-records-delete", () => ({
-  useCanDeleteRecords: () => state.canDelete,
-}));
+vi.mock("@/lib/hooks/use-records-delete", () => ({ useCanDeleteRecords: () => state.canDelete }));
 vi.mock("@/components/inbox/member-avatar", () => ({
   MemberAvatar: () => null,
-  useMemberNames: () =>
-    new Map([
-      ["u1", "Ana"],
-      ["u2", "Ben"],
-    ]),
+  useMemberNames: () => new Map([["u1", "Ana"], ["u2", "Ben"]]),
 }));
-
 vi.mock("@/lib/api/tags", () => ({
-  useTags: () => ({
-    data: { data: [{ id: "tag-1", name: "Warranty", color: null }] },
-  }),
+  useTags: () => ({ data: { data: [{ id: "tag-1", name: "Warranty", color: null }] } }),
 }));
+vi.mock("@/lib/api/tasks", () => ({ useBulkTasks: () => ({ mutate, isPending: false }) }));
+vi.mock("@/lib/api/team", () => ({ useActiveMembers: () => Array.from({ length: state.people }) }));
 
+const tasks = [{ id: "a", labels: [] }, { id: "b", labels: [] }] as unknown as Task[];
 
 beforeEach(() => {
-  state.canDelete = true;
+  Object.assign(state, { canDelete: true, people: 2 });
+  mutate.mockReset();
 });
+afterEach(cleanup);
 
-function openMore(
-  onDelete = vi.fn(),
-  extra: {
-    onSetPriority?: (value: string) => void;
-    onAddLabel?: (value: string) => void;
-    onRemoveLabel?: (value: string) => void;
-  } = {},
-) {
-  render(
-    <TaskBulkBar
-      selection={{ mode: "ids", ids: new Set(["a"]) }}
-      loadedIds={["a"]}
-      hasMore={false}
-      pending={false}
-      onSelectLoaded={vi.fn()}
-      onSelectAllMatching={vi.fn()}
-      onClear={vi.fn()}
-      onMarkDone={vi.fn()}
-      onMarkUndone={vi.fn()}
-      onAssign={vi.fn()}
-      onDelete={onDelete}
-      onSetPriority={extra.onSetPriority ?? vi.fn()}
-      onAddLabel={extra.onAddLabel ?? vi.fn()}
-      onRemoveLabel={extra.onRemoveLabel ?? vi.fn()}
-    />,
-  );
-  fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
-  return onDelete;
+function renderBar(selected: string[] = ["a"]) {
+  const onSelectionChange = vi.fn();
+  render(<TaskBulkBar tasks={tasks} selection={new Set(selected)} onSelectionChange={onSelectionChange} />);
+  return onSelectionChange;
 }
 
-describe("TaskBulkBar assign (#689 C)", () => {
-  function renderBar(onAssign: (ids: string[]) => void) {
-    render(
-      <TaskBulkBar
-        selection={{ mode: "ids", ids: new Set(["a"]) }}
-        loadedIds={["a"]}
-        hasMore={false}
-        pending={false}
-        onSelectLoaded={vi.fn()}
-        onSelectAllMatching={vi.fn()}
-        onClear={vi.fn()}
-        onMarkDone={vi.fn()}
-        onMarkUndone={vi.fn()}
-        onAssign={onAssign}
-        onDelete={vi.fn()}
-        onSetPriority={vi.fn()}
-        onAddLabel={vi.fn()}
-        onRemoveLabel={vi.fn()}
-      />,
-    );
-  }
+const openMore = () => fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
 
-  it("lists the members, and adds everyone ticked in one call", () => {
-    const onAssign = vi.fn();
-    renderBar(onAssign);
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
-    const apply = screen.getByRole("button", { name: "Add to tasks" });
-    expect((apply as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("option", { name: "Ana" }));
-    fireEvent.click(screen.getByRole("option", { name: "Ben" }));
-    fireEvent.click(apply);
-    expect(onAssign).toHaveBeenCalledExactlyOnceWith(["u1", "u2"]);
-  });
+it("selects every task on the page, and Cancel ends selecting", () => {
+  const onSelectionChange = renderBar();
+  fireEvent.click(screen.getByRole("button", { name: "Select all 2" }));
+  expect(onSelectionChange).toHaveBeenCalledWith(new Set(["a", "b"]));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(onSelectionChange).toHaveBeenLastCalledWith(null);
 });
 
-describe("TaskBulkBar delete (#691)", () => {
-  it("hides Delete from a member without records.delete", () => {
-    state.canDelete = false;
-    openMore();
-    expect(screen.getByText("Mark not done")).toBeInstanceOf(Element);
-    expect(screen.queryByText("Delete")).toBeNull();
-  });
-
-  it("offers Delete to a member with records.delete", () => {
-    const onDelete = openMore();
-    fireEvent.click(screen.getByText("Delete"));
-    expect(onDelete).toHaveBeenCalledOnce();
-  });
+it("waits for something to be selected", () => {
+  renderBar([]);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Mark done" }).disabled).toBe(true);
 });
 
-describe("TaskBulkBar priority and labels (#693)", () => {
-  it("sets a priority and adds or removes a label for the selection", () => {
-    const onSetPriority = vi.fn();
-    const onAddLabel = vi.fn();
-    const onRemoveLabel = vi.fn();
-    openMore(vi.fn(), { onSetPriority, onAddLabel, onRemoveLabel });
-    fireEvent.click(screen.getByText("Urgent"));
-    expect(onSetPriority).toHaveBeenCalledWith("urgent");
-    expect(onAddLabel).not.toHaveBeenCalled();
-  });
+it("adds everyone ticked in one request", () => {
+  renderBar();
+  fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+  const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Add to tasks" });
+  expect(apply.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("option", { name: "Ana" }));
+  fireEvent.click(screen.getByRole("option", { name: "Ben" }));
+  fireEvent.click(apply);
+  expect(mutate.mock.calls[0][0]).toEqual({ action: "assign", assignee_ids: ["u1", "u2"], ids: ["a"] });
+});
 
-  it("#713: offers the workspace tags as one Labels control", () => {
-    openMore();
-    expect(screen.getAllByText("Tags")).toHaveLength(1);
-    expect(screen.queryByText("Add tag")).toBeNull();
-    expect(screen.queryByText("Remove label")).toBeNull();
-  });
+it("does not offer to assign when there is only one person", () => {
+  state.people = 1;
+  renderBar();
+  expect(screen.queryByRole("button", { name: "Assign" })).toBeNull();
+});
+
+it("sets a priority from More", () => {
+  renderBar();
+  openMore();
+  fireEvent.click(screen.getByText("Urgent"));
+  expect(mutate.mock.calls[0][0]).toEqual({ action: "set_priority", priority: "urgent", ids: ["a"] });
+});
+
+it("offers tags once, as one control", () => {
+  renderBar();
+  openMore();
+  expect(screen.getAllByText("Tags")).toHaveLength(1);
+});
+
+it("offers Delete only to someone who may delete records", () => {
+  renderBar();
+  openMore();
+  fireEvent.click(screen.getByText("Delete"));
+  expect(mutate.mock.calls[0][0]).toEqual({ action: "delete", ids: ["a"] });
+  cleanup();
+  state.canDelete = false;
+  renderBar();
+  openMore();
+  expect(screen.getByText("Mark not done")).toBeDefined();
+  expect(screen.queryByText("Delete")).toBeNull();
 });

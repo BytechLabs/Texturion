@@ -131,18 +131,17 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     // MARK: Evidence screenshots
 
-    /// Screenshots only, no audit: the screens of #739 #740 #744 #746 #749 #752 on
+    /// Screenshots only, no audit: Tasks, Planner and the screens of #740 #744 #746 #749 on
     /// fixture data (`A11yAuditFixtures`), in each theme, so a person can look at them.
     /// They stay out of the enforced audit lists above on purpose: a finding on a new
     /// fixture must not block the build for an evidence shot.
     func testEvidenceScreens() throws {
         for theme in ["light", "dark"] {
-            evidenceTaskCalendar(theme)
+            evidenceTasks(theme)
             evidencePlanner(theme)
             evidenceContactDetail(theme)
             evidenceCalendarSettings(theme)
             evidenceTeam(theme)
-            evidenceTaskMap(theme)
             evidenceCallingSettings(theme)
             evidenceWhatsNewMarker(theme)
         }
@@ -172,35 +171,36 @@ final class AccessibilityAuditUITests: XCTestCase {
         attach(app, "settings whatsNew", theme)
     }
 
-    /// #739: tap an empty day, then New task on that day opens with the date filled in.
-    private func evidenceTaskCalendar(_ theme: String) {
-        let app = launchEvidence("taskCalendar", theme)
+    private func evidenceTasks(_ theme: String) {
+        let app = launchEvidence("tasks", theme)
         defer { app.terminate() }
-        // Days 17 and 18 hold no task in the fixture. The calendar opens with today
-        // selected and a tap toggles selection, so today is never the day tapped.
-        // The calendar names its cells in the workspace's zone, so the label is
-        // built in that zone too.
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Toronto") ?? .current
-        var parts = calendar.dateComponents([.year, .month, .day], from: Date())
-        parts.day = parts.day == 17 ? 18 : 17
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "MMMM d"
-        let day = formatter.string(from: calendar.date(from: parts) ?? Date())
+        XCTAssertTrue(
+            element(app, labelContains: "Fix boiler").waitForExistence(timeout: 40),
+            "the tasks never appeared"
+        )
+        attach(app, "tasks list", theme)
 
-        let cell = element(app, labelContains: "\(day), 0 tasks")
-        XCTAssertTrue(cell.waitForExistence(timeout: 40), "the empty day \(day) never appeared")
-        attach(app, "taskCalendar month", theme)
-        cell.tap()
-        let create = app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH %@", "New task on")
-        ).firstMatch
-        XCTAssertTrue(create.waitForExistence(timeout: 10), "New task on the day never appeared")
-        create.tap()
-        sleep(3)
-        attach(app, "taskCalendar create", theme)
+        let showDone = app.buttons["Show done"].firstMatch
+        for _ in 0..<4 where !(showDone.exists && showDone.isHittable) { app.swipeUp() }
+        showDone.tap()
+        XCTAssertTrue(element(app, labelContains: "Flush tank").waitForExistence(timeout: 10))
+        app.swipeUp()
+        attach(app, "tasks done", theme)
+        for _ in 0..<4 { app.swipeDown() }
+
+        app.buttons["More actions"].firstMatch.tap()
+        let select = app.buttons["Select tasks"].firstMatch
+        XCTAssertTrue(select.waitForExistence(timeout: 10))
+        select.tap()
+        let row = app.buttons["Select Fix boiler"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        attach(app, "tasks select", theme)
+        app.buttons["Cancel"].firstMatch.tap()
+
+        app.buttons["Filter"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Urgent"].firstMatch.waitForExistence(timeout: 10))
+        attach(app, "tasks filter", theme)
     }
 
     /// #740: the contact page on a long history, then its Calls and Tasks lists.
@@ -265,18 +265,6 @@ final class AccessibilityAuditUITests: XCTestCase {
         )
         sleep(2)
         attach(onCall, "onCall", theme)
-    }
-
-    /// #752: the map and its pins. MapKit tiles need a moment to draw.
-    private func evidenceTaskMap(_ theme: String) {
-        let app = launchEvidence("taskMap", theme)
-        defer { app.terminate() }
-        XCTAssertTrue(
-            element(app, labelContains: "Map view").waitForExistence(timeout: 40),
-            "the map view never appeared"
-        )
-        sleep(8)
-        attach(app, "taskMap", theme)
     }
 
     /// #749: after-hours calls on voicemail, with the note naming who chose it.
@@ -448,16 +436,9 @@ final class AccessibilityAuditUITests: XCTestCase {
                 XCTAssertTrue(button.isHittable, "\(control) not hittable on inbox")
             }
         }
-        if canadianFrench && surface == "tasks" {
-            let sort = app.buttons["Trier les tâches"].firstMatch
-            XCTAssertTrue(sort.waitForExistence(timeout: 10))
-            XCTAssertTrue(app.frame.contains(sort.frame))
-            XCTAssertTrue(sort.isHittable)
-            sort.tap()
-            let priority = app.buttons["Priorité"].firstMatch
-            XCTAssertTrue(priority.waitForExistence(timeout: 10))
-            priority.tap()
-            XCTAssertEqual(sort.value as? String, "Priorité")
+        if surface == "tasks" {
+            let heading = element(app, labelContains: canadianFrench ? "En retard" : "Overdue")
+            XCTAssertTrue(heading.waitForExistence(timeout: 20), "the tasks never appeared")
         }
         if compactInbox {
             let title = canadianFrench ? "Options d’affichage" : "Display options"

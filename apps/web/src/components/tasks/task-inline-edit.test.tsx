@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EN } from "@/i18n/catalog";
 import type { Task } from "@/lib/api/types";
-import { InlineDue } from "./task-inline-edit";
+import { InlineWhen } from "./task-inline-edit";
 
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
 
@@ -18,7 +18,6 @@ vi.mock("@/lib/api/tasks", () => ({
   useUpdateTask: () => ({ mutate }),
 }));
 vi.mock("./assignee-field", () => ({ AssigneeField: () => null }));
-
 
 const task = {
   id: "t1",
@@ -42,16 +41,20 @@ function type(input: HTMLInputElement, value: string) {
 beforeEach(() => mutate.mockReset());
 afterEach(cleanup);
 
-it("includes the displayed due date in the edit button name", () => {
-  const date = "2026-11-27";
-  render(<InlineDue task={{ ...task, due_on: date }} />);
-  const label = `${date} · ${EN.tasks.anyTime}`;
-  expect(screen.getByRole("button", { name: `${label}, ${EN.tasks.changeDueAria}` }).textContent).toBe(label);
+it("says when a task is due, and that pressing it changes that", () => {
+  render(<InlineWhen task={{ ...task, due_on: "2099-11-27" }} />);
+  const button = screen.getByRole("button", { name: `Due Nov 27, 2099, ${EN.tasks.changeDueAria}` });
+  expect(button.textContent).toBe("Due Nov 27, 2099");
 });
 
-describe("InlineDue sends one PATCH", () => {
+it("takes a booking to its day in Planner", () => {
+  render(<InlineWhen task={{ ...task, scheduled_at: "2099-11-27T18:00:00Z" }} />);
+  expect(screen.getByRole("link").getAttribute("href")).toBe("/tasks/planner?day=2099-11-27");
+});
+
+describe("InlineWhen sends one PATCH", () => {
   it("not while the date is typed, once when the field is left", () => {
-    render(<InlineDue task={task} />);
+    render(<InlineWhen task={task} />);
     const input = openPicker();
     type(input, "2026-11-20T08:00");
     type(input, "2026-11-20T09:00");
@@ -67,7 +70,7 @@ describe("InlineDue sends one PATCH", () => {
   });
 
   it("once when the popover closes, and not again", () => {
-    render(<InlineDue task={task} />);
+    render(<InlineWhen task={task} />);
     const input = openPicker();
     type(input, "2026-11-21T08:00");
     type(input, "2026-11-21T10:00");
@@ -79,7 +82,7 @@ describe("InlineDue sends one PATCH", () => {
   });
 
   it("never for a half-typed value or one that did not change", () => {
-    render(<InlineDue task={task} />);
+    render(<InlineWhen task={task} />);
     const input = openPicker();
     type(input, "");
     fireEvent.blur(input);

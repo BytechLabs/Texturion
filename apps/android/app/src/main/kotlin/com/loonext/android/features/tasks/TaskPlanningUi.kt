@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,7 +74,7 @@ import java.util.Locale
 
 /**
  * #693: the pieces that draw priority, labels and repeats, shared by the list
- * row, the board card, the map card, the detail and the new-task form.
+ * row, the detail and the new-task form.
  */
 
 /** A tag's colour as a fill, or null when it has none or it will not parse. */
@@ -86,7 +87,7 @@ internal fun tagFill(hex: String?): Color? = hex?.let {
  * the common case stays quiet. Urgent takes the error tone, high the olive.
  */
 @Composable
-internal fun PriorityMark(priority: String?, modifier: Modifier = Modifier) {
+internal fun PriorityMark(priority: String?) {
     if (!TaskPriority.isFlagged(priority)) return
     val tone = if (priority == TaskPriority.URGENT) {
         MaterialTheme.colorScheme.error
@@ -94,7 +95,6 @@ internal fun PriorityMark(priority: String?, modifier: Modifier = Modifier) {
         MaterialTheme.colorScheme.secondary
     }
     Row(
-        modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -106,7 +106,7 @@ internal fun PriorityMark(priority: String?, modifier: Modifier = Modifier) {
         )
         Text(
             t(TaskPriority.labelKey(priority)),
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = tone,
             maxLines = 1,
@@ -116,14 +116,14 @@ internal fun PriorityMark(priority: String?, modifier: Modifier = Modifier) {
 
 /** The repeat glyph, for a job that is still repeating. */
 @Composable
-internal fun RepeatMark(repeat: TaskRepeat?, modifier: Modifier = Modifier) {
+internal fun RepeatMark(repeat: TaskRepeat?) {
     if (!showsRepeatIcon(repeat)) return
     val label = t("contactsTasks.repeats")
     Icon(
         Icons.Outlined.Repeat,
         contentDescription = label,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.size(IconSize.Small),
+        modifier = Modifier.size(IconSize.Small),
     )
 }
 
@@ -131,17 +131,18 @@ internal fun RepeatMark(repeat: TaskRepeat?, modifier: Modifier = Modifier) {
 @Composable
 internal fun LabelChips(labels: List<TaskLabel>, modifier: Modifier = Modifier, max: Int = 2) {
     if (labels.isEmpty()) return
-    Row(
+    FlowRow(
         modifier,
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         labels.take(max).forEach { label -> LabelChip(label.name, tagFill(label.color)) }
         val extra = labels.size - max
         if (extra > 0) {
             Text(
                 t("contactsTasks.labelMore", "count" to "$extra"),
-                fontSize = 10.5.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -164,40 +165,31 @@ internal fun LabelChip(name: String, fill: Color?, modifier: Modifier = Modifier
         }
         Text(
             name,
-            fontSize = 10.5.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 84.dp),
         )
     }
 }
 
+/** The small marks on a list row, one after another, each only when it has something to say. */
 @Composable
-internal fun TaskBadges(task: Task, modifier: Modifier = Modifier, maxLabels: Int = 2) {
-    val flagged = TaskPriority.isFlagged(task.priority)
-    val repeating = showsRepeatIcon(task.repeat)
-    if (!flagged && !repeating && task.labels.isEmpty() && !task.calendar_hold && task.confirmed_at == null) return
-    Row(
-        modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        PriorityMark(task.priority)
-        RepeatMark(task.repeat)
-        LabelChips(task.labels, max = maxLabels)
-        if (task.calendar_hold) {
-            Text(t("contactsTasks.calendarHold"), style = MaterialTheme.typography.labelSmall)
-        }
-        if (task.confirmed_at != null) {
-            Icon(
-                Icons.Outlined.EventAvailable,
-                contentDescription = t("contactsTasks.mapConfirmed"),
-                modifier = Modifier.size(IconSize.Small),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
+internal fun TaskMarks(task: Task) {
+    PriorityMark(task.priority)
+    RepeatMark(task.repeat)
+    LabelChips(task.labels)
+    if (task.calendar_hold) {
+        Text(t("contactsTasks.calendarHold"), style = MaterialTheme.typography.labelSmall)
+    }
+    if (task.confirmed_at != null) {
+        Icon(
+            Icons.Outlined.EventAvailable,
+            contentDescription = t("contactsTasks.confirmed"),
+            modifier = Modifier.size(IconSize.Small),
+            tint = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -356,27 +348,6 @@ internal fun PrioritySheet(
         selected = setOfNotNull(selected),
         onPick = onPick,
         onDismiss = onDismiss,
-    )
-}
-
-/** One workspace tag chosen from the list: the label filter and the bulk label actions. */
-@Composable
-internal fun TagChoiceSheet(
-    title: String,
-    loadTags: suspend () -> List<Tag>,
-    selectedId: String?,
-    onPick: (Tag) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var tags by remember { mutableStateOf<List<Tag>?>(null) }
-    LaunchedEffect(Unit) { tags = runCatching { loadTags() }.getOrDefault(emptyList()) }
-    OptionSheet(
-        title = title,
-        options = tags.orEmpty().map { SheetOption(it.id, it.name, tagFill(it.color)) },
-        selected = setOfNotNull(selectedId),
-        onPick = { id -> tags?.firstOrNull { it.id == id }?.let(onPick) },
-        onDismiss = onDismiss,
-        emptyText = if (tags == null) t("contactsTasks.loading") else t("contactsTasks.noLabelsYet"),
     )
 }
 
@@ -871,7 +842,7 @@ internal fun RepeatLine(repeat: TaskRepeat, modifier: Modifier = Modifier) {
 internal fun BulkLabelSheet(
     title: String,
     loadTags: suspend () -> List<Tag>,
-    selectedLabelIds: List<List<String>>?,
+    selectedLabelIds: List<List<String>>,
     onAdd: (Tag) -> Unit,
     onRemove: (Tag) -> Unit,
     onDismiss: () -> Unit,

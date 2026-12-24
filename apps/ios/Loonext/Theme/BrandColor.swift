@@ -115,9 +115,6 @@ enum BrandColor {
     /// Ink on a lime fill (fixed — lime is light in both themes).
     static let onLime = Color(hex: 0x1A1A1A)
 
-    /// Fixed contrast for map stop numbers over raster tiles in either theme.
-    static let mapPin = Color(hex: 0x666666)
-
     /// Pale lime chip ("New lead").
     static let limeChip = adaptive(light: 0xD8F5AC, dark: 0x3E3E3E)
     static let onLimeChip = adaptive(light: 0x1A1A1A, dark: 0xBDEE6B)

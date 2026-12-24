@@ -4,7 +4,6 @@ final class PermissionStringsTests: XCTestCase {
     func testPermissionPromptsAreBundledInEnglishAndFrench() throws {
         let keys = [
             "NSMicrophoneUsageDescription",
-            "NSLocationWhenInUseUsageDescription",
             "NSContactsUsageDescription",
             "NSFaceIDUsageDescription",
         ]

@@ -21,7 +21,7 @@ describe("fetchTasksExport (#745)", () => {
     );
     const out = await fetchTasksExport(
       "co-1",
-      { status: "open", assigned_user_id: "me", has_location: true, sort: "due" },
+      { status: "open", assigned_user_id: "me" },
       d,
     );
     const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
@@ -30,7 +30,6 @@ describe("fetchTasksExport (#745)", () => {
     expect(parsed.pathname).not.toContain("/v1/exports");
     expect(parsed.searchParams.get("status")).toBe("open");
     expect(parsed.searchParams.get("assigned_user_id")).toBe("me");
-    expect(parsed.searchParams.has("has_location")).toBe(false);
     expect(parsed.searchParams.has("cursor")).toBe(false);
     expect((init.headers as Record<string, string>)["X-Company-Id"]).toBe("co-1");
     expect(out.filename).toBe("tasks.csv");

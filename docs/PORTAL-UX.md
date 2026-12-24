@@ -87,7 +87,7 @@ Every keyboard action is **also reachable by click** (rail, row-hover actions, t
 | **Conversation inbox** (new/open/waiting/closed, spam, tags, assignment, unread) | `Inbox` destination → context column | Statuses = `Open · Waiting · Closed` segmented control + `Spam` filter. Tags, assignee chip, unread petrol dot render inline on each row. |
 | **For-you focus queue** | `For you` destination (default landing) | Renders `api_for_you`: **Triage** (unassigned leads to dispatch), **Waiting on you** (your open/waiting, urgency-sorted), **My tasks** (overdue/soon). Missed-call text-backs appear as typed cards inline. |
 | **Message thread** (SMS+MMS, notes, mark message Done, promote-to-Task, attachments) | Stage column when a conversation is open | Bubbles, delivery receipts, day divider, amber internal notes, inline task/stage events, per-message Done + promote actions. |
-| **Tasks** (list + board + calendar + map, detail: title/assignee/due, discussion) | `Tasks` destination | View switch in the Tasks header. Task detail opens as a **drawer** over the list (also `?task=` deep-link). Surfaced in For-You as `my_tasks` and via promote-to-task. Back-links to source conversation. |
+| **Tasks** (one list grouped by day, detail: title/assignee/due, discussion) | `Tasks` destination | Task detail opens as a **drawer** over the list (also `?task=` deep-link). Surfaced in For-You as `my_tasks` and via promote-to-task. Back-links to source conversation. |
 | **Contacts** (list, detail, import/export) | `Contacts` destination | Detail carries history + tags; reachable from a thread header's person icon. CSV import/export. |
 | **Templates / saved replies** | `Templates` destination + composer picker | Managed as a library; inserted inline from the composer or ⌘K → Send template. |
 | **Multiple Numbers** | `Numbers` destination + Settings → Numbers | Thread footer names which line is on the wire (`Sending as Main line · (512) 555-0193`). Each number carries its own inbound routing + missed-call/after-hours rules. |
@@ -143,15 +143,12 @@ Three-pane: sidebar · conversation list · thread (+ optional drawer).
 - **Stream:** inbound bubbles (white, hairline, top-left clipped), outbound bubbles (petrol), day divider, delivery receipts (`✓ Delivered · 2:44 PM · Joe`), MMS attachment tiles with caption, **amber internal notes** (`internal, not sent`, distinct from customer-visible), and inline **events**: `Joe made a task · Emergency water heater · due today 5 PM`, and the auto-lifted-fact event `Address saved to job from Dana's text — 214 Marlow St` (grafted from `jobs` — a *confirmed* one-tap event, never silent parsing). A promoted message carries a small `Task` chip in its meta (grafted from `command`).
 - **Composer:** `Reply · Note` tabs (Note tab tints amber), a focus-ringed box, tools (`Templates`, `Attach`, emoji), the petrol send button, and a footer line: `Sending as Main line · (512) 555-0193 · Reply R · Done E · Next J` — naming the number on the wire and teaching the keyboard loop.
 
-**Context drawer (grafted from `hybrid`, ~300px, slide-in, no route change):** contact details (name, number, tags, `View contact`), **this conversation's Tasks** (checkable, with due + assignee, `Board ↗` jump), and an **attachments gallery**. Auto-collapses below ~1100px to the header toggle so the thread keeps a comfortable measure.
+**Context drawer (grafted from `hybrid`, ~300px, slide-in, no route change):** contact details (name, number, tags, `View contact`), **this conversation's Tasks** (checkable, with due + assignee), and an **attachments gallery**. Auto-collapses below ~1100px to the header toggle so the thread keeps a comfortable measure.
 
 ### 3.3 Tasks
 
-- Context column = the task list; header carries a `List · Board · Calendar · Map` view switch.
-- **List:** grouped by due (Overdue / Today / This week / Later), each row: checkbox, title, assignee avatar, due chip, source-conversation link.
-- **Board:** columns by status or pipeline stage (drag = PATCH), single-accent.
-- **Calendar / Map:** scheduled tasks by date / by job address (Map uses the auto-lifted address facts).
-- **Task detail** opens as a **drawer** over whichever view: editable title / assignee / due, a **discussion** thread, attachments, and a back-link to the source conversation. Reachable from the thread's context-drawer task list too.
+- **One list** (D181), grouped by day (Overdue / Today / Tomorrow / This week / Next week / Later / No date), each row: checkbox, title, customer and address, date, assignee avatars.
+- **Task detail** opens as a **drawer** over the list: editable title / assignee / due, a **discussion** thread, attachments, and a back-link to the source conversation. Reachable from the thread's context-drawer task list too.
 
 ### 3.4 Contacts
 

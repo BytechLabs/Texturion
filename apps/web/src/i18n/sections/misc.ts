@@ -290,13 +290,6 @@ export const miscEn = {
   pushTurnOffFailed: "We couldn't turn off notifications. Try again in a moment.",
   pushNotConfigured: "Notifications aren't configured yet. Try again later.",
 
-  /* The Map view with no tile provider configured (lib/maps/basemap.ts).
-     Names the state and who fixes it, and does not apologise for a bug —
-     this is a setting an owner can complete, not a fault. */
-  mapNoBasemap:
-    "Task pins are exact. The street background needs a map provider " +
-    "configured, which an owner can do in one setting.",
-
   /* ── The shared formatters (lib/format/*) ─────────────────────────────────
      Every list row in the product renders through these, which is why they
      live in the section for words more than one surface says rather than in
@@ -617,10 +610,6 @@ export const miscFr: Translated<typeof miscEn> = {
     "Impossible de désactiver les notifications. Réessayez dans un moment.",
   pushNotConfigured:
     "Les notifications ne sont pas encore configurées. Réessayez plus tard.",
-
-  mapNoBasemap:
-    "Les repères des tâches sont exacts. Le fond de carte exige un " +
-    "fournisseur de tuiles, qu'un propriétaire peut configurer en un réglage.",
 
   // --- Les formateurs partagés ----------------------------------------------
   unknownContact: "Inconnu",

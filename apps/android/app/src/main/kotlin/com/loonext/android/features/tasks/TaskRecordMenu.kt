@@ -1,11 +1,7 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.material3.AlertDialog
 import com.loonext.android.ui.common.ConfirmDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,19 +25,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
-/**
- * #712: a task's action menu, for every place a task is drawn as a row, a card or
- * a calendar entry. A host that can offer it provides this; a view that finds none
- * simply has no long-press menu.
- *
- * It is a composable lambda rather than a pile of parameters because the list, the
- * board and the calendar are three screens deep and each would otherwise carry the
- * same six callbacks only to hand them to one menu.
- */
-internal val LocalTaskMenu =
-    compositionLocalOf<(@Composable (task: Task, expanded: Boolean, onDismiss: () -> Unit) -> Unit)?> { null }
-
-/** The link a task opens at on the web: the tasks board with the drawer on that task. */
+/** The link a task opens at on the web: the task list with the drawer on that task. */
 internal fun taskLink(origin: String, taskId: String): String =
     "$origin/tasks?task=${java.net.URLEncoder.encode(taskId, "UTF-8")}"
 

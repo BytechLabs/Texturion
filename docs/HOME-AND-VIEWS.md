@@ -51,53 +51,14 @@ lowest-upkeep shape at build (prefer deriving over a new heavy table; a small `n
 table with `user_id, type, entity refs, created_at, read_at` is acceptable and simplest to render).
 This is secondary to /for-you; do not over-invest.
 
-## D25. Tasks page — four switchable views
+## D25. Tasks page
 
-/tasks has a view switcher (segmented control, URL-state `?view=`), each clean and calm:
-
-1. **List** (default) — rows: title, linked conversation/contact, assignee, status pill, due,
-   quiet meta; filters (assignee/status/due/overdue/unassigned) as one-glance chips (no fly-out).
-2. **Board** (kanban) — drag a card to change state (optimistic + undo; keyboard-accessible move as
-   well); card shows title + assignee avatar + due + a link glyph to its conversation. Calm columns,
-   border-first, petrol only on the active/over state.
-   - **Status reconciliation with D17's derived model (important).** D17/TASKS.md gives a task **no
-     stored status column** — completion is *derived* from `messages.done_at`, so MVP has only two
-     states: **To do (open) → Done**. The richer **To do → In progress → Waiting → Done** board is a
-     **fast-follow** that requires the deferred "richer status" decision (TASKS.md T9): it adds a
-     stored `task_status` distinct from message-completion (the `Done` column would still be driven by
-     `messages.done_at`, but In-progress/Waiting are task-owned metadata). **Until that decision is
-     ratified, the Board ships two columns (To do / Done)** where moving a card to/from Done calls the
-     source message's `PATCH /v1/messages/:id {done}` (the same derived path as every other view). Do
-     not build a stored multi-status column ahead of the T9 decision.
-3. **Calendar** — month/week by `due_at`; tasks as chips on their day; click → task detail; drag to
-   reschedule (optimistic). This is the scheduling view; a separate Gantt/timeline is intentionally
-   NOT built (enterprise-PM bloat for this ICP — calendar covers scheduling).
-4. **Map** — tasks plotted at their conversation→contact address; a pin per task (clustered when
-   dense), click → peek card → open task; "near me" uses the browser geolocation (optional, prompted
-   only on tap). The field-service differentiator: see the day's jobs on a map.
-
-Every view links back to the source message + conversation, and reflects the D14 bidirectional
-message⇄task done-sync.
-
-### Map view — technology (lowest upkeep, BINDING)
-
-- **Display:** Leaflet + OpenStreetMap raster tiles — NO API key, free, self-attributed. (React
-  wrapper: react-leaflet, a small client-only island; the tasks map view is not SSR/LCP-critical.)
-  No Google Maps / Mapbox (API keys, per-load cost, upkeep).
-- **Geocoding:** the map uses coordinates cached on contacts and tasks. Automatic
-  address lookup is paused (#802). New and changed addresses stay pending until
-  a service that permits personal addresses and display on the current maps is selected.
-- Contacts without a geocodable address simply don't appear on the map (shown in a small "no
-  location" count); never block a task on geocoding.
+Replaced by D181 in `docs/DECISIONS.md`: one list grouped by day, on every device.
 
 ## Build fit
 
-- Backend adds: `contacts.lat/lng/geocoded_at/geocode_status` and geocoding cron jobs.
-  The tasks list/board/calendar/map all read the existing tasks API with
-  view-appropriate query params (status grouping, due-range, has-location). The **/for-you** and
+- The **/for-you** and
   notifications read models are mostly queries over existing tables (assignments, tasks,
   conversation unread, conversation_events) — prefer derived queries over new heavy tables.
-- Frontend adds: `/for-you` page, the bell/notifications popover, the `/tasks` view switcher +
-  the four views (Board/Calendar/Map are client islands; List is the default calm table).
-  `react-leaflet` + `leaflet` are the only new deps (map view only, lazy-loaded).
+- Frontend adds: `/for-you` page and the bell/notifications popover.
 - All calm/Wealthsimple, mobile-first, reduced-motion, AA, realtime.

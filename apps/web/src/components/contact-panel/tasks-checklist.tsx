@@ -13,7 +13,7 @@ import {
   PriorityMark,
   RepeatMark,
 } from "@/components/tasks/task-planning-ui";
-import { InlineAssignee, InlineDue } from "@/components/tasks/task-inline-edit";
+import { InlineAssignee, InlineWhen } from "@/components/tasks/task-inline-edit";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
@@ -169,7 +169,7 @@ function TaskRow({
         if (target.closest("button, [data-task-quick-edits]")) return;
         openTask(task.id);
       }}
-      className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors duration-150 ease-out hover:bg-app-hover"
+      className="group/task flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors duration-150 ease-out hover:bg-app-hover"
     >
       <Checkbox
         checked={done}
@@ -201,7 +201,7 @@ function TaskRow({
           className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5"
         >
           <InlineAssignee task={task} />
-          <InlineDue task={task} />
+          <InlineWhen task={task} />
           <PriorityMark priority={task.priority} />
           <RepeatMark repeat={task.repeat} />
           <LabelChips labels={task.labels} />

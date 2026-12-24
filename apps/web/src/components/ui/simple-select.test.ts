@@ -29,8 +29,6 @@ const RADIO_MENU_EXCEPTIONS: Record<string, string> = {
     "the inbox display menu combines a density choice and a desktop layout toggle",
   "components/shell/member-menu.tsx":
     "the account menu theme choice, inside a menu of actions",
-  "components/tasks/task-status-picker.tsx":
-    "the status pill on a task row: the pill is the trigger",
   "components/thread/panel-width.tsx":
     "the thread panel width, inside its options menu",
   "components/thread/thread-header.tsx":

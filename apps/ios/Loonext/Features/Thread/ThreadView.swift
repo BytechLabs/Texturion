@@ -2648,7 +2648,7 @@ struct MakeTaskSheet: View {
     @State private var crew: [String] = []
     @State private var crewCapHit = false
     @State private var due: Date?
-    @State private var dateOnly: Bool
+    @State private var dateOnly = false
     @State private var dueSuggested = false
     @State private var duePickerOpen = false
     @State private var addr = AddressFieldValues()
@@ -2699,7 +2699,6 @@ struct MakeTaskSheet: View {
         contactName: String,
         locale: String,
         onDismiss: @escaping @MainActor () -> Void,
-        initialDueOn: String? = nil,
         initialAddress: String? = nil
     ) {
         self.controller = controller
@@ -2720,10 +2719,7 @@ struct MakeTaskSheet: View {
             _title = State(initialValue: "")
         }
         _description = State(initialValue: source.voicemail?.description ?? "")
-        // A prefilled due opens More so the day it chose is on screen (#739).
-        _moreOpen = State(initialValue: !source.isStandalone || initialDueOn != nil)
-        _due = State(initialValue: initialDueOn.flatMap { taskDay($0) })
-        _dateOnly = State(initialValue: initialDueOn != nil)
+        _moreOpen = State(initialValue: !source.isStandalone)
         _customerAddress = State(initialValue: initialAddress)
         if let initialAddress {
             var address = AddressFieldValues()
@@ -3300,7 +3296,7 @@ struct MakeTaskSheet: View {
         guard let due else {
             return AppStrings.translate(locale, "thread.addDueDate")
         }
-        return dueSentenceTime(isoOffsetString(due, timeZone: .current))
+        return dueSentenceTime(encodeDueAt(due))
     }
 
     /// #220: wipe every address field and drop the provenance badge in one tap

@@ -4,8 +4,8 @@ import SwiftUI
 /// lines, pulsing where the content will land so the screen does not jump when it
 /// arrives (web: `ListSkeleton`). First load only, never on a realtime update.
 ///
-/// A skeleton shaped like a thread, a board, a map or a calendar is not a list and a
-/// detail page loading one record keeps the centred spinner; the guard names those.
+/// A skeleton shaped like a thread is not a list and a detail page loading one record keeps
+/// the centred spinner; the guard names those.
 struct ListSkeleton: View {
     let rows: Int
     var avatar: Bool

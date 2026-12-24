@@ -80,18 +80,6 @@ const SURFACES = {
       "The iOS twin: `DragGesture(minimumDistance: 0)` treats a press that did " +
       "not move as a tap, and two taps anchor and finish the mark.",
   },
-  "apps/ios/Loonext/Features/Tasks/TaskBoard.swift": {
-    alternative: ".accessibilityLabel(moveLabel)",
-    why:
-      "D25's kanban board: a card is `.draggable(task.id)` and dropping it on " +
-      "the other column runs the same PATCH as the arrow button in its " +
-      "corner. The arrow is the single-pointer path, and it is the ONLY path " +
-      "for VoiceOver, which cannot perform a drag at all. The card's own file " +
-      "already said so in a comment — a sentence, which is not a control. " +
-      "Pinned on the accessibility label rather than on `onMove`, because a " +
-      "button that moves the task while announcing nothing is the failure " +
-      "this clause is actually about.",
-  },
 };
 
 const problems = [];

@@ -5,6 +5,7 @@ import com.loonext.android.core.net.ApiClient
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.UUID
@@ -141,6 +142,10 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         companyId,
     )
 }
+
+/** The workspace's zone, or the phone's when the id is missing or unknown. */
+internal fun workspaceZone(id: String?): ZoneId =
+    id?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
 
 internal fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 

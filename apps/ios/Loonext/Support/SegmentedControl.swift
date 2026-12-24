@@ -1,23 +1,13 @@
 import SwiftUI
 
-/// One choice in a `SegmentedControl`: a title, an icon, or both. An icon-only choice
-/// still needs an `accessibilityLabel` so VoiceOver can say what it is.
+/// One choice in a `SegmentedControl`.
 struct SegmentedOption<Value: Hashable> {
     let value: Value
-    var title: String?
-    var systemImage: String?
-    var accessibilityLabel: String?
+    let title: String
 
-    init(
-        _ value: Value,
-        title: String? = nil,
-        systemImage: String? = nil,
-        accessibilityLabel: String? = nil
-    ) {
+    init(_ value: Value, title: String) {
         self.value = value
         self.title = title
-        self.systemImage = systemImage
-        self.accessibilityLabel = accessibilityLabel
     }
 }
 
@@ -106,36 +96,28 @@ struct SegmentedControl<Value: Hashable>: View {
             segmentLabel(option, isSelected: isSelected)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(option.accessibilityLabel ?? option.title ?? "")
+        .accessibilityLabel(option.title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     private func segmentLabel(_ option: SegmentedOption<Value>, isSelected: Bool) -> some View {
         let tight = size == .compact
         let minHeight: CGFloat = tight ? 32 : 36
-        return HStack(spacing: 5) {
-            if let systemImage = option.systemImage {
-                Image(systemName: systemImage)
-                    .font(.scaled(tight ? IconSize.small : IconSize.standard, weight: .medium))
-            }
-            if let title = option.title {
-                Text(title)
-                    .font(.golos(tight ? 12 : 12.5, weight: .semibold))
-                    .monospacedDigit()
-                    .multilineTextAlignment(.center)
-                    .lineLimit(labelLines)
-            }
-        }
-        .foregroundStyle(isSelected ? BrandColor.paper : BrandColor.muted700)
-        .frame(maxWidth: fill ? CGFloat.infinity : nil)
-        .padding(.horizontal, horizontalPadding ?? (tight ? 12 : 14))
-        .padding(.vertical, tight ? 7 : 9)
-        .frame(
-            minWidth: minSegmentWidth,
-            minHeight: minSegmentHeight ?? (labelLines > 1 ? 44 : minHeight)
-        )
-        .background(isSelected ? BrandColor.ink : Color.clear, in: Capsule())
-        .contentShape(Capsule())
+        return Text(option.title)
+            .font(.golos(tight ? 12 : 12.5, weight: .semibold))
+            .monospacedDigit()
+            .multilineTextAlignment(.center)
+            .lineLimit(labelLines)
+            .foregroundStyle(isSelected ? BrandColor.paper : BrandColor.muted700)
+            .frame(maxWidth: fill ? CGFloat.infinity : nil)
+            .padding(.horizontal, horizontalPadding ?? (tight ? 12 : 14))
+            .padding(.vertical, tight ? 7 : 9)
+            .frame(
+                minWidth: minSegmentWidth,
+                minHeight: minSegmentHeight ?? (labelLines > 1 ? 44 : minHeight)
+            )
+            .background(isSelected ? BrandColor.ink : Color.clear, in: Capsule())
+            .contentShape(Capsule())
     }
 }
 
@@ -152,8 +134,8 @@ struct SegmentedControl<Value: Hashable>: View {
         )
         SegmentedControl(
             options: [
-                SegmentedOption(0, systemImage: "list.bullet", accessibilityLabel: "List"),
-                SegmentedOption(1, systemImage: "map", accessibilityLabel: "Map"),
+                SegmentedOption(0, title: "Messages"),
+                SegmentedOption(1, title: "Calls"),
             ],
             selection: $choice,
             fill: false

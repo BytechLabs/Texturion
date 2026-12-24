@@ -659,8 +659,8 @@ struct TaskDetailView: View {
         )
     }
 
-    /// #712: the task's one action list, the same one the list row, the board card and
-    /// the calendar entry draw. A record with nothing allowed has no menu.
+    /// #712: the task's one action list, the same one the list row draws. A record with
+    /// nothing allowed has no menu.
     private func overflowActions(_ detail: TaskDetail) -> [RecordAction] {
         taskActions(
             TaskActionsInput(

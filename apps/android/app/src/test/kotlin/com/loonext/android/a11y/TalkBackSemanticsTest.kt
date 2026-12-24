@@ -23,7 +23,6 @@ import com.loonext.android.features.inbox.InboxAuditBody
 import com.loonext.android.features.auth.AuthFrontDoorPreviewBody
 import com.loonext.android.features.auth.AuthScreen
 import com.loonext.android.features.calls.ControlCircle
-import com.loonext.android.features.tasks.FilterPill
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.features.thread.MessageBubble
 import com.loonext.android.ui.common.spokenTime
@@ -80,17 +79,6 @@ class TalkBackSemanticsTest {
         show { InitialsAvatar("Priya Natarajan") }
         val nodes = compose.onAllNodes(hasText("PN"), useUnmergedTree = false).fetchSemanticsNodes()
         assertTrue("initials must not be exposed to a screen reader", nodes.isEmpty())
-    }
-
-    @Test fun `a filter pill says it is a button and which one is on`() {
-        show {
-            FilterPill("Open", selected = true, onClick = {})
-            FilterPill("Mine", selected = false, onClick = {})
-        }
-        compose.onNodeWithText("Open").assert(hasRole(Role.Button))
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
-        compose.onNodeWithText("Mine")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
     }
 
     @Test fun `an in-call toggle says whether it is on`() {

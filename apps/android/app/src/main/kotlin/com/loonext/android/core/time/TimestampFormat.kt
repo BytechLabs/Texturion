@@ -70,6 +70,13 @@ object TimestampFormat {
     fun clock(at: LocalTime, locale: String? = null): String =
         clock(at.atDate(java.time.LocalDate.EPOCH).atZone(ZoneId.of("UTC")), locale)
 
+    /** "9 AM", "5:30 PM" or "9 h": the minutes only when there are some. */
+    fun shortClock(at: ZonedDateTime, locale: String? = null): String = when {
+        at.minute > 0 -> clock(at, locale)
+        isFrench(tagOf(locale)) -> "${at.hour} h"
+        else -> at.format(DateTimeFormatter.ofPattern("h a", Locale.ENGLISH))
+    }
+
     fun compactWallHour(hour: Int, locale: String?): String {
         if (locale == MessageLocale.FR_CA) return "$hour h"
         val twelve = if (hour % 12 == 0) 12 else hour % 12
@@ -103,9 +110,13 @@ object TimestampFormat {
         return "${name.replaceFirstChar { it.titlecase(tagOf(locale)) }} ($city)"
     }
 
-    /** "Aug 12", or "12 août": a day near enough that its year goes without saying. */
-    fun shortDate(date: LocalDate, locale: String? = null): String =
-        draw(date, tagOf(locale), "MMM d", "d MMM")
+    /** "Aug 12" or "12 août", with [includeYear] for a day whose year does not go without saying. */
+    fun shortDate(date: LocalDate, locale: String? = null, includeYear: Boolean = false): String =
+        if (includeYear) {
+            draw(date, tagOf(locale), "MMM d, yyyy", "d MMM yyyy")
+        } else {
+            draw(date, tagOf(locale), "MMM d", "d MMM")
+        }
 
     fun weekdayDate(date: LocalDate, includeYear: Boolean, locale: String? = null): String =
         if (includeYear) {

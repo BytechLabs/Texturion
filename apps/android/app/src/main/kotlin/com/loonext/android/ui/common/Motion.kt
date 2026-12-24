@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -91,17 +92,14 @@ fun SkeletonBlock(
 /** A list-row skeleton in the app's row grammar: avatar circle + one or two lines. */
 @Composable
 private fun SkeletonListRow(
-    modifier: Modifier = Modifier,
-    avatar: Boolean = true,
-    lines: Int = 2,
+    avatar: Boolean,
+    avatarSize: Dp,
+    lines: Int,
+    padding: PaddingValues,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 15.dp, vertical = 12.dp),
-    ) {
+    Row(Modifier.fillMaxWidth().padding(padding)) {
         if (avatar) {
-            SkeletonBlock(40.dp, 40.dp, shape = CircleShape)
+            SkeletonBlock(avatarSize, avatarSize, shape = CircleShape)
             Spacer(Modifier.width(11.dp))
         }
         Column {
@@ -123,7 +121,7 @@ private fun SkeletonListRow(
  * real list is carded. The web twin is
  * `apps/web/src/components/ui/list-skeleton.tsx`.
  *
- * A skeleton shaped like a board, a calendar, a map or a thread is not a list
+ * A skeleton shaped like a thread or a chart is not a list
  * and keeps its own markup, each named in `ListSkeletonGuardTest`.
  */
 @Composable
@@ -133,6 +131,8 @@ fun SkeletonList(
     avatar: Boolean = true,
     lines: Int = 2,
     label: String? = null,
+    avatarSize: Dp = 40.dp,
+    rowPadding: PaddingValues = PaddingValues(horizontal = 15.dp, vertical = 12.dp),
 ) {
     Column(
         modifier.then(
@@ -144,7 +144,7 @@ fun SkeletonList(
         ),
     ) {
         repeat(rows) {
-            SkeletonListRow(avatar = avatar, lines = lines)
+            SkeletonListRow(avatar, avatarSize, lines, rowPadding)
         }
     }
 }

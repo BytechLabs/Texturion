@@ -45,14 +45,12 @@ advertising, and none is sold.
 | Audio → Voice or sound recordings | Yes | Yes | App functionality (voicemail) |
 | Files and docs | Yes | Yes | App functionality (attachments; a spreadsheet or vCard the user imports contacts from) |
 | Contacts | Yes | Yes | App functionality |
-| Location → Approximate location | Yes | Yes | App functionality (job map); Fraud prevention, security, and compliance (#236 signed-in devices) |
+| Location → Approximate location | Yes | Yes | App functionality (job addresses are geocoded to a point); Fraud prevention, security, and compliance (#236 signed-in devices) |
 | App activity → Other actions | Yes | Yes | App functionality (call history) |
 | App info and performance → Crash logs | Yes | Yes | Diagnostics |
 | App info and performance → Diagnostics | Yes | Yes | Diagnostics |
 
-**Precise location: No.** Job addresses are geocoded to a point and the map's
-location button uses `ACCESS_COARSE_LOCATION`. We never request
-`ACCESS_FINE_LOCATION`.
+**Precise location: No.** The app requests no location permission.
 
 **Financial info: No.** Stripe holds the card; we store customer and
 subscription identifiers only.
@@ -129,11 +127,6 @@ attached:
 - **`BLUETOOTH_CONNECT`** — routes call audio to a headset, which is how a call
   is taken in a van. Asked at call time, and a refusal only means the call plays
   through the phone.
-
-### `ACCESS_COARSE_LOCATION`
-
-The job map's "my location" button, and nothing else. Asked only when that
-button is tapped. `ACCESS_FINE_LOCATION` is never requested.
 
 ---
 

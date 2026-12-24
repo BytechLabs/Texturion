@@ -1,6 +1,7 @@
 import { SELF_DOWNGRADE_ACK } from "@loonext/shared";
 import type { AssignableRole } from "@loonext/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { useCompanyId } from "@/lib/company/provider";
 
@@ -25,6 +26,18 @@ export function useMembers() {
     queryFn: () => apiFetch<Page<Member>>("/v1/members", { companyId }),
     staleTime: 5 * 60_000,
   });
+}
+
+/** Everyone who can be given work. */
+export function useActiveMembers(): Member[] {
+  const { data } = useMembers();
+  return useMemo(() => (data?.data ?? []).filter((member) => member.deactivated_at === null), [data]);
+}
+
+/** Whether to show who has what. Assumed until it's known, so a crew's screen doesn't move when the names arrive. */
+export function useHasTeammates(): boolean {
+  const known = useMembers().data !== undefined;
+  return useActiveMembers().length > 1 || !known;
 }
 
 /** PATCH /v1/members/:id — change an assignable role. */

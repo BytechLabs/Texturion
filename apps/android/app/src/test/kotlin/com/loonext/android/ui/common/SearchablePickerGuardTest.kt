@@ -61,7 +61,7 @@ class SearchablePickerGuardTest {
         roster = listOf(
             GuardException("ui/common/CountryField.kt", typable, 1, "The country field: free text that also suggests, so an off-list value such as an enrichment's CA is still accepted as typed."),
             GuardException("features/compose/Composer.kt", sheet, 1, "The composer's inserters, saved replies and mentions: they put text in the message and choose no setting."),
-            GuardException("features/tasks/TaskFiltersUi.kt", sheet, 1, "The task filter sheet: several filters at once, one of which searches customers."),
+            GuardException("features/tasks/ContactPickerSheet.kt", sheet, 1, "Picking a customer: the results are searched on the server per keystroke, not a fixed list."),
             GuardException("features/tasks/TaskLinksUi.kt", sheet, 1, "Linking a customer to a task: the results are searched on the server per keystroke, not a fixed list."),
             GuardException("features/tasks/MemberPickerSheet.kt", sheet, 1, "The multi-select assignee sheet: several people ticked and one Apply, which a single-choice picker does not do."),
         ),

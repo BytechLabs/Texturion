@@ -4,8 +4,8 @@ import XCTest
 ///
 /// The app drew selects as a system `Picker` in twenty places and as a `Menu` of buttons in
 /// a dozen more, with the role's description wrapped inside the closed control. This fails
-/// on a system `Picker` outside `Support/SelectField.swift`, unless named below. The two
-/// files named are Form rows, where the system draws the row's own title beside the value.
+/// on a system `Picker` outside `Support/SelectField.swift`, unless named below. The one
+/// file named is Form rows, where the system draws the row's own title beside the value.
 ///
 /// A `Menu` of buttons that assign a value is a select drawn by hand: this fails on a
 /// `Menu` whose `Button` sets a binding or state to something other than `true` or `false`
@@ -31,8 +31,6 @@ final class SelectFieldPatternGuardTests: XCTestCase {
         ],
         exceptions: [
             PatternException(file: "Features/Inbox/InboxTab.swift", rule: "system Picker", reason: "The inbox filter sheet: Form rows, where the system draws the row's title beside the value."),
-            PatternException(file: "Features/Tasks/TaskFilterSheet.swift", rule: "system Picker", reason: "The task filter sheet: Form rows, where the system draws the row's title beside the value."),
-            PatternException(file: "Features/Tasks/TasksTab.swift", rule: "Menu that sets a value", reason: "The sort chip in the filter bar: a sort order is a view setting shown as a chip beside the filters, not a field."),
             PatternException(file: "Features/Contacts/ContactsTab.swift", rule: "Menu that sets a value", reason: "The import button: it picks which file type to open, then runs the importer. An action, not a stored choice."),
             PatternException(file: "Features/Compose/Composer.swift", rule: "Menu that sets a value", reason: "The composer actions menu opens a note or text draft alongside attachments and quotes."),
             PatternException(file: "Features/Tasks/TaskLinksSection.swift", rule: "Menu that sets a value", reason: "The add-link button: each row opens the task picker for that relation. An action, not a stored choice."),

@@ -35,6 +35,7 @@ describe(navRowsFor, () => {
         "/inbox",
         "/calls",
         "/tasks",
+        "/tasks/planner",
         "/contacts",
       ]);
     }

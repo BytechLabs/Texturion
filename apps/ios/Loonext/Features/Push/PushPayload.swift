@@ -274,6 +274,7 @@ enum PushRoute: Equatable, Sendable {
     case thread(conversationId: String, taskId: String? = nil, messageId: String? = nil)
     /// A task with no thread behind it: its own page carries the same panel.
     case task(taskId: String)
+    case tasks
     case calls(sessionId: String?, transferId: String? = nil)
     case callback(number: String, companyId: String, userId: String)
     case settings(section: SettingsSection?)
@@ -323,7 +324,10 @@ func parsePushRoute(url: String?) -> PushRoute? {
     if segments.first == "inbox" {
         return .inbox
     }
-    if segments.count >= 2, segments[0] == "tasks" {
+    if segments.first == "tasks" {
+        if let taskId = queryParam(url: normalized, name: "task") { return .task(taskId: taskId) }
+        // Planner and saved views have no screen of their own to land on.
+        guard segments.count >= 2, segments[1] != "planner", segments[1] != "views" else { return .tasks }
         return .task(taskId: segments[1])
     }
     if segments.first == "calls" {

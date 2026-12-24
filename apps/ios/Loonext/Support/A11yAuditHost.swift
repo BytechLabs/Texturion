@@ -19,8 +19,6 @@ enum A11yAuditSurface: String, CaseIterable {
     case settingsSearch
     case account
     case trash
-    /// #739: the Tasks calendar, month view, on dated fixture tasks.
-    case taskCalendar
     /// #740: a contact with a long history on the redesigned contact page.
     case contactDetail
     /// #744: the Calendar settings card with both ways to connect.
@@ -29,8 +27,6 @@ enum A11yAuditSurface: String, CaseIterable {
     case team
     /// #746: the on-call picker, which lives in Hours rather than Team.
     case onCall
-    /// #752: the Tasks map with pinned jobs around downtown Toronto.
-    case taskMap
     case planner
     /// #749: the Calling settings, with after-hours calls on voicemail and the note
     /// saying who chose it.
@@ -82,7 +78,7 @@ struct A11yAuditHost: View {
         case .calls:
             callLogFixture()
         case .tasks:
-            tasksListFixture()
+            A11yTasksSurface()
         case .contacts:
             contactsListFixture()
         case .inCall:
@@ -97,10 +93,6 @@ struct A11yAuditHost: View {
             accountSheetFixture()
         case .trash:
             trashListFixture()
-        case .taskCalendar:
-            A11yTasksSurface(initialView: .calendar)
-        case .taskMap:
-            A11yTasksSurface(initialView: .map)
         case .planner:
             A11yPlannerSurface()
         case .contactDetail:

@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 
@@ -12,6 +13,7 @@ import { scheduledKeys } from "@/lib/api/scheduled-messages";
 import { useCompanyId } from "@/lib/company/provider";
 import type { Message, Page, Task, TaskDetail } from "@/lib/api/types";
 import { showBookingCorrection } from "./task-correction-toast";
+import { taskThreadId } from "./task-format";
 
 /**
  * The /tasks page's done toggle. Unlike the checklist's `useToggleTaskDone`
@@ -20,10 +22,9 @@ import { showBookingCorrection } from "./task-correction-toast";
  * `conversation_id` per call. It is still the SAME done write path as every
  * other view (D17 as amended by D64): `PATCH /v1/messages/:id {done}` on the
  * source message, or `PATCH /v1/tasks/:id {done}` for a task promoted from a
- * call, which has no message and owns its own done state. Board "move to/from Done", the List status toggle, and
- * the Calendar chip done all call this.
+ * call, which has no message and owns its own done state.
  *
- * Optimistic over every cached /tasks list so a moved/checked card flips at the
+ * Optimistic over every cached /tasks list so a ticked task flips at the
  * click; the thread + checklist caches for the affected conversation are
  * invalidated so an open thread and the checklist reconcile via the real
  * `message.status` broadcast + refetch.
@@ -108,9 +109,6 @@ export function useTaskDone() {
       for (const [key, data] of context?.snapshots ?? []) {
         queryClient.setQueryData(key, data);
       }
-      // The card visibly rolls back to its old column — say why, or the move
-      // silently undoing itself reads as a bug.
-      //
       // Completion is derived from the source message, so it needs access to
       // the conversation the task came from. A member denied that number is
       // refused every time, and "Try again" invited them to retry something
@@ -147,13 +145,27 @@ export function useTaskDone() {
   });
 }
 
-/**
- * The Calendar view's drag-reschedule: `PATCH /v1/tasks/:id { due_at }` (task
- * metadata, TASKS.md T4 — a due change writes `task_due_set`). Page-scoped (the
- * checklist's `useSetTaskDue` is conversation-scoped, but calendar tasks span
- * conversations). Optimistic over every cached /tasks list so a dropped chip
- * lands on the new day instantly; rolls back on error.
- */
+/** Ticks a task off, or back on. A finished task leaves its list, so ticking one off offers Undo. */
+export function useTickTask() {
+  const t = useT();
+  const { mutate, isPending } = useTaskDone();
+  const set = (task: Task, done: boolean) => mutate(
+    { taskId: task.id, messageId: task.message_id, conversationId: taskThreadId(task), done },
+    {
+      onSuccess: () => {
+        if (!done) return;
+        undoableToast({
+          message: t("tasks.markedDone"),
+          undoLabel: t("thread.undo"),
+          onUndo: () => set(task, false),
+        });
+      },
+    },
+  );
+  return { tick: (task: Task) => set(task, !task.done), isPending };
+}
+
+/** Moves a task's due date from its menu, in every cached list at once. */
 export function useTaskReschedule() {
   const t = useT();
   const companyId = useCompanyId();
@@ -198,7 +210,6 @@ export function useTaskReschedule() {
       for (const [key, data] of context?.snapshots ?? []) {
         queryClient.setQueryData(key, data);
       }
-      // The chip visibly jumps back to its old day — say why.
       toast.error(t("tasks.rescheduleFailed"));
     },
     onSuccess: (task) => showBookingCorrection(task.correction),

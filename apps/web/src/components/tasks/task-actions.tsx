@@ -16,11 +16,11 @@ import { taskActionAllowed, taskThreadId } from "./task-format";
 import { movedDueAt, RESCHEDULE_MOVES } from "./task-reschedule";
 import { showBookingCorrection } from "./task-correction-toast";
 import { TASK_DRAWER_PARAM, useTaskDrawer } from "./use-task-drawer";
-import { useTaskDone, useTaskReschedule } from "./use-task-mutations";
+import { useTaskReschedule, useTickTask } from "./use-task-mutations";
 
 /**
- * #712 — the task's ONE action list. The detail panel's ⋯, and the right-click /
- * long-press menu on a list row, a board card and a calendar chip all render it.
+ * #712: the task's ONE action list, in the detail panel's ⋯ menu and in the
+ * right-click or long-press menu on a list row.
  *
  * `hasAccess` is the viewer's access to the conversation the task came from
  * (#107): completion is derived from the source message, so without access the
@@ -106,13 +106,13 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
   ];
 }
 
-/** The link a task opens at: the tasks board with the drawer on that task. */
+/** The link a task opens at: the task list with the drawer on that task. */
 export function taskLink(taskId: string): string {
   return `/tasks?${TASK_DRAWER_PARAM}=${encodeURIComponent(taskId)}`;
 }
 
 /**
- * Wires a task ROW's action list (list, board card, calendar chip) to the API.
+ * Wires a task row's action list to the API.
  * Delete asks first with a plain confirmation, since a row does not carry the
  * notes and files the detail panel weighs before it asks; a repeating task
  * deletes only the occurrence you pointed at.
@@ -124,7 +124,7 @@ export function useTaskRowActions(task: Task) {
   const t = useT();
   const { hrefForTask, openTask } = useTaskDrawer();
   const canDelete = useCanDeleteRecords();
-  const done = useTaskDone();
+  const { tick } = useTickTask();
   const reschedule = useTaskReschedule();
   const del = useDeleteTask(taskThreadId(task));
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -153,16 +153,7 @@ export function useTaskRowActions(task: Task) {
           toast.error(t("thread.copyFailed"));
         }
       },
-      toggleDone: () =>
-        done.mutate(
-          {
-            taskId: task.id,
-            messageId: task.message_id,
-            conversationId: taskThreadId(task),
-            done: !task.done,
-          },
-          { onError: () => toast.error(t("tasks.updateFailed")) },
-        ),
+      toggleDone: () => tick(task),
       setDue: (dueAt) =>
         reschedule.mutate({
           taskId: task.id,

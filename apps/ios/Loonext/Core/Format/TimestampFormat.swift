@@ -113,19 +113,20 @@ enum TimestampFormat {
         return "\(name.prefix(1).uppercased())\(name.dropFirst()) (\(city))"
     }
 
-    static func monthAndYear(_ month: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
-        draw(month, locale, timeZone, english: "MMMM yyyy", french: "MMMM yyyy")
-    }
-
     static func monthAndDay(
         _ date: Date, locale: String? = nil, timeZone: TimeZone = .current, dayFirstInEnglish: Bool = false
     ) -> String {
         draw(date, locale, timeZone, english: dayFirstInEnglish ? "d MMMM" : "MMMM d", french: "d MMMM")
     }
 
-    /// "Aug 12", or "12 août": a day near enough that its year goes without saying.
-    static func shortDate(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
-        draw(date, locale, timeZone, english: "MMM d", french: "d MMM")
+    /// "Aug 12", or "12 août". `includeYear` is for a day too far off to go without one.
+    static func shortDate(
+        _ date: Date, includeYear: Bool = false, locale: String? = nil, timeZone: TimeZone = .current
+    ) -> String {
+        if includeYear {
+            return draw(date, locale, timeZone, english: "MMM d, yyyy", french: "d MMM yyyy")
+        }
+        return draw(date, locale, timeZone, english: "MMM d", french: "d MMM")
     }
 
     static func weekdayDate(
@@ -151,6 +152,16 @@ enum TimestampFormat {
         _ date: Date, locale: String? = nil, timeZone: TimeZone = .current
     ) -> String {
         draw(date, locale, timeZone, english: "h:mm a", french: "H 'h' mm")
+    }
+
+    /// "9 AM" or "5:30 PM", "9 h" or "17 h 30": the minutes show only when there are any.
+    static func briefClock(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        if calendar.component(.minute, from: date) == 0 {
+            return draw(date, locale, timeZone, english: "h a", french: "H 'h'")
+        }
+        return clock(date, locale: locale, timeZone: timeZone)
     }
 
     /// Two times of day in one line: "9 – 11 AM", "9:30 AM – 1:00 PM", "9 h – 11 h".

@@ -364,19 +364,6 @@ class TaskPlanningTest {
         )
     }
 
-    // ---- filters -----------------------------------------------------------
-
-    @Test
-    fun `extra filters key is stable and plain when nothing is set`() {
-        assertFalse(TaskExtraFilters().isCustom)
-        val a = TaskExtraFilters(priorities = setOf("high", "urgent"), tagId = "g1", sort = TaskSort.Priority)
-        val b = TaskExtraFilters(priorities = setOf("urgent", "high"), tagId = "g1", sort = TaskSort.Priority)
-        assertEquals(a.key(), b.key())
-        assertEquals("urgent,high/g1/priority", a.key())
-        assertTrue(a.isCustom)
-        assertTrue(TaskExtraFilters(sort = TaskSort.Due).isCustom)
-    }
-
     // ---- history -----------------------------------------------------------
 
     private fun event(kind: String, from: kotlinx.serialization.json.JsonElement? = null, to: kotlinx.serialization.json.JsonElement? = null) =

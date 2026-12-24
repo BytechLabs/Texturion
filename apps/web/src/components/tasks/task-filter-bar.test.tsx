@@ -2,33 +2,64 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TaskFilterBar } from "./task-filter-bar";
-import { TASK_COLUMNS } from "./task-view-url";
+import type { TaskPageState } from "./task-view-url";
 
-const none = vi.hoisted(() => () => ({ data: undefined }));
+const team = vi.hoisted(() => ({ members: [] as { user_id: string; display_name: string }[] }));
 
-vi.mock("@/components/saved-views/saved-views-menu", () => ({ SavedViewsMenu: () => null }));
-vi.mock("@/components/shell/phone-line", () => ({ usePhoneLine: () => ({ lines: [] }) }));
-vi.mock("@/lib/api/contacts", () => ({ useContact: none, useContacts: none }));
-vi.mock("@/lib/api/tags", () => ({ useTags: none }));
-vi.mock("@/lib/api/team", () => ({ useMembers: none }));
-vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ userId: "u1" }) }));
+vi.mock("@/lib/api/me", () => ({ useMe: () => ({ data: { user_id: "u1" } }) }));
+vi.mock("@/lib/api/tags", () => ({ useTags: () => ({ data: { data: [{ id: "tag-1", name: "Warranty" }] } }) }));
+vi.mock("@/lib/api/team", () => ({
+  useActiveMembers: () => team.members,
+  useHasTeammates: () => team.members.length > 1,
+}));
 
-afterEach(cleanup);
+beforeEach(() => {
+  team.members = [{ user_id: "u1", display_name: "Dana" }, { user_id: "u2", display_name: "Sam" }];
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-describe("the task list's Columns menu", () => {
-  it("hides the column whose box is cleared and keeps the rest", () => {
-    const onChange = vi.fn();
-    render(<TaskFilterBar state={{ view: "list", tab: "all" }} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+function renderBar(state: TaskPageState = {}) {
+  const onChange = vi.fn();
+  render(<TaskFilterBar state={state} onChange={onChange} />);
+  return onChange;
+}
 
-    const boxes = screen.getAllByRole("checkbox");
-    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(TASK_COLUMNS.map(() => "true"));
-    fireEvent.click(boxes[0]);
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ columns: TASK_COLUMNS.slice(1) }),
-    );
-  });
+it("asks who only when there is more than one person", () => {
+  renderBar();
+  expect(screen.getByRole("combobox", { name: "Assignee" }).textContent).toContain("Everyone");
+  cleanup();
+  team.members = team.members.slice(0, 1);
+  renderBar();
+  expect(screen.queryByRole("combobox", { name: "Assignee" })).toBeNull();
+});
+
+it("searches once typing stops", () => {
+  vi.useFakeTimers();
+  const onChange = renderBar({ done: true });
+  const field = screen.getByRole("searchbox", { name: "Search tasks" });
+  fireEvent.change(field, { target: { value: "bir" } });
+  fireEvent.change(field, { target: { value: "birch" } });
+  expect(onChange).not.toHaveBeenCalled();
+  vi.runAllTimers();
+  expect(onChange).toHaveBeenCalledExactlyOnceWith({ done: true, q: "birch" });
+});
+
+it("filters by priority and tag from one menu, and clears both", () => {
+  const onChange = renderBar({ priority: ["urgent"] });
+  const open = () => fireEvent.keyDown(screen.getByRole("button", { name: /Filter/ }), { key: "Enter" });
+  open();
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "High" }));
+  expect(onChange).toHaveBeenLastCalledWith({ priority: ["urgent", "high"] });
+  open();
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Warranty" }));
+  expect(onChange).toHaveBeenLastCalledWith({ priority: ["urgent"], tag: "tag-1" });
+  open();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Clear filters" }));
+  expect(onChange).toHaveBeenLastCalledWith({ priority: undefined, tag: undefined });
 });

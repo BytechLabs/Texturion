@@ -21,7 +21,6 @@ struct TaskItem: Codable, Sendable {
     var due_on: String? = nil
     var due_time_set: Bool? = nil
     var scheduled_at: String? = nil
-    var published_work: [PublishedWork]? = nil
     var confirmed_at: String? = nil
     var confirmed_by: String? = nil
     var calendar_hold: Bool?
@@ -30,7 +29,7 @@ struct TaskItem: Codable, Sendable {
     let updated_at: String
     let done: Bool
     let status: String
-    let contact: TaskContactLocation?
+    let contact: TaskContact?
     /// Present on checklist rows (GET /v1/conversations/:id/tasks).
     let attachment_count: Int?
     /// #214 structured job address + provenance. All nil for a task without an
@@ -44,13 +43,6 @@ struct TaskItem: Codable, Sendable {
     var addr_postal_code: String? = nil
     var addr_country: String? = nil
     var addr_provenance: String? = nil
-    /// #214/Map: the task's OWN geocoded coordinates (from its addr_* address,
-    /// cached by the geocode-tasks cron; projected by TASK_COLUMNS). Nil until
-    /// geocoded or when the task has no address. The Map prefers these over the
-    /// contact's saved location so a job pins at its SITE, not where the customer
-    /// lives — the founder-reported wrong-pin fix (web parity, map-types.ts).
-    var lat: Double? = nil
-    var lng: Double? = nil
     /// D64: which kind of thing the task promotes. Nil on an older server.
     var source: TaskSource? = nil
     /// D64: the promoted call (list and checklist rows); nil for a message task.
@@ -89,14 +81,6 @@ struct TaskItem: Codable, Sendable {
 }
 
 /// D64: `source` on every task row: a message or an answered call.
-struct PublishedWork: Codable, Sendable {
-    let id: String
-    let starts_at: String
-    let ends_at: String
-    let assignee_id: String
-    let visit: Bool
-}
-
 struct TaskSource: Codable, Sendable {
     let kind: String
     let id: String
@@ -118,11 +102,9 @@ struct TaskSourceCall: Codable, Sendable {
     @Default<DefaultFalse> var has_voicemail: Bool
 }
 
-struct TaskContactLocation: Codable, Sendable {
+struct TaskContact: Codable, Sendable {
     let id: String
     let name: String?
-    let lat: Double?
-    let lng: Double?
 }
 
 struct TaskProfile: Codable, Sendable {
@@ -298,7 +280,7 @@ struct TaskDetail: Codable, Sendable {
     var source: TaskSource? = nil
     var source_call: TaskSourceCall? = nil
     /// #689: the contact a standalone task was linked to.
-    var contact: TaskContactLocation? = nil
+    var contact: TaskContact? = nil
     /// #689 D: whether the caller follows this task. Optional with a default so
     /// the memberwise init stays source-compatible; nil reads as not following.
     var subscribed: Bool? = nil

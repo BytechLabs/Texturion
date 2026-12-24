@@ -2,6 +2,7 @@
 
 import { Check, Flag, Trash2, Undo2, UserPlus } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
@@ -16,33 +17,28 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/provider";
 import { useTags } from "@/lib/api/tags";
-import type { TaskPriority } from "@/lib/api/types";
+import { useBulkTasks } from "@/lib/api/tasks";
+import type { BulkTasksBody } from "@/lib/api/tasks";
+import { useActiveMembers } from "@/lib/api/team";
+import type { Task } from "@/lib/api/types";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
+import { bulkResultMessage } from "@/lib/inbox/bulk-selection";
+
 import { MAX_ASSIGNEES, toggleAssignee } from "./task-assignees";
 import { PRIORITY_PICKER, priorityLabelKey } from "./task-planning";
-import { canEscalate, selectionLabel } from '@/lib/inbox/bulk-selection';
-import type { BulkSelection } from '@/lib/inbox/bulk-selection';
 
-/**
- * #478 — the selection bar over the task list.
- *
- * Every rule here came from #275 and is REUSED rather than restated: the
- * selection type, the escalation test, and the label are the same pure module
- * the inbox uses. What differs is only which four actions a task can take, and
- * that difference is the whole reason this is a separate component rather than
- * a parameter on the inbox bar — a bar that took an action list would be one
- * `if` away from offering "mark read" on a task.
- *
- * The three visible actions are the ones a task list actually gets used for:
- * ticking a batch off, handing a batch to somebody, clearing a batch that
- * should not have been made. Undo lives behind the toast, not here.
- *
- * NEVER INVENTS A COUNT. `selectionLabel` says "all matching" rather than a
- * number when the selection is a filter, because the client does not know how
- * many rows the server will find and a number it guessed would be a number
- * somebody trusted.
- */
+const BULK_VERBS = {
+  mark_done: "tasks.bulkVerbMarkedDone",
+  mark_undone: "tasks.bulkVerbMarkedNotDone",
+  assign: "tasks.bulkVerbAssigned",
+  delete: "tasks.bulkVerbDeleted",
+  set_priority: "tasks.bulkVerbUpdated",
+  add_label: "tasks.bulkVerbUpdated",
+  remove_label: "tasks.bulkVerbUpdated",
+} as const satisfies Record<BulkTasksBody["action"], MessageKey>;
+
 /**
  * Pick people, then add them. Assigning here ADDS to each task's crew and takes
  * nobody off, so a batch of jobs that already have different crews keeps them.
@@ -71,11 +67,11 @@ function BulkAssign({
       <PopoverTrigger asChild>
         <Button size="sm" variant="outline" disabled={pending}>
           <UserPlus className="size-3.5" aria-hidden />
-          {t("tasks.bulkAssign")}
+          {t("tasks.assign")}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1">
-        <div role="listbox" aria-multiselectable aria-label={t("tasks.bulkAssign")} className="max-h-64 overflow-y-auto">
+        <div role="listbox" aria-multiselectable aria-label={t("tasks.assign")} className="max-h-64 overflow-y-auto">
           {[...roster].map(([userId, name]) => {
             const selected = picked.includes(userId);
             return (
@@ -117,82 +113,65 @@ function BulkAssign({
   );
 }
 
+/** Shown while selecting tasks. An action ends the selection, and so does Cancel. */
 export function TaskBulkBar({
+  tasks,
   selection,
-  loadedIds,
-  hasMore,
-  pending,
-  onSelectLoaded,
-  onSelectAllMatching,
-  onClear,
-  onMarkDone,
-  onMarkUndone,
-  onAssign,
-  onDelete,
-  onSetPriority,
-  onAddLabel,
-  onRemoveLabel,
-  selectedLabelIds = null,
+  onSelectionChange,
 }: {
-  selection: BulkSelection;
-  loadedIds: readonly string[];
-  hasMore: boolean;
-  pending: boolean;
-  onSelectLoaded: () => void;
-  onSelectAllMatching: () => void;
-  onClear: () => void;
-  onMarkDone: () => void;
-  onMarkUndone: () => void;
-  onAssign: (userIds: string[]) => void;
-  onDelete: () => void;
-  onSetPriority: (priority: TaskPriority) => void;
-  onAddLabel: (tagId: string) => void;
-  onRemoveLabel: (tagId: string) => void;
-  /** #713: each selected task's label ids; null when the selection is a filter. */
-  selectedLabelIds?: readonly (readonly string[])[] | null;
+  /** The open tasks on the page, which "Select all" takes. */
+  tasks: readonly Task[];
+  selection: ReadonlySet<string>;
+  onSelectionChange: (next: ReadonlySet<string> | null) => void;
 }) {
   const t = useT();
   const canDelete = useCanDeleteRecords();
   const tags = useTags().data?.data ?? [];
-  const showEscalate = canEscalate(selection, loadedIds, hasMore);
+  const people = useActiveMembers();
+  const bulk = useBulkTasks();
+  const disabled = bulk.isPending || selection.size === 0;
+  const allSelected = tasks.every((task) => selection.has(task.id));
+
+  function run(body: Omit<BulkTasksBody, "ids" | "filter">) {
+    bulk.mutate({ ...body, ids: [...selection] }, {
+      onSuccess: (result) => {
+        const noun = { one: t("tasks.bulkNounOne"), many: t("tasks.bulkNounMany") };
+        toast.success(bulkResultMessage(t(BULK_VERBS[body.action]), result, noun, t));
+        onSelectionChange(null);
+      },
+      onError: () => toast.error(t("tasks.bulkFailed")),
+    });
+  }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-app-line-soft bg-app-inset px-4 py-2">
-      <span className="text-[13px] font-medium">{selectionLabel(selection)}</span>
-
-      {/* The step BEFORE the escalation, so "everything matching" is a second
-          deliberate tap rather than the first thing the bar offers. */}
-      {selection.mode === "ids" && loadedIds.length > selection.ids.size && (
-        <Button size="sm" variant="ghost" onClick={onSelectLoaded} disabled={pending}>
-          {t("tasks.bulkSelectThese", { count: loadedIds.length })}
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-app-ctrl bg-app-inset px-2 py-2">
+      <span className="text-[13px] font-medium tabular-nums">
+        {t("tasks.selectedCount", { count: selection.size })}
+      </span>
+      {!allSelected && (
+        <Button size="sm" variant="ghost" onClick={() => onSelectionChange(new Set(tasks.map((task) => task.id)))}>
+          {t("tasks.selectAll", { count: tasks.length })}
         </Button>
       )}
-      {showEscalate && (
-        <Button size="sm" variant="ghost" onClick={onSelectAllMatching} disabled={pending}>
-          {t("tasks.bulkSelectAllMatching")}
-        </Button>
-      )}
-
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={onMarkDone} disabled={pending}>
+      <Button size="sm" variant="ghost" className="ml-auto sm:order-last sm:ml-0" onClick={() => onSelectionChange(null)}>
+        {t("common.cancel")}
+      </Button>
+      <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+        <Button size="sm" onClick={() => run({ action: "mark_done" })} disabled={disabled}>
           <Check className="size-3.5" aria-hidden />
-          {t("tasks.markDoneAction")}
+          {t("tasks.markDone")}
         </Button>
-
-        <BulkAssign pending={pending} onAssign={onAssign} />
-
-        {/* Behind the menu, not on the bar. Un-ticking a batch is rare enough
-            that a button for it would crowd out the one people came for, and
-            deleting is destructive enough that it should take a deliberate
-            second move. */}
+        {people.length > 1 && (
+          <BulkAssign pending={disabled} onAssign={(ids) => run({ action: "assign", assignee_ids: ids })} />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="ghost" disabled={pending}>
+            <Button size="sm" variant="ghost" disabled={disabled}>
               {t("tasks.bulkMore")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={onMarkUndone}>
+            <DropdownMenuItem onSelect={() => run({ action: "mark_undone" })}>
               <Undo2 className="size-3.5" aria-hidden />
               {t("tasks.markNotDone")}
             </DropdownMenuItem>
@@ -202,7 +181,7 @@ export function TaskBulkBar({
               {t("tasks.bulkSetPriority")}
             </DropdownMenuLabel>
             {PRIORITY_PICKER.map((priority) => (
-              <DropdownMenuItem key={priority} onSelect={() => onSetPriority(priority)}>
+              <DropdownMenuItem key={priority} onSelect={() => run({ action: "set_priority", priority })}>
                 {t(priorityLabelKey(priority))}
               </DropdownMenuItem>
             ))}
@@ -213,28 +192,24 @@ export function TaskBulkBar({
                   asSubmenu
                   label={t("tasks.labels")}
                   tags={tags}
-                  itemTagIds={selectedLabelIds}
-                  selectionKey={
-                    selection.mode === "ids" ? [...selection.ids].toSorted().join(",") : "filter"
-                  }
+                  itemTagIds={tasks
+                    .filter((task) => selection.has(task.id))
+                    .map((task) => (task.labels ?? []).map((label) => label.id))}
+                  selectionKey={[...selection].toSorted().join(",")}
                   onToggle={(tag, action) =>
-                    action === "add" ? onAddLabel(tag.id) : onRemoveLabel(tag.id)
+                    run({ action: action === "add" ? "add_label" : "remove_label", tag_id: tag.id })
                   }
                 />
               </>
             )}
             {canDelete && (
-              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+              <DropdownMenuItem variant="destructive" onSelect={() => run({ action: "delete" })}>
                 <Trash2 className="size-3.5" aria-hidden />
                 {t("common.delete")}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-
-        <Button size="sm" variant="ghost" onClick={onClear} disabled={pending}>
-          {t("common.cancel")}
-        </Button>
       </div>
     </div>
   );

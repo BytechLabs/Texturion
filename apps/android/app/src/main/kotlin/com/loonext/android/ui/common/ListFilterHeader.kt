@@ -2,12 +2,10 @@ package com.loonext.android.ui.common
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,20 +40,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.t
 
 /**
- * #711: the header every filterable list shares. One row under the search box:
- * the list's own status tabs on the left, then the Filter button and the Views
- * menu. The applied filters show as removable chips only while any is on.
- *
- * Applying: Zen of Clarity (secondary actions live in two controls and a menu),
- * Chunking (one control per concept) and the Safety principle (the inbox, Tasks
- * and Contacts lists all read the same).
+ * #711: the pieces every filterable list shares: the Filter button, the Views
+ * menu, and the applied filters as removable chips while any is on. The inbox,
+ * Tasks and Contacts lists all read the same.
  */
 
 /** One saved view in the Views menu. */
@@ -84,44 +77,6 @@ class ListViews(
     val onShare: (id: String, shared: Boolean) -> Unit,
     val onDelete: (id: String) -> Unit,
 )
-
-/**
- * The scrollable status tabs, followed by Filter and any Sort and Views controls.
- */
-@Composable
-fun ListFilterRow(
-    filterCount: Int,
-    onFilter: () -> Unit,
-    modifier: Modifier = Modifier,
-    views: ListViews? = null,
-    sortButton: (@Composable () -> Unit)? = null,
-    tabs: @Composable RowScope.() -> Unit = {},
-) {
-    Row(
-        modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Give the fixed actions their width before measuring the scrolling tabs.
-        Row(
-            Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = tabs,
-        )
-        Spacer(Modifier.width(6.dp))
-        ListFilterButton(count = filterCount, onClick = onFilter)
-        if (sortButton != null) {
-            Spacer(Modifier.width(2.dp))
-            sortButton()
-        }
-        if (views != null) {
-            Spacer(Modifier.width(2.dp))
-            ListViewsMenu(views)
-        }
-    }
-}
 
 /** The Filter button: an icon that says how many filters are on. */
 @Composable
