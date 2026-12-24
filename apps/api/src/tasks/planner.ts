@@ -1,4 +1,4 @@
-import { hasBusinessHours, instantForWallClock, wallClockInZone } from "@loonext/shared";
+import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClockInZone } from "@loonext/shared";
 import type { BusinessHours, Weekday } from "@loonext/shared";
 
 import { dispatchConflicts } from "./dispatch";
@@ -174,7 +174,7 @@ export function plannerWeek(plan: DispatchPlan, now: number): PlannerWeek {
     days: plan.days.map((day) => day.date),
     people: plan.members.map(({ id, name, shifts = {} }) => ({
       id, name,
-      hours: weekOf(shifts, plan.business_hours ?? {}),
+      hours: weekOf(shifts, plan.business_hours ?? companySettingDefault("business_hours")),
       own_hours: Object.keys(shifts).length > 0,
       days: Object.fromEntries(plan.days.map((day) => {
         const { off, opens, closes } = hoursOn(plan, day, id);

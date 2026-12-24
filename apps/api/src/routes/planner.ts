@@ -1,3 +1,4 @@
+import { companySettingDefault } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -97,7 +98,7 @@ plannerRoutes.put("/planner/hours", requireCapability("settings.manage"), async 
   if (Object.values(body.hours ?? {}).some((day) => day && day.open >= day.close)) throw refusal("shift");
   const saved = unwrap<string>(await getDb(getEnv(c.env)).rpc("api_planner_set_hours", {
     p_company_id: c.get("companyId"), p_actor_id: c.get("userId"), p_worker_id: body.assignee_id,
-    p_shifts: body.hours ? ownShifts(body.hours, plan.business_hours ?? {}, member.shifts ?? {}) : {},
+    p_shifts: body.hours ? ownShifts(body.hours, plan.business_hours ?? companySettingDefault("business_hours"), member.shifts ?? {}) : {},
   }), "save working hours");
   if (saved !== "ok") throw refusal("not_found");
   return c.json(plannerWeek(await readPlan(c, body), Date.now()));

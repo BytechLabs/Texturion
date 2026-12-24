@@ -9,8 +9,6 @@ import { keys } from "@/lib/api/keys";
 import type { BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 
-import { WEEK_DAYS } from "./day-keys";
-
 /** Two weeks are loaded, so a booking can run into the next one. */
 const LOADED_DAYS = 14;
 /** How long a task is booked for when nobody has said. */
