@@ -11101,3 +11101,12 @@ The audit log said "Sam removed a member from the workspace" and "Sam changed se
 - **All of it by default.** Dates are a second choice, starting from the last 30 days, counted in the business's time zone with both days included.
 - **The website saves the file and the phones open it in the browser**, where sharing and printing already are.
 - **Owners and admins only, and the owner is told when an admin does it**, which the dialog says beforehand. The link stops working if that person's access does.
+
+## D193 - an exported task list is one somebody can work from, on every app (amends D187)
+
+"Export this list" existed only on the website, and its spreadsheet was of little use to a crew: raw UTC times, no phone number, no address and no booking. A task due on a day, with no time, said "no date". It stopped at 1,000 tasks without saying so. With "Just me" on it exported everyone's tasks, because the person filter landed on the part of the read that names who is on a task.
+
+- **What a task is, one column each**: customer, phone, address, booked, due, who is on it, priority, tags, status and notes. What a task does not have is left empty.
+- **In the business's own time**, written so a spreadsheet sorts it as a date, and in the reader's language.
+- **The tasks on the list and no others**, soonest first, with the done ones after them when the list shows them. There is no limit.
+- **The same menu item on the website and both phones**, for owners and admins only, because a task names a customer.

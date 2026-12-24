@@ -1,15 +1,12 @@
 import Foundation
 
-/// The GET /v1/tasks filters, with the route's own rules (web: `task-params.ts`):
-///
-///  - No filter at all means open tasks assigned to me. Any filter turns off both.
-///  - "all" drops the assignee. When it is the only filter, `status=open` goes with it, so the
-///    route doesn't fall back to my tasks.
+/// The GET /v1/tasks filters. With none at all the route answers with the open tasks assigned
+/// to whoever asks, and any filter turns off both.
 
 /// The route reads this as the person asking.
 let assigneeMe = "me"
 
-/// Everyone's tasks. `taskQueryParams` never sends it.
+/// The route reads this as everyone's tasks.
 let assigneeAll = "all"
 
 let taskSearchMax = 200
@@ -41,11 +38,9 @@ func taskQueryParams(
     cursor: String? = nil,
     limit: Int = 25
 ) -> [String: String?] {
-    let everyone = filters.assignedUserId == assigneeAll
-    let onlyFilter = everyone && filters == TaskListFilters(assignedUserId: assigneeAll)
-    return [
-        "status": filters.status ?? (onlyFilter ? TaskStatusFilter.open : nil),
-        "assigned_user_id": everyone ? nil : filters.assignedUserId,
+    [
+        "status": filters.status,
+        "assigned_user_id": filters.assignedUserId,
         "unassigned": filters.unassigned ? "true" : nil,
         "conversation_id": filters.conversationId,
         "due_before": filters.dueBefore,
@@ -85,7 +80,8 @@ struct TaskNarrowing: Equatable, Sendable {
         }
     }
 
-    func filters(status: String) -> TaskListFilters {
+    /// Nil for `status` asks for open and done tasks.
+    func filters(status: String?) -> TaskListFilters {
         var filters = TaskListFilters(status: status)
         switch who {
         case .everyone: filters.assignedUserId = assigneeAll

@@ -67,9 +67,8 @@ const EXPORT_COLUMNS =
  * no way to list it or download it. The file was written, charged for, and unreachable
  * by the only role that asked for it.
  *
- * The fix is per-row rather than a looser gate on the route, because the other kinds
- * really are customer data: a workspace export is a copy of every message and contact,
- * and every task hangs off a conversation (D17) so a task list names customers too.
+ * The fix is per-row rather than a looser gate on the route, because the other kind
+ * really is customer data: a workspace export is a copy of every message and contact.
  * Handing a bookkeeper the list route would hand them all of that.
  *
  * Fails CLOSED on a kind it does not recognise. A new export kind is then invisible
@@ -79,11 +78,8 @@ const EXPORT_COLUMNS =
 const EXPORT_KIND_CAPABILITY: Record<string, Capability> = {
   // Counts of messages, minutes and money. Names nobody.
   usage_summary: "billing.manage",
-  // Both are customer data: a workspace export is a copy of every message and contact,
-  // and every task hangs off a conversation (D17) so a task list names customers and what
-  // they asked for.
+  // A copy of every message and contact.
   workspace: "contacts.bulk",
-  tasks: "contacts.bulk",
 };
 
 /**
@@ -229,15 +225,6 @@ exportsRoutes.post(
     return c.json({ export_id: result.export_id, already_building: false }, 202);
   },
 );
-
-/**
- * #745 — there is no POST /v1/exports/tasks. A list of tasks is a direct download
- * (`GET /v1/tasks/export.csv`), not a job on the regulatory export queue.
- *
- * The `tasks` kind stays in [EXPORT_KIND_CAPABILITY] and in the cron builder only
- * so a row queued before this change is still built, listed and collectable by
- * the right people. Nothing creates a new one.
- */
 
 /**
  * The floor is `workspace.access`; which exports exist AS FAR AS THIS CALLER IS

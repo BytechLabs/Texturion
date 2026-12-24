@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "exportTaskList",
+      "date": "2026-12-24",
+      "href": "/tasks",
+      "en": {
+        "title": "Take your task list with you",
+        "body": "Export CSV in the menu on Tasks saves the tasks on your list as a spreadsheet: customer, phone, address, booked time and who is on it. It's on your phone too."
+      },
+      "fr": {
+        "title": "Emportez votre liste de tâches",
+        "body": "Exporter en CSV, dans le menu des Tâches, enregistre votre liste dans un tableur : client, téléphone, adresse, heure planifiée et équipe. Aussi sur votre téléphone."
+      }
+    },
+    {
       "id": "exportTextsAndCalls",
       "date": "2026-12-24",
       "href": "/contacts",

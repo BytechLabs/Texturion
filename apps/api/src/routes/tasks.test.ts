@@ -648,10 +648,10 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     // status=open → the effective done state is null; assignee=me → the caller's sub.
     expect(q.get("task_done_at")).toBe("is.null");
     // #689 C: "mine" is any assignee, through the inner embed.
-    expect(q.get("task_assignees.user_id")).toBe(`eq.${auth.subject}`);
+    expect(q.get("person_filter.user_id")).toBe(`eq.${auth.subject}`);
     expect(q.get("select")).toContain("task_assignees!inner(user_id)");
     // The embed leads with the company, so it reads through the company-led index.
-    expect(q.get("task_assignees.company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(q.get("person_filter.company_id")).toBe(`eq.${COMPANY_ID}`);
     // Company-scoped, live rows only.
     expect(q.get("company_id")).toBe(`eq.${COMPANY_ID}`);
     expect(q.get("deleted_at")).toBe("is.null");
@@ -907,7 +907,7 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     const list = listStub([]);
     stubFetch(jwksRoute(auth), membersRoute(), list.route);
     await request("GET", `/v1/tasks?assigned_user_id=${OTHER_USER}`);
-    expect(list.calls[0].url.searchParams.get("task_assignees.user_id")).toBe(
+    expect(list.calls[0].url.searchParams.get("person_filter.user_id")).toBe(
       `eq.${OTHER_USER}`,
     );
   });
@@ -919,7 +919,7 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     expect(mine.calls[0].url.searchParams.get("select")).toContain(
       "task_assignees!inner(user_id)",
     );
-    expect(mine.calls[0].url.searchParams.get("task_assignees.user_id")).toBe(
+    expect(mine.calls[0].url.searchParams.get("person_filter.user_id")).toBe(
       `eq.${auth.subject}`,
     );
 
@@ -938,7 +938,7 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     expect(list.calls[0].url.searchParams.get("select")).toContain(
       "task_assignees!inner(user_id)",
     );
-    expect(list.calls[0].url.searchParams.get("task_assignees.user_id")).toBe(
+    expect(list.calls[0].url.searchParams.get("person_filter.user_id")).toBe(
       `eq.${OTHER_USER}`,
     );
   });
@@ -947,7 +947,7 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     const list = listStub([
       taskRow({
         assigned_user_id: OTHER_USER,
-        task_assignees: [{ user_id: OTHER_USER }],
+        person_filter: [{ user_id: OTHER_USER }],
       }),
     ]);
     const crew = stubRoute(restMatch(env, "GET", "task_assignees"), () => [
@@ -967,7 +967,7 @@ describe("GET /v1/tasks — list filters + derived status", () => {
       { user_id: NOTE_AUTHOR, display_name: "Ben" },
     ]);
     expect(body.data[0].assigned_user_id).toBe(OTHER_USER);
-    expect(body.data[0]).not.toHaveProperty("task_assignees");
+    expect(body.data[0]).not.toHaveProperty("person_filter");
     // The crew was read for this workspace only.
     expect(crew.calls[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
@@ -2240,7 +2240,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
     expect(list.calls[0].url.searchParams.get("select")).toContain(
       "task_assignees!inner(user_id)",
     );
-    expect(list.calls[0].url.searchParams.get("task_assignees.user_id")).toBe(
+    expect(list.calls[0].url.searchParams.get("person_filter.user_id")).toBe(
       `eq.${OTHER_USER}`,
     );
   });
@@ -2260,7 +2260,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
 
     expect(response.status).toBe(200);
     expect(list.calls[0].url.searchParams.get(predicate)).toBe(value);
-    expect(list.calls[0].url.searchParams.get("task_assignees.user_id")).toBe(`eq.${auth.subject}`);
+    expect(list.calls[0].url.searchParams.get("person_filter.user_id")).toBe(`eq.${auth.subject}`);
     expect(rpc.calls[0].body).toMatchObject({ p_ids: [TASK_ID] });
   });
 

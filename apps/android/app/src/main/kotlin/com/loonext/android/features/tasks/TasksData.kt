@@ -61,6 +61,15 @@ class TaskMutations(private val api: ApiClient) {
     suspend fun openTasks(companyId: String, filters: TaskListFilters = TaskListFilters()): Page<Task> =
         list(companyId, filters, TaskStatus.OPEN, pages = MAX_OPEN_PAGES)
 
+    /** The tasks on the list as a spreadsheet, its headings in [locale]. */
+    suspend fun exportCsv(companyId: String, filters: TaskListFilters, showDone: Boolean, locale: String): String =
+        api.raw(
+            "GET",
+            "/v1/tasks/export.csv",
+            query = taskQueryParams(filters, TaskStatus.OPEN.takeUnless { showDone }) + ("lang" to locale),
+            companyId = companyId,
+        )
+
     /** #478: one [change] to every task in [ids]. */
     suspend fun bulk(companyId: String, ids: Collection<String>, change: BulkTaskChange): BulkTasksResult = api.post(
         "/v1/tasks/bulk",

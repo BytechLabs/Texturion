@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.exportTaskListTitle" to "Take your task list with you",
+        "whatsNew.exportTaskListBody" to "Export CSV in the menu on Tasks saves the tasks on your list as a spreadsheet: customer, phone, address, booked time and who is on it. It's on your phone too.",
         "whatsNew.exportTextsAndCallsTitle" to "Print or send everything said with a customer",
         "whatsNew.exportTextsAndCallsBody" to "Open a contact, then the menu, then Export texts and calls. You get one page with every text, photo and call, who said it and when. It's on your phone too.",
         "whatsNew.exportOneZipTitle" to "Take all your data with you, in one zip",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.setupInTheAppBody" to "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
         "whatsNew.tasksOneFormTitle" to "Make a task in one line",
         "whatsNew.tasksOneFormBody" to "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
-        "whatsNew.bookBeforeChoosingWhoTitle" to "Book the day now, choose who later",
-        "whatsNew.bookBeforeChoosingWhoBody" to "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.exportTaskListTitle" to "Emportez votre liste de tâches",
+        "whatsNew.exportTaskListBody" to "Exporter en CSV, dans le menu des Tâches, enregistre votre liste dans un tableur : client, téléphone, adresse, heure planifiée et équipe. Aussi sur votre téléphone.",
         "whatsNew.exportTextsAndCallsTitle" to "Imprimez ou envoyez tout ce qui a été dit avec un client",
         "whatsNew.exportTextsAndCallsBody" to "Ouvrez un client, puis le menu, puis Exporter les textos et les appels. Vous obtenez une page avec chaque texto, photo et appel, qui l’a dit et quand. Aussi sur votre téléphone.",
         "whatsNew.exportOneZipTitle" to "Emportez toutes vos données dans un seul zip",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.setupInTheAppBody" to "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
         "whatsNew.tasksOneFormTitle" to "Un seul formulaire de tâche",
         "whatsNew.tasksOneFormBody" to "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
-        "whatsNew.bookBeforeChoosingWhoTitle" to "Planifiez le jour, choisissez qui plus tard",
-        "whatsNew.bookBeforeChoosingWhoBody" to "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel.",
     )
 }
