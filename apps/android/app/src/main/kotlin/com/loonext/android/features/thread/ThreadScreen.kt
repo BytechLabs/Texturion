@@ -151,10 +151,11 @@ import com.loonext.android.features.tasks.rememberReferenceSource
 import com.loonext.android.features.settings.supportSituation
 import com.loonext.android.features.settings.supportSubjectFor
 import com.loonext.android.features.tasks.CallTaskButton
-import com.loonext.android.features.tasks.NewTaskSheetHost
-import com.loonext.android.features.tasks.TaskMutations
+import com.loonext.android.features.tasks.NewTaskCustomer
+import com.loonext.android.features.tasks.NewTaskSheet
+import com.loonext.android.features.tasks.NewTaskStart
 import com.loonext.android.features.tasks.answeredCallSessionOf
-import com.loonext.android.features.tasks.callLineCallerOf
+import com.loonext.android.features.tasks.newTaskFromText
 import com.loonext.android.core.realtime.PRESENCE_HEARTBEAT_MS
 import com.loonext.android.core.realtime.RealtimeState
 import com.loonext.android.core.realtime.TYPING_THROTTLE_MS
@@ -290,7 +291,6 @@ fun ThreadScreen(
     // change made in Settings while this thread is open.
     SideEffect {
         controller.locale = readerLocale
-        controller.onOpenTask = onOpenTask
     }
 
     BackHandler(onBack = onBack)
@@ -1031,9 +1031,10 @@ private fun ThreadLoaded(
                                                 graph = graph,
                                                 companyId = companyId,
                                                 conversationId = controller.conversationId,
-                                                callerName = callLineCallerOf(item.event, locale),
+                                                callerName = contactName,
                                                 sessionId = answeredSession,
                                                 voicemailDraft = voicemail,
+                                                onOpenTask = onOpenTask,
                                             )
                                         }
                                     } else null,
@@ -1569,23 +1570,15 @@ private fun ThreadLoaded(
         )
     }
     makeTaskFor?.let { message ->
-        MakeTaskSheet(
-            message = message,
-            contactName = contactName,
-            members = controller.members,
-            meUserId = me.user_id,
-            aiRepo = graph.aiRepo,
+        NewTaskSheet(
+            graph = graph,
             companyId = companyId,
-            conversationId = controller.conversationId,
-            onCreate = { title, assignedUserId, dueAtIso, address, _ ->
-                controller.makeTask(message, title, assignedUserId, dueAtIso, address)
-                makeTaskFor = null
+            start = remember(message.id) {
+                newTaskFromText(message, NewTaskCustomer(contactName, conversationId = controller.conversationId), locale)
             },
             onDismiss = { makeTaskFor = null },
-            loadLinkedTasks = {
-                TaskMutations(graph.api).sourceTasks(companyId, controller.conversationId, messageId = message.id)
-            },
-            onOpenLinkedTask = onOpenTask,
+            onOpenTask = onOpenTask,
+            onCreated = { controller.taskMade(message, it) },
         )
     }
 
@@ -2004,13 +1997,16 @@ private fun ThreadHeader(
     }
 
     if (newTaskOpen) {
-        NewTaskSheetHost(
+        NewTaskSheet(
             graph = graph,
             companyId = companyId,
-            conversationId = detail.id,
-            contactId = null,
-            contactName = controller.contact?.name?.trim().takeUnless { it.isNullOrEmpty() }
-                ?: controller.contact?.phone_e164?.let(::formatPhone).orEmpty(),
+            start = NewTaskStart(
+                customer = NewTaskCustomer(
+                    name = controller.contact?.name?.trim().takeUnless { it.isNullOrEmpty() }
+                        ?: controller.contact?.phone_e164?.let(::formatPhone),
+                    conversationId = detail.id,
+                ),
+            ),
             onDismiss = { newTaskOpen = false },
         )
     }

@@ -16,8 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -80,11 +78,7 @@ import com.loonext.android.core.model.TrashConversationDetail
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashMessageDetail
 import com.loonext.android.core.model.TrashVoicemailDetail
-import com.loonext.android.core.model.TaskContact
 import com.loonext.android.features.tasks.TaskPriority
-import com.loonext.android.core.model.TaskDetail
-import com.loonext.android.core.model.TaskProfile
-import com.loonext.android.core.model.TaskSourceMessage
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.calls.CallBackdrop
 import com.loonext.android.features.calls.CallRow
@@ -100,6 +94,10 @@ import com.loonext.android.features.inbox.InboxAuditBody
 import com.loonext.android.features.settings.SettingsIndex
 import com.loonext.android.features.settings.TrashScreen
 import com.loonext.android.features.shell.AccountSheetContent
+import com.loonext.android.features.tasks.NewTaskCustomer
+import com.loonext.android.features.tasks.NewTaskSheet
+import com.loonext.android.features.tasks.NewTaskSource
+import com.loonext.android.features.tasks.NewTaskStart
 import com.loonext.android.features.tasks.Planner
 import com.loonext.android.features.tasks.TaskDetailScreen
 import com.loonext.android.features.tasks.TaskFilterBar
@@ -126,6 +124,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.platform.LocalDensity
@@ -169,12 +168,16 @@ class IssueEvidenceScreenshotTest {
     private var openTasksJson = "[]"
     private var tasksDelaySeconds = 0L
 
+    /** Bodies for the paths a test adds, over the ones below. */
+    private val extraJson = mutableMapOf<String, String>()
+
     @Before
     fun setUp() {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
+                extraJson[path]?.let { return MockResponse(body = it) }
                 return when {
                     path == "/v1/contacts/p1/activity" -> MockResponse(body = ACTIVITY_JSON)
                     path == "/v1/members" -> MockResponse(body = membersJson)
@@ -454,24 +457,211 @@ class IssueEvidenceScreenshotTest {
         )
     }
 
-    // --- 7. task-detail ----------------------------------------------------------------
+    // --- 7. one task ----------------------------------------------------------------------
 
-    @Test fun `task-detail light`() = shoot("task-detail", dark = false, settle = true) { taskDetail() }
-    @Test fun `task-detail dark`() = shoot("task-detail", dark = true, settle = true) { taskDetail() }
+    @Test fun `task-plain light`() = task("task-plain", dark = false)
+    @Test fun `task-plain dark`() = task("task-plain", dark = true)
 
-    @Composable
-    private fun taskDetail() {
-        graph.storeCache.flowOf<TaskDetail>(CacheKeys.task("co_1", "t1")).value = TASK
-        TaskDetailScreen(
-            graph = graph,
-            mutations = TaskMutations(graph.api),
-            companyId = "co_1",
-            me = previewMe(),
-            taskId = "t1",
-            onBack = {},
-            onOpenConversation = { _, _ -> },
+    @Test fun `task-booked light`() = task("task-booked", dark = false, fields = bookedTask())
+    @Test fun `task-booked dark`() = task("task-booked", dark = true, fields = bookedTask())
+
+    @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
+    fun `task-full light`() = task("task-full", dark = false, heightDp = 1700, fields = fullTask())
+
+    @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
+    fun `task-full dark`() = task("task-full", dark = true, heightDp = 1700, fields = fullTask())
+
+    @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
+    fun `task-full-fr light`() =
+        task("task-full-fr", dark = false, heightDp = 1700, fields = fullTask(), locale = MessageLocale.FR_CA)
+
+    @Test @Config(qualifiers = "w390dp-h2600dp-xhdpi")
+    fun `task-full-large-text light`() =
+        task("task-full-large-text", dark = false, heightDp = 2600, fields = fullTask(), fontScale = 2f)
+
+    @Test fun `task-plain-large-text light`() = task("task-plain-large-text", dark = false, fontScale = 2f)
+
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun `task-plain-small-phone light`() =
+        task("task-plain-small-phone", dark = false, heightDp = 640, widthDp = 320, fontScale = 2f, locale = MessageLocale.FR_CA)
+
+    @Test fun `task-hidden light`() = task("task-hidden", dark = false, fields = hiddenTask())
+    @Test fun `task-hidden dark`() = task("task-hidden", dark = true, fields = hiddenTask())
+
+    @Test fun `task-one-person light`() = task("task-one-person", dark = false, members = MEMBERS_JSON)
+    @Test fun `task-one-person dark`() = task("task-one-person", dark = true, members = MEMBERS_JSON)
+
+    @Test fun `task-due light`() = task("task-due", dark = false) { press("Add a due date", then = "Next week") }
+    @Test fun `task-due dark`() = task("task-due", dark = true) { press("Add a due date", then = "Next week") }
+
+    @Test fun `task-repeat light`() = task("task-repeat", dark = false) { press("Repeat", then = "Every month") }
+
+    @Test fun `task-menu light`() = task("task-menu", dark = false, fields = bookedTask()) {
+        compose.onNodeWithContentDescription("Task actions").performClick()
+        waitForText("Customer confirmed")
+    }
+
+    private fun task(
+        name: String,
+        dark: Boolean,
+        heightDp: Int = 844,
+        widthDp: Int = 390,
+        fields: List<String> = emptyList(),
+        members: String = TEAM_MEMBERS_JSON,
+        locale: String = MessageLocale.EN,
+        fontScale: Float = 1f,
+        afterShow: () -> Unit = {},
+    ) {
+        if (locale != MessageLocale.EN || fontScale != 1f) setUpPhone(locale, fontScale)
+        membersJson = members
+        extraJson["/v1/tasks/t1"] = taskJson("t1", "Replace the kitchen faucet", "\"number\":142", *fields.toTypedArray())
+        extraJson.putIfAbsent("/v1/tasks/t1/activity", EMPTY_PAGE_JSON)
+        extraJson.putIfAbsent("/v1/tasks/t1/record-activity", TASK_CREATED_JSON)
+        extraJson.putIfAbsent("/v1/tasks/t1/links", EMPTY_PAGE_JSON)
+        shoot(
+            name,
+            dark,
+            heightDp = heightDp,
+            widthDp = widthDp,
+            settle = true,
+            afterShow = {
+                waitForText("Replace the kitchen faucet")
+                afterShow()
+            },
+        ) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                TaskDetailScreen(
+                    graph = graph,
+                    mutations = TaskMutations(graph.api),
+                    companyId = "co_1",
+                    me = previewMe(),
+                    taskId = "t1",
+                    onBack = {},
+                    onOpenConversation = { _, _ -> },
+                    onOpenTask = {},
+                    onOpenContact = {},
+                )
+            }
+        }
+    }
+
+    /** For the whole activity: a sheet is its own window, and the calendar names its months from here. */
+    private fun setUpPhone(locale: String, fontScale: Float) {
+        if (locale == MessageLocale.FR_CA) RuntimeEnvironment.setQualifiers("+fr-rCA")
+        RuntimeEnvironment.setFontScale(fontScale)
+        compose.activityRule.scenario.recreate()
+    }
+
+    private fun press(text: String, then: String) {
+        compose.onNodeWithText(text).performClick()
+        waitForText(then)
+    }
+
+    private fun bookedTask() = listOf(
+        "\"scheduled_at\":\"${ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0).toInstant()}\"",
+        """"assignee_ids":["usr_1","usr_3"],"contact":{"id":"p1","name":"Maria Alvarez"},"confirmed_at":"2026-12-20T15:00:00Z"""",
+        """"addr_street":"14 Birch Lane","addr_city":"Napa","addr_state":"CA","addr_postal_code":"94559"""",
+    )
+
+    /** Late, from a text, with every field used, files, a link, notes and history. */
+    private fun fullTask(): List<String> {
+        extraJson["/v1/tasks/t1/activity"] = """{"data":[
+          {"kind":"comment","id":"n1","created_at":"2026-12-21T16:10:00Z","body":"Gate code is 4411. The shutoff is behind the washer.","author":{"user_id":"usr_3","display_name":"Sam Okafor"}},
+          {"kind":"note","id":"n2","created_at":"2026-12-22T09:30:00Z","body":"Told her we'd be there before noon.","author":{"user_id":"usr_1","display_name":"Jordan Lee"},"edited_at":"2026-12-22T09:31:00Z"}
+        ],"next_cursor":null}"""
+        extraJson["/v1/tasks/t1/record-activity"] = """{"data":[
+          {"id":"h3","kind":"edited","category":"change","occurred_at":"2026-12-22T08:00:00Z","actor":{"type":"member","user_id":"usr_1","display_name":"Jordan Lee"},"payload":{"field":"due","from":null,"to":"2026-12-21"}},
+          {"id":"h2","kind":"assigned","category":"change","occurred_at":"2026-12-21T15:00:00Z","actor":{"type":"member","user_id":"usr_1","display_name":"Jordan Lee"},"payload":{"to_user_id":"usr_3"}},
+          {"id":"h1","kind":"created","category":"change","occurred_at":"2026-12-20T15:00:00Z","actor":{"type":"member","user_id":"usr_1","display_name":"Jordan Lee"},"payload":{}}
+        ],"next_cursor":null}"""
+        extraJson["/v1/tasks/t1/links"] =
+            """{"data":[{"relation":"blocked_by","task_id":"t7","number":139,"title":"Order the pressure valve","done":true}]}"""
+        return listOf(
+            """"message_id":"m1","conversation_id":"c1","source":{"kind":"message","id":"m1"},"contact":{"id":"p1","name":"Maria Alvarez"}""",
+            """"source_message":{"id":"m1","body":"Can you come by Thursday and swap the faucet? The old one drips all night.","created_at":"2026-12-20T14:58:00Z","direction":"inbound"}""",
+            """"due_on":"${ZonedDateTime.now().minusDays(2).toLocalDate()}","assignee_ids":["usr_1","usr_3"]""",
+            """"description":"Brushed nickel, single handle.\nBring the shutoff valve and a basin wrench."""",
+            """"addr_street":"14 Birch Lane","addr_unit":"Unit 2","addr_city":"Napa","addr_state":"CA","addr_postal_code":"94559","addr_provenance":"message"""",
+            """"priority":"urgent","labels":[{"id":"tg1","name":"Repeat customer"},{"id":"tg2","name":"Landlord"}]""",
+            """"repeat":{"kind":"schedule","unit":"month","every":6}""",
+            """"attachments":[{"id":"a1","source":"message","kind":"file","file_name":"Quote 1042.pdf","content_type":"application/pdf","size_bytes":182044,"created_at":"2026-12-20T14:58:00Z"}]""",
         )
     }
+
+    private fun hiddenTask() = listOf(
+        """"viewer_level":"none","message_id":"m1","conversation_id":"c1","contact":{"id":"p1","name":"Maria Alvarez"}""",
+        """"due_on":"${ZonedDateTime.now().plusDays(1).toLocalDate()}","assignee_ids":["usr_1"]""",
+    )
+
+    // --- 7b. new task -----------------------------------------------------------------------
+
+    @Test fun `new-task-empty light`() = newTask("new-task-empty", dark = false)
+    @Test fun `new-task-empty dark`() = newTask("new-task-empty", dark = true)
+
+    @Test fun `new-task-typed light`() = newTask("new-task-typed", dark = false) { typeNewTask() }
+    @Test fun `new-task-typed dark`() = newTask("new-task-typed", dark = true) { typeNewTask() }
+
+    @Test fun `new-task-from-text light`() = newTask("new-task-from-text", dark = false, start = fromText(), waitFor = "From the message")
+    @Test fun `new-task-from-text dark`() = newTask("new-task-from-text", dark = true, start = fromText(), waitFor = "From the message")
+
+    @Test fun `new-task-from-text-fr light`() =
+        newTask("new-task-from-text-fr", dark = false, start = fromText(), locale = MessageLocale.FR_CA, waitFor = "Vous")
+
+    @Test fun `new-task-large-text light`() = newTask("new-task-large-text", dark = false, fontScale = 2f) { typeNewTask() }
+
+    @Test fun `new-task-large-text-fr light`() =
+        newTask("new-task-large-text-fr", dark = false, start = fromText(), fontScale = 2f, locale = MessageLocale.FR_CA, waitFor = "Vous")
+
+    @Test fun `new-task-due-large-text light`() =
+        newTask("new-task-due-large-text", dark = false, fontScale = 2f, locale = MessageLocale.FR_CA, waitFor = "Vous") {
+            press("Ajouter une échéance", then = "La semaine prochaine")
+        }
+
+    @Test fun `new-task-one-person light`() = newTask("new-task-one-person", dark = false, members = MEMBERS_JSON, waitFor = "Add notes")
+
+    private fun newTask(
+        name: String,
+        dark: Boolean,
+        start: NewTaskStart = NewTaskStart(),
+        members: String = TEAM_MEMBERS_JSON,
+        locale: String = MessageLocale.EN,
+        fontScale: Float = 1f,
+        waitFor: String = "You",
+        afterShow: () -> Unit = {},
+    ) {
+        if (locale != MessageLocale.EN || fontScale != 1f) setUpPhone(locale, fontScale)
+        membersJson = members
+        extraJson["/v1/me"] = """{"user_id":"usr_1","display_name":"Jordan Lee","memberships":[]}"""
+        extraJson["/v1/company/ai-settings"] = """{"enrich_task_address":true,"enrich_task_due":true}"""
+        extraJson["/v1/tasks/enrich"] =
+            """{"address":{"street":"14 Birch Lane","city":"Napa","state":"CA"},"address_provenance":"message","due_at":"${ZonedDateTime.now().plusDays(2).withHour(9).withMinute(0).toInstant()}"}"""
+        openTasksJson = openTasksJson()
+        shoot(
+            name,
+            dark,
+            settle = true,
+            afterShow = {
+                waitForText(waitFor)
+                afterShow()
+            },
+        ) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                tasksTab()
+                NewTaskSheet(graph, "co_1", start, onDismiss = {})
+            }
+        }
+    }
+
+    private fun typeNewTask() {
+        compose.onNodeWithContentDescription("What needs doing?").performTextInput("Fix Maria's sink tomorrow 9am @Sam #high")
+        waitForText("High")
+    }
+
+    private fun fromText() = NewTaskStart(
+        title = "Can you come by Friday at 9 and look at the sink?",
+        customer = NewTaskCustomer("Maria Alvarez", conversationId = "c1"),
+        source = NewTaskSource.Text("m1", "Can you come by Friday at 9 and look at the sink? It's leaking again. 14 Birch Lane, Napa"),
+    )
 
     // --- 8. contact --------------------------------------------------------------------
 
@@ -1079,6 +1269,7 @@ class IssueEvidenceScreenshotTest {
         name: String,
         dark: Boolean,
         heightDp: Int = 844,
+        widthDp: Int = 390,
         settle: Boolean = false,
         afterShow: () -> Unit = {},
         captureTag: String? = null,
@@ -1086,7 +1277,7 @@ class IssueEvidenceScreenshotTest {
     ) {
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
-                val size = DpSize(390.dp, heightDp.dp)
+                val size = DpSize(widthDp.dp, heightDp.dp)
                 CompositionLocalProvider(
                     LocalWindowSizeClass provides WindowSizeClass.calculateFromSize(size),
                 ) {
@@ -1117,29 +1308,28 @@ class IssueEvidenceScreenshotTest {
     }
 
     /**
-     * The activity's root, with any sheet or menu window drawn over it. A sheet and a
-     * dropdown are their own windows, so `onRoot()` alone would leave them out.
+     * The activity, with any sheet or menu window drawn over it. `captureToImage` reads the
+     * activity's window for those too, so they are drawn from their own views.
      */
     private fun captureAll(): Bitmap {
-        val roots = compose.onAllNodes(isRoot())
-        val nodes = roots.fetchSemanticsNodes()
-        class Layer(val bitmap: Bitmap, val x: Int, val y: Int)
-        val layers = nodes.indices.map { i ->
-            val at = IntArray(2)
-            (nodes[i].root as? android.view.View)?.getLocationOnScreen(at)
-            Layer(roots[i].captureToImage().asAndroidBitmap(), at[0], at[1])
-        }.sortedByDescending { it.bitmap.width * it.bitmap.height }
-        if (layers.size == 1) return layers.first().bitmap
-        val base = layers.first().bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val windows = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            .mapNotNull { (it.root as? android.view.View)?.rootView }
+            .distinct()
+        val screen = compose.activity.window.decorView
+        val index = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            .indexOfFirst { (it.root as? android.view.View)?.rootView == screen }
+        val image = compose.onAllNodes(isRoot())[index].captureToImage().asAndroidBitmap()
+        val over = windows.filter { it != screen }
+        if (over.isEmpty()) return image
+        val base = image.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = android.graphics.Canvas(base)
-        layers.drop(1).forEach { top ->
-            val x = top.x - layers.first().x
-            val y = top.y - layers.first().y
-            // A sheet as wide as the screen sits at the bottom; a menu sits where it was placed.
-            if (top.bitmap.width >= base.width) {
-                canvas.drawBitmap(top.bitmap, 0f, (base.height - top.bitmap.height).toFloat(), null)
-            } else {
-                canvas.drawBitmap(top.bitmap, x.toFloat(), y.toFloat(), null)
+        compose.runOnUiThread {
+            over.forEach { window ->
+                val at = IntArray(2).also(window::getLocationOnScreen)
+                canvas.save()
+                canvas.translate(at[0].toFloat(), at[1].toFloat())
+                window.draw(canvas)
+                canvas.restore()
             }
         }
         return base
@@ -1204,33 +1394,6 @@ class IssueEvidenceScreenshotTest {
     )
 
     private companion object {
-        val TASK = TaskDetail(
-            id = "t1",
-            company_id = "co_1",
-            conversation_id = "c1",
-            contact_id = "p1",
-            contact = TaskContact(id = "p1", name = "Dana Whitcomb"),
-            title = "Replace the kitchen faucet at 14 Alder St",
-            description = "Brushed nickel, single handle. Bring the shutoff valve and a basin wrench.",
-            assigned_user_id = "usr_1",
-            due_at = "2026-07-17T15:00:00Z",
-            created_by_user_id = "usr_1",
-            created_at = "2026-07-14T12:00:00Z",
-            updated_at = "2026-07-15T12:00:00Z",
-            assignee = TaskProfile("usr_1", "Jordan Lee"),
-            created_by = TaskProfile("usr_1", "Jordan Lee"),
-            addr_street = "14 Alder St",
-            addr_city = "Oakland",
-            addr_state = "CA",
-            addr_postal_code = "94607",
-            source_message = TaskSourceMessage(
-                id = "m1",
-                body = "Can you come by Thursday and swap the faucet? The old one drips all night.",
-                created_at = "2026-07-14T11:58:00Z",
-                direction = "inbound",
-            ),
-        )
-
         val CONTACT = Contact(
             id = "p1",
             phone_e164 = "+14155550134",
@@ -1245,6 +1408,12 @@ class IssueEvidenceScreenshotTest {
         )
 
         const val TAGS_JSON = """{"data":[{"id":"tg1","name":"Repeat customer"},{"id":"tg2","name":"Landlord"}],"next_cursor":null}"""
+
+        const val EMPTY_PAGE_JSON = """{"data":[],"next_cursor":null}"""
+
+        const val TASK_CREATED_JSON = """{"data":[
+          {"id":"h1","kind":"created","category":"change","occurred_at":"2026-12-20T15:00:00Z","actor":{"type":"member","user_id":"usr_1","display_name":"Jordan Lee"},"payload":{}}
+        ],"next_cursor":null}"""
 
         const val MEMBERS_JSON = """{"data":[{"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"}],"next_cursor":null}"""
 

@@ -94,7 +94,6 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
-import com.loonext.android.features.tasks.CallTaskSheetHost
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.canDeleteRecords
@@ -114,6 +113,8 @@ import com.loonext.android.features.contacts.device.deviceDialerCandidates
 import com.loonext.android.features.settings.TrashSource
 import com.loonext.android.features.settings.TrashSourceDialog
 import com.loonext.android.BuildConfig
+import com.loonext.android.features.tasks.NewTaskSheet
+import com.loonext.android.features.tasks.newTaskFromCall
 import com.loonext.android.telephony.CallPhase
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.telephony.SoftphoneStatus
@@ -818,13 +819,19 @@ fun CallsScreen(
 
     taskCall?.let { picked ->
         picked.conversation_id?.let { conversationId ->
-            CallTaskSheetHost(
+            NewTaskSheet(
                 graph = graph,
                 companyId = companyId,
-                conversationId = conversationId,
-                callerName = callerDisplayName(picked, logLocale),
-                callId = picked.id,
-                sessionId = null,
+                start = remember(picked) {
+                    newTaskFromCall(
+                        callerName = callerDisplayName(picked, logLocale),
+                        conversationId = conversationId,
+                        callId = picked.id,
+                        sessionId = null,
+                        voicemail = null,
+                        locale = logLocale,
+                    )
+                },
                 onDismiss = { taskCall = null },
             )
         }

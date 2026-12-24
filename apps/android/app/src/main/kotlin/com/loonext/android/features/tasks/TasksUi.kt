@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +28,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InitialsAvatar
+import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.theme.BrandColor
 
@@ -34,6 +38,13 @@ import com.loonext.android.ui.theme.BrandColor
  * What the list, Planner and the task's own screen share: the done circle, the
  * assignee avatar and the colour of a warning.
  */
+
+internal val TASK_SIDE = 18.dp
+internal val TASK_CIRCLE = 23.dp
+internal val TASK_TOUCH = 48.dp
+
+/** Lines a circle or a row's icon up with the headings. Its touch target reaches further out. */
+internal val TASK_ROW_START = TASK_SIDE - (TASK_TOUCH - TASK_CIRCLE) / 2
 
 /**
  * The round derived-done toggle: hollow 1.8dp muted ring → lime fill with an
@@ -44,9 +55,6 @@ internal fun DoneCircle(
     done: Boolean,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    ring: Dp = 23.dp,
-    checkSize: Dp = 13.dp,
-    ringWidth: Dp = 1.8.dp,
     touch: Dp = 36.dp,
     /** #722: false draws the state only, for a task the server will not let this member flip. */
     enabled: Boolean = true,
@@ -77,7 +85,7 @@ internal fun DoneCircle(
         if (done) {
             Box(
                 Modifier
-                    .size(ring)
+                    .size(TASK_CIRCLE)
                     .background(MaterialTheme.colorScheme.tertiary, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -85,17 +93,22 @@ internal fun DoneCircle(
                     Icons.Outlined.Check,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onTertiary,
-                    modifier = Modifier.size(checkSize),
+                    modifier = Modifier.size(IconSize.Small),
                 )
             }
         } else {
             Box(
                 Modifier
-                    .size(ring)
-                    .border(ringWidth, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
+                    .size(TASK_CIRCLE)
+                    .border(1.8.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
             )
         }
     }
+}
+
+@Composable
+internal fun TaskSectionHeading(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = modifier.padding(bottom = 4.dp).asHeading())
 }
 
 /**

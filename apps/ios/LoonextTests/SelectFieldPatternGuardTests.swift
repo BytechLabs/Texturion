@@ -33,8 +33,6 @@ final class SelectFieldPatternGuardTests: XCTestCase {
             PatternException(file: "Features/Inbox/InboxTab.swift", rule: "system Picker", reason: "The inbox filter sheet: Form rows, where the system draws the row's title beside the value."),
             PatternException(file: "Features/Contacts/ContactsTab.swift", rule: "Menu that sets a value", reason: "The import button: it picks which file type to open, then runs the importer. An action, not a stored choice."),
             PatternException(file: "Features/Compose/Composer.swift", rule: "Menu that sets a value", reason: "The composer actions menu opens a note or text draft alongside attachments and quotes."),
-            PatternException(file: "Features/Tasks/TaskLinksSection.swift", rule: "Menu that sets a value", reason: "The add-link button: each row opens the task picker for that relation. An action, not a stored choice."),
-            PatternException(file: "Features/Tasks/TaskDetailView.swift", rule: "Menu that sets a value", reason: "The comment actions menu: edit and delete. Its Button fills the edit draft, which is an action."),
         ],
         usePattern: #"\bSelectField\("#,
         minUsers: 6

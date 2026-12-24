@@ -1,0 +1,329 @@
+package com.loonext.android.features.tasks
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.ui.common.previewMe
+import com.loonext.android.ui.theme.LoonextTheme
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import mockwebserver3.MockResponse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What a task's own screen shows, asks and saves. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w390dp-h1400dp-xhdpi")
+class TaskDetailTest {
+
+    @get:Rule(order = 0)
+    val preferences = SessionPreferencesRule()
+
+    @get:Rule(order = 1)
+    internal val server = TaskTestServer(preferences)
+
+    @get:Rule(order = 2)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val opened = mutableListOf<String>()
+
+    private fun show(vararg fields: String, waitFor: String = "Fix the sink") {
+        server.task = TaskTestServer.task("Fix the sink", *fields)
+        compose.setContent {
+            LoonextTheme {
+                Column {
+                    TaskDetailScreen(
+                        graph = server.graph,
+                        mutations = TaskMutations(server.graph.api),
+                        companyId = "co_1",
+                        me = previewMe(),
+                        taskId = "t1",
+                        onBack = { opened += "back" },
+                        onOpenConversation = { id, message -> opened += "conversation $id $message" },
+                        onOpenContact = { opened += "customer $it" },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TaskNoticeHost(server.graph, onOpenTask = {})
+                }
+            }
+        }
+        waitForText(waitFor)
+    }
+
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
+        compose.waitForIdle()
+        met()
+    }
+
+    private fun waitForText(text: String) =
+        waitUntil { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitForSent(count: Int = 1) = waitUntil { server.sent.size >= count }
+
+    private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun field(label: String): SemanticsNodeInteraction =
+        compose.onNode(hasContentDescription(label) and hasSetTextAction())
+
+    private fun press(text: String) = compose.onNode(hasText(text) and hasClickAction()).performClick()
+
+    private fun menu(action: String) {
+        compose.onNodeWithContentDescription("Task actions").performClick()
+        press(action)
+    }
+
+    private fun refuseWrites() {
+        server.refusal = MockResponse(code = 500, body = """{"error":{"code":"internal_error","message":"It could not be saved."}}""")
+    }
+
+    // What is shown
+
+    @Test
+    fun `an empty task offers each thing once, with nothing to save`() {
+        show()
+        for (offer in listOf("Book a time", "Add a due date", "Assign someone", "Add a customer", "Priority", "Repeat", "Tag")) {
+            compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
+        }
+        field("Address").assertTextContains("")
+        compose.onNodeWithText("Add an address").assertExists()
+        compose.onNodeWithText("Add notes").assertExists()
+        for (absent in listOf("Save", "Normal", "Directions")) assertTrue(absent, !shows(absent))
+    }
+
+    @Test
+    fun `a set value is said once and takes its button's place`() {
+        show(
+            """"due_on":"${LocalDate.now().plusDays(1)}","priority":"high","assignee_ids":["usr_1","usr_2"]""",
+            """"labels":[{"id":"g1","name":"Warranty"}],"addr_street":"14 Birch Lane","addr_city":"Napa"""",
+            """"repeat":{"kind":"schedule","unit":"month","every":1}""",
+        )
+        for (value in listOf("Due tomorrow", "You and Sam Okafor", "High", "Warranty", "Directions")) {
+            compose.onNodeWithText(value).assertExists()
+        }
+        field("Address").assertTextContains("14 Birch Lane, Napa")
+        for (button in listOf("Priority", "Repeat", "Tag")) assertTrue(button, !shows(button))
+    }
+
+    @Test
+    fun `a booked task has its visit first and doesn't ask for a due date`() {
+        show(""""scheduled_at":"${ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0).toInstant()}"""")
+        compose.onNodeWithText("Booked tomorrow 9", substring = true).assertExists()
+        assertTrue(!shows("Add a due date"))
+        compose.onAllNodes(hasText("Due date") and hasClickAction()).assertCountEquals(1)
+    }
+
+    @Test
+    fun `one person working alone isn't asked who`() {
+        server.answer("GET /v1/members", ONE_PERSON)
+        show(""""assignee_ids":["usr_1"]""")
+        waitUntil { !shows("You") }
+        assertTrue(!shows("Assign someone"))
+    }
+
+    @Test
+    fun `a task on a number you can't see says so and offers nothing of its conversation`() {
+        show(""""viewer_level":"none","conversation_id":"c1","message_id":"m1"""")
+        compose.onNodeWithText("Its messages and notes are hidden because you don't have access to its number.").assertExists()
+        for (hidden in listOf("Book a time", "Add a customer", "Activity", "Add a note")) assertTrue(hidden, !shows(hidden))
+    }
+
+    @Test
+    fun `the text it came from opens at that text, and decides the customer`() {
+        show(
+            """"message_id":"m1","conversation_id":"c1","contact":{"id":"p1","name":"Maria Alvarez"}""",
+            """"source":{"kind":"message","id":"m1"}""",
+            """"source_message":{"id":"m1","body":"The sink is leaking again","created_at":"2026-12-20T14:00:00Z","direction":"inbound"}""",
+        )
+        press("The sink is leaking again")
+        compose.onNode(hasText("Maria Alvarez") and hasClickAction()).performClick()
+        assertEquals(listOf("conversation c1 m1", "customer p1"), opened)
+        compose.onAllNodesWithContentDescription("Remove customer").assertCountEquals(0)
+    }
+
+    // What is saved
+
+    @Test
+    fun `an address is saved in its parts when you leave it`() {
+        show()
+        field("Address").performTextInput("14 Birch Lane, Napa, CA 94559")
+        assertTrue(server.sent.isEmpty())
+        field("Address").performImeAction()
+        waitForSent()
+        assertEquals(
+            """PATCH /v1/tasks/t1 {"address":{"street":"14 Birch Lane","unit":null,"city":"Napa","state":"CA",""" +
+                """"postal_code":"94559","country":null,"provenance":"manual"}}""",
+            server.sent.single(),
+        )
+        waitForText("Directions")
+    }
+
+    @Test
+    fun `a title can't be emptied`() {
+        show()
+        field("Task title").performTextReplacement("")
+        field("Task title").performImeAction()
+        field("Task title").assertTextContains("Fix the sink")
+        assertTrue(server.sent.isEmpty())
+    }
+
+    @Test
+    fun `typed text stays when the save fails, and leaving the field tries again`() {
+        show()
+        refuseWrites()
+        field("Address").performTextInput("14 Birch Lane")
+        field("Address").performImeAction()
+        waitForSent()
+        waitForText("It could not be saved.")
+        field("Address").assertTextContains("14 Birch Lane")
+
+        server.refusal = null
+        field("Address").performClick()
+        field("Address").performImeAction()
+        waitForSent(2)
+        assertEquals(server.sent[0], server.sent[1])
+    }
+
+    @Test
+    fun `a pick that can't be saved goes back`() {
+        show()
+        refuseWrites()
+        press("Priority")
+        press("High")
+        waitForSent()
+        waitUntil { shows("Priority") }
+        assertTrue(!shows("High"))
+    }
+
+    @Test
+    fun `a due date is one press and can be taken off again`() {
+        show()
+        press("Add a due date")
+        press("Today")
+        waitForSent()
+        waitForText("Due today")
+        press("Due today")
+        press("Remove date")
+        waitForSent(2)
+        assertEquals(
+            listOf("""PATCH /v1/tasks/t1 {"due_on":"${LocalDate.now()}"}""", """PATCH /v1/tasks/t1 {"due_at":null}"""),
+            server.sent.toList(),
+        )
+    }
+
+    @Test
+    fun `a repeating task asks which ones, and giving up changes nothing`() {
+        show(""""due_on":"2027-01-04","repeat":{"kind":"schedule","unit":"week","every":1,"weekdays":[1]}""")
+        field("Notes").performTextInput("Bring the ladder")
+        field("Address").performClick()
+        waitForText("Repeating task")
+        press("Cancel")
+        field("Notes").assertTextContains("")
+        assertTrue(server.sent.isEmpty())
+
+        field("Notes").performTextInput("Bring the ladder")
+        field("Address").performClick()
+        waitForText("Repeating task")
+        press("This and future")
+        waitForSent()
+        assertEquals("""PATCH /v1/tasks/t1 {"description":"Bring the ladder","scope":"future"}""", server.sent.single())
+    }
+
+    @Test
+    fun `a repeat starts today when there is no due date`() {
+        show()
+        press("Repeat")
+        press("Every month")
+        waitForSent()
+        assertTrue(server.sent.single(), """"due_on":"${LocalDate.now()}"""" in server.sent.single())
+        waitForText("Repeats")
+        compose.onNodeWithText("Due today").assertExists()
+    }
+
+    @Test
+    fun `a note is posted from the bottom of the screen`() {
+        show()
+        compose.onNode(hasSetTextAction() and hasContentDescription("Add a note")).assertIsDisplayed().performTextInput("Gate code 4411")
+        compose.onNodeWithContentDescription("Post").performClick()
+        waitForSent()
+        assertEquals("""POST /v1/tasks/t1/comments {"body":"Gate code 4411"}""", server.sent.single())
+    }
+
+    // The menu
+
+    @Test
+    fun `following and confirming are in the menu`() {
+        show(""""due_on":"${LocalDate.now().plusDays(2)}"""")
+        menu("Notify me of changes")
+        waitForSent()
+        menu("Customer confirmed")
+        waitForSent(2)
+        assertEquals(listOf("POST /v1/tasks/t1/subscription", "PUT /v1/tasks/t1/confirmation"), server.sent.map { it.substringBefore(" {") })
+    }
+
+    @Test
+    fun `a plain task is deleted at once and the screen closes`() {
+        show()
+        menu("Delete task")
+        waitForSent()
+        waitUntil { opened == listOf("back") }
+        assertEquals("DELETE /v1/tasks/t1", server.sent.single())
+        waitForText("Task deleted.")
+    }
+
+    @Test
+    fun `a task with a note asks before it's deleted`() {
+        server.answer(
+            "GET /v1/tasks/t1/activity",
+            """{"data":[{"kind":"comment","id":"n1","created_at":"2026-12-21T10:00:00Z","body":"Gate code 4411","author":{"user_id":"usr_2","display_name":"Sam Okafor"}}],"next_cursor":null}""",
+        )
+        show(waitFor = "Gate code 4411")
+        menu("Delete task")
+        waitForText("This task has a note.")
+        compose.onNodeWithText("Keep task").assertExists()
+        assertTrue(server.sent.isEmpty())
+        press("Delete")
+        waitForSent()
+        assertEquals("DELETE /v1/tasks/t1", server.sent.single())
+    }
+
+    @Test
+    fun `a task whose notes can't be read asks before it's deleted`() {
+        server.answers["GET /v1/tasks/t1/activity"] = MockResponse(code = 500, body = "{}")
+        show()
+        menu("Delete task")
+        waitForText("This task will be removed for everyone on your team.")
+        assertTrue(server.sent.isEmpty())
+    }
+
+    @Test
+    fun `the question counts what goes with the task`() {
+        assertEquals(null, taskDeleteSummary(0, 0, "en"))
+        assertEquals("3 notes", taskDeleteSummary(3, 0, "en"))
+        assertEquals("a note and 2 files", taskDeleteSummary(1, 2, "en"))
+        assertEquals("2 notes et un fichier", taskDeleteSummary(2, 1, "fr-CA"))
+    }
+}

@@ -8,11 +8,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.TaskSourceCall
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.contacts.ContactRow
-import com.loonext.android.features.tasks.SourceCallCard
 import com.loonext.android.features.tasks.TaskListRow
+import com.loonext.android.features.tasks.TaskSourceBlock
 import com.loonext.android.features.tasks.noTaskRowActions
 import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.ui.theme.LoonextTheme
@@ -45,18 +46,24 @@ class SpokenTimeSemanticsTest {
         compose.onAllNodes(hasText("5m", substring = true)).assertCountEquals(0)
     }
 
-    @Test fun `a call card in the tasks list speaks its time, not 5m`() {
+    @Test fun `the call a task came from speaks its time, not 5m`() {
         show {
-            SourceCallCard(
-                call = TaskSourceCall(
-                    id = "k1",
-                    call_session_id = "s1",
-                    caller_name = "Priya",
-                    started_at = fiveMinutesAgo,
-                    forward_seconds = 90,
+            TaskSourceBlock(
+                TaskDetail(
+                    id = "t1",
+                    company_id = "co",
+                    title = "Follow up with Priya",
+                    created_by_user_id = "u1",
+                    created_at = "2026-01-01T00:00:00Z",
+                    updated_at = "2026-01-01T00:00:00Z",
+                    source_call = TaskSourceCall(
+                        id = "k1",
+                        call_session_id = "s1",
+                        caller_name = "Priya",
+                        started_at = fiveMinutesAgo,
+                        forward_seconds = 90,
+                    ),
                 ),
-                linkLabel = null,
-                onOpenConversation = null,
             )
         }
         assertSpokenNotCompact()

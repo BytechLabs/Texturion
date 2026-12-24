@@ -228,6 +228,15 @@ describe("#689 New task", () => {
     expect(body.repeat).toMatchObject({ kind: "schedule", unit: "month", every: 1 });
     expect(body.due_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
+
+  it("keeps the date a repeat counts from when the title stops saying it", async () => {
+    openWith();
+    typeTitle("Monthly filter tomorrow");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Repeat" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Every month" }));
+    typeTitle("Monthly filter");
+    expect(screen.getByRole("button", { name: /^Due tomorrow/i })).toBeInstanceOf(Element);
+  });
 });
 
 describe("New task from a text", () => {

@@ -114,9 +114,11 @@ import com.loonext.android.ui.common.SegmentedSize
 import androidx.compose.material.icons.outlined.Add
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.SkeletonBlock
-import com.loonext.android.features.tasks.NewTaskSheetHost
 import com.loonext.android.features.tasks.LinkedOwner
 import com.loonext.android.features.tasks.LinkedTasksList
+import com.loonext.android.features.tasks.NewTaskCustomer
+import com.loonext.android.features.tasks.NewTaskSheet
+import com.loonext.android.features.tasks.NewTaskStart
 import com.loonext.android.features.tasks.ReferenceRepository
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.formatPhone
@@ -661,14 +663,17 @@ private fun ContactDetailBody(
             },
         )
         if (newTaskOpen) {
-            NewTaskSheetHost(
+            NewTaskSheet(
                 graph = graph,
                 companyId = companyId,
-                conversationId = null,
-                contactId = contact.id,
-                contactName = contact.name?.trim().takeUnless { it.isNullOrEmpty() }
-                    ?: formatPhone(contact.phone_e164),
-                initialAddress = contact.address,
+                start = NewTaskStart(
+                    customer = NewTaskCustomer(
+                        name = contact.name?.trim().takeUnless { it.isNullOrEmpty() } ?: formatPhone(contact.phone_e164),
+                        contactId = contact.id,
+                        phone = contact.phone_e164,
+                    ),
+                    address = contact.address.orEmpty(),
+                ),
                 onDismiss = { newTaskOpen = false },
             )
         }

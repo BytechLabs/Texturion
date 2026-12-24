@@ -1,0 +1,291 @@
+package com.loonext.android.features.tasks
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.loonext.android.AppGraph
+import com.loonext.android.core.data.CacheKeys
+import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.BookingCorrection
+import com.loonext.android.core.model.Contact
+import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TaskContact
+import com.loonext.android.core.model.TaskDetail
+import com.loonext.android.core.model.TaskLabel
+import com.loonext.android.core.net.ApiErrorCode
+import com.loonext.android.core.net.ApiException
+import com.loonext.android.ui.common.userMessage
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Every change a task's own screen makes. Leaving the screen is one of the ways text
+ * is saved, so a save runs in the app's scope and outlives it.
+ */
+@Stable
+internal class TaskEditor(
+    private val graph: AppGraph,
+    private val mutations: TaskMutations,
+    private val companyId: String,
+    private val taskId: String,
+    var locale: String,
+) {
+    private val task = graph.storeCache.flowOf<TaskDetail>(CacheKeys.task(companyId, taskId))
+    private val zone = ZoneId.systemDefault()
+
+    /** One change at a time, so an older answer never replaces a newer one. */
+    private val turn = Mutex()
+    private var open = true
+    private var deleted = false
+
+    var onDeleted: () -> Unit = {}
+
+    /** Moves on when the task should be read again. */
+    var reads by mutableIntStateOf(0)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    /** Failed saves. What was typed stays in its field to be tried again. */
+    var saveFailures by mutableIntStateOf(0)
+        private set
+
+    /** Changes given up on, so the fields go back to what is saved. */
+    var undone by mutableIntStateOf(0)
+        private set
+
+    /** A repeating task's change waits here for which ones it reaches. Null gives it up. */
+    var scopeAsk by mutableStateOf<CompletableDeferred<TaskScope?>?>(null)
+        private set
+    var correction by mutableStateOf<BookingCorrection?>(null)
+        private set
+    private var deleting = false
+
+    fun refresh() {
+        reads++
+    }
+
+    fun close() {
+        open = false
+        scopeAsk?.complete(TaskScope.This)
+    }
+
+    fun report(message: String?) {
+        if (message != null && !open) notice(message) else error = message
+    }
+
+    fun correctionHandled() {
+        correction = null
+        if (deleted) onDeleted()
+    }
+
+    fun rename(title: String) = save { mutations.rename(companyId, taskId, title, it) }
+
+    fun setNotes(notes: String) = save { mutations.describe(companyId, taskId, notes, it) }
+
+    fun setAddress(line: String) = save { mutations.setAddress(companyId, taskId, readAddress(line), it) }
+
+    fun setDue(due: TaskDue?) = save(shown = { it.copy(due_on = due?.dueOn, due_at = due?.dueAt(zone)) }) { scope ->
+        val day = due?.dueOn
+        if (day == null) {
+            mutations.setDue(companyId, taskId, due?.dueAt(zone), scope)
+        } else {
+            mutations.setDueDay(companyId, taskId, day, scope)
+        }
+    }
+
+    fun setAssignees(ids: List<String>) =
+        save(shown = { it.copy(assignee_ids = ids, assigned_user_id = ids.firstOrNull()) }) {
+            mutations.setAssignees(companyId, taskId, ids, it)
+        }
+
+    fun setPriority(priority: String) = save(shown = { it.copy(priority = priority) }) {
+        mutations.setPriority(companyId, taskId, priority, it)
+    }
+
+    fun addLabel(label: TaskLabel) = change(shown = { it.copy(labels = it.labels + label) }, scoped = true) { _, scope ->
+        // A new tag has only its name until the server makes it.
+        val added = if (label.id.isEmpty()) {
+            mutations.addLabel(companyId, taskId, name = label.name, scope = scope)
+        } else {
+            mutations.addLabel(companyId, taskId, tagId = label.id, scope = scope)
+        }
+        task.value = task.value?.copy(labels = added.labels)
+    }
+
+    fun removeLabel(label: TaskLabel) =
+        change(shown = { it.copy(labels = it.labels.filterNot { kept -> kept.name == label.name }) }, scoped = true) { before, scope ->
+            val id = before.labels.firstOrNull { it.name == label.name }?.id ?: return@change
+            mutations.removeLabel(companyId, taskId, id, scope)
+        }
+
+    /** It always reaches this task and the ones after it, so it never asks which. */
+    fun setRepeat(repeat: RepeatDraft?, firstDue: TaskDue?) = change { before, _ ->
+        val from = firstDue ?: taskDue(before, zone)
+        apply(before, mutations.setRepeat(companyId, taskId, repeat?.toRepeat(from?.day), firstDay = firstDue?.dueOn))
+    }
+
+    fun setCustomer(customer: Contact?) = change(
+        shown = {
+            it.copy(
+                contact_id = customer?.id,
+                contact = customer?.let { picked -> TaskContact(picked.id, picked.name) },
+                conversation_id = null,
+            )
+        },
+    ) { _, _ ->
+        val conversationId = customer?.let { findConversation(graph.api, companyId, it.id, it.phone_e164) }
+        mutations.setCustomer(companyId, taskId, customer?.id, conversationId)
+        refresh()
+    }
+
+    fun toggleDone() = change(shown = { it.copy(done = !it.done) }) { before, _ ->
+        // A task made from a text is done when its message is.
+        val messageId = before.message_id
+        if (messageId == null) {
+            mutations.setCallTaskDone(companyId, taskId, !before.done)
+        } else {
+            mutations.setDone(companyId, messageId, !before.done)
+        }
+        refresh()
+    }
+
+    fun toggleConfirmed() = change(
+        shown = { it.copy(confirmed_at = if (it.confirmed_at == null) Instant.now().toString() else null) },
+    ) { before, _ ->
+        mutations.setConfirmation(companyId, taskId, before.confirmed_at == null)
+        refresh()
+    }
+
+    fun toggleFollowing() = change(shown = { it.copy(subscribed = !it.subscribed) }) { before, _ ->
+        mutations.follow(companyId, taskId, !before.subscribed)
+    }
+
+    fun setReminders(on: Boolean) = change(shown = { it.copy(reminders_off = !on) }) { _, _ ->
+        mutations.setReminders(companyId, taskId, off = !on)
+        refresh()
+    }
+
+    fun delete(scope: TaskScope?) {
+        if (deleting || deleted) return
+        deleting = true
+        error = null
+        graph.appScope.launch(Dispatchers.Main.immediate) {
+            try {
+                val queued = turn.withLock { mutations.delete(companyId, taskId, scope) }
+                deleted = true
+                if (queued != null) {
+                    tell(queued)
+                } else {
+                    notice(AppStrings.translate(locale, "contactsTasks.taskDeleted"))
+                    if (open) onDeleted()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                val refused = (cause as? ApiException)?.code == ApiErrorCode.FORBIDDEN
+                failed(if (refused) AppStrings.translate(locale, "contactsTasks.deleteForbidden") else cause.userMessage(locale))
+            } finally {
+                deleting = false
+            }
+        }
+    }
+
+    private fun save(shown: ((TaskDetail) -> TaskDetail)? = null, send: suspend (TaskScope?) -> Task) =
+        change(shown, scoped = true) { before, scope -> apply(before, send(scope)) }
+
+    /** [shown] puts the change on screen at once. It goes back if the save fails. */
+    private fun change(
+        shown: ((TaskDetail) -> TaskDetail)? = null,
+        scoped: Boolean = false,
+        send: suspend (before: TaskDetail, scope: TaskScope?) -> Unit,
+    ) {
+        if (deleted) return
+        error = null
+        graph.appScope.launch(Dispatchers.Main.immediate) {
+            turn.withLock {
+                val before = task.value ?: return@withLock
+                val asks = scoped && needsScopeChoice(before.repeat)
+                val scope = if (asks) chooseScope() else null
+                if (asks && scope == null) {
+                    undone++
+                    return@withLock
+                }
+                if (shown != null) task.value = shown(before)
+                try {
+                    send(before, scope)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (cause: Exception) {
+                    if (shown != null) task.value = before
+                    failed(cause.userMessage(locale))
+                }
+            }
+        }
+    }
+
+    private suspend fun chooseScope(): TaskScope? {
+        if (!open) return TaskScope.This
+        val answer = CompletableDeferred<TaskScope?>()
+        scopeAsk = answer
+        return try {
+            answer.await()
+        } finally {
+            scopeAsk = null
+        }
+    }
+
+    private fun apply(before: TaskDetail, saved: Task) {
+        saved.correction?.let(::tell)
+        task.value = task.value?.copy(
+            title = saved.title,
+            description = saved.description,
+            assigned_user_id = saved.assigned_user_id,
+            assignee_ids = saved.assignee_ids,
+            assignees = saved.assignees,
+            due_at = saved.due_at,
+            due_on = saved.due_on,
+            updated_at = saved.updated_at,
+            addr_street = saved.addr_street,
+            addr_unit = saved.addr_unit,
+            addr_city = saved.addr_city,
+            addr_state = saved.addr_state,
+            addr_postal_code = saved.addr_postal_code,
+            addr_country = saved.addr_country,
+            addr_provenance = saved.addr_provenance,
+            priority = saved.priority,
+            labels = saved.labels,
+            series_id = saved.series_id,
+            occurrence_no = saved.occurrence_no,
+            repeat = saved.repeat,
+        )
+        // A new date changes which reminders are waiting.
+        if (saved.due_at != before.due_at || saved.due_on != before.due_on) refresh()
+    }
+
+    private fun failed(message: String) {
+        if (open) {
+            error = message
+            saveFailures++
+        } else {
+            notice(message)
+        }
+    }
+
+    /** Asks about the text the customer will get, or says it's going once the screen has closed. */
+    private fun tell(queued: BookingCorrection) {
+        if (open) correction = queued else notice(correctionLine(queued, locale))
+    }
+
+    private fun notice(message: String) {
+        graph.taskNotices.tryEmit(TaskNotice(message))
+    }
+}

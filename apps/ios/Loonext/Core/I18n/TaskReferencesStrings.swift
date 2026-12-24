@@ -16,19 +16,11 @@ enum TaskReferencesStrings {
         name: "TaskReferencesStrings",
         en: [
             // ── Relations ────────────────────────────────────────────────────
-            "taskRefs.linksTitle": "Links",
-            "taskRefs.linksEmpty": "No links yet.",
-            "taskRefs.linksLoadFailed": "Couldn't load the links.",
             "taskRefs.relBlockedBy": "Blocked by",
             "taskRefs.relBlocks": "Blocks",
-            "taskRefs.relParent": "Parent",
+            "taskRefs.relParent": "Part of",
             "taskRefs.relSubTask": "Sub-tasks",
-            "taskRefs.addLink": "Add a link",
-            "taskRefs.addBlockedBy": "Blocked by a task",
-            "taskRefs.addBlocks": "Blocks a task",
-            "taskRefs.addParent": "Set the parent task",
-            "taskRefs.addSubTask": "Add a sub-task",
-            "taskRefs.removeLink": "Remove the link to {task}",
+            "taskRefs.removeLink": "Remove link to {task}",
             "taskRefs.stateDone": "Done",
             "taskRefs.stateOpen": "Open",
             "taskRefs.errHasParent": "That task already has a parent. Remove the parent first.",
@@ -65,35 +57,14 @@ enum TaskReferencesStrings {
             "taskRefs.histParentRemoved": "{by} removed {task} as the parent",
             "taskRefs.histSubTaskAdded": "{by} added {task} as a sub-task",
             "taskRefs.histSubTaskRemoved": "{by} removed the sub-task {task}",
-
-            // ── Quick add ────────────────────────────────────────────────────
-            "taskRefs.quickAddPlaceholder": "Fix furnace @rehman tomorrow 9am #urgent",
-            "taskRefs.quickAddHint":
-                "Write it the way you would say it. Add @name for who, a day and time for "
-                + "when, #urgent for how much it matters, #name for a tag.",
-            "taskRefs.quickAddPreview": "What I understood",
-            "taskRefs.quickAddTitle": "Task",
-            "taskRefs.quickAddNoTitle": "Add a few words for the title",
-            "taskRefs.quickAddDue": "Due",
-            "taskRefs.quickAddLeftInTitle": "Left in the title because nothing matched: {words}",
-            "taskRefs.quickAddConfirm": "Add task",
-            "taskRefs.quickAddFullForm": "More options",
         ],
         frCA: [
             // ── Relations ────────────────────────────────────────────────────
-            "taskRefs.linksTitle": "Liens",
-            "taskRefs.linksEmpty": "Aucun lien pour l'instant.",
-            "taskRefs.linksLoadFailed": "Impossible de charger les liens.",
             "taskRefs.relBlockedBy": "Bloquée par",
             "taskRefs.relBlocks": "Bloque",
-            "taskRefs.relParent": "Parente",
+            "taskRefs.relParent": "Fait partie de",
             "taskRefs.relSubTask": "Sous-tâches",
-            "taskRefs.addLink": "Ajouter un lien",
-            "taskRefs.addBlockedBy": "Bloquée par une tâche",
-            "taskRefs.addBlocks": "Bloque une tâche",
-            "taskRefs.addParent": "Choisir la tâche parente",
-            "taskRefs.addSubTask": "Ajouter une sous-tâche",
-            "taskRefs.removeLink": "Retirer le lien vers {task}",
+            "taskRefs.removeLink": "Retirer le lien avec {task}",
             "taskRefs.stateDone": "Terminée",
             "taskRefs.stateOpen": "Ouverte",
             "taskRefs.errHasParent":
@@ -133,21 +104,6 @@ enum TaskReferencesStrings {
             "taskRefs.histParentRemoved": "{by} a retiré {task} comme tâche parente",
             "taskRefs.histSubTaskAdded": "{by} a ajouté {task} comme sous-tâche",
             "taskRefs.histSubTaskRemoved": "{by} a retiré la sous-tâche {task}",
-
-            // ── Quick add ────────────────────────────────────────────────────
-            "taskRefs.quickAddPlaceholder": "Fix furnace @rehman tomorrow 9am #urgent",
-            "taskRefs.quickAddHint":
-                "Ajoutez @nom pour qui, #urgent pour l'importance et #étiquette pour une "
-                + "étiquette. Écrivez les jours et les heures en anglais : tomorrow 9am, "
-                + "friday, in 2 days.",
-            "taskRefs.quickAddPreview": "Ce que j'ai compris",
-            "taskRefs.quickAddTitle": "Tâche",
-            "taskRefs.quickAddNoTitle": "Ajoutez quelques mots pour le titre",
-            "taskRefs.quickAddDue": "Échéance",
-            "taskRefs.quickAddLeftInTitle":
-                "Laissé dans le titre, car rien ne correspondait : {words}",
-            "taskRefs.quickAddConfirm": "Ajouter la tâche",
-            "taskRefs.quickAddFullForm": "Plus d'options",
         ]
     )
 }

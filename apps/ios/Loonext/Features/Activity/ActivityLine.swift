@@ -194,6 +194,12 @@ func activityValue(_ field: String, _ value: JSONValue?, _ locale: String? = nil
         return activitySay(locale, flag ? "activity.valueYes" : "activity.valueNo")
     case .number(let number):
         return activityNumberText(number)
+    case .object(let object) where field == "address":
+        let part = { (key: String) in object[key]?.stringValue ?? "" }
+        return activityClip(addressLine(AddressFieldValues(
+            street: part("street"), unit: part("unit"), city: part("city"),
+            state: part("state"), postalCode: part("postal_code"), country: part("country")
+        )))
     case .object(let object):
         let ordered = object.keys.sorted().compactMap { object[$0] }
         return activityClip(activityParts(ordered))
@@ -422,7 +428,8 @@ func activityLine(
         }
         return line(activitySay(locale, "activity.voicemailLeft"), .voicemail)
     case "created":
-        if let title {
+        // On the task's own page its title is already at the top.
+        if let title, recordType != .task {
             return line(activitySay(locale, "activity.createdNamed", ["title": title]), .check)
         }
         return line(activitySay(locale, "activity.created"), .check)

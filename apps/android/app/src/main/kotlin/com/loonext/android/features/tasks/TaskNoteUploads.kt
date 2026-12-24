@@ -22,33 +22,53 @@ internal sealed interface TaskNoteProgress {
     data object Idle : TaskNoteProgress
     data object Posting : TaskNoteProgress
     data class Uploading(val current: Int, val total: Int) : TaskNoteProgress
-    data class Posted(val failedFiles: Int) : TaskNoteProgress
+    data class Posted(val note: PostedNote) : TaskNoteProgress
     data class Failed(val cause: Exception) : TaskNoteProgress
 }
+
+/** [missing] didn't upload. Sending again adds them to the same note. */
+internal data class PostedNote(val id: String, val missing: List<TaskNoteFile>)
+
+internal data class TaskNoteDraft(
+    val companyId: String,
+    val taskId: String,
+    /** The thread the note goes in. Null keeps it on the task alone. */
+    val conversationId: String?,
+    val body: String,
+    val files: List<TaskNoteFile>,
+    /** The note the files belong to, when it was posted without them. */
+    val addTo: String?,
+)
 
 internal class TaskNoteSubmission(
     private val scope: CoroutineScope,
     val draft: ComposerState,
-    private val post: suspend (
-        String, String, String?, String, List<TaskNoteFile>, (TaskNoteProgress.Uploading) -> Unit,
-    ) -> Int,
+    private val post: suspend (TaskNoteDraft, (TaskNoteProgress.Uploading) -> Unit) -> PostedNote,
 ) {
     private var job: Job? = null
     private val _progress = MutableStateFlow<TaskNoteProgress>(TaskNoteProgress.Idle)
     val progress = _progress.asStateFlow()
 
     @MainThread
-    fun send(companyId: String, taskId: String, conversationId: String?, files: List<TaskNoteFile>): Boolean {
+    fun send(
+        companyId: String,
+        taskId: String,
+        conversationId: String?,
+        files: List<TaskNoteFile>,
+        noteMissingFiles: String? = null,
+    ): Boolean {
         if (_progress.value != TaskNoteProgress.Idle) return false
         val body = draft.text.trim()
-        if (body.isEmpty() && (conversationId == null || files.isEmpty())) return false
-        val attachments = files.toList()
+        // New words are a new note.
+        val addTo = noteMissingFiles.takeIf { body.isEmpty() }
+        if (body.isEmpty() && (files.isEmpty() || (conversationId == null && addTo == null))) return false
+        val note = TaskNoteDraft(companyId, taskId, conversationId, body, files, addTo)
         _progress.value = TaskNoteProgress.Posting
         job = scope.launch(Dispatchers.Main) {
             try {
-                val failed = post(companyId, taskId, conversationId, body, attachments) { _progress.value = it }
+                val posted = post(note) { _progress.value = it }
                 draft.clearForSend()
-                _progress.value = TaskNoteProgress.Posted(failed)
+                _progress.value = TaskNoteProgress.Posted(posted)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
@@ -92,33 +112,26 @@ internal class TaskNoteUploads(
         composers.clear()
     }
 
-    private suspend fun post(
-        companyId: String,
-        taskId: String,
-        conversationId: String?,
-        body: String,
-        files: List<TaskNoteFile>,
-        update: (TaskNoteProgress.Uploading) -> Unit,
-    ): Int {
-        val ownerId = if (conversationId == null) {
-            mutations.addComment(companyId, taskId, body).id
+    private suspend fun post(note: TaskNoteDraft, update: (TaskNoteProgress.Uploading) -> Unit): PostedNote {
+        val noteId = note.addTo ?: if (note.conversationId == null) {
+            mutations.addComment(note.companyId, note.taskId, note.body).id
         } else {
-            mutations.postNote(companyId, conversationId, body, taskId).id
+            mutations.postNote(note.companyId, note.conversationId, note.body, note.taskId).id
         }
-        val ownerType = if (conversationId == null) "task_comment" else "note"
-        var failed = 0
-        files.forEachIndexed { index, file ->
-            update(TaskNoteProgress.Uploading(index + 1, files.size))
+        val ownerType = if (note.conversationId == null) "task_comment" else "note"
+        val missing = mutableListOf<TaskNoteFile>()
+        note.files.forEachIndexed { index, file ->
+            update(TaskNoteProgress.Uploading(index + 1, note.files.size))
             try {
                 val bytes = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
                 }
                 if (bytes == null) {
-                    failed++
+                    missing += file
                 } else {
                     multipart.uploadNoteFile(
-                        companyId = companyId,
-                        noteId = ownerId,
+                        companyId = note.companyId,
+                        noteId = noteId,
                         fileName = file.name,
                         contentType = file.mime,
                         bytes = bytes,
@@ -128,9 +141,9 @@ internal class TaskNoteUploads(
             } catch (cause: CancellationException) {
                 throw cause
             } catch (_: Exception) {
-                failed++
+                missing += file
             }
         }
-        return failed
+        return PostedNote(noteId, missing)
     }
 }

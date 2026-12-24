@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -208,6 +209,8 @@ fun AppSheet(
     sheetState: SheetState = rememberModalBottomSheetState(),
     shape: Shape = BottomSheetDefaults.ExpandedShape,
     containerColor: Color = BottomSheetDefaults.ContainerColor,
+    /** False while a stray swipe or a tap outside would lose what was typed. Back still closes it. */
+    closesOnTouch: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -216,6 +219,8 @@ fun AppSheet(
         sheetState = sheetState,
         shape = shape,
         containerColor = containerColor,
+        sheetGesturesEnabled = closesOnTouch,
+        properties = ModalBottomSheetProperties(shouldDismissOnClickOutside = closesOnTouch),
         contentWindowInsets = {
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom)
         },

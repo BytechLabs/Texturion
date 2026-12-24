@@ -1,0 +1,139 @@
+package com.loonext.android.features.tasks
+
+import androidx.test.core.app.ApplicationProvider
+import com.loonext.android.AppGraph
+import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionPreferencesRule
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import org.junit.rules.ExternalResource
+import org.robolectric.shadows.ShadowLooper
+
+internal const val CREW = """{"data":[
+  {"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"},
+  {"id":"mem_2","user_id":"usr_2","role":"member","created_at":"2026-02-01T00:00:00Z","display_name":"Sam Okafor"}
+],"next_cursor":null}"""
+
+internal const val ONE_PERSON = """{"data":[
+  {"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"}
+],"next_cursor":null}"""
+
+/** The app over a server that keeps one task, makes the changes it's sent, and remembers them. */
+internal class TaskTestServer(private val preferences: SessionPreferencesRule) : ExternalResource() {
+    lateinit var graph: AppGraph
+        private set
+    private lateinit var server: MockWebServer
+
+    @Volatile
+    var task = JsonObject(emptyMap())
+
+    /** Every write, oldest first: "PATCH /v1/tasks/t1 {…}". */
+    val sent = CopyOnWriteArrayList<String>()
+
+    /** Answers by "GET /v1/path", over the ones below. */
+    val answers = ConcurrentHashMap<String, MockResponse>()
+
+    /** Refuses writes until it's cleared. */
+    @Volatile
+    var refusal: MockResponse? = null
+
+    fun answer(route: String, body: String) {
+        answers[route] = MockResponse(body = body)
+    }
+
+    override fun before() {
+        server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = respond(request)
+        }
+        server.start()
+        answer("GET /v1/members", CREW)
+        graph = AppGraph(
+            ApplicationProvider.getApplicationContext(),
+            supabaseUrl = server.url("/gotrue").toString(),
+            apiUrl = server.url("/").toString().trimEnd('/'),
+            sessionPreferences = preferences.dataStore,
+        )
+        runBlocking {
+            graph.sessionStore.save(
+                Session("token-1", "refresh-1", System.currentTimeMillis() / 1000 + 3600, "usr_1", "jordan@example.com"),
+            )
+        }
+    }
+
+    override fun after() {
+        // A save still running finishes on the main thread, which this is.
+        val job = graph.appScope.coroutineContext.job
+        job.cancel()
+        while (!job.isCompleted) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(5)
+        }
+        server.close()
+    }
+
+    private fun respond(request: RecordedRequest): MockResponse {
+        val path = request.url.encodedPath
+        val route = "${request.method} $path"
+        val read = request.method == "GET"
+        if (!read) {
+            val body = request.body?.utf8().orEmpty()
+            val query = request.url.query?.let { "?$it" }.orEmpty()
+            // Lou's reading of a text and the report on it are not changes to a task.
+            if (path != "/v1/tasks/enrich") sent += "$route$query $body".trim()
+            refusal?.let { return it }
+            if (path == "/v1/tasks/t1" && request.method == "PATCH") change(Json.parseToJsonElement(body).jsonObject)
+        }
+        answers[route]?.let { return it }
+        return when {
+            path == "/v1/me" -> MockResponse(body = """{"user_id":"usr_1","display_name":"Jordan Lee","memberships":[]}""")
+            path == "/v1/tasks" && !read -> MockResponse(code = 201, body = "$task")
+            path == "/v1/tasks/t1" && request.method != "DELETE" -> MockResponse(body = "$task")
+            path == "/v1/tasks/t1/activity" && !read -> MockResponse(code = 201, body = """{"kind":"comment","id":"n9","created_at":"2026-12-23T10:00:00Z"}""")
+            read -> MockResponse(body = EMPTY_PAGE)
+            else -> MockResponse(body = "{}")
+        }
+    }
+
+    private fun change(body: JsonObject) {
+        val address = body["address"]
+        val parts = when (address) {
+            null -> emptyMap()
+            is JsonObject -> address.mapKeys { (key, _) -> "addr_$key" }
+            else -> listOf("street", "unit", "city", "state", "postal_code", "country", "provenance").associate { "addr_$it" to JsonNull }
+        }
+        // A task has one or the other.
+        val due: Map<String, JsonElement> = when {
+            "due_on" in body -> mapOf("due_at" to JsonNull)
+            "due_at" in body -> mapOf("due_on" to JsonNull)
+            else -> emptyMap()
+        }
+        task = JsonObject(task + (body - setOf("address", "scope")) + parts + due)
+    }
+
+    companion object {
+        const val EMPTY_PAGE = """{"data":[],"next_cursor":null}"""
+
+        /** [fields] is JSON, such as `"done":true`. */
+        fun task(title: String, vararg fields: String): JsonObject {
+            val all = listOf(
+                """"id":"t1","company_id":"co_1","number":142,"viewer_level":"text","created_by_user_id":"usr_1"""",
+                """"created_at":"2026-12-20T15:00:00Z","updated_at":"2026-12-20T15:00:00Z"""",
+                """"title":${JsonPrimitive(title)}""",
+            ) + fields
+            return Json.parseToJsonElement(all.joinToString(",", "{", "}")).jsonObject
+        }
+    }
+}

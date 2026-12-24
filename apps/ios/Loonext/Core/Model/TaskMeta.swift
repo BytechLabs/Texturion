@@ -154,7 +154,7 @@ func namesInWords(_ names: [String], locale: String?) -> String {
     return names.dropLast().joined(separator: ", ") + joiner + last
 }
 
-private func repeatOrdinal(_ nth: Int, locale: String?) -> String {
+func repeatOrdinal(_ nth: Int, locale: String?) -> String {
     switch nth {
     case 1: return AppStrings.translate(locale, "contactsTasks.nthFirst")
     case 2: return AppStrings.translate(locale, "contactsTasks.nthSecond")
@@ -221,8 +221,8 @@ func taskRepeatSummary(_ rule: TaskRepeatRule, locale: String?) -> String {
     }
 }
 
-/// The summary plus what ends it and whether it is paused, joined by a middle
-/// dot: "Repeats every Monday · 5 times · Paused".
+/// The summary, what ends it and whether it is paused: "Repeats every Monday, 5
+/// times, Paused".
 func taskRepeatDetailLine(_ rule: TaskRepeatRule, locale: String?) -> String {
     var parts = [taskRepeatSummary(rule, locale: locale)]
     if let ends = rule.ends {
@@ -237,5 +237,5 @@ func taskRepeatDetailLine(_ rule: TaskRepeatRule, locale: String?) -> String {
     if rule.isPaused {
         parts.append(AppStrings.translate(locale, "contactsTasks.repeatPausedTag"))
     }
-    return parts.joined(separator: " \u{00B7} ")
+    return parts.joined(separator: ", ")
 }

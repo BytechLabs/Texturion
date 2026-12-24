@@ -49,7 +49,7 @@ export interface TaskFieldsProps {
   /** When somebody is going, or the way to book it. */
   booking?: ReactNode;
   /** The booking already says when, so a missing due date isn't asked for. */
-  booked?: boolean;
+  bookedDay?: string;
   assigneeIds: readonly string[];
   onAssignees: (ids: string[]) => void;
   customer: { name: string; href?: string } | null;
@@ -85,7 +85,7 @@ export interface TaskFieldsProps {
  * the task panel both draw this, so a task looks the same before and after it exists.
  */
 export function TaskFields({
-  due, onDue, overdue, dueMarks, booking, booked = false, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
+  due, onDue, overdue, dueMarks, booking, bookedDay, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
   repeatSaved = false, textingCustomer,
 }: TaskFieldsProps) {
@@ -94,7 +94,9 @@ export function TaskFields({
   const now = new Date();
   const flagged = isFlaggedPriority(priority);
 
-  const countsFrom = due ? dueText(due) : dayKey(now);
+  const today = dayKey(now);
+  const bookedOrToday = bookedDay && bookedDay > today ? bookedDay : today;
+  const countsFrom = due ? dueText(due) : bookedOrToday;
   const repeatField = {
     draft: repeat,
     due: countsFrom,
@@ -111,7 +113,7 @@ export function TaskFields({
   return (
     <div className="space-y-0.5">
       {booking}
-      {(due !== null || !booked) && (
+      {(due !== null || !bookedDay) && (
         <FieldRow icon={CalendarDays} action={dueMarks}>
           <DueField value={due} onCommit={onDue}>
             <FieldButton empty={!due} className={cn(overdue && "text-warning")}>
@@ -202,7 +204,7 @@ export function TaskFields({
         </FieldRow>
       )}
       <div className="flex flex-wrap items-center pt-1 pl-8">
-        {!due && booked && (
+        {!due && bookedDay && (
           <DueField value={due} onCommit={onDue}><AddButton icon={CalendarDays}>{t("tasks.dueDate")}</AddButton></DueField>
         )}
         {!flagged && (

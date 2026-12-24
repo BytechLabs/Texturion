@@ -1,9 +1,7 @@
 package com.loonext.android.features.tasks
 
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -26,17 +25,17 @@ import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,34 +47,44 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskLabel
 import com.loonext.android.core.model.TaskRepeat
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.features.settings.DayPicker
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.ChoiceChip
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.Segment
+import com.loonext.android.ui.common.SegmentedControl
+import com.loonext.android.ui.common.SelectField
+import com.loonext.android.ui.common.SelectOption
+import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.touchTarget
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * #693: the pieces that draw priority, labels and repeats, shared by the list
- * row, the detail and the new-task form.
+ * #693: the pieces that draw priority, tags and repeats, shared by the list
+ * row, the detail and the New task form.
  */
+
+private const val CUSTOM_REPEAT = "custom"
+private const val STOP_REPEAT = "stop"
 
 /** A tag's colour as a fill, or null when it has none or it will not parse. */
 internal fun tagFill(hex: String?): Color? = hex?.let {
@@ -114,7 +123,7 @@ internal fun PriorityMark(priority: String?) {
     }
 }
 
-/** The repeat glyph, for a job that is still repeating. */
+/** The repeat glyph, for a task that is still repeating. */
 @Composable
 internal fun RepeatMark(repeat: TaskRepeat?) {
     if (!showsRepeatIcon(repeat)) return
@@ -180,84 +189,22 @@ internal fun TaskMarks(task: Task) {
     PriorityMark(task.priority)
     RepeatMark(task.repeat)
     LabelChips(task.labels)
-    if (task.calendar_hold) {
+    VisitMarks(task.calendar_hold, confirmed = task.confirmed_at != null)
+}
+
+/** What is known about the visit: held in a calendar until booked, or confirmed by the customer. */
+@Composable
+internal fun VisitMarks(calendarHold: Boolean, confirmed: Boolean) {
+    if (calendarHold) {
         Text(t("contactsTasks.calendarHold"), style = MaterialTheme.typography.labelSmall)
     }
-    if (task.confirmed_at != null) {
+    if (confirmed) {
         Icon(
             Icons.Outlined.EventAvailable,
             contentDescription = t("contactsTasks.confirmed"),
             modifier = Modifier.size(IconSize.Small),
             tint = MaterialTheme.colorScheme.primary,
         )
-    }
-}
-
-/** A selectable chip: ink when chosen, paper when not; a 48dp touch target. */
-@Composable
-internal fun PlanChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier
-            .touchTarget()
-            .clip(CircleShape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surface,
-            )
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        // #726: chosen is a fill AND a check, so a lone chip is never the answer.
-        if (selected) {
-            Icon(
-                Icons.Outlined.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(IconSize.Small),
-            )
-        }
-        leading?.invoke()
-        Text(
-            label,
-            fontSize = 12.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-    }
-}
-
-/** The five priorities as one scrolling chip row (the new-task form). */
-@Composable
-internal fun PriorityChips(
-    selected: String,
-    onPick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val haptics = rememberHaptics()
-    Row(
-        modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TaskPriority.PICKER.forEach { p ->
-            PlanChip(
-                label = t(TaskPriority.labelKey(p)),
-                selected = selected == p,
-                onClick = {
-                    haptics.tap()
-                    onPick(p)
-                },
-            )
-        }
     }
 }
 
@@ -341,7 +288,7 @@ internal fun PrioritySheet(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val options = TaskPriority.PICKER.map { SheetOption(it, t(TaskPriority.labelKey(it))) }
+    val options = TaskPriority.CHOICES.map { SheetOption(it, t(TaskPriority.labelKey(it))) }
     OptionSheet(
         title = title,
         options = options,
@@ -367,13 +314,13 @@ internal fun LabelPickerSheet(
     var input by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { tags = runCatching { loadTags() }.getOrDefault(emptyList()) }
     val haptics = rememberHaptics()
+    val inputName = t("contactsTasks.addOrCreateLabel")
 
     fun isSelected(label: TaskLabel) =
         selected.any { if (label.id.isEmpty()) it.id.isEmpty() && it.name.equals(label.name, true) else it.id == label.id }
 
     val known = tags.orEmpty().map { TaskLabel(it.id, it.name, it.color) }
-    val pending = selected.filter { it.id.isEmpty() }
-    val all = known + pending
+    val all = known + selected.filter { picked -> known.none { it.id == picked.id } }
     val typed = input.trim()
     val match = all.firstOrNull { it.name.equals(typed, ignoreCase = true) }
 
@@ -415,7 +362,7 @@ internal fun LabelPickerSheet(
                         ) {
                             if (input.isEmpty()) {
                                 Text(
-                                    t("contactsTasks.addOrCreateLabel"),
+                                    inputName,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -423,7 +370,7 @@ internal fun LabelPickerSheet(
                             inner()
                         }
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { contentDescription = inputName },
                 )
                 TextButton(
                     enabled = typed.isNotEmpty(),
@@ -442,330 +389,257 @@ internal fun LabelPickerSheet(
 }
 
 @Composable
-private fun Stepper(
-    value: Int,
-    onChange: (Int) -> Unit,
-    min: Int,
-    max: Int,
-    decreaseLabel: String,
-    increaseLabel: String,
-) {
+private fun Stepper(value: Int, onChange: (Int) -> Unit, max: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { if (value > min) onChange(value - 1) }, enabled = value > min) {
-            Icon(Icons.Outlined.Remove, contentDescription = decreaseLabel, modifier = Modifier.size(IconSize.Default))
+        IconButton(onClick = { onChange(value - 1) }, enabled = value > 1) {
+            Icon(Icons.Outlined.Remove, contentDescription = t("contactsTasks.repeatFewer"), modifier = Modifier.size(IconSize.Default))
         }
         Text(
             "$value",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 28.dp),
         )
-        IconButton(onClick = { if (value < max) onChange(value + 1) }, enabled = value < max) {
-            Icon(Icons.Outlined.Add, contentDescription = increaseLabel, modifier = Modifier.size(IconSize.Default))
+        IconButton(onClick = { onChange(value + 1) }, enabled = value < max) {
+            Icon(Icons.Outlined.Add, contentDescription = t("contactsTasks.repeatMore"), modifier = Modifier.size(IconSize.Default))
         }
     }
 }
 
-/**
- * The repeat sheet: "On a schedule" or "After it's done", how often, and when
- * it ends. A schedule needs a due date to count from, so with none set it says
- * so and cannot be saved. [existing] adds Pause and Stop repeating.
- */
+/** The usual repeats in one press, the form for the rest, and a way to stop. */
+@Composable
+internal fun RepeatChoiceSheet(
+    draft: RepeatDraft?,
+    onPick: (RepeatDraft) -> Unit,
+    onCustom: () -> Unit,
+    onStop: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val current = draft?.let { set -> UsualRepeat.entries.firstOrNull { it.matches(set) } }
+    val options = buildList {
+        UsualRepeat.entries.forEach { add(SheetOption(it.name, t(it.labelKey))) }
+        add(SheetOption(CUSTOM_REPEAT, t("contactsTasks.repeatCustom")))
+        if (draft != null) add(SheetOption(STOP_REPEAT, t("contactsTasks.repeatStop")))
+    }
+    OptionSheet(
+        title = t("contactsTasks.repeat"),
+        options = options,
+        selected = when {
+            draft == null -> emptySet()
+            else -> setOf(current?.name ?: CUSTOM_REPEAT)
+        },
+        onPick = { id ->
+            when (id) {
+                CUSTOM_REPEAT -> onCustom()
+                STOP_REPEAT -> onStop()
+                else -> onPick(UsualRepeat.valueOf(id).draft.copy(remindCustomer = draft?.remindCustomer))
+            }
+        },
+        onDismiss = onDismiss,
+    )
+}
+
+/** Everything a repeat can say. [countsFrom] is the due day, or today without one. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RepeatSheet(
     initial: RepeatDraft,
-    due: LocalDate?,
+    countsFrom: LocalDate,
+    /** The task already repeats, so it can be paused. */
     existing: Boolean,
     onSave: (RepeatDraft) -> Unit,
-    onStop: () -> Unit,
     onDismiss: () -> Unit,
+    /** Who each visit can be texted to, empty when their name isn't known. */
     textingCustomer: String? = null,
 ) {
     val locale = LocalAppLocale.current
     val haptics = rememberHaptics()
-    var draft by remember {
-        mutableStateOf(
-            if (initial.kind == RepeatKind.SCHEDULE && initial.unit == RepeatUnit.WEEK &&
-                initial.weekdays.isEmpty() && due != null
-            ) {
-                initial.copy(weekdays = setOf(due.dayOfWeek.value))
-            } else {
-                initial
-            },
-        )
-    }
-    var endPickerOpen by remember { mutableStateOf(false) }
-    val problem = draft.problem(due)
+    var draft by remember { mutableStateOf(initial) }
+    var pickingEnd by remember { mutableStateOf(false) }
     val schedule = draft.kind == RepeatKind.SCHEDULE
-    val tag = Locale.forLanguageTag(locale ?: "en")
+    val problem = draft.problem
+    // With none picked it repeats on the day it starts, so that day shows as picked.
+    val weekdays = draft.weekdays.ifEmpty { setOf(countsFrom.dayOfWeek.value) }
 
-    AppSheet(onDismissRequest = onDismiss) {
+    AppSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(t("contactsTasks.repeat"), style = MaterialTheme.typography.titleLarge)
+            Text(t("contactsTasks.repeat"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
 
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PlanChip(
-                    label = t("contactsTasks.repeatKindSchedule"),
-                    selected = schedule,
-                    onClick = {
-                        haptics.tap()
-                        draft = draft.copy(kind = RepeatKind.SCHEDULE)
-                    },
-                )
-                PlanChip(
-                    label = t("contactsTasks.repeatKindAfterDone"),
-                    selected = !schedule,
-                    onClick = {
-                        haptics.tap()
-                        draft = draft.copy(
-                            kind = RepeatKind.AFTER_DONE,
-                            unit = if (draft.unit == RepeatUnit.YEAR) RepeatUnit.MONTH else draft.unit,
-                        )
-                    },
-                )
-            }
-            Text(
-                t(if (schedule) "contactsTasks.repeatKindScheduleHint" else "contactsTasks.repeatKindAfterDoneHint"),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SegmentedControl(
+                segments = listOf(
+                    Segment(RepeatKind.SCHEDULE, t("contactsTasks.repeatKindSchedule")),
+                    Segment(RepeatKind.AFTER_DONE, t("contactsTasks.repeatKindAfterDone")),
+                ),
+                selected = draft.kind,
+                onSelect = { kind ->
+                    val unit = if (draft.unit in RepeatUnit.allowed(kind)) draft.unit else RepeatUnit.MONTH
+                    draft = draft.copy(kind = kind, unit = unit)
+                },
+                fill = true,
+                labelLines = 2,
             )
-            if (schedule && due == null) {
-                Text(
-                    t("contactsTasks.repeatNeedsDue"),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    t("contactsTasks.repeatEveryLabel"),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(t("contactsTasks.repeatEveryLabel"), style = MaterialTheme.typography.bodyLarge)
                 Stepper(
                     value = draft.every,
                     onChange = { draft = draft.copy(every = it) },
-                    min = 1,
                     max = 99,
-                    decreaseLabel = t("contactsTasks.repeatFewer"),
-                    increaseLabel = t("contactsTasks.repeatMore"),
                 )
-            }
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RepeatUnit.allowed(draft.kind).forEach { unit ->
-                    PlanChip(
-                        label = repeatUnitWord(unit, draft.every, locale),
-                        selected = draft.unit == unit,
-                        onClick = {
-                            haptics.tap()
-                            draft = draft.copy(unit = unit)
-                        },
-                    )
-                }
+                SelectField(
+                    options = RepeatUnit.allowed(draft.kind).map { SelectOption(it, repeatUnitWord(it, draft.every, locale)) },
+                    selected = draft.unit,
+                    onSelect = { draft = draft.copy(unit = it) },
+                    label = t("contactsTasks.repeatEveryLabel"),
+                )
             }
 
             if (schedule && draft.unit == RepeatUnit.WEEK) {
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
+                val days = t("contactsTasks.repeatDays")
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.semantics { contentDescription = days },
                 ) {
-                    (1..7).forEach { day ->
-                        PlanChip(
-                            label = DayOfWeek.of(day).getDisplayName(TextStyle.SHORT, tag),
-                            selected = day in draft.weekdays,
+                    DayOfWeek.entries.forEach { day ->
+                        val on = day.value in weekdays
+                        ChoiceChip(
+                            label = day.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag(locale ?: "en")),
+                            chosen = on,
                             onClick = {
                                 haptics.tap()
-                                val next = if (day in draft.weekdays) draft.weekdays - day else draft.weekdays + day
+                                val next = if (on) weekdays - day.value else weekdays + day.value
                                 if (next.isNotEmpty()) draft = draft.copy(weekdays = next)
                             },
                         )
                     }
                 }
             }
-            if (schedule && draft.unit == RepeatUnit.MONTH && due != null) {
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PlanChip(
-                        label = t("contactsTasks.repeatOnDay", "date" to "${due.dayOfMonth}"),
-                        selected = draft.monthly == MonthlyMode.Date,
-                        onClick = {
-                            haptics.tap()
-                            draft = draft.copy(monthly = MonthlyMode.Date)
-                        },
-                    )
-                    PlanChip(
-                        label = t(
-                            "contactsTasks.repeatOnNth",
-                            "nth" to ordinalWord(nthOfMonth(due), locale),
-                            "day" to weekdayName(due.dayOfWeek.value, locale),
+            if (schedule && draft.unit == RepeatUnit.MONTH) {
+                SegmentedControl(
+                    segments = listOf(
+                        Segment(MonthlyMode.Date, t("contactsTasks.repeatOnDay", "date" to "${countsFrom.dayOfMonth}")),
+                        Segment(
+                            MonthlyMode.Nth,
+                            t(
+                                "contactsTasks.repeatOnNth",
+                                "nth" to ordinalWord(nthOfMonth(countsFrom), locale),
+                                "day" to weekdayName(countsFrom.dayOfWeek.value, locale),
+                            ),
                         ),
-                        selected = draft.monthly == MonthlyMode.Nth,
-                        onClick = {
-                            haptics.tap()
-                            draft = draft.copy(monthly = MonthlyMode.Nth)
-                        },
-                    )
-                }
+                    ),
+                    selected = draft.monthly,
+                    onSelect = { draft = draft.copy(monthly = it) },
+                    fill = true,
+                    labelLines = 2,
+                )
             }
 
-            Text(t("contactsTasks.repeatEnds"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                PlanChip(
-                    label = t("contactsTasks.repeatEndsNever"),
-                    selected = draft.endKind == RepeatEnd.NEVER,
-                    onClick = { draft = draft.copy(endKind = RepeatEnd.NEVER) },
-                )
-                PlanChip(
-                    label = draft.endOn?.toString() ?: t("contactsTasks.repeatEndsOn"),
-                    selected = draft.endKind == RepeatEnd.ON,
-                    onClick = {
-                        haptics.tap()
-                        draft = draft.copy(endKind = RepeatEnd.ON)
-                        endPickerOpen = true
+                Text(t("contactsTasks.repeatEnds"), style = MaterialTheme.typography.bodyLarge)
+                SelectField(
+                    options = listOf(
+                        SelectOption(RepeatEnd.NEVER, t("contactsTasks.repeatEndsNever")),
+                        SelectOption(RepeatEnd.ON, t("contactsTasks.repeatEndsOn")),
+                        SelectOption(RepeatEnd.AFTER, t("contactsTasks.repeatEndsAfter")),
+                    ),
+                    selected = draft.endKind,
+                    onSelect = {
+                        draft = draft.copy(endKind = it)
+                        pickingEnd = it == RepeatEnd.ON && draft.endOn == null
                     },
+                    label = t("contactsTasks.repeatEnds"),
                 )
-                PlanChip(
-                    label = t("contactsTasks.repeatEndsAfter"),
-                    selected = draft.endKind == RepeatEnd.AFTER,
-                    onClick = { draft = draft.copy(endKind = RepeatEnd.AFTER) },
-                )
-            }
-            if (draft.endKind == RepeatEnd.AFTER) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (draft.endKind == RepeatEnd.ON) {
+                    OutlinedButton(onClick = { pickingEnd = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(
+                            draft.endOn?.let { TimestampFormat.shortDate(it, locale, includeYear = true) }
+                                ?: t("contactsTasks.repeatPickEndDate"),
+                        )
+                    }
+                }
+                if (draft.endKind == RepeatEnd.AFTER) {
                     Stepper(
                         value = draft.endAfter,
                         onChange = { draft = draft.copy(endAfter = it) },
-                        min = 1,
                         max = 999,
-                        decreaseLabel = t("contactsTasks.repeatFewer"),
-                        increaseLabel = t("contactsTasks.repeatMore"),
                     )
-                    Text(t("contactsTasks.repeatTimesLabel"), fontSize = 13.sp)
+                    Text(t("contactsTasks.repeatTimesLabel"), style = MaterialTheme.typography.bodyLarge)
                 }
             }
 
-            if (draft.kind == RepeatKind.SCHEDULE && textingCustomer != null) {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        if (textingCustomer.isEmpty()) t("contactsTasks.repeatTextEveryVisit")
-                        else t("contactsTasks.repeatTextCustomer", "name" to textingCustomer),
-                        Modifier.weight(1f),
-                    )
-                    Switch(checked = draft.remindCustomer == true, onCheckedChange = {
-                        draft = draft.copy(remindCustomer = it)
-                    })
-                }
+            if (schedule && textingCustomer != null) {
+                SwitchRow(
+                    label = if (textingCustomer.isEmpty()) {
+                        t("contactsTasks.repeatTextEveryVisit")
+                    } else {
+                        t("contactsTasks.repeatTextCustomer", "name" to textingCustomer)
+                    },
+                    checked = draft.remindCustomer == true,
+                    onChange = { draft = draft.copy(remindCustomer = it) },
+                )
             }
             if (existing) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        t("contactsTasks.repeatPause"),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = draft.paused,
-                        onCheckedChange = {
-                            haptics.tap()
-                            draft = draft.copy(paused = it)
-                        },
-                    )
-                }
-                TextButton(
-                    onClick = {
-                        haptics.tap()
-                        onStop()
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(t("contactsTasks.repeatStop"), color = MaterialTheme.colorScheme.error)
-                }
+                SwitchRow(t("contactsTasks.repeatPause"), draft.paused) { draft = draft.copy(paused = it) }
             }
 
-            if (problem != null && !(schedule && due == null)) {
-                Text(t(problem), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error)
-            }
-            Surface(
+            InlineError(problem?.let { t(it) })
+            Button(
                 onClick = {
                     haptics.confirm()
                     onSave(draft)
                 },
                 enabled = problem == null,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = if (problem == null) 1f else 0.5f),
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        t("contactsTasks.repeatApply"),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(vertical = 12.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.size(22.dp))
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(t("contactsTasks.repeatApply")) }
         }
     }
 
-    if (endPickerOpen) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = Instant.now().toEpochMilli(),
+    if (pickingEnd) {
+        DayPicker(
+            day = (draft.endOn ?: countsFrom).toString(),
+            earliest = countsFrom,
+            onPick = {
+                draft = draft.copy(endOn = LocalDate.parse(it))
+                pickingEnd = false
+            },
+            onDismiss = { pickingEnd = false },
         )
-        DatePickerDialog(
-            onDismissRequest = { endPickerOpen = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { millis ->
-                        draft = draft.copy(
-                            endKind = RepeatEnd.ON,
-                            endOn = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate(),
-                        )
-                    }
-                    endPickerOpen = false
-                }) { Text(t("contactsTasks.repeatPickEndDate")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { endPickerOpen = false }) { Text(t("common.cancel")) }
-            },
-        ) { DatePicker(state = state) }
     }
 }
 
-/** The ask before an edit or delete on a repeating job: this one, or this and later ones. */
+/** The whole row turns the switch. */
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = rememberHaptics()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(checked, role = Role.Switch) {
+                haptics.tap()
+                onChange(it)
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/** The ask before an edit or delete on a repeating task: this one, or this and later ones. */
 @Composable
 internal fun ScopeDialog(
     title: String,
@@ -809,32 +683,6 @@ internal fun ScopeDialog(
             }
         },
     )
-}
-
-/** A repeat summary line with its glyph, for the detail and the new-task form. */
-@Composable
-internal fun RepeatLine(repeat: TaskRepeat, modifier: Modifier = Modifier) {
-    val locale = LocalAppLocale.current
-    val summary = repeatSummary(repeat, locale)
-    Row(
-        modifier.semantics(mergeDescendants = true) { contentDescription = summary },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            Icons.Outlined.Repeat,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(IconSize.Small),
-        )
-        Text(
-            summary,
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 /** #713: one checklist for adding and removing a label across a selection. */

@@ -2,7 +2,7 @@ package com.loonext.android.features.tasks
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -12,10 +12,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.loonext.android.ui.common.absoluteTime
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.jobs.WorkPhase
+import com.loonext.android.ui.common.Timestamp
 
 /**
  * #294 — the line above one visit's photos.
@@ -52,10 +52,10 @@ fun PhotoGroupHeader(
         fromCustomer -> t("contactsTasks.photosFromCustomer")
         else -> nameOf(addedByUserId) ?: t("contactsTasks.photosFromCrew")
     }
-    Row(
+    FlowRow(
         Modifier.padding(top = 8.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (phase != null) {
             Text(
@@ -71,10 +71,6 @@ fun PhotoGroupHeader(
             )
         }
         Text(who, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurface)
-        Text(
-            absoluteTime(at),
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Timestamp(at, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

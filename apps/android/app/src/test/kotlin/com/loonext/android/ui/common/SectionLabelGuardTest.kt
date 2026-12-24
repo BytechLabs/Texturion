@@ -25,7 +25,6 @@ class SectionLabelGuardTest {
         roster = listOf(
             GuardException("features/calls/CallKit.kt", label, 1, "The letters under a dial pad key (ABC, DEF), part of the key."),
             GuardException("features/calls/InCallScreen.kt", label, 1, "The note card's eyebrow, tinted with the card's accent."),
-            GuardException("features/tasks/TaskDetailScreen.kt", label, 1, "A note's author and time byline, the caption of one note."),
             GuardException("features/thread/MessageBubbles.kt", label, 1, "The centred day divider (TODAY) between messages, which heads no group of fields."),
             GuardException("ui/common/UrgentBadge.kt", label, 1, "The urgent badge's own word inside its filled pill."),
         ),

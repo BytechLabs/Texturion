@@ -1,0 +1,91 @@
+import Foundation
+
+extension TaskDetail {
+    /// On a number this person can't see. The server leaves out what was said there.
+    var isHidden: Bool { viewer_level == "none" }
+
+    /// Made from a text or a call, which decides whose task it is.
+    var isFromSource: Bool { message_id != nil || source != nil || source_call != nil }
+
+    var due: TaskDue? { TaskDue(dueOn: due_on, dueAt: due_at) }
+
+    var booking: TaskWhen? {
+        parseWireTimestamp(scheduled_at).map { TaskWhen(day: taskDateKey($0), at: $0, booked: true) }
+    }
+}
+
+extension TaskFeedItem {
+    /// Somebody's words. The rest of the feed is history, which the activity list has already.
+    var isWritten: Bool { kind == "comment" || kind == "note" }
+}
+
+extension TaskFieldValues {
+    init(_ task: TaskDetail, now: Date, locale: String?, nameOf: (String) -> String?) {
+        let due = task.due
+        let isOverdue = !task.done && due?.isPast(now: now) == true
+        self.init(
+            booked: task.booking,
+            due: due,
+            isOverdue: isOverdue,
+            isHeld: task.calendar_hold == true,
+            isConfirmed: task.confirmed_at != nil,
+            people: task.assigneeFaces(roster: nameOf),
+            customer: taskCustomer(task, locale: locale),
+            reminder: due == nil || isOverdue ? nil : taskReminder(task, locale: locale),
+            address: addressLine(task.addressFields),
+            addressSource: task.addressFields.street.isBlank
+                ? nil : addressProvenanceLabel(task.addr_provenance, locale: locale),
+            notes: task.description,
+            priority: task.priorityValue,
+            repeatRule: taskNeedsScope(task.repeatRule) ? task.repeatRule : nil,
+            isRepeatSaved: true,
+            labels: task.labelList
+        )
+    }
+}
+
+private func taskCustomer(_ task: TaskDetail, locale: String?) -> TaskCustomer? {
+    if let contact = task.contact {
+        let name = contact.name ?? ""
+        return TaskCustomer(
+            contactId: contact.id,
+            name: name.isBlank ? AppStrings.translate(locale, "contactsTasks.callUnknownCaller") : name
+        )
+    }
+    return task.source_call.map { TaskCustomer(contactId: nil, name: taskCallerName($0, locale: locale)) }
+}
+
+/// Only where a text can go out: there is a conversation, and the business sends reminders.
+private func taskReminder(_ task: TaskDetail, locale: String?) -> TaskReminder? {
+    let state = task.reminders?.state
+    guard !task.isHidden, !task.done, task.calendar_hold != true, task.conversation_id != nil,
+          state != "no_customer_thread", state != "none_configured"
+    else { return nil }
+    guard task.reminders_off != true else { return TaskReminder(isOn: false, news: nil) }
+
+    var news: String?
+    switch state {
+    case "sent": news = AppStrings.translate(locale, "contactsTasks.remindSent")
+    case "held": news = AppStrings.translate(locale, "contactsTasks.remindHeld")
+    case "none_queued": news = AppStrings.translate(locale, "contactsTasks.remindNoneQueued")
+    case "queued":
+        if let next = task.reminders?.next_send_at {
+            let when = TimestampFormat.label(next, style: .long, locale: locale)
+            news = AppStrings.translate(locale, "contactsTasks.remindQueued", ["when": when])
+        }
+    default: break
+    }
+    return TaskReminder(isOn: true, news: news)
+}
+
+/// "3 notes and a file": what goes with a task when it is deleted. Nil when nothing does.
+func taskDeleteSummary(notes: Int, files: Int, locale: String?) -> String? {
+    func count(_ number: Int, one: String, many: String) -> String? {
+        guard number > 0 else { return nil }
+        return AppStrings.translate(locale, number == 1 ? one : many, ["count": String(number)])
+    }
+    let written = count(notes, one: "contactsTasks.deleteSummaryNote", many: "contactsTasks.deleteSummaryNotes")
+    let kept = count(files, one: "contactsTasks.deleteSummaryFile", many: "contactsTasks.deleteSummaryFiles")
+    guard let written, let kept else { return written ?? kept }
+    return AppStrings.translate(locale, "contactsTasks.deleteSummaryAnd", ["first": written, "second": kept])
+}

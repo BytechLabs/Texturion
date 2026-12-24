@@ -131,10 +131,10 @@ final class TaskMenuController {
             let scope = taskNeedsScope(task.repeatRule) ? "this" : nil
             Task {
                 do {
-                    _ = try await api.setDue(
+                    try await api.update(
                         companyId: companyId,
                         taskId: task.id,
-                        dueAt: next,
+                        body: taskDueBody(next),
                         scope: scope
                     )
                     onChanged()

@@ -227,12 +227,6 @@ final class ThreadController {
         )
     }
 
-    /// Something made elsewhere: one Open (`Toast.created`).
-    private func notifyCreated(_ text: String, open: @escaping @MainActor () -> Void) {
-        noticeSeq += 1
-        notice = Toast.created(id: noticeSeq, text: text, locale: locale, open: open)
-    }
-
     /// UI-originated notices (copy confirmations, picker rejections) ride the
     /// same toast channel as controller notices.
     func notifyExternally(
@@ -1100,73 +1094,9 @@ final class ThreadController {
         }
     }
 
-    /// #214: create the task with the make-task sheet's confirmed title, an
-    /// optional due (offset ISO), and an optional structured address. The
-    /// address block is null when the user left every field blank.
-    func makeTask(
-        _ message: Message,
-        title: String,
-        assignedUserId: String? = nil,
-        dueAt: String? = nil,
-        address: AddressFieldValues = AddressFieldValues(),
-        provenance: String = AddressProvenance.manual
-    ) {
-        let addressBody = taskAddressBody(address, provenance: provenance)
-        Task {
-            do {
-                let task = try await repo.createTask(
-                    companyId: companyId,
-                    messageId: message.id,
-                    title: title,
-                    assignedUserId: assignedUserId,
-                    dueAt: dueAt,
-                    address: addressBody
-                )
-                replaceMessage(
-                    message.replacingPromotedTask(MessageTaskLink(id: task.id, title: task.title))
-                )
-                // #724: Open goes to the task that was just made.
-                let taskId = task.id
-                notifyCreated(t("thread.taskCreated")) {
-                    AppRouter.shared.openTaskId = taskId
-                }
-            } catch {
-                if (error as? ApiError)?.code == ApiErrorCode.conflict {
-                    notify(t("thread.alreadyHasTask"))
-                    try? await refreshMessagesFirstPage()
-                } else {
-                    notify(error.userMessage)
-                }
-            }
-        }
-    }
-
-    func linkedTasks(for source: TaskDraftSource) async throws -> [LinkedSourceTask] {
-        guard case .message(let message) = source else { return [] }
-        return try await TaskMutations(api: repo.api).sourceTasks(
-            companyId: companyId, conversationId: conversationId, query: ["message_id": message.id]
-        )
-    }
-
-    /// #214: the company's enrichment opt-in, for the make-task sheet. Keeps
-    /// `companyId` private (the sheet only ever reads through the controller).
-    /// Throws-free — a failed read degrades to all-off (no enrichment attempted).
-    func aiSettingsForTaskDraft() async -> CompanyAiSettings {
-        (try? await repo.aiSettings(companyId: companyId))
-            ?? CompanyAiSettings(enrich_task_address: false, enrich_task_due: false)
-    }
-
-    /// #214: enrich a make-task draft from the message text (session-cached,
-    /// throws-free — the empty enrichment on any failure or blank text).
-    func enrichTaskDraft(for message: Message) async -> TaskEnrichment {
-        let text = message.body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return TaskEnrichment.empty }
-        return await repo.enrichTask(
-            companyId: companyId,
-            messageId: message.id,
-            conversationId: conversationId,
-            text: text
-        )
+    /// Marks the text a task was just made from.
+    func becameTask(_ message: Message, _ task: TaskRowPatch) {
+        replaceMessage(message.replacingPromotedTask(MessageTaskLink(id: task.id, title: task.title)))
     }
 
     // MARK: - #247 the catch-up

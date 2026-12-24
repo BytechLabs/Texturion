@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,14 +23,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,11 +41,9 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.ui.common.AppSheet
-import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** Whose linked tasks to list. */
 sealed interface LinkedOwner {
@@ -125,7 +122,7 @@ fun LinkedTasksList(
                 TaskLinkRow(
                     label = taskLinkLabel(task.number, task.title),
                     done = task.done,
-                    caption = task.how.distinct().joinToString(" · ") { AppStrings.translate(locale, howKey(it)) },
+                    caption = task.how.distinct().joinToString(", ") { AppStrings.translate(locale, howKey(it)) },
                     onOpen = onOpenTask?.let { open -> { open(task.id) } },
                     onRemove = null,
                 )
@@ -158,6 +155,7 @@ private fun TaskLinkRow(
     onRemove: (() -> Unit)?,
     removeDescription: String = "",
 ) {
+    val finished = t("taskLinks.chipFinished", "label" to label)
     Row(
         Modifier
             .fillMaxWidth()
@@ -168,7 +166,9 @@ private fun TaskLinkRow(
     ) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(
-                if (done) t("taskLinks.chipFinished", "label" to label) else label,
+                label,
+                // The line through it can't be heard.
+                modifier = if (done) Modifier.semantics { contentDescription = finished } else Modifier,
                 style = MaterialTheme.typography.bodyMedium,
                 textDecoration = if (done) TextDecoration.LineThrough else null,
                 color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
@@ -196,147 +196,31 @@ private fun TaskLinkRow(
     }
 }
 
-/**
- * The Links section of a task: blocked by, blocks, parent, sub-tasks, each with
- * the other task's live title and finished state. Done stays per task: nothing
- * here finishes a parent.
- */
+/** The tasks linked to this one, under how each is linked. */
 @Composable
-fun TaskLinksSection(
-    repo: ReferenceRepository,
-    companyId: String,
-    taskId: String,
-    canEdit: Boolean,
-    reloadKey: Int,
+internal fun TaskLinksSection(
+    links: List<TaskLink>,
     onOpenTask: ((taskId: String) -> Unit)?,
+    onRemove: (TaskLink) -> Unit,
     modifier: Modifier = Modifier,
-    /** Called after a link was added or removed, so the activity feed can reload. */
-    onLinksChanged: () -> Unit = {},
 ) {
-    val locale = LocalAppLocale.current
-    val scope = rememberCoroutineScope()
-    var links by remember(taskId) { mutableStateOf<List<TaskLink>?>(null) }
-    var failed by remember(taskId) { mutableStateOf(false) }
-    var error by remember(taskId) { mutableStateOf<String?>(null) }
-    var bump by remember(taskId) { mutableIntStateOf(0) }
-    var choosingRelation by remember(taskId) { mutableStateOf(false) }
-    var pickingFor by remember(taskId) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(taskId, reloadKey, bump) {
-        try {
-            links = repo.links(companyId, taskId)
-            failed = false
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            failed = true
-        }
-    }
-
+    if (links.isEmpty()) return
     Column(modifier) {
-        SectionHeader(t("taskLinks.sectionLinks"), count = links?.size?.takeIf { it > 0 })
-        val loaded = links
-        when {
-            failed && loaded == null -> MutedLine(t("taskLinks.linksFailed"))
-            loaded == null -> Unit
-            loaded.isEmpty() -> MutedLine(t("taskLinks.linksEmpty"))
-            else -> TaskRelation.ALL.forEach { relation ->
-                val group = loaded.filter { it.relation == relation }
-                if (group.isNotEmpty()) {
-                    Text(
-                        t(TaskRelation.labelKey(relation)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    group.forEach { link ->
-                        val label = taskLinkLabel(link.number, link.title)
-                        TaskLinkRow(
-                            label = label,
-                            done = link.done,
-                            caption = null,
-                            onOpen = onOpenTask?.let { open -> { open(link.task_id) } },
-                            onRemove = if (canEdit) {
-                                {
-                                    scope.launch {
-                                        error = null
-                                        try {
-                                            links = repo.removeLink(companyId, taskId, link.task_id, link.relation)
-                                            onLinksChanged()
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (cause: Exception) {
-                                            error = linkErrorMessage(cause, locale)
-                                        }
-                                    }
-                                }
-                            } else {
-                                null
-                            },
-                            removeDescription = t("taskLinks.removeLink", "task" to label),
-                        )
-                    }
-                }
+        TaskRelation.ALL.forEach { relation ->
+            val group = links.filter { it.relation == relation }
+            if (group.isNotEmpty()) TaskSectionHeading(t(TaskRelation.labelKey(relation)))
+            group.forEach { link ->
+                val label = taskLinkLabel(link.number, link.title)
+                TaskLinkRow(
+                    label = label,
+                    done = link.done,
+                    caption = null,
+                    onOpen = onOpenTask?.let { open -> { open(link.task_id) } },
+                    onRemove = { onRemove(link) },
+                    removeDescription = t("taskLinks.removeLink", "task" to label),
+                )
             }
         }
-        if (loaded?.any { it.relation == TaskRelation.PARENT || it.relation == TaskRelation.SUB_TASK } == true) {
-            MutedLine(t("taskLinks.doneNote"))
-        }
-        error?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-        }
-        if (canEdit) {
-            TextButton(onClick = { choosingRelation = true }) { Text(t("taskLinks.addLink")) }
-        }
-    }
-
-    if (choosingRelation) {
-        AlertDialog(
-            onDismissRequest = { choosingRelation = false },
-            title = { Text(t("taskLinks.addLinkTitle")) },
-            text = {
-                Column {
-                    TaskRelation.ALL.forEach { relation ->
-                        TextButton(
-                            onClick = {
-                                choosingRelation = false
-                                pickingFor = relation
-                            },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) { Text(t(TaskRelation.labelKey(relation)), modifier = Modifier.fillMaxWidth()) }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { choosingRelation = false }) { Text(t("common.cancel")) } },
-        )
-    }
-    pickingFor?.let { relation ->
-        TaskPickerSheet(
-            repo = repo,
-            companyId = companyId,
-            excludeTaskId = taskId,
-            onPick = { other ->
-                pickingFor = null
-                scope.launch {
-                    error = null
-                    try {
-                        links = repo.addLink(companyId, taskId, relation, other.id)
-                        onLinksChanged()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (cause: Exception) {
-                        error = linkErrorMessage(cause, locale)
-                    }
-                }
-            },
-            onDismiss = { pickingFor = null },
-        )
     }
 }
 

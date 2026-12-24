@@ -26,7 +26,7 @@ struct Planner: View {
     @Environment(\.dismiss) private var dismiss
 
     init(
-        graph: AppGraph, companyId: String, me: Me, initialTask: String? = nil,
+        graph: AppGraph, companyId: String, me: Me, day: String? = nil, initialTask: String? = nil,
         onTask: @escaping @MainActor (String) -> Void
     ) {
         self.graph = graph
@@ -34,7 +34,7 @@ struct Planner: View {
         self.me = me
         self.initialTask = initialTask
         self.onTask = onTask
-        _date = State(initialValue: Self.today(me))
+        _date = State(initialValue: day ?? Self.today(me))
     }
 
     private static func today(_ me: Me) -> String {
@@ -365,13 +365,9 @@ struct Planner: View {
         var choice = choice
         if week?.task(choice.taskId) == nil {
             do {
-                choice.taskId = try await TaskMutations(api: graph.api).createStandalone(
+                choice.taskId = try await TaskMutations(api: graph.api).create(
                     companyId: companyId,
-                    title: choice.taskId,
-                    assignedUserId: nil,
-                    dueAt: nil,
-                    conversationId: nil,
-                    contactId: nil
+                    body: taskCreateBody(messageId: nil, title: choice.taskId, assignedUserId: nil, dueAt: nil)
                 ).id
             } catch {
                 return error.userMessage

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Block
@@ -40,10 +41,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -52,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loonext.android.AppGraph
@@ -94,10 +98,91 @@ class ActivityRepository(private val api: ApiClient) {
     )
 }
 
-private sealed interface ActivityState {
-    data object Loading : ActivityState
-    data object Failed : ActivityState
-    data class Ready(val items: List<ActivityItem>, val nextCursor: String?) : ActivityState
+/** One record's activity, newest first, as far back as it has been read. */
+@Stable
+internal class ActivityPages(
+    private val repo: ActivityRepository,
+    private val companyId: String,
+    private val recordType: ActivityRecordType,
+    private val recordId: String,
+) {
+    var category by mutableStateOf<ActivityCategory?>(null)
+        private set
+
+    /** Null until the first page of [category] arrives. */
+    var items by mutableStateOf<List<ActivityItem>?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    var loadingEarlier by mutableStateOf(false)
+        private set
+    private var nextCursor by mutableStateOf<String?>(null)
+    val hasEarlier: Boolean get() = nextCursor != null
+
+    /** The filter is the server's, so a new one starts from the newest page. */
+    fun choose(next: ActivityCategory?) {
+        if (category == next) return
+        items = null
+        failed = false
+        category = next
+    }
+
+    suspend fun load() {
+        try {
+            val page = repo.page(companyId, recordType, recordId, category)
+            items = page.data
+            nextCursor = page.next_cursor
+            failed = false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = items == null
+        }
+    }
+
+    suspend fun loadEarlier() {
+        val cursor = nextCursor ?: return
+        val shown = items.orEmpty()
+        loadingEarlier = true
+        try {
+            val page = repo.page(companyId, recordType, recordId, category, cursor)
+            items = shown + page.data.filterNot { next -> shown.any { it.id == next.id } }
+            nextCursor = page.next_cursor
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep what is loaded; the button stays, so the retry is one tap.
+        } finally {
+            loadingEarlier = false
+        }
+    }
+}
+
+@Composable
+internal fun rememberActivityPages(
+    graph: AppGraph,
+    companyId: String,
+    recordType: ActivityRecordType,
+    recordId: String,
+    reloadKey: Int,
+): ActivityPages {
+    val pages = remember(recordType, recordId) {
+        ActivityPages(ActivityRepository(graph.api), companyId, recordType, recordId)
+    }
+    var refreshKey by remember(pages) { mutableIntStateOf(0) }
+    LaunchedEffect(pages, pages.category, refreshKey, reloadKey) { pages.load() }
+    // A text lands, a call moves, a job changes: the same broadcasts the record's own screen hears.
+    LaunchedEffect(pages) {
+        graph.realtime.events.collect { event ->
+            when (event.event) {
+                "call.updated", "message.created", "conversation.updated", "task.changed" -> refreshKey++
+            }
+        }
+    }
+    LaunchedEffect(pages) {
+        graph.realtime.reconnected.collect { refreshKey++ }
+    }
+    return pages
 }
 
 /**
@@ -114,7 +199,6 @@ private sealed interface ActivityState {
  * *Applying: Chunking (one list, four filters) and Zen of Clarity (an icon and
  * one sentence per row; the time and the actor underneath).*
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActivityTimeline(
     graph: AppGraph,
@@ -128,159 +212,120 @@ fun ActivityTimeline(
     /** Bumped by a surface that changed the record and wants the timeline to catch up. */
     reloadKey: Int = 0,
 ) {
-    val repo = remember(graph) { ActivityRepository(graph.api) }
+    val pages = rememberActivityPages(graph, companyId, recordType, recordId, reloadKey)
     val locale = LocalAppLocale.current
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
-
-    var category by remember(recordType, recordId) { mutableStateOf<ActivityCategory?>(null) }
-    var refreshKey by remember(recordType, recordId) { mutableIntStateOf(0) }
-    var state by remember(recordType, recordId) { mutableStateOf<ActivityState>(ActivityState.Loading) }
-    var loadingMore by remember(recordType, recordId) { mutableStateOf(false) }
-    var names by remember(companyId) { mutableStateOf(emptyMap<String, String>()) }
-
-    LaunchedEffect(companyId) {
-        runCatching { repo.members(companyId) }
+    val names by produceState(emptyMap<String, String>(), companyId) {
+        runCatching { ActivityRepository(graph.api).members(companyId) }
             .getOrNull()
-            ?.let { names = memberNames(it.data) }
+            ?.let { value = memberNames(it.data) }
     }
-
-    // The filter is the server's, so a new one starts from the newest page. The
-    // old rows stay on screen while it loads, on a refresh, and go on a filter change.
-    LaunchedEffect(recordType, recordId, category, refreshKey, reloadKey) {
-        try {
-            val page = repo.page(companyId, recordType, recordId, category)
-            state = ActivityState.Ready(page.data, page.next_cursor)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            if (state !is ActivityState.Ready) state = ActivityState.Failed
-        }
-    }
-
-    // A text lands, a call moves, a job changes: the same broadcasts the record's own screen hears.
-    LaunchedEffect(recordType, recordId) {
-        graph.realtime.events.collect { event ->
-            when (event.event) {
-                "call.updated", "message.created", "conversation.updated", "task.changed" -> refreshKey++
-            }
-        }
-    }
-    LaunchedEffect(recordType, recordId) {
-        graph.realtime.reconnected.collect { refreshKey++ }
-    }
-
-    val nameOf: (String?) -> String? = { id -> id?.let { names[it] } }
-    val filterLabel = t("activity.filterAria")
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .padding(horizontal = 6.dp)
-                .semantics { contentDescription = filterLabel },
-        ) {
-            ACTIVITY_FILTERS.forEach { (value, labelKey) ->
-                ChoiceChip(
-                    label = t(labelKey),
-                    chosen = category == value,
-                    onClick = {
-                        if (category != value) {
-                            haptics.tap()
-                            state = ActivityState.Loading
-                            category = value
-                        }
-                    },
-                )
-            }
-        }
+        ActivityFilters(pages.category, onChoose = pages::choose, modifier = Modifier.padding(horizontal = 6.dp))
 
-        when (val current = state) {
-            is ActivityState.Loading -> PaperCard(Modifier.fillMaxWidth()) {
+        val items = pages.items
+        when {
+            pages.failed -> ActivityFailed(onRetry = { scope.launch { pages.load() } })
+
+            items == null -> PaperCard(Modifier.fillMaxWidth()) {
                 SkeletonList(rows = 2, avatar = false)
             }
 
-            is ActivityState.Failed -> LoadError(
-                message = t("activity.loadFailed") + ". " + t("activity.loadFailedDetail"),
-                onRetry = {
-                    haptics.tap()
-                    state = ActivityState.Loading
-                    refreshKey++
-                },
-                variant = LoadErrorVariant.Inline,
-            )
+            items.isEmpty() -> ActivityEmpty(filtered = pages.category != null)
 
-            is ActivityState.Ready -> {
-                if (current.items.isEmpty()) {
-                    EmptyState(
-                        title = t(if (category == null) "activity.empty" else "activity.emptyFiltered"),
-                        description = if (category == null) t("activity.emptyDetail") else null,
-                        size = EmptyStateSize.Panel,
+            else -> {
+                val groups = remember(items) { groupActivityByDay(items, ActivityItem::occurred_at) }
+                groups.forEachIndexed { groupIndex, (day, rows) ->
+                    SectionHeader(
+                        activityDayLabel(day, locale),
+                        Modifier.padding(top = if (groupIndex == 0) 0.dp else 6.dp),
                     )
-                } else {
-                    val groups = remember(current.items) {
-                        groupActivityByDay(current.items, ActivityItem::occurred_at)
-                    }
-                    groups.forEachIndexed { groupIndex, (day, rows) ->
-                        SectionHeader(
-                            activityDayLabel(day, locale),
-                            Modifier.padding(top = if (groupIndex == 0) 0.dp else 6.dp),
-                        )
-                        PaperCard(Modifier.fillMaxWidth()) {
-                            rows.forEachIndexed { index, item ->
-                                key(item.id) {
-                                    val line = activityLine(item, recordType, recordId, nameOf, locale)
-                                    val go: (() -> Unit)? = when (val open = line.open) {
-                                        is ActivityOpen.Thread -> onOpenConversation?.let { go -> { go(open.conversationId, open.messageId) } }
-                                        is ActivityOpen.Task -> onOpenTask?.let { go -> { go(open.taskId) } }
-                                        is ActivityOpen.Contact -> onOpenContact?.let { go -> { go(open.contactId) } }
-                                        null -> null
-                                    }
-                                    ActivityRow(
-                                        line = line,
-                                        who = activityActor(item, nameOf, locale),
-                                        at = item.occurred_at,
-                                        onOpen = go,
-                                    )
-                                    if (index < rows.lastIndex) RowDivider()
-                                }
-                            }
-                        }
-                    }
-                    current.nextCursor?.let { cursor ->
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            if (loadingMore) {
-                                LoadingIndicator(Modifier.size(28.dp))
-                            } else {
-                                TextButton(
-                                    onClick = {
-                                        haptics.tap()
-                                        loadingMore = true
-                                        scope.launch {
-                                            try {
-                                                val page = repo.page(
-                                                    companyId, recordType, recordId, category, cursor,
-                                                )
-                                                state = current.copy(
-                                                    items = current.items + page.data
-                                                        .filterNot { next -> current.items.any { it.id == next.id } },
-                                                    nextCursor = page.next_cursor,
-                                                )
-                                            } catch (cancelled: CancellationException) {
-                                                throw cancelled
-                                            } catch (_: Exception) {
-                                                // Keep what is loaded; the button stays, so the retry is one tap.
-                                            } finally {
-                                                loadingMore = false
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                ) { Text(t("activity.showEarlier")) }
+                    PaperCard(Modifier.fillMaxWidth()) {
+                        rows.forEachIndexed { index, item ->
+                            key(item.id) {
+                                ActivityRow(
+                                    item = item,
+                                    recordType = recordType,
+                                    recordId = recordId,
+                                    nameOf = { names[it] },
+                                    onOpenConversation = onOpenConversation,
+                                    onOpenTask = onOpenTask,
+                                    onOpenContact = onOpenContact,
+                                )
+                                if (index < rows.lastIndex) RowDivider()
                             }
                         }
                     }
                 }
+                if (pages.hasEarlier) {
+                    ShowEarlier(
+                        loading = pages.loadingEarlier,
+                        onClick = {
+                            haptics.tap()
+                            scope.launch { pages.loadEarlier() }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ActivityFilters(
+    chosen: ActivityCategory?,
+    onChoose: (ActivityCategory?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val filterLabel = t("activity.filterAria")
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.semantics { contentDescription = filterLabel },
+    ) {
+        ACTIVITY_FILTERS.forEach { (value, labelKey) ->
+            ChoiceChip(
+                label = t(labelKey),
+                chosen = chosen == value,
+                onClick = {
+                    if (chosen != value) haptics.tap()
+                    onChoose(value)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ActivityFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    LoadError(
+        modifier = modifier,
+        message = t("activity.loadFailed") + ". " + t("activity.loadFailedDetail"),
+        onRetry = onRetry,
+        variant = LoadErrorVariant.Inline,
+    )
+}
+
+@Composable
+internal fun ActivityEmpty(filtered: Boolean) {
+    EmptyState(
+        title = t(if (filtered) "activity.emptyFiltered" else "activity.empty"),
+        description = if (filtered) null else t("activity.emptyDetail"),
+        size = EmptyStateSize.Panel,
+    )
+}
+
+@Composable
+internal fun ShowEarlier(loading: Boolean, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+        if (loading) {
+            LoadingIndicator(Modifier.size(28.dp))
+        } else {
+            TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(t("activity.showEarlier"))
             }
         }
     }
@@ -302,50 +347,67 @@ private fun iconFor(icon: ActivityIcon): ImageVector = when (icon) {
     ActivityIcon.CLOCK -> Icons.Outlined.Schedule
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ActivityRow(
-    line: ActivityLine,
-    who: String,
-    at: String,
-    onOpen: (() -> Unit)?,
+internal fun ActivityRow(
+    item: ActivityItem,
+    recordType: ActivityRecordType,
+    recordId: String,
+    nameOf: (String?) -> String?,
+    onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    onOpenTask: ((taskId: String) -> Unit)?,
+    onOpenContact: ((contactId: String) -> Unit)?,
+    modifier: Modifier = Modifier.padding(start = 2.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+    /** The icon is centred in this width and the words start after it. */
+    iconColumn: Dp = 40.dp,
 ) {
     val haptics = rememberHaptics()
+    val locale = LocalAppLocale.current
+    val line = activityLine(item, recordType, recordId, nameOf, locale)
+    val go: (() -> Unit)? = when (val open = line.open) {
+        is ActivityOpen.Thread -> onOpenConversation?.let { go -> { go(open.conversationId, open.messageId) } }
+        is ActivityOpen.Task -> onOpenTask?.let { go -> { go(open.taskId) } }
+        is ActivityOpen.Contact -> onOpenContact?.let { go -> { go(open.contactId) } }
+        null -> null
+    }
     Row(
         Modifier
             .fillMaxWidth()
             .then(
                 // A row with nothing to open stays a plain row: a dead tap target is worse.
-                if (onOpen != null) {
+                if (go != null) {
                     Modifier.clickable {
                         haptics.tap()
-                        onOpen()
+                        go()
                     }
                 } else {
                     Modifier
                 },
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .then(modifier),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
-            imageVector = iconFor(line.icon),
-            contentDescription = null,
-            modifier = Modifier.size(IconSize.Large),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Box(Modifier.width(iconColumn), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = iconFor(line.icon),
+                contentDescription = null,
+                modifier = Modifier.size(IconSize.Large),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(line.text, style = MaterialTheme.typography.bodyMedium)
-            Row {
+            val small = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
+            FlowRow {
                 Text(
-                    "$who · ",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    activityActor(item, nameOf, locale) + ", ",
+                    style = small,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Timestamp(
-                    at,
+                    item.occurred_at,
                     style = TimestampFormat.Style.LONG,
-                    fontSize = 12.sp,
+                    textStyle = small,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

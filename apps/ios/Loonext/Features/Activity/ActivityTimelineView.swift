@@ -9,6 +9,9 @@ private let activityRefreshEvents: Set<String> = [
     "task.changed",
 ]
 
+/// A list shorter than this is read, not filtered.
+private let longListRows = 12
+
 /// #714: reads the one activity timeline, a page at a time, filtered by the server.
 struct ActivityService: Sendable {
     let api: ApiClient
@@ -30,6 +33,50 @@ struct ActivityService: Sendable {
     func members(companyId: String) async throws -> Page<Member> {
         try await api.get("/v1/members", query: ["limit": "100"], companyId: companyId)
     }
+}
+
+/// A row that belongs in a record's story but isn't part of its history, like a comment on a task.
+struct ActivityExtra: Identifiable {
+    let id: String
+    let occurredAt: String
+    let view: AnyView
+}
+
+enum ActivityEntry: Identifiable {
+    case event(ActivityItem)
+    case extra(ActivityExtra)
+
+    var id: String {
+        switch self {
+        case .event(let item): return "event " + item.id
+        case .extra(let extra): return "extra " + extra.id
+        }
+    }
+
+    fileprivate var occurredAt: Date {
+        switch self {
+        case .event(let item): return parseWireTimestamp(item.occurred_at) ?? .distantPast
+        case .extra(let extra): return parseWireTimestamp(extra.occurredAt) ?? .distantPast
+        }
+    }
+
+    fileprivate var isCreation: Bool {
+        if case .event(let item) = self { return item.kind == "created" }
+        return false
+    }
+}
+
+/// Oldest first. Whoever makes a task is put on it in the same moment, and "Created" comes before that.
+func activityInOrder(_ items: [ActivityItem], extras: [ActivityExtra]) -> [ActivityEntry] {
+    let entries: [ActivityEntry] = items.reversed().map { ActivityEntry.event($0) } + extras.map { ActivityEntry.extra($0) }
+    return entries.enumerated().sorted { one, other in
+        if one.element.occurredAt != other.element.occurredAt {
+            return one.element.occurredAt < other.element.occurredAt
+        }
+        if one.element.isCreation != other.element.isCreation { return one.element.isCreation }
+        return one.offset < other.offset
+    }
+    .map { $0.element }
 }
 
 /// What the timeline holds once a page has loaded.
@@ -61,6 +108,11 @@ struct ActivityTimelineView: View {
     var onOpenContact: (@MainActor (_ contactId: String) -> Void)? = nil
     /// Bumped by a surface that changed the record and wants the timeline to catch up.
     var reloadKey: Int = 0
+    /// Part of a longer page: oldest first, with no cards, no day headings, and filters only on a long list.
+    var isCompact = false
+    var extras: [ActivityExtra] = []
+    /// Set while there are earlier extras to load.
+    var onEarlierExtras: (@MainActor () -> Void)? = nil
 
     @State private var category: ActivityCategory? = nil
     @State private var state: LoadState<ActivityLoaded> = .loading
@@ -82,7 +134,7 @@ struct ActivityTimelineView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            filters
+            if offersFilters { filters }
             content
         }
         .task(id: loadKey) { await reload() }
@@ -106,6 +158,12 @@ struct ActivityTimelineView: View {
     }
 
     // MARK: - Filters
+
+    private var offersFilters: Bool {
+        guard isCompact, category == nil else { return true }
+        guard case .ready(let loaded) = state else { return false }
+        return loaded.nextCursor != nil || loaded.items.count + extras.count > longListRows
+    }
 
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -147,7 +205,9 @@ struct ActivityTimelineView: View {
         case .failed:
             failedView
         case .ready(let loaded):
-            if loaded.items.isEmpty {
+            if isCompact {
+                compactList(loaded)
+            } else if loaded.items.isEmpty {
                 emptyView
             } else {
                 list(loaded)
@@ -197,13 +257,38 @@ struct ActivityTimelineView: View {
         }
     }
 
-    private func showEarlier(_ cursor: String) -> some View {
+    @ViewBuilder
+    private func compactList(_ loaded: ActivityLoaded) -> some View {
+        let showsExtras = category == nil || category == .change
+        let entries = activityInOrder(loaded.items, extras: showsExtras ? extras : [])
+        if entries.isEmpty {
+            emptyView
+        } else {
+            let earlierExtras = showsExtras ? onEarlierExtras : nil
+            VStack(alignment: .leading, spacing: 0) {
+                if loaded.nextCursor != nil || earlierExtras != nil {
+                    showEarlier(loaded.nextCursor, extras: earlierExtras)
+                }
+                ForEach(entries) { entry in
+                    switch entry {
+                    case .event(let item): row(item)
+                    case .extra(let extra): extra.view
+                    }
+                }
+            }
+        }
+    }
+
+    private func showEarlier(_ cursor: String?, extras: (@MainActor () -> Void)? = nil) -> some View {
         HStack {
             Spacer()
             if loadingMore {
                 ProgressView().controlSize(.small)
             } else {
-                Button(t("activity.showEarlier")) { loadMore(from: cursor) }
+                Button(t("activity.showEarlier")) {
+                    if let cursor { loadMore(from: cursor) }
+                    extras?()
+                }
                     .font(.golos(12, weight: .semibold))
                     .foregroundStyle(BrandColor.olive)
                     .frame(minHeight: 44)
@@ -226,7 +311,7 @@ struct ActivityTimelineView: View {
         let when = TimestampFormat.label(item.occurred_at, style: .long, locale: appLocale)
         let spoken = TimestampFormat.spoken(item.occurred_at, locale: appLocale)
         let content = ActivityRowContent(
-            icon: line.icon, text: line.text, who: who, when: when, spoken: spoken
+            icon: line.icon, text: line.text, who: who, when: when, spoken: spoken, isCompact: isCompact
         )
         return rowButton(content, line.open)
     }
@@ -313,9 +398,10 @@ private struct ActivityRowContent: View {
     let who: String
     let when: String
     let spoken: String
+    let isCompact: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(alignment: isCompact ? .firstTextBaseline : .center, spacing: isCompact ? 12 : 10) {
             Image(systemName: symbol)
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.muted500)
@@ -325,15 +411,16 @@ private struct ActivityRowContent: View {
                     .font(.golos(14))
                     .foregroundStyle(BrandColor.ink)
                     .multilineTextAlignment(.leading)
-                Text("\(who) · \(when)")
+                Text("\(who), \(when)")
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted500)
                     .multilineTextAlignment(.leading)
             }
             Spacer(minLength: 8)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, isCompact ? 0 : 12)
+        .padding(.vertical, isCompact ? 6 : 10)
+        .frame(minHeight: isCompact ? 44 : nil)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(text). \(who), \(spoken)")

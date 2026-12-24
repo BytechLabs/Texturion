@@ -3,7 +3,7 @@ import Foundation
 /// #214 — the one-enrich-per-(company, message)-per-session cache, the Swift
 /// twin of the module-level `Map` in apps/web/src/lib/api/task-enrichment.ts.
 /// The founder's "local caching for the session": if a teammate opens the
-/// make-task sheet for a message, gets an enrichment, cancels, then reopens the
+/// New task form for a message, gets an enrichment, cancels, then reopens the
 /// SAME message, reuse the result instead of spending another AI call. An
 /// actor singleton so it survives view teardown within the session; in-memory
 /// only (cleared on app relaunch).

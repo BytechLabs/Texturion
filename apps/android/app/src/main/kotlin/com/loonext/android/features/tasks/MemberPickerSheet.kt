@@ -1,8 +1,6 @@
 package com.loonext.android.features.tasks
 
 import androidx.compose.foundation.clickable
-import com.loonext.android.ui.common.SearchablePickerSheet
-import com.loonext.android.ui.common.PickerOption
 import com.loonext.android.ui.common.SearchField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,44 +35,6 @@ import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
 import com.loonext.android.ui.common.AppSheet
-
-/**
- * The teammate choice: the shared searchable picker's sheet over the active
- * members (GET /v1/members), with an avatar, a "(you)" marker and an optional
- * Unassigned entry. Callers own the fetch; the sheet is pure UI.
- */
-@Composable
-fun MemberPickerSheet(
-    members: List<Member>,
-    meUserId: String,
-    selectedUserId: String?,
-    showUnassigned: Boolean,
-    onPick: (userId: String?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val unassigned = t("contactsTasks.unassigned")
-    val teammate = t("contactsTasks.teammate")
-    val you = t("contactsTasks.youSuffix")
-    // "" stands for unassigned: a picker value is never null.
-    val options = (
-        if (showUnassigned) listOf(PickerOption("", unassigned)) else emptyList()
-        ) + members.filter { it.deactivated_at == null }.map { member ->
-        val name = member.display_name.ifBlank { teammate }
-        PickerOption(
-            value = member.user_id,
-            label = name + if (member.user_id == meUserId) you else "",
-            searchText = member.display_name,
-            leading = { TaskAvatar(name, size = 32.dp, fontSize = 11.sp, memberId = member.user_id) },
-        )
-    }
-    SearchablePickerSheet(
-        options = options,
-        selected = selectedUserId ?: if (showUnassigned) "" else null,
-        searchPlaceholder = t("contactsTasks.searchTeammates"),
-        onPick = { onPick(it.ifEmpty { null }) },
-        onDismiss = onDismiss,
-    )
-}
 
 @Composable
 private fun PickerRow(
@@ -116,11 +76,11 @@ private fun PickerRow(
 }
 
 /**
- * #689 C: the multi-select twin of [MemberPickerSheet]. Tapping a person ticks
- * or unticks them; nothing is written until Apply. [selected] is the starting
- * crew in order (first assignee first). Past [max] a tap is refused and the
- * limit said out loud; [allowEmpty] lets Apply mean "nobody" (the detail
- * screen), where the bulk bar needs at least one person.
+ * #689 C: who is on a task. Tapping a person ticks or unticks them; nothing is
+ * written until Apply. [selected] is the starting crew in order (first assignee
+ * first). Past [max] a tap is refused and the limit said out loud; [allowEmpty]
+ * lets Apply mean "nobody" (a task's own fields), where the bulk bar needs at
+ * least one person.
  */
 @Composable
 fun MultiMemberPickerSheet(
@@ -167,7 +127,7 @@ fun MultiMemberPickerSheet(
                         },
                     )
                 }
-                if (matches.isEmpty()) {
+                if (matches.isEmpty() && members.isNotEmpty()) {
                     item(key = "empty") {
                         Text(
                             t("contactsTasks.noTeammatesMatch"),

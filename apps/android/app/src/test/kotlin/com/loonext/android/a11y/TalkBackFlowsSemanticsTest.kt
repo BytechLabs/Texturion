@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -37,10 +38,8 @@ import com.loonext.android.features.inbox.StartedAudience
 import com.loonext.android.features.inbox.StartedStep
 import com.loonext.android.features.settings.roleLabelIn
 import com.loonext.android.features.tasks.DoneCircle
-import com.loonext.android.features.tasks.MetaRow
-import com.loonext.android.features.thread.AssigneeChip
-import com.loonext.android.features.thread.DueChip
-import com.loonext.android.features.thread.NobodyChip
+import com.loonext.android.features.tasks.FieldButton
+import com.loonext.android.features.tasks.FieldText
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.ListViewsMenu
 import com.loonext.android.ui.common.ListViews
@@ -184,45 +183,29 @@ class TalkBackFlowsSemanticsTest {
         toggles.forEach { assertEquals(Role.Checkbox, it.config.getOrNull(SemanticsProperties.Role)) }
     }
 
-    // The new-task sheet
+    // A task's rows
 
-    @Test fun `assignee and due choices say they are buttons and which one is on`() {
+    @Test fun `a task's row says what it is, what it holds and that it opens something`() {
         show {
             Column {
-                AssigneeChip("Dana Brightside", memberId = "dana", selected = true, onClick = {})
-                AssigneeChip("Sam Rivera", memberId = "sam", selected = false, onClick = {})
-                NobodyChip(selected = false, onClick = {})
-                DueChip("Today", selected = false, onClick = {})
-                DueChip("Tomorrow 9 AM", selected = true, onClick = {})
+                FieldButton("High", onClick = {}, label = "Priority")
+                FieldButton("Add a due date", onClick = {}, empty = true)
             }
         }
-        for ((name, on) in listOf(
-            "Dana Brightside" to true, "Sam Rivera" to false, "Nobody yet" to false,
-            "Today" to false, "Tomorrow 9 AM" to true,
-        )) {
-            compose.onNode(hasText(name) and hasClickAction(), useUnmergedTree = false)
-                .assert(hasRole(Role.Button))
-                .assert(selectedIs(on))
-        }
+        compose.onNode(hasContentDescription("Priority: High") and hasClickAction()).assert(hasRole(Role.Button))
+        compose.onNode(hasText("Add a due date") and hasClickAction()).assert(hasRole(Role.Button))
     }
 
-    @Test fun `a selected choice does not say selected twice`() {
-        show { DueChip("Tomorrow 9 AM", selected = true, onClick = {}) }
-        val icons = compose.onAllNodes(hasContentDescription("Selected"), useUnmergedTree = true)
-        icons.assertCountEquals(0)
-    }
-
-    // Task detail
-
-    @Test fun `a task detail row is a button only when it opens something`() {
+    @Test fun `text edited in place says which field it is, full or empty`() {
         show {
             Column {
-                MetaRow("Due", onClick = {}) { Text("No due date") }
-                MetaRow("Created", onClick = null) { Text("Today") }
+                FieldText("14 Birch Lane", onSave = {}, label = "Address", maxLength = 200)
+                FieldText("", onSave = {}, label = "Notes", maxLength = 200, placeholder = "Add notes")
             }
         }
-        compose.onNode(hasText("No due date") and hasClickAction()).assert(hasRole(Role.Button))
-        compose.onAllNodes(hasText("Today") and hasClickAction()).assertCountEquals(0)
+        for (name in listOf("Address", "Notes")) {
+            compose.onNode(hasContentDescription(name) and hasSetTextAction()).assertExists()
+        }
     }
 
     // The views button and the checklist

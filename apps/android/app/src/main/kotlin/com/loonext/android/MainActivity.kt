@@ -127,7 +127,7 @@ import com.loonext.android.features.shell.readShellData
 import com.loonext.android.features.shell.selectedPhoneLine
 import com.loonext.android.features.shell.ShellTab
 import com.loonext.android.features.shell.WorkspaceMenu
-import com.loonext.android.features.tasks.CreatedTaskNoticeHost
+import com.loonext.android.features.tasks.TaskNoticeHost
 import com.loonext.android.features.tasks.TaskDetailScreen
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.thread.MessagingRepository
@@ -1307,7 +1307,7 @@ private fun ReadyShell(
 
         // #724: above every routed screen, because the sheets that create a task
         // sit on three of them and their confirmation has to be seen on each.
-        CreatedTaskNoticeHost(
+        TaskNoticeHost(
             graph = graph,
             onOpenTask = { push(Overlay.Task(it)) },
             modifier = Modifier

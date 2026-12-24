@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// #690: the "Links" section of a task, and the "Linked tasks" list on a
+/// #690: the tasks a task is linked to, and the "Linked tasks" list on a
 /// conversation and on a contact.
 ///
 /// Done stays per task. A link shows the other task's own state, and finishing
@@ -25,15 +25,6 @@ func linkedTaskHowKey(_ how: String) -> String? {
     case "mentioned": return "taskRefs.howMentioned"
     case "points_at": return "taskRefs.howPointsAt"
     default: return nil
-    }
-}
-
-private func addKey(_ relation: String) -> String {
-    switch relation {
-    case TaskRelation.blockedBy: return "taskRefs.addBlockedBy"
-    case TaskRelation.blocks: return "taskRefs.addBlocks"
-    case TaskRelation.parent: return "taskRefs.addParent"
-    default: return "taskRefs.addSubTask"
     }
 }
 
@@ -66,70 +57,28 @@ private struct DoneMark: View {
     }
 }
 
-@MainActor
+/// What this task waits on, what waits on it, and the task it belongs to. Links are added
+/// from the task's menu.
 struct TaskLinksSection: View {
-    let references: TaskReferencesApi
-    let search: @MainActor (String) async -> [ReferencePick]
-    let companyId: String
-    let taskId: String
-    let canEdit: Bool
-    /// Bumped by the screen when the task reloads, so the links do too.
-    let refreshKey: Int
-    /// Called after a link is added or removed, so the history can reload.
-    let onChanged: @MainActor () -> Void
-
-    @State private var links: [TaskLink] = []
-    @State private var loaded = false
-    @State private var failed = false
-    @State private var pickerOpen = false
-    @State private var pendingRelation = TaskRelation.blockedBy
-    @State private var message: String?
+    let links: [TaskLink]
+    let onRemove: @MainActor (TaskLink) -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(label: AppStrings.translate(appLocale, "taskRefs.linksTitle"))
-            if failed && links.isEmpty {
-                Text(AppStrings.translate(appLocale, "taskRefs.linksLoadFailed"))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted500)
-            } else if loaded && links.isEmpty {
-                Text(AppStrings.translate(appLocale, "taskRefs.linksEmpty"))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted500)
-            }
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(TaskRelation.all, id: \.self) { relation in
-                relationGroup(relation)
+                group(relation, links.filter { $0.relation == relation })
             }
-            if let message {
-                Text(message)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.destructive)
-            }
-            if canEdit { addMenu }
-        }
-        .task(id: "\(taskId)|\(refreshKey)") { await load() }
-        .referencePickerSheet(
-            isPresented: $pickerOpen,
-            search: search,
-            excludeId: taskId
-        ) { pick in
-            if pick.kind == .task { add(pick) }
         }
     }
 
     @ViewBuilder
-    private func relationGroup(_ relation: String) -> some View {
-        let rows = links.filter { $0.relation == relation }
+    private func group(_ relation: String, _ rows: [TaskLink]) -> some View {
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(AppStrings.translate(appLocale, TaskRelation.labelKey(relation)))
-                    .font(.golos(11, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted600)
-                ForEach(rows) { row in
-                    linkRow(row)
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                TaskSectionTitle(text: AppStrings.translate(appLocale, TaskRelation.labelKey(relation)))
+                ForEach(rows) { row in linkRow(row) }
             }
         }
     }
@@ -141,102 +90,22 @@ struct TaskLinksSection: View {
                 AppRouter.shared.openTaskId = row.task_id
             } label: {
                 Text("\(taskNumberLabel(row.number)) \(row.title)")
-                    .font(.golos(13.5, weight: .medium))
-                    .foregroundStyle(BrandColor.ink)
+                    .font(.golos(15))
+                    .foregroundStyle(row.done ? BrandColor.muted600 : BrandColor.ink)
                     .strikethrough(row.done)
-                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if canEdit {
-                Button {
-                    remove(row)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.scaled(IconSize.small, weight: .semibold))
-                        .foregroundStyle(BrandColor.muted500)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(
-                    AppStrings.translate(
-                        appLocale,
-                        "taskRefs.removeLink",
-                        ["task": "\(taskNumberLabel(row.number)) \(row.title)"]
-                    )
-                )
-            }
-        }
-    }
-
-    private var addMenu: some View {
-        Menu {
-            ForEach(TaskRelation.all, id: \.self) { relation in
-                Button(AppStrings.translate(appLocale, addKey(relation))) {
-                    pendingRelation = relation
-                    message = nil
-                    pickerOpen = true
-                }
-            }
-        } label: {
-            Label(
-                AppStrings.translate(appLocale, "taskRefs.addLink"),
-                systemImage: "link.badge.plus"
-            )
-            .font(.golos(13, weight: .semibold))
-            .foregroundStyle(BrandColor.olive)
-            .frame(minHeight: 44)
-        }
-    }
-
-    private func load() async {
-        do {
-            links = try await references.links(companyId: companyId, taskId: taskId)
-            failed = false
-        } catch {
-            if !(error is CancellationError) { failed = true }
-        }
-        loaded = true
-    }
-
-    private func add(_ pick: ReferencePick) {
-        let relation = pendingRelation
-        Task {
-            do {
-                links = try await references.addLink(
-                    companyId: companyId,
-                    taskId: taskId,
-                    relation: relation,
-                    otherTaskId: pick.targetId
-                )
-                message = nil
-                onChanged()
-            } catch {
-                message = taskLinkErrorKey(error).map { AppStrings.translate(appLocale, $0) }
-                    ?? error.userMessage
-            }
-        }
-    }
-
-    private func remove(_ row: TaskLink) {
-        Task {
-            do {
-                try await references.removeLink(
-                    companyId: companyId,
-                    taskId: taskId,
-                    otherTaskId: row.task_id,
-                    relation: row.relation
-                )
-                links.removeAll { $0.id == row.id }
-                message = nil
-                onChanged()
-            } catch {
-                message = error.userMessage
-            }
+            TaskRowIconButton(
+                title: AppStrings.translate(
+                    appLocale,
+                    "taskRefs.removeLink",
+                    ["task": "\(taskNumberLabel(row.number)) \(row.title)"]
+                ),
+                icon: "xmark"
+            ) { onRemove(row) }
         }
     }
 }

@@ -111,7 +111,6 @@ struct ShellView: View {
     @State private var joiningNote: JoiningNote?
     @State private var notificationAsk = NotificationAsk()
     @State private var primerDismissed = false
-    @State private var contactDeletionNotice: ThreadNotice?
     @State private var contactNoticeId: Int64 = 0
 
     /// #180: the shell is where the window's horizontal size class is known.
@@ -193,17 +192,18 @@ struct ShellView: View {
         }
         .tint(BrandColor.olive)
         .overlay(alignment: .bottom) {
-            if let notice = contactDeletionNotice {
-                ToastView(notice: notice) { contactDeletionNotice = nil }
-                    .padding(.bottom, path.isEmpty ? 74 : 12)
+            if let notice = router.notice {
+                ToastView(notice: notice) { router.notice = nil }
+                    // Clear of the tab bar and its main button, or of a composer.
+                    .padding(.bottom, path.isEmpty ? 74 + MainAction.size + MainAction.bottom * 2 : 90)
                     .task(id: notice.id) {
                         do {
                             try await Task.sleep(for: .seconds(notice.seconds))
                         } catch {
                             return
                         }
-                        if contactDeletionNotice?.id == notice.id {
-                            contactDeletionNotice = nil
+                        if router.notice?.id == notice.id {
+                            router.notice = nil
                         }
                     }
             }
@@ -711,7 +711,7 @@ struct ShellView: View {
 
     private func showContactDeletion(_ contactId: String) {
         contactNoticeId += 1
-        contactDeletionNotice = Toast.undoable(
+        router.notice = Toast.undoable(
             id: contactNoticeId,
             text: AppStrings.translate(appLocale, "trash.contactDeleted"),
             locale: appLocale,
@@ -725,7 +725,7 @@ struct ShellView: View {
                     router.contactsRevision &+= 1
                 } catch {
                     contactNoticeId += 1
-                    contactDeletionNotice = ThreadNotice(id: contactNoticeId, text: error.userMessage)
+                    router.notice = ThreadNotice(id: contactNoticeId, text: error.userMessage)
                 }
             }
         }

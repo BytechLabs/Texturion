@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.tasksOneFormTitle": "Make a task in one line",
+            "whatsNew.tasksOneFormBody": "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
             "whatsNew.tasksOneListTitle": "One simple Tasks list",
             "whatsNew.tasksOneListBody": "Your tasks are in one list, soonest first. Search by customer or address, and get directions to every stop in a teammate’s day. This replaces the board, calendar, map and saved views.",
             "whatsNew.plannerOneWeekTitle": "A simpler Planner",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.inboxDisplayOptionsBody": "Pick a compact or roomy inbox, choose what each conversation shows and keep your choice on every device.",
             "whatsNew.inboxClearFiltersTitle": "Clearer inbox filters",
             "whatsNew.inboxClearFiltersBody": "Filters now say what they show, and every teammate has the same avatar across the app, so you can see who owns a conversation at a glance.",
-            "whatsNew.forYouNumberFilterTitle": "For You covers your whole workspace",
-            "whatsNew.forYouNumberFilterBody": "For You now shows all your numbers together. If you have more than one number, filter it to just one.",
         ],
         frCA: [
+            "whatsNew.tasksOneFormTitle": "Un seul formulaire de tâche",
+            "whatsNew.tasksOneFormBody": "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
             "whatsNew.tasksOneListTitle": "Une seule liste de tâches",
             "whatsNew.tasksOneListBody": "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou adresse et obtenez l’itinéraire de la journée. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
             "whatsNew.plannerOneWeekTitle": "Un planificateur plus simple",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.inboxDisplayOptionsBody": "Optez pour une boîte compacte ou aérée, choisissez ce que chaque conversation affiche et gardez ce choix sur tous vos appareils.",
             "whatsNew.inboxClearFiltersTitle": "Des filtres de boîte plus clairs",
             "whatsNew.inboxClearFiltersBody": "Les filtres disent ce qu’ils montrent, et chaque coéquipier a le même avatar partout, pour voir d’un coup d’œil qui gère une conversation.",
-            "whatsNew.forYouNumberFilterTitle": "Pour vous couvre tout votre espace",
-            "whatsNew.forYouNumberFilterBody": "Pour vous montre maintenant tous vos numéros ensemble. Si vous avez plusieurs numéros, filtrez sur un seul.",
         ]
     )
 }

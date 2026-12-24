@@ -26,11 +26,6 @@ func taskDescribeBody(_ description: String) -> JSONValue {
     .object(["description": .string(description)])
 }
 
-/// `{"assigned_user_id": "…"}"` — nil MUST send an explicit JSON null (unassign).
-func taskAssignBody(_ userId: String?) -> JSONValue {
-    .object(["assigned_user_id": userId.map(JSONValue.string) ?? .null])
-}
-
 /// `{"assignee_ids": [...]}` is `taskAssigneesBody` (TaskAssignees.swift).
 
 /// `{"due_at": "…"}` — nil MUST send an explicit JSON null (clear).
@@ -73,7 +68,7 @@ func taskNoteBody(body: String, taskId: String) -> JSONValue {
 
 /// POST /v1/tasks body — optional fields are OMITTED, not nulled. #214: an
 /// optional structured `address` block (built by `taskAddressBody`) rides along
-/// when the make-task sheet confirmed one; omitted when there is none.
+/// when the New task form has one; omitted when there is none.
 func taskCreateBody(
     messageId: String?,
     title: String?,
@@ -133,11 +128,6 @@ func taskPriorityBody(_ priority: TaskPriority) -> JSONValue {
     .object(["priority": .string(priority.rawValue)])
 }
 
-/// PATCH `{"repeat": {...}}`; nil MUST send an explicit JSON null (stop repeating).
-func taskRepeatPatchBody(_ rule: JSONValue?) -> JSONValue {
-    .object(["repeat": rule ?? .null])
-}
-
 /// POST /v1/tasks/:id/tags body: an existing tag by id, else a name that is
 /// created on the way. Exactly one of the two is sent.
 func taskTagAddBody(tagId: String?, name: String?, scope: String?) -> JSONValue {
@@ -183,8 +173,8 @@ func taskAddressPatchBody(_ fields: AddressFieldValues, provenance: String) -> J
 /// The raw tasks-table row PATCH /v1/tasks/:id and POST /v1/tasks return
 /// (`to_jsonb(v_task)` from the update_task/assign_task/create_task RPCs).
 /// Unlike list/detail reads it carries NO derived done/status — decoding it
-/// into `TaskItem` would fail, so mutations decode this projection and the
-/// caller merges the metadata fields into its fetched detail.
+/// into `TaskItem` would fail, so mutations decode this projection and
+/// `TaskDetail.applying` carries it into the fetched detail.
 struct BookingCorrectionNotice: Codable, Sendable, Identifiable {
     let id: String
     let body: String
@@ -206,8 +196,8 @@ struct TaskRowPatch: Codable, Sendable {
     var correction: BookingCorrectionNotice? = nil
     let updated_at: String
     /// #214: the raw row (`to_jsonb(v_task)`) carries the address columns for
-    /// every mutation, so `merged()` re-reads the current address after ANY
-    /// patch (never drops it). Optional — absent on pre-#214 rows → nil.
+    /// every mutation, so `TaskDetail.applying` re-reads the current address
+    /// after ANY patch (never drops it). Nil on rows from before #214.
     var addr_street: String? = nil
     var addr_unit: String? = nil
     var addr_city: String? = nil
@@ -216,22 +206,58 @@ struct TaskRowPatch: Codable, Sendable {
     var addr_country: String? = nil
     var addr_provenance: String? = nil
     /// #237: carried on every mutation row for the same reason the address is —
-    /// `merged()` re-reads them, so a rename or a due edit never drops the
+    /// `applying` re-reads them, so a rename or a due edit never drops the
     /// reminder state the screen is showing.
     var reminders_off: Bool? = nil
     var confirmed_at: String? = nil
     var confirmed_by: String? = nil
     /// #693: carried on every mutation row, optional so an older server still
-    /// decodes. `merged()` keeps the detail's own when a row leaves them out.
+    /// decodes. `applying` keeps the detail's own when a row leaves them out.
     var priority: String? = nil
     var labels: [TaskLabel]? = nil
     var series_id: String? = nil
     var occurrence_no: Int? = nil
     var `repeat`: TaskRepeatRule? = nil
-    /// #689 C: the crew after the mutation; `merged()` keeps the detail's own
+    /// #689 C: the crew after the mutation; `applying` keeps the detail's own
     /// when an older server leaves them out.
     var assignee_ids: [String]? = nil
     var assignees: [TaskProfile]? = nil
+}
+
+extension TaskDetail {
+    /// The task after a save. The row knows the task's own fields; the rest stays
+    /// as it was read.
+    func applying(_ row: TaskRowPatch) -> TaskDetail {
+        var next = self
+        next.title = row.title
+        next.description = row.description
+        next.assigned_user_id = row.assigned_user_id
+        next.due_at = row.due_at
+        next.due_on = row.due_on
+        next.due_time_set = row.due_time_set
+        next.updated_at = row.updated_at
+        next.addr_street = row.addr_street
+        next.addr_unit = row.addr_unit
+        next.addr_city = row.addr_city
+        next.addr_state = row.addr_state
+        next.addr_postal_code = row.addr_postal_code
+        next.addr_country = row.addr_country
+        next.addr_provenance = row.addr_provenance
+        next.reminders_off = row.reminders_off
+        next.confirmed_at = row.confirmed_at
+        next.confirmed_by = row.confirmed_by
+        if row.due_at != due_at || row.reminders_off != reminders_off { next.reminders = nil }
+        // An older server leaves these out.
+        next.priority = row.priority ?? priority
+        next.labels = row.labels ?? labels
+        next.series_id = row.series_id ?? series_id
+        next.occurrence_no = row.occurrence_no ?? occurrence_no
+        next.`repeat` = row.`repeat` ?? repeatRule
+        next.assignee_ids = row.assignee_ids ?? assignee_ids
+        next.assignees = row.assignees ?? assignees
+        if let crew = row.assignees { next.assignee = crew.first }
+        return next
+    }
 }
 
 /// POST /v1/tasks/:id/tags: the tag that was attached and the task's labels now.
@@ -273,91 +299,18 @@ struct TaskMutations: Sendable {
         try await api.delete("/v1/tasks/\(taskId)/photos/share", companyId: companyId)
     }
 
-    /// Metadata-only edit. Null-bearing fields must SEND null (clear).
-    private func patch(
+    /// Metadata-only edit. Null-bearing fields must SEND null (clear). On a repeating
+    /// task `scope` says whether the later ones follow.
+    @discardableResult
+    func update(
         companyId: String,
         taskId: String,
-        body: JSONValue
-    ) async throws -> TaskRowPatch {
-        try await api.patch("/v1/tasks/\(taskId)", body: body, companyId: companyId)
-    }
-
-    func rename(
-        companyId: String,
-        taskId: String,
-        title: String,
+        body: JSONValue,
         scope: String? = nil
     ) async throws -> TaskRowPatch {
-        try await patch(
-            companyId: companyId,
-            taskId: taskId,
-            body: taskScoped(taskRenameBody(title), scope: scope)
+        try await api.patch(
+            "/v1/tasks/\(taskId)", body: taskScoped(body, scope: scope), companyId: companyId
         )
-    }
-
-    func describe(
-        companyId: String,
-        taskId: String,
-        description: String,
-        scope: String? = nil
-    ) async throws -> TaskRowPatch {
-        try await patch(
-            companyId: companyId,
-            taskId: taskId,
-            body: taskScoped(taskDescribeBody(description), scope: scope)
-        )
-    }
-
-    func assign(
-        companyId: String,
-        taskId: String,
-        userId: String?,
-        scope: String? = nil
-    ) async throws -> TaskRowPatch {
-        try await patch(
-            companyId: companyId,
-            taskId: taskId,
-            body: taskScoped(taskAssignBody(userId), scope: scope)
-        )
-    }
-
-    /// #689 C: replace the whole crew; an empty list unassigns everyone.
-    func setAssignees(
-        companyId: String,
-        taskId: String,
-        userIds: [String],
-        scope: String? = nil
-    ) async throws -> TaskRowPatch {
-        try await patch(
-            companyId: companyId,
-            taskId: taskId,
-            body: taskScoped(taskAssigneesBody(userIds), scope: scope)
-        )
-    }
-
-    /// #693: how much this matters. On a repeating task `scope` says whether the
-    /// later ones follow.
-    func setPriority(
-        companyId: String,
-        taskId: String,
-        priority: TaskPriority,
-        scope: String? = nil
-    ) async throws -> TaskRowPatch {
-        try await patch(
-            companyId: companyId,
-            taskId: taskId,
-            body: taskScoped(taskPriorityBody(priority), scope: scope)
-        )
-    }
-
-    /// #693: set or change the repeat rule; nil stops it. Always applies to this
-    /// one and the future, so no scope.
-    func setRepeat(
-        companyId: String,
-        taskId: String,
-        rule: JSONValue?
-    ) async throws -> TaskRowPatch {
-        try await patch(companyId: companyId, taskId: taskId, body: taskRepeatPatchBody(rule))
     }
 
     /// #693: put a workspace tag on a task, by id or by a name that is created.
@@ -394,34 +347,13 @@ struct TaskMutations: Sendable {
         try await api.get("/v1/tags", companyId: companyId)
     }
 
-    /// `dueAt` must be ISO 8601 WITH offset (`encodeDueAt`); nil clears.
-    func setDue(
-        companyId: String,
-        taskId: String,
-        dueAt: String?,
-        scope: String? = nil
-    ) async throws -> TaskRowPatch {
-        try await patch(
-            companyId: companyId,
-            taskId: taskId,
-            body: taskScoped(taskDueBody(dueAt), scope: scope)
-        )
-    }
-
-    func setDueDay(companyId: String, taskId: String, day: String, scope: String?) async throws -> TaskRowPatch {
-        try await api.patch(
-            "/v1/tasks/\(taskId)",
-            body: taskScoped(.object(["due_on": .string(day)]), scope: scope),
-            companyId: companyId
-        )
-    }
-
     /// #237 — stop (or restart) this job's reminders.
     ///
     /// Its own route rather than a field on the metadata patch: the patch
     /// describes the JOB, and this decides whether we text somebody about it.
     /// The server clears the queued reminders BEFORE answering, so by the time
     /// this returns the thread strip is already right.
+    @discardableResult
     func setReminders(
         companyId: String,
         taskId: String,
@@ -434,33 +366,6 @@ struct TaskMutations: Sendable {
         )
     }
 
-    /// #214: replace the whole structured job address (empty fields clear it).
-    /// `provenance` is "manual" once the user hand-edits, else the enrichment's
-    /// own value.
-    func updateAddress(
-        companyId: String,
-        taskId: String,
-        fields: AddressFieldValues,
-        provenance: String,
-        scope: String? = nil
-    ) async throws -> TaskRowPatch {
-        try await patch(
-            companyId: companyId,
-            taskId: taskId,
-            body: taskScoped(taskAddressPatchBody(fields, provenance: provenance), scope: scope)
-        )
-    }
-
-    /// THE one completion path (D14/T2): flip done on the SOURCE MESSAGE.
-    /// Idempotent server-side; derived task done updates ride message.status.
-    func setDone(companyId: String, messageId: String, done: Bool) async throws -> Message {
-        try await api.patch(
-            "/v1/messages/\(messageId)",
-            body: messageDoneBody(done),
-            companyId: companyId
-        )
-    }
-
     /// D64: done for a task of either source (see `taskDoneRoute`).
     func setTaskDone(companyId: String, taskId: String, messageId: String?, done: Bool) async throws {
         try await writeTaskDone(
@@ -468,63 +373,26 @@ struct TaskMutations: Sendable {
         )
     }
 
-    /// D64: promote an answered call to a task ("Make a task" on a call).
-    func createFromCall(
-        companyId: String,
-        callId: String,
-        title: String,
-        assignedUserId: String?,
-        dueAt: String?,
-        address: JSONValue? = nil,
-        description: String? = nil
-    ) async throws -> TaskRowPatch {
-        try await api.post(
-            "/v1/tasks",
-            body: taskCreateBody(
-                messageId: nil,
-                title: title,
-                assignedUserId: assignedUserId,
-                dueAt: dueAt,
-                address: address,
-                sourceCallId: callId,
-                description: description
-            ),
-            companyId: companyId
-        )
+    /// Makes a task from a `taskCreateBody`. 409 = that text or call is a task already.
+    func create(companyId: String, body: JSONValue) async throws -> TaskRowPatch {
+        try await api.post("/v1/tasks", body: body, companyId: companyId)
     }
 
-    /// #689: a task with no text or call behind it. A conversation fixes the
-    /// contact, so only one of the two links is sent.
-    func createStandalone(
-        companyId: String,
-        title: String,
-        assignedUserId: String?,
-        dueAt: String?,
-        address: JSONValue? = nil,
-        conversationId: String?,
-        contactId: String?,
-        priority: String? = nil,
-        labelIds: [String] = [],
-        repeatRule: JSONValue? = nil,
-        assigneeIds: [String]? = nil,
-        dueOn: String? = nil
-    ) async throws -> TaskRowPatch {
-        try await api.post(
-            "/v1/tasks",
-            body: taskCreateBody(
-                messageId: nil,
-                title: title,
-                assignedUserId: assignedUserId,
-                dueAt: dueAt,
-                address: address,
-                contactId: conversationId == nil ? contactId : nil,
-                conversationId: conversationId,
-                priority: priority,
-                labelIds: labelIds,
-                repeatRule: repeatRule,
-                assigneeIds: assigneeIds,
-                dueOn: dueOn
-            ),
+    /// #689: put a task on another customer, or on none. The conversation goes with them.
+    func setCustomer(
+        companyId: String, taskId: String, contactId: String?, conversationId: String?
+    ) async throws {
+        try await update(companyId: companyId, taskId: taskId, body: .object([
+            "contact_id": contactId.map(JSONValue.string) ?? .null,
+            "conversation_id": conversationId.map(JSONValue.string) ?? .null,
+        ]))
+    }
+
+    /// #237: whether the customer said they would be there.
+    func setConfirmed(companyId: String, taskId: String, confirmed: Bool) async throws {
+        let _: JSONValue = try await api.put(
+            "/v1/tasks/\(taskId)/confirmation",
+            body: JSONValue.object(["confirmed": .bool(confirmed)]),
             companyId: companyId
         )
     }
@@ -630,29 +498,6 @@ struct TaskMutations: Sendable {
         try await api.get(
             "/v1/attachments/\(attachmentId)/url",
             query: variant == "original" ? ["variant": "original"] : [:],
-            companyId: companyId
-        )
-    }
-
-    /// Promote a message to a task ("Make a task"). 409 = already a task.
-    /// #214: an optional confirmed `address` block rides the create body.
-    func create(
-        companyId: String,
-        messageId: String,
-        title: String?,
-        assignedUserId: String?,
-        dueAt: String?,
-        address: JSONValue? = nil
-    ) async throws -> TaskRowPatch {
-        try await api.post(
-            "/v1/tasks",
-            body: taskCreateBody(
-                messageId: messageId,
-                title: title,
-                assignedUserId: assignedUserId,
-                dueAt: dueAt,
-                address: address
-            ),
             companyId: companyId
         )
     }

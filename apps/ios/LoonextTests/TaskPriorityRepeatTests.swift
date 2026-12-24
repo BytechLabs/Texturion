@@ -3,8 +3,8 @@ import XCTest
 
 /// #693: task priority, labels and repeating jobs on iOS. Decoding with and
 /// without the new fields, the exact request bodies, the sentence a repeat reads
-/// as, which edits ask "this one or this and future", and the draft the New task
-/// sheet builds. The vectors mirror the API contract and the Android twin.
+/// as, which edits ask "this one or this and future", and the repeat a person builds.
+/// The vectors mirror the API contract and the Android twin.
 final class TaskPriorityRepeatTests: XCTestCase {
     private func decode<T: Decodable>(_ json: String) throws -> T {
         try JSONDecoder().decode(T.self, from: Data(json.utf8))
@@ -158,15 +158,9 @@ final class TaskPriorityRepeatTests: XCTestCase {
         )
     }
 
-    func testPriorityAndRepeatPatchBodies() {
+    func testPriorityPatchBody() {
         XCTAssertEqual(taskPriorityBody(.urgent), .object(["priority": .string("urgent")]))
         XCTAssertEqual(taskPriorityBody(TaskPriority.none), .object(["priority": .string("none")]))
-        // Stopping a repeat is an explicit null, not a missing key.
-        XCTAssertEqual(taskRepeatPatchBody(nil), .object(["repeat": .null]))
-        XCTAssertEqual(
-            taskRepeatPatchBody(.object(["kind": .string("after_done")])),
-            .object(["repeat": .object(["kind": .string("after_done")])])
-        )
     }
 
     func testTagBodiesSendAnIdOrANameNeverBoth() {
@@ -287,13 +281,13 @@ final class TaskPriorityRepeatTests: XCTestCase {
         withEnd.paused = true
         XCTAssertEqual(
             taskRepeatDetailLine(withEnd, locale: en),
-            "Repeats every Monday \u{00B7} 5 times \u{00B7} Paused"
+            "Repeats every Monday, 5 times, Paused"
         )
         var untilDate = rule("schedule", "day")
         untilDate.ends = TaskRepeatEnds(kind: "on", on: "2026-12-01", after: nil)
         XCTAssertEqual(
             taskRepeatDetailLine(untilDate, locale: en),
-            "Repeats every day \u{00B7} until 2026-12-01"
+            "Repeats every day, until 2026-12-01"
         )
         var never = rule("schedule", "day")
         never.ends = TaskRepeatEnds(kind: "never", on: nil, after: nil)
@@ -335,7 +329,7 @@ final class TaskPriorityRepeatTests: XCTestCase {
         draft.every = 2
         draft.weekdays = [4, 1, 1]
         XCTAssertEqual(
-            draft.wireBody(calendar: utc),
+            draft.wireBody(due: "2026-07-20"),
             .object([
                 "kind": .string("schedule"),
                 "unit": .string("week"),
@@ -347,25 +341,24 @@ final class TaskPriorityRepeatTests: XCTestCase {
         )
     }
 
-    func testAMonthlyScheduleOnADayAndOnANthWeekday() {
+    func testAMonthlyScheduleIsOnTheDayTheTaskIsDue() {
         var byDay = TaskRepeatDraft()
         byDay.unit = TaskRepeatUnit.month
-        byDay.monthMode = .day
-        byDay.monthDay = 15
-        let dayBody = byDay.wireBody(calendar: utc)
-        XCTAssertEqual(dayBody["month_day"], .number(15))
+        let dayBody = byDay.wireBody(due: "2026-07-20")
+        XCTAssertEqual(dayBody["month_day"], .number(20))
         XCTAssertNil(dayBody["nth"])
         XCTAssertNil(dayBody["weekdays"])
 
-        var byNth = TaskRepeatDraft()
-        byNth.unit = TaskRepeatUnit.month
-        byNth.monthMode = .nth
-        byNth.nth = -1
-        byNth.nthWeekday = 5
-        let nthBody = byNth.wireBody(calendar: utc)
-        XCTAssertEqual(nthBody["nth"], .number(-1))
-        XCTAssertEqual(nthBody["nth_weekday"], .number(5))
-        XCTAssertNil(nthBody["month_day"])
+        // 20 July 2026 is the third Monday, and 31 July the last Friday.
+        var byWeek = byDay
+        byWeek.monthMode = .nth
+        let third = byWeek.wireBody(due: "2026-07-20")
+        XCTAssertEqual(third["nth"], .number(3))
+        XCTAssertEqual(third["nth_weekday"], .number(1))
+        XCTAssertNil(third["month_day"])
+        let last = byWeek.wireBody(due: "2026-07-31")
+        XCTAssertEqual(last["nth"], .number(-1))
+        XCTAssertEqual(last["nth_weekday"], .number(5))
     }
 
     func testAfterDoneSendsNoScheduleDetailAndNeverAYear() {
@@ -377,7 +370,7 @@ final class TaskPriorityRepeatTests: XCTestCase {
         XCTAssertEqual(draft.unit, TaskRepeatUnit.month)
         draft.every = 6
         XCTAssertEqual(
-            draft.wireBody(calendar: utc),
+            draft.wireBody(due: "2026-07-20"),
             .object([
                 "kind": .string("after_done"),
                 "unit": .string("month"),
@@ -391,111 +384,72 @@ final class TaskPriorityRepeatTests: XCTestCase {
     func testEndsOnADateAndAfterNTimes() throws {
         var onDate = TaskRepeatDraft()
         onDate.endsKind = "on"
-        onDate.endsOn = try date("2026-12-01T12:00:00Z")
+        onDate.endsOn = try XCTUnwrap(taskDay("2026-12-01"))
         XCTAssertEqual(
-            onDate.wireBody(calendar: utc)["ends"],
+            onDate.wireBody(due: nil)["ends"],
             .object(["kind": .string("on"), "on": .string("2026-12-01")])
         )
         var afterN = TaskRepeatDraft()
         afterN.endsKind = "after"
         afterN.endsAfter = 4
         XCTAssertEqual(
-            afterN.wireBody(calendar: utc)["ends"],
+            afterN.wireBody(due: nil)["ends"],
             .object(["kind": .string("after"), "after": .number(4)])
         )
     }
 
-    func testAScheduleNeedsADueDateAndAWeeklyOneNeedsADay() {
+    func testAWeeklyRepeatIsOnTheDayTheTaskIsDueUntilDaysArePicked() {
         var draft = TaskRepeatDraft()
-        XCTAssertEqual(draft.problem(hasDue: false), .needsDue)
-        XCTAssertNil(draft.problem(hasDue: true))
-        draft.weekdays = []
-        XCTAssertEqual(draft.problem(hasDue: true), .needsWeekday)
+        XCTAssertEqual(draft.asRule(due: "2026-07-20").weekdays, [1])
+        XCTAssertEqual(draft.asRule(due: "2026-07-23").weekdays, [4])
+        draft.weekdays = [2, 5]
+        XCTAssertEqual(draft.asRule(due: "2026-07-23").weekdays, [2, 5])
+    }
+
+    func testTheFullFormStartsAfterTheWorkIsDoneForACustomer() {
+        XCTAssertEqual(TaskRepeatDraft.starting(hasCustomer: false).kind, TaskRepeatKind.schedule)
+        let forCustomer = TaskRepeatDraft.starting(hasCustomer: true)
+        XCTAssertEqual(forCustomer.kind, TaskRepeatKind.afterDone)
+        XCTAssertEqual(forCustomer.unit, TaskRepeatUnit.month)
+    }
+
+    func testAScheduleWithNoDueDateStartsOnItsFirstDay() {
+        // Wednesday 23 December 2026.
+        let today = "2026-12-23"
+        var draft = TaskRepeatDraft()
+        XCTAssertEqual(draft.firstDay(today: today), today)
+        draft.weekdays = [3, 5]
+        XCTAssertEqual(draft.firstDay(today: today), today)
+        draft.weekdays = [1]
+        XCTAssertEqual(draft.firstDay(today: today), "2026-12-28")
         draft.setKind(TaskRepeatKind.afterDone)
-        XCTAssertNil(draft.problem(hasDue: false))
+        XCTAssertNil(draft.firstDay(today: today))
     }
 
-    func testAFreshDraftSeedsFromTheDueDateAndDefaultsByLink() throws {
-        // Monday 20 July 2026: the 20th is the third Monday.
-        let due = try date("2026-07-20T12:00:00Z")
-        let standalone = TaskRepeatDraft.starting(due: due, afterDone: false, calendar: utc)
-        XCTAssertEqual(standalone.kind, TaskRepeatKind.schedule)
-        XCTAssertEqual(standalone.weekdays, [1])
-        XCTAssertEqual(standalone.monthDay, 20)
-        XCTAssertEqual(standalone.nth, 3)
-        XCTAssertEqual(standalone.nthWeekday, 1)
-
-        let linked = TaskRepeatDraft.starting(due: due, afterDone: true, calendar: utc)
-        XCTAssertEqual(linked.kind, TaskRepeatKind.afterDone)
-
-        // No date: a schedule is impossible, so it starts after-done.
-        let undated = TaskRepeatDraft.starting(due: nil, afterDone: false, calendar: utc)
-        XCTAssertEqual(undated.kind, TaskRepeatKind.afterDone)
-    }
-
-    func testEditingAnExistingRuleRoundTripsThroughTheDraft() {
-        var existing = rule("schedule", "month", every: 2, nth: 2, nthWeekday: 3)
+    func testEditingAnExistingRuleSendsItBackUnchanged() {
+        var existing = rule("schedule", "month", every: 2, nth: 3, nthWeekday: 1)
         existing.ends = TaskRepeatEnds(kind: "after", on: nil, after: 7)
         existing.paused = true
-        let draft = TaskRepeatDraft(rule: existing, calendar: utc)
+        existing.remind_customer = true
+        let draft = TaskRepeatDraft(rule: existing, due: "2026-07-20")
         XCTAssertEqual(draft.monthMode, .nth)
-        XCTAssertEqual(draft.nth, 2)
-        XCTAssertEqual(draft.nthWeekday, 3)
-        XCTAssertEqual(draft.every, 2)
-        XCTAssertEqual(draft.endsKind, "after")
         XCTAssertEqual(draft.endsAfter, 7)
-        XCTAssertTrue(draft.paused)
-        // The rule the draft describes reads the same as the one it came from.
+        XCTAssertEqual(draft.remindCustomer, true)
         XCTAssertEqual(
-            taskRepeatSummary(draft.asRule(), locale: en),
-            taskRepeatSummary(existing, locale: en)
+            taskRepeatDetailLine(draft.asRule(due: "2026-07-20"), locale: en),
+            taskRepeatDetailLine(existing, locale: en)
         )
     }
 
-    // MARK: the New task draft
-
-    private func tag(_ id: String, _ name: String) -> Tag {
-        Tag(id: id, name: name, color: nil, created_at: nil, updated_at: nil)
-    }
-
-    func testNormalPriorityIsNotSent() {
-        var meta = TaskDraftMeta()
-        XCTAssertNil(meta.priorityWire)
-        meta.priority = .high
-        XCTAssertEqual(meta.priorityWire, "high")
-        meta.priority = TaskPriority.none
-        XCTAssertEqual(meta.priorityWire, "none")
-    }
-
-    func testLabelsByIdAndByNameAreKeptApart() {
-        let available = [tag("t1", "Warranty"), tag("t2", "Roof")]
-        var meta = TaskDraftMeta()
-        meta.addLabel(tagId: "t1", name: nil, available: available)
-        meta.addLabel(tagId: "t1", name: nil, available: available)
-        meta.addLabel(tagId: nil, name: "  Urgent callback ", available: available)
-        // A typed name that matches an existing tag uses it instead of a twin.
-        meta.addLabel(tagId: nil, name: "roof", available: available)
-        XCTAssertEqual(meta.labelIds, ["t1", "t2"])
-        XCTAssertEqual(meta.newLabelNames, ["Urgent callback"])
-        XCTAssertEqual(
-            meta.displayLabels(available: available).map(\.name),
-            ["Warranty", "Roof", "Urgent callback"]
+    func testARepeatOnTheDueDayMovesWithItAndOtherDaysStay() {
+        let onTheDay = TaskRepeatDraft(
+            rule: rule("schedule", "week", every: 1, weekdays: [1]), due: "2026-07-20"
         )
-        meta.removeLabel(id: "t1")
-        meta.removeLabel(id: TaskDraftMeta.pendingPrefix + "Urgent callback")
-        XCTAssertEqual(meta.labelIds, ["t2"])
-        XCTAssertEqual(meta.newLabelNames, [])
-    }
-
-    func testTheDraftIsInvalidOnlyWhenItsRepeatIs() {
-        var meta = TaskDraftMeta()
-        XCTAssertTrue(meta.isValid(hasDue: false))
-        meta.repeatDraft = TaskRepeatDraft()
-        XCTAssertFalse(meta.isValid(hasDue: false))
-        XCTAssertTrue(meta.isValid(hasDue: true))
-        XCTAssertNotNil(meta.repeatBody(calendar: utc))
-        meta.repeatDraft = nil
-        XCTAssertNil(meta.repeatBody(calendar: utc))
+        XCTAssertEqual(onTheDay.asRule(due: "2026-07-23").weekdays, [4])
+        let twoDays = TaskRepeatDraft(
+            rule: rule("schedule", "week", every: 1, weekdays: [1, 4]), due: "2026-07-20"
+        )
+        XCTAssertEqual(twoDays.asRule(due: "2026-07-24").weekdays, [1, 4])
     }
 
     // MARK: activity lines

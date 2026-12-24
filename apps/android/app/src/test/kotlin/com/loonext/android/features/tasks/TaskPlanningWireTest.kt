@@ -85,7 +85,6 @@ class TaskPlanningWireTest {
         mutations.create(
             companyId = "c1",
             title = "Furnace service",
-            assignedUserId = null,
             dueAt = "2026-11-12T09:00:00-05:00",
             priority = "high",
             labelIds = listOf("g1", "g2"),
@@ -106,7 +105,7 @@ class TaskPlanningWireTest {
     @Test
     fun `create without the new fields sends none of them`() = runTest {
         server.enqueue(MockResponse(code = 201, body = taskBody))
-        mutations.create(companyId = "c1", title = "Call back", assignedUserId = null, dueAt = null)
+        mutations.create(companyId = "c1", title = "Call back", dueAt = null)
         assertEquals("""{"title":"Call back"}""", server.takeRequest().body?.utf8())
     }
 

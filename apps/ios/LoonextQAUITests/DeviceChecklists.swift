@@ -283,7 +283,7 @@ final class DeviceChecklists: XCTestCase {
         try waitFor(field(value: "The boiler stopped again. Could you come Wednesday morning?"))
         shot("794 task title and description came from the voicemail")
         try reveal(app.buttons["Create task"].firstMatch).tap()
-        try waitFor(label("Made a task from this call."))
+        try waitFor(label("Task created."))
         try await assertOneWrite(path: "/v1/tasks", field: "source_call_id", value: "test-call")
     }
 

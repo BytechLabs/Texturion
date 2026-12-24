@@ -38,14 +38,6 @@ class NoticeGuardTest {
                 "the action is 'Load' on a data-saver prompt: neither an Undo nor an Open",
             ),
             GuardException(
-                "features/tasks/NewTask.kt", toastRule, 1,
-                "the sheet closes with no snackbar host to outlive it; the notice is plain and has no action",
-            ),
-            GuardException(
-                "features/tasks/CallTask.kt", toastRule, 1,
-                "same as NewTask: a plain notice from a sheet that closes itself",
-            ),
-            GuardException(
                 "features/thread/AttachmentsGalleryScreen.kt", toastRule, 1,
                 "a plain failure report from a full-screen viewer that has no snackbar host",
             ),
@@ -72,6 +64,10 @@ class NoticeGuardTest {
         undoable("features/inbox/InboxTab.kt", 1),
         undoable("features/tasks/Planner.kt", 1),
         undoable("features/thread/ThreadController.kt", 3),
+        GuardException(
+            "features/tasks/TaskEditor.kt", deleteRule, 1,
+            "TaskDetailScreen asks before it calls this when the task has notes or files, and a plain one goes at once",
+        ),
         GuardException(
             "features/foryou/ForYouTab.kt", deleteRule, 1,
             "taking a panel off the page is put back from the same page, and nothing is lost",

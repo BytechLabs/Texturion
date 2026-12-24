@@ -76,8 +76,8 @@ class TaskWhenTest {
     fun `the words leave out what the heading already says`() {
         assertEquals("9 AM", said(task("a", scheduledAt = at(24, 9)), underHeading = true))
         assertEquals("", said(task("a", dueOn = "2026-12-24"), underHeading = true))
-        assertEquals("Tomorrow 9 AM", said(task("a", scheduledAt = at(24, 9))))
-        assertEquals("Today 5:30 PM", said(task("a", dueAt = at(23, 17, 30))))
+        assertEquals("tomorrow 9 AM", said(task("a", scheduledAt = at(24, 9))))
+        assertEquals("today 5:30 PM", said(task("a", dueAt = at(23, 17, 30))))
         assertEquals("Fri 3 PM", said(task("a", dueAt = at(25, 15))))
         assertEquals("Jan 20", said(task("a", dueOn = "2027-01-20")))
         assertEquals("Sep 1, 2027", said(task("a", dueOn = "2027-09-01")))
@@ -86,8 +86,8 @@ class TaskWhenTest {
 
     @Test
     fun `the words read as French`() {
-        assertEquals("Demain 9 h", said(task("a", scheduledAt = at(24, 9)), locale = MessageLocale.FR_CA))
-        assertEquals("Aujourd'hui 17 h 30", said(task("a", dueAt = at(23, 17, 30)), locale = MessageLocale.FR_CA))
+        assertEquals("demain 9 h", said(task("a", scheduledAt = at(24, 9)), locale = MessageLocale.FR_CA))
+        assertEquals("aujourd'hui 17 h 30", said(task("a", dueAt = at(23, 17, 30)), locale = MessageLocale.FR_CA))
         assertEquals("20 janv.", said(task("a", dueOn = "2027-01-20"), locale = MessageLocale.FR_CA))
         assertEquals("1 sept. 2027", said(task("a", dueOn = "2027-09-01"), locale = MessageLocale.FR_CA))
     }
@@ -104,5 +104,7 @@ class TaskWhenTest {
         val yesterday = LocalDate.from(now).minusDays(1).toString()
         assertEquals(true, isOverdue(task("a", dueOn = yesterday), now))
         assertEquals(false, isOverdue(task("a", dueOn = "2026-12-23"), now))
+        assertEquals(false, isOverdue(task("a"), now))
+        assertEquals(false, isOverdue(task("a", dueOn = yesterday).copy(done = true), now))
     }
 }

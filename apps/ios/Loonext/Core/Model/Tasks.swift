@@ -234,20 +234,20 @@ struct TaskDetail: Codable, Sendable {
     let message_id: String?
     /// Nil only for a standalone task that was not linked to a conversation (#689).
     let conversation_id: String?
-    let title: String
+    var title: String
     @Default<DefaultEmptyString> var description: String
-    let assigned_user_id: String?
-    let due_at: String?
+    var assigned_user_id: String?
+    var due_at: String?
     var due_on: String? = nil
     var due_time_set: Bool? = nil
     var scheduled_at: String? = nil
     var calendar_hold: Bool?
     let created_by_user_id: String
     let created_at: String
-    let updated_at: String
-    let done: Bool
+    var updated_at: String
+    var done: Bool
     let status: String
-    let assignee: TaskProfile?
+    var assignee: TaskProfile?
     let created_by: TaskProfile?
     let source_message: TaskSourceMessage?
     @Default<DefaultEmptyList<TaskAttachmentItem>> var attachments: [TaskAttachmentItem]

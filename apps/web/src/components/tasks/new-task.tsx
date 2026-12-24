@@ -119,6 +119,7 @@ interface Customer {
   id?: string;
   name?: string;
   conversationId?: string;
+  address?: string | null;
 }
 
 function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () => void }) {
@@ -139,7 +140,7 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
 
   const [customer, setCustomer] = useState<Customer | null>(
     context.contactId || context.conversationId
-      ? { id: context.contactId, name: context.contactName, conversationId: context.conversationId }
+      ? { id: context.contactId, name: context.contactName, conversationId: context.conversationId, address: context.address }
       : null,
   );
   const [findingThread, setFindingThread] = useState(false);
@@ -192,13 +193,14 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
   );
 
   const pickCustomer = async (contact: Contact | null) => {
+    // An address that came with the last customer goes with them. One typed here stays.
+    if (address === "" || address === customer?.address) setAddress(contact?.address ?? "");
     if (!contact) {
       setCustomer(null);
       return;
     }
-    const picked: Customer = { id: contact.id, name: contact.name ?? formatPhone(contact.phone_e164) };
+    const picked: Customer = { id: contact.id, name: contact.name ?? formatPhone(contact.phone_e164), address: contact.address };
     setCustomer(picked);
-    setAddress((current) => current || (contact.address ?? ""));
     setFindingThread(true);
     try {
       const conversationId = await findConversation(companyId, contact);
@@ -306,7 +308,11 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
       />
       <TaskFields
         due={due}
-        onDue={setPickedDue}
+        onDue={(next) => {
+          setPickedDue(next);
+          // A repeat counts from a date.
+          if (!next) setRepeat(null);
+        }}
         assigneeIds={assigneeIds}
         onAssignees={setPickedPeople}
         customer={customer && (customer.name || !fromSource) ? { name: customer.name ?? t("tasks.newTaskInThisConversation") } : null}
@@ -328,7 +334,8 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
         repeat={repeat}
         onRepeat={(next, firstDue) => {
           setRepeat(next);
-          if (firstDue) setPickedDue(firstDue);
+          const countsFrom = firstDue ?? due;
+          if (next && countsFrom) setPickedDue(countsFrom);
         }}
         textingCustomer={customer?.conversationId ? { name: customer.name } : undefined}
       />

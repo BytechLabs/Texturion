@@ -131,7 +131,7 @@ struct CompanyAiSettings: Codable, Sendable {
         self.summarize_threads = summarize_threads
     }
 
-    /// Any enrichment on → the make-task sheet should call /tasks/enrich.
+    /// Any enrichment on: the New task form should call /tasks/enrich.
     var anyEnabled: Bool { enrich_task_address || enrich_task_due }
 }
 
@@ -194,8 +194,7 @@ func replyDraftMessage(_ reason: String?, locale: String? = nil) -> String {
     }
 }
 
-/// The 6 editable address fields as strings ("" = absent). Shared by the
-/// make-task sheet and the task-detail address section; the pure wire-body
+/// The 6 address fields as strings ("" = absent). The pure wire-body
 /// builders (`taskAddressBody` / `taskAddressPatchBody`) consume it.
 struct AddressFieldValues: Equatable, Sendable {
     var street: String

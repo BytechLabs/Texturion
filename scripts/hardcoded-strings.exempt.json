@@ -64,20 +64,6 @@
         "(root=$rootHeightPx ime=$imeBottom). The host contract ",
         "(#199, ui/common/ImeContract.kt) is broken - fix the "
       ]
-    },
-    "com/loonext/android/core/model/Countries.kt": {
-      "why": "The country list writes into a freeform address column — the string IS the stored value, not a label over it. Translated, the same workspace stores 'United Arab Emirates' for a member reading English and 'Émirats arabes unis' for one reading French, so two contacts at the same address stop matching and any grouping by country splits in half. The list is one language for the same reason a phone number is one format. Only the multi-word names appear here; the scanner reads them as sentences.",
-      "literals": [
-        "Antigua and Barbuda",
-        "Bosnia and Herzegovina",
-        "Central African Republic",
-        "Papua New Guinea",
-        "Saint Kitts and Nevis",
-        "Saint Vincent and the Grenadines",
-        "Sao Tome and Principe",
-        "Trinidad and Tobago",
-        "United Arab Emirates"
-      ]
     }
   },
   "ios": {
@@ -106,20 +92,6 @@
       "why": "This is a private programmer-error invariant emitted only when a value cannot be represented by the JSON model. It is diagnostic vocabulary, not customer copy, and keeping it stable makes failures searchable.",
       "literals": [
         "Not a JSON value"
-      ]
-    },
-    "Core/Model/Countries.swift": {
-      "why": "Twin of the Android list, and exempt for the same reason: the string is the stored value of a freeform address column rather than a label over it, so translating it makes the same address store differently depending on who typed it.",
-      "literals": [
-        "Antigua and Barbuda",
-        "Bosnia and Herzegovina",
-        "Central African Republic",
-        "Papua New Guinea",
-        "Saint Kitts and Nevis",
-        "Saint Vincent and the Grenadines",
-        "Sao Tome and Principe",
-        "Trinidad and Tobago",
-        "United Arab Emirates"
       ]
     },
     "Core/SupabaseAuth.swift": {
@@ -159,15 +131,6 @@
       "why": "This is an HTTP multipart Content-Disposition header prefix. Its exact spelling and escaping are executable protocol bytes consumed by the server, so translating it would corrupt the request rather than localise UI.",
       "literals": [
         "Content-Disposition: form-data; name=\\"
-      ]
-    },
-    "Features/Tasks/TaskDetailView.swift": {
-      "why": "These sentences are representative task, note, and message fixture data inside an Xcode preview, not shipped labels or defaults. Translating them would only change the developer preview's sample records.",
-      "literals": [
-        "Send the quote for the deck repair",
-        "Cedar boards, two tiers. They want it before the long weekend.",
-        "Can you send over the quote for the deck?",
-        "Measured the yard — 14x20. Drafting the quote now."
       ]
     }
   },

@@ -3,12 +3,10 @@ package com.loonext.android.features.tasks
 import com.loonext.android.core.model.ConversationEvent
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskDetail
-import com.loonext.android.core.model.isCallTask
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,14 +41,12 @@ class CallTaskTest {
         assertEquals("m1", m.message_id)
         assertEquals("message", m.source?.kind)
         assertNull(m.call)
-        assertFalse(m.isCallTask)
 
         val c = json.decodeFromString<Task>(callTask)
         assertNull(c.message_id)
         assertEquals("call1", c.source?.id)
         assertEquals(192, c.call?.forward_seconds)
         assertTrue(c.call?.has_voicemail == true)
-        assertTrue(c.isCallTask)
     }
 
     @Test
@@ -75,7 +71,6 @@ class CallTaskTest {
                "title":"Call from Ana","created_by_user_id":"u1",
                "created_at":"2026-07-01T00:00:00Z","updated_at":"2026-07-01T00:00:00Z"}""",
         )
-        assertTrue(d.isCallTask)
         assertEquals("Ana", d.source_call?.caller_name)
         assertEquals("Ana", taskCallerName(d.source_call!!, "en"))
     }
@@ -114,7 +109,6 @@ class CallTaskTest {
         assertNull(t.source)
         assertNull(t.conversation_id)
         assertEquals("Pat", t.contact?.name)
-        assertTrue(t.isCallTask)
 
         val d = json.decodeFromString<TaskDetail>(
             """{"id":"t3","company_id":"c1","message_id":null,"conversation_id":null,
@@ -122,7 +116,6 @@ class CallTaskTest {
                "created_at":"2026-07-01T00:00:00Z","updated_at":"2026-07-01T00:00:00Z"}""",
         )
         assertNull(d.conversation_id)
-        assertTrue(d.isCallTask)
     }
 
     @Test
