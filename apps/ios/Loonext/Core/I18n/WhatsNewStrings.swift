@@ -5,6 +5,8 @@ enum WhatsNewStrings {
         en: [
             "whatsNew.tasksOneFormTitle": "Make a task in one line",
             "whatsNew.tasksOneFormBody": "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+            "whatsNew.removedTeammateWorkTitle": "Somebody leaves, their work doesn’t",
+            "whatsNew.removedTeammateWorkBody": "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
             "whatsNew.bookedVisitsReachCustomersTitle": "Customers hear about booked visits",
             "whatsNew.bookedVisitsReachCustomersBody": "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change.",
             "whatsNew.tasksOneListTitle": "One simple Tasks list",
@@ -25,12 +27,12 @@ enum WhatsNewStrings {
             "whatsNew.customerDetailsInOneCardBody": "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
             "whatsNew.whatLouDoesTitle": "See what Lou does and where to find it",
             "whatsNew.whatLouDoesBody": "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on.",
-            "whatsNew.inboxDisplayOptionsTitle": "Choose how your inbox looks",
-            "whatsNew.inboxDisplayOptionsBody": "Pick a compact or roomy inbox, choose what each conversation shows and keep your choice on every device.",
         ],
         frCA: [
             "whatsNew.tasksOneFormTitle": "Un seul formulaire de tâche",
             "whatsNew.tasksOneFormBody": "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+            "whatsNew.removedTeammateWorkTitle": "Quelqu’un part, son travail reste",
+            "whatsNew.removedTeammateWorkBody": "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
             "whatsNew.bookedVisitsReachCustomersTitle": "Vos clients sont avisés des visites",
             "whatsNew.bookedVisitsReachCustomersBody": "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto.",
             "whatsNew.tasksOneListTitle": "Une seule liste de tâches",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.customerDetailsInOneCardBody": "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
             "whatsNew.whatLouDoesTitle": "Voyez ce que fait Lou et où le trouver",
             "whatsNew.whatLouDoesBody": "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé.",
-            "whatsNew.inboxDisplayOptionsTitle": "Choisissez l’affichage de votre boîte",
-            "whatsNew.inboxDisplayOptionsBody": "Optez pour une boîte compacte ou aérée, choisissez ce que chaque conversation affiche et gardez ce choix sur tous vos appareils.",
         ]
     )
 }

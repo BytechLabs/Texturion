@@ -281,4 +281,99 @@ begin
   raise notice 'OF-5 PASSED: sessions end for that person and nobody else';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- OF-6. The visits somebody is booked on are taken over too, at the same time,
+--       so a customer who was told a day still gets somebody. With nobody named
+--       they go to the owner, unless a crewmate is already booked for it.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_company uuid := '0f000000-0000-4000-8000-000000000001';
+  v_owner   uuid := '0f000000-0000-4000-8000-00000000000a';
+  v_leaver  uuid := '0f000000-0000-4000-8000-00000000000b';
+  v_keeper  uuid := '0f000000-0000-4000-8000-00000000000c';
+  v_alone   uuid := '0f000000-0000-4000-8000-000000000060';
+  v_shared  uuid := '0f000000-0000-4000-8000-000000000062';
+  v_visit   timestamptz := date_trunc('hour', now()) + interval '3 days';
+  v jsonb;
+begin
+  update public.company_members set deactivated_at = null where company_id = v_company;
+  insert into public.tasks (id, company_id, title, created_by_user_id) values (v_shared, v_company, 'Paint the hall', v_owner);
+  insert into public.task_assignees (company_id, task_id, user_id) values
+    (v_company, v_alone, v_leaver), (v_company, v_shared, v_leaver), (v_company, v_shared, v_keeper);
+  insert into public.task_schedule_blocks (id, company_id, task_id, assignee_id, starts_at, ends_at) values
+    ('0f000000-0000-4000-8000-000000000080', v_company, v_alone, v_leaver, now() - interval '20 days', now() - interval '20 days' + interval '2 hours'),
+    ('0f000000-0000-4000-8000-000000000081', v_company, v_alone, v_leaver, v_visit, v_visit + interval '2 hours'),
+    ('0f000000-0000-4000-8000-000000000082', v_company, v_shared, v_leaver, v_visit, v_visit + interval '8 hours'),
+    ('0f000000-0000-4000-8000-000000000083', v_company, v_shared, v_keeper, v_visit, v_visit + interval '8 hours');
+  perform public.refresh_task_visits(v_company, array[v_alone, v_shared], v_owner);
+  insert into public.scheduled_messages (company_id, conversation_id, task_id, origin, reminder_offset_minutes, body,
+      send_at, clock_timezone, clock_source, expires_at, created_by)
+    select company_id, conversation_id, id, 'reminder', 1440, 'See you soon', now(), 'America/Los_Angeles', 'company',
+      now() + interval '1 day', v_owner from public.tasks where id = v_alone;
+  update public.scheduled_messages set status = 'sent' where task_id = v_alone and origin = 'reminder';
+
+  v := public.api_member_holdings(v_company, v_leaver);
+  if (v->>'bookings')::int is distinct from 2 then
+    raise exception 'OF-6 FAILED: holdings = % (want 2 bookings, the one that is over does not count)', v;
+  end if;
+
+  v := public.offboard_member(v_company, '0f000000-0000-4000-8000-000000000011', null);
+  if (v->>'bookings')::int is distinct from 1 then
+    raise exception 'OF-6 FAILED: % (want 1 booking moved)', v;
+  end if;
+  if (select assignee_id from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000081')
+     is distinct from v_owner then
+    raise exception 'OF-6 FAILED: the visit did not go to the owner';
+  end if;
+  if not exists (select 1 from public.task_assignees where task_id = v_alone and user_id = v_owner) then
+    raise exception 'OF-6 FAILED: the owner is booked on a task they are not on';
+  end if;
+  if exists (select 1 from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000082') then
+    raise exception 'OF-6 FAILED: the owner was sent to a visit a crewmate is already booked for';
+  end if;
+  if (select assignee_id from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000080')
+     is distinct from v_leaver then
+    raise exception 'OF-6 FAILED: a visit that is over changed hands';
+  end if;
+  if (select count(*) from public.tasks where id in (v_alone, v_shared) and visit_at = v_visit) is distinct from 2 then
+    raise exception 'OF-6 FAILED: a visit changed time';
+  end if;
+  if exists (select 1 from public.scheduled_messages where task_id = v_alone and origin = 'correction') then
+    raise exception 'OF-6 FAILED: the customer was told about a change';
+  end if;
+
+  -- Named, the keeper takes over what the owner now has.
+  perform public.hand_over_bookings(v_company, v_owner, v_keeper);
+  if (select assignee_id from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000081')
+     is distinct from v_keeper then
+    raise exception 'OF-6 FAILED: the visit did not go to the person named';
+  end if;
+
+  raise notice 'OF-6 PASSED: booked visits keep their time and always have somebody going';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- OF-7. Closed work keeps who handled it (OF-3). When it reopens, it must not
+--       look taken by somebody who has left.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  update public.conversations set status = 'closed', closed_at = now()
+   where id = '0f000000-0000-4000-8000-000000000040';
+  update public.conversations set status = 'open', closed_at = null
+   where id = '0f000000-0000-4000-8000-000000000041';
+  if (select assigned_user_id from public.conversations where id = '0f000000-0000-4000-8000-000000000041') is not null then
+    raise exception 'OF-7 FAILED: a reopened conversation belongs to somebody who left';
+  end if;
+
+  update public.messages set done_at = null, done_by_user_id = null where id = '0f000000-0000-4000-8000-000000000051';
+  update public.tasks set done_at = null where id = '0f000000-0000-4000-8000-000000000061';
+  if exists (select 1 from public.task_assignees where task_id = '0f000000-0000-4000-8000-000000000061') then
+    raise exception 'OF-7 FAILED: a reopened task belongs to somebody who left';
+  end if;
+
+  raise notice 'OF-7 PASSED: work that reopens is free for the crew to take';
+end $$;
+
 rollback;

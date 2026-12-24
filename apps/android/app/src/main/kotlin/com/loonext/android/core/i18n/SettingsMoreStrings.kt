@@ -681,10 +681,10 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- The team --------------------------------------------------------
         "settingsMore.members" to "Members",
         "settingsMore.membersDesc" to "Who can see and answer your customers' texts.",
-        "settingsMore.deactivatedHeading" to "Deactivated",
+        "settingsMore.removedHeading" to "Removed",
         "settingsMore.invites" to "Invites",
         "settingsMore.onlyAdminsInvite" to
-            "Only owners and admins can invite or deactivate teammates.",
+            "Only owners and admins can invite or remove teammates.",
         "settingsMore.roleOwner" to "Owner",
         "settingsMore.roleAdmin" to "Admin",
         "settingsMore.roleMember" to "Member",
@@ -703,15 +703,17 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.makeMeRole" to "Make me {role}",
         "settingsMore.keepMyAccess" to "Keep my access",
         "settingsMore.nameYou" to "{name} (you)",
-        "settingsMore.deactivatedAgo" to "Deactivated {ago}",
+        "settingsMore.removedAgo" to "Removed {ago}",
         "settingsMore.joinedAgo" to "Joined {ago}",
         "settingsMore.numbersLink" to "Numbers",
-        "settingsMore.deactivate" to "Deactivate",
-        "settingsMore.deactivateTitle" to "Deactivate {name}?",
-        "settingsMore.deactivateBody" to
-            "They lose access right away and their seat frees up. " +
-            "Conversations and messages they worked on stay put.",
-        "settingsMore.deactivated" to "{name} deactivated. Their seat is free.",
+        "settingsMore.removeTitle" to "Remove {name}?",
+        "settingsMore.removeBody" to "They lose access now. Their messages stay.",
+        "settingsMore.takesOver" to "Who takes over {work}?",
+        "settingsMore.nobodyYet" to "Nobody yet",
+        "settingsMore.bookingsToOwner" to "Booked visits go to {name}.",
+        "settingsMore.taskOne" to "1 task",
+        "settingsMore.taskMany" to "{count} tasks",
+        "settingsMore.memberRemoved" to "{name} removed.",
         "settingsMore.inviteTeammate" to "Invite a teammate",
         "settingsMore.email" to "Email",
         "settingsMore.inviteNoteLabel" to "What to tell them (optional)",
@@ -727,7 +729,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviting" to "Inviting…",
         "settingsMore.invite" to "Invite",
         "settingsMore.seatsFull" to
-            "All seats are taken. Deactivate a teammate or revoke a pending invite first.",
+            "All seats are taken. Remove a teammate or revoke a pending invite first.",
         "settingsMore.seatsUsed" to "{used} of {limit} seats",
         "settingsMore.seatsUsedWithUpgrade" to "{used} of {limit} seats. Upgrade for more",
         "settingsMore.pendingInvites" to "Pending invites",
@@ -1892,11 +1894,11 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.members" to "Membres",
         "settingsMore.membersDesc" to
             "Qui peut voir et répondre aux textos de vos clients.",
-        "settingsMore.deactivatedHeading" to "Désactivés",
+        "settingsMore.removedHeading" to "Retirés",
         "settingsMore.invites" to "Invitations",
         "settingsMore.onlyAdminsInvite" to
-            "Seuls les propriétaires et les admins peuvent inviter ou désactiver " +
-            "des coéquipiers.",
+            "Seuls les propriétaires et les administrateurs peuvent inviter ou retirer " +
+            "des collègues.",
         "settingsMore.roleOwner" to "Propriétaire",
         "settingsMore.roleAdmin" to "Admin",
         "settingsMore.roleMember" to "Membre",
@@ -1915,16 +1917,17 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.makeMeRole" to "Faites de moi un {role}",
         "settingsMore.keepMyAccess" to "Garder mon accès",
         "settingsMore.nameYou" to "{name} (vous)",
-        "settingsMore.deactivatedAgo" to "Désactivé {ago}",
+        "settingsMore.removedAgo" to "Retiré {ago}",
         "settingsMore.joinedAgo" to "Arrivé {ago}",
         "settingsMore.numbersLink" to "Numéros",
-        "settingsMore.deactivate" to "Désactiver",
-        "settingsMore.deactivateTitle" to "Désactiver {name} ?",
-        "settingsMore.deactivateBody" to
-            "Cette personne perd l'accès immédiatement et sa place se libère. " +
-            "Les conversations et les messages sur lesquels elle a travaillé " +
-            "restent en place.",
-        "settingsMore.deactivated" to "{name} désactivé. Sa place est libre.",
+        "settingsMore.removeTitle" to "Retirer {name} ?",
+        "settingsMore.removeBody" to "Cette personne perd l'accès. Ses messages restent.",
+        "settingsMore.takesOver" to "Qui prend le relais pour {work} ?",
+        "settingsMore.nobodyYet" to "Personne pour le moment",
+        "settingsMore.bookingsToOwner" to "Les visites prévues vont à {name}.",
+        "settingsMore.taskOne" to "1 tâche",
+        "settingsMore.taskMany" to "{count} tâches",
+        "settingsMore.memberRemoved" to "{name} ne fait plus partie de l'équipe.",
         "settingsMore.inviteTeammate" to "Inviter un coéquipier",
         "settingsMore.email" to "Courriel",
         "settingsMore.inviteNoteLabel" to "Ce qu'il faut lui dire (facultatif)",
@@ -1943,7 +1946,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviting" to "Invitation…",
         "settingsMore.invite" to "Inviter",
         "settingsMore.seatsFull" to
-            "Toutes les places sont prises. Désactivez un coéquipier ou révoquez " +
+            "Toutes les places sont prises. Retirez un collègue ou révoquez " +
             "une invitation en attente d'abord.",
         "settingsMore.seatsUsed" to "{used} sur {limit} places",
         "settingsMore.seatsUsedWithUpgrade" to

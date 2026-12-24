@@ -12,6 +12,14 @@ data class Member(
     val display_name: String = "",
 )
 
+/** The open work somebody holds: what needs a new person when they leave. */
+@Serializable
+data class MemberHoldings(
+    val conversations: Int = 0,
+    val tasks: Int = 0,
+    val bookings: Int = 0,
+)
+
 @Serializable
 data class Invite(
     val id: String,

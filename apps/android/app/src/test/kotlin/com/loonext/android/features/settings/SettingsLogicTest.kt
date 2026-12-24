@@ -164,12 +164,12 @@ class SettingsLogicTest {
     }
 
     @Test
-    fun `deactivation also refuses self`() {
+    fun `nobody removes themselves`() {
         val target = member("t", userId = "user-me")
-        assertFalse(SettingsRoleGate.canDeactivate(MemberRole.OWNER, target, "user-me"))
-        assertTrue(SettingsRoleGate.canDeactivate(MemberRole.OWNER, target, "user-other"))
+        assertFalse(SettingsRoleGate.canRemove(MemberRole.OWNER, target, "user-me"))
+        assertTrue(SettingsRoleGate.canRemove(MemberRole.OWNER, target, "user-other"))
         assertFalse(
-            SettingsRoleGate.canDeactivate(
+            SettingsRoleGate.canRemove(
                 MemberRole.ADMIN,
                 member("o", role = MemberRole.OWNER),
                 "user-other",

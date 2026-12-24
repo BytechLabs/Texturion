@@ -1542,14 +1542,16 @@ private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.charactersLeft": "{count} characters left",
     "settingsMore.checking": "Checking…",
     "settingsMore.copyLink": "Copy link",
-    "settingsMore.deactivate": "Deactivate",
-    "settingsMore.deactivateBody":
-        "They lose access right away and their seat frees up. Conversations "
-        + "and messages they worked on stay put.",
-    "settingsMore.deactivateTitle": "Deactivate {name}?",
-    "settingsMore.deactivated": "{name} deactivated. Their seat is free.",
-    "settingsMore.deactivatedAgo": "Deactivated {ago}",
-    "settingsMore.deactivatedHeading": "Deactivated",
+    "settingsMore.bookingsToOwner": "Booked visits go to {name}.",
+    "settingsMore.memberRemoved": "{name} removed.",
+    "settingsMore.nobodyYet": "Nobody yet",
+    "settingsMore.removeBody": "They lose access now. Their messages stay.",
+    "settingsMore.removeTitle": "Remove {name}?",
+    "settingsMore.removedAgo": "Removed {ago}",
+    "settingsMore.removedHeading": "Removed",
+    "settingsMore.takesOver": "Who takes over {work}?",
+    "settingsMore.taskMany": "{count} tasks",
+    "settingsMore.taskOne": "1 task",
     "settingsMore.done": "Done",
     "settingsMore.email": "Email",
     "settingsMore.enterTeammateEmail": "Enter the teammate's email address.",
@@ -1586,7 +1588,7 @@ private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.numbersLink": "Numbers",
     "settingsMore.oneCharacterLeft": "1 character left",
     "settingsMore.onlyAdminsInvite":
-        "Only owners and admins can invite or deactivate teammates.",
+        "Only owners and admins can invite or remove teammates.",
     "settingsMore.pendingInvites": "Pending invites",
     "settingsMore.revoke": "Revoke",
     "settingsMore.revoking": "Revoking…",
@@ -1602,7 +1604,7 @@ private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.roleReadOnly": "View only",
     "settingsMore.roleReadOnlyBlurb": "Can see conversations, cannot reply or change anything",
     "settingsMore.seatsFull":
-        "All seats are taken. Deactivate a teammate or revoke a pending "
+        "All seats are taken. Remove a teammate or revoke a pending "
         + "invite first.",
     "settingsMore.seatsUsed": "{used} of {limit} seats",
     "settingsMore.seatsUsedWithUpgrade": "{used} of {limit} seats. Upgrade for more",
@@ -1612,15 +1614,16 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.charactersLeft": "Il reste {count} caractères",
     "settingsMore.checking": "Vérification…",
     "settingsMore.copyLink": "Copier le lien",
-    "settingsMore.deactivate": "Désactiver",
-    "settingsMore.deactivateBody":
-        "Cette personne perd l'accès immédiatement et sa place se libère. "
-        + "Les conversations et les messages sur lesquels elle a travaillé "
-        + "restent en place.",
-    "settingsMore.deactivateTitle": "Désactiver {name} ?",
-    "settingsMore.deactivated": "{name} désactivé. Sa place est libre.",
-    "settingsMore.deactivatedAgo": "Désactivé {ago}",
-    "settingsMore.deactivatedHeading": "Désactivés",
+    "settingsMore.bookingsToOwner": "Les visites prévues vont à {name}.",
+    "settingsMore.memberRemoved": "{name} ne fait plus partie de l'équipe.",
+    "settingsMore.nobodyYet": "Personne pour le moment",
+    "settingsMore.removeBody": "Cette personne perd l'accès. Ses messages restent.",
+    "settingsMore.removeTitle": "Retirer {name} ?",
+    "settingsMore.removedAgo": "Retiré {ago}",
+    "settingsMore.removedHeading": "Retirés",
+    "settingsMore.takesOver": "Qui prend le relais pour {work} ?",
+    "settingsMore.taskMany": "{count} tâches",
+    "settingsMore.taskOne": "1 tâche",
     "settingsMore.done": "Terminé",
     "settingsMore.email": "Courriel",
     "settingsMore.enterTeammateEmail": "Entrez l'adresse courriel du coéquipier.",
@@ -1658,8 +1661,8 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.numbersLink": "Numéros",
     "settingsMore.oneCharacterLeft": "Il reste 1 caractère",
     "settingsMore.onlyAdminsInvite":
-        "Seuls les propriétaires et les admins peuvent inviter ou "
-        + "désactiver des coéquipiers.",
+        "Seuls les propriétaires et les administrateurs peuvent inviter ou "
+        + "retirer des collègues.",
     "settingsMore.pendingInvites": "Invitations en attente",
     "settingsMore.revoke": "Révoquer",
     "settingsMore.revoking": "Révocation…",
@@ -1679,7 +1682,7 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.roleReadOnlyBlurb":
         "Peut voir les conversations, sans répondre ni rien changer",
     "settingsMore.seatsFull":
-        "Toutes les places sont prises. Désactivez un coéquipier ou "
+        "Toutes les places sont prises. Retirez un collègue ou "
         + "révoquez une invitation en attente d'abord.",
     "settingsMore.seatsUsed": "{used} sur {limit} places",
     "settingsMore.seatsUsedWithUpgrade":

@@ -10964,3 +10964,23 @@ to type the same time twice or have its customer hear nothing.
 
 Bookings made before this keep their silence: a reminder is planned for them only
 if one was already waiting for the due date, or the booking changes.
+
+## D184 - somebody leaves, their work does not (amends D180)
+
+Removing a teammate left their future visits in Planner under a name nobody
+could see any more, and a conversation or task that reopened months later went
+back to them. The phones never said any of this: they unassigned the work and
+moved on.
+
+- **One person takes over everything:** open conversations, open tasks and
+  every visit still to come. The question names what they hold, and the person
+  doing the removing is already chosen.
+- **The times stay.** A visit changes hands, not hours, so the customer hears
+  nothing.
+- **"Nobody yet" leaves conversations and tasks unassigned, but not visits.** A
+  customer is expecting somebody, so those go to the workspace owner unless a
+  crewmate is already booked for the same visit.
+- **Whoever takes over gets one alert**, not one for each task.
+- **Work that reopens later is unassigned** when the person it belonged to is
+  gone.
+- **The word is Remove**, on the button, in the question and in the list.

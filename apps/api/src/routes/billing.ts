@@ -442,7 +442,7 @@ billingRoutes.post("/checkout", async (c) => {
       c,
       "conflict",
       `${PLAN_NAME[plan]} allows ${seats} members and this workspace has ` +
-        `${memberCount} — deactivate ${over} ` +
+        `${memberCount} — remove ${over} ` +
         `${over === 1 ? "member" : "members"} before checking out.${alternative}`,
       {
         key: "apiRefusals.billingCheckoutSeatLimit",
@@ -1237,7 +1237,7 @@ billingRoutes.post("/change-plan", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      `Starter allows ${starterSeats} members — deactivate extra members before downgrading.`,
+      `Starter allows ${starterSeats} members — remove extra members before downgrading.`,
       { key: "apiRefusals.billingDowngradeMemberLimit", vars: { seats: String(starterSeats) } },
     );
   }

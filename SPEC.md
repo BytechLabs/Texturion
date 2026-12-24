@@ -891,7 +891,7 @@ shell.
 | `POST /v1/company/ownership/claim` | any member | #332 — the **named backup only** (gated in SQL, not by role: the backup may be a plain member). Starts a 7-day window during which the owner can veto with one click |
 | `POST /v1/company/ownership/accept` | any member | #332 — the recipient takes it. Atomic swap: outgoing owner → admin, recipient → owner, backup nomination cleared. 409 `conflict` if a claim has not ripened |
 | `POST /v1/company/ownership/cancel` | any member | #332 — the owner's veto and the recipient's decline are the same route. An uninvolved admin gets 403, so nobody can freeze a dead owner's workspace |
-| `DELETE /v1/members/:id` | O/A | Deactivate (sets `deactivated_at`, frees seat) |
+| `DELETE /v1/members/:id` | O/A | Remove (sets `deactivated_at`, frees seat). `?reassign_to=<user id>` takes over their open conversations, tasks and future visits (D184) |
 | `GET /v1/sessions` | any | #236 — the caller's own signed-in devices: `{ id, client, user_agent, location, signed_in_at, last_active_at, current }`. Bearer-only (a session belongs to the person, not to a workspace) |
 | `POST /v1/sessions/revoke` | any | #236 — `{ session_id }` signs one device out; `{ others: true }` signs out everywhere except the device asking. 409 `conflict` on the caller's own session (the sign-out button is the honest way to do that). Bearer-only |
 | `GET /v1/members/sessions` | O/A | #236 — every active member's live devices, workspace-wide: `{ id, member_id, client, location, signed_in_at, last_active_at }`. Deliberately narrower than the self view — no user agent |

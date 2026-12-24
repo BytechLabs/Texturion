@@ -372,8 +372,13 @@ struct SettingsRepository: Sendable {
         )
     }
 
-    func deactivateMember(_ companyId: String, memberId: String) async throws {
-        try await api.delete("/v1/members/\(memberId)", companyId: companyId)
+    func memberHoldings(_ companyId: String, memberId: String) async throws -> MemberHoldings {
+        try await api.get("/v1/members/\(memberId)/holdings", companyId: companyId)
+    }
+
+    /// `takesOver` gets their open work. Nil leaves it unassigned.
+    func removeMember(_ companyId: String, memberId: String, takesOver: String?) async throws {
+        try await api.delete("/v1/members/\(memberId)", query: ["reassign_to": takesOver], companyId: companyId)
     }
 
     /// #406: leave this workspace yourself. Every membership action used to be

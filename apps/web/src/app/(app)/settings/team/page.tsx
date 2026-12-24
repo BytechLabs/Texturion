@@ -20,22 +20,14 @@ import {
   roleLabels,
   RoleSelect,
 } from "@/components/settings/role-select";
-import { SimpleSelect } from "@/components/ui/simple-select";
 import { OwnershipCard } from "@/components/settings/ownership-card";
+import { RemoveMemberDialog } from "@/components/settings/remove-member-dialog";
 import { RequireTwoFactorCard } from "@/components/settings/require-two-factor-card";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -55,9 +47,7 @@ import { MemberAccessDialog } from "@/components/settings/member-access-dialog";
 import { ApiError } from "@/lib/api/error";
 import {
   useCreateInvite,
-  useDeactivateMember,
   useInvites,
-  useMemberHoldings,
   useMembers,
   useResendInvite,
   useRevokeInvite,
@@ -83,7 +73,7 @@ function MemberRow({
   member: Member;
   canManage: boolean;
   isSelf: boolean;
-  /** Active members this person's open work could be handed to (#276). */
+  /** Who could take over this person's open work (#276). */
   teammates?: Member[];
 }) {
   const t = useT();
@@ -95,7 +85,7 @@ function MemberRow({
   // #348: what this person actually reaches, on demand.
   const [showingAccess, setShowingAccess] = useState(false);
   const name = member.display_name || t("appShell.teamFallbackName");
-  const deactivated = member.deactivated_at !== null;
+  const removed = member.deactivated_at !== null;
 
   function changeRole(role: AssignableRole, acknowledged = false) {
     updateRole.mutate(
@@ -134,8 +124,8 @@ function MemberRow({
             )}
           </p>
           <p className="text-xs text-muted-foreground">
-            {deactivated
-              ? t("appShell.teamDeactivatedAgo", {
+            {removed
+              ? t("appShell.teamRemovedAgo", {
                   when: formatTimestamp(member.deactivated_at!, { style: "long", t }),
                 })
               : t("appShell.teamJoinedAgo", {
@@ -147,7 +137,7 @@ function MemberRow({
       {/* #348: the access model was complete and entirely invisible. Quiet and
           text-only — it answers a question, it is not an action, and the row
           already carries a role control and a destructive button. */}
-      {canManage && !deactivated && (
+      {canManage && !removed && (
         <>
           <Button
             variant="ghost"
@@ -165,7 +155,7 @@ function MemberRow({
           />
         </>
       )}
-      {canManage && member.role !== "owner" && !deactivated ? (
+      {canManage && member.role !== "owner" && !removed ? (
         <RoleSelect
           value={member.role}
           t={t}
@@ -210,240 +200,27 @@ function MemberRow({
           if (role) changeRole(role, true);
         }}
       />
-      {canManage && member.role !== "owner" && !isSelf && (
+      {canManage && member.role !== "owner" && !isSelf && !removed && (
         <>
           <Button
             variant="ghost"
             size="sm"
-            className={
-              deactivated
-                ? "text-muted-foreground hover:text-foreground"
-                : "text-muted-foreground hover:text-destructive"
-            }
+            className="text-muted-foreground hover:text-destructive"
             onClick={() => setConfirming(true)}
           >
-            {/* #276: every workspace that has ever removed someone has work
-                still pointing at them — this is how an owner finds it. */}
-            {deactivated
-              ? t("appShell.teamMoveTheirWork")
-              : t("appShell.teamDeactivate")}
+            {t("appShell.teamRemove")}
           </Button>
-          <OffboardDialog
-            open={confirming}
-            onOpenChange={setConfirming}
+          <RemoveMemberDialog
             member={member}
             name={name}
             teammates={teammates}
-            alreadyGone={deactivated}
+            open={confirming}
+            onOpenChange={setConfirming}
           />
         </>
       )}
     </div>
   );
-}
-
-/** Sentinel for "nobody" — a Select cannot hold null. */
-const UNASSIGNED = "unassigned";
-
-/**
- * #276 — removing someone, with their work accounted for.
- *
- * Deactivation used to hide the person and leave everything they were holding
- * pointing at them: assigned conversations owned by someone who would never
- * open the app again, open tasks nobody would pick up. It did not fail loudly;
- * it just stopped, and the first sign was a customer asking why nobody called
- * back. So this asks the one question that was missing — where does their work
- * go — and only asks it when there is work to move.
- */
-/**
- * #538 — before you take powers off yourself.
- *
- * ## Evaluation
- *
- * The role dropdown applied instantly. An admin choosing "member" for their own
- * row lost the ability to change roles in the same gesture — the ability that
- * would have let them change it back — and nothing said so. The way out is to find
- * the owner.
- *
- * ## What binds it
- *
- * *Ethical Friction* — a confirmation layer, because this is the one role change
- * the person making it cannot reverse. It is NOT a typed confirmation: nothing is
- * destroyed and an owner restores it in a tap, so a dialog that made somebody type
- * their workspace name would be theatre.
- *
- * *Meaningful Highlights* — the sentence names what is actually lost, in things
- * they do rather than permission names, and says who can undo it. "Are you sure?"
- * is the version of this dialog that teaches people to click through.
- *
- * The confirm button says what happens rather than "OK", so somebody skimming the
- * buttons still reads the decision.
- */
-function OffboardDialog({
-  open,
-  onOpenChange,
-  member,
-  name,
-  teammates,
-  alreadyGone = false,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  member: Member;
-  name: string;
-  teammates: Member[];
-  /** They left before this flow existed — this is only about their work. */
-  alreadyGone?: boolean;
-}) {
-  const t = useT();
-  const deactivate = useDeactivateMember();
-  const holdings = useMemberHoldings(open ? member.id : null);
-  const [destination, setDestination] = useState<string>(UNASSIGNED);
-
-  const carrying =
-    (holdings.data?.conversations ?? 0) + (holdings.data?.tasks ?? 0);
-  const hasWork = carrying > 0;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {alreadyGone
-              ? t("appShell.teamMoveWorkTitle", { name })
-              : t("appShell.teamRemoveTitle", { name })}
-          </DialogTitle>
-          <DialogDescription>
-            {alreadyGone
-              ? t("appShell.teamAlreadyLeftBody", { name })
-              : t("appShell.teamRemoveBody")}
-          </DialogDescription>
-        </DialogHeader>
-
-        {holdings.isPending ? (
-          <p className="text-sm text-muted-foreground">
-            {t("appShell.teamCheckingHoldings", { name })}
-          </p>
-        ) : (hasWork ? (
-          <div className="space-y-3">
-            {/* Three fragments: the two counts are bold inside the sentence,
-                so a single key would have to carry markup. */}
-            <p className="text-sm">
-              {t("appShell.teamStillOnBefore", { name })}{" "}
-              <strong>
-                {plural(
-                  holdings.data?.conversations ?? 0,
-                  t("appShell.countConversationOne"),
-                  t("appShell.countConversationMany"),
-                )}
-              </strong>{" "}
-              {t("appShell.teamStillOnBetween")}{" "}
-              <strong>
-                {plural(
-                  holdings.data?.tasks ?? 0,
-                  t("appShell.countTaskOne"),
-                  t("appShell.countTaskMany"),
-                )}
-              </strong>
-              {t("appShell.teamStillOnAfter")}
-            </p>
-            <SimpleSelect
-              ariaLabel={t("appShell.teamHandWorkToAria")}
-              value={destination}
-              onValueChange={setDestination}
-              options={[
-                { value: UNASSIGNED, label: t("appShell.teamLeaveUnassigned") },
-                ...teammates.map((mate) => ({
-                  value: mate.user_id,
-                  label: t("appShell.teamHandItTo", {
-                    name: mate.display_name || t("appShell.teamATeammate"),
-                  }),
-                })),
-              ]}
-            />
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("appShell.teamHoldsNothing", { name })}
-          </p>
-        ))}
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {alreadyGone ? t("common.cancel") : t("appShell.teamKeepThem")}
-          </Button>
-          <Button
-            variant={alreadyGone ? "default" : "destructive"}
-            disabled={
-              deactivate.isPending ||
-              holdings.isPending ||
-              // Nothing to move for someone already gone — nothing to press.
-              (alreadyGone && !hasWork)
-            }
-            onClick={() =>
-              deactivate.mutate(
-                {
-                  memberId: member.id,
-                  reassignTo: destination === UNASSIGNED ? null : destination,
-                },
-                {
-                  onSuccess: (result) => {
-                    onOpenChange(false);
-                    // Say what actually happened, not just that it did.
-                    const moved =
-                      result.conversations_moved + result.tasks_moved;
-                    const items = plural(
-                      moved,
-                      t("appShell.countItemOne"),
-                      t("appShell.countItemMany"),
-                    );
-                    const where =
-                      destination === UNASSIGNED
-                        ? t("appShell.teamItemsLeftForCrew", { items })
-                        : t("appShell.teamItemsHandedOn", { items });
-                    toast.success(
-                      alreadyGone
-                        ? `${where.charAt(0).toUpperCase()}${where.slice(1)}.`
-                        : (moved === 0
-                          ? t("appShell.teamMemberRemoved", { name })
-                          : t("appShell.teamMemberRemovedWithWork", {
-                              name,
-                              where,
-                            })),
-                    );
-                  },
-                  onError: (cause) =>
-                    toast.error(
-                      cause instanceof ApiError
-                        ? cause.message
-                        : t("appShell.teamRemoveFailed"),
-                    ),
-                },
-              )
-            }
-          >
-            {deactivate.isPending
-              ? (alreadyGone
-                ? t("appShell.teamMoving")
-                : t("appShell.teamRemoving"))
-              : (alreadyGone
-                ? t("appShell.teamMoveTheWork")
-                : t("appShell.teamRemove"))}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/**
- * "1 task" / "3 tasks" — the count belongs in the sentence, not beside it.
- *
- * Both forms are passed IN rather than an "s" appended, because the plural of
- * a French noun is not the singular plus a letter this function knows.
- */
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 function InviteRow({ invite }: { invite: Invite }) {
@@ -797,11 +574,9 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
                   {noteLeft <= NOTE_COUNTDOWN_FROM && (
                     <span className="mt-1 block text-xs tabular-nums">
                       {t("appShell.teamNoteCharactersLeft", {
-                        characters: plural(
-                          noteLeft,
-                          t("appShell.countCharacterOne"),
-                          t("appShell.countCharacterMany"),
-                        ),
+                        characters: `${noteLeft} ${
+                          t(noteLeft === 1 ? "appShell.countCharacterOne" : "appShell.countCharacterMany")
+                        }`,
                       })}
                     </span>
                   )}
@@ -853,9 +628,7 @@ export default function TeamSettingsPage() {
   const canManage = roleHasCapability(role, "team.manage");
 
   const active = members.data?.data.filter((m) => m.deactivated_at === null);
-  const deactivated = members.data?.data.filter(
-    (m) => m.deactivated_at !== null,
-  );
+  const removed = members.data?.data.filter((m) => m.deactivated_at !== null);
 
   return (
     <SettingsPage
@@ -888,21 +661,18 @@ export default function TeamSettingsPage() {
                   />
                 ))}
               </div>
-              {deactivated && deactivated.length > 0 && (
+              {removed && removed.length > 0 && (
                 <div className="mt-2 border-t pt-2">
                   <p className="pt-1 text-xs font-medium text-muted-foreground">
-                    {t("appShell.teamDeactivatedHeading")}
+                    {t("appShell.teamRemovedHeading")}
                   </p>
                   <div className="divide-y opacity-60">
-                    {deactivated.map((member) => (
+                    {removed.map((member) => (
                       <MemberRow
                         key={member.id}
                         member={member}
-                        // #276: an owner must be able to reach work these
-                        // people were still holding when they left.
                         canManage={canManage}
                         isSelf={member.user_id === userId}
-                        teammates={active ?? []}
                       />
                     ))}
                   </div>

@@ -115,7 +115,7 @@ accountRoutes.delete("/account", async (c) => {
     if (error) {
       throw new Error(`offboard_member failed: ${error.message}`);
     }
-    const result = data as { conversations?: number; tasks?: number };
+    const result = data as { conversations?: number; tasks?: number; bookings?: number };
     // #231: the business's record of why one of its people vanished.
     await recordAudit(db, {
       companyId: membership.company_id,
@@ -127,6 +127,7 @@ accountRoutes.delete("/account", async (c) => {
         reason: "account_deleted",
         conversations_moved: (result.conversations ?? 0),
         tasks_moved: (result.tasks ?? 0),
+        bookings_moved: (result.bookings ?? 0),
       },
     });
   }

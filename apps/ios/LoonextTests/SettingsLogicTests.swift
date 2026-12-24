@@ -2030,16 +2030,16 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertFalse(SettingsRoleGate.canChangeRoleOf(actorRole: MemberRole.member, target: active))
     }
 
-    func testDeactivationAlsoRefusesSelf() {
+    func testNobodyRemovesThemselves() {
         let target = member("t", userId: "user-me")
         XCTAssertFalse(
-            SettingsRoleGate.canDeactivate(actorRole: MemberRole.owner, target: target, selfUserId: "user-me")
+            SettingsRoleGate.canRemove(actorRole: MemberRole.owner, target: target, selfUserId: "user-me")
         )
         XCTAssertTrue(
-            SettingsRoleGate.canDeactivate(actorRole: MemberRole.owner, target: target, selfUserId: "user-other")
+            SettingsRoleGate.canRemove(actorRole: MemberRole.owner, target: target, selfUserId: "user-other")
         )
         XCTAssertFalse(
-            SettingsRoleGate.canDeactivate(
+            SettingsRoleGate.canRemove(
                 actorRole: MemberRole.admin,
                 target: member("o", role: MemberRole.owner),
                 selfUserId: "user-other"

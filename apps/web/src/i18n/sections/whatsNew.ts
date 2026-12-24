@@ -4,6 +4,8 @@ import type { Translated } from "../translated";
 export const whatsNewEn = {
   tasksOneFormTitle: "Make a task in one line",
   tasksOneFormBody: "Type “Fix Maria’s sink tomorrow 9am” and the date fills itself in. Add @Sam to assign it. A task you open is now a short list: press anything to change it.",
+  removedTeammateWorkTitle: "Somebody leaves, their work doesn’t",
+  removedTeammateWorkBody: "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
   bookedVisitsReachCustomersTitle: "Customers hear about booked visits",
   bookedVisitsReachCustomersBody: "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change.",
   tasksOneListTitle: "One simple Tasks list",
@@ -24,13 +26,13 @@ export const whatsNewEn = {
   customerDetailsInOneCardBody: "Details, tags, local time and language now sit together. Exporting, blocking and erasing are in the menu at the top.",
   whatLouDoesTitle: "See what Lou does and where to find it",
   whatLouDoesBody: "Lou’s page now has a card for each thing Lou can do, where to press for it, and whether it is on.",
-  inboxDisplayOptionsTitle: "Choose how your inbox looks",
-  inboxDisplayOptionsBody: "Pick a compact or roomy inbox, choose what each conversation shows and keep your choice on every device.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
   tasksOneFormTitle: "Un seul formulaire de tâche",
   tasksOneFormBody: "Le même formulaire sert partout, et @Sam dans le titre assigne la tâche à Sam. Une tâche ouverte est maintenant une courte liste : appuyez sur une ligne pour la modifier.",
+  removedTeammateWorkTitle: "Quelqu’un part, son travail reste",
+  removedTeammateWorkBody: "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
   bookedVisitsReachCustomersTitle: "Vos clients sont avisés des visites",
   bookedVisitsReachCustomersBody: "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto.",
   tasksOneListTitle: "Une seule liste de tâches",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   customerDetailsInOneCardBody: "Coordonnées, étiquettes, heure locale et langue sont maintenant réunies. Exporter, bloquer et effacer se trouvent dans le menu en haut de la page.",
   whatLouDoesTitle: "Voyez ce que fait Lou et où le trouver",
   whatLouDoesBody: "La page de Lou présente une carte pour chaque chose que Lou peut faire, où appuyer pour l’utiliser et si c’est activé.",
-  inboxDisplayOptionsTitle: "Choisissez l’affichage de votre boîte",
-  inboxDisplayOptionsBody: "Optez pour une boîte compacte ou aérée, choisissez ce que chaque conversation affiche et gardez ce choix sur tous vos appareils.",
 };

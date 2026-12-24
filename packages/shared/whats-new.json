@@ -23,6 +23,19 @@
       }
     },
     {
+      "id": "removedTeammateWork",
+      "date": "2026-12-23",
+      "href": "/settings/team",
+      "en": {
+        "title": "Somebody leaves, their work doesn’t",
+        "body": "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times."
+      },
+      "fr": {
+        "title": "Quelqu’un part, son travail reste",
+        "body": "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas."
+      }
+    },
+    {
       "id": "bookedVisitsReachCustomers",
       "date": "2026-12-23",
       "href": "/tasks/planner",

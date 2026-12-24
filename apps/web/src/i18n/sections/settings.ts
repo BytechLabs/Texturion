@@ -694,7 +694,7 @@ export const settingsEn = {
   planSeatsUnknown: "Couldn't check your member count.",
   planSeatsOk: "Up to {seats} members; you have {count}.",
   planSeatsOver: "Starter includes {seats} members; you have {count} active.",
-  planDeactivate: "Deactivate {count}",
+  planDeactivate: "Remove {count}",
   planFirstWord: "first.",
   planDowngradeTiming:
     "The change happens at the end of your current period. You keep Pro until " +
@@ -1391,7 +1391,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planSeatsOk: "Jusqu'à {seats} membres ; vous en avez {count}.",
   planSeatsOver:
     "Starter inclut {seats} membres ; vous en avez {count} actifs.",
-  planDeactivate: "Désactivez-en {count}",
+  planDeactivate: "Retirez-en {count}",
   planFirstWord: "d'abord.",
   planDowngradeTiming:
     "Le changement prend effet à la fin de votre période en cours. Vous gardez " +
