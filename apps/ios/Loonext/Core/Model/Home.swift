@@ -28,6 +28,8 @@ struct ForYouTask: Codable, Sendable {
     let message_id: String?
     let assigned_user_id: String?
     let due_at: String?
+    /// When this member is next booked on it in Planner.
+    var scheduled_at: String? = nil
     @Default<DefaultFalse> var overdue: Bool
     var calendar_hold: Bool?
 }

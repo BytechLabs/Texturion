@@ -329,6 +329,16 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertNil(forYou.triage) // member: the strip is withheld entirely
     }
 
+    func testForYouTaskCarriesItsBookedTime() throws {
+        let json = #"""
+        {"my_tasks":[
+          {"task_id":"t-1","title":"Paint the hallway","scheduled_at":"2027-03-02T14:00:00Z"},
+          {"task_id":"t-2","title":"Order the paint"}]}
+        """#
+        let forYou: ForYou = try decode(json)
+        XCTAssertEqual(forYou.my_tasks.map(\.scheduled_at), ["2027-03-02T14:00:00Z", nil])
+    }
+
     func testForYouWaitingDefaults() throws {
         let forYou: ForYou = try decode(#"""
         {"waiting_on_you":[{"conversation_id":"conv1","status":"waiting",

@@ -29,6 +29,8 @@ data class ForYouTask(
     val message_id: String? = null,
     val assigned_user_id: String? = null,
     val due_at: String? = null,
+    /** When this member is next booked on it in Planner. */
+    val scheduled_at: String? = null,
     val overdue: Boolean = false,
     val calendar_hold: Boolean = false,
 )

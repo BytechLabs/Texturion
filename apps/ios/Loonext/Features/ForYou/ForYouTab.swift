@@ -1213,6 +1213,7 @@ struct ForYouList: View {
                             title: row.title,
                             overdue: row.overdue,
                             dueAt: row.due_at,
+                            scheduledAt: row.scheduled_at,
                             calendarHold: row.calendar_hold == true
                         ) { openTask(row.task_id) }
                     }
@@ -1565,6 +1566,7 @@ private struct TaskLineRow: View {
     let title: String
     let overdue: Bool
     let dueAt: String?
+    var scheduledAt: String?
     var calendarHold = false
     let onTap: @MainActor () -> Void
 
@@ -1583,10 +1585,10 @@ private struct TaskLineRow: View {
                         .lineLimit(1)
                     Text(subtitle.visible)
                         .spokenAs(subtitle)
-                        .font(.golos(11.5, weight: overdue ? .bold : .regular))
+                        .font(.golos(11.5, weight: isLate ? .bold : .regular))
                         // Overdue = amber, never red (calm system).
                         .foregroundStyle(
-                            overdue ? BrandColor.overdueAmber : BrandColor.muted400
+                            isLate ? BrandColor.overdueAmber : BrandColor.muted400
                         )
                 }
                 Spacer(minLength: 0)
@@ -1598,10 +1600,17 @@ private struct TaskLineRow: View {
         .buttonStyle(.plain)
     }
 
+    private var isLate: Bool { overdue && scheduledAt == nil }
+
     private var subtitle: TimedText {
+        if let scheduledAt, !calendarHold {
+            return timedText(locale: appLocale, drawTime: { dueSentenceTime($0 ?? "") }) { time in
+                AppStrings.translate(appLocale, "contactsTasks.scheduledWhen", ["when": time(scheduledAt)])
+            }
+        }
         // timedDue, NOT timedText: relative time measures time ELAPSED, so
         // every future due date came out as "Due now".
-        timedDue(locale: appLocale) { due in
+        return timedDue(locale: appLocale) { due in
             if calendarHold {
                 return AppStrings.translate(appLocale, "contactsTasks.calendarHold")
             }

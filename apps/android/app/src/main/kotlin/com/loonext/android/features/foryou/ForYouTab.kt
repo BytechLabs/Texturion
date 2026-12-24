@@ -94,6 +94,7 @@ import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.ReferralMoment
 import com.loonext.android.core.model.ReferralsView
+import com.loonext.android.features.tasks.dueSentenceTime
 import com.loonext.android.features.tasks.timedDue
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
@@ -1052,6 +1053,7 @@ internal fun ForYouList(
                                 title = row.title,
                                 overdue = row.overdue,
                                 dueAt = row.due_at,
+                                scheduledAt = row.scheduled_at,
                                 calendarHold = row.calendar_hold,
                                 // #718: a task row opens the task.
                                 onClick = { onOpenTask(row.task_id) },
@@ -1402,9 +1404,12 @@ private fun TaskQueueRow(
     title: String,
     overdue: Boolean,
     dueAt: String?,
+    scheduledAt: String? = null,
     calendarHold: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val locale = LocalAppLocale.current
+    val late = overdue && scheduledAt == null
     val pressSource = remember { MutableInteractionSource() }
     Row(
         Modifier
@@ -1435,25 +1440,31 @@ private fun TaskQueueRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // timedDue, NOT timedText: relative time measures time ELAPSED, so
-            // every future due date came out as "Due now".
-            val why = timedDue(LocalAppLocale.current) { due ->
-                when {
-                    calendarHold -> t("contactsTasks.calendarHold")
-                    overdue -> t("inbox.forYouWhyOverdueSince", "when" to due(dueAt))
-                    dueAt != null -> t("inbox.forYouWhyDue", "when" to due(dueAt))
-                    else -> t("inbox.forYouWhyOpenTask")
+            val why = if (scheduledAt != null && !calendarHold) {
+                timedText(locale, label = { dueSentenceTime(it.orEmpty(), locale = locale) }) { time ->
+                    t("contactsTasks.scheduledWhen", "when" to time(scheduledAt))
+                }
+            } else {
+                // timedDue, NOT timedText: relative time measures time ELAPSED, so
+                // every future due date came out as "Due now".
+                timedDue(locale) { due ->
+                    when {
+                        calendarHold -> t("contactsTasks.calendarHold")
+                        overdue -> t("inbox.forYouWhyOverdueSince", "when" to due(dueAt))
+                        dueAt != null -> t("inbox.forYouWhyDue", "when" to due(dueAt))
+                        else -> t("inbox.forYouWhyOpenTask")
+                    }
                 }
             }
             Text(
                 why.visible,
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 11.5.sp,
-                    fontWeight = if (overdue) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal,
                 ),
                 // Overdue = the coral attention mark, never an error red
                 // (calm system).
-                color = if (overdue) {
+                color = if (late) {
                     coralColor()
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)

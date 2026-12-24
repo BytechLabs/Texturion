@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  bookedPeopleAssignedTitle: "Booking someone puts the task on their list",
+  bookedPeopleAssignedBody: "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
   forYouNeedsAnswerTitle: "For you lists only who needs an answer",
   forYouNeedsAnswerBody: "Each customer appears once, with what they wrote. Answering takes them off the list, and their next text or missed call puts them back.",
   fasterHoursAndMessagesTitle: "Set your hours and automatic messages in minutes",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   forYouNumberFilterBody: "For You now shows all your numbers together. If you have more than one number, filter it to just one.",
   dispatchPlannerTitle: "Plan visits and dispatch your crew",
   dispatchPlannerBody: "See bookings, shifts and breaks in the Tasks Planner. Schedule customer visits from the calendar or map, assign them to your crew and turn messages, calls or saved voicemails into tasks.",
-  liveCallControlsTitle: "Keep calls in reach and talk before transferring",
-  liveCallControlsBody: "Keep call controls in view while you work and speak privately with a teammate before transferring. Tap a number in a message to call or text it. On mobile, emergency calls open your phone app.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  bookedPeopleAssignedTitle: "Planifier quelqu’un ajoute la tâche à sa liste",
+  bookedPeopleAssignedBody: "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
   forYouNeedsAnswerTitle: "Pour vous : seulement ceux à qui répondre",
   forYouNeedsAnswerBody: "Chaque client apparaît une seule fois, avec son message. Répondre le retire de la liste, et son prochain texto ou appel manqué l’y remet.",
   fasterHoursAndMessagesTitle: "Vos heures et messages automatiques en minutes",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   forYouNumberFilterBody: "Pour vous montre maintenant tous vos numéros ensemble. Si vous avez plusieurs numéros, filtrez sur un seul.",
   dispatchPlannerTitle: "Planifiez les visites et répartissez le travail",
   dispatchPlannerBody: "Voyez les visites, les quarts et les pauses. Planifiez et assignez les visites depuis le calendrier ou la carte. Créez des tâches à partir de textos, d'appels ou de messages vocaux enregistrés.",
-  liveCallControlsTitle: "Gardez vos appels à portée et parlez avant le transfert",
-  liveCallControlsBody: "Gardez les commandes visibles et parlez en privé à un collègue avant le transfert. Touchez un numéro dans un texto pour appeler ou écrire. Sur mobile, les appels d'urgence ouvrent l'appli Téléphone.",
 };

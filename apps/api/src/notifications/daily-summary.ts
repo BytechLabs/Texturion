@@ -83,12 +83,12 @@ export function localClock(
 }
 
 /**
- * #689 D: how many of this member's open tasks are overdue or due by the end of
- * THEIR day. `my_tasks` is every open task assigned to them, dated or not, so
- * its total is not "due"; an undated to-do is not due today.
+ * #689 D: how many of this member's open tasks are overdue, due or scheduled by
+ * the end of THEIR day. `my_tasks` is every open task assigned to them, dated or
+ * not, so its total is not "due"; an undated to-do is not due today.
  */
 export function tasksNeedingToday(
-  rows: { overdue?: boolean; due_at?: string | null }[],
+  rows: { overdue?: boolean; due_at?: string | null; scheduled_at?: string | null }[],
   timezone: string,
   today: string,
 ): number {
@@ -98,9 +98,11 @@ export function tasksNeedingToday(
       count += 1;
       continue;
     }
-    if (!row.due_at) continue;
-    const due = localClock(timezone, new Date(row.due_at));
-    if (due && due.date <= today) count += 1;
+    const isByToday = [row.due_at, row.scheduled_at].some((at) => {
+      const local = at ? localClock(timezone, new Date(at)) : null;
+      return local !== null && local.date <= today;
+    });
+    if (isByToday) count += 1;
   }
   return count;
 }
@@ -184,7 +186,7 @@ export async function runDailySummary(
 
       const result = forYou as {
         totals?: Record<string, number>;
-        my_tasks?: { overdue?: boolean; due_at?: string | null }[];
+        my_tasks?: { overdue?: boolean; due_at?: string | null; scheduled_at?: string | null }[];
       } | null;
       const counts = {
         waiting: result?.totals?.waiting_on_you ?? 0,

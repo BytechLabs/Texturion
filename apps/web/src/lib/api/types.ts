@@ -2692,6 +2692,8 @@ export interface ForYouTask {
   message_id: string | null;
   assigned_user_id: string | null;
   due_at: string | null;
+  /** When this member is next booked on it in Planner. Absent from an older Worker. */
+  scheduled_at?: string | null;
   overdue: boolean;
   calendar_hold?: boolean;
 }

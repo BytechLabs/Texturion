@@ -240,6 +240,7 @@ const SUITES = [
   "auth_locale",
   "report_visibility",
   "outbound_webhook_outages",
+  "planner_assigns_people",
 ];
 
 const args = process.argv.slice(2);

@@ -46,6 +46,20 @@ describe(tasksNeedingToday, () => {
     ).toBe(3);
   });
 
+  it("counts a task they are booked on today, once, whatever its due date", () => {
+    expect(
+      tasksNeedingToday(
+        [
+          { overdue: false, due_at: null, scheduled_at: "2026-08-05T13:00:00Z" },
+          { overdue: false, due_at: "2026-08-05T20:00:00Z", scheduled_at: "2026-08-05T13:00:00Z" },
+          { overdue: false, due_at: null, scheduled_at: "2026-08-06T13:00:00Z" },
+        ],
+        TORONTO,
+        "2026-08-05",
+      ),
+    ).toBe(2);
+  });
+
   it("leaves out tomorrow and the undated", () => {
     expect(
       tasksNeedingToday(
