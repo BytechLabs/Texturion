@@ -1151,14 +1151,16 @@ struct SettingsRepository: Sendable {
 
     /// Hosted Stripe Billing Portal URL — open in an EXTERNAL browser.
     func billingPortal(_ companyId: String) async throws -> HostedUrl {
-        try await api.post("/v1/billing/portal", companyId: companyId)
+        try await api.post("/v1/billing/portal?return_to=ios", companyId: companyId)
     }
 
-    /// Hosted Stripe Checkout URL (resubscribe) — EXTERNAL browser only.
-    func checkout(_ companyId: String, plan: String) async throws -> HostedUrl {
-        try await api.post(
-            "/v1/billing/checkout",
-            body: JSONValue.object(["plan": .string(plan)]),
+    /// Stripe's payment page. It leads back to this app. EXTERNAL browser only.
+    func checkout(_ companyId: String, plan: String, expectedCurrency: String? = nil) async throws -> CheckoutPage {
+        var body: [String: JSONValue] = ["plan": .string(plan)]
+        if let expectedCurrency { body["expected_currency"] = .string(expectedCurrency) }
+        return try await api.post(
+            "/v1/billing/checkout?return_to=ios",
+            body: JSONValue.object(body),
             companyId: companyId
         )
     }
@@ -1197,17 +1199,6 @@ struct SettingsRepository: Sendable {
     /// The currency each plan would be charged in.
     func checkoutCurrencies(_ companyId: String) async throws -> [String: String] {
         try await api.get("/v1/billing/checkout-currencies", companyId: companyId)
-    }
-
-    /// Stripe's payment page for a first subscription. It leads back to this app.
-    func firstCheckout(_ companyId: String, plan: String, currency: String?) async throws -> CheckoutPage {
-        var body: [String: JSONValue] = ["plan": .string(plan)]
-        if let currency { body["expected_currency"] = .string(currency) }
-        return try await api.post(
-            "/v1/billing/checkout?return_to=ios",
-            body: JSONValue.object(body),
-            companyId: companyId
-        )
     }
 
     /// Whether the payment went through. Safe to ask again.

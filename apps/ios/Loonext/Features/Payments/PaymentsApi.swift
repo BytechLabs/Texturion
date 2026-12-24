@@ -226,7 +226,7 @@ struct PaymentsApi: Sendable {
     /// POST /v1/payments/account/onboarding — start or resume setting up.
     /// Owner-only server-side; it binds a legal entity and a bank account.
     func startOnboarding(companyId: String) async throws -> PayoutOnboarding {
-        try await api.post("/v1/payments/account/onboarding", companyId: companyId)
+        try await api.post("/v1/payments/account/onboarding?return_to=ios", companyId: companyId)
     }
 
     /// GET /v1/payments/account/dashboard — a login link to their own Stripe.

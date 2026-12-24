@@ -192,7 +192,7 @@ class PaymentsRepository(private val api: ApiClient) {
 
     /** Start or resume setting up. Owner-only server-side. */
     suspend fun startOnboarding(companyId: String): PayoutOnboarding =
-        api.post("/v1/payments/account/onboarding", companyId = companyId)
+        api.post("/v1/payments/account/onboarding?return_to=android", companyId = companyId)
 
     /** A login link to their own Stripe. THE REFUND AND DISPUTE PATH. */
     suspend fun dashboardLink(companyId: String): HostedUrl =

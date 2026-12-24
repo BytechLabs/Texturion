@@ -530,15 +530,9 @@ private struct PlanCard: View {
                 if canManage && company.pending_plan == "starter",
                    let date = TimestampFormat.longDate(company.pending_plan_effective_at, locale: appLocale) {
                     Text(t("settings.starterStarts", ["date": date]))
-                    Button(t("settings.keepPro")) {
-                        if company.billing_writes_enabled {
-                            keepPro()
-                        } else {
-                            openExternal(AppConfig.appOrigin.appending(path: "settings/billing").absoluteString)
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(keepingPro)
+                    Button(t("settings.keepPro")) { keepPro() }
+                        .buttonStyle(.bordered)
+                        .disabled(keepingPro)
                 }
                 if canManage && company.subscriptionActive && company.pending_plan == nil {
                     if company.billing_writes_enabled {

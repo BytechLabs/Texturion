@@ -1027,13 +1027,16 @@ class SettingsRepository(
 
     /** Hosted Stripe Billing Portal URL — open in an EXTERNAL browser. */
     suspend fun billingPortal(companyId: String): HostedUrl =
-        api.post("/v1/billing/portal", companyId = companyId)
+        api.post("/v1/billing/portal?return_to=android", companyId = companyId)
 
-    /** Hosted Stripe Checkout URL (resubscribe) — EXTERNAL browser only. */
-    suspend fun checkout(companyId: String, plan: String): HostedUrl =
+    /** Stripe's payment page. It leads back to this app. EXTERNAL browser only. */
+    suspend fun checkout(companyId: String, plan: String, expectedCurrency: String? = null): CheckoutPage =
         api.post(
-            "/v1/billing/checkout",
-            buildJsonObject { put("plan", plan) },
+            "/v1/billing/checkout?return_to=android",
+            buildJsonObject {
+                put("plan", plan)
+                if (expectedCurrency != null) put("expected_currency", expectedCurrency)
+            },
             companyId = companyId,
         )
 
@@ -1069,17 +1072,6 @@ class SettingsRepository(
     /** The currency each plan would be charged in. */
     suspend fun checkoutCurrencies(companyId: String): Map<String, String> =
         api.get("/v1/billing/checkout-currencies", companyId = companyId)
-
-    /** Stripe's payment page for a first subscription. It leads back to this app. */
-    suspend fun firstCheckout(companyId: String, plan: String, currency: String): CheckoutPage =
-        api.post(
-            "/v1/billing/checkout?return_to=android",
-            buildJsonObject {
-                put("plan", plan)
-                put("expected_currency", currency)
-            },
-            companyId = companyId,
-        )
 
     /** Whether the payment went through. Safe to ask again. */
     suspend fun confirmCheckout(companyId: String, sessionId: String): Boolean =

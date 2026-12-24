@@ -159,7 +159,7 @@ internal fun PlanStep(
         Button(
             onClick = {
                 attempt {
-                    val page = repo.firstCheckout(companyId, plan, ready.currencies.getValue(plan))
+                    val page = repo.checkout(companyId, plan, ready.currencies.getValue(plan))
                     paymentId = page.session_id
                     openExternal(context, page.url)
                 }
