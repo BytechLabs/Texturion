@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  exportOneZipTitle: "Take all your data with you, in one zip",
+  exportOneZipBody: "Settings, Workspace now gives you one file: spreadsheets of your customers, texts, calls and tasks, plus every photo and voicemail in a folder for each customer. It's on your phone too.",
   auditLogEverywhereTitle: "See who changed what, on any app",
   auditLogEverywhereBody: "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
   leadSourcesCardTitle: "See where your customers come from",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   bookBeforeChoosingWhoBody: "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder.",
   joinFromInviteTitle: "Invited people can join from any app",
   joinFromInviteBody: "Someone you invite no longer needs the email link. When they sign in with the address you invited, on the web or a phone, they can join your team with one button.",
-  removedTeammateWorkTitle: "Somebody leaves, their work doesn’t",
-  removedTeammateWorkBody: "When you remove a teammate, their open conversations, tasks and booked visits move to you, or to whoever you pick. Customers keep the same times.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  exportOneZipTitle: "Emportez toutes vos données dans un seul zip",
+  exportOneZipBody: "Paramètres, Espace de travail vous donne un seul fichier : clients, textos, appels et tâches en feuilles de calcul, et chaque photo et message vocal dans un dossier par client. Aussi sur votre téléphone.",
   auditLogEverywhereTitle: "Voyez qui a changé quoi, sur toutes les applis",
   auditLogEverywhereBody: "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
   leadSourcesCardTitle: "Sachez d’où viennent vos clients",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   bookBeforeChoosingWhoBody: "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel.",
   joinFromInviteTitle: "Rejoindre l’équipe depuis toutes les apps",
   joinFromInviteBody: "Une personne invitée n’a plus besoin du lien reçu par courriel. En se connectant avec l’adresse invitée, sur le web ou un téléphone, elle rejoint votre équipe d’un seul bouton.",
-  removedTeammateWorkTitle: "Quelqu’un part, son travail reste",
-  removedTeammateWorkBody: "Quand vous retirez un membre de l’équipe, ses conversations, ses tâches et ses visites prévues passent à vous, ou à la personne de votre choix. Les heures ne changent pas.",
 };
