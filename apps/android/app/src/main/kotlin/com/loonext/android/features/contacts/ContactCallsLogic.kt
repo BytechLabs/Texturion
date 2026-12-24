@@ -3,9 +3,9 @@ package com.loonext.android.features.contacts
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.Page
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.calls.callOutcomeLabel
 import com.loonext.android.features.calls.formatCallDuration
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -83,9 +83,7 @@ internal fun groupContactCallsByDay(
 }
 
 internal fun contactCallDayLabel(iso: String, zone: ZoneId, today: LocalDate): String {
-    val date = runCatching {
-        Instant.parse(iso).atZone(zone).toLocalDate()
-    }.getOrNull() ?: return "Earlier"
+    val date = parseServerTime(iso)?.atZone(zone)?.toLocalDate() ?: return "Earlier"
     return when {
         date == today -> "Today"
         date == today.minusDays(1) -> "Yesterday"

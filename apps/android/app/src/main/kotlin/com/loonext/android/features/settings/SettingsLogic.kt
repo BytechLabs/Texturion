@@ -11,6 +11,7 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.Usage
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.push.APP_ORIGIN
 import com.loonext.android.ui.common.absoluteTime
 import java.time.DayOfWeek
@@ -144,8 +145,7 @@ fun pendingInviteCount(invites: List<Invite>, now: Instant = Instant.now()): Int
     invites.count { invite ->
         invite.accepted_at == null &&
             invite.revoked_at == null &&
-            runCatching { Instant.parse(invite.expires_at) }
-                .getOrNull()?.isAfter(now) == true
+            parseServerTime(invite.expires_at)?.isAfter(now) == true
     }
 
 data class SeatUsage(
@@ -231,11 +231,7 @@ fun cnamFromCompanyName(name: String): String = name
 private const val CNAM_PROPAGATION_MS: Long = 3L * 24 * 60 * 60 * 1000
 
 fun cnamChangePending(submittedAtIso: String?, now: Instant = Instant.now()): Boolean {
-    if (submittedAtIso == null) return false
-    val submitted = runCatching { java.time.OffsetDateTime.parse(submittedAtIso).toInstant() }
-        .getOrNull()
-        ?: runCatching { Instant.parse(submittedAtIso) }.getOrNull()
-        ?: return false
+    val submitted = parseServerTime(submittedAtIso) ?: return false
     return now.toEpochMilli() - submitted.toEpochMilli() < CNAM_PROPAGATION_MS
 }
 
@@ -475,9 +471,7 @@ fun provisioningWaitCopy(
     nowMillis: Long,
     locale: String? = null,
 ): String {
-    val created = createdAtIso?.let {
-        runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull()
-    }
+    val created = parseServerTime(createdAtIso)?.toEpochMilli()
     val elapsed = created?.let { nowMillis - it } ?: 0L
     return when {
         elapsed >= 4 * 60_000L ->
@@ -1064,21 +1058,6 @@ fun extraNumberMonthly(plan: String?, billingCurrency: String?, country: String?
 // ---------------------------------------------------------------------------
 
 /**
- * A server timestamp as an instant, or null when there is none to read.
- *
- * Both spellings, because both arrive: PostgREST sends `+00:00` offsets and the
- * Workers send `Z`, and `Instant.parse` is documented against ISO_INSTANT. A
- * client that understood only one of them would silently lose the release
- * deadline on half its reads and fall back to copy carrying no date at all.
- */
-internal fun parseServerInstant(iso: String?): Instant? {
-    val text = iso?.trim().orEmpty()
-    if (text.isEmpty()) return null
-    return runCatching { java.time.OffsetDateTime.parse(text).toInstant() }.getOrNull()
-        ?: runCatching { Instant.parse(text) }.getOrNull()
-}
-
-/**
  * SPEC §1 key rule 2 / §9: how long the number is held after cancellation.
  *
  * THE CLOCK RUNS FROM `companies.canceled_at`, not from the period end, because
@@ -1096,7 +1075,7 @@ const val CANCELLATION_GRACE_DAYS = 30
  * cancelled. Mirror of `numberReleaseAt`.
  */
 fun numberReleaseAt(canceledAt: String?): Instant? =
-    parseServerInstant(canceledAt)
+    parseServerTime(canceledAt)
         ?.plus(java.time.Duration.ofDays(CANCELLATION_GRACE_DAYS.toLong()))
 
 /**
@@ -1127,8 +1106,8 @@ fun isWithinCancellationGrace(canceledAt: String?, now: Instant = Instant.now())
  */
 fun winbackWavedAway(winbackDismissedAt: String?, canceledAt: String?): Boolean {
     if (winbackDismissedAt.isNullOrBlank()) return false
-    val dismissed = parseServerInstant(winbackDismissedAt) ?: return true
-    val canceled = parseServerInstant(canceledAt) ?: return true
+    val dismissed = parseServerTime(winbackDismissedAt) ?: return true
+    val canceled = parseServerTime(canceledAt) ?: return true
     return !dismissed.isBefore(canceled)
 }
 
