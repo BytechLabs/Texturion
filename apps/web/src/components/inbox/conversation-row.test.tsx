@@ -1,9 +1,10 @@
 /** @vitest-environment happy-dom */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/provider";
+import { keys } from "@/lib/api/keys";
 import type { ConversationListItem } from "@/lib/api/types";
 
 import { ConversationRow } from "./conversation-row";
@@ -113,4 +114,34 @@ describe("ConversationRow delivery state", () => {
       expect(screen.queryByText(label)).toBeNull();
     },
   );
+});
+
+describe("a row beside the conversation it is for", () => {
+  const queryKey = keys.conversations.detail("company-1", ROW.id);
+  const message = (body: string) => ({ messages: { data: [{ id: body, body, direction: "outbound", created_at: "2026-11-02T12:00:00Z" }] } });
+
+  function OpenConversation({ load }: { load: () => Promise<unknown> }) {
+    useQuery({ queryKey, queryFn: load });
+    return null;
+  }
+
+  it("shows the latest message and lets the conversation refresh", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const load = vi.fn(async () => message("On our way"));
+    const page = (active: boolean) => (
+      <QueryClientProvider client={client}>
+        <OpenConversation load={load} />
+        <ConversationRow conversation={ROW} active={active} spamView />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page(false));
+    await screen.findByText(/On our way/);
+
+    rerender(page(true));
+    load.mockResolvedValue(message("All done"));
+    await client.invalidateQueries({ queryKey });
+
+    await waitFor(() => screen.getByText(/All done/));
+    expect(load).toHaveBeenCalledTimes(2);
+  });
 });
