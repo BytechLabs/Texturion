@@ -12,8 +12,7 @@
 
 import { NANP_AREA_CODES } from '@loonext/shared';
 import type { NanpEntry } from '@loonext/shared';
-
-import { CITY_NPA_INDEX } from "@/app/onboarding/city-npas";
+import { CITY_NPA_INDEX } from "@loonext/shared/city-npas";
 
 /** USPS state / Canada Post province code → full display name. */
 const REGION_NAMES: Record<string, string> = {

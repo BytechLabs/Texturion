@@ -73,6 +73,7 @@ import {
 import { reconcileOptOuts } from "./messaging/opt-out-reconcile";
 import { reconcileOutboundReceipts } from "./messaging/receipt-reconcile";
 import { attachmentsRoutes } from "./routes/attachments";
+import { areaCodesRoutes } from "./routes/area-codes";
 import { availableNumbersRoutes } from "./routes/available-numbers";
 import { billingRoutes } from "./routes/billing";
 import { callsRoutes } from "./routes/calls";
@@ -349,6 +350,7 @@ app.route("/v1", reportsRoutes); // #239 GET /v1/reports/response-time
 app.route("/v1/referrals", referralRoutes);
 app.route("/v1/numbers", numbersRoutes);
 app.route("/v1/available-numbers", availableNumbersRoutes);
+app.route("/v1/area-codes", areaCodesRoutes);
 app.route("/v1/port-requests", portingRoutes);
 app.route("/v1/text-enablements", textEnablementRoutes);
 app.route("/v1/registration", registrationRoutes);

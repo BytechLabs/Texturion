@@ -9,12 +9,13 @@ import type { CompanyView } from "@/lib/api/types";
 
 import NumberStepPage from "./page";
 
-const { push, saveDraft, create, update, wizard } = vi.hoisted(() => ({
+const { push, saveDraft, create, update, wizard, local } = vi.hoisted(() => ({
   push: vi.fn(),
   saveDraft: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   wizard: { company: null } as { company: unknown },
+  local: { areaCode: null as string | null },
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -33,6 +34,7 @@ vi.mock("@/lib/api/onboarding", () => ({
 }));
 
 vi.mock("@/lib/api/numbers", () => ({
+  useLocalAreaCode: () => ({ data: local.areaCode, isLoading: false }),
   useAvailableNumbers: ({ country }: { country: "US" | "CA" }) => ({
     data:
       country === "CA"
@@ -69,6 +71,7 @@ vi.mock("../use-onboarding-state", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   wizard.company = null;
+  local.areaCode = null;
   create.mockResolvedValue({ id: "company-1" });
   update.mockResolvedValue({});
 });
@@ -160,4 +163,13 @@ it("takes someone bringing a number straight to the transfer", () => {
   fireEvent.click(screen.getByRole("button", { name: /Already have a business number/ }));
   expect(saveDraft).toHaveBeenCalledWith({ mode: "port" });
   expect(push).toHaveBeenCalledWith("/onboarding/port");
+});
+
+it("starts at the local area code, so nothing has to be typed", async () => {
+  local.areaCode = "512";
+  renderStep();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(create).toHaveBeenCalledWith(
+    expect.objectContaining({ requested_area_code: "512", chosen_number_e164: "+15125550121" }),
+  ));
 });

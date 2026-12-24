@@ -81,7 +81,7 @@ function inventoryRoute() {
   };
 }
 
-async function search(overrides: Partial<typeof env> = {}) {
+async function search(overrides: Partial<typeof env> = {}, filter = "", carrierCalls: URL[] = []) {
   // #7: membership and session revocation both settle in api_authorize_request,
   // so that is the path stubbed — not company_members.
   const sb = supabaseStub(env);
@@ -90,12 +90,15 @@ async function search(overrides: Partial<typeof env> = {}) {
     "/rest/v1/rpc/api_authorize_request",
     membershipResponder(MEMBER_ID, "owner"),
   );
-  stubFetch(jwksRoute(auth), sb.route, inventoryRoute().respond);
+  stubFetch(jwksRoute(auth), sb.route, (url) => {
+    carrierCalls.push(url);
+    return inventoryRoute().respond();
+  });
   return apiRequest(
     app,
     { ...env, ...overrides },
     await auth.token(),
-    "/v1/available-numbers?country=US&area_code=415",
+    `/v1/available-numbers?country=US&area_code=415${filter}`,
     { companyId: COMPANY_ID },
   );
 }
@@ -106,6 +109,12 @@ describe("#251 the number picker and the account's Telnyx budget", () => {
     // route would be dead everywhere but production.
     const response = await search();
     expect(response.status).toBe(200);
+  });
+
+  it("asks the carrier for the digits somebody typed", async () => {
+    const carrierCalls: URL[] = [];
+    await search({}, "&contains=2020", carrierCalls);
+    expect(carrierCalls[0].searchParams.get("filter[phone_number][contains]")).toBe("2020");
   });
 
   it("says the phone network is busy when the FLEET budget is spent", async () => {

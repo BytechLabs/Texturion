@@ -49,6 +49,7 @@ availableNumbersRoutes.get("/", async (c) => {
     country: c.req.query("country"),
     area_code: c.req.query("area_code"),
     best_effort: c.req.query("best_effort"),
+    contains: c.req.query("contains"),
     limit: c.req.query("limit"),
   });
   if (!parsed.success) {

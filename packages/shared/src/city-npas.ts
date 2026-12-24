@@ -1,11 +1,10 @@
-import { NANP_AREA_CODES } from "@loonext/shared";
-import type { Locale } from "@loonext/shared";
-
 import {
   areaCodeCityAliases,
   areaCodeCityName,
   areaCodesEn,
-} from "@/i18n/sections/areaCodes";
+} from "./area-code-names";
+import type { Locale } from "./locale";
+import { NANP_AREA_CODES } from "./nanp";
 
 /**
  * Curated metro-name → NPA index for the onboarding area-code picker.
@@ -33,7 +32,7 @@ import {
  * their timezone-city name are still listed for completeness and ranking.
  *
  * #228: these authored names are stable index keys, while
- * `i18n/sections/areaCodes.ts` supplies the en/fr-CA name pair. Search matches
+ * `area-code-names.ts` supplies the en/fr-CA name pair. Search matches
  * both names (with accents and punctuation normalized), so changing locale
  * never makes the other language's familiar spelling stop working.
  */

@@ -1,9 +1,8 @@
-import type { Locale, NanpCountry } from "@loonext/shared";
-
-import type { Translated } from "../translated";
+import type { Locale } from "./locale";
+import type { NanpCountry } from "./nanp";
 
 /**
- * Human place names used by the onboarding area-code picker.
+ * Human place names used by the area code search.
  *
  * The shared NANP table remains the source of truth for which country, region,
  * timezone, and geographic status belong to a code. This catalogue owns the
@@ -100,7 +99,7 @@ export const areaCodesEn = {
   cityQuebec: "Quebec",
 } as const;
 
-export const areaCodesFr: Translated<typeof areaCodesEn> = {
+export const areaCodesFr: Record<keyof typeof areaCodesEn, string> = {
   regionUSAL: "Alabama",
   regionUSAK: "Alaska",
   regionUSAZ: "Arizona",
