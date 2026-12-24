@@ -1299,6 +1299,22 @@ describe("PATCH /v1/company — send-features settings (FEATURE-GAPS Steps 1 & 2
     });
   });
 
+  it("turns the emergency reply off without touching emergency texts", async () => {
+    const sb = stubWithRole("admin");
+    sb.on("PATCH", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/company", {
+      method: "PATCH",
+      companyId: COMPANY_ID,
+      body: { emergency_reply_enabled: false },
+    });
+    expect(res.status).toBe(200);
+    expect(sb.find("PATCH", "/rest/v1/companies")[0].body).toEqual({
+      emergency_reply_enabled: false,
+    });
+  });
+
   it("422s malformed business_hours (bad weekday / bad HH:MM)", async () => {
     const sb = stubWithRole("admin");
     stubFetch(jwksRoute(auth), sb.route);
