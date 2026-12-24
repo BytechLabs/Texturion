@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -15,14 +17,13 @@ import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-
-private const val ASK = "GET /v1/exports?kind=workspace"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w400dp-h800dp")
@@ -69,7 +70,11 @@ class WorkspaceExportCardTest {
         answer()
         server.answer("POST /v1/exports", """{"export_id":"e1","already_building":false}""")
         show()
-        compose.waitUntil(10_000) { compose.waitForIdle(); server.asked.contains(ASK) }
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            compose.onAllNodes(hasText("Export my data") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue("GET /v1/exports?kind=workspace" in server.asked)
 
         answer(row("running"))
         compose.onNodeWithText("Export my data").performClick()
@@ -77,6 +82,8 @@ class WorkspaceExportCardTest {
         assertEquals(listOf("POST /v1/exports {}"), server.sent.toList())
 
         answer(row("ready", file(1, 48_000_000)))
+        // Past the card's pause between two looks, which waitUntil walks a frame at a time.
+        compose.mainClock.advanceTimeBy(3_000)
         waitFor("Download (46 MB)")
         compose.onNodeWithText("Made on Dec 3, 2026. We delete it on Dec 10, 2026.").assertIsDisplayed()
         compose.onNodeWithText("Download (46 MB)").performClick()
