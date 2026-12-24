@@ -474,6 +474,7 @@ object ContactActionId {
     const val OPEN = "open"
     const val TEXT = "text"
     const val CALL = "call"
+    const val EXPORT = "export"
     const val UNBLOCK = "unblock"
     const val BLOCK = "block"
     const val OPT_IN = "opt-in"
@@ -492,12 +493,18 @@ data class ContactActionsInput(
     val blocked: Boolean?,
     val canBlock: Boolean,
     val canDelete: Boolean,
+    /** Take a copy of the texts and calls. Only on the contact's own screen. */
+    val canExport: Boolean,
 )
 
 fun contactActions(input: ContactActionsInput): List<RecordAction> = listOf(
     RecordAction(ContactActionId.OPEN, "recordMenu.open", ActionGroup.PRIMARY, allowed = input.canOpen),
     RecordAction(ContactActionId.TEXT, "recordMenu.text", ActionGroup.PRIMARY, allowed = input.canOpen),
     RecordAction(ContactActionId.CALL, "recordMenu.call", ActionGroup.PRIMARY, allowed = input.canOpen),
+    RecordAction(
+        ContactActionId.EXPORT, "recordMenu.exportHistory", ActionGroup.PRIMARY,
+        allowed = input.canExport && !input.canOpen,
+    ),
     if (input.blocked == true) {
         RecordAction(ContactActionId.UNBLOCK, "recordMenu.unblock", ActionGroup.DANGER, allowed = input.canBlock)
     } else {

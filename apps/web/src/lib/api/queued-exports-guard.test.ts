@@ -34,10 +34,6 @@ const ALLOWED_CALLERS = new Map<string, string>([
     "components/settings/export-usage.tsx",
     "the bookkeeper's usage summary: a built period document, not a list of rows",
   ],
-  [
-    "components/contacts/export-history.tsx",
-    "one customer's whole conversation history as a document, built in the background",
-  ],
 ]);
 
 function sources(dir: string): string[] {

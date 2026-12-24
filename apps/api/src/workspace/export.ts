@@ -17,7 +17,6 @@ import { csvBytes, csvMoreBytes } from "../routes/core/csv";
 import { unwrap } from "../routes/core/http";
 import { EXPORT_TABLES } from "./export-tables";
 import type { ExportTable } from "./export-tables";
-import { buildConversationHistory } from './history-export';
 import { buildUsageExport } from './usage-export';
 import { buildTaskExport } from './tasks-export';
 import { emailLayout } from "../email/html";
@@ -70,8 +69,7 @@ interface ExportCursor {
 }
 
 interface ExportRow {
-  /** #304: `workspace` (the #227 dump) or `conversation_history`. */
-  kind?: string;
+  kind: string;
   filters?: Record<string, unknown>;
   id: string;
   company_id: string;
@@ -158,18 +156,15 @@ export async function buildDataExports(
   for (const row of (data ?? []) as unknown as ExportRow[]) {
     summary.exports += 1;
     try {
-      // #304: two kinds share this queue, this bucket, this reaper and this
-      // failure path. What differs is what gets written, so the dispatch is
-      // here and nowhere else.
       let result;
-      if (row.kind === "conversation_history") {
-        result = await buildHistoryExport(db, row, now);
-      } else if (row.kind === "usage_summary") {
+      if (row.kind === "usage_summary") {
         result = await buildUsageSummaryExport(db, row, now);
       } else if (row.kind === "tasks") {
         result = await buildTasksExport(db, row, now);
-      } else {
+      } else if (row.kind === "workspace") {
         result = await buildOne(env, db, row, now);
+      } else {
+        throw new Error(`no such kind of export: ${row.kind}`);
       }
       summary.parts += result.parts;
       if (result.completed) summary.completed += 1;
@@ -371,43 +366,10 @@ async function readWorkspaceExportPage(
 }
 
 /**
- * #304 — one customer's history, written and finished in a single run.
- *
- * No resume state, unlike the workspace dump: it is one document and one CSV,
- * bounded by `HISTORY_MESSAGE_CAP`, so there is no half-written state worth
- * remembering. A failure leaves the row failed and the requester told, which
- * is the same contract the dump has.
- */
-async function buildHistoryExport(
-  db: SupabaseClient,
-  row: ExportRow,
-  now: Date,
-): Promise<{ parts: number; completed: boolean }> {
-  const prefix = row.storage_prefix;
-  const files: Record<string, string> = {};
-
-  const result = await buildConversationHistory(
-    db,
-    {
-      exportId: row.id,
-      companyId: row.company_id,
-      requestedBy: row.requested_by,
-      filters: (row.filters ?? {}),
-      prefix,
-      now,
-    },
-    exportWriter(db, row, files),
-  );
-
-  await markExportReady(db, row, { messages: result.messages, partial: result.partial ? 1 : 0 }, files);
-  return { parts: 2, completed: true };
-}
-
-/**
  * #304 — the bookkeeper's window, written in one run.
  *
- * Same shape as the history export: two files, no resume state, and a receipt
- * that records whether the figures are final. `partial` here does not mean the
+ * Two files, no resume state, and a receipt that records whether the figures
+ * are final. `partial` here does not mean the
  * document is short — it means segments in the window have not yet been
  * reported to Stripe, so the invoice they land on has not been written.
  */

@@ -24,6 +24,10 @@ struct CustomerErasure: Decodable, Sendable {
     let counts: Counts
 }
 
+struct HistoryLink: Decodable, Sendable {
+    let url: String
+}
+
 // MARK: - Wire bodies (pure, tested)
 
 /// PATCH one field; blank input clears it (an explicit JSON null).
@@ -68,6 +72,19 @@ struct ContactMutations: Sendable {
             "/v1/contacts/\(contactId)/erase",
             body: JSONValue.object(["confirmation": .string(confirmation)]),
             companyId: companyId
+        )
+    }
+
+    /// A link that opens every text, photo and call with this customer as one page. Days are
+    /// "2026-12-25"; without them, all of them.
+    func historyLink(
+        companyId: String, contactId: String, locale: String, from: String?, to: String?
+    ) async throws -> HistoryLink {
+        var body: [String: JSONValue] = ["lang": .string(locale)]
+        if let from { body["from"] = .string(from) }
+        if let to { body["to"] = .string(to) }
+        return try await api.post(
+            "/v1/contacts/\(contactId)/document", body: JSONValue.object(body), companyId: companyId
         )
     }
 

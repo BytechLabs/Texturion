@@ -528,6 +528,14 @@ enum ContactsTasksStrings {
                 " · no contacts were added or changed",
             "contactsTasks.contactsExported": "Contacts exported.",
             "contactsTasks.exportFailed": "The export didn't go through. Try again.",
+            "contactsTasks.exportHistoryNote":
+                "Opens your texts, photos and calls with them as one page you can print or send.",
+            "contactsTasks.exportHistoryNoteOwnerTold":
+                "Opens your texts, photos and calls with them as one page you can print or send. "
+                + "The owner gets an email about it.",
+            "contactsTasks.exportAll": "All of them",
+            "contactsTasks.exportDates": "Choose dates",
+            "contactsTasks.exportHistoryConfirm": "Export",
 
             // Several contacts at once
             "contactsTasks.selectContact": "Select",
@@ -1336,6 +1344,14 @@ enum ContactsTasksStrings {
                 " · aucun client n'a été ajouté ni modifié",
             "contactsTasks.contactsExported": "Clients exportés.",
             "contactsTasks.exportFailed": "L'exportation n'a pas abouti. Réessayez.",
+            "contactsTasks.exportHistoryNote":
+                "Ouvre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer.",
+            "contactsTasks.exportHistoryNoteOwnerTold":
+                "Ouvre vos textos, photos et appels avec ce client sur une page à imprimer ou à envoyer. "
+                + "Le propriétaire en est avisé par courriel.",
+            "contactsTasks.exportAll": "Tous",
+            "contactsTasks.exportDates": "Choisir les dates",
+            "contactsTasks.exportHistoryConfirm": "Exporter",
 
             // Plusieurs clients à la fois
             "contactsTasks.selectContact": "Sélectionner",

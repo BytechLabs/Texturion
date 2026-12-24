@@ -1,5 +1,7 @@
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 
+import { byteStream } from "../http/byte-stream";
+
 export interface ZipEntry {
   /** Folders are written with `/`. */
   path: string;
@@ -15,17 +17,7 @@ export interface ZipEntry {
  * form.
  */
 export function zipStream(entries: AsyncIterable<ZipEntry>): ReadableStream<Uint8Array> {
-  const chunks = zipChunks(entries);
-  return new ReadableStream({
-    async pull(controller) {
-      const next = await chunks.next();
-      if (next.done) controller.close();
-      else controller.enqueue(next.value);
-    },
-    async cancel() {
-      await chunks.return(undefined);
-    },
-  });
+  return byteStream(zipChunks(entries));
 }
 
 async function* zipChunks(entries: AsyncIterable<ZipEntry>): AsyncGenerator<Uint8Array, void> {

@@ -69,9 +69,8 @@ const EXPORT_COLUMNS =
  *
  * The fix is per-row rather than a looser gate on the route, because the other kinds
  * really are customer data: a workspace export is a copy of every message and contact,
- * conversation history quotes what people wrote, and every task hangs off a
- * conversation (D17) so a task list names customers too. Handing a bookkeeper the list
- * route would hand them all of that.
+ * and every task hangs off a conversation (D17) so a task list names customers too.
+ * Handing a bookkeeper the list route would hand them all of that.
  *
  * Fails CLOSED on a kind it does not recognise. A new export kind is then invisible
  * until somebody decides who may collect it, which is the safe direction: the
@@ -80,11 +79,10 @@ const EXPORT_COLUMNS =
 const EXPORT_KIND_CAPABILITY: Record<string, Capability> = {
   // Counts of messages, minutes and money. Names nobody.
   usage_summary: "billing.manage",
-  // All three are customer data: a workspace export is a copy of every message and
-  // contact, conversation history quotes what people wrote, and every task hangs off a
-  // conversation (D17) so a task list names customers and what they asked for.
+  // Both are customer data: a workspace export is a copy of every message and contact,
+  // and every task hangs off a conversation (D17) so a task list names customers and what
+  // they asked for.
   workspace: "contacts.bulk",
-  conversation_history: "contacts.bulk",
   tasks: "contacts.bulk",
 };
 
@@ -168,97 +166,12 @@ exportsRoutes.post("/exports", requireCapability("contacts.bulk"), async (c) => 
 });
 
 /**
- * #304 — one customer's message history, over a date range.
- *
- * `contacts.bulk`, the same gate as the workspace dump, and deliberately not
- * `conversations.read`. The difference between reading a thread on screen and
- * exporting it is that the export LEAVES: it is a permanent copy of one
- * relationship, outside the product and outside its access rules. That is the
- * axis #231 calls "the departing-employee signature", and one customer's whole
- * correspondence is on it.
- *
- * The builder resolves the requester's number access again at build time, so a
- * thread they cannot see is not in the file. This route does not repeat that
- * check: two implementations of one security decision is the drift class D79
- * exists to prevent, and the builder is the side that must be right because it
- * is the side that writes the bytes.
- */
-const historySchema = z.object({
-  contact_id: z.uuid(),
-  /** ISO instants. Absent means from the beginning / until now. */
-  from: z.iso.datetime().optional(),
-  to: z.iso.datetime().optional(),
-});
-
-exportsRoutes.post(
-  "/exports/history",
-  requireCapability("contacts.bulk"),
-  async (c) => {
-    const companyId = c.get("companyId");
-    const db = getDb(getEnv(c.env));
-    const body = await parseJsonBody(c, historySchema);
-
-    if (body.from && body.to && body.from > body.to) {
-      throw new ApiError(
-        "validation_failed",
-        "The end of the period is before its start.",
-      );
-    }
-
-    const { data, error } = await db.rpc("request_data_export", {
-      p_company_id: companyId,
-      p_user_id: c.get("userId"),
-      p_kind: "conversation_history",
-      p_filters: body,
-    });
-    if (error) throw new Error(`request_data_export failed: ${error.message}`);
-    const result = data as { outcome: "queued" | "in_flight"; export_id: string };
-
-    if (result.outcome === "in_flight") {
-      // One scoped export at a time, per the same cost rule as the dump — and
-      // scoped to the KIND, so this never waits behind a full workspace export.
-      return c.json({ export_id: result.export_id, already_building: true });
-    }
-
-    // #231/#304: WHICH customer, not merely that an export happened. "Who
-    // exported what" is the question an owner asks after somebody leaves, and
-    // an audit row saying only "history" does not answer it.
-    await recordAuditFromRequest(db, c, {
-      companyId,
-      action: "contacts.exported",
-      targetType: "data_export",
-      targetId: result.export_id,
-      after: {
-        scope: "conversation_history",
-        contact_id: body.contact_id,
-        from: body.from ?? null,
-        to: body.to ?? null,
-      },
-    });
-
-    // No count: it is built asynchronously, and one customer's whole history is
-    // not a lookup whatever its length. Never fires for the owner's own.
-    alarmOnBulkContactAccess(c, getEnv(c.env), db, {
-      companyId,
-      actorUserId: c.get("userId"),
-      event: "history_exported",
-      count: 0,
-    });
-
-    startBuilding(c);
-    return c.json({ export_id: result.export_id, already_building: false }, 202);
-  },
-);
-
-/**
  * #304 — POST /v1/exports/usage: what a bookkeeper needs beside the invoice.
  *
- * GATED ON `billing.manage`, NOT `contacts.bulk`. The history export next door
- * guards customer correspondence, and its capability is the right one for
- * that. This document contains no customer data at all — no names, no numbers,
- * no messages, only counts — and gating it on the bulk-customer capability
- * would lock out the BOOKKEEPER, whose whole preset (#315) is the books and
- * who is the person this exists for.
+ * GATED ON `billing.manage`, NOT `contacts.bulk`. This document contains no
+ * customer data at all — no names, no numbers, no messages, only counts — and
+ * gating it on the bulk-customer capability would lock out the BOOKKEEPER,
+ * whose whole preset (#315) is the books and who is the person this exists for.
  *
  * `from` is required. An absent start would mean "since the beginning", which
  * is a different document; a bookkeeper works in periods and asking them to

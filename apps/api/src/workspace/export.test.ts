@@ -71,6 +71,7 @@ function world(options: WorldOptions = {}): {
     const queued = options.queueFor?.() ?? options.queue ?? [{}];
     return queued.map((row) => ({
       id: EXPORT_ID,
+      kind: "workspace",
       company_id: COMPANY_ID,
       requested_by: USER_ID,
       completed_tables: [],
@@ -366,6 +367,16 @@ describe(buildDataExports, () => {
       error: expect.stringContaining("data export failed"),
       context: expect.not.objectContaining({ level: "warning" }),
     });
+  });
+
+  it("fails a kind it no longer makes, instead of building the whole workspace for it", async () => {
+    const { sb, routes, uploaded } = world({ queue: [{ kind: "conversation_history" }] });
+    stubFetch(...routes);
+
+    await expect(buildDataExports(env)).resolves.toMatchObject({ exports: 1, completed: 0 });
+
+    expect(uploaded).toEqual([]);
+    expect(checkpointWrites(sb).map((write) => write.body)).toMatchObject([{ status: "failed" }]);
   });
 
   it("emails the person who asked, and a failed email does not un-finish it", async () => {

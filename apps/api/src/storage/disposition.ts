@@ -75,3 +75,9 @@ export function dispositionOptions(contentType: string | null | undefined): {
 } {
   return { download: !rendersInlineSafely(contentType) };
 }
+
+/** The header that says whether a browser saves or shows a file, and what it is called. */
+export function contentDisposition(kind: "attachment" | "inline", name: string): string {
+  const plainName = name.replaceAll(/[^\u0020-\u007E]|"/g, "_");
+  return `${kind}; filename="${plainName}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}

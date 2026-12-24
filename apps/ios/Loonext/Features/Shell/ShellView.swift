@@ -703,6 +703,7 @@ struct ShellView: View {
                 canUnmerge: MemberRole.atLeast(role, required: MemberRole.admin),
                 canDelete: RecordDeletion.canDelete(role: role),
                 canBlock: MemberRole.has(role, Capability.conversationsNote),
+                role: role,
                 onContactDeleted: showContactDeletion,
                 onComposeNumber: { contactId, number in
                     activeSheet = .compose(prefillContactId: contactId, prefillPhone: number)

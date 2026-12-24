@@ -11090,3 +11090,14 @@ The audit log said "Sam removed a member from the workspace" and "Sam changed se
 - **Built as soon as it is asked for.** The scheduled job only finishes what was cut short.
 - **One button on the website and both phones**: make it, then download it. The card shows only the newest export, because an older copy is never the one somebody wants.
 - **Photos count toward the plan's download allowance**, as they do everywhere else. The spreadsheets do not.
+
+## D192 - one customer's texts and calls open at once, as one page (amends D191)
+
+"Export their messages" on the website put a document in the export queue and said it would appear in Settings, where nothing ever showed it, so it could not be collected. The document itself was in English, printed times as raw UTC, showed a photo as an empty line, left out that a text had failed, and included the crew's private notes as if they had been said to the customer. The phones had no such export.
+
+- **The document is the answer to the request.** The server signs a link that lasts an hour and the page is written while it is read. Nothing is queued, emailed or stored, so erasing a customer leaves no copy behind.
+- **One page with everything in it**: who said what, in the business's own time, with the photos inside the page, calls, voicemail words, and which texts were not delivered. It loads nothing from anywhere, so it opens the same for an adjuster in five years. It prints, and a browser saves it as a PDF.
+- **Private notes are never in it.** They were written for the crew, not to the customer.
+- **All of it by default.** Dates are a second choice, starting from the last 30 days, counted in the business's time zone with both days included.
+- **The website saves the file and the phones open it in the browser**, where sharing and printing already are.
+- **Owners and admins only, and the owner is told when an admin does it**, which the dialog says beforehand. The link stops working if that person's access does.

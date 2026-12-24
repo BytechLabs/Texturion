@@ -28,8 +28,8 @@
  * now binds three clients instead of one. A client that can start an export it
  * cannot collect is the thing being prevented, on any platform.
  *
- * The phones have the usage summary and the workspace export (D191). They do not have one
- * customer's history yet.
+ * One customer's texts and calls are not in this rule: that document is the answer to the
+ * request (D192), so there is nothing to collect. EP-5 checks that every client has it.
  */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -76,13 +76,11 @@ describe("#304/#595 an export is both halves, on every client that has one", () 
     // The pair that makes the feature whole. If either of these moves, the
     // paths below are wrong and the assertions about the phones are measuring
     // nothing.
-    const request = parityCode(
-      join(REPO_ROOT, "apps/web/src/components/contacts/export-history.tsx"),
-    );
+    const request = parityCode(join(REPO_ROOT, "apps/web/src/lib/api/exports.ts"));
     const collect = parityCode(
       join(REPO_ROOT, "apps/web/src/components/settings/export-data-card.tsx"),
     );
-    expect(request).toContain("export function ExportHistory");
+    expect(request).toContain("useRequestDataExport");
     expect(collect.length).toBeGreaterThan(500);
   });
 
@@ -113,6 +111,14 @@ describe("#304/#595 an export is both halves, on every client that has one", () 
       ).toBe(true);
     },
   );
+
+  it.each([
+    ["web", () => sources(join(REPO_ROOT, "apps/web/src/lib/api"), ".ts")],
+    ...PHONES,
+  ] as const)("EP-5: %s can export one customer's texts and calls", (_name, list) => {
+    const callers = list().filter((path) => /\/v1\/contacts\/[^"`]+\/document/.test(parityCode(path)));
+    expect(callers).toHaveLength(1);
+  });
 
   it("EP-4: reads both clients, so a passing run means something", () => {
     // The failure this whole family of guards exists to catch: a scan that
