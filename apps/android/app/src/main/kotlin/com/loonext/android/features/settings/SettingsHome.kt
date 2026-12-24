@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.Tag
@@ -233,6 +234,13 @@ enum class SettingsSection(
         "settingsMore.sectionDevices",
         "settingsMore.sectionDevicesBlurb",
         Capability.WORKSPACE_ACCESS,
+    ),
+
+    /** Who changed what. In Support, because it is opened to find out what happened. */
+    AuditLog(
+        "settingsMore.sectionAuditLog",
+        "settingsMore.sectionAuditLogBlurb",
+        Capability.HISTORY_READ,
     ),
 
     /**
@@ -512,6 +520,7 @@ fun SettingsHome(
 
                             SettingsSection.BlockedNumbers -> BlockedNumbersSection(settingsScope)
                             SettingsSection.Devices -> DevicesSection(settingsScope)
+                            SettingsSection.AuditLog -> AuditLogSection(settingsScope)
                             SettingsSection.Help -> HelpSection(
                                 settingsScope,
                                 companyName = company.name,
@@ -1046,6 +1055,7 @@ private fun iconFor(section: SettingsSection): ImageVector = when (section) {
     SettingsSection.Profile -> Icons.Outlined.Person
     SettingsSection.BlockedNumbers -> Icons.Outlined.Block
     SettingsSection.Devices -> Icons.Outlined.Devices
+    SettingsSection.AuditLog -> Icons.Outlined.History
     SettingsSection.Help -> Icons.Outlined.SupportAgent
     SettingsSection.WhatsNew -> Icons.Outlined.AutoAwesome
     SettingsSection.Webhooks -> Icons.Outlined.Power

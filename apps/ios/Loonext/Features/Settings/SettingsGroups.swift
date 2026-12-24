@@ -4,9 +4,7 @@ import Foundation
 ///
 /// Hand-ported from packages/shared/src/settings-groups.ts; SettingsGroupsTests
 /// pins this table to that one. Entries are the SHARED section ids, because
-/// the shared "hours" id covers both Hours and Automatic texts here. A section
-/// this phone does not have (History) is simply absent from the rows, never
-/// from the table.
+/// the shared "hours" id covers both Hours and Automatic texts here.
 enum SettingsGroup: String, CaseIterable, Identifiable {
     case workspace
     case messages
@@ -61,6 +59,7 @@ extension SettingsSection {
         case .ai: "ai"
         case .profile: "profile"
         case .devices: "devices"
+        case .auditLog: "history"
         case .help: "help"
         case .whatsNew: "whatsNew"
         case .webhooks: "webhooks"

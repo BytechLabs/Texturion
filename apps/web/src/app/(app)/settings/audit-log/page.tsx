@@ -19,7 +19,8 @@ import type { AuditKind, AuditLogFilters } from "@/lib/api/audit-log";
 import { triggerBlobDownload } from "@/lib/api/contacts-export";
 import { useMembers } from "@/lib/api/team";
 import { useCompanyId } from "@/lib/company/provider";
-import { auditMonths, auditWindow, LAST_WEEK, monthStart } from "@/lib/settings/audit-window";
+import { formatWallPeriod } from "@/lib/format/time";
+import { auditMonths, auditWindow, LAST_WEEK } from "@/lib/settings/audit-window";
 import { updateSearch } from "@/lib/url/search-state";
 
 /** A select cannot hold an empty value. */
@@ -195,10 +196,7 @@ export default function AuditLogPage() {
               { value: LAST_WEEK, label: t("appShell.historyFilterLastWeek") },
               ...auditMonths(now).map((month) => ({
                 value: month,
-                label: monthStart(month).toLocaleDateString(locale, {
-                  month: "long",
-                  year: "numeric",
-                }),
+                label: formatWallPeriod(`${month}-01`, "month", locale),
               })),
             ]}
           />

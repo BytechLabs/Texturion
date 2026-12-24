@@ -267,8 +267,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 
   // Audit log (#755: "History" and "Activity log" before)
   entry("history", "audit-log",
-    ["Audit log", "history", "activity log", "audit", "who changed", "log", "trash", "deleted", "restore"],
-    ["Journal d'audit", "historique", "journal d'activité", "audit", "qui a modifié", "journal", "corbeille", "supprimé", "restaurer"]),
+    ["Audit log", "history", "activity log", "audit", "who changed", "log", "deleted"],
+    ["Journal d'audit", "historique", "journal d'activité", "audit", "qui a modifié", "journal", "supprimé"]),
 
   // Notifications
   entry("notifications", "notification-types",

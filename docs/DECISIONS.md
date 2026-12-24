@@ -11071,3 +11071,12 @@ D18 gave the Account page a list of Google, Apple and Password, each marked link
 - **No status list.** The button says "Set a password" or "Change password", and one line under the title names the other way in. Somebody with only a password sees no line.
 - **The server answers for all three apps.** `GET /v1/me` returns `has_password` and `linked_accounts`, the second read from the verified token, so no app works it out from Supabase identities.
 - **An Apple relay address has no Change email.** Apple made it, so there is nothing to change; the page says it is forwarded.
+
+## D190 - the server writes the audit log's sentences, and they name who and what
+
+The audit log said "Sam removed a member from the workspace" and "Sam changed settings", so an owner who opened it to find out what happened had to open a Details row of raw JSON, and 75 of its 92 kinds of change read as their code name. The phones had no audit log at all, only a search result that led nowhere. The log also never kept what a setting was before: the save asked for six columns that don't exist, so that read failed quietly each time.
+
+- **One sentence per change, with the person, the subject and the new value in it**: "Sam Rivera changed Priya Patel from Member to Admin". There is no details view. Everything recorded, including the IP address, stays in the CSV.
+- **The server writes the sentence**, in the language the reader asked for, so the website, both phones and the CSV agree. An action with no words does not compile.
+- **Names are looked up when the log is read and never stored in it**, so erasing a customer erases their name from the log too. A greeting's or reply's own words are never recorded, only that they changed.
+- **Three filters, each with an answer already in it**: everyone, all changes, any time. Changes are filtered by six kinds rather than by action, and time by the last week or a month by name rather than by two date fields.

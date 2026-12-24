@@ -30,47 +30,6 @@ private struct ImportRefusal: Identifiable {
     let message: String
 }
 
-/// The exported CSV bytes. The server emits a UTF-8 BOM so Excel round-trips
-/// accents; re-attach it defensively in case a transport layer stripped it.
-/// Stage the CSV as `contacts.csv` in a unique temp folder so the share sheet
-/// offers a well-named file (AirDrop, Messages, Mail, Save to Files).
-private func stageCsvForSharing(_ text: String) throws -> URL {
-    let folder = FileManager.default.temporaryDirectory
-        .appendingPathComponent(UUID().uuidString, isDirectory: true)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let url = folder.appendingPathComponent("contacts.csv")
-    try csvExportData(text).write(to: url)
-    return url
-}
-
-/// One finished export, staged on disk for the share sheet.
-private struct ExportedCsv: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
-/// The real system share sheet (UIActivityViewController) — AirDrop, Messages,
-/// Mail, Save to Files — where fileExporter could only save.
-private struct CsvShareSheet: UIViewControllerRepresentable {
-    let url: URL
-    let onFinish: @MainActor (_ completed: Bool) -> Void
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(
-            activityItems: [url],
-            applicationActivities: nil
-        )
-        let onFinish = onFinish
-        controller.completionWithItemsHandler = { _, completed, _, _ in
-            // UIKit calls this on the main thread.
-            MainActor.assumeIsolated { onFinish(completed) }
-        }
-        return controller
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
 /// What Undo does while `notice` is on screen. A later notice never wears it.
 private struct NoticeUndo {
     let notice: String
@@ -961,7 +920,7 @@ struct ContactsTab: View {
                         tagId: tagFilter
                     )
                     : try await mutations.exportPicked(companyId: companyId, ids: ids)
-                exportedCsv = ExportedCsv(url: try stageCsvForSharing(csv))
+                exportedCsv = try ExportedCsv(csv, name: "contacts.csv")
             } catch {
                 notice = (error as? ApiError)?.message
                     ?? t("contactsTasks.exportFailed")

@@ -13,7 +13,6 @@ import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.ActiveFilterChips
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.ListFilterButton
-import com.loonext.android.ui.common.csvExportBytes
 import com.loonext.android.ui.common.RefreshBox
 import android.Manifest
 import android.content.Context
@@ -139,6 +138,7 @@ import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberCacheFirst
+import com.loonext.android.ui.common.rememberCsvSave
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.Dispatchers
@@ -319,7 +319,6 @@ private fun ContactListScreen(
     var replaceVCardDetails by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<ContactImportKind?>(null) }
     var importing by remember { mutableStateOf(false) }
-    var exporting by remember { mutableStateOf(false) }
     var importReport by remember { mutableStateOf<ImportReport?>(null) }
     // #248 B1 — a whole file the server refused, held so the refusal can be READ
     // rather than glimpsed. Plain `remember`, never `rememberSaveable`: this
@@ -511,38 +510,22 @@ private fun ContactListScreen(
 
     fun describe(uri: Uri): Pair<String, Long> = describeDocument(context, uri)
 
-    // Export lands where the user chooses (SAF) — a 50k-row CSV through a
-    // share-sheet intent would blow the binder transaction limit, so 'save
-    // as file' is the honest mobile equivalent of the web download.
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/csv"),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        exporting = true
-        scope.launch {
-            try {
-                val csv = if (exportingIds.isEmpty()) {
-                    mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter)
-                } else {
-                    mutations.exportPicked(companyId, exportingIds)
-                }
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
-                        stream.write(csvExportBytes(csv))
-                    } ?: throw IllegalStateException("no stream")
-                }
-                snackbar.showSnackbar(
-                    AppStrings.translate(locale, "contactsTasks.contactsExported"),
-                )
-            } catch (cause: Exception) {
-                snackbar.showSnackbar(
-                    (cause as? com.loonext.android.core.net.ApiException)?.message
-                        ?: AppStrings.translate(locale, "contactsTasks.exportFailed"),
-                )
-            } finally {
-                exporting = false
+    val csv = rememberCsvSave(
+        load = {
+            if (exportingIds.isEmpty()) {
+                mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter)
+            } else {
+                mutations.exportPicked(companyId, exportingIds)
             }
-        }
+        },
+    ) { cause ->
+        snackbar.showSnackbar(
+            when {
+                cause == null -> AppStrings.translate(locale, "contactsTasks.contactsExported")
+                cause is ApiException -> cause.message
+                else -> AppStrings.translate(locale, "contactsTasks.exportFailed")
+            },
+        )
     }
 
     /**
@@ -817,10 +800,10 @@ private fun ContactListScreen(
                     canTag = canTag,
                     canMerge = canImport,
                     canDelete = canDelete,
-                    exporting = exporting,
+                    exporting = csv.isSaving,
                     onExport = {
                         exportingIds = picked.map { it.id }
-                        exportLauncher.launch("contacts.csv")
+                        csv.start("contacts.csv")
                     },
                     onMerge = { mergingPicked = it },
                     menuForOne = { contact, expanded, onDismiss ->
@@ -889,7 +872,7 @@ private fun ContactListScreen(
                             ListFooter(
                                 canImport = canImport,
                                 importing = importing,
-                                exporting = exporting,
+                                exporting = csv.isSaving,
                                 importMenuOpen = importMenuOpen,
                                 onImportMenuOpenChange = { importMenuOpen = it },
                                 onImport = { attestingImport = it },
@@ -1091,13 +1074,13 @@ private fun ContactListScreen(
                                         ListFooter(
                                             canImport = canImport,
                                             importing = importing,
-                                            exporting = exporting,
+                                            exporting = csv.isSaving,
                                             importMenuOpen = importMenuOpen,
                                             onImportMenuOpenChange = { importMenuOpen = it },
                                             onImport = { attestingImport = it },
                                             onExport = {
                                                 exportingIds = emptyList()
-                                                exportLauncher.launch("contacts.csv")
+                                                csv.start("contacts.csv")
                                             },
                                         )
                                     }

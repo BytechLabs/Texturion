@@ -656,7 +656,7 @@ class CancellationFlowTest {
     @Test
     fun `the export offer and the confirm button are on the same card`() {
         val body = cancelCard()
-        val export = body.indexOf("exportLauncher.launch(")
+        val export = body.indexOf("csv.start(")
         val confirm = body.indexOf(ExitPath.EXIT_KEY)
         assertTrue("the cancel card must offer the contacts export", export > 0)
         assertTrue("and the confirm button lives on the same card", confirm > 0)
@@ -695,7 +695,7 @@ class CancellationFlowTest {
     @Test
     fun `only the question folds, never the export or the way out`() {
         val question = reasonQuestion()
-        assertFalse(question.contains("exportLauncher"))
+        assertFalse(question.contains("csv."))
         assertFalse(question.contains(ExitPath.EXIT_KEY))
     }
 

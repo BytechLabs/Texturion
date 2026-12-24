@@ -17,7 +17,7 @@ export function auditMonths(now: Date): string[] {
 }
 
 /** The first moment of a month key, on the reader's clock. */
-export function monthStart(month: string): Date {
+function monthStart(month: string): Date {
   const [year, number] = month.split("-").map(Number);
   return new Date(year, number - 1, 1);
 }

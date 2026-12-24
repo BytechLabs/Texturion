@@ -326,6 +326,28 @@ struct SettingsRepository: Sendable {
         )
     }
 
+    // MARK: - Audit log
+
+    func auditLog(
+        _ companyId: String, query: [String: String?], cursor: String? = nil
+    ) async throws -> Page<AuditEntry> {
+        try await api.get(
+            "/v1/audit-log",
+            query: query.merging(["cursor": cursor]) { _, new in new },
+            companyId: companyId
+        )
+    }
+
+    func auditLogCsv(_ companyId: String, query: [String: String?]) async throws -> String {
+        let data = try await api.raw(
+            "GET",
+            "/v1/audit-log",
+            query: query.merging(["format": "csv"]) { _, new in new },
+            companyId: companyId
+        )
+        return String(decoding: data, as: UTF8.self)
+    }
+
     // MARK: - Team
 
     func members(_ companyId: String) async throws -> Page<Member> {

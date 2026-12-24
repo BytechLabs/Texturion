@@ -296,6 +296,7 @@ fun settingsSectionFor(slug: String?): SettingsSection? = when (slug?.trim()) {
     "payments" -> SettingsSection.Payments
     "numbers" -> SettingsSection.Numbers
     "blocked-numbers" -> SettingsSection.BlockedNumbers
+    "audit-log" -> SettingsSection.AuditLog
     "usage" -> SettingsSection.Usage
     "team" -> SettingsSection.Team
     "workspace" -> SettingsSection.Workspace
