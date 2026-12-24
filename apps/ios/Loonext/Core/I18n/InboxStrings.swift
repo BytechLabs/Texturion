@@ -130,8 +130,7 @@ enum InboxStrings {
             "inbox.filterGroupLine": "Line",
             "inbox.filterAnyLine": "Any line",
             "inbox.filterAnyTag": "Any tag",
-            "inbox.filterNoTags":
-                "No tags yet. Add tags from a conversation on the web.",
+            "inbox.filterNoTags": "No tags yet. Add them from a conversation.",
             "inbox.youSuffix": " (you)",
 
             // --- Global search ----------------------------------------------------
@@ -612,9 +611,7 @@ enum InboxStrings {
             "inbox.filterGroupLine": "Ligne",
             "inbox.filterAnyLine": "Toutes les lignes",
             "inbox.filterAnyTag": "Toute étiquette",
-            "inbox.filterNoTags":
-                "Aucune étiquette pour l'instant. Ajoutez-en depuis une "
-                + "conversation sur le web.",
+            "inbox.filterNoTags": "Aucune étiquette pour l'instant. Ajoutez-en depuis une conversation.",
             "inbox.youSuffix": " (vous)",
 
             // --- Global search ----------------------------------------------------
