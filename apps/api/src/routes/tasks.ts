@@ -2382,6 +2382,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     reminders?: { state: string; next_send_at?: string };
     source_call: SourceCallRow | null;
     linked_contact: { id: string; name: string | null } | null;
+    thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
     calendar_hold?: { link_state: string }[];
     // Null for a call-anchored task (D64).
     messages: { id: string; body: string; done_at: string | null } | null;
@@ -2390,7 +2391,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   const query = db
     .from("tasks")
     .select(
-      `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},done_by:task_done_by,reminders:task_reminder_state,${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},` +
+      `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},done_by:task_done_by,reminders:task_reminder_state,${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},` +
         `${CALENDAR_HOLD_EMBED},messages!message_id(id,body,done_at,done_by_user_id,created_at,direction)`,
     )
     .eq("company_id", companyId)
@@ -2412,7 +2413,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   );
   const profilesRead = loadProfiles(db, userIds, "profiles lookup");
 
-  const { messages, done_state, done_by, source_call, linked_contact, reminders, calendar_hold, ...task } = row;
+  const { messages, done_state, done_by, source_call, linked_contact, thread, reminders, calendar_hold, ...task } = row;
   // Conversation-derived reads run beside the access check and are dropped at 'none'.
   const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity] =
     await Promise.all([
@@ -2461,7 +2462,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     ...labelled,
     calendar_hold: (calendar_hold?.length ?? 0) > 0,
     subscribed: subscription[0] ? subscription[0].unsubscribed_at === null : false,
-    contact: linkedContact(linked_contact),
+    contact: linkedContact(linked_contact) ?? (viewerLevel === "none" ? null : linkedContact(thread?.contact)),
     done,
     done_at: done_state ?? null,
     done_by_user_id: done ? done_by ?? null : null,

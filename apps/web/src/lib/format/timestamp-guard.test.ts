@@ -253,6 +253,11 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: "The date goes into the name stored on a new factor, which is text the user keeps, not a label drawn on a screen.",
   },
   {
+    file: "components/tasks/due-field.tsx",
+    call: "getFormatter(",
+    reason: "The calendar's month and year, such as December 2026: a page of days, not a moment.",
+  },
+  {
     file: "components/tasks/task-when.ts",
     call: "getFormatter(",
     reason: "Names a task's day, and only the hour when it has one: most tasks hold a yyyy-MM-dd day, not a moment.",

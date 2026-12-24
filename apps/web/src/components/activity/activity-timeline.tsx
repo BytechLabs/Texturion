@@ -56,6 +56,9 @@ export interface ActivityExtraItem {
 
 type Filter = "all" | ActivityCategory;
 
+/** A side panel shorter than this is read, not filtered. */
+const LONG_LIST_ROWS = 12;
+
 const FILTERS: { value: Filter; key: "filterAll" | "filterMessages" | "filterCalls" | "filterChanges" }[] = [
   { value: "all", key: "filterAll" },
   { value: "message", key: "filterMessages" },
@@ -90,6 +93,9 @@ type Entry =
   | { type: "event"; at: string; key: string; item: ActivityItem }
   | { type: "extra"; at: string; key: string; extra: ActivityExtraItem };
 
+/** Whoever makes a task is put on it in the same moment, and "Created" comes before that. */
+const isCreation = (entry: Entry) => entry.type === "event" && entry.item.kind === "created";
+
 export function ActivityTimeline({
   recordType,
   recordId,
@@ -106,7 +112,7 @@ export function ActivityTimeline({
   extraMore?: { hasMore: boolean; fetching: boolean; fetch: () => void };
   /** A pinned composer under the list reads oldest to newest. */
   oldestFirst?: boolean;
-  /** For a side panel: no card, tighter rows. */
+  /** For a side panel: no card, no day headings, and filters only on a long list. */
   compact?: boolean;
   hideHeading?: boolean;
 }) {
@@ -134,7 +140,9 @@ export function ActivityTimeline({
             extra,
           }))
         : [];
-    const merged = [...events, ...extras].toSorted((a, b) => b.at.localeCompare(a.at));
+    const merged = [...events, ...extras].toSorted(
+      (a, b) => b.at.localeCompare(a.at) || Number(isCreation(a)) - Number(isCreation(b)),
+    );
     return oldestFirst ? merged.toReversed() : merged;
   }, [activity.data, extraItems, filter, oldestFirst]);
 
@@ -155,6 +163,8 @@ export function ActivityTimeline({
       </Button>
     </div>
   ) : null;
+
+  const offersFilters = !compact || filter !== "all" || activity.hasNextPage || entries.length > LONG_LIST_ROWS;
 
   let body: React.ReactNode;
   if (activity.isPending) {
@@ -193,16 +203,15 @@ export function ActivityTimeline({
           {groupByDay(entries, t.locale).map(({ isoDay, label, rows }) => (
             <li key={isoDay}>
               {/* The jump target, keyed by the local day an <input type="date"> emits. */}
-              <h3
-                data-timeline-day={isoDay}
-                className={cn(SECTION_LABEL_CLASS, "bg-app-tint px-3 py-1.5")}
-              >
-                {label}
-              </h3>
-              <ol className="divide-y divide-app-line-soft">
+              {!compact && (
+                <h3 data-timeline-day={isoDay} className={cn(SECTION_LABEL_CLASS, "bg-app-tint px-3 py-1.5")}>
+                  {label}
+                </h3>
+              )}
+              <ol className={cn(!compact && "divide-y divide-app-line-soft")}>
                 {rows.map((entry) =>
                   entry.type === "extra" ? (
-                    <li key={entry.key} className="px-3 py-2.5">
+                    <li key={entry.key} className={cn("py-2.5", !compact && "px-3")}>
                       {entry.extra.node}
                     </li>
                   ) : (
@@ -233,18 +242,20 @@ export function ActivityTimeline({
           {entries.length > 0 ? <JumpToDate /> : null}
         </h2>
       )}
-      <div role="group" aria-label={t("activity.filterAria")} className="flex flex-wrap gap-1.5 pb-2">
-        {FILTERS.map((option) => (
-          <ChoiceChip
-            key={option.value}
-            chosen={filter === option.value}
-            aria-pressed={filter === option.value}
-            onClick={() => setFilter(option.value)}
-          >
-            {t(`activity.${option.key}`)}
-          </ChoiceChip>
-        ))}
-      </div>
+      {offersFilters && (
+        <div role="group" aria-label={t("activity.filterAria")} className="flex flex-wrap gap-1.5 pb-2">
+          {FILTERS.map((option) => (
+            <ChoiceChip
+              key={option.value}
+              chosen={filter === option.value}
+              aria-pressed={filter === option.value}
+              onClick={() => setFilter(option.value)}
+            >
+              {t(`activity.${option.key}`)}
+            </ChoiceChip>
+          ))}
+        </div>
+      )}
       <div
         className={cn(
           "overflow-hidden",
@@ -285,14 +296,19 @@ function ActivityRow({
   }
 
   const content = (
-    <div className={cn("flex items-center gap-3", compact ? "px-1 py-2" : "p-3")}>
-      <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-app-tint text-app-muted-2">
+    <div className={cn("flex", compact ? "items-start gap-5 py-1.5" : "items-center gap-3 p-3")}>
+      <span
+        className={cn(
+          "grid shrink-0 place-items-center text-app-muted-2",
+          compact ? "size-5" : "size-8 rounded-xl bg-app-tint",
+        )}
+      >
         <Icon className="size-4" strokeWidth={1.75} />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-app-ink [overflow-wrap:anywhere]">{line.text}</p>
         <p className="text-xs text-app-muted-2">
-          {who} · <Timestamp at={item.occurred_at} style="long" />
+          {who}, <Timestamp at={item.occurred_at} style="long" />
         </p>
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Check, Link2, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import { Bell, CalendarCheck, CalendarClock, Check, Link2, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -8,13 +8,14 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { useDeleteTask } from "@/lib/api/tasks";
-import type { Task } from "@/lib/api/types";
+import type { Task, TaskRelation } from "@/lib/api/types";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import type { RecordAction } from "@/lib/record-actions/types";
 
 import { taskActionAllowed, taskThreadId } from "./task-format";
 import { movedDueAt, RESCHEDULE_MOVES } from "./task-reschedule";
 import { showBookingCorrection } from "./task-correction-toast";
+import { TASK_RELATIONS } from "./task-links-section";
 import { TASK_DRAWER_PARAM, useTaskDrawer } from "./use-task-drawer";
 import { useTaskReschedule, useTickTask } from "./use-task-mutations";
 
@@ -42,9 +43,22 @@ export interface TaskActionsInput {
     open: () => void;
     copyLink: () => void | Promise<void>;
     toggleDone: () => void;
-    setDue: (dueAt: string) => void;
+    /** Absent where the date itself can be pressed (the detail panel). */
+    setDue?: (dueAt: string) => void;
     requestDelete: () => void;
   };
+  /** Whether the customer said they'll be there. Offered on the open task only. */
+  confirmed?: Toggle;
+  /** Whether the viewer hears about changes. Offered on the open task only. */
+  following?: Toggle;
+  /** Starts a link to another task. Offered on the open task only. */
+  onLink?: (relation: TaskRelation) => void;
+}
+
+interface Toggle {
+  on: boolean;
+  disabled: boolean;
+  toggle: () => void;
 }
 
 export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
@@ -84,13 +98,45 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
       label: t("recordMenu.moveDueDate"),
       icon: CalendarClock,
       group: "state",
-      allowed: input.hasAccess,
+      allowed: input.hasAccess && run.setDue !== undefined,
       submenu: RESCHEDULE_MOVES.map((move) => ({
         id: String(move.days),
         label: t(move.labelKey),
         onSelect: () =>
-          run.setDue(movedDueAt(input.task.due_at, move.days, input.now)),
+          run.setDue?.(movedDueAt(input.task.due_at, move.days, input.now)),
       })),
+    },
+    {
+      id: "confirmed",
+      label: t("tasks.customerConfirmed"),
+      icon: CalendarCheck,
+      group: "state",
+      allowed: input.confirmed !== undefined,
+      checked: input.confirmed?.on,
+      disabled: input.confirmed?.disabled,
+      onSelect: input.confirmed?.toggle,
+    },
+    {
+      id: "link",
+      label: t("tasks.linkTask"),
+      icon: Link2,
+      group: "state",
+      allowed: input.onLink !== undefined,
+      submenu: TASK_RELATIONS.map(({ id, labelKey }) => ({
+        id,
+        label: t(labelKey),
+        onSelect: () => input.onLink?.(id),
+      })),
+    },
+    {
+      id: "following",
+      label: t("tasks.tellMeOfChanges"),
+      icon: Bell,
+      group: "alerts",
+      allowed: input.following !== undefined,
+      checked: input.following?.on,
+      disabled: input.following?.disabled,
+      onSelect: input.following?.toggle,
     },
     {
       // #89: a real, destructive Delete (records.delete only).

@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronDown, Plus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -9,57 +10,47 @@ import { toast } from "sonner";
 import { parseQuickAdd } from "@loonext/shared";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { createdToast } from "@/components/ui/created-toast";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
+import { useCall } from "@/lib/api/calls";
+import { ApiError } from "@/lib/api/error";
 import { useMe } from "@/lib/api/me";
-import { browserTimezone, instantFromZonedWallClock } from "@/lib/format/time";
 import { useTags } from "@/lib/api/tags";
-import { useMembers } from "@/lib/api/team";
-import { useAddTaskLabel, useCreateTaskFromMessage } from '@/lib/api/tasks';
-import type { TaskAddressInput } from '@/lib/api/tasks';
-import type { Contact, Tag, TaskPriority } from "@/lib/api/types";
+import { useAddTaskLabel, useCreateTask, useSourceTasks } from "@/lib/api/tasks";
+import { useActiveMembers } from "@/lib/api/team";
+import type { Contact, Message, TaskPriority } from "@/lib/api/types";
 import { useCompanyId } from "@/lib/company/provider";
-import { cn } from "@/lib/utils";
+import { formatPhone } from "@/lib/format/phone";
 
-import { AssigneeField } from "./assignee-field";
-import { QuickAddPreview } from "./quick-add-preview";
-import { TaskCustomerField, useCustomerConversation } from "./task-customer-field";
+import { findConversation } from "./find-conversation";
+import { ADDRESS_SOURCES, readAddress } from "./task-address";
+import { dueFromInstant, dueRequest, dueText } from "./task-due";
+import type { TaskDue } from "./task-due";
+import { TaskFields } from "./task-fields";
 import { NO_CONVERSATION } from "./task-format";
-import { draftProblem, draftToRequest } from './task-planning';
-import type { RepeatDraft } from './task-planning';
-import {
-  EditableLabelChips,
-  LabelPicker,
-  PrioritySelect,
-  RepeatField,
-} from "./task-planning-ui";
+import { draftToRequest } from "./task-planning";
+import type { RepeatDraft } from "./task-planning";
+import { useTaskSuggestions } from "./use-task-suggestions";
+import type { TaskSuggestion } from "./use-task-suggestions";
 
 const NEW_TASK_EVENT = "loonext:new-task";
+const TITLE_MAX_LENGTH = 500;
 
-/** Radix forbids an empty <Select> value, so "nobody" is this. */
-
-/** What a New task control already knows, so the form can link it. */
+/** What a New task control already knows, so the form can start from it. */
 export interface NewTaskContext {
   contactId?: string;
   conversationId?: string;
-  /** Shown as "For {name}". */
   contactName?: string;
   address?: string | null;
-  /** A due value (`yyyy-MM-ddTHH:mm`) to start with, e.g. from a calendar click. */
-  due?: string;
-  /** The IANA zone `due` is read in; the workspace's, not the device's. */
-  timeZone?: string;
+  title?: string;
+  /** The text or note it is made from. */
+  message?: Pick<Message, "id" | "body">;
+  /** The call it is made from, by its id or by the session id a conversation holds. */
+  call?: { id: string } | { sessionId: string };
+  /** What a voicemail said, once it has been read. */
+  voicemailNotes?: string | null;
 }
 
 /** Ask the one New task dialog (mounted in the app shell) to open. */
@@ -114,165 +105,150 @@ export function NewTaskDialog() {
         if (!open) setContext(null);
       }}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent aria-describedby={undefined} className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("tasks.newTask")}</DialogTitle>
-          <DialogDescription>{t("tasks.newTaskDescription")}</DialogDescription>
         </DialogHeader>
-        {context && (
-          <NewTaskForm context={context} onDone={() => setContext(null)} />
-        )}
+        {context && <NewTaskForm context={context} onDone={() => setContext(null)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-const EMPTY_ADDRESS = {
-  street: "",
-  unit: "",
-  city: "",
-  state: "",
-  postal_code: "",
-  country: "",
-};
+interface Customer {
+  id?: string;
+  name?: string;
+  conversationId?: string;
+}
 
-/**
- * Title first and alone; assignee is me and due is empty (smart defaults).
- * Everything else sits under More so the common case is one field and Enter.
- */
-function NewTaskForm({
-  context,
-  onDone,
-}: {
-  context: NewTaskContext;
-  onDone: () => void;
-}) {
+function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () => void }) {
   const t = useT();
   const me = useMe();
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const [customer, setCustomer] = useState<Contact | null | undefined>(undefined);
-  const thread = useCustomerConversation(customer ?? null);
-  const conversationId = customer === undefined ? context.conversationId : thread.id;
-  const contactId = customer === undefined ? context.contactId : customer?.id;
-  const create = useCreateTaskFromMessage(conversationId ?? NO_CONVERSATION);
+  const people = useActiveMembers();
+  const tags = useTags().data?.data;
 
-  const [title, setTitle] = useState("");
-  // #689 A: the title line doubles as the quick-add line. What it understood is
-  // shown under the field and applied when the task is created, never before.
-  const members = useMembers();
-  const tags = useTags();
+  const { message, call } = context;
+  const session = useCall(call && "sessionId" in call ? call.sessionId : null);
+  const quote = message?.body.trim();
+  const callId = call && "id" in call ? call.id : session.data?.id;
+  const fromSource = message !== undefined || call !== undefined;
+  const madeAlready = useSourceTasks(context.conversationId ?? "", message?.id, callId).data?.data ?? [];
+
+  const [customer, setCustomer] = useState<Customer | null>(
+    context.contactId || context.conversationId
+      ? { id: context.contactId, name: context.contactName, conversationId: context.conversationId }
+      : null,
+  );
+  const [findingThread, setFindingThread] = useState(false);
+  const create = useCreateTask(customer?.conversationId ?? NO_CONVERSATION);
+  const addLabel = useAddTaskLabel(customer?.conversationId ?? NO_CONVERSATION);
+
+  const [title, setTitle] = useState(context.title ?? "");
+  // #689: a date, a person or a tag in the title fills in its field. Words a customer wrote are left alone.
   const parsed = useMemo(
     () =>
-      parseQuickAdd(title, {
+      parseQuickAdd(fromSource ? "" : title, {
         now: new Date(),
         timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
         selfUserId: me.data?.user_id ?? "",
-        members: (members.data?.data ?? [])
-          .filter((m) => m.deactivated_at === null && m.user_id !== null)
-          .map((m) => ({ userId: m.user_id, name: m.display_name })),
-        labels: (tags.data?.data ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
+        members: people.map((person) => ({ userId: person.user_id, name: person.display_name })),
+        labels: (tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
       }),
-    [title, me.data?.user_id, members.data, tags.data],
+    [fromSource, title, me.data?.user_id, people, tags],
   );
-  // A prefilled due opens More so the date it chose is on screen, not hidden.
-  const [moreOpen, setMoreOpen] = useState(context.due !== undefined);
-  const [crewOverride, setCrewOverride] = useState<string[] | null>(null);
-  const crew = crewOverride ?? (me.data ? [me.data.user_id] : []);
-  const [due, setDue] = useState(context.due ?? "");
-  const [dateOnly, setDateOnly] = useState(context.due?.length === 10);
-  const dueZone = context.timeZone;
-  const [notes, setNotes] = useState("");
-  const [addr, setAddr] = useState({ ...EMPTY_ADDRESS, street: context.address ?? "" });
-  const [priority, setPriority] = useState<TaskPriority>("normal");
-  const [pickedTags, setPickedTags] = useState<Tag[]>([]);
-  // A name typed for a tag that does not exist yet. The tag is made when it is
-  // attached, so these are attached right after the task is created.
-  const [newNames, setNewNames] = useState<string[]>([]);
+
+  // Undefined until it's picked, so the title can still fill it in.
+  const [pickedDue, setPickedDue] = useState<TaskDue | null>();
+  const [pickedPeople, setPickedPeople] = useState<string[]>();
+  const [pickedPriority, setPickedPriority] = useState<TaskPriority>();
+  const [address, setAddress] = useState(context.address ?? "");
+  const [suggested, setSuggested] = useState<TaskSuggestion | null>(null);
+  const [notes, setNotes] = useState(context.voicemailNotes ?? "");
+  const [labels, setLabels] = useState<{ id?: string; name: string }[]>([]);
+  const [removedLabels, setRemovedLabels] = useState<string[]>([]);
   const [repeat, setRepeat] = useState<RepeatDraft | null>(null);
-  const addLabel = useAddTaskLabel(conversationId ?? NO_CONVERSATION);
-  const linked = conversationId !== undefined || contactId !== undefined;
+
+  const parsedDue = parsed.dueOn ? { day: parsed.dueOn, time: null } : (parsed.dueAt ? dueFromInstant(parsed.dueAt) : null);
+  const due = pickedDue === undefined ? (parsedDue ?? suggested?.due ?? null) : pickedDue;
+  const parsedPeople = parsed.assignee ? [parsed.assignee.userId] : (me.data ? [me.data.user_id] : []);
+  const assigneeIds = pickedPeople ?? parsedPeople;
+  const priority = pickedPriority ?? parsed.priority ?? "normal";
+  const parsedLabels = parsed.labels.filter(
+    (label) => !removedLabels.includes(label.name) && !labels.some((other) => other.id === label.id),
+  );
+  const allLabels = [...parsedLabels, ...labels];
+  const addressSource = address !== "" && address === suggested?.address?.line ? suggested.address.from : null;
+  const addressSourceKey = addressSource && ADDRESS_SOURCES[addressSource];
+
+  const suggestions = useTaskSuggestions(
+    { conversationId: context.conversationId, message, voicemailCallId: context.voicemailNotes === undefined ? undefined : callId },
+    (suggestion) => {
+      setSuggested(suggestion);
+      if (suggestion.address) setAddress((current) => current || (suggestion.address?.line ?? ""));
+    },
+  );
+
+  const pickCustomer = async (contact: Contact | null) => {
+    if (!contact) {
+      setCustomer(null);
+      return;
+    }
+    const picked: Customer = { id: contact.id, name: contact.name ?? formatPhone(contact.phone_e164) };
+    setCustomer(picked);
+    setAddress((current) => current || (contact.address ?? ""));
+    setFindingThread(true);
+    try {
+      const conversationId = await findConversation(companyId, contact);
+      setCustomer((current) => (current === picked ? { ...picked, conversationId } : current));
+    } catch {
+      // The contact on its own still links the task to the customer.
+    } finally {
+      setFindingThread(false);
+    }
+  };
+
+  const waiting = create.isPending || findingThread || (session.isPending && session.isFetching);
 
   const submit = async () => {
-    if (thread.pending) return;
-    const trimmed = parsed.title.trim();
-    if (trimmed === "") {
+    if (waiting) return;
+    const name = (fromSource ? title : parsed.title).trim();
+    if (name === "") {
       toast.error(t("tasks.newTaskTitleRequired"));
       return;
     }
-    // What the line set wins over the form's defaults and over More.
-    const finalCrew = parsed.assignee ? [parsed.assignee.userId] : crew;
-    const finalDay = parsed.dueOn ?? (!parsed.dueAt && dateOnly && due ? due : null);
-    let finalDue = finalDay ? null : parsed.dueAt;
-    if (!finalDay && finalDue === null && due !== "") {
-      if (dueZone) {
-        const zoned = instantFromZonedWallClock(due, dueZone);
-        if (!zoned.ok) {
-          toast.error(t("tasks.newTaskDueInvalid"));
-          return;
-        }
-        finalDue = zoned.iso;
-      } else {
-        finalDue = new Date(due).toISOString();
-      }
-    }
-    const finalPriority = parsed.priority ?? priority;
-    const finalLabelIds = [
-      ...new Set([...pickedTags.map((tag) => tag.id), ...parsed.labels.map((l) => l.id)]),
-    ];
-    if (repeat) {
-      const problem = draftProblem(repeat, finalDue ?? finalDay);
-      if (problem) {
-        toast.error(t(problem));
-        return;
-      }
-    }
-    const hasAddress = Object.values(addr).some((v) => v.trim() !== "");
-    const address: TaskAddressInput | null = hasAddress
-      ? {
-          street: addr.street.trim() || null,
-          unit: addr.unit.trim() || null,
-          city: addr.city.trim() || null,
-          state: addr.state.trim() || null,
-          postal_code: addr.postal_code.trim() || null,
-          country: addr.country.trim() || null,
-          provenance: "manual",
-        }
-      : null;
+    const parts = addressSource ? suggested?.address?.parts : readAddress(address);
+    const labelIds = allLabels.flatMap((label) => label.id ?? []);
+    let link = {};
+    if (message) link = { message_id: message.id };
+    else if (callId) link = { source_call_id: callId };
+    // The conversation already says who the customer is.
+    else if (customer?.conversationId) link = { conversation_id: customer.conversationId };
+    else if (customer?.id) link = { contact_id: customer.id };
+
     try {
       const created = await create.mutateAsync({
-        title: trimmed,
-        // Until `me` loads, leave it out so the API assigns the creator.
-        ...(crewOverride === null && !me.data && !parsed.assignee ? {} : { assignee_ids: finalCrew }),
-        ...(finalDue === null ? {} : { due_at: finalDue }),
-        ...(finalDay === null ? {} : { due_on: finalDay }),
-        ...(notes.trim() === "" ? {} : { description: notes.trim() }),
-        ...(address ? { address } : {}),
-        // The conversation fixes the contact, so send one link, not both.
-        ...(conversationId === undefined
-          ? (contactId === undefined
-            ? {}
-            : { contact_id: contactId })
-          : { conversation_id: conversationId }),
-        ...(finalPriority === "normal" ? {} : { priority: finalPriority }),
-        ...(finalLabelIds.length > 0 ? { label_ids: finalLabelIds } : {}),
-        ...(repeat ? { repeat: draftToRequest(repeat, finalDue ?? finalDay) } : {}),
+        ...link,
+        title: name,
+        // Left out until we know who this is, so the API assigns whoever made it.
+        ...((pickedPeople ?? parsed.assignee ?? me.data) && { assignee_ids: assigneeIds }),
+        ...(due && dueRequest(due)),
+        ...(notes.trim() !== "" && { description: notes.trim() }),
+        ...(parts && { address: { ...parts, provenance: addressSource ?? "manual" } }),
+        ...(priority !== "normal" && { priority }),
+        ...(labelIds.length > 0 && { label_ids: labelIds }),
+        ...(repeat && { repeat: draftToRequest(repeat, due && dueText(due)) }),
       });
-      // The task exists now; a label that fails to attach must not undo it.
-      let labelFailed = false;
-      for (const name of newNames) {
-        try {
-          await addLabel.mutateAsync({ taskId: created.id, name });
-        } catch {
-          labelFailed = true;
-        }
-      }
-      if (labelFailed) toast.error(t("tasks.labelAddFailed"));
-      if (contactId !== undefined) {
-        void queryClient.invalidateQueries({
-          queryKey: [companyId, "record-activity", "contact", contactId],
-        });
+      suggestions.report({ due, address });
+      // The task exists now, so a tag that fails only says so.
+      const added = await Promise.allSettled(
+        labels.filter((label) => !label.id).map((label) => addLabel.mutateAsync({ taskId: created.id, name: label.name })),
+      );
+      if (added.some((result) => result.status === "rejected")) toast.error(t("tasks.labelAddFailed"));
+      if (customer?.id) {
+        void queryClient.invalidateQueries({ queryKey: [companyId, "record-activity", "contact", customer.id] });
       }
       createdToast({
         message: t("tasks.newTaskCreated"),
@@ -280,209 +256,84 @@ function NewTaskForm({
         onOpen: () => router.push(`/tasks?task=${created.id}`),
       });
       onDone();
-    } catch {
-      toast.error(t("tasks.newTaskFailed"));
+    } catch (error) {
+      const refusal = fromSource && error instanceof ApiError ? error : null;
+      if (refusal?.code === "conflict") toast.error(t("tasks.alreadyATask"));
+      // The server says why a call can't become a task.
+      else if (call && refusal?.code === "validation_failed") toast.error(refusal.message);
+      else toast.error(t("tasks.newTaskFailed"));
     }
   };
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="new-task-title">{t("tasks.newTaskTitleLabel")}</Label>
-        <Input
-          id="new-task-title"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- The New task control opens this form.
-          autoFocus
-          maxLength={500}
-          placeholder={t("tasks.newTaskTitlePlaceholder")}
-        />
-        <QuickAddPreview parsed={parsed} />
-        {title.trim() === "" && (
-          <p className="text-[12px] text-muted-foreground">{t("tasks.quickAddHint")}</p>
-        )}
-      </div>
-
-      <TaskCustomerField id="new-task-customer"
-        name={customer === undefined ? (context.contactName ?? (context.conversationId ? t("tasks.newTaskInThisConversation") : null)) : (customer?.name ?? customer?.phone_e164)}
-        onSelect={(next) => {
-          setCustomer(next);
-          setAddr((current) => ({
-            ...current,
-            street: current.street === "" || current.street === (customer?.address ?? context.address)
-              ? (next?.address ?? "")
-              : current.street,
-          }));
-        }} />
-
-      <div className="flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={() => setMoreOpen((open) => !open)}
-          aria-expanded={moreOpen}
-          aria-controls="new-task-more"
-          className="flex min-h-11 items-center gap-1.5 self-start rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
-        >
-          {t("tasks.newTaskMore")}
-          <ChevronDown
-            className={cn(
-              "size-4 transition-transform",
-              moreOpen && "rotate-180",
-            )}
-            aria-hidden
-          />
-        </button>
-        {moreOpen && (
-          <div id="new-task-more" className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="new-task-assignee">{t("tasks.assignee")}</Label>
-              <AssigneeField
-                id="new-task-assignee"
-                ariaLabel={t("tasks.assignee")}
-                value={crew}
-                onCommit={setCrewOverride}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="new-task-due">{t("tasks.due")}</Label>
-              <Input
-                id="new-task-due"
-                type={dateOnly ? "date" : "datetime-local"}
-                value={due}
-                onChange={(event) => setDue(event.target.value)}
-              />
-              <div className="flex min-h-11 items-center gap-2 md:min-h-0">
-                <Checkbox
-                  id="new-task-any-time"
-                  checked={dateOnly}
-                  onCheckedChange={(checked) => {
-                    const nextDateOnly = checked === true;
-                    setDateOnly(nextDateOnly);
-                    setDue(nextDateOnly ? due.slice(0, 10) : "");
-                  }}
-                />
-                <Label htmlFor="new-task-any-time">{t("tasks.anyTime")}</Label>
-              </div>
-              {dueZone && dueZone !== browserTimezone() && (
-                <p className="text-[12px] text-muted-foreground">
-                  {t("tasks.newTaskDueZone", { zone: dueZone.replaceAll('_', " ") })}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="new-task-priority">{t("tasks.priority")}</Label>
-              <PrioritySelect
-                id="new-task-priority"
-                value={priority}
-                onChange={setPriority}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>{t("tasks.labels")}</Label>
-              <EditableLabelChips
-                labels={[
-                  ...pickedTags.map((tag) => ({ key: `id:${tag.id}`, name: tag.name })),
-                  ...newNames.map((name) => ({ key: `name:${name}`, name })),
-                ]}
-                onRemove={(key) => {
-                  if (key.startsWith("id:")) {
-                    setPickedTags((currentTags) => currentTags.filter((tag) => `id:${tag.id}` !== key));
-                  } else {
-                    setNewNames((names) => names.filter((n) => `name:${n}` !== key));
-                  }
-                }}
-              />
-              <div>
-                <LabelPicker
-                  excludeIds={new Set(pickedTags.map((tag) => tag.id))}
-                  excludeNames={newNames}
-                  onPick={(tag) => setPickedTags((currentTags) => [...currentTags, tag])}
-                  onCreate={(name) => setNewNames((names) => [...names, name])}
-                />
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="new-task-repeat">{t("tasks.repeat")}</Label>
-              <RepeatField
-                id="new-task-repeat"
-                draft={repeat}
-                due={parsed.dueOn ?? parsed.dueAt ?? (due || null)}
-                linked={linked}
-                textingCustomer={conversationId ? { name: customer?.name ?? context.contactName } : undefined}
-                existing={false}
-                onChange={setRepeat}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="new-task-notes">{t("tasks.newTaskNotesLabel")}</Label>
-              <Textarea
-                id="new-task-notes"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                rows={3}
-                maxLength={5000}
-              />
-            </div>
-            <fieldset className="grid grid-cols-2 gap-2">
-              <legend className="mb-1.5 text-sm font-medium">
-                {t("thread.addressLabel")}
-              </legend>
-              <Input
-                aria-label={t("thread.addrStreet")}
-                className="col-span-2"
-                placeholder={t("thread.addrStreet")}
-                value={addr.street}
-                onChange={(e) => setAddr({ ...addr, street: e.target.value })}
-              />
-              <Input
-                aria-label={t("thread.addrUnitAria")}
-                placeholder={t("thread.addrUnit")}
-                value={addr.unit}
-                onChange={(e) => setAddr({ ...addr, unit: e.target.value })}
-              />
-              <Input
-                aria-label={t("thread.addrCity")}
-                placeholder={t("thread.addrCity")}
-                value={addr.city}
-                onChange={(e) => setAddr({ ...addr, city: e.target.value })}
-              />
-              <Input
-                aria-label={t("thread.addrStateAria")}
-                placeholder={t("thread.addrState")}
-                value={addr.state}
-                onChange={(e) => setAddr({ ...addr, state: e.target.value })}
-              />
-              <Input
-                aria-label={t("thread.addrPostalCode")}
-                placeholder={t("thread.addrPostalCode")}
-                value={addr.postal_code}
-                onChange={(e) => setAddr({ ...addr, postal_code: e.target.value })}
-              />
-            </fieldset>
-          </div>
-        )}
-      </div>
-
-      <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onDone}
-          disabled={create.isPending}
-        >
-          {t("common.cancel")}
-        </Button>
-        <Button type="submit" size="sm" disabled={create.isPending || thread.pending}>
-          {create.isPending ? t("thread.creating") : t("tasks.newTaskCreate")}
-        </Button>
+      {madeAlready.length > 0 && (
+        <div className="text-sm">
+          <p className="text-app-muted">{t("tasks.alreadyMade")}</p>
+          <ul>
+            {madeAlready.map((task) => (
+              <li key={task.id}>
+                <Link href={`/tasks?task=${task.id}`} className="underline underline-offset-2" onClick={onDone}>{task.title}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {quote && quote !== context.title?.trim() && (
+        <blockquote className="line-clamp-4 rounded-app-ctrl bg-app-inset p-3 text-sm text-app-muted">{quote}</blockquote>
+      )}
+      <Textarea
+        value={title}
+        onChange={(event) => setTitle(event.target.value.replaceAll(/\s*\n\s*/g, " "))}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.currentTarget.form?.requestSubmit();
+        }}
+        rows={1}
+        className="min-h-9 resize-none"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The New task control opens this form.
+        autoFocus
+        maxLength={TITLE_MAX_LENGTH}
+        aria-label={t("tasks.newTaskTitleLabel")}
+        placeholder={t("tasks.newTaskTitlePlaceholder")}
+      />
+      <TaskFields
+        due={due}
+        onDue={setPickedDue}
+        assigneeIds={assigneeIds}
+        onAssignees={setPickedPeople}
+        customer={customer && (customer.name || !fromSource) ? { name: customer.name ?? t("tasks.newTaskInThisConversation") } : null}
+        onCustomer={fromSource ? undefined : (contact) => void pickCustomer(contact)}
+        address={address}
+        onAddress={setAddress}
+        addressSource={addressSourceKey && t(addressSourceKey)}
+        notes={notes}
+        onNotes={setNotes}
+        priority={priority}
+        onPriority={setPickedPriority}
+        labels={allLabels.map((label) => ({ key: label.name, name: label.name }))}
+        onAddLabel={(tag) => setLabels((current) => [...current, { id: tag.id, name: tag.name }])}
+        onNewLabel={(name) => setLabels((current) => [...current, { name }])}
+        onRemoveLabel={(name) => {
+          setLabels((current) => current.filter((label) => label.name !== name));
+          setRemovedLabels((current) => [...current, name]);
+        }}
+        repeat={repeat}
+        onRepeat={(next, firstDue) => {
+          setRepeat(next);
+          if (firstDue) setPickedDue(firstDue);
+        }}
+        textingCustomer={customer?.conversationId ? { name: customer.name } : undefined}
+      />
+      <div className="flex justify-end">
+        <Button type="submit" disabled={waiting}>{t(create.isPending ? "tasks.newTaskCreating" : "tasks.newTaskCreate")}</Button>
       </div>
     </form>
   );

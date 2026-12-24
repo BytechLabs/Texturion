@@ -2348,6 +2348,7 @@ describe("#106/#107 number access on tasks", () => {
     const detail = stubRoute(restMatch(env, "GET", "tasks"), () => [
       taskRow({
         title: "Follow up",
+        thread: { contact: { id: CONTACT_ID, name: "SECRET customer", deleted_at: null } },
         messages: {
           id: MESSAGE_ID,
           body: "SECRET customer message",
@@ -2417,6 +2418,7 @@ describe("#106/#107 number access on tasks", () => {
       title: "Follow up",
       viewer_level: "none",
       source_message: null,
+      contact: null,
     });
     expect(body.attachments).toEqual([]);
     expect(body.activity).toEqual([]);
@@ -2426,6 +2428,7 @@ describe("#106/#107 number access on tasks", () => {
   it("detail: a note-level viewer sees content with viewer_level 'note'", async () => {
     const detail = stubRoute(restMatch(env, "GET", "tasks"), () => [
       taskRow({
+        thread: { contact: { id: CONTACT_ID, name: "Pat Plumber", deleted_at: null } },
         messages: {
           id: MESSAGE_ID,
           body: "hi",
@@ -2475,10 +2478,12 @@ describe("#106/#107 number access on tasks", () => {
     expect(response.status).toBe(200);
     const body = await response.json<{
       viewer_level: string;
+      contact: unknown;
       source_message: { id: string } | null;
       allowed_actions: string[];
     }>();
     expect(body.viewer_level).toBe("note");
+    expect(body.contact).toMatchObject({ id: CONTACT_ID, name: "Pat Plumber" });
     expect(body.source_message).toMatchObject({ id: MESSAGE_ID });
     expect(body.allowed_actions).not.toContain("share_photos");
   });

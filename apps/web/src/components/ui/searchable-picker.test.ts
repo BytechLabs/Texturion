@@ -26,6 +26,8 @@ const NOT_A_FIELD: Record<string, string> = {
     "the recipient: free typing of a number or a contact, with its own keyboard contract",
   "components/tasks/assignee-field.tsx":
     "several assignees at once: a multi-select listbox",
+  "components/tasks/task-fields.tsx":
+    "the customer on a task, which searches the server as you type",
   "components/tasks/task-bulk-bar.tsx":
     "assign several tasks to several people: a multi-select listbox",
   "components/tasks/task-planning-ui.tsx":

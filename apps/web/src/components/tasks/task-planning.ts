@@ -5,6 +5,8 @@ import type {
   TaskRepeat,
 } from "@/lib/api/types";
 
+import { dayFromKey, shiftDay, WEEK_DAYS } from "./day-keys";
+
 /**
  * #693: priority, labels and repeating tasks. Pure rules only (nothing here
  * draws), so the wire shapes and the sentences are testable on their own. The
@@ -15,8 +17,8 @@ import type {
 // Priority
 // ---------------------------------------------------------------------------
 
-/** Most pressing first, the order the pickers list them in. */
-export const PRIORITY_PICKER: readonly TaskPriority[] = [
+/** Every priority a task can hold, most pressing first. */
+const PRIORITIES: readonly TaskPriority[] = [
   "urgent",
   "high",
   "normal",
@@ -24,9 +26,12 @@ export const PRIORITY_PICKER: readonly TaskPriority[] = [
   "none",
 ];
 
+/** What a person picks from. The other two look no different from normal anywhere. */
+export const PRIORITY_CHOICES: readonly TaskPriority[] = ["urgent", "high", "normal"];
+
 /** An unknown or missing value reads as the default, never as a crash. */
 export function normalizePriority(value: string | null | undefined): TaskPriority {
-  return PRIORITY_PICKER.find((p) => p === value) ?? "normal";
+  return PRIORITIES.find((p) => p === value) ?? "normal";
 }
 
 /** Only the two that ask for attention are drawn on a row, card or pin. */
@@ -167,22 +172,25 @@ export function isoWeekday(date: Date): number {
   return date.getDay() === 0 ? 7 : date.getDay();
 }
 
+/** The day a schedule starts when the task has no due date: today, or the next of the weekdays chosen. */
+export function firstRepeatDay(draft: RepeatDraft, today: string): string | null {
+  if (draft.kind !== "schedule") return null;
+  if (draft.unit !== "week" || draft.weekdays.length === 0) return today;
+  const week = Array.from({ length: WEEK_DAYS }, (_, days) => shiftDay(today, days));
+  return week.find((day) => draft.weekdays.includes(isoWeekday(dayFromKey(day)))) ?? today;
+}
+
 /**
  * Null when the draft can be saved, otherwise a catalogue key saying why not
- * (a schedule with no due date, an end date nobody picked).
+ * (an end date nobody picked).
  */
 export function draftProblem(
   draft: RepeatDraft,
-  due: string | null | undefined,
 ):
-  | "tasks.repeatNeedsDue"
   | "tasks.repeatNoYearly"
   | "tasks.repeatEveryMin"
   | "tasks.repeatNeedsEndDate"
   | null {
-  if (draft.kind === "schedule" && dueDay(due) === null) {
-    return "tasks.repeatNeedsDue";
-  }
   if (draft.kind === "after_done" && draft.unit === "year") {
     return "tasks.repeatNoYearly";
   }
@@ -363,7 +371,7 @@ export function repeatSummary(
   }
   if (repeat.stopped) tail.push(t("tasks.repeatEnded"));
   else if (repeat.paused) tail.push(t("tasks.repeatPausedTag"));
-  return [base, ...tail].join(" · ");
+  return [base, ...tail].join(", ");
 }
 
 /** The sentence for a draft that has not been saved yet. */

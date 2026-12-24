@@ -67,6 +67,11 @@ describe("taskDeleteContent (#89 — confirm gating)", () => {
     expect(result).toEqual({ notes: 2, attachments: 0, hasContent: true });
   });
 
+  it("counts the notes written on the task itself", () => {
+    const task = { activity: [event("e1"), note("n1")], attachments: [] };
+    expect(taskDeleteContent(task, 2)).toEqual({ notes: 3, attachments: 0, hasContent: true });
+  });
+
   it("an attachment alone makes the task worth confirming", () => {
     const result = taskDeleteContent({
       activity: [event("e1")],

@@ -11,9 +11,10 @@ import {
 } from "@/components/ui/popover";
 import { useLocale, useT } from "@/i18n/provider";
 import { useMe } from "@/lib/api/me";
-import { useMembers } from "@/lib/api/team";
+import { useActiveMembers } from "@/lib/api/team";
 import { cn } from "@/lib/utils";
 
+import { FieldButton } from "./field-row";
 import {
   MAX_ASSIGNEES,
   sameCrew,
@@ -90,27 +91,25 @@ export function assigneeSummary(
 export function AssigneeField({
   value,
   onCommit,
-  id,
   ariaLabel,
-  triggerClassName,
   compact = false,
 }: {
   value: readonly string[];
   onCommit: (ids: string[]) => void;
-  id?: string;
   ariaLabel: string;
-  triggerClassName?: string;
-  /** A quiet inline trigger for list rows, rather than a full-width field. */
+  /** Just the initials, for a list row. */
   compact?: boolean;
 }) {
   const t = useT();
   const me = useMe();
-  const members = useMembers().data?.data ?? [];
+  const members = useActiveMembers();
   const roster = useMemberNames();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([...value]);
 
-  const names = value.map((userId) => roster.get(userId) ?? t("tasks.teammate"));
+  // The viewer's own name is known before everyone else's.
+  const ownName = (userId: string) => (userId === me.data?.user_id ? me.data.display_name : "");
+  const names = value.map((userId) => (roster.get(userId) ?? ownName(userId)) || t("tasks.teammate"));
   const summary = assigneeSummary(names, t);
   const atMax = draft.length >= MAX_ASSIGNEES;
 
@@ -123,32 +122,23 @@ export function AssigneeField({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          id={id}
-          aria-label={`${ariaLabel}, ${summary}`}
-          title={compact ? summary : undefined}
-          aria-haspopup="listbox"
-          onClick={(event) => event.stopPropagation()}
-          className={cn(
-            compact
-              ? "tap-target flex min-h-6 items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring"
-              : "flex min-h-9 w-full items-center gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:ring-ring",
-            triggerClassName,
-          )}
-        >
-          <AssigneeStack names={names} memberIds={value} />
-          {compact && names.length > 0 ? null : (
-            <span
-              className={cn(
-                "truncate",
-                names.length === 0 ? "text-muted-foreground" : "text-app-muted",
-              )}
-            >
-              {compact ? t("tasks.assign") : summary}
-            </span>
-          )}
-        </button>
+        {compact ? (
+          <button
+            type="button"
+            aria-label={`${ariaLabel}, ${summary}`}
+            title={summary}
+            aria-haspopup="listbox"
+            onClick={(event) => event.stopPropagation()}
+            className="tap-target flex min-h-6 items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <AssigneeStack names={names} memberIds={value} />
+            {names.length === 0 && <span className="text-app-muted">{t("tasks.assign")}</span>}
+          </button>
+        ) : (
+          <FieldButton empty={names.length === 0} aria-haspopup="listbox">
+            {names.length === 0 ? t("tasks.assignSomeone") : names.join(", ")}
+          </FieldButton>
+        )}
       </PopoverTrigger>
       <PopoverContent
         align="start"

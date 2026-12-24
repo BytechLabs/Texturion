@@ -10913,3 +10913,29 @@ place an address added since lookups were paused (#802).
 
 The API keeps `has_location`, the date range and the other filters, because phone
 apps already installed still send them. They can go once those versions age out.
+
+## D182 - one form for a task, and a panel of rows (amends D25, D64)
+
+A task could be made in three forms (New task, Make a task from a text, and one
+for calls), each with its own fields. The task panel put a labelled box around
+every detail and showed the empty ones too, so the few facts that mattered sat
+among fifteen that didn't.
+
+- **One form, whatever it starts from.** A text, a call, a voicemail, a customer
+  and the Tasks page all open New task with what they already know filled in: the
+  title, the customer, the address and the notes. Dates, people and tags typed in
+  the title fill their own fields, and so do the date and address Lou reads from
+  a text.
+- **The panel and the form share the same rows**: when, who, customer, address
+  and notes. Each one is edited where it is shown and saves by itself.
+- **Priority, repeat and tags are three small buttons** until one is set. Then it
+  gets a row like the others.
+- **A booking is shown with the task** and links to its day in Planner. A task
+  with none offers Book a time.
+- **An address is one line.** Lou or the person writes it as they would say it,
+  and the parts are worked out from it. A line that can't be split is kept whole
+  as the street.
+- **What is rarely needed is in the menu**: the customer confirmed, notify me of
+  changes, and link to another task.
+- **A task made from a text shows that customer**, unless the person looking
+  can't see the number it came in on.

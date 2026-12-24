@@ -396,17 +396,11 @@ export interface CreateTaskInput {
 }
 
 /**
- * POST /v1/tasks: promote a message, or an answered call (D64), to a task
- * (T4/T5.1). This is the write the message overflow "Make a task" affordance,
- * the call log and the call timeline row call. A second live promotion of the
- * same source → 409 `conflict` (the
- * caller surfaces "already a task"). Refetches the source thread's checklist +
- * the /tasks lists, and the conversation events (the `task_created` audit line).
- *
- * `conversationId` is required so the created task's cache/audit refetch targets
- * the right thread even before the returned row is inspected.
+ * POST /v1/tasks. Making a second task from the same text or call can answer
+ * 409 `conflict`. `conversationId` is the thread to refetch when the new row
+ * names none.
  */
-export function useCreateTaskFromMessage(conversationId: string) {
+export function useCreateTask(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
@@ -539,6 +533,9 @@ export function useUpdateTask(conversationId: string) {
         queryClient.setQueryData<TaskDetail>(detailKey, {
           ...previousDetail,
           ...patch,
+          // A task has a due day or a due time, so setting one clears the other.
+          ...("due_at" in patch ? { due_on: null } : {}),
+          ...("due_on" in patch ? { due_at: null } : {}),
           // The first assignee follows the crew, as the server keeps it.
           ...(patch.assignee_ids === undefined
             ? {}

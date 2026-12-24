@@ -75,7 +75,7 @@ export function groupTasks(tasks: readonly Task[], now: Date): GroupedTasks[] {
     }));
 }
 
-/** "9 AM", "Fri 9 AM" or "Jan 8, 9 AM". `underHeading` leaves out a day the heading already says. */
+/** "9 AM", "Fri 9 AM" or "Jan 8, 9 AM", worded to follow "Due" or "Booked". `underHeading` leaves out a day the heading already says. */
 export function formatWhen(
   when: TaskWhen,
   now: Date,
@@ -91,7 +91,7 @@ export function formatWhen(
   // Browsers disagree on the comma between a weekday and a time, so they are joined here.
   const say = (named: string, between = " ") => (time ? `${named}${between}${time}` : named);
 
-  const named = when.day === today ? "tasks.today" : (when.day === shiftDay(today, 1) ? "tasks.tomorrow" : null);
+  const named = when.day === today ? "tasks.onToday" : (when.day === shiftDay(today, 1) ? "tasks.onTomorrow" : null);
   if (named) return underHeading ? (time ?? "") : say(t(named));
   const nearby = when.day > today && when.day < shiftDay(mondayOf(today), 2 * WEEK_DAYS);
   if (nearby) return say(format(day, { weekday: "short" }));

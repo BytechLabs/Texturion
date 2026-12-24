@@ -34,6 +34,8 @@ describe("references stay out of texts to customers", () => {
       .map(rel)
       .toSorted();
     expect(users).toEqual([
+      "components/tasks/field-row.tsx",
+      "components/tasks/task-composer.tsx",
       "components/tasks/task-detail-panel.tsx",
       "components/tasks/task-feed.tsx",
       "components/tasks/task-links-section.tsx",

@@ -9,10 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { useT } from "@/i18n/provider";
-import { formatShortWeekday, formatWallDay } from "@/lib/format/time";
-import { cn } from "@/lib/utils";
 
-import { WEEK_DAYS } from "./day-keys";
+import { DayGrid } from "./day-grid";
 import { addMinutes, minutesBetween, nextWorkingDay, usualTimes } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 
@@ -62,9 +60,9 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
     times.start !== times.end;
 
   return (
-    <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>{start.taskId || editing ? task?.title : t("tasks.planBookTask")}</DialogTitle>
+        <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">{start.taskId || editing ? task?.title : t("tasks.planBookTask")}</DialogTitle>
         <DialogDescription className="sr-only">{t("tasks.planFormAria")}</DialogDescription>
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {
@@ -97,27 +95,14 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
         )}
         <fieldset className="space-y-1.5">
           <legend className="text-sm font-medium">{t("tasks.planDays")}</legend>
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {week.days.slice(0, WEEK_DAYS).map((date) => (
-              <span key={date} aria-hidden className="text-xs text-app-muted">{formatShortWeekday(date, t.locale)}</span>
-            ))}
-            {week.days.map((date) => {
-              const on = dates.includes(date);
-              const everyoneOff = chosen.length > 0 && chosen.every((person) => person.days[date]?.off);
-              return (
-                <button key={date} type="button" aria-pressed={on} aria-label={formatWallDay(date, t.locale)}
-                  disabled={date < week.today && !on && date !== start.date}
-                  onClick={() => setDates(toggled(dates, date))}
-                  className={cn(
-                    "h-10 rounded-app-ctrl text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35",
-                    on ? "bg-primary text-primary-foreground" : "bg-app-inset hover:bg-app-hover",
-                    !on && everyoneOff && "text-app-muted",
-                  )}>
-                  {Number(date.slice(-2))}
-                </button>
-              );
-            })}
-          </div>
+          <DayGrid
+            days={week.days}
+            chosen={dates}
+            today={week.today}
+            onPick={(date) => setDates(toggled(dates, date))}
+            isFaded={(date) => chosen.length > 0 && chosen.every((person) => person.days[date]?.off)}
+            isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
+          />
         </fieldset>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">

@@ -1,0 +1,49 @@
+"use client";
+
+import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+
+import { VoicemailPlayer } from "@/components/calls/voicemail-player";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { Timestamp } from "@/components/ui/timestamp";
+import { useT } from "@/i18n/provider";
+import type { TaskDetail } from "@/lib/api/types";
+import { formatCallDuration } from "@/lib/format/call";
+import { useIsXl } from "@/lib/use-is-xl";
+
+import { taskSourceLink } from "./task-format";
+
+/** The text, note or call a task was made from. */
+export function TaskSource({ task }: { task: TaskDetail }) {
+  const t = useT();
+  // A narrow screen can't show the task beside the conversation.
+  const besideTask = useIsXl();
+  const { source_message: message, source_call: call } = task;
+  if (!message && !call) return null;
+  const link = taskSourceLink(task, t, { besideTask });
+  return (
+    <section aria-label={t(call ? "tasks.sourceCallAria" : "tasks.sourceMessageAria")} className="space-y-2 rounded-app-card bg-app-inset p-3 text-sm">
+      {link && (
+        <Link href={link.href} className="inline-flex items-center gap-1 text-[13px] text-app-muted hover:text-app-ink">
+          {link.label}
+          <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+        </Link>
+      )}
+      {message && (
+        <p className="whitespace-pre-wrap break-words text-app-ink">
+          {message.body.trim() === "" ? t("tasks.sourcePhotoOnly") : message.body}
+        </p>
+      )}
+      {call && (
+        <p className="flex flex-wrap items-center gap-x-2 text-[13px] tabular-nums text-app-muted">
+          <Timestamp at={call.started_at} style="long" />
+          {call.forward_seconds > 0 && (
+            <span>{t("tasks.callTalkTime", { duration: formatCallDuration(call.forward_seconds, t) })}</span>
+          )}
+          {!call.caller_name && call.caller_e164 && <CopyablePhoneNumber number={call.caller_e164} iconOnly />}
+        </p>
+      )}
+      {call?.has_voicemail && <VoicemailPlayer callSessionId={call.call_session_id} seconds={null} showTranscript />}
+    </section>
+  );
+}

@@ -60,8 +60,8 @@ describe(formatWhen, () => {
 
   it("is as short as it can be and still clear", () => {
     expect(say({ scheduled_at: at(24, 9) }, true)).toBe("9 AM");
-    expect(say({ scheduled_at: at(24, 9) })).toBe("Tomorrow 9 AM");
-    expect(say({ due_at: at(23, 17, 30) })).toBe("Today 5:30 PM");
+    expect(say({ scheduled_at: at(24, 9) })).toBe("tomorrow 9 AM");
+    expect(say({ due_at: at(23, 17, 30) })).toBe("today 5:30 PM");
     expect(say({ due_at: at(25, 15) })).toBe("Fri 3 PM");
     expect(say({ due_on: "2027-01-20" })).toBe("Jan 20");
     expect(say({ due_on: "2027-09-01" })).toBe("Sep 1, 2027");

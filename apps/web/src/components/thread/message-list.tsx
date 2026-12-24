@@ -669,6 +669,7 @@ export function MessageList({
                       event={item.event}
                       memberName={memberName}
                       messageBody={messageBody}
+                      customerName={contactDisplayName(contact)}
                       // #465: a done/undone line names a message, so it takes
                       // you to it. The jump is the SAME one the pinned banner
                       // uses, so a target that is filtered out or on an older

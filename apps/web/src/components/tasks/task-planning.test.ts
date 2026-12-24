@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeTranslate } from "@/i18n/translate";
 import type { TaskRepeat } from "@/lib/api/types";
 
-import { capLabels, draftFromRepeat, draftProblem, draftToRequest, isFlaggedPriority, needsScopeChoice, newRepeatDraft, nthOfMonth, repeatSummary, showsRepeatIcon } from './task-planning';
+import { capLabels, draftFromRepeat, draftProblem, draftToRequest, firstRepeatDay, isFlaggedPriority, needsScopeChoice, newRepeatDraft, nthOfMonth, repeatSummary, showsRepeatIcon } from './task-planning';
 import type { RepeatDraft } from './task-planning';
 
 const en = makeTranslate("en");
@@ -74,13 +74,13 @@ describe(repeatSummary, () => {
         repeat({ unit: "day", ends: { kind: "after", on: null, after: 5 }, paused: true }),
         en,
       ),
-    ).toBe("Repeats every day · 5 times · Paused");
+    ).toBe("Repeats every day, 5 times, Paused");
     expect(
       repeatSummary(
         repeat({ unit: "day", ends: { kind: "on", on: "2027-01-01", after: null }, stopped: true }),
         en,
       ),
-    ).toBe("Repeats every day · until 2027-01-01 · Repeat ended");
+    ).toBe("Repeats every day, until 2027-01-01, Repeat ended");
   });
 
   it("speaks French with French weekday names", () => {
@@ -161,22 +161,35 @@ describe("repeat draft to request body", () => {
   });
 });
 
+describe(firstRepeatDay, () => {
+  const WEDNESDAY = "2026-11-11";
+
+  it("starts today, or on the next weekday chosen", () => {
+    expect(firstRepeatDay(newRepeatDraft(false), WEDNESDAY)).toBe(WEDNESDAY);
+    expect(firstRepeatDay({ ...newRepeatDraft(false), unit: "week", weekdays: [1, 5] }, WEDNESDAY)).toBe("2026-11-13");
+    expect(firstRepeatDay({ ...newRepeatDraft(false), unit: "week", weekdays: [2] }, WEDNESDAY)).toBe("2026-11-17");
+  });
+
+  it("has no first day when it counts from when the task is done", () => {
+    expect(firstRepeatDay(newRepeatDraft(true), WEDNESDAY)).toBeNull();
+  });
+});
+
 describe(draftProblem, () => {
-  it("needs a due date for a schedule but not after-done", () => {
-    expect(draftProblem(newRepeatDraft(false), null)).toBe("tasks.repeatNeedsDue");
-    expect(draftProblem(newRepeatDraft(false), MONDAY)).toBeNull();
-    expect(draftProblem(newRepeatDraft(true), null)).toBeNull();
+  it("takes a new repeat of either kind as it is", () => {
+    expect(draftProblem(newRepeatDraft(false))).toBeNull();
+    expect(draftProblem(newRepeatDraft(true))).toBeNull();
   });
 
   it("refuses yearly after-done, a zero interval and a missing end date", () => {
     expect(
-      draftProblem({ ...newRepeatDraft(true), unit: "year" }, null),
+      draftProblem({ ...newRepeatDraft(true), unit: "year" }),
     ).toBe("tasks.repeatNoYearly");
-    expect(draftProblem({ ...newRepeatDraft(true), every: 0 }, null)).toBe(
+    expect(draftProblem({ ...newRepeatDraft(true), every: 0 })).toBe(
       "tasks.repeatEveryMin",
     );
     expect(
-      draftProblem({ ...newRepeatDraft(true), endKind: "on", endOn: "" }, null),
+      draftProblem({ ...newRepeatDraft(true), endKind: "on", endOn: "" }),
     ).toBe("tasks.repeatNeedsEndDate");
   });
 
