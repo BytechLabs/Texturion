@@ -4,7 +4,6 @@ import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LinkButton
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 

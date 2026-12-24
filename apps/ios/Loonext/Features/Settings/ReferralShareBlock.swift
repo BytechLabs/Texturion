@@ -85,7 +85,7 @@ struct ReferralShareBlock: View {
                     Text(t(copied ? ReferralShare.copiedKey : ReferralShare.copyKey))
                         .font(.golos(13, weight: .medium))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
             }
         }
         // #228: the draft is the one string on this card that GOES OUT, and a

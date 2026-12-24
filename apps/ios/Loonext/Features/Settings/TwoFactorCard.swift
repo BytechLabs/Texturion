@@ -181,7 +181,7 @@ struct TwoFactorCard: View {
                     }
                     HStack(spacing: 10) {
                         Button(t("settingsMore.newRecoveryCodes")) { issueCodes() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.secondary)
                             .disabled(busy)
                         Button(t("settingsMore.turnOff")) { confirmingOff = true }
                             .font(.golos(13))
@@ -202,12 +202,12 @@ struct TwoFactorCard: View {
                     let missing = missingFactorTypes(mfa.allFactors.map(\.type))
                     if missing.contains(factorPasskey), passkeysAvailable {
                         Button(t("settingsMore.tfaAddPasskey")) { beginPasskey() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.secondary)
                             .disabled(busy)
                     }
                     if missing.contains(factorAuthenticator) {
                         Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.secondary)
                             .disabled(busy)
                     }
                 } else if passkeysAvailable {
@@ -228,7 +228,7 @@ struct TwoFactorCard: View {
                         .buttonStyle(.filled)
                         .disabled(busy)
                     Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.secondary)
                         .disabled(busy)
                 } else {
                     ReadOnlyLine(t("settingsMore.twoFactorHow"))
@@ -514,7 +514,7 @@ struct RecoveryCodesSheet: View {
                         UIPasteboard.general.string = codes.joined(separator: "\n")
                         copied = true
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .padding(.top, 6)
                 }
                 .padding(.top, 12)

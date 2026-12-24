@@ -30,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +66,7 @@ import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SelectField

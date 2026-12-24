@@ -11141,3 +11141,12 @@ Paying for a year up front was sold only on the website, though the phones alrea
 - **What stays monthly is named**: extra texts, extra numbers and add-ons.
 - **Stripe's page opens in the browser and leads back to the app.** The card then looks again for a few seconds, and becomes "Your plan is paid until" with the date. The website says the payment arrived while it waits.
 - **On the phones it sits below the cancel card**, because nothing new goes between an owner and leaving. It is not offered while the server has buying switched off in the apps.
+
+## D197 - a phone's secondary button has an ink label
+
+Both phones drew every button but the main one with the platform's defaults. On Android that was a grey label inside a hairline that can't be seen on a card. On iPhone it was a grey label in light mode and a lime one in dark, though lime is a fill and never a label (D100). They looked switched off, so people had no way to tell a button that could be pressed from one that couldn't.
+
+- **The label is ink in both themes**, the same as on the website. Grey text on a button now only means it is switched off, and the whole button fades with it.
+- **Android keeps its outline and iPhone keeps its soft fill**, because that is what each platform's buttons look like. Both now show on a card, a sheet and the page.
+- **One component each:** `OutlinedButton` in `ui/common` on Android, `.buttonStyle(.secondary)` on iPhone. The platform's own versions fail a test.
+- **Text links keep their colour.** They have no outline or fill, and in ink they read as plain text (#462).

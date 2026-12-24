@@ -334,8 +334,7 @@ struct HelpSectionView: View {
                     openURL(url)
                 }
             }
-            .buttonStyle(.bordered)
-            .tint(BrandColor.olive)
+            .buttonStyle(.secondary)
 
             Spacer().frame(height: 10)
             ReadOnlyLine(t("settings.helpIdeaNote"))

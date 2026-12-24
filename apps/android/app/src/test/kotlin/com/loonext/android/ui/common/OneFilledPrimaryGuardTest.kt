@@ -1,5 +1,6 @@
 package com.loonext.android.ui.common
 
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
@@ -48,4 +49,13 @@ class OneFilledPrimaryGuardTest {
     @Test fun `G-1 no second filled primary and no filled empty-state action`() = guard.noUnlistedCopies()
     @Test fun `G-2 every named exception still matches`() = guard.rosterIsClosed()
     @Test fun `G-3 every exception gives a reason`() = guard.everyExceptionGivesAReason()
+
+    /** Material's own has a grey label and a hairline that can't be seen on a card. */
+    @Test fun `outlined buttons are the app's own`() {
+        val material = MainSourceScan.files
+            .filter { it.path != "ui/common/OutlinedButton.kt" }
+            .filter { source -> source.imports.any { it.startsWith("import androidx.compose.material3.OutlinedButton") } }
+            .map { it.path }
+        assertEquals("import com.loonext.android.ui.common.OutlinedButton", emptyList<String>(), material)
+    }
 }

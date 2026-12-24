@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +27,7 @@ import com.loonext.android.core.model.HoursException
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDate
 import java.time.ZoneId

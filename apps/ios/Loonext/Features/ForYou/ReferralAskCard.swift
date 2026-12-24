@@ -93,7 +93,7 @@ struct ReferralAskCard: View {
                                     action: onDismiss
                                 )
                                     .font(.golos(13, weight: .medium))
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.secondary)
                             }
                             .padding(.top, 12)
                         }

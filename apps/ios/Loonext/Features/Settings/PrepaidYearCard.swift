@@ -65,7 +65,7 @@ struct PrepaidYearCard: View {
                                     ["price": figures.money(figures.price, locale: appLocale)]
                                 )
                             ) { pay() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.secondary)
                             .disabled(isOpening)
                             InlineError(error)
                         }

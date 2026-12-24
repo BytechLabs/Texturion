@@ -3,7 +3,7 @@ import XCTest
 /// #733: a view has one filled primary. On the phones a "view" is one type: a screen,
 /// a card, a dialog or a sheet each own a single filled button (or the
 /// `.mainAction(...)` circle), and an empty state's action is an outline button,
-/// never a filled one. `.filled` is filled; `.bordered`, `.borderless` and
+/// never a filled one. `.filled` is filled; `.secondary`, `.borderless` and
 /// `.plain` are not. The web twin is `page-header.test.ts`.
 ///
 /// This fails on a type that draws a second filled button, unless the list below says
@@ -14,8 +14,8 @@ import XCTest
 /// P-2  the exceptions are closed: an entry whose file has a different count fails.
 /// P-3  every exception gives a reason.
 /// P-4  the empty state's own action is an outline button.
-/// P-5  no filled button is drawn by the system, whose white label can't be read in the
-///      dark theme.
+/// P-5  no button is drawn by the system's bordered styles: a filled one's white label
+///      can't be read in the dark theme, and the other's grey one looks switched off.
 final class OneFilledPrimaryPatternGuardTests: XCTestCase {
     private struct Allowed {
         let file: String
@@ -101,18 +101,18 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
     func testP4TheEmptyStateActionIsOutline() throws {
         let url = try UiPatternScan.sourceRoot().appendingPathComponent("Support/EmptyState.swift")
         let text = UiPatternScan.stripComments(try String(contentsOf: url, encoding: .utf8))
-        XCTAssertTrue(text.contains(".buttonStyle(.bordered)"), "the empty state's action is an outline button")
+        XCTAssertTrue(text.contains(".buttonStyle(.secondary)"), "the empty state's action is an outline button")
         XCTAssertFalse(text.contains(".filled"), "the empty state's action is never the filled primary")
     }
 
-    func testP5FilledButtonsUseTheAppsOwnStyle() throws {
+    func testP5ButtonsUseTheAppsOwnStyles() throws {
         let base = try UiPatternScan.sourceRoot()
         let walker = try XCTUnwrap(FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil))
         var found: [String] = []
         for case let url as URL in walker where url.pathExtension == "swift" {
             let text = UiPatternScan.stripComments(try String(contentsOf: url, encoding: .utf8))
-            if text.contains(".borderedProminent") { found.append(url.lastPathComponent) }
+            if text.contains(".buttonStyle(.bordered") { found.append(url.lastPathComponent) }
         }
-        XCTAssertEqual(found, [], "Use `.buttonStyle(.filled)`.")
+        XCTAssertEqual(found, [], "Use `.buttonStyle(.filled)` or `.buttonStyle(.secondary)`.")
     }
 }

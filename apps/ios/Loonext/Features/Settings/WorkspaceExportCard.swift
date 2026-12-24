@@ -43,7 +43,7 @@ struct WorkspaceExportCard: View {
                     InlineError(t("settingsMore.exportDataFailed"))
                 }
                 Button(t("settingsMore.exportDataAction")) { start() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .disabled(isStarting || isLoading)
             }
         }
@@ -68,7 +68,7 @@ struct WorkspaceExportCard: View {
                         systemImage: "arrow.down.circle"
                     )
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
             }
             Text(
                 t(

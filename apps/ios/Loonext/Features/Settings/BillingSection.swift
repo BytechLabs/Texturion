@@ -256,7 +256,7 @@ private struct PortalButton: View {
                     .disabled(opening)
             } else {
                 Button(caption) { open() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .disabled(opening)
             }
             InlineError(error)
@@ -533,7 +533,7 @@ private struct PlanCard: View {
                    let date = TimestampFormat.longDate(company.pending_plan_effective_at, locale: appLocale) {
                     Text(t("settings.starterStarts", ["date": date]))
                     Button(t("settings.keepPro")) { keepPro() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.secondary)
                         .disabled(keepingPro)
                 }
                 if canManage && company.subscriptionActive && company.pending_plan == nil {
@@ -547,7 +547,7 @@ private struct PlanCard: View {
                         ) {
                             changingPlan = true
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.secondary)
                         .padding(.top, 10)
                     } else {
                         // #163 kill-switch: the in-app plan change is hidden;
@@ -646,7 +646,7 @@ private struct PlanCard: View {
             // still in flight is a button that races itself.
             if !checking && canManage {
                 Button(t("common.retry")) { onRetryPause() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .padding(.top, 10)
             }
         }
@@ -1685,7 +1685,7 @@ private struct CancelCard: View {
                     ? t("settings.cancelExporting")
                     : t("settings.cancelExportAction")
             ) { exportContacts() }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .disabled(exporting)
                 .padding(.top, 10)
             InlineError(exportError)
@@ -1938,10 +1938,10 @@ private struct CancellationAnswerNote: View {
         switch action {
         case .changePlan:
             Button(label) { changingPlan = true }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
         case .openHelp:
             NavigationLink(label, value: SettingsSection.help)
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
         // `resubscribeStarter` cannot reach this phase — the subscription is
         // still live here, so there is nothing to come back from.
         case .resubscribeStarter:
@@ -2020,7 +2020,7 @@ private struct PauseOfferNote: View {
             // to cancel" on this card: a loud stay above a quiet leave is the
             // asymmetry the card's own docblock exists to avoid.
             Button(t("settings.pauseOfferAction", ["amount": price])) { confirming = true }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .disabled(pending)
                 .padding(.top, 10)
         }
@@ -2226,12 +2226,12 @@ private struct WinbackNote: View {
                 Button(opening ? t("settings.billingOpening") : label) {
                     comeBack(on: "starter")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .disabled(opening)
             }
         case .openHelp:
             NavigationLink(label, value: SettingsSection.help)
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
         // `changePlan` cannot reach this phase — there is no live subscription
         // to switch, so nothing is rendered rather than a guessed control.
         case .changePlan:
@@ -2397,7 +2397,7 @@ private struct WinbackNote: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 3)
                     Button("Pause for \(price)/mo") {}
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.secondary)
                         .padding(.top, 10)
                 }
                 .cancellationNoteBox()

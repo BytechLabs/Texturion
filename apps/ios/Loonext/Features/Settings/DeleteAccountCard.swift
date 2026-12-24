@@ -45,8 +45,7 @@ struct DeleteAccountCard: View {
         ) {
             if !expanded {
                 Button(t("settings.deleteAction")) { load() }
-                    .buttonStyle(.bordered)
-                    .tint(BrandColor.destructive)
+                    .buttonStyle(.secondary(BrandColor.destructive))
             } else if loading {
                 Text(t("settings.deleteChecking"))
                     .font(.golos(12))

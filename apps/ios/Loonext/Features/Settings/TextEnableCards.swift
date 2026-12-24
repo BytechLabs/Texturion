@@ -30,7 +30,7 @@ struct TextEnableBlock: View {
                 description: t("settingsMore.textEnableDesc")
             ) {
                 Button(t("settingsMore.textEnableAction")) { starting = true }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
             }
             .sheet(isPresented: $starting) {
                 StartTextEnableSheet(scope: scope) {
@@ -296,10 +296,10 @@ private struct VerificationRow: View {
             .foregroundStyle(.secondary)
         HStack(spacing: 8) {
             Button(t("settingsMore.textMeTheCode")) { requestCode("sms") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .disabled(requesting || verifying)
             Button(t("settingsMore.callMeInstead")) { requestCode("call") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .disabled(requesting || verifying)
         }
         .padding(.top, 6)

@@ -454,7 +454,7 @@ private struct TemplateEditorSheet: View {
             }
             HStack {
                 Button(t("common.cancel")) { onDismiss() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .disabled(saving)
                 Spacer()
                 Button(saveLabel) { save() }
@@ -524,9 +524,9 @@ private struct TemplateEditorSheet: View {
                 ) {
                     ForEach(existingCategories, id: \.self) { existing in
                         Button(existing) { category = existing }
-                            .buttonStyle(.bordered)
+                            .font(.golos(13, weight: .medium))
+                            .buttonStyle(.secondary)
                             .controlSize(.small)
-                            .tint(BrandColor.olive)
                             .disabled(saving)
                     }
                 }
@@ -550,9 +550,9 @@ private struct TemplateEditorSheet: View {
             ) {
                 ForEach(templateVariables) { variable in
                     Button(variable.label) { draft = appendToken(draft, variable.token) }
-                        .buttonStyle(.bordered)
+                        .font(.golos(13, weight: .medium))
+                        .buttonStyle(.secondary)
                         .controlSize(.small)
-                        .tint(BrandColor.olive)
                         .disabled(saving)
                         .accessibilityHint(variable.hint)
                 }

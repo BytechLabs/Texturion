@@ -34,7 +34,7 @@ struct CloseWorkspaceCard: View {
             description: t("settings.closeWorkspaceDescription")
         ) {
             Button(t("settings.closeWorkspaceAction")) { isAsking = true }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
         }
         .sheet(isPresented: $isAsking, onDismiss: reset) {
             if let proof {

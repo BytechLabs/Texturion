@@ -19,6 +19,7 @@ import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.LeadSource
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.features.contacts.contactRelationshipLine
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.RecordHeader
 import com.loonext.android.ui.common.RecordOpenLink
 import com.loonext.android.ui.common.RecordSection
@@ -47,7 +48,6 @@ import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text

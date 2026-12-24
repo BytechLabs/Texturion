@@ -379,7 +379,7 @@ struct ThreadComposerView: View {
                                     sendOnMyWay(minutes)
                                 }
                                 .font(.golos(13))
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.secondary)
                             }
                             Button(t("common.cancel")) { choosingEta = false }
                                 .font(.golos(13))

@@ -31,7 +31,7 @@ struct DocumentPickButton: View {
         let wrongKind = t("settings.docWrongKind")
         let unreadable = t("settings.docUnreadable")
         return Button(label) { importing = true }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
             .disabled(disabled)
             .fileImporter(
                 isPresented: $importing,

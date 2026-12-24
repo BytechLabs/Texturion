@@ -11,7 +11,7 @@ import java.io.File
  * the rule that a guard which sampled nothing reports so out loud.
  */
 internal object MainSourceScan {
-    class Source(val path: String, val text: String)
+    class Source(val path: String, val text: String, val imports: List<String>)
 
     private val roots = listOf(
         "src/main/kotlin/com/loonext/android",
@@ -24,7 +24,14 @@ internal object MainSourceScan {
             ?: error("main source root not found (cwd=${File(".").absolutePath})")
         root.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .map { Source(it.relativeTo(root).invariantSeparatorsPath, stripComments(it.readText())) }
+            .map {
+                val text = it.readText()
+                Source(
+                    it.relativeTo(root).invariantSeparatorsPath,
+                    stripComments(text),
+                    text.lines().filter { line -> line.startsWith("import ") },
+                )
+            }
             .toList()
     }
 

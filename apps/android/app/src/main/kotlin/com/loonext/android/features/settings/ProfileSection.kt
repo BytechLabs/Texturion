@@ -3,6 +3,7 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Column
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.InlineError
@@ -17,7 +18,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
