@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.EmptyState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.ConfirmDialog
@@ -44,7 +45,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -467,7 +467,7 @@ private fun LoadMoreRow(loadingMore: Boolean, onLoadMore: () -> Unit) {
         if (loadingMore) {
             LoadingIndicator()
         } else {
-            TextButton(onClick = onLoadMore) { Text(t("thread.loadMore")) }
+            SecondaryButton(onClick = onLoadMore, compact = true) { Text(t("thread.loadMore")) }
         }
     }
 }

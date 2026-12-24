@@ -16,10 +16,8 @@ import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,14 +38,15 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberCacheFirst
@@ -210,10 +209,11 @@ fun TrashScreen(
                         }
                         page.next_cursor?.let { cursor ->
                             item(key = "more") {
-                                TextButton(
+                                SecondaryButton(
                                     onClick = { loadMore(cursor) },
                                     enabled = !loadingMore,
                                     modifier = Modifier.fillMaxWidth(),
+                                    compact = true,
                                 ) {
                                     Text(if (loadingMore) t("trash.loadingMore") else t("trash.loadMore"))
                                 }
@@ -223,7 +223,7 @@ fun TrashScreen(
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 
     purging?.let { item ->
@@ -308,15 +308,15 @@ private fun TrashRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = onRestore, enabled = !locked) {
+                SecondaryButton(onClick = onRestore, enabled = !locked) {
                     Icon(Icons.AutoMirrored.Outlined.Undo, null, Modifier.size(IconSize.Default))
                     Text(
                         if (busy) say("trash.restoring", emptyMap()) else say("trash.restore", emptyMap()),
                         Modifier.padding(start = 6.dp),
                     )
                 }
-                TextButton(onClick = onPurge, enabled = !locked) {
-                    Text(say("trash.deleteForever", emptyMap()), color = MaterialTheme.colorScheme.error)
+                SecondaryButton(onClick = onPurge, enabled = !locked, color = MaterialTheme.colorScheme.error) {
+                    Text(say("trash.deleteForever", emptyMap()))
                 }
             }
         }

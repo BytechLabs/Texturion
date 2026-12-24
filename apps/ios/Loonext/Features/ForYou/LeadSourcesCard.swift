@@ -81,12 +81,10 @@ struct LeadSourcesCard: View {
                                     )
                                 )
                                 Image(systemName: "arrow.right")
-                                    .font(.scaled(IconSize.small, weight: .semibold))
                             }
-                            .font(.subheadline)
-                            .foregroundStyle(BrandColor.olive)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .padding(.top, 8)
                     } else if report.total > 0 {
                         body(for: report)

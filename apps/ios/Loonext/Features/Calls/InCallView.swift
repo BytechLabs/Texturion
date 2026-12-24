@@ -228,8 +228,8 @@ struct InCallView: View {
             Spacer().frame(height: 14)
             HStack {
                 Button(t("contactsTasks.hide"), action: onClose)
-                    .font(.golos(13, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted700)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .accessibilityLabel(t("contactsTasks.hideCallScreen"))
                 Spacer()
                 // Bluetooth/AirPods routing is system-owned on iOS.
@@ -494,13 +494,9 @@ private struct OtherCallRow: View {
                     manager.hangup(call.id)
                 } label: {
                     Text(t("contactsTasks.decline"))
-                        .font(.golos(11.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.destructive)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary(BrandColor.destructive))
+                .controlSize(.small)
                 .accessibilityLabel(t("contactsTasks.decline"))
                 Button {
                     Haptics.confirm()
@@ -623,8 +619,10 @@ private struct ConsultActions: View {
                 if let errorText { Text(errorText).font(.golos(11)).foregroundStyle(BrandColor.muted500) }
                 HStack {
                     Button(AppStrings.translate(appLocale, "contactsTasks.backToCaller")) { settle(complete: false) }
+                        .buttonStyle(.secondary)
                         .disabled(pending)
                     Button(AppStrings.translate(appLocale, "contactsTasks.handOver")) { settle(complete: true) }
+                        .buttonStyle(.secondary)
                         .disabled(pending || !senderConnected)
                 }
                 .font(.golos(12, weight: .semibold))
@@ -776,9 +774,9 @@ private struct TransferSheet: View {
                     transfer(to: row, talkFirst: true)
                 } label: {
                     Text(t("contactsTasks.talkFirst"))
-                        .font(.golos(12, weight: .semibold))
-                        .frame(minHeight: 44)
                 }
+                .buttonStyle(.secondary)
+                .controlSize(.large)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .disabled(row.busy || transferring)

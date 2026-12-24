@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +46,7 @@ import com.loonext.android.core.model.threadSummaryMessage
 import com.loonext.android.core.model.threadSummarySections
 import com.loonext.android.ui.common.AiOrb
 import com.loonext.android.ui.common.AiOrbState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.spokenTimeOf
 import com.loonext.android.ui.theme.BrandColor
@@ -422,7 +422,7 @@ fun ThreadSummaryCard(
                 )
             }
             if (state is CatchUpState.Answered) {
-                TextButton(onClick = onHide) { Text(t("thread.summaryHide")) }
+                SecondaryButton(onClick = onHide, compact = true) { Text(t("thread.summaryHide")) }
             }
         }
 

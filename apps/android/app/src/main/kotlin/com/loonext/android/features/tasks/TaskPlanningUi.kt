@@ -32,7 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -66,7 +65,7 @@ import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SelectField
@@ -372,7 +371,7 @@ internal fun LabelPickerSheet(
                     },
                     modifier = Modifier.weight(1f).semantics { contentDescription = inputName },
                 )
-                TextButton(
+                SecondaryButton(
                     enabled = typed.isNotEmpty(),
                     onClick = {
                         haptics.tap()
@@ -381,7 +380,7 @@ internal fun LabelPickerSheet(
                         else if (!isSelected(existing)) onAdd(existing)
                         input = ""
                     },
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    compact = true,
                 ) { Text(t(if (match == null) "contactsTasks.createLabel" else "contactsTasks.addLabel")) }
             }
         },
@@ -562,7 +561,7 @@ internal fun RepeatSheet(
                     label = t("contactsTasks.repeatEnds"),
                 )
                 if (draft.endKind == RepeatEnd.ON) {
-                    OutlinedButton(onClick = { pickingEnd = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    SecondaryButton(onClick = { pickingEnd = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(
                             draft.endOn?.let { TimestampFormat.shortDate(it, locale, includeYear = true) }
                                 ?: t("contactsTasks.repeatPickEndDate"),
@@ -654,31 +653,20 @@ internal fun ScopeDialog(
         title = { Text(title) },
         text = { Text(t("contactsTasks.scopeBody")) },
         confirmButton = {
+            val color = MaterialTheme.colorScheme.run { if (destructive) error else onSurface }
             Column(horizontalAlignment = Alignment.End) {
-                TextButton(
+                SecondaryButton(
                     onClick = { onPick(TaskScope.Future) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(
-                        futureLabel,
-                        color = if (destructive) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary,
-                    )
-                }
-                TextButton(
+                    color = color,
+                ) { Text(futureLabel) }
+                SecondaryButton(
                     onClick = { onPick(TaskScope.This) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(
-                        thisLabel,
-                        color = if (destructive) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary,
-                    )
-                }
+                    color = color,
+                ) { Text(thisLabel) }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+            SecondaryButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(t("common.cancel"))
             }
         },

@@ -55,8 +55,8 @@ struct TaskGroupSection: View {
                 ? text("contactsTasks.directionsFirst", ["count": String(maxRouteStops)])
                 : text("contactsTasks.directions")
             Link(title, destination: url)
-                .font(.golos(14))
-                .frame(minHeight: 44)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
         }
     }
 
@@ -135,7 +135,8 @@ struct TaskListButton: View {
 
     var body: some View {
         Button(title, action: action)
-            .font(.golos(14))
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             .frame(minHeight: 44)
             .padding(.horizontal, 18)
     }
@@ -165,9 +166,7 @@ private struct TaskListRow: View {
                         .buttonStyle(.plain)
                 }
                 if context.showsPeople {
-                    Button { context.onAssign(row) } label: { people }
-                        .buttonStyle(.plain)
-                        .accessibilityValue(task.title)
+                    assignButton
                 }
             }
             .padding(edges)
@@ -219,7 +218,10 @@ private struct TaskListRow: View {
                     )
                     details
                 }
-                if context.showsPeople { people }
+                if context.showsPeople {
+                    // Keeps its place, so the rows don't move when selecting starts.
+                    if faces.isEmpty { assignButton.hidden() } else { people }
+                }
             }
             .padding(edges)
             .contentShape(Rectangle())
@@ -277,23 +279,30 @@ private struct TaskListRow: View {
 
     // MARK: - People
 
+    private var faces: [AssigneeFace] {
+        task.assigneeFaces { id in context.people.first { $0.user_id == id }?.display_name }
+    }
+
+    @ViewBuilder
+    private var assignButton: some View {
+        if faces.isEmpty {
+            Button(text("contactsTasks.assign")) { context.onAssign(row) }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .accessibilityValue(task.title)
+                .padding(.leading, isLargeText ? 44 : 0)
+        } else {
+            Button { context.onAssign(row) } label: { people }
+                .buttonStyle(.plain)
+                .accessibilityValue(task.title)
+        }
+    }
+
     private var people: some View {
-        let faces = task.assigneeFaces { id in
-            context.people.first { $0.user_id == id }?.display_name
-        }
-        return Group {
-            if faces.isEmpty {
-                Text(text("contactsTasks.assign"))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted600)
-                    .opacity(context.selection == nil ? 1 : 0)
-            } else {
-                AssigneeStack(faces: faces, ground: BrandColor.canvas)
-            }
-        }
-        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-        .padding(.leading, isLargeText ? 44 : 0)
-        .contentShape(Rectangle())
+        AssigneeStack(faces: faces, ground: BrandColor.canvas)
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            .padding(.leading, isLargeText ? 44 : 0)
+            .contentShape(Rectangle())
     }
 
     private func text(_ key: String, _ vars: [String: String] = [:]) -> String {

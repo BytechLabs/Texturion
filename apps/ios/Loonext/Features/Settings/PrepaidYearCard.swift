@@ -49,7 +49,7 @@ struct PrepaidYearCard: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if let offer, paidUntil != nil || figures != nil {
                 SettingsCard(title: title, anchor: "prepaid-year") {
                     VStack(alignment: .leading, spacing: 12) {

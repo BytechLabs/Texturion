@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +25,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
@@ -199,10 +200,10 @@ internal fun NumberHoursDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = !pending && loaded is LoadState.Ready,
                 onClick = {
-                    val current = (loaded as? LoadState.Ready)?.value ?: return@TextButton
+                    val current = (loaded as? LoadState.Ready)?.value ?: return@Button
                     coroutines.launch {
                         pending = true
                         error = null
@@ -224,7 +225,7 @@ internal fun NumberHoursDialog(
             ) { Text(t("common.save")) }
         },
         dismissButton = {
-            TextButton(enabled = !pending, onClick = onDismiss) { Text(t("common.cancel")) }
+            SecondaryButton(enabled = !pending, onClick = onDismiss) { Text(t("common.cancel")) }
         },
     )
 }
@@ -250,7 +251,7 @@ private fun InheritHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            TextButton(enabled = enabled, onClick = onUseWorkspace) {
+            SecondaryButton(enabled = enabled, onClick = onUseWorkspace, compact = true) {
                 Text(
                     t("settingsMore.inheritUse"),
                     style = MaterialTheme.typography.bodySmall,

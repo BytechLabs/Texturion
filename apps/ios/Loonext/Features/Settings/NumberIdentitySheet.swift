@@ -196,7 +196,8 @@ struct NumberIdentitySheet: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore() }
-                        .font(.caption)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(pending)
                 }
             }
@@ -239,7 +240,8 @@ struct NumberIdentitySheet: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore() }
-                        .font(.caption)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(pending)
                 }
                 Toggle("", isOn: $mctbEnabled)
@@ -268,7 +270,8 @@ struct NumberIdentitySheet: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore("voicemail_greeting_id") }
-                        .font(.caption)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(pending)
                 }
             }
@@ -321,7 +324,8 @@ struct NumberIdentitySheet: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore("after_hours_calls") }
-                        .font(.caption)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(pending)
                 }
             }
@@ -364,7 +368,8 @@ struct NumberIdentitySheet: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore("ring_strategy") }
-                        .font(.caption)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(pending)
                 }
             }
@@ -393,7 +398,8 @@ struct NumberIdentitySheet: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore("ring_seconds") }
-                        .font(.caption)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(pending)
                 }
             }

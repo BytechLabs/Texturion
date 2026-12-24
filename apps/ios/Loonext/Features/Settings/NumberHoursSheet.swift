@@ -123,7 +123,8 @@ struct NumberHoursSheet: View {
                     .foregroundStyle(.secondary)
             } else {
                 Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore() }
-                    .font(.caption)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(pending)
             }
         }

@@ -253,32 +253,35 @@ private struct NumberCard: View {
             statusBody
 
             if manageable {
-                HStack(spacing: 12) {
+                WrappingRows(spacing: 8) {
                     if canManage {
                         Button(
                             AppStrings.translate(
                                 appLocale, "settingsMore.numberIdentityTitle"
                             )
                         ) { managingIdentity = true }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         // #307: a SECOND entry rather than more rows in the
                         // first sheet — when the line is open is a different
                         // question, asked at a different time.
                         Button(
                             AppStrings.translate(appLocale, "settingsMore.numberHoursTitle")
                         ) { managingHours = true }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         Button(
                             AppStrings.translate(appLocale, "settingsMore.whoCanUse")
                         ) { managingAccess = true }
-                            .font(.subheadline)
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                     }
                     if canRelease && releasable {
                         Button(
                             AppStrings.translate(appLocale, "settingsMore.release")
                         ) { releasing = true }
-                            .font(.subheadline)
-                            .foregroundStyle(BrandColor.destructive)
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.secondary(BrandColor.destructive))
+                            .controlSize(.small)
                     }
                 }
                 .padding(.top, 6)

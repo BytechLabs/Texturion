@@ -118,7 +118,8 @@ struct PhoneList: View {
                         draftPhone = ""
                         adding = false
                     }
-                    .font(.golos(13, weight: .semibold))
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(
                         draftPhone.trimmingCharacters(in: .whitespaces).isEmpty
                     )
@@ -127,8 +128,8 @@ struct PhoneList: View {
                         draftLabel = ""
                         draftPhone = ""
                     }
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted600)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
             } else {
                 Button {
@@ -136,13 +137,11 @@ struct PhoneList: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "plus")
-                            .font(.scaled(IconSize.small, weight: .semibold))
                         Text(AppStrings.translate(appLocale, "contactsTasks.phoneAddAnother"))
-                            .font(.golos(13))
                     }
-                    .foregroundStyle(BrandColor.muted600)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
     }

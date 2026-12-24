@@ -1,5 +1,6 @@
 package com.loonext.android.features.contacts
 
+import androidx.compose.material3.Button
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.layout.Arrangement
 import com.loonext.android.ui.common.AddChip
@@ -16,13 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +35,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ContactTag
 import com.loonext.android.core.model.MergedFrom
 import com.loonext.android.core.model.Tag
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
@@ -114,21 +114,24 @@ fun ContactTagsRow(
                     val shown = unattached.filter {
                         typed.isBlank() || it.name.contains(typed.trim(), ignoreCase = true)
                     }
-                    for (tag in shown.take(8)) {
-                        TextButton(
-                            onClick = {
-                                picking = false
-                                onAdd(tag.id, null)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(tag.name, modifier = Modifier.fillMaxWidth())
+                    FlowRow(
+                        Modifier.padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (tag in shown.take(8)) {
+                            SecondaryButton(
+                                onClick = {
+                                    picking = false
+                                    onAdd(tag.id, null)
+                                },
+                                compact = true,
+                            ) { Text(tag.name) }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     enabled = typed.isNotBlank(),
                     onClick = {
                         picking = false
@@ -139,7 +142,7 @@ fun ContactTagsRow(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { picking = false }) { Text(t("common.cancel")) }
+                SecondaryButton(onClick = { picking = false }) { Text(t("common.cancel")) }
             },
         )
     }
@@ -181,7 +184,7 @@ fun MergedFromRow(
             modifier = Modifier.weight(1f).spokenAs(line),
         )
         if (canUnmerge) {
-            TextButton(onClick = { confirming = true }) {
+            SecondaryButton(onClick = { confirming = true }, compact = true) {
                 Text(t("contactsTasks.unmergeAction"))
             }
         }

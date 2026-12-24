@@ -6,9 +6,9 @@ import org.junit.Test
 /**
  * #733: a view has one filled primary. On the phones a "view" is one composable
  * function: a screen, a card, a dialog or a sheet each own a single filled
- * button (or the [MainActionButton] circle), and an empty state's action is an
- * outline button, never a filled one. A material3 `Button(` is filled;
- * `OutlinedButton`, `TextButton` and [LinkButton] are not.
+ * button (or the [MainActionButton] circle), and an empty state's action is a
+ * [SecondaryButton], never a filled one. A material3 `Button(` is filled;
+ * [SecondaryButton] and [LinkButton] are not.
  *
  * Fails on a function that draws a second filled button, or an [EmptyState]
  * whose action is filled, unless the roster says why the two never show at the
@@ -40,7 +40,8 @@ class OneFilledPrimaryGuardTest {
             GuardException("features/settings/PortCards.kt", perFunction, 2, "Submit and Fix-and-resubmit belong to different port statuses, and the dialog's Check and Start are two steps of one dialog."),
             GuardException("features/settings/RegistrationForm.kt", perFunction, 1, "Edit details is what shows before the form opens; Save is what shows after. They never share the screen."),
             GuardException("features/settings/TwoFactorCard.kt", perFunction, 1, "The passkey branch and the authenticator-only branch are alternatives; the other action is outline."),
-            GuardException("features/settings/GreetingRecorderControls.kt", perFunction, 1, "Stop and Use this recording are two states of one recorder; one shows at a time."),
+            GuardException("features/settings/GreetingRecorderControls.kt", perFunction, 2, "Stop and Save are two states of one recorder, and Call me is in the dialog over it."),
+            GuardException("features/compose/SendLater.kt", perFunction, 1, "The date and the time are two steps of one picker."),
             GuardException("features/settings/WebsiteWidgetCard.kt", perFunction, 1, "Copy stays while the inline confirmation to rotate the snippet shows; the confirmation is the step the person is on."),
         ),
     )
@@ -50,12 +51,46 @@ class OneFilledPrimaryGuardTest {
     @Test fun `G-2 every named exception still matches`() = guard.rosterIsClosed()
     @Test fun `G-3 every exception gives a reason`() = guard.everyExceptionGivesAReason()
 
-    /** Material's own has a grey label and a hairline that can't be seen on a card. */
-    @Test fun `outlined buttons are the app's own`() {
-        val material = MainSourceScan.files
-            .filter { it.path != "ui/common/OutlinedButton.kt" }
-            .filter { source -> source.imports.any { it.startsWith("import androidx.compose.material3.OutlinedButton") } }
+    /** Material's own have a grey label inside a hairline, or nothing around the label at all. */
+    @Test fun `outlined, tonal and text buttons are the app's own`() {
+        val own = setOf("ui/common/SecondaryButton.kt", "ui/common/ConfirmDialog.kt")
+        val material = Regex("""import androidx\.compose\.material3\.(Outlined|FilledTonal|Elevated|Text)Button""")
+        val others = MainSourceScan.files
+            .filter { source -> source.path !in own && source.imports.any(material::matches) }
             .map { it.path }
-        assertEquals("import com.loonext.android.ui.common.OutlinedButton", emptyList<String>(), material)
+        assertEquals("use SecondaryButton from ui.common", emptyList<String>(), others)
+    }
+
+    @Test fun `underlined links only follow a sentence, and an action is a button`() {
+        val linked = MainSourceScan.files.filter { Regex("""(?<!fun )\bLinkButton\(""").containsMatchIn(it.text) }.map { it.path }
+        assertEquals(
+            listOf(
+                "features/compose/Composer.kt",
+                "features/settings/BillingSection.kt",
+                "features/settings/CloseWorkspaceCard.kt",
+                "features/settings/UsageSection.kt",
+                "features/setup/PlanStep.kt",
+            ),
+            linked.sorted(),
+        )
+    }
+
+    @Test fun `words that can be pressed look like a button`() {
+        val pressable = Regex("""\.(?:clickable|combinedClickable)\b""")
+        val bare = MainSourceScan.files.associate { source ->
+            source.path to MainSourceScan.calls(source.text, "Text").count { call ->
+                pressable.containsMatchIn(call) && !call.contains("fillMaxWidth") && !call.contains(".background(")
+            }
+        }.filterValues { it > 0 }
+        assertEquals(WORDS_THAT_OPEN_THEMSELVES, bare)
+    }
+
+    private companion object {
+        /** The file's name opens the photo's markup, a photo that failed retries, and a transcript belongs to its row. */
+        val WORDS_THAT_OPEN_THEMSELVES = mapOf(
+            "features/compose/Composer.kt" to 1,
+            "features/thread/MessageBubbles.kt" to 1,
+            "ui/common/VoicemailTranscript.kt" to 1,
+        )
     }
 }

@@ -16,10 +16,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import com.loonext.android.ui.common.ChoiceChip
+import com.loonext.android.ui.common.SecondaryButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -206,9 +207,10 @@ fun PhotoMarkupSheet(
                             onClick = { tool = option },
                         )
                     }
-                    TextButton(
+                    SecondaryButton(
                         onClick = { marks = marks.dropLast(1) },
                         enabled = marks.isNotEmpty(),
+                        compact = true,
                     ) {
                         Text(t(PhotoMarkup.UNDO_KEY))
                     }
@@ -226,7 +228,7 @@ fun PhotoMarkupSheet(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     saving = true
                     // Off the main thread: encoding a 12-megapixel photo is enough
@@ -243,7 +245,7 @@ fun PhotoMarkupSheet(
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancel, enabled = !saving) { Text(t("common.cancel")) }
+            SecondaryButton(onClick = onCancel, enabled = !saving) { Text(t("common.cancel")) }
         },
     )
 }

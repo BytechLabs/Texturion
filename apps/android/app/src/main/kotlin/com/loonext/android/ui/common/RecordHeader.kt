@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +70,7 @@ fun RecordHeader(
 /** The action row's way to the record's own screen: a label and a chevron. */
 @Composable
 fun RecordOpenLink(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
+    SecondaryButton(onClick = onClick, compact = true) {
         Text(label)
         Icon(
             Icons.AutoMirrored.Outlined.KeyboardArrowRight,

@@ -1,13 +1,11 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Box
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.InlineError
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem

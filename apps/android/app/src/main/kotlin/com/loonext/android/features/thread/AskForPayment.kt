@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +39,7 @@ import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.payments.Payments
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -141,12 +141,13 @@ fun AskForPayment(
     var idempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
 
     if (!open) {
-        TextButton(
+        SecondaryButton(
             onClick = {
                 haptics.tap()
                 open = true
             },
-            modifier = modifier.padding(start = 8.dp, top = 2.dp),
+            modifier = modifier.padding(start = 16.dp, top = 2.dp),
+            compact = true,
         ) {
             Icon(
                 Icons.Outlined.RequestQuote,
@@ -301,7 +302,7 @@ fun AskForPayment(
                     fontWeight = FontWeight.Medium,
                 )
             }
-            TextButton(onClick = { open = false }, enabled = !sending) {
+            SecondaryButton(onClick = { open = false }, enabled = !sending) {
                 Text(t("common.cancel"))
             }
         }

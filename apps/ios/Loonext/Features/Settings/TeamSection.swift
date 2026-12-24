@@ -280,21 +280,16 @@ private struct MemberRow: View {
                     }
                 }
                 if member.deactivated_at == nil || canRemove {
-                    HStack(spacing: 16) {
-                        // #348: the access model was complete and entirely invisible.
-                        // Quiet and text-only, because it answers a question rather
-                        // than being an action, and the row already carries a role menu.
+                    HStack(spacing: 8) {
                         if member.deactivated_at == nil {
                             Button(t("settingsMore.numbersLink")) { showingAccess = true }
-                                .font(.footnote)
-                                .foregroundStyle(BrandColor.muted500)
-                                .buttonStyle(.plain)
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                         }
                         if canRemove {
                             Button(t("settingsMore.remove")) { removing = true }
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                                 .disabled(busy)
                         }
                     }
@@ -620,79 +615,78 @@ private struct PendingInviteRow: View {
 
     var body: some View {
         let expired = isExpired(invite)
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(invite.email)
-                    .font(.callout)
-                Text(
-                    t(
-                        "settingsMore.invitePending",
-                        [
-                            "role": roleLabel(invite.role, appLocale),
-                            "when": expired
-                                ? t("settingsMore.inviteExpired")
-                                : t(
-                                    "settingsMore.inviteExpires",
-                                    ["date": expiryDate(invite.expires_at)]
-                                ),
-                        ]
-                    )
+        VStack(alignment: .leading, spacing: 2) {
+            Text(invite.email)
+                .font(.callout)
+            Text(
+                t(
+                    "settingsMore.invitePending",
+                    [
+                        "role": roleLabel(invite.role, appLocale),
+                        "when": expired
+                            ? t("settingsMore.inviteExpired")
+                            : t(
+                                "settingsMore.inviteExpires",
+                                ["date": expiryDate(invite.expires_at)]
+                            ),
+                    ]
                 )
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                // #521: what was said, shown back. There is no edit path by
-                // design, because an invite that has gone out is a thing
-                // somebody has read, so seeing it is the only way to know what
-                // it says.
-                //
-                // Ruled and in full ink, not another grey footnote. The line
-                // directly above it is bookkeeping (a role and an expiry date)
-                // and these are a colleague's own words to a person; set in the
-                // same weight and colour they read as one more field of the
-                // record. The rule is the device the emailed invitation and the
-                // joining orientation both already put around this sentence, so
-                // it is recognisably the same quotation in all three places.
-                if let note = invite.note, !note.isBlank {
-                    Text(note)
-                        .font(.footnote)
-                        .foregroundStyle(BrandColor.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, 10)
-                        // An overlay takes the height of what it sits on, so
-                        // the rule matches however many lines the note runs to.
-                        .overlay(alignment: .leading) {
-                            Capsule()
-                                .fill(BrandColor.olive)
-                                .frame(width: 3)
-                        }
-                        .padding(.top, 8)
-                }
+            )
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            // #521: what was said, shown back. There is no edit path by
+            // design, because an invite that has gone out is a thing
+            // somebody has read, so seeing it is the only way to know what
+            // it says.
+            //
+            // Ruled and in full ink, not another grey footnote. The line
+            // directly above it is bookkeeping (a role and an expiry date)
+            // and these are a colleague's own words to a person; set in the
+            // same weight and colour they read as one more field of the
+            // record. The rule is the device the emailed invitation and the
+            // joining orientation both already put around this sentence, so
+            // it is recognisably the same quotation in all three places.
+            if let note = invite.note, !note.isBlank {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(BrandColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 10)
+                    // An overlay takes the height of what it sits on, so
+                    // the rule matches however many lines the note runs to.
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(BrandColor.olive)
+                            .frame(width: 3)
+                    }
+                    .padding(.top, 8)
+            }
+            WrappingRows(spacing: 8) {
                 if invite.allowed_actions?.contains("resend") == true {
                     Button(t("settingsMore.resendInvite")) { resend() }
-                        .font(.subheadline)
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(resending || revoking)
                 }
-            }
-            Spacer()
-            if !expired {
-                Button(t("settingsMore.copyLink")) {
-                    copyToClipboard(inviteLink(invite.id))
-                    scope.showMessage(t("settingsMore.inviteLinkCopied"))
+                if !expired {
+                    Button(t("settingsMore.copyLink")) {
+                        copyToClipboard(inviteLink(invite.id))
+                        scope.showMessage(t("settingsMore.inviteLinkCopied"))
+                    }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
-                .font(.subheadline)
-                .buttonStyle(.borderless)
+                // #722: no revoke where the server will not take it.
+                if invite.allowed_actions.allows("revoke") {
+                    Button(
+                        revoking ? t("settingsMore.revoking") : t("settingsMore.revoke")
+                    ) { revoke() }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
+                        .disabled(revoking || resending)
+                }
             }
-            // #722: no revoke where the server will not take it.
-            if invite.allowed_actions.allows("revoke") {
-                Button(
-                    revoking ? t("settingsMore.revoking") : t("settingsMore.revoke")
-                ) { revoke() }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .buttonStyle(.borderless)
-                    .disabled(revoking || resending)
-            }
+            .padding(.top, 8)
         }
         .padding(.vertical, 8)
     }

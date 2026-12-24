@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.Column
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.SecondaryButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
-import com.loonext.android.ui.common.OutlinedButton
 import kotlinx.coroutines.launch
 
 /** What has to be typed. Fixed, unambiguous, and not a name we might change. */
@@ -65,17 +64,20 @@ fun DeleteAccountCard(scope: SettingsScope, onDeleted: () -> Unit) {
         description = t("settings.deleteIntro"),
     ) {
         when {
-            !expanded -> OutlinedButton(onClick = {
-                expanded = true
-                loading = true
-                error = null
-                coroutines.launch {
-                    runCatching { scope.repo.accountDeletionPreview() }
-                        .onSuccess { preview = it }
-                        .onFailure { error = previewFailed }
-                    loading = false
-                }
-            }) { Text(t("settings.deleteAction")) }
+            !expanded -> SecondaryButton(
+                onClick = {
+                    expanded = true
+                    loading = true
+                    error = null
+                    coroutines.launch {
+                        runCatching { scope.repo.accountDeletionPreview() }
+                            .onSuccess { preview = it }
+                            .onFailure { error = previewFailed }
+                        loading = false
+                    }
+                },
+                color = MaterialTheme.colorScheme.error,
+            ) { Text(t("settings.deleteAction")) }
 
             loading -> Text(
                 t("settings.deleteChecking"),

@@ -79,33 +79,41 @@ struct ToastView: View {
     let notice: ThreadNotice
     let onDismiss: @MainActor () -> Void
     var body: some View {
-        HStack(spacing: 12) {
-            Text(notice.text)
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.ink)
-                .lineLimit(2)
-            if let label = notice.actionLabel {
-                Button(label) {
-                    notice.action?()
-                    onDismiss()
-                }
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-            }
-            // #710: a delete notice also leads to the Trash.
-            if let trashLabel = notice.trashLabel {
-                Button(trashLabel) {
-                    AppRouter.shared.openTrash = true
-                    onDismiss()
-                }
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { content }
+            VStack(alignment: .leading, spacing: 8) { content }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.regularMaterial, in: Capsule())
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .padding(.horizontal, 24)
         .onTapGesture { onDismiss() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        Text(notice.text)
+            .font(.golos(12.5))
+            .foregroundStyle(BrandColor.ink)
+            .lineLimit(2)
+        if notice.actionLabel != nil || notice.trashLabel != nil {
+            HStack(spacing: 8) {
+                if let label = notice.actionLabel {
+                    Button(label) {
+                        notice.action?()
+                        onDismiss()
+                    }
+                }
+                // #710: a delete notice also leads to the Trash.
+                if let trashLabel = notice.trashLabel {
+                    Button(trashLabel) {
+                        AppRouter.shared.openTrash = true
+                        onDismiss()
+                    }
+                }
+            }
+            .buttonStyle(.secondary)
+            .controlSize(.small)
+        }
     }
 }

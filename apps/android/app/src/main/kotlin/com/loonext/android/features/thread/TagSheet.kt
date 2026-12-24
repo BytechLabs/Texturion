@@ -2,6 +2,7 @@ package com.loonext.android.features.thread
 
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.clickable
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadError
@@ -22,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -137,13 +137,14 @@ internal fun TagManageSheet(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextButton(
+                        SecondaryButton(
                             enabled = plan != null && !blocked,
                             onClick = {
                                 haptics.confirm()
                                 plan?.let(onAttach)
                                 input = ""
                             },
+                            compact = true,
                         ) {
                             Text(if (creating) t("thread.create") else t("thread.add"))
                         }
@@ -156,13 +157,14 @@ internal fun TagManageSheet(
                     if (suggestion != null && !suggestion.exact &&
                         suggestion.tag.id !in attachedIds
                     ) {
-                        TextButton(
+                        SecondaryButton(
                             onClick = {
                                 haptics.confirm()
                                 onAttach(TagAttachPlan.Existing(suggestion.tag))
                                 input = ""
                             },
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            compact = true,
                         ) {
                             Text(t("thread.didYouMean", "name" to suggestion.tag.name))
                         }

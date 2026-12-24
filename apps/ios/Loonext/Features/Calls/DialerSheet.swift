@@ -278,7 +278,7 @@ struct DialerSheet: View {
                     VStack(spacing: 4) {
                         Link(t("contactsTasks.callWithPhone"), destination: url)
                             .font(.golos(14, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
+                            .buttonStyle(.filled)
                         if code == "911" || code == "112" {
                             Text(t("contactsTasks.emergencyCallsUnavailable"))
                                 .font(.golos(11))
@@ -335,10 +335,9 @@ struct DialerSheet: View {
                         onOpenContacts()
                     } label: {
                         Label(t("contactsTasks.contactsTitle"), systemImage: "person.2")
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.muted700)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
                 Spacer()
                 if let contactId = target?.contactId, let onOpenContact {
@@ -347,10 +346,9 @@ struct DialerSheet: View {
                         onOpenContact(contactId)
                     } label: {
                         Text(t("contactsTasks.openContact"))
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 } else if target == nil, let onAddContact, let addTarget = dialable {
                     Button {
                         onAddContact(addTarget)
@@ -359,10 +357,9 @@ struct DialerSheet: View {
                             t("contactsTasks.addContact"),
                             systemImage: "person.badge.plus"
                         )
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
             }
             .padding(.horizontal, 24)

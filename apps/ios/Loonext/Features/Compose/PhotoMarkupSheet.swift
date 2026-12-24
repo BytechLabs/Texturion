@@ -133,7 +133,8 @@ struct PhotoMarkupSheet: View {
                     Button(AppStrings.translate(appLocale, PhotoMarkup.undoKey)) {
                         _ = marks.popLast()
                     }
-                        .font(.golos(12.5))
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(marks.isEmpty)
                     Spacer(minLength: 0)
                 }

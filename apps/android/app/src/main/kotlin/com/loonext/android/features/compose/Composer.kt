@@ -5,10 +5,11 @@ import com.loonext.android.ui.common.IconSize
 import android.Manifest
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.EmptyState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.SearchField
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadError
@@ -69,7 +70,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Arrangement
@@ -958,12 +958,12 @@ fun ThreadComposer(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         for (minutes in OnMyWay.PRESETS) {
-                            OutlinedButton(onClick = {
+                            SecondaryButton(onClick = {
                                 choosing = false
                                 sendOnMyWay(minutes)
                             }) { Text(OnMyWay.presetLabel(minutes)) }
                         }
-                        TextButton(onClick = { choosing = false }) { Text(t("common.cancel")) }
+                        SecondaryButton(onClick = { choosing = false }) { Text(t("common.cancel")) }
                     }
                     // What the next tap does, said before it is tapped.
                     Text(
@@ -973,9 +973,10 @@ fun ThreadComposer(
                     )
                 }
             } else {
-                TextButton(
+                SecondaryButton(
                     onClick = { choosing = true },
-                    modifier = Modifier.padding(start = 8.dp, top = 2.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 2.dp),
+                    compact = true,
                 ) { Text(t(OnMyWay.Copy.ACTION)) }
             }
         }
@@ -1276,13 +1277,12 @@ fun ThreadComposer(
                             )
                         }
                     } else {
-                        TextButton(onClick = { attachMenuOpen = true }) {
-                            Text(t("thread.modeNote"), color = NoteAmber.ink())
+                        SecondaryButton(onClick = { attachMenuOpen = true }, color = NoteAmber.ink(), compact = true) {
+                            Text(t("thread.modeNote"))
                             Icon(
                                 Icons.Filled.ArrowDropDown,
                                 contentDescription = null,
                                 modifier = Modifier.size(IconSize.Small),
-                                tint = NoteAmber.ink(),
                             )
                         }
                     }
@@ -1614,12 +1614,7 @@ private fun ReplySuggestionsRow(
                 // a draft reads nicely is what turns a bounded per-message cost
                 // into an unbounded one, for an answer that is a starting point
                 // you edit anyway. The next set comes when the thread moves.
-                Text(
-                    t("thread.dismiss"),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = onDismiss),
-                )
+                SecondaryButton(onClick = onDismiss, compact = true) { Text(t("thread.dismiss")) }
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -1664,14 +1659,7 @@ private fun ReplySuggestionsRow(
         // the gap is felt: the drafts are on screen and vaguer than they need
         // to be. The setting exists either way; almost nobody goes looking.
         if (!loading && businessUnknown && onTellLou != null) {
-            Text(
-                t("thread.louNeedsBusiness"),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .clickable(onClick = onTellLou),
-            )
+            LinkButton(onClick = onTellLou) { Text(t("thread.louNeedsBusiness")) }
         }
     }
 }

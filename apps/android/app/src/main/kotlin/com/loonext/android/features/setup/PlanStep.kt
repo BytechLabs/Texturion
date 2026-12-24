@@ -49,6 +49,7 @@ import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -207,7 +208,7 @@ private fun ColumnScope.PlanFields(
         enabled = enabled,
     )
     Note(t("setup.plansInclude"))
-    LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }, flush = true) { Text(t("setup.fairUse")) }
+    LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }) { Text(t("setup.fairUse")) }
 
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -224,7 +225,7 @@ private fun ColumnScope.PlanFields(
             }
         }
         if (offer.movingNumber == null) {
-            LinkButton(onClick = onChangeNumber, enabled = enabled, flush = true) { Text(t("setup.change")) }
+            SecondaryButton(onClick = onChangeNumber, enabled = enabled, compact = true) { Text(t("setup.change")) }
         }
     }
 

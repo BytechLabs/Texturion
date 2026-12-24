@@ -10,17 +10,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +44,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.JoiningNote
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.theme.BrandColor
 import kotlinx.coroutines.launch
 
@@ -230,31 +230,26 @@ fun MemberOrientation(
             }
         },
         confirmButton = {
-            if (last) {
-                // The one screen that reaches past the app. `ask` fires the
-                // system prompt and records that we asked, so the standalone
-                // primer never repeats it — and it is a no-op on a phone where
-                // the question is already answered, which is what makes the
-                // second label honest rather than a lie about what the button
-                // does.
-                TextButton(onClick = { ask.ask(); finish() }) {
-                    Text(
-                        if (ask.askable) {
-                            t("shell.notificationsTurnOn")
-                        } else {
-                            t("shell.orientationStartWorking")
+            // The last screen reaches past the app. `ask` fires the system prompt and
+            // records that we asked, so the standalone primer never repeats it. It does
+            // nothing where the question is already answered, so the label says so.
+            Button(onClick = { if (last) { ask.ask(); finish() } else index += 1 }) {
+                Text(
+                    t(
+                        when {
+                            !last -> "shell.orientationNext"
+                            ask.askable -> "shell.notificationsTurnOn"
+                            else -> "shell.orientationStartWorking"
                         },
-                    )
-                }
-            } else {
-                TextButton(onClick = { index += 1 }) { Text(t("shell.orientationNext")) }
+                    ),
+                )
             }
         },
         dismissButton = {
             // Skippable from the very first screen, per the Acceptance line. A
             // flow you must finish to escape is a wall, and this one guards
             // nothing.
-            TextButton(onClick = { finish() }) {
+            SecondaryButton(onClick = { finish() }, compact = true) {
                 Text(
                     if (last && ask.askable) {
                         t("shell.notificationsNotNow")

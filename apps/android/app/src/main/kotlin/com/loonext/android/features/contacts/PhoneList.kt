@@ -21,7 +21,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 
 /**
@@ -170,18 +170,20 @@ fun PhoneList(
                 modifier = Modifier.padding(top = 4.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(
+                SecondaryButton(
                     onClick = {
                         val phone = draftPhone.trim()
-                        if (phone.isEmpty()) return@TextButton
+                        if (phone.isEmpty()) return@SecondaryButton
                         onAdd(draftLabel.trim().ifEmpty { null }, phone)
                         draftLabel = ""
                         draftPhone = ""
                         adding = false
                     },
                     enabled = draftPhone.isNotBlank(),
+                    compact = true,
                 ) { Text(t("contactsTasks.add")) }
-                TextButton(
+                SecondaryButton(
+                    compact = true,
                     onClick = {
                         adding = false
                         draftLabel = ""

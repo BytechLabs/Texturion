@@ -224,8 +224,7 @@ struct MemberOrientationSheet: View {
                     ),
                     action: onFinished
                 )
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.secondary)
                 Spacer()
                 if last {
                     Button(

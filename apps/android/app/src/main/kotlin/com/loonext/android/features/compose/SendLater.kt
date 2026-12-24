@@ -1,6 +1,8 @@
 package com.loonext.android.features.compose
 
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.Button
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
@@ -16,7 +18,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -202,11 +203,11 @@ fun SendLaterPicker(
             DatePickerDialog(
                 onDismissRequest = onDismiss,
                 confirmButton = {
-                    TextButton(
+                    Button(
                         enabled = dateState.selectedDateMillis != null,
                         onClick = {
                             val millis = dateState.selectedDateMillis
-                                ?: return@TextButton
+                                ?: return@Button
                             pickedDate = Instant.ofEpochMilli(millis)
                                 .atZone(ZoneOffset.UTC)
                                 .toLocalDate()
@@ -215,7 +216,7 @@ fun SendLaterPicker(
                     ) { Text(t("thread.next")) }
                 },
                 dismissButton = {
-                    TextButton(onClick = onDismiss) { Text(t("common.cancel")) }
+                    SecondaryButton(onClick = onDismiss) { Text(t("common.cancel")) }
                 },
             ) { DatePicker(state = dateState) }
         }
@@ -265,7 +266,7 @@ fun SendLaterPicker(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         // #539: resolved against whichever clock is selected. The
                         // digits do not change; what they mean does.
                         val at = wallInstant(
@@ -282,7 +283,7 @@ fun SendLaterPicker(
                     }) { Text(t("thread.schedule")) }
                 },
                 dismissButton = {
-                    TextButton(onClick = onDismiss) { Text(t("common.cancel")) }
+                    SecondaryButton(onClick = onDismiss) { Text(t("common.cancel")) }
                 },
             )
         }

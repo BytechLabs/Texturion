@@ -44,7 +44,7 @@ fun LoadError(
 ) {
     val sentence = message ?: t("common.loadFailed")
     val next: (@Composable () -> Unit)? = action ?: onRetry?.let { retry ->
-        { OutlinedButton(onClick = retry) { Text(t("common.retry")) } }
+        { SecondaryButton(onClick = retry) { Text(t("common.retry")) } }
     }
     val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     when (variant) {

@@ -9,22 +9,31 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.font) private var font
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .font(controlSize == .small ? .golos(13, weight: .semibold) : font)
             .foregroundStyle(label)
             .padding(padding)
             .background(fill, in: Capsule())
-            .contentShape(Capsule())
+            .contentShape(TouchArea())
             .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
     }
 
     private var padding: EdgeInsets {
         switch controlSize {
         case .large: EdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20)
-        case .small: EdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
+        case .small: EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12)
         default: EdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14)
         }
+    }
+}
+
+/// At least 44 points high, without moving anything around the button.
+private struct TouchArea: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: 0, dy: min(0, (rect.height - 44) / 2)))
     }
 }
 

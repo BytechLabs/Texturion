@@ -401,7 +401,8 @@ struct RegistrationForm: View {
             Spacer(minLength: 8)
             if !showsTextFields {
                 Button(text("settingsMore.changeCarrierTexts")) { changesTexts = true }
-                    .font(.golos(15, weight: .medium))
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .frame(minHeight: 44)
                     .disabled(saving)
             }

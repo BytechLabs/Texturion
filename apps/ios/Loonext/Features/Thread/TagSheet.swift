@@ -85,20 +85,16 @@ struct ThreadTagsRow: View {
                 Button(action: onManage) {
                     HStack(spacing: 4) {
                         Image(systemName: "tag")
-                            .font(.scaled(IconSize.small))
                         Text(
                             AppStrings.translate(
                                 appLocale,
                                 tags.isEmpty ? "thread.addTag" : "thread.tags"
                             )
                         )
-                        .font(.golos(11, weight: .medium))
                     }
-                    .foregroundStyle(BrandColor.muted500)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .accessibilityLabel(
                     AppStrings.translate(
                         appLocale,
@@ -213,8 +209,9 @@ struct TagManageSheet: View {
                                 creating ? "thread.create" : "thread.add"
                             )
                         )
-                        .font(.subheadline.weight(.medium))
                     }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(plan == nil || blocked)
                 }
 
@@ -236,9 +233,9 @@ struct TagManageSheet: View {
                                 ["name": suggestion.tag.name]
                             )
                         )
-                        .font(.subheadline)
-                        .foregroundStyle(BrandColor.olive)
                     }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
 
                 if blocked {

@@ -293,7 +293,8 @@ struct BookingSheet: View {
 
     private func linkButton(_ title: String, action: @escaping @MainActor () -> Void) -> some View {
         Button(title, action: action)
-            .font(.golos(14, weight: .medium))
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             .frame(minHeight: 44)
     }
 

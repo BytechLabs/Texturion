@@ -262,9 +262,8 @@ private struct BusinessIdentificationCard: View {
                 }
             }
             Button(t("settingsMore.manageRegistration")) { onOpenNumbers() }
-                .font(.golos(13, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .frame(minHeight: 44)
         }
     }

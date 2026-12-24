@@ -32,7 +32,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalTime
@@ -378,7 +378,7 @@ internal fun TimeButton(
     var picking by remember { mutableStateOf(false) }
     val time = LocalTime.parse(value)
     val clock = TimestampFormat.clock(time, LocalAppLocale.current)
-    OutlinedButton(
+    SecondaryButton(
         onClick = { picking = true },
         enabled = enabled,
         modifier = modifier.semantics { contentDescription = "$label $clock" },

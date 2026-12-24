@@ -6,13 +6,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -32,6 +32,7 @@ import com.loonext.android.core.model.ScheduleDecisionSnapshot
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.tasks.parseInstant
 import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.SecondaryButton
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -89,32 +90,36 @@ internal fun ScheduleDecisionsCard(
                         ScheduleSnapshot(t("calendarFeed.providerSchedule", "provider" to provider), snapshot)
                     }
                 }
-                FlowRow {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val enabled = pendingId == null
                     if (row.state == "conflict" && "resolve_conflict" in row.allowed_actions) {
-                        TextButton(enabled = enabled, onClick = { resolve(row, ScheduleDecisionRequest("use_app")) }) {
+                        SecondaryButton(enabled = enabled, onClick = { resolve(row, ScheduleDecisionRequest("use_app")) }) {
                             Text(t("calendarFeed.useLoonext"))
                         }
                         if (row.provider_condition == "conflict") {
-                            TextButton(enabled = enabled, onClick = { resolve(row, ScheduleDecisionRequest("use_calendar")) }) {
+                            SecondaryButton(enabled = enabled, onClick = { resolve(row, ScheduleDecisionRequest("use_calendar")) }) {
                                 Text(t("calendarFeed.useCalendar"))
                             }
                         }
                     }
                     if (row.state == "event_removed" && "resolve_event_removed" in row.allowed_actions) {
-                        TextButton(enabled = enabled, onClick = { resolve(row, ScheduleDecisionRequest("cancelled")) }) {
+                        SecondaryButton(
+                            enabled = enabled,
+                            color = MaterialTheme.colorScheme.error,
+                            onClick = { resolve(row, ScheduleDecisionRequest("cancelled")) },
+                        ) {
                             Text(t("calendarFeed.cancelJob"))
                         }
-                        TextButton(enabled = enabled && row.zone != null, onClick = { moving = row }) {
+                        SecondaryButton(enabled = enabled && row.zone != null, onClick = { moving = row }) {
                             Text(t("calendarFeed.movedJob"))
                         }
                     }
                     if (row.allowed_actions.any { it == "resolve_conflict" || it == "resolve_event_removed" }) {
-                        TextButton(enabled = enabled, onClick = { resolve(row, ScheduleDecisionRequest("not_sure")) }) {
+                        SecondaryButton(enabled = enabled, onClick = { resolve(row, ScheduleDecisionRequest("not_sure")) }) {
                             Text(t("calendarFeed.notSure"))
                         }
                     }
-                    TextButton(onClick = { onOpenTask(row.task.id) }) { Text(t("calendarFeed.openTask")) }
+                    SecondaryButton(onClick = { onOpenTask(row.task.id) }) { Text(t("calendarFeed.openTask")) }
                 }
                 if (failedId == row.id) {
                     Text(t("calendarFeed.resolutionFailed"), color = MaterialTheme.colorScheme.error)
@@ -179,11 +184,11 @@ private fun MovedSchedulePicker(due: String?, zone: ZoneId, onDismiss: () -> Uni
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton = {
-                TextButton(enabled = dates.selectedDateMillis != null, onClick = {
+                Button(enabled = dates.selectedDateMillis != null, onClick = {
                     pickedDate = dates.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                 }) { Text(t("contactsTasks.next")) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(t("common.cancel")) } },
+            dismissButton = { SecondaryButton(onClick = onDismiss) { Text(t("common.cancel")) } },
         ) { DatePicker(state = dates) }
     } else {
         val time = rememberTimePickerState(initialHour = starting.hour, initialMinute = starting.minute)

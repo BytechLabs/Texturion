@@ -22,12 +22,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,7 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,6 +92,7 @@ import com.loonext.android.features.compose.icon
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.tasks.ReferenceSource
 import com.loonext.android.features.tasks.ReferenceText
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.common.VoicemailTranscript
@@ -335,7 +333,7 @@ fun MessageBubble(
             val links = message.promoted_tasks.orEmpty()
             if (links.size > 1 && onOpenTask != null) {
                 Column {
-                    links.forEach { link -> TextButton(onClick = { onOpenTask(link.id) }) { Text(link.title) } }
+                    links.forEach { link -> SecondaryButton(onClick = { onOpenTask(link.id) }, compact = true) { Text(link.title) } }
                 }
             }
             MessageMetaLine(
@@ -620,26 +618,25 @@ fun PendingBubble(
             modifier = Modifier.padding(top = 3.dp),
         )
         if (pending.queued || pending.blockedReason != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // "Send now" leads because it is what the person wants in every
                 // case that put a control here: the bars came back, the cap
                 // reset, the old message still matters.
-                TextButton(
+                SecondaryButton(
                     onClick = onSendNow,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    modifier = Modifier.touchTarget().heightIn(min = 32.dp),
+                    modifier = Modifier.touchTarget(),
+                    compact = true,
                 ) {
                     Text(t("thread.sendNow"), style = MaterialTheme.typography.labelSmall)
                 }
-                TextButton(
+                SecondaryButton(
+                    compact = true,
                     onClick = onDelete,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    modifier = Modifier.touchTarget().heightIn(min = 32.dp),
+                    modifier = Modifier.touchTarget(),
                 ) {
                     Text(
                         t("common.delete"),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

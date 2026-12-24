@@ -38,7 +38,7 @@ struct InvitedStep: View {
                 joinButton(invite)
             }
             InlineError(setup.joinFailure)
-            SetupLink(title: text("shell.setUpOwnBusiness"), action: onSetUpOwn)
+            SetupButton(title: text("shell.setUpOwnBusiness"), action: onSetUpOwn)
         }
         .refreshable { await onRefresh() }
     }
@@ -53,7 +53,7 @@ struct InvitedStep: View {
         if invite.id == setup.invites.first?.id {
             PrimaryButton(title: title, enabled: canJoin, action: join)
         } else {
-            SetupLink(title: title, action: join)
+            SetupButton(title: title, action: join)
                 .disabled(!canJoin)
         }
     }

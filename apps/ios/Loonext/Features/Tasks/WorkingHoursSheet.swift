@@ -29,7 +29,8 @@ struct WorkingHoursSheet: View {
                     InlineError(failure)
                     if person.own_hours {
                         Button(text("contactsTasks.planCompanyHours")) { save(nil) }
-                            .font(.golos(14, weight: .medium))
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .frame(minHeight: 44)
                             .disabled(saving)
                             .padding(.top, 10)

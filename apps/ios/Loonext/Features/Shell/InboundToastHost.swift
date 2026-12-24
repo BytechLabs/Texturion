@@ -146,10 +146,9 @@ struct InboundToastHost: View {
                         onView(toast.conversationId)
                     } label: {
                         Text(AppStrings.translate(appLocale, "shell.toastView"))
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)

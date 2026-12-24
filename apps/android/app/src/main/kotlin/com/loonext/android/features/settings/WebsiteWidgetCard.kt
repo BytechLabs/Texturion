@@ -13,7 +13,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -140,7 +139,7 @@ fun WebsiteWidgetCard(
         description = t("settings.widgetBlurb"),
     ) {
         if (!open) {
-            OutlinedButton(onClick = {
+            SecondaryButton(onClick = {
                 haptics.tap()
                 open = true
             }) {
@@ -182,7 +181,7 @@ fun WebsiteWidgetCard(
                 Text(t("settings.widgetCopy"))
             }
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = {
+            SecondaryButton(onClick = {
                 haptics.tap()
                 confirming = true
             }) {
@@ -219,7 +218,7 @@ fun WebsiteWidgetCard(
                     Text(t("settings.widgetRotateConfirm"))
                 }
                 Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { confirming = false }) {
+                SecondaryButton(onClick = { confirming = false }) {
                     Text(t("common.cancel"))
                 }
             }

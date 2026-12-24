@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,10 +23,11 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -81,9 +82,9 @@ fun LeadSourceNameForm(
             keyboardActions = KeyboardActions(onDone = { if (canSubmit) submit() }),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::submit, enabled = canSubmit) { Text(submitLabel) }
-            LinkButton(onClick = onClose) { Text(t("common.cancel")) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SecondaryButton(onClick = ::submit, enabled = canSubmit, compact = true) { Text(submitLabel) }
+            SecondaryButton(onClick = onClose, compact = true) { Text(t("common.cancel")) }
         }
         problem?.let { InlineError(it) }
     }

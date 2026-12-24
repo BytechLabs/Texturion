@@ -5,7 +5,7 @@ struct ScheduleDecisionsSection: View {
     let companyId: String
     let refreshKey: Int
     let onChanged: @MainActor () -> Void
-    let onHasDecisions: @MainActor (Bool) -> Void
+    let onShown: @MainActor (Bool) -> Void
 
     @Environment(\.appLocale) private var appLocale
     @State private var rows: [ScheduleDecision] = []
@@ -21,7 +21,7 @@ struct ScheduleDecisionsSection: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if loadFailed {
                 LoadError(message: text("calendarFeed.attentionLoadFailed"), variant: .inline) { retry += 1 }
             } else if !visible.isEmpty {
@@ -37,7 +37,7 @@ struct ScheduleDecisionsSection: View {
             }
         }
         .task(id: "\(companyId)/\(refreshKey)/\(retry)") { await load() }
-        .onChange(of: rows.isEmpty, initial: true) { _, empty in onHasDecisions(!empty) }
+        .onChange(of: loadFailed || !visible.isEmpty, initial: true) { _, isShown in onShown(isShown) }
         .sheet(item: $moving) { decision in
             if let zone = decision.timeZone {
                 MovedScheduleSheet(decision: decision, timeZone: zone) { picked in

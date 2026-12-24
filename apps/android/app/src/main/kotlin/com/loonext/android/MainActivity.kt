@@ -1,5 +1,6 @@
 package com.loonext.android
 
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.IconSize
 import android.content.Intent
@@ -34,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -84,7 +84,7 @@ import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.update.UpdatePrompt
 import com.loonext.android.core.update.UpdateState
 import com.loonext.android.features.contacts.showContactTrashUndo
-import com.loonext.android.ui.common.TrashSnackbarHost
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.features.auth.AuthCallbacks
 import com.loonext.android.features.auth.AuthFlow
 import com.loonext.android.features.auth.AuthViewModel
@@ -1334,7 +1334,7 @@ private fun ReadyShell(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 24.dp),
         )
-        TrashSnackbarHost(
+        AppSnackbarHost(
             state = contactTrash,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
         )
@@ -1388,7 +1388,7 @@ private fun RegistrationSetupBanner(step: String?, role: String?, onOpen: () -> 
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(message, style = MaterialTheme.typography.bodySmall)
             if (MemberRole.has(role, Capability.NUMBERS_MANAGE)) {
-                TextButton(onClick = onOpen) { Text(t("shell.regFinishRegistration")) }
+                SecondaryButton(onClick = onOpen, compact = true) { Text(t("shell.regFinishRegistration")) }
             }
         }
     }
@@ -1408,7 +1408,7 @@ private fun TwoFactorDeadlineBanner(company: CompanyView?, onOpen: () -> Unit) {
                 t("shell.mfaSetupDeadline", "when" to deadline),
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextButton(onClick = onOpen) { Text(t("shell.mfaSetupAction")) }
+            SecondaryButton(onClick = onOpen, compact = true) { Text(t("shell.mfaSetupAction")) }
         }
     }
 }

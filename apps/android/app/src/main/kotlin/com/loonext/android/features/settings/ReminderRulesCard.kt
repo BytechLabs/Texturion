@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,7 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.core.i18n.AppStrings
@@ -155,7 +154,7 @@ fun ReminderRulesCard(scope: SettingsScope) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (canEdit && !dirty && suggested.isNotEmpty()) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { draft = suggested.map { it.copy(enabled = true) } },
                     modifier = Modifier.padding(top = 10.dp),
                 ) { Text(t("settingsMore.remindersSetUp")) }
@@ -177,7 +176,7 @@ fun ReminderRulesCard(scope: SettingsScope) {
         }
 
         if (canEdit && draft.isNotEmpty() && draft.size < cap) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = {
                     val free = AppointmentReminders.OFFSET_CHOICES
                         .firstOrNull { choice ->
@@ -203,7 +202,7 @@ fun ReminderRulesCard(scope: SettingsScope) {
                 Button(onClick = { commit() }, enabled = !saving) {
                     Text(t("settingsMore.remindersSave"))
                 }
-                TextButton(onClick = { draft = saved }) {
+                SecondaryButton(onClick = { draft = saved }) {
                     Text(t("settingsMore.discard"))
                 }
             }
@@ -251,7 +250,9 @@ private fun ReminderRuleRow(
                 onCheckedChange = { onChange(rule.copy(enabled = it)) },
             )
             if (canEdit) {
-                TextButton(onClick = onRemove) { Text(t("settingsMore.remove")) }
+                SecondaryButton(onClick = onRemove, compact = true, color = MaterialTheme.colorScheme.error) {
+                    Text(t("settingsMore.remove"))
+                }
             }
         }
         OutlinedTextField(

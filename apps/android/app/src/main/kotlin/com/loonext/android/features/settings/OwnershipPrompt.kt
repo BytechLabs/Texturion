@@ -1,9 +1,7 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Column
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperCard
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -222,14 +221,14 @@ fun OwnershipPrompt(scope: SettingsScope, onChanged: () -> Unit) {
                     }
 
                     HandoverPrompt.BACKUP_STANDING -> {
-                        OutlinedButton(onClick = { confirming = true }, enabled = !busy) {
+                        SecondaryButton(onClick = { confirming = true }, enabled = !busy) {
                             Text(t("settingsMore.askTakeOver"))
                         }
                     }
                 }
                 val cancelLabel = handoverPromptCancelLabel(kind, locale)
                 if (cancelLabel != null && current.can_cancel) {
-                    LinkButton(
+                    SecondaryButton(
                         onClick = {
                             run(
                                 AppStrings.translate(

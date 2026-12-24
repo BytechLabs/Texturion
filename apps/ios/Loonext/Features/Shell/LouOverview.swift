@@ -126,12 +126,9 @@ private struct LouSkillCard: View {
                 if !feature.enabled && canTurnOn && skill != nil {
                     Button(action: onOpenSettings) {
                         Text(t("shell.louTurnOn"))
-                            .font(.golos(14, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .accessibilityLabel(t("shell.louTurnOnAria", ["name": name]))
                 }
             }

@@ -126,10 +126,9 @@ struct MfaGateView: View {
                     openURL(url)
                 } label: {
                     Text(AppStrings.translate(appLocale, "shell.mfaOpenAuthenticator"))
-                        .font(.golos(13, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .padding(.top, 14)
                 Text(secret)
                     .font(.golos(12).monospaced())
@@ -172,10 +171,9 @@ struct MfaGateView: View {
                                 : "shell.mfaNoAuthenticator"
                         )
                     )
-                    .font(.golos(12.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .padding(.top, 16)
             }
 
@@ -189,10 +187,9 @@ struct MfaGateView: View {
     private var signOutButton: some View {
         Button(action: onSignOut) {
             Text(AppStrings.translate(appLocale, "shell.signOut"))
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.muted600)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.secondary)
+        .controlSize(.small)
     }
 
     private var codeField: some View {

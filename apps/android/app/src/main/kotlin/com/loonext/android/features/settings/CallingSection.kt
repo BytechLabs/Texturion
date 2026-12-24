@@ -3,12 +3,11 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Column
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.PaperIconButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
 import kotlinx.serialization.json.JsonObject
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -687,7 +685,7 @@ private fun AfterHoursCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = onOpenHours, modifier = Modifier.padding(top = 10.dp)) {
+            SecondaryButton(onClick = onOpenHours, modifier = Modifier.padding(top = 10.dp)) {
                 Text(t("settings.afterHoursSetHours"))
             }
         }
@@ -896,7 +894,7 @@ private fun CallerIdCard(
                     Text(if (saving) t("common.saving") else t("common.save"))
                 }
                 Spacer(Modifier.width(8.dp))
-                LinkButton(
+                SecondaryButton(
                     onClick = { editing = false },
                     enabled = !saving,
                 ) { Text(t("common.cancel")) }
@@ -921,7 +919,7 @@ private fun CallerIdCard(
                     }
                 }
                 if (canEdit) {
-                    LinkButton(
+                    SecondaryButton(
                         onClick = {
                             draft = company.caller_id_effective.orEmpty()
                             error = null

@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +18,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +46,7 @@ import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -244,6 +245,7 @@ internal fun PushSetting(
     if (!enabled || phone == PhonePushState.On) return
     Row(
         Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -260,7 +262,7 @@ internal fun PushSetting(
         if (phone == PhonePushState.Off) {
             Button(onClick = onTurnOnHere) { Text(t("contactsTasks.notifTurnOn")) }
         } else if (phone == PhonePushState.Blocked) {
-            TextButton(onClick = onTurnOnHere) { Text(t("contactsTasks.notifOpenSettings")) }
+            SecondaryButton(onClick = onTurnOnHere) { Text(t("contactsTasks.notifOpenSettings")) }
         }
     }
 }

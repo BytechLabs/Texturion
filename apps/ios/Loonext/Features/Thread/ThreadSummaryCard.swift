@@ -186,9 +186,8 @@ struct ThreadSummaryCard: View {
                 AppStrings.translate(appLocale, "thread.summaryHide"),
                 action: onHide
             )
-                .buttonStyle(.plain)
-                .font(.golos(11.5, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
         }
     }
 

@@ -1,6 +1,5 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -8,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.showOpen
 
 /**
@@ -38,5 +38,5 @@ fun TaskNoticeHost(
             }
         }
     }
-    SnackbarHost(snackbar, modifier = modifier)
+    AppSnackbarHost(snackbar, modifier = modifier)
 }

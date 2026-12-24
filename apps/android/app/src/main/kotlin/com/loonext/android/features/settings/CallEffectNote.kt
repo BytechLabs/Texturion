@@ -1,11 +1,9 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +19,7 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.callEffectCount
+import com.loonext.android.ui.common.SecondaryButton
 
 /**
  * #725: a setting that ends or redirects calls says how many it touched, and
@@ -55,9 +54,9 @@ fun CallEffectNote(scope: SettingsScope, reason: String, modifier: Modifier = Mo
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(
+        SecondaryButton(
             onClick = { scope.graph.pendingCallReason.value = reason },
-            modifier = Modifier.heightIn(min = 48.dp),
+            compact = true,
         ) { Text(t("settingsMore.callEffectView")) }
     }
 }

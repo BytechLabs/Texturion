@@ -1,6 +1,7 @@
 package com.loonext.android.features.contacts
 
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.SecondaryButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,7 +102,7 @@ fun AddressList(
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 } else {
-                    TextButton(onClick = { onMakePrimary(entry.id) }) {
+                    SecondaryButton(onClick = { onMakePrimary(entry.id) }, compact = true) {
                         Text(
                             t("contactsTasks.addressMakePrimary"),
                             style = MaterialTheme.typography.labelSmall,
@@ -147,18 +147,20 @@ fun AddressList(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(
+                SecondaryButton(
                     onClick = {
                         val address = draftAddress.trim()
-                        if (address.isEmpty()) return@TextButton
+                        if (address.isEmpty()) return@SecondaryButton
                         onAdd(draftLabel.trim().ifEmpty { null }, address)
                         draftLabel = ""
                         draftAddress = ""
                         adding = false
                     },
                     enabled = draftAddress.isNotBlank(),
+                    compact = true,
                 ) { Text(t("contactsTasks.add")) }
-                TextButton(
+                SecondaryButton(
+                    compact = true,
                     onClick = {
                         adding = false
                         draftLabel = ""

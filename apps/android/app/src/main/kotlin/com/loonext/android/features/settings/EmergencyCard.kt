@@ -30,7 +30,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.IconSize
 import kotlin.coroutines.cancellation.CancellationException
@@ -227,7 +227,7 @@ private fun EmergencyWords(
                 placeholder = { Text(t("settings.emergencyAddWordPlaceholder")) },
             )
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(
+            SecondaryButton(
                 enabled = !saving && draft.isNotBlank(),
                 onClick = ::addWord,
             ) { Text(t("settings.emergencyAddWordAction")) }

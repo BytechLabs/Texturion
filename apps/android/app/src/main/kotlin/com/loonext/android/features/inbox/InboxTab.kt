@@ -1,11 +1,13 @@
 package com.loonext.android.features.inbox
 
+import androidx.compose.material3.Button
 import com.loonext.android.core.model.RestoredRecord
 import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperIconButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.CountPill
 import com.loonext.android.ui.common.IconSize
@@ -79,13 +81,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -203,7 +203,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TextButton
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.asButton
@@ -1745,7 +1744,7 @@ private fun InboxList(
             )
         }
 
-        SnackbarHost(
+        AppSnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter).padding(bottom = MAIN_ACTION_SIZE + 8.dp),
         )
@@ -1768,12 +1767,11 @@ private fun InboxScheduledLink(scheduledCount: Int, onClick: () -> Unit) {
         1 -> t("inbox.scheduledOneAria")
         else -> t("inbox.scheduledManyAria", "count" to scheduledCount.toString())
     }
-    TextButton(
+    SecondaryButton(
         onClick = onClick,
         modifier = Modifier
-            .heightIn(min = 48.dp)
-            .padding(start = 12.dp)
             .semantics { contentDescription = label },
+        compact = true,
     ) {
         Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(IconSize.Default))
         Spacer(Modifier.width(8.dp))
@@ -2463,32 +2461,14 @@ private fun TagChip(tag: Tag) {
 @Composable
 private fun FilterResetControl(active: Boolean, onReset: () -> Unit) {
     val haptics = rememberHaptics()
-    Text(
-        t("inbox.filtersReset"),
-        style = MaterialTheme.typography.labelMedium.copy(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-        ),
-        color = if (active) {
-            MaterialTheme.colorScheme.secondary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    SecondaryButton(
+        onClick = {
+            haptics.tap()
+            onReset()
         },
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .clip(CircleShape)
-            .then(
-                if (active) {
-                    Modifier.clickable {
-                        haptics.tap()
-                        onReset()
-                    }
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-    )
+        enabled = active,
+        compact = true,
+    ) { Text(t("inbox.filtersReset")) }
 }
 
 @Composable
@@ -2811,18 +2791,8 @@ private fun SearchSurface(
                 bold = true,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                t("common.cancel"),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onCancel)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            )
+            Spacer(Modifier.width(8.dp))
+            SecondaryButton(onClick = onCancel, compact = true) { Text(t("common.cancel")) }
         }
         Spacer(Modifier.height(13.dp))
         SegmentedControl(
@@ -3372,9 +3342,10 @@ private fun BulkSelectionBar(
             // The escalation ladder: the page first, then the filter. Never one
             // "select all" that quietly means whichever of the two it feels like.
             if (showSelectLoaded) {
-                TextButton(
+                SecondaryButton(
                     onClick = { controller.selectAllLoaded() },
                     enabled = !running,
+                    compact = true,
                 ) {
                     Text(
                         t("inbox.bulkSelectAllLoaded", "count" to loadedIds.size.toString()),
@@ -3382,14 +3353,15 @@ private fun BulkSelectionBar(
                 }
             }
             if (selection.canEscalate(loadedIds, hasMore = controller.hasMorePages)) {
-                TextButton(
+                SecondaryButton(
                     onClick = { controller.selectAllMatchingFilter() },
                     enabled = !running,
+                    compact = true,
                 ) { Text(t("inbox.bulkSelectAllMatching")) }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         controller.runBulk(
                             "mark_read",
@@ -3399,7 +3371,7 @@ private fun BulkSelectionBar(
                     },
                     enabled = !running,
                 ) { Text(t("inbox.bulkMarkRead")) }
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         controller.runBulk(
                             action = "set_status",
@@ -3410,7 +3382,7 @@ private fun BulkSelectionBar(
                     },
                     enabled = !running,
                 ) { Text(t("inbox.bulkClose")) }
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         controller.runBulk(
                             action = "set_spam",
@@ -3665,7 +3637,7 @@ private fun SaveViewSheet(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = name.isNotBlank() && !saving,
                 onClick = {
                     saving = true
@@ -3676,7 +3648,7 @@ private fun SaveViewSheet(
                 },
             ) { Text(if (saving) t("inbox.viewSaving") else t("common.save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t("common.cancel")) } },
+        dismissButton = { SecondaryButton(onClick = onDismiss) { Text(t("common.cancel")) } },
     )
 }
 

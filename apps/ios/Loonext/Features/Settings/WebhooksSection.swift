@@ -69,7 +69,8 @@ struct WebhooksSectionView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Button(words("webhooks.testAction")) { Task { await load() } }
-                        .font(.footnote)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                 }
             } else if !loaded {
                 Text(words("webhooks.savingAction"))
@@ -81,7 +82,8 @@ struct WebhooksSectionView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Button(words("webhooks.addAction")) { adding = true }
-                        .font(.footnote)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                 }
             } else {
                 ForEach(endpoints) { endpoint in
@@ -106,7 +108,8 @@ struct WebhooksSectionView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         Button(words("webhooks.addAction")) { adding = true }
-                            .font(.footnote)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(atCap)
                         if atCap {
                             Text(
@@ -252,7 +255,7 @@ private struct SigningKeyCard: View {
             Text(secret)
                 .font(.caption.monospaced())
                 .textSelection(.enabled)
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button(
                     AppStrings.translate(
                         appLocale,
@@ -262,9 +265,11 @@ private struct SigningKeyCard: View {
                     UIPasteboard.general.string = secret
                     copied = true
                 }
-                .font(.footnote)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 Button(AppStrings.translate(appLocale, "webhooks.secretDone"), action: onDone)
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
         }
     }
@@ -327,14 +332,16 @@ private struct AddWebhookCard: View {
                 }
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button(
                     words(saving ? "webhooks.savingAction" : "webhooks.saveAction")
                 ) { Task { await save() } }
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(saving || url.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button(words("webhooks.cancelAction"), action: onCancel)
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
         }
     }
@@ -429,30 +436,35 @@ private struct WebhookEndpointCard: View {
                 EmptyView()
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button(
                     words(testing ? "webhooks.testSending" : "webhooks.testAction")
                 ) { Task { await runTest() } }
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(testing)
                 Button(
                     words(endpoint.active ? "webhooks.pauseAction" : "webhooks.resumeAction")
                 ) { Task { await setActive(!endpoint.active) } }
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button(words("webhooks.deliveriesAction")) {
                     showDeliveries.toggle()
                     if showDeliveries { Task { await loadDeliveries() } }
                 }
-                .font(.footnote)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 Button(words("webhooks.rotateAction")) { confirmRotate = true }
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 Button(words("webhooks.deleteAction"), role: .destructive) {
                     confirmDelete = true
                 }
-                .font(.footnote)
+                .buttonStyle(.secondary(BrandColor.destructive))
+                .controlSize(.small)
             }
 
             if showDeliveries {

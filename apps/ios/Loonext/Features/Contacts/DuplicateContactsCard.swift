@@ -274,24 +274,17 @@ struct MergeContactsSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Spacer()
                 Button(AppStrings.translate(appLocale, "common.cancel")) { dismiss() }
-                    .buttonStyle(.plain)
-                    .font(.golos(12, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted600)
+                    .buttonStyle(.secondary)
                     .disabled(saving)
                 Button(
                     saving
                         ? AppStrings.translate(appLocale, "contactsTasks.merging")
                         : AppStrings.translate(appLocale, "contactsTasks.merge")
                 ) { merge() }
-                    .buttonStyle(.plain)
-                    .font(.golos(12, weight: .semibold))
-                    .foregroundStyle(BrandColor.paper)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .background(BrandColor.ink, in: Capsule())
+                    .buttonStyle(.filled)
                     .disabled(saving)
             }
             .padding(.top, 4)

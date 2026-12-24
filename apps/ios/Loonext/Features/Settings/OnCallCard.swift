@@ -76,7 +76,8 @@ struct OnCallCard: View {
                         Button(
                             AppStrings.translate(appLocale, "settingsMore.onCallEndShift")
                         ) { end(live.id) }
-                            .font(.footnote)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(busy)
                     }
                 }
@@ -113,7 +114,8 @@ struct OnCallCard: View {
                             Button(
                                 AppStrings.translate(appLocale, "settingsMore.remove")
                             ) { end(shift.id) }
-                                .font(.footnote)
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                                 .disabled(busy)
                         }
                     }

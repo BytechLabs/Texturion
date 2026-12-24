@@ -277,9 +277,8 @@ struct ContactsTab: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let noticeUndo, notice == noticeUndo.notice {
                         Button(Toast.undoLabel(appLocale)) { takeBack(noticeUndo) }
-                            .buttonStyle(.plain)
-                            .font(.golos(11.5, weight: .semibold))
-                            .foregroundStyle(BrandColor.muted700)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                     }
                 }
                 .padding(.horizontal, 18)
@@ -597,9 +596,8 @@ struct ContactsTab: View {
                                 ) {
                                     loadMore()
                                 }
-                                .buttonStyle(.plain)
-                                .font(.golos(12, weight: .semibold))
-                                .foregroundStyle(BrandColor.olive)
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .disabled(loadingMore)
@@ -665,9 +663,8 @@ struct ContactsTab: View {
 
                 if debouncedQ.isEmpty, !deviceExpanded, matches.count > devicePreviewRows {
                     Button(t("contactsTasks.showAllFromPhone")) { deviceExpanded = true }
-                        .buttonStyle(.plain)
-                        .font(.golos(12, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 10)
                 }
@@ -682,9 +679,8 @@ struct ContactsTab: View {
                     Button(t("contactsTasks.showMyPhoneContacts")) {
                         Task { deviceAuthorized = await DeviceContactsAccess.request() }
                     }
-                    .buttonStyle(.plain)
-                    .font(.golos(12, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .padding(.horizontal, 4)
                     .padding(.top, 8)
                 } else {
@@ -1451,7 +1447,8 @@ private struct ImportReportSheet: View {
         HStack {
             Spacer()
             Button(AppStrings.translate(appLocale, "contactsTasks.done")) { dismiss() }
-                .tint(BrandColor.olive)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -1518,7 +1515,8 @@ private struct ImportRefusedSheet: View {
             HStack {
                 Spacer()
                 Button(AppStrings.translate(appLocale, "contactsTasks.done")) { dismiss() }
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)

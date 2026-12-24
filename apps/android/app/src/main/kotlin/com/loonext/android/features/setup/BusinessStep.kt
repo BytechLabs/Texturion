@@ -36,7 +36,7 @@ import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.areaCodeOf
 import com.loonext.android.features.settings.normalizeNanpInput
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -152,13 +152,13 @@ internal fun BusinessStep(
                 enabled = !saving,
             )
         }
-        LinkButton(
+        SecondaryButton(
             onClick = {
                 bringsNumber = !bringsNumber
                 error = null
             },
             enabled = !saving,
-            flush = true,
+            compact = true,
         ) { Text(t(if (bringsNumber) "setup.useNewNumber" else "setup.useOwnNumber")) }
         InlineError(error)
         Button(onClick = ::submit, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), enabled = !saving) {

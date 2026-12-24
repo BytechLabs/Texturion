@@ -3,7 +3,7 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Column
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.InlineError
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
@@ -328,7 +327,7 @@ private fun ChangeEmailBlock(scope: SettingsScope, authClient: SettingsAuthClien
     val locale = LocalAppLocale.current
 
     if (!editing) {
-        OutlinedButton(onClick = { editing = true }) { Text(t("settingsMore.changeEmail")) }
+        SecondaryButton(onClick = { editing = true }) { Text(t("settingsMore.changeEmail")) }
         return
     }
     Column {
@@ -401,7 +400,7 @@ private fun ChangePasswordBlock(scope: SettingsScope, authClient: SettingsAuthCl
 
     if (!editing) {
         Column {
-            OutlinedButton(onClick = { editing = true }) {
+            SecondaryButton(onClick = { editing = true }) {
                 Text(
                     if (hasPassword) t("settings.passwordChangeAction") else t("settings.passwordSetAction"),
                 )
@@ -539,6 +538,8 @@ private fun linkedAccountsName(accounts: List<String>): String? {
 @Composable
 private fun SignOutCard(onSignOut: () -> Unit) {
     SettingsCard(title = t("settingsMore.signOut"), anchor = "sign-out") {
-        OutlinedButton(onClick = onSignOut) { Text(t("settingsMore.signOutThisDevice")) }
+        SecondaryButton(onClick = onSignOut, color = MaterialTheme.colorScheme.error) {
+            Text(t("settingsMore.signOutThisDevice"))
+        }
     }
 }

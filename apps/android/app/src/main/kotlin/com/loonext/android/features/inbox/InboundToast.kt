@@ -1,7 +1,7 @@
 package com.loonext.android.features.inbox
 
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.showOpen
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,5 +94,5 @@ fun InboundMessageToastHost(
         }
     }
 
-    SnackbarHost(snackbar, modifier = modifier)
+    AppSnackbarHost(snackbar, modifier = modifier)
 }

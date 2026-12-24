@@ -33,10 +33,10 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
@@ -158,8 +158,8 @@ fun NumberPicker(
                 typed.isNotEmpty() && found.value.isEmpty() -> Quiet(t("numberPicker.noMatch"))
 
                 else -> found.value.forEach { place ->
-                    LinkButton(onClick = { search = place.code }, enabled = enabled, flush = true) {
-                        Text("(${place.code}) ${place.region}", Modifier.fillMaxWidth())
+                    SecondaryButton(onClick = { search = place.code }, enabled = enabled, compact = true) {
+                        Text("(${place.code}) ${place.region}")
                     }
                 }
             }
@@ -212,12 +212,12 @@ private fun Numbers(
                 enabled = enabled,
             )
             if (numbers.size > shown) {
-                LinkButton(onClick = { shown += NUMBERS_PER_MORE }, enabled = enabled, flush = true) {
+                SecondaryButton(onClick = { shown += NUMBERS_PER_MORE }, enabled = enabled, compact = true) {
                     Text(t("numberPicker.more"))
                 }
             }
             if (digits == null) {
-                LinkButton(onClick = { onDigits("") }, enabled = enabled, flush = true) { Text(t("numberPicker.byDigits")) }
+                SecondaryButton(onClick = { onDigits("") }, enabled = enabled, compact = true) { Text(t("numberPicker.byDigits")) }
             } else {
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { if (digits.isEmpty()) focus.requestFocus() }
@@ -308,7 +308,7 @@ fun NumberPickerDialog(
             }
         },
         dismissButton = {
-            LinkButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
+            SecondaryButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
         },
     )
 }

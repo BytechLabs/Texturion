@@ -82,11 +82,7 @@ struct TaskAddLabel: View {
                 .font(.scaled(IconSize.small))
                 .accessibilityHidden(true)
             Text(title)
-                .font(.golos(14))
         }
-        .foregroundStyle(BrandColor.muted600)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
     }
 }
 

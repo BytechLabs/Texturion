@@ -62,7 +62,7 @@ struct BusinessStep: View {
             InlineError(nameError)
             numberField
                 .padding(.top, 16)
-            SetupLink(title: text(bringsNumber ? "setup.useNewNumber" : "setup.useOwnNumber")) {
+            SetupButton(title: text(bringsNumber ? "setup.useNewNumber" : "setup.useOwnNumber")) {
                 bringsNumber.toggle()
                 error = nil
             }

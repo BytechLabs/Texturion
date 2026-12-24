@@ -94,7 +94,8 @@ struct ClosedDatesCard: View {
             Spacer()
             if canEdit {
                 Button(t("settings.closedDatesRemove")) { remove(entry) }
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(saving)
             }
         }
@@ -209,6 +210,7 @@ private struct ClosureForm: View {
                 ) { save() }
                     .buttonStyle(.filled)
                 Button(t("common.cancel")) { onCancel() }
+                    .buttonStyle(.secondary)
             }
         }
         .disabled(saving)

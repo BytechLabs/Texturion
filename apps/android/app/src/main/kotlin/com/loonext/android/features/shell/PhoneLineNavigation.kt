@@ -9,7 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +32,7 @@ import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.ScreenTitle
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.Segment
@@ -163,13 +163,13 @@ private fun LouActivity(graph: AppGraph, companyId: String, lineId: String?, onO
             loaded.data.isEmpty() -> Text(t("shell.louActivityEmpty"))
         }
         loaded?.data?.forEach { call ->
-            TextButton(onClick = { onOpenCall(call.call_session_id) }) {
+            SecondaryButton(onClick = { onOpenCall(call.call_session_id) }, compact = true) {
                 Text(call.contact_name ?: call.caller_name ?: formatPhone(call.caller_e164))
             }
         }
         loaded?.next_cursor?.let { next ->
             if (next != cursor) {
-                TextButton(onClick = { cursor = next }) { Text(t("contactsTasks.showMore")) }
+                SecondaryButton(onClick = { cursor = next }, compact = true) { Text(t("contactsTasks.showMore")) }
             }
         }
     }

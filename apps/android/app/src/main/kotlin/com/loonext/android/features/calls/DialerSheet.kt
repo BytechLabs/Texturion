@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -57,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.TextButton
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -68,6 +65,7 @@ import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.PreviewHarness
 import com.loonext.android.ui.common.ResponsivePreviews
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.phoneNumberCopyAction
@@ -345,21 +343,13 @@ fun DialerSheet(
 
                         // #183 part 2: the clear rationale + opt-in when device
                         // correlation is off. Tapping re-requests READ_CONTACTS.
-                        onDeviceContactsGranted != null && !deviceContactsGranted -> Text(
-                            t("contactsTasks.matchNamesFromContacts"),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptics.tap()
-                                    requestContacts()
-                                }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                        onDeviceContactsGranted != null && !deviceContactsGranted -> SecondaryButton(
+                            onClick = {
+                                haptics.tap()
+                                requestContacts()
+                            },
+                            compact = true,
+                        ) { Text(t("contactsTasks.matchNamesFromContacts")) }
                     }
                 }
 
@@ -446,7 +436,7 @@ fun DialerSheet(
                     val callInteraction = remember { MutableInteractionSource() }
                     if (serviceCode != null) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            TextButton(onClick = {
+                            SecondaryButton(compact = true, onClick = {
                                 try {
                                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", serviceCode, null)))
                                 } catch (_: ActivityNotFoundException) {
@@ -526,7 +516,7 @@ fun DialerSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onOpenContacts != null) {
-                            TextButton(onClick = {
+                            SecondaryButton(compact = true, onClick = {
                                 haptics.tap()
                                 onDismiss()
                                 onOpenContacts()
@@ -549,7 +539,7 @@ fun DialerSheet(
 
                         val openId = target?.contactId
                         when {
-                            openId != null && onOpenContact != null -> TextButton(onClick = {
+                            openId != null && onOpenContact != null -> SecondaryButton(compact = true, onClick = {
                                 haptics.tap()
                                 onDismiss()
                                 onOpenContact(openId)
@@ -561,7 +551,8 @@ fun DialerSheet(
                                 )
                             }
 
-                            addTarget != null && onAddContact != null -> TextButton(
+                            addTarget != null && onAddContact != null -> SecondaryButton(
+                                compact = true,
                                 onClick = {
                                     haptics.tap()
                                     onAddContact(addTarget)

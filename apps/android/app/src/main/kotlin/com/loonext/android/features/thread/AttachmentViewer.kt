@@ -32,7 +32,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +68,7 @@ import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.SecondaryButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -172,7 +172,7 @@ internal fun AttachmentViewer(
                             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
                             shape = MaterialTheme.shapes.medium,
                         ) {
-                            TextButton(onClick = { attempt++ }) { Text(t("thread.mediaRetry")) }
+                            SecondaryButton(onClick = { attempt++ }, compact = true) { Text(t("thread.mediaRetry")) }
                         }
                     }
                 }
@@ -190,10 +190,11 @@ internal fun AttachmentViewer(
                             )
                         }
                         val reset = t("thread.resetZoom")
-                        TextButton(
+                        SecondaryButton(
                             enabled = zoom > 1f,
                             onClick = { zoom = 1f },
                             modifier = Modifier.semantics { contentDescription = reset },
+                            compact = true,
                         ) {
                             Text("${(zoom * 100).toInt()}%")
                         }
@@ -340,7 +341,7 @@ internal fun AttachmentSaveButton(
         }
     }
     if (withLabel || failed) {
-        TextButton(onClick = onSave, enabled = !saving) {
+        SecondaryButton(onClick = onSave, enabled = !saving, compact = true) {
             Text(if (saving) t("thread.savingAttachment") else label)
         }
     } else if (onDelete != null) {

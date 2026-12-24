@@ -2,16 +2,16 @@ package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.loonext.android.core.i18n.t
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -31,7 +31,7 @@ internal fun DayField(
 ) {
     Column(modifier) {
         ReadOnlyLine(label)
-        OutlinedButton(
+        SecondaryButton(
             onClick = onClick,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
@@ -62,15 +62,15 @@ internal fun DayPicker(
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = state.selectedDateMillis != null,
                 onClick = {
-                    val millis = state.selectedDateMillis ?: return@TextButton
+                    val millis = state.selectedDateMillis ?: return@Button
                     onPick(utcDay(millis).toString())
                 },
             ) { Text(t("settingsMore.useThisDay")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t("common.cancel")) } },
+        dismissButton = { SecondaryButton(onClick = onDismiss) { Text(t("common.cancel")) } },
     ) { DatePicker(state = state) }
 }
 

@@ -127,7 +127,6 @@ struct ContactPanelSheet: View {
                                 systemImage: "phone"
                             )
                         }
-                        .font(.golos(13, weight: .medium))
                         .buttonStyle(.secondary)
                         .controlSize(.small)
                         .disabled(calling)

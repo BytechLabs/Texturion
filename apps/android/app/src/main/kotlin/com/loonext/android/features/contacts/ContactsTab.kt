@@ -1,5 +1,7 @@
 package com.loonext.android.features.contacts
 
+import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.SelectField
@@ -57,7 +59,6 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -67,11 +68,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -948,12 +947,8 @@ private fun ContactListScreen(
                                                 .padding(vertical = 8.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            TextButton(
+                                            SecondaryButton(
                                                 enabled = !loadingMore,
-                                                colors = ButtonDefaults.textButtonColors(
-                                                    contentColor =
-                                                    MaterialTheme.colorScheme.onSurfaceVariant,
-                                                ),
                                                 onClick = {
                                                     loadingMore = true
                                                     scope.launch {
@@ -968,6 +963,7 @@ private fun ContactListScreen(
                                                         }
                                                     }
                                                 },
+                                                compact = true,
                                             ) {
                                                 Text(
                                                     if (loadingMore) {
@@ -1057,7 +1053,7 @@ private fun ContactListScreen(
                                                 .padding(vertical = 8.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            TextButton(onClick = { deviceExpanded = true }) {
+                                            SecondaryButton(onClick = { deviceExpanded = true }, compact = true) {
                                                 Text(t("contactsTasks.showAllFromPhone"))
                                             }
                                         }
@@ -1100,7 +1096,7 @@ private fun ContactListScreen(
                 .align(Alignment.BottomEnd)
                 .padding(end = 18.dp, bottom = 10.dp),
         )
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     if (createOpen) {
@@ -1255,7 +1251,7 @@ private fun DeviceContactsHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 3.dp),
             )
-            TextButton(onClick = onGrant, modifier = Modifier.padding(top = 2.dp)) {
+            SecondaryButton(onClick = onGrant, modifier = Modifier.padding(top = 2.dp), compact = true) {
                 Text(t("contactsTasks.showMyPhoneContacts"))
             }
         }
@@ -1452,12 +1448,10 @@ private fun ListFooter(
             }
         }
         if (onExport != null) {
-            TextButton(
+            SecondaryButton(
                 enabled = !exporting,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
                 onClick = onExport,
+                compact = true,
             ) {
                 Text(
                     t(if (exporting) "contactsTasks.exporting" else "contactsTasks.exportCsv"),
@@ -1571,7 +1565,7 @@ internal fun CreateContactSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(t("common.cancel")) }
+                SecondaryButton(onClick = onDismiss) { Text(t("common.cancel")) }
                 Button(
                     enabled = normalized != null && !saving,
                     onClick = {
@@ -1729,7 +1723,7 @@ private fun ImportConsentSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(t(ContactImport.Copy.CANCEL)) }
+                SecondaryButton(onClick = onDismiss) { Text(t(ContactImport.Copy.CANCEL)) }
                 Button(enabled = attested, onClick = { onAttested(replaceDetails) }) {
                     Text(t(ContactImport.Copy.CONTINUE))
                 }
@@ -1795,7 +1789,7 @@ private fun ImportRefusedSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(t(ContactImport.Refusal.CLOSE)) }
+                SecondaryButton(onClick = onDismiss) { Text(t(ContactImport.Refusal.CLOSE)) }
                 onEditColumns?.let { edit ->
                     Button(onClick = edit) { Text(t(ContactImport.Refusal.EDIT_COLUMNS)) }
                 }
@@ -1967,7 +1961,7 @@ private fun ImportColumnsSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(t(ContactImport.Columns.CANCEL)) }
+                SecondaryButton(onClick = onDismiss) { Text(t(ContactImport.Columns.CANCEL)) }
                 Button(
                     enabled = complete,
                     onClick = {
@@ -2068,12 +2062,12 @@ private fun ColumnDeclarationCard(
                 )
             }
             if (column.total > column.samples.size) {
-                // A TextButton rather than a clickable Text: this is the control
+                // A button rather than a clickable Text: this is the control
                 // that decides whether somebody sees the value that says stop, and
                 // it gets a real touch target like every other control on the card.
-                TextButton(
+                SecondaryButton(
                     onClick = { showAll = !showAll },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                    compact = true,
                 ) {
                     Text(
                         if (showAll) {
@@ -2208,7 +2202,7 @@ private fun ImportPropertiesSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(t(ContactImport.Properties.CANCEL)) }
+                SecondaryButton(onClick = onDismiss) { Text(t(ContactImport.Properties.CANCEL)) }
                 Button(
                     enabled = complete,
                     onClick = {
@@ -2259,7 +2253,7 @@ private fun PropertyDeclarationCard(
                 )
             }
             if (property.values.size > ImportColumns.SAMPLE_LIMIT) {
-                TextButton(onClick = { showAll = !showAll }) {
+                SecondaryButton(onClick = { showAll = !showAll }, compact = true) {
                     Text(
                         if (showAll) t(ContactImport.Columns.SHOW_FEWER_VALUES_LABEL)
                         else ContactImport.Columns.showAllValuesLabel(property.total, locale),
@@ -2404,7 +2398,7 @@ private fun ImportReportSheet(report: ImportReport, onDismiss: () -> Unit) {
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                TextButton(onClick = onDismiss) { Text(t("contactsTasks.done")) }
+                SecondaryButton(onClick = onDismiss, compact = true) { Text(t("contactsTasks.done")) }
             }
             Spacer(Modifier.height(16.dp))
         }

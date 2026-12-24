@@ -30,9 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,10 +47,9 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.ui.common.EmptyState
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.TimedText
@@ -123,7 +124,7 @@ internal fun TaskList(
             }
             if (shown.size < rows.size) {
                 item(key = "more-$group") {
-                    LinkButton(onClick = { opened = opened + group }, Modifier.padding(start = BUTTON_INSET)) {
+                    SecondaryButton(onClick = { opened = opened + group }, Modifier.padding(start = TASK_SIDE), compact = true) {
                         Text(t("contactsTasks.showMoreTasks", "count" to "${rows.size - shown.size}"))
                     }
                 }
@@ -143,9 +144,10 @@ internal fun TaskList(
             }
         }
         item(key = "toggle-done") {
-            LinkButton(
+            SecondaryButton(
                 onClick = { onShowDone(!showDone) },
-                Modifier.padding(start = BUTTON_INSET, top = 12.dp).animateItem(),
+                Modifier.padding(start = TASK_SIDE, top = 12.dp).animateItem(),
+                compact = true,
             ) { Text(t(if (showDone) "contactsTasks.hideDone" else "contactsTasks.showDone")) }
         }
     }
@@ -175,7 +177,7 @@ private fun LazyListScope.doneRows(
             items(done.value.data, key = { "done-${it.id}" }, itemContent = row)
             if (done.value.next_cursor != null) {
                 item(key = "done-more") {
-                    LinkButton(onLoadMore, Modifier.padding(start = BUTTON_INSET), enabled = !loadingMore) {
+                    SecondaryButton(onLoadMore, Modifier.padding(start = TASK_SIDE), enabled = !loadingMore, compact = true) {
                         Text(t(if (loadingMore) "contactsTasks.loading" else "contactsTasks.loadMore"))
                     }
                 }
@@ -193,7 +195,7 @@ private fun GroupHeading(label: String, stops: List<String>, modifier: Modifier 
     ) {
         Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).asHeading())
         if (stops.isNotEmpty()) {
-            LinkButton(onClick = { runCatching { links.openUri(routeHref(stops)) } }) {
+            SecondaryButton(onClick = { runCatching { links.openUri(routeHref(stops)) } }, compact = true) {
                 Text(
                     if (stops.size > MAX_ROUTE_STOPS) {
                         t("contactsTasks.directionsFirst", "count" to "$MAX_ROUTE_STOPS")
@@ -326,6 +328,17 @@ private fun timingText(time: TaskWhen, now: ZonedDateTime, locale: String, under
 
 @Composable
 private fun RowPeople(task: Task, names: List<String?>, onAssign: (() -> Unit)?, modifier: Modifier = Modifier) {
+    if (names.isEmpty()) {
+        // Keeps its place while tasks are being selected, so the rows don't move.
+        val shown = if (onAssign == null) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier
+        SecondaryButton(
+            onClick = onAssign ?: {},
+            modifier = modifier.padding(end = TASK_SIDE).then(shown),
+            enabled = onAssign != null,
+            compact = true,
+        ) { Text(t("contactsTasks.assign")) }
+        return
+    }
     val change = if (onAssign == null) {
         Modifier
     } else {
@@ -335,15 +348,7 @@ private fun RowPeople(task: Task, names: List<String?>, onAssign: (() -> Unit)?,
         modifier.then(change).sizeIn(minWidth = TASK_TOUCH, minHeight = TASK_TOUCH).padding(end = TASK_SIDE),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        if (names.isEmpty()) {
-            Text(
-                t("contactsTasks.assign"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            AssigneeStack(names, memberIds = task.assigneeIdList, ring = MaterialTheme.colorScheme.background)
-        }
+        AssigneeStack(names, memberIds = task.assigneeIdList, ring = MaterialTheme.colorScheme.background)
     }
 }
 
@@ -354,7 +359,7 @@ private fun EmptyTasks(onShowAll: (() -> Unit)?) {
     } else {
         EmptyState(
             title = t("contactsTasks.emptyFiltered"),
-            action = { OutlinedButton(onClick = onShowAll) { Text(t("contactsTasks.showAllTasks")) } },
+            action = { SecondaryButton(onClick = onShowAll) { Text(t("contactsTasks.showAllTasks")) } },
         )
     }
 }

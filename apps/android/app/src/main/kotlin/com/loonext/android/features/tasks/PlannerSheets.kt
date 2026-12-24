@@ -43,9 +43,9 @@ import com.loonext.android.features.settings.usualWeek
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.PickerOption
 import com.loonext.android.ui.common.SearchablePicker
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
@@ -132,14 +132,14 @@ internal fun BookingSheet(
                 enabled = ready && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
-            FlowRow {
-                if (task != null) LinkButton(onClick = { onOpenTask(task.id) }) { Text(t("contactsTasks.planOpenTask")) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (task != null) SecondaryButton(onClick = { onOpenTask(task.id) }, compact = true) { Text(t("contactsTasks.planOpenTask")) }
                 if (editing != null) {
-                    LinkButton(onClick = { onRemove(listOf(editing)) }, enabled = !busy) {
+                    SecondaryButton(compact = true, onClick = { onRemove(listOf(editing)) }, enabled = !busy) {
                         Text(t("contactsTasks.planRemove"))
                     }
                     if (everyBooking.size > 1) {
-                        LinkButton(onClick = { onRemove(everyBooking) }, enabled = !busy) {
+                        SecondaryButton(compact = true, onClick = { onRemove(everyBooking) }, enabled = !busy) {
                             Text(t("contactsTasks.planRemoveAll", "count" to everyBooking.size.toString()))
                         }
                     }
@@ -243,7 +243,7 @@ internal fun PersonHoursSheet(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(t("common.save")) }
             if (person.own_hours) {
-                LinkButton(onClick = { onSave(null) }, enabled = !busy) { Text(t("contactsTasks.planCompanyHours")) }
+                SecondaryButton(onClick = { onSave(null) }, enabled = !busy, compact = true) { Text(t("contactsTasks.planCompanyHours")) }
             }
         }
     }

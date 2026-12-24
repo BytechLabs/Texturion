@@ -70,10 +70,11 @@ struct RejectionNotice: View {
                 .foregroundStyle(.secondary)
 
             if guidance?.field != nil || needsHumanHelp(submissionCount) {
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     if let field = guidance?.field {
                         Button(t("settingsMore.takeMeToIt")) { onGoToField(field) }
-                            .font(.footnote)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                     }
                     if needsHumanHelp(submissionCount) {
                         // A whole sentence per domain rather than the `{subject}`
@@ -93,7 +94,8 @@ struct RejectionNotice: View {
                             string: "mailto:support@loonext.com?subject=\(encoded)"
                         ) {
                             Link(t("settingsMore.getHelp"), destination: url)
-                                .font(.footnote)
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                         }
                     }
                 }

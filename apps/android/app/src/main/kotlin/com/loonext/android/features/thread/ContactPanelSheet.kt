@@ -3,7 +3,6 @@ package com.loonext.android.features.thread
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,10 +18,10 @@ import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.LeadSource
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.features.contacts.contactRelationshipLine
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.RecordHeader
 import com.loonext.android.ui.common.RecordOpenLink
 import com.loonext.android.ui.common.RecordSection
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.choicesBesideDefault
 import com.loonext.android.ui.common.userMessage
@@ -206,7 +205,7 @@ internal fun ContactPanelSheet(
                 },
                 actions = {
                     if (onCall != null) {
-                        OutlinedButton(onClick = onCall, enabled = !calling) {
+                        SecondaryButton(onClick = onCall, enabled = !calling) {
                             Icon(
                                 Icons.Outlined.Phone,
                                 contentDescription = null,
@@ -571,7 +570,7 @@ private fun LeadSourcePicker(
                 )
             }
             if (current != null) {
-                TextButton(enabled = !pending, onClick = { choose(null) }) {
+                SecondaryButton(enabled = !pending, onClick = { choose(null) }, compact = true) {
                     Text(t("thread.dontKnow"))
                 }
             }

@@ -1,7 +1,7 @@
 package com.loonext.android.features.contacts
 
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperIconButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.IconSize
@@ -56,7 +56,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -714,7 +713,7 @@ private fun ContactDetailBody(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
-                        TextButton(
+                        SecondaryButton(
                             enabled = !working,
                             onClick = {
                                 haptics.confirm()
@@ -725,6 +724,7 @@ private fun ContactDetailBody(
                             },
                             contentPadding =
                                 androidx.compose.foundation.layout.PaddingValues(0.dp),
+                            compact = true,
                         ) {
                             Text(
                                 if (working) {
@@ -951,12 +951,13 @@ private fun ContactDetailBody(
             RowDivider()
             }
             if (!addingDetails) {
-                TextButton(
+                SecondaryButton(
                     onClick = {
                         haptics.tap()
                         addingDetails = true
                     },
-                    modifier = Modifier.padding(horizontal = 7.dp),
+                    modifier = Modifier.padding(horizontal = 15.dp),
+                    compact = true,
                 ) {
                     Icon(
                         Icons.Outlined.Add,
@@ -1419,7 +1420,7 @@ private fun DestinationClockRow(
                 modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { editing = !editing }, enabled = !saving) {
+            SecondaryButton(onClick = { editing = !editing }, enabled = !saving, compact = true) {
                 Text(
                     if (editing) {
                         t("common.cancel")
@@ -1434,7 +1435,7 @@ private fun DestinationClockRow(
             Spacer(Modifier.height(4.dp))
             TimezoneSelect(value = zone, onSelect = { apply(it) }, enabled = !saving)
             if (contact.timezone != null) {
-                TextButton(onClick = { apply(null) }, enabled = !saving) {
+                SecondaryButton(onClick = { apply(null) }, enabled = !saving, compact = true) {
                     Text(t("contactsTasks.useAreaCode"))
                 }
             }
