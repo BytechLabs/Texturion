@@ -2,13 +2,20 @@ package com.loonext.android.features.auth
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -20,84 +27,195 @@ import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.ui.theme.LoonextTheme
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+
+private const val EMAIL = "first@example.com"
+private const val CREATE_ACCOUNT_LINK = "New to Loonext? Create your account"
+private const val SESSION =
+    """{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"$EMAIL"}}"""
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-rUS-w360dp-h1400dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AuthFlowNavigationTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>()
-
-    @get:Rule
+    @get:Rule(order = 0)
     val sessionPreferences = SessionPreferencesRule()
 
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val server = MockWebServer()
+    private val answers = ConcurrentHashMap<String, MockResponse>()
+    private val sent = CopyOnWriteArrayList<String>()
+    private lateinit var manager: AuthManager
+    private lateinit var sessions: SessionStore
+
+    @Before
+    fun show() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.url.encodedPath.removePrefix("/auth/v1/")
+                sent += "$path ${request.body?.utf8().orEmpty()}"
+                return answers[path] ?: MockResponse(body = "{}")
+            }
+        }
+        server.start()
+        val context = compose.activity.applicationContext
+        sessions = SessionStore(context, preferences = sessionPreferences.dataStore)
+        manager = AuthManager(
+            SupabaseAuth(OkHttpClient(), server.url("/").toString().trimEnd('/'), "pk-test"),
+            sessions,
+            AppPrefs(context),
+        )
+        val model = ViewModelProvider(
+            compose.activity,
+            viewModelFactory { initializer { AuthViewModel(manager) } },
+        )[AuthViewModel::class]
+        compose.setContent {
+            CompositionLocalProvider(LocalAppLocale provides MessageLocale.EN) {
+                LoonextTheme { AuthFlow(model) }
+            }
+        }
+    }
+
+    @After
+    fun stop() = server.close()
+
     @Test
-    fun `starting signup again opens a fresh form after confirmation`() = withAuthFlow { model, server ->
-        server.enqueue(MockResponse(body = "{}"))
-        compose.onNodeWithContentDescription("New to Loonext? Create your account").performClick()
-        compose.runOnIdle { model.signUp("First owner", "first@example.com", "synthetic-password", "en") }
-        awaitText("Check your email")
+    fun `a new account is confirmed with the code from the email`() {
+        signUp()
+        compose.onNodeWithText("We sent a six-digit code to $EMAIL.").assertIsDisplayed()
+        compose.onNodeWithText("Send a new code in", substring = true).assertIsNotEnabled()
 
-        compose.onNodeWithContentDescription("Back to sign in").performClick()
-        compose.onNodeWithContentDescription("New to Loonext? Create your account").performClick()
+        refuse("verify", 403, "otp_expired", "Token has expired or is invalid")
+        type("Six-digit code", "111111")
+        awaitText("That code isn't right or has expired. Check it, or send a new one.")
+        field("Six-digit code").assertTextEquals("")
+        assertFalse(signedIn())
 
-        compose.onNodeWithText("Create account").assertIsDisplayed()
-        compose.onAllNodesWithText("Check your email").assertCountEquals(0)
-        compose.runOnIdle { model.resendConfirmation("en") }
-        assertEquals(1, server.requestCount)
+        answers["verify"] = MockResponse(body = SESSION)
+        // As pasted from the email, space and all.
+        type("Six-digit code", "123 456")
+        compose.waitUntil(10_000) { compose.waitForIdle(); signedIn() }
+        assertTrue("""verify {"type":"signup","email":"$EMAIL","token":"123456"}""" in sent)
+        assertFalse(manager.choosingPassword.value)
     }
 
     @Test
-    fun `reopening password reset clears the previous email banner`() = withAuthFlow { model, server ->
-        val resetBanner = "If that email has an account, a reset link is on its way. Didn't get it? Check spam."
-        server.enqueue(MockResponse(body = "{}"))
-        compose.onNodeWithText("Forgot password?").performClick()
-        compose.runOnIdle { model.sendReset("first@example.com", "en") }
-        awaitText(resetBanner)
+    fun `leaving the code goes back to the form as it was filled in`() {
+        signUp()
+        compose.onNodeWithContentDescription("Use a different email").performClick()
 
-        compose.onNodeWithContentDescription("Back to sign in").performClick()
-        compose.onNodeWithText("Forgot password?").performClick()
+        field("Your name").assertTextEquals("First owner")
+        field("Work email").assertTextEquals(EMAIL)
+        compose.onAllNodesWithText("Check your email").assertCountEquals(0)
 
-        compose.onNodeWithText("Send reset link").assertIsDisplayed()
-        compose.onAllNodesWithText(resetBanner).assertCountEquals(0)
-        assertEquals(1, server.requestCount)
+        // Asked again within the minute, so the first code still works.
+        refuse("signup", 429, "over_email_send_rate_limit", "Wait 40 seconds")
+        compose.onNodeWithText("Create account").performClick()
+        awaitText("Check your email")
+    }
+
+    @Test
+    fun `an email that already has an account is told so at once`() {
+        answers["signup"] = MockResponse(body = """{"id":"x","email":"$EMAIL","identities":[]}""")
+        fillSignUp()
+        awaitText("You already have an account with this email. Sign in instead.")
+        compose.onAllNodesWithText("Check your email").assertCountEquals(0)
+    }
+
+    @Test
+    fun `signing in before confirming sends a new code and asks for it`() {
+        refuse("token", 400, "email_not_confirmed", "Email not confirmed")
+        type("Work email", EMAIL)
+        type("Password", "synthetic-password")
+        compose.onNodeWithText("Sign in").performClick()
+
+        awaitText("We sent a six-digit code to $EMAIL.")
+        assertEquals("""resend {"type":"signup","email":"$EMAIL"}""", sent.last())
+    }
+
+    @Test
+    fun `a reset code signs in and leaves the new password to choose`() {
+        type("Work email", EMAIL)
+        compose.onNodeWithText("Forgot password?").performClick()
+        field("Work email").assertTextEquals(EMAIL)
+        compose.onNodeWithText("Send code").performClick()
+        awaitText("If an account exists for $EMAIL, we sent it a six-digit code.")
+
+        answers["verify"] = MockResponse(body = SESSION)
+        type("Six-digit code", "123456")
+        compose.waitUntil(10_000) { compose.waitForIdle(); signedIn() }
+        assertTrue(manager.choosingPassword.value)
+        assertTrue("""verify {"type":"recovery","email":"$EMAIL","token":"123456"}""" in sent)
+    }
+
+    @Test
+    fun `a new code that could not be sent is not called sent`() {
+        signUp()
+        ShadowLooper.idleMainLooper(61, TimeUnit.SECONDS)
+        awaitText("Send a new code")
+        refuse("resend", 429, "over_email_send_rate_limit", "email rate limit exceeded")
+        compose.onNodeWithText("Send a new code").performClick()
+        awaitText("Too many attempts. Wait a minute and try again.")
+        compose.onNodeWithText("No email yet? Check your spam folder.").assertIsDisplayed()
+
+        answers["resend"] = MockResponse(body = "{}")
+        compose.onNodeWithText("Send a new code").performClick()
+        awaitText("We sent a new code. Only the newest one works.")
+    }
+
+    private fun signedIn() = runBlocking { withTimeoutOrNull(200) { sessions.current() } } != null
+
+    private fun signUp() {
+        fillSignUp()
+        awaitText("Check your email")
+    }
+
+    private fun fillSignUp() {
+        compose.onNodeWithContentDescription(CREATE_ACCOUNT_LINK).performClick()
+        type("Your name", "First owner")
+        type("Work email", EMAIL)
+        type("Password", "synthetic-password")
+        compose.onNodeWithText("Create account").performClick()
+    }
+
+    private fun refuse(path: String, status: Int, code: String, message: String) {
+        answers[path] = MockResponse(code = status, body = """{"error_code":"$code","msg":"$message"}""")
+    }
+
+    private fun field(label: String) = compose.onNode(hasContentDescription(label) and hasSetTextAction())
+
+    private fun type(label: String, text: String) {
+        field(label).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(text)) }
+        compose.waitForIdle()
     }
 
     private fun awaitText(text: String) {
         compose.waitUntil(timeoutMillis = 10_000) {
+            compose.waitForIdle()
             compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-        }
-    }
-
-    private fun withAuthFlow(check: (AuthViewModel, MockWebServer) -> Unit) {
-        MockWebServer().use { server ->
-            server.start()
-            val context = compose.activity.applicationContext
-            val manager = AuthManager(
-                SupabaseAuth(OkHttpClient(), server.url("/").toString().trimEnd('/'), "pk-test"),
-                SessionStore(context, preferences = sessionPreferences.dataStore),
-                AppPrefs(context),
-            )
-            val model = ViewModelProvider(
-                compose.activity,
-                viewModelFactory { initializer { AuthViewModel(manager) } },
-            )[AuthViewModel::class]
-            compose.setContent {
-                CompositionLocalProvider(LocalAppLocale provides MessageLocale.EN) {
-                    LoonextTheme { AuthFlow(model) }
-                }
-            }
-            check(model, server)
         }
     }
 }

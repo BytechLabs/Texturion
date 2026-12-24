@@ -254,6 +254,13 @@ jobs:
       - name: Deploy web Worker
         run: pnpm --filter @loonext/web exec opennextjs-cloudflare deploy
 
+      # After the website: the emails' links open pages of the release above.
+      - name: Publish the sign-in emails
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: node scripts/ops/push-auth-emails.mjs --apply
+
       # The marketing HTML is edge-cached (Cloudflare Cache Rule on
       # http.host eq "loonext.com" + Cache-Control s-maxage=3600 from
       # next.config.ts), so a fresh deploy stays hidden behind stale cache for

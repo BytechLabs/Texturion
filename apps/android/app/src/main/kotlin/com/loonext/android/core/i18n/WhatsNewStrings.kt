@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.emailCodesTitle" to "Reset your password without leaving the app",
+        "whatsNew.emailCodesBody" to "We email you a six-digit code instead of a link. Type it where you asked for it, on the website or in either app. New accounts are confirmed the same way.",
         "whatsNew.closeWorkspaceOnPhonesTitle" to "Close your workspace from your phone",
         "whatsNew.closeWorkspaceOnPhonesBody" to "Owners can now do it in the app, at the bottom of Settings, Workspace. It says what happens to your numbers and data first.",
         "whatsNew.exportTaskListTitle" to "Take your task list with you",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.inboxOnThePhoneBody" to "Tag or delete several conversations at once, see and unblock blocked numbers in Settings, and fix a paused text right where you write it: payment, monthly cap or US texting.",
         "whatsNew.registerInTheAppTitle" to "Register for US texting from your phone",
         "whatsNew.registerInTheAppBody" to "The Android and iPhone apps now register your business with US carriers. Your email, state and sample texts are already filled in, and nothing needs a computer.",
-        "whatsNew.setupInTheAppTitle" to "Set up a business from your phone",
-        "whatsNew.setupInTheAppBody" to "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, and the plan.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.emailCodesTitle" to "Réinitialisez votre mot de passe sans quitter l'application",
+        "whatsNew.emailCodesBody" to "Nous vous envoyons un code à six chiffres au lieu d'un lien. Entrez-le là où vous l'avez demandé, sur le site ou dans l'application. Les nouveaux comptes se confirment de la même façon.",
         "whatsNew.closeWorkspaceOnPhonesTitle" to "Fermez votre espace de travail depuis votre téléphone",
         "whatsNew.closeWorkspaceOnPhonesBody" to "Le propriétaire peut maintenant le faire dans l'application, au bas de Paramètres, Espace de travail. Vous y voyez d'abord ce qui arrive à vos numéros et à vos données.",
         "whatsNew.exportTaskListTitle" to "Emportez votre liste de tâches",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.inboxOnThePhoneBody" to "Étiquetez ou supprimez plusieurs conversations à la fois, débloquez un numéro dans les Paramètres et réglez un texto bloqué sur place : paiement, plafond du mois ou textos américains.",
         "whatsNew.registerInTheAppTitle" to "Inscrivez-vous aux textos américains sur votre téléphone",
         "whatsNew.registerInTheAppBody" to "Les apps Android et iPhone inscrivent maintenant votre entreprise auprès des opérateurs américains. Votre courriel, votre État et vos exemples de textos sont déjà remplis.",
-        "whatsNew.setupInTheAppTitle" to "Configurez une entreprise sur votre téléphone",
-        "whatsNew.setupInTheAppBody" to "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, et le forfait.",
     )
 }

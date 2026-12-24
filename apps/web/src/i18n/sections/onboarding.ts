@@ -292,7 +292,7 @@ export const onboardingEn = {
     "We couldn't finish signing you in with that provider. Try again, or use " +
     "your email and password below.",
   verificationLinkFailed:
-    "This email link is invalid or has expired. Sign in below or ask for a new link.",
+    "That email link was already used or has expired. Log in to carry on.",
   continueWithGoogle: "Continue with Google",
   openingGoogle: "Opening Google…",
   or: "or",
@@ -304,7 +304,6 @@ export const onboardingEn = {
   passwordRequired: "Enter your password.",
   nameRequired: "Enter your name.",
   passwordTooShort: "Use at least 8 characters.",
-  passwordMismatch: "The passwords don't match.",
 
   /*
    * TAB TITLES for the gate and the onboarding wizard.
@@ -318,7 +317,7 @@ export const onboardingEn = {
    */
   tabSignUp: "Create your account",
   tabResetPassword: "Reset your password",
-  tabSetNewPassword: "Set a new password",
+  tabSetNewPassword: "Choose a new password",
   tabAcceptInvitation: "Accept your invitation",
   tabGetStarted: "Get started · Loonext",
   tabBusinessName: "Your business name",
@@ -442,36 +441,28 @@ export const onboardingEn = {
   createAccountAction: "Create account",
   alreadyHaveAccount: "Already have an account?",
   checkYourEmail: "Check your email",
-  confirmationSentPrefix: "We sent a confirmation link to",
-  confirmationSentSuffix: ". Open it to finish creating your account.",
-  confirmationCheckSpam: "Check your spam folder if you don’t see the email.",
-  confirmationResend: "Resend confirmation email",
-  confirmationResent: "We requested another confirmation email.",
-  confirmationWait: "You can ask for another email after one minute.",
-  confirmationResendFailed: "The confirmation email could not be sent. Try again shortly.",
-  wrongAddress: "Wrong address?",
-  startOver: "Start over",
+  codeSentPrefix: "We sent a six-digit code to",
+  codeSentSuffix: ".",
+  sixDigitCode: "Six-digit code",
+  codeCheckSpam: "No email yet? Check your spam folder.",
+  codeResend: "Send a new code",
+  codeResendIn: "Send a new code in {seconds} s",
+  codeResent: "We sent a new code. Only the newest one works.",
+  useAnotherEmail: "Use a different email",
 
   // ── Password reset ────────────────────────────────────────────────────────
   resetTitle: "Reset your password",
-  resetSubtitle:
-    "Enter your email and we'll send you a link to set a new one.",
+  resetSubtitle: "We'll email you a six-digit code.",
   resetSentPrefix: "If an account exists for",
-  resetSentSuffix: ", we sent it a link to set a new password.",
+  resetSentSuffix: ", we sent it a six-digit code.",
   sending: "Sending…",
-  sendResetLink: "Send reset link",
+  sendCode: "Send code",
   rememberedIt: "Remembered it?",
   backToLogin: "Back to log in",
-  checkingLink: "Checking your link…",
   linkExpiredTitle: "This link has expired",
-  linkExpiredBody:
-    "Password links only work once and expire after a while. Request a new " +
-    "one and try again.",
-  requestNewLink: "Request a new link",
-  setNewPasswordTitle: "Set a new password",
-  setNewPasswordSubtitle: "You'll stay logged in on this device.",
+  linkExpiredBody: "We can email you a code instead.",
+  setNewPasswordTitle: "Choose a new password",
   newPasswordLabel: "New password",
-  confirmPasswordLabel: "Confirm password",
   savePassword: "Save password",
   passwordUpdated: "Password updated.",
 
@@ -482,7 +473,6 @@ export const onboardingEn = {
   mfaRecoveryBody:
     "One of the ten codes you saved when you set two-factor up. Using one " +
     "turns two-factor OFF so you can get in and set it up again.",
-  mfaCodeAria: "Six-digit code",
   mfaRecoveryAria: "Recovery code",
   mfaUseThisCode: "Use this code",
   mfaNoAuthenticator: "I don't have my authenticator",
@@ -590,13 +580,12 @@ export const onboardingEn = {
      replaced, because a wrong guess about an unknown failure is worse than an
      English one. */
   authInvalidCredentials: "That email or password isn't right. Try again.",
-  authEmailNotConfirmed:
-    "Confirm your email first. We sent you a link when you signed up.",
   authEmailExists: "You already have an account with this email. Log in instead.",
   authWeakPassword:
     "That password is too easy to guess. Use at least 8 characters.",
   authSamePassword: "That's already your password. Pick a new one.",
-  authLinkExpired: "That link has expired. Request a new one.",
+  authCodeRefused:
+    "That code isn't right or has expired. Check it, or send a new one.",
   authTooManyAttempts: "Too many attempts. Wait a minute and try again.",
   authUserNotFound: "We couldn't find an account with that email.",
   authSessionEnded: "Your session ended. Log in again.",
@@ -911,11 +900,10 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   passwordRequired: "Entrez votre mot de passe.",
   nameRequired: "Entrez votre nom.",
   passwordTooShort: "Utilisez au moins 8 caractères.",
-  passwordMismatch: "Les mots de passe ne correspondent pas.",
 
   tabSignUp: "Créez votre compte",
   tabResetPassword: "Réinitialisez votre mot de passe",
-  tabSetNewPassword: "Définissez un nouveau mot de passe",
+  tabSetNewPassword: "Choisissez un nouveau mot de passe",
   tabAcceptInvitation: "Acceptez votre invitation",
   tabGetStarted: "Commencer · Loonext",
   tabBusinessName: "Le nom de votre entreprise",
@@ -1014,37 +1002,28 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   createAccountAction: "Créer le compte",
   alreadyHaveAccount: "Vous avez déjà un compte ?",
   checkYourEmail: "Vérifiez vos courriels",
-  confirmationSentPrefix: "Nous avons envoyé un lien de confirmation à",
-  confirmationSentSuffix: ". Ouvrez-le pour terminer la création de votre compte.",
-  confirmationCheckSpam: "Vérifiez le dossier des courriels indésirables si le message n’apparaît pas.",
-  confirmationResend: "Renvoyer le courriel de confirmation",
-  confirmationResent: "Nous avons demandé un autre courriel de confirmation.",
-  confirmationWait: "Vous pouvez demander un autre courriel après une minute.",
-  confirmationResendFailed: "L’envoi du courriel de confirmation a échoué. Réessayez dans un instant.",
-  wrongAddress: "Mauvaise adresse ?",
-  startOver: "Recommencer",
+  codeSentPrefix: "Nous avons envoyé un code à six chiffres à",
+  codeSentSuffix: ".",
+  sixDigitCode: "Code à six chiffres",
+  codeCheckSpam: "Rien reçu ? Vérifiez vos courriels indésirables.",
+  codeResend: "Envoyer un nouveau code",
+  codeResendIn: "Envoyer un nouveau code dans {seconds} s",
+  codeResent: "Nous avons envoyé un nouveau code. Seul le plus récent fonctionne.",
+  useAnotherEmail: "Utiliser un autre courriel",
 
   // ── Password reset ────────────────────────────────────────────────────────
   resetTitle: "Réinitialisez votre mot de passe",
-  resetSubtitle:
-    "Entrez votre courriel et nous vous enverrons un lien pour en définir un nouveau.",
+  resetSubtitle: "Nous vous enverrons un code à six chiffres par courriel.",
   resetSentPrefix: "Si un compte existe pour",
-  resetSentSuffix:
-    ", nous lui avons envoyé un lien pour définir un nouveau mot de passe.",
+  resetSentSuffix: ", nous lui avons envoyé un code à six chiffres.",
   sending: "Envoi…",
-  sendResetLink: "Envoyer le lien de réinitialisation",
+  sendCode: "Envoyer le code",
   rememberedIt: "Vous vous en souvenez ?",
   backToLogin: "Retour à la connexion",
-  checkingLink: "Vérification de votre lien…",
   linkExpiredTitle: "Ce lien est expiré",
-  linkExpiredBody:
-    "Les liens de mot de passe ne fonctionnent qu'une seule fois et expirent " +
-    "après un certain temps. Demandez-en un nouveau et réessayez.",
-  requestNewLink: "Demander un nouveau lien",
-  setNewPasswordTitle: "Définissez un nouveau mot de passe",
-  setNewPasswordSubtitle: "Vous resterez connecté sur cet appareil.",
+  linkExpiredBody: "Nous pouvons plutôt vous envoyer un code par courriel.",
+  setNewPasswordTitle: "Choisissez un nouveau mot de passe",
   newPasswordLabel: "Nouveau mot de passe",
-  confirmPasswordLabel: "Confirmez le mot de passe",
   savePassword: "Enregistrer le mot de passe",
   passwordUpdated: "Mot de passe mis à jour.",
 
@@ -1057,7 +1036,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Un des dix codes que vous avez enregistrés à l'activation de la double " +
     "authentification. En utiliser un DÉSACTIVE la double authentification, " +
     "pour que vous puissiez entrer et la réactiver.",
-  mfaCodeAria: "Code à six chiffres",
   mfaRecoveryAria: "Code de secours",
   mfaUseThisCode: "Utiliser ce code",
   mfaNoAuthenticator: "Je n'ai pas mon application d'authentification",
@@ -1156,15 +1134,13 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   // --- Échecs d'authentification --------------------------------------------
   authInvalidCredentials:
     "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
-  authEmailNotConfirmed:
-    "Confirmez d'abord votre courriel. Nous vous avons envoyé un lien à " +
-    "l'inscription.",
   authEmailExists:
     "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
   authWeakPassword:
     "Ce mot de passe est trop facile à deviner. Utilisez au moins 8 caractères.",
   authSamePassword: "C'est déjà votre mot de passe. Choisissez-en un nouveau.",
-  authLinkExpired: "Ce lien a expiré. Demandez-en un nouveau.",
+  authCodeRefused:
+    "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",
   authTooManyAttempts: "Trop de tentatives. Attendez une minute et réessayez.",
   authUserNotFound: "Nous n'avons trouvé aucun compte avec ce courriel.",
   authSessionEnded: "Votre session a pris fin. Connectez-vous de nouveau.",

@@ -7,6 +7,8 @@ enum A11yAuditSurface: String, CaseIterable {
     case login
     case signUp
     case forgot
+    case emailCode
+    case newPassword
     case inbox
     case thread
     case threadActionCards
@@ -75,6 +77,10 @@ struct A11yAuditHost: View {
             AuthFlow(authManager: graph.authManager, startingAt: .signUp)
         case .forgot:
             AuthFlow(authManager: graph.authManager, startingAt: .forgot)
+        case .emailCode:
+            AuthFlow(authManager: graph.authManager, startingAt: .code(.signUp), email: "jo@example.test")
+        case .newPassword:
+            NewPasswordView(graph: graph, onDone: {}, onSignOut: {})
         case .inbox:
             inboxRowsFixture()
         case .thread:

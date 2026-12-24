@@ -1,4 +1,4 @@
-import { AuthError } from "@supabase/supabase-js";
+import { AuthError, isAuthRetryableFetchError } from "@supabase/supabase-js";
 
 import { DEFAULT_LOCALE } from "@loonext/shared";
 
@@ -29,13 +29,11 @@ export function authErrorMessage(
   error: unknown,
   t: Translate = makeTranslate(DEFAULT_LOCALE),
 ): string {
+  if (isAuthRetryableFetchError(error)) return t("onboarding.mfaNetwork");
   if (error instanceof AuthError) {
     switch (error.code) {
       case "invalid_credentials": {
         return t("onboarding.authInvalidCredentials");
-      }
-      case "email_not_confirmed": {
-        return t("onboarding.authEmailNotConfirmed");
       }
       case "user_already_exists":
       case "email_exists": {
@@ -48,7 +46,7 @@ export function authErrorMessage(
         return t("onboarding.authSamePassword");
       }
       case "otp_expired": {
-        return t("onboarding.authLinkExpired");
+        return t("onboarding.authCodeRefused");
       }
       case "over_request_rate_limit":
       case "over_email_send_rate_limit": {

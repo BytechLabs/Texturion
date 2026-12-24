@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -185,6 +187,21 @@ class AuthManager(
     private val sessionStore: SessionSource,
     private val prefs: AppPrefs,
 ) {
+    private val _choosingPassword = MutableStateFlow(false)
+
+    /** Signed in by a reset code, with the new password still to come. */
+    val choosingPassword: StateFlow<Boolean> = _choosingPassword
+
+    fun doneChoosingPassword() {
+        _choosingPassword.value = false
+    }
+
+    suspend fun verifyEmailCode(type: EmailCodeType, email: String, code: String) {
+        val session = auth.verifyEmailCode(type, email, code).toSession()
+        _choosingPassword.value = type == EmailCodeType.Recovery
+        sessionStore.save(session)
+    }
+
     suspend fun signIn(email: String, password: String, captchaToken: String? = null) {
         val session = auth.signInWithPassword(email, password, captchaToken).toSession()
         sessionStore.save(session)

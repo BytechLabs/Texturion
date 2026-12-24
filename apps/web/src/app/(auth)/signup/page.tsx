@@ -1,12 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { Session } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { EmailCodeStep } from "@/components/auth/email-code-step";
+import { EmailInput } from "@/components/auth/email-input";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Turnstile } from "@/components/auth/turnstile";
 import type { TurnstileHandle } from "@/components/auth/turnstile";
@@ -28,12 +31,12 @@ import {
   trackSignupCompleted,
   trackSignupStarted,
 } from "@/lib/analytics/events";
+import { codeAlreadySent } from "@/lib/auth/email-code";
+import { keptEmail } from "@/lib/auth/kept-email";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { planIntentSearch, stashPlanIntentFromSearch } from "@/lib/marketing/plan-intent";
 import type { PlanIntent } from "@/lib/marketing/plan-intent";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
-
-const RESEND_COOLDOWN_MS = 60_000;
 
 /*
  * A factory rather than a module-level constant: every message below is read
@@ -55,27 +58,13 @@ export default function SignupPage() {
   const t = useT();
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(
-    null,
-  );
-  const [resendAvailableAt, setResendAvailableAt] = useState<number | null>(null);
-  const [resendSending, setResendSending] = useState(false);
-  const [resent, setResent] = useState(false);
-  useEffect(() => {
-    if (resendAvailableAt === null) return;
-    const timeout = window.setTimeout(
-      () => setResendAvailableAt(null),
-      Math.max(0, resendAvailableAt - Date.now()),
-    );
-    return () => window.clearTimeout(timeout);
-  }, [resendAvailableAt]);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   // Optional Turnstile check (SPEC §10 front door). When the site key is
   // configured, Supabase Auth verifies the token server-side, so submitting
   // waits for one; when it isn't, there is no check.
   const siteKey = publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const turnstileRef = useRef<TurnstileHandle>(null);
-  const canResend = !resendSending && resendAvailableAt === null;
 
   // The /pricing plan builder lands here with ?plan=…&modules=… and promises
   // "what you build here is exactly what checkout starts from". Validate +
@@ -103,8 +92,14 @@ export default function SignupPage() {
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: { name: "", email: keptEmail(), password: "" },
   });
+
+  function openOnboarding(session: Session) {
+    trackSignupCompleted(session.user);
+    router.replace(onboardingPath);
+    router.refresh();
+  }
 
   async function onSubmit(values: FormValues) {
     setServerError(null);
@@ -123,7 +118,7 @@ export default function SignupPage() {
         captchaToken,
       },
     });
-    if (error) {
+    if (error && !codeAlreadySent(error)) {
       // Captcha tokens are single-use — mint a fresh one before a retry.
       turnstileRef.current?.reset();
       setServerError(authErrorMessage(error, t));
@@ -131,91 +126,27 @@ export default function SignupPage() {
     }
     if (data.session) {
       // Email confirmation disabled: straight into onboarding (SPEC §4.1).
-      trackSignupCompleted(data.session.user);
-      router.replace(onboardingPath);
-      router.refresh();
+      openOnboarding(data.session);
       return;
     }
-    setResendAvailableAt(Date.now() + RESEND_COOLDOWN_MS);
-    setConfirmationEmail(values.email);
-  }
-
-  async function resendConfirmation() {
-    if (!confirmationEmail || !canResend) return;
-    setResendSending(true);
-    setServerError(null);
-    setResent(false);
-    const captchaToken = await turnstileRef.current?.takeToken();
-    if (captchaToken === null) {
-      setResendSending(false);
+    // Supabase emails nothing for an address that has an account, and says so only here.
+    if (data.user?.identities?.length === 0) {
+      turnstileRef.current?.reset();
+      setServerError(t("onboarding.authEmailExists"));
       return;
     }
-    setResendAvailableAt(Date.now() + RESEND_COOLDOWN_MS);
-    try {
-      const { error } = await getSupabaseBrowser().auth.resend({
-        type: "signup",
-        email: confirmationEmail,
-        options: {
-          emailRedirectTo: `${window.location.origin}${onboardingPath}`,
-          captchaToken,
-        },
-      });
-      if (error) setServerError(authErrorMessage(error, t));
-      else setResent(true);
-    } catch {
-      setServerError(t("onboarding.confirmationResendFailed"));
-    } finally {
-      setResendSending(false);
-    }
+    setSentTo(values.email);
   }
 
-  if (confirmationEmail) {
+  if (sentTo) {
     return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("onboarding.checkYourEmail")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("onboarding.confirmationSentPrefix")}{" "}
-          <span className="font-medium text-foreground">
-            {confirmationEmail}
-          </span>
-          {t("onboarding.confirmationSentSuffix")}
-        </p>
-        <p className="text-sm text-muted-foreground">{t("onboarding.confirmationCheckSpam")}</p>
-        {siteKey && resendAvailableAt === null && (
-          <Turnstile ref={turnstileRef} siteKey={siteKey} />
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!canResend}
-          onClick={() => void resendConfirmation()}
-        >
-          {t("onboarding.confirmationResend")}
-        </Button>
-        {resent && <p role="status" className="text-sm">{t("onboarding.confirmationResent")}</p>}
-        {resendAvailableAt !== null && (
-          <p className="text-sm text-muted-foreground">{t("onboarding.confirmationWait")}</p>
-        )}
-        {serverError && <p role="alert" className="text-sm text-destructive">{serverError}</p>}
-        <p className="text-sm text-muted-foreground">
-          {t("onboarding.wrongAddress")}{" "}
-          <button
-            type="button"
-            disabled={resendSending}
-            onClick={() => {
-              setConfirmationEmail(null);
-              setResendAvailableAt(null);
-              setResent(false);
-              setServerError(null);
-            }}
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {t("onboarding.startOver")}
-          </button>
-        </p>
-      </div>
+      <EmailCodeStep
+        email={sentTo}
+        type="signup"
+        linkOpens={onboardingPath}
+        onVerified={openOnboarding}
+        onChangeEmail={() => setSentTo(null)}
+      />
     );
   }
 
@@ -275,13 +206,7 @@ export default function SignupPage() {
               <FormItem>
                 <FormLabel>{t("onboarding.emailLabel")}</FormLabel>
                 <FormControl>
-                  <Input
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    placeholder="you@company.com"
-                    {...field}
-                  />
+                  <EmailInput {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

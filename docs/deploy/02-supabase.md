@@ -184,48 +184,38 @@ invitations through the Resend REST API.
 > **REST API** with `RESEND_API_KEY` + `RESEND_FROM` — configured in
 > [06](./06-env-reference.md), not here. Both must sit on the same verified domain.
 
-### 8b. Paste in the branded auth email templates — MANDATORY
+### 8b. Publish the branded auth emails
 
-Without this step every signup confirmation, dashboard invitation, magic link,
-password reset and email-change email goes out as **Supabase's stock boilerplate**.
-The five Loonext templates live in **`supabase/templates/*.html`** and are wired for
-local development via `[auth.email.template.*]` in `supabase/config.toml`.
-**The hosted dashboard does not read `config.toml`** — the templates must be
-pasted in by hand:
+The five Loonext emails live in **`supabase/templates/*.html`**, with their
+subjects in [`supabase/config.toml`](../../supabase/config.toml). The hosted
+project reads neither, so without this step it sends **Supabase's stock
+boilerplate**, and the sign-up and password screens ask for a code that email
+doesn't carry.
 
-1. Supabase → **Authentication → Emails** (email templates).
-2. Open each dashboard tab below. Copy the localized `subject` from the
-   corresponding section of [`supabase/config.toml`](../../supabase/config.toml)
-   without TOML quoting or escapes. Replace the message body with the full HTML
-   file contents in the source editor.
+Every release publishes them. Before the first release, or to see whether the
+hosted copy has drifted, run it by hand with `SUPABASE_ACCESS_TOKEN` and
+`SUPABASE_PROJECT_REF` set:
 
-   | Dashboard template | Config section | Body file |
-   |--------------------|----------------|-----------|
-   | Confirm sign up | `auth.email.template.confirmation` | `supabase/templates/confirmation.html` |
-   | Invite user | `auth.email.template.invite` | `supabase/templates/invite.html` |
-   | Magic link | `auth.email.template.magic_link` | `supabase/templates/magic_link.html` |
-   | Change email address | `auth.email.template.email_change` | `supabase/templates/email_change.html` |
-   | Reset password | `auth.email.template.recovery` | `supabase/templates/recovery.html` |
+```bash
+node scripts/ops/push-auth-emails.mjs           # say what differs
+node scripts/ops/push-auth-emails.mjs --apply   # publish it
+```
 
-3. Save each template, then send yourself a **password-reset** email and check
-   it renders as the Loonext template (ink `#10173B` on white, one cobalt
-   `#2740DE` button, plain-text fallback link below the button) and that the
-   From name is **Loonext**.
+Then send yourself a **password-reset** email and check it shows a six-digit
+code, that the code opens **Choose a new password**, and that the From name is
+**Loonext**.
 
-Deploy the web app with `/auth/confirm` before updating the hosted confirmation
-template. Set the Auth Site URL to the app origin. Open a new signup confirmation
-on a different browser and verify it opens the onboarding plan from the signup
-link. The API Worker sends workspace invites through Resend and uses the same
-route to verify new invitees.
+Set the Auth Site URL to the app origin: the emails' links are built from it. The
+link in the confirmation email opens `/auth/confirm` and keeps the onboarding
+plan, and the one in the reset email opens `/update-password`, in any browser.
 
-The signup confirmation template uses `{{ .SiteURL }}`, `{{ .TokenHash }}` and
-`{{ .RedirectTo }}` to link to `/auth/confirm` and preserve the onboarding plan.
-The invite template in Supabase serves dashboard invitations. Workspace emails
-get their company name, inviter and language from the API Worker.
+The invite template serves invitations sent from the Supabase dashboard. The API
+Worker sends workspace invitations through Resend, with their company name,
+inviter and language.
 [Supabase Auth template variables](https://supabase.com/docs/guides/auth/auth-email-templates)
 
-Change the repository file first when editing a template, then paste the updated
-file into Supabase.
+Edit the files in the repository, never the dashboard: the next release puts the
+repository's version back.
 
 ---
 
@@ -237,6 +227,6 @@ file into Supabase.
   Actions secrets.
 - ES256 signing key live; migrations applied; `mms-media` bucket present; Turnstile
   + Resend-SMTP configured; sender name `Loonext`; all five branded auth email
-  templates pasted into the dashboard (§8b).
+  templates published to the hosted project (§8b).
 
 Next: [03 — Stripe](./03-stripe.md).

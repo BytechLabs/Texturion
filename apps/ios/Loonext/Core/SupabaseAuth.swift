@@ -1,5 +1,16 @@
 import Foundation
 
+/// GoTrue's refusals that say what to do next, in the reader's language.
+private let refusalKeys = [
+    "invalid_credentials": "shell.authErrInvalidCredentials",
+    "user_already_exists": "shell.authErrEmailTaken",
+    "email_exists": "shell.authErrEmailTaken",
+    "weak_password": "shell.authErrWeakPassword",
+    "otp_expired": "shell.authErrCodeRefused",
+    "over_request_rate_limit": "shell.authErrTooManyAttempts",
+    "over_email_send_rate_limit": "shell.authErrTooManyAttempts",
+]
+
 struct AuthUser: Decodable, Sendable {
     let id: String
     let email: String?
@@ -37,10 +48,18 @@ enum SignUpResult: Sendable {
     case confirmationEmailSent
 }
 
+/// What an emailed code is for, by GoTrue's name for it.
+enum EmailCodeType: String, Sendable {
+    case signUp = "signup"
+    case recovery
+}
+
 /// Direct GoTrue REST client (a handful of endpoints — no SDK dependency
 /// needed): password/refresh/signup/recover/logout plus the #166 native-auth
 /// grants (PKCE code exchange, id_token sign-in).
 struct SupabaseAuth: Sendable {
+    var transport: HTTPClient = URLSessionHTTPClient()
+
     func signInWithPassword(
         email: String,
         password: String,
@@ -75,11 +94,27 @@ struct SupabaseAuth: Sendable {
             "signup",
             body: authBody(["email": email, "password": password, "data": metadata], captchaToken: captchaToken)
         )
-        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           object["access_token"] != nil {
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if object?["access_token"] != nil {
             return .signedIn(try decode(data))
         }
+        // GoTrue emails nothing for an address that has an account, and says so only here.
+        if let identities = object?["identities"] as? [Any], identities.isEmpty {
+            let code = "user_already_exists"
+            throw Self.refusal(code: code, message: code, status: 422)
+        }
         return .confirmationEmailSent
+    }
+
+    /// Trades the code we emailed for a session.
+    func verifyEmailCode(_ type: EmailCodeType, email: String, code: String) async throws -> AuthSession {
+        try decode(
+            await request("verify", body: ["type": type.rawValue, "email": email, "token": code])
+        )
+    }
+
+    func setPassword(_ password: String, accessToken: String) async throws {
+        _ = try await request("user", body: ["password": password], bearer: accessToken, method: "PUT")
     }
 
     func sendPasswordReset(email: String, captchaToken: String? = nil) async throws {
@@ -162,7 +197,8 @@ struct SupabaseAuth: Sendable {
     private func request(
         _ path: String,
         body: [String: Any],
-        bearer: String? = nil
+        bearer: String? = nil,
+        method: String = "POST"
     ) async throws -> Data {
         var request = URLRequest(url: AppConfig.supabaseURL.appending(path: "auth/v1/\(path)"))
         // appending(path:) percent-escapes "?" — rebuild query form explicitly.
@@ -177,7 +213,7 @@ struct SupabaseAuth: Sendable {
                 request = URLRequest(url: url)
             }
         }
-        request.httpMethod = "POST"
+        request.httpMethod = method
         request.setValue(AppConfig.supabasePublishableKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let bearer {
@@ -187,7 +223,7 @@ struct SupabaseAuth: Sendable {
 
         let (data, response): (Data, URLResponse)
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await transport.data(for: request)
         } catch {
             throw ApiError(
                 code: ApiErrorCode.network,
@@ -214,6 +250,10 @@ struct SupabaseAuth: Sendable {
         let message = (object?["msg"] as? String)
             ?? (object?["error_description"] as? String)
             ?? "Sign-in failed."
-        return ApiError(code: code, message: message, httpStatus: status)
+        return refusal(code: code, message: message, status: status)
+    }
+
+    private static func refusal(code: String, message: String, status: Int) -> ApiError {
+        ApiError(code: code, message: message, httpStatus: status, messageKey: refusalKeys[code])
     }
 }

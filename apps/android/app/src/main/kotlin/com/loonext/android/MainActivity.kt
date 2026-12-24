@@ -116,6 +116,7 @@ import com.loonext.android.ui.common.LocalOpenTrash
 import com.loonext.android.features.shell.AccountSheet
 import com.loonext.android.features.shell.MainShell
 import com.loonext.android.features.auth.MfaGate
+import com.loonext.android.features.auth.NewPasswordScreen
 import com.loonext.android.features.shell.RootState
 import com.loonext.android.features.shell.RootViewModel
 import com.loonext.android.features.shell.ShellContent
@@ -511,6 +512,18 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
     var paidCompanyId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(state) {
         (state as? RootState.NeedsCheckout)?.let { paidCompanyId = it.companyId }
+    }
+
+    val choosingPassword by graph.authManager.choosingPassword.collectAsStateWithLifecycle()
+    if (choosingPassword && (state is RootState.Ready || state is RootState.NeedsSetup)) {
+        PreShellHost {
+            NewPasswordScreen(
+                graph = graph,
+                onDone = graph.authManager::doneChoosingPassword,
+                onSignOut = root::signOut,
+            )
+        }
+        return
     }
 
     when (val current = state) {

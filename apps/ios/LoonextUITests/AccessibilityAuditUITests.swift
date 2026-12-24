@@ -15,6 +15,10 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testForgotPassword() throws { try audit("forgot") }
 
+    func testEmailCode() throws { try audit("emailCode") }
+
+    func testNewPassword() throws { try audit("newPassword") }
+
     // MARK: Inbox, thread and composer
 
     func testInbox() throws { try audit("inbox") }

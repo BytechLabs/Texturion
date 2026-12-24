@@ -2,19 +2,29 @@ import AuthenticationServices
 import Observation
 import SwiftUI
 
-private let confirmationResendCooldown: Duration = .seconds(60)
+private let emailCodeLength = 6
 
 /// One password-path attempt, kept whole so the SAME call can be retried
 /// with a fresh single-use captcha token (#166).
 enum PasswordAuthAction: Equatable {
     case signIn(email: String, password: String)
     case signUp(name: String, email: String, password: String)
-    case reset(email: String)
-    case resendConfirmation(email: String)
+    case sendCode(EmailCodeType, email: String, again: Bool)
+    case verifyCode(EmailCodeType, email: String, code: String)
+
+    /// The code this emails, on the first time of asking. Refused for asking
+    /// twice in a minute, that earlier code still works.
+    var firstCode: EmailCodeType? {
+        switch self {
+        case .signUp: .signUp
+        case .sendCode(let type, email: _, again: false): type
+        default: nil
+        }
+    }
 }
 
-/// The signed-out surface's state: busy/error, the two "email sent" terminal
-/// notes, and the #166 captcha-retry machine. Session appearance is observed
+/// The signed-out surface's state: busy/error, the code from the email, and the
+/// #166 captcha-retry machine. Session appearance is observed
 /// upstream (Root) — success needs no callback.
 ///
 /// Captcha machine: every password path first runs WITHOUT a token; when
@@ -27,37 +37,30 @@ enum PasswordAuthAction: Equatable {
 final class AuthViewModel {
     private(set) var busy = false
     private(set) var error: String?
-    /// Signup ended with "check your email" instead of a session.
-    private(set) var confirmationSent = false
-    private(set) var confirmationResendReady = false
-    private(set) var confirmationResent = false
-    private var confirmationEmail: String?
-    private var confirmationCooldown: Task<Void, Never>?
-    /// Password-reset email fired.
-    private(set) var resetSent = false
+    /// A code is in their email, so the screen asks for it.
+    private(set) var codeSent: EmailCodeType?
+    /// They asked for another one and it went out.
+    private(set) var isCodeResent = false
+    private(set) var isCodeRefused = false
+    private(set) var resendInSeconds = 0
+    private var resendCountdown: Task<Void, Never>?
 
-    /// Clear the per-screen terminal states when the user navigates between
-    /// auth screens.
-    ///
-    /// These live on the SHARED view model but each is the terminal state of ONE
-    /// screen, and nothing cleared them: send a reset link, tap "Back to sign
-    /// in", open "Forgot password" again, and the screen was still stuck on
-    /// "a reset link is on its way" with no form and no way to request another.
-    /// A stale error from the previous screen leaked across too.
+    /// What one screen was told doesn't follow somebody to the next one.
     func resetScreenState() {
-        confirmationSent = false
-        confirmationEmail = nil
-        confirmationResendReady = false
-        confirmationResent = false
-        confirmationCooldown?.cancel()
-        confirmationCooldown = nil
-        resetSent = false
+        resendCountdown?.cancel()
+        resendCountdown = nil
+        resendInSeconds = 0
+        codeSent = nil
+        isCodeResent = false
+        isCodeRefused = false
         error = nil
     }
 
     /// Turnstile bridge sheet visibility (settable: the sheet binding writes
-    /// false on swipe-down; onDismiss then routes a nil token here).
+    /// false on swipe-down).
     var captchaVisible = false
+    /// What the sheet minted, used once it has closed.
+    private var captchaToken: String?
 
     /// The attempt waiting on a captcha token.
     private var pendingAction: PasswordAuthAction?
@@ -67,9 +70,12 @@ final class AuthViewModel {
     private var appleRawNonce = ""
 
     private let authManager: AuthManager
+    /// GoTrue refuses a second email to the same address sooner than this.
+    private let resendWaitSeconds: Int
 
-    init(authManager: AuthManager) {
+    init(authManager: AuthManager, resendWaitSeconds: Int = 60) {
         self.authManager = authManager
+        self.resendWaitSeconds = resendWaitSeconds
     }
 
     /// #228: the language for the four sentences this model writes itself.
@@ -95,29 +101,45 @@ final class AuthViewModel {
     }
 
     func sendReset(email: String) {
-        start(.reset(email: normalized(email)))
+        start(.sendCode(.recovery, email: normalized(email), again: false))
     }
 
-    func resendConfirmation() {
-        guard let email = confirmationEmail, confirmationResendReady, !busy else { return }
-        startConfirmationCooldown()
-        start(.resendConfirmation(email: email))
+    func resendCode(_ type: EmailCodeType, email: String) {
+        guard resendInSeconds == 0 else { return }
+        start(.sendCode(type, email: normalized(email), again: true))
     }
 
-    private func startConfirmationCooldown() {
-        confirmationResendReady = false
-        confirmationResent = false
-        confirmationCooldown?.cancel()
-        confirmationCooldown = Task { [weak self] in
-            try? await Task.sleep(for: confirmationResendCooldown)
-            if !Task.isCancelled { self?.confirmationResendReady = true }
+    func verifyCode(_ type: EmailCodeType, email: String, code: String) {
+        start(.verifyCode(type, email: normalized(email), code: code))
+    }
+
+    private func onCodeSent(_ type: EmailCodeType, again: Bool) {
+        codeSent = type
+        isCodeResent = again
+        resendCountdown?.cancel()
+        // Counted against the clock, because iOS pauses the app while they read their email.
+        let resendAt = Date().addingTimeInterval(TimeInterval(resendWaitSeconds))
+        resendInSeconds = resendWaitSeconds
+        resendCountdown = Task { [weak self] in
+            while let self, self.resendInSeconds > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                self.resendInSeconds = max(0, Int(resendAt.timeIntervalSinceNow.rounded(.up)))
+            }
         }
     }
 
-    /// Token from the captcha sheet (nil = canceled). The presenter's
-    /// onDismiss ALSO routes nil here — `pendingAction` makes that idempotent.
-    func captchaResolved(_ token: String?) {
+    /// Token from the captcha sheet (nil = canceled).
+    func captchaAnswered(_ token: String?) {
+        captchaToken = token
         captchaVisible = false
+    }
+
+    /// The retry waits until the sheet has closed, because it can need another one:
+    /// signing in with an unconfirmed email goes on to send a code.
+    func captchaClosed() {
+        let token = captchaToken
+        captchaToken = nil
         guard let action = pendingAction else { return }
         pendingAction = nil
         guard let token else {
@@ -135,6 +157,7 @@ final class AuthViewModel {
     private func perform(_ action: PasswordAuthAction, captchaToken: String?) {
         busy = true
         error = nil
+        isCodeRefused = false
         Task { [self] in
             do {
                 try await execute(action, captchaToken: captchaToken)
@@ -153,11 +176,26 @@ final class AuthViewModel {
                     error = AppStrings.translate(locale, "shell.authCaptchaRejected")
                 }
             } catch let failure {
-                busy = false
-                let message = failure.userMessage
-                error = message.isEmpty ? fallbackMessage(for: action) : message
+                refused(action, by: failure)
             }
         }
+    }
+
+    private func refused(_ action: PasswordAuthAction, by failure: Error) {
+        let code = (failure as? ApiError)?.code
+        if case .signIn(let email, _) = action, code == "email_not_confirmed" {
+            // They signed up and left before typing the code.
+            perform(.sendCode(.signUp, email: email, again: false), captchaToken: nil)
+            return
+        }
+        busy = false
+        if code == "over_email_send_rate_limit", let sentEarlier = action.firstCode {
+            onCodeSent(sentEarlier, again: false)
+            return
+        }
+        isCodeRefused = code == "otp_expired"
+        let message = failure.userMessage
+        error = message.isEmpty ? fallbackMessage(for: action) : message
     }
 
     private func execute(_ action: PasswordAuthAction, captchaToken: String?) async throws {
@@ -176,26 +214,25 @@ final class AuthViewModel {
                 captchaToken: captchaToken,
                 locale: locale
             )
-            if !signedIn {
-                confirmationEmail = email
-                confirmationSent = true
-                startConfirmationCooldown()
+            if !signedIn { onCodeSent(.signUp, again: false) }
+        case .sendCode(let type, let email, let again):
+            switch type {
+            case .signUp:
+                try await authManager.resendSignupConfirmation(email: email, captchaToken: captchaToken)
+            case .recovery:
+                try await authManager.sendPasswordReset(email: email, captchaToken: captchaToken)
             }
-        case .reset(let email):
-            try await authManager.sendPasswordReset(email: email, captchaToken: captchaToken)
-            resetSent = true
-        case .resendConfirmation(let email):
-            try await authManager.resendSignupConfirmation(email: email, captchaToken: captchaToken)
-            if confirmationEmail == email { confirmationResent = true }
+            onCodeSent(type, again: again)
+        case .verifyCode(let type, let email, let code):
+            try await authManager.verifyEmailCode(type, email: email, code: code)
         }
     }
 
     private func fallbackMessage(for action: PasswordAuthAction) -> String {
         switch action {
-        case .signIn: AppStrings.translate(locale, "shell.authSignInFailed")
+        case .signIn, .verifyCode: AppStrings.translate(locale, "shell.authSignInFailed")
         case .signUp: AppStrings.translate(locale, "shell.authSignUpFailed")
-        case .reset: AppStrings.translate(locale, "shell.authResetFailed")
-        case .resendConfirmation: AppStrings.translate(locale, "shell.authConfirmResendFailed")
+        case .sendCode: AppStrings.translate(locale, "shell.authCodeNotSent")
         }
     }
 
@@ -257,10 +294,11 @@ final class AuthViewModel {
     }
 }
 
-enum AuthScreen {
+enum AuthScreen: Equatable {
     case login
     case signUp
     case forgot
+    case code(EmailCodeType)
 }
 
 /// The signed-out surface: login / signup / forgot-password, one calm column.
@@ -268,31 +306,87 @@ enum AuthScreen {
 struct AuthFlow: View {
     @State private var model: AuthViewModel
     @State private var screen: AuthScreen
+    /// Leaving the code screen goes back to the form that asked for the code.
+    @State private var codeOpenedFrom: AuthScreen = .login
+    // Held here so the forms share them: nobody types their email twice.
+    @State private var name = ""
+    @State private var email = ""
+    @State private var password = ""
 
-    /// `startingAt` exists so the #238 accessibility audit can open the sign-up
-    /// and reset screens directly; the app itself always begins at sign in.
-    init(authManager: AuthManager, startingAt screen: AuthScreen = .login) {
+    /// `startingAt` exists so the #238 accessibility audit can open each screen
+    /// directly; the app itself always begins at sign in.
+    init(
+        authManager: AuthManager,
+        startingAt screen: AuthScreen = .login,
+        email: String = ""
+    ) {
         _model = State(initialValue: AuthViewModel(authManager: authManager))
         _screen = State(initialValue: screen)
+        _email = State(initialValue: email)
     }
+
+    var body: some View {
+        AuthColumn {
+            switch screen {
+            case .login:
+                LoginForm(
+                    model: model,
+                    email: $email,
+                    password: $password,
+                    onForgot: { show(.forgot) },
+                    onSignUp: { show(.signUp) }
+                )
+            case .signUp:
+                SignUpForm(
+                    model: model,
+                    name: $name,
+                    email: $email,
+                    password: $password,
+                    onLogin: { show(.login) }
+                )
+            case .forgot:
+                ForgotForm(model: model, email: $email, onLogin: { show(.login) })
+            case .code(let type):
+                CodeForm(
+                    model: model,
+                    type: type,
+                    email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                    onBack: { show(codeOpenedFrom) }
+                )
+            }
+        }
+        .onChange(of: model.codeSent) { _, type in
+            guard let type else { return }
+            if screen != .code(type) { codeOpenedFrom = screen }
+            screen = .code(type)
+        }
+        .sheet(
+            isPresented: $model.captchaVisible,
+            onDismiss: { model.captchaClosed() }
+        ) {
+            CaptchaSheet { token in model.captchaAnswered(token) }
+        }
+    }
+
+    private func show(_ next: AuthScreen) {
+        guard !model.busy else { return }
+        model.resetScreenState()
+        // The code screen goes back to a form still filled in.
+        if case .code = screen {} else { password = "" }
+        screen = next
+    }
+}
+
+/// The column every signed-out screen sits in.
+struct AuthColumn<Content: View>: View {
+    @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Wordmark()
                     .padding(.bottom, 24)
-                switch screen {
-                case .login:
-                    LoginForm(
-                        model: model,
-                        onForgot: { screen = .forgot },
-                        onSignUp: { screen = .signUp }
-                    )
-                case .signUp:
-                    SignUpForm(model: model, onLogin: { screen = .login })
-                case .forgot:
-                    ForgotForm(model: model, onLogin: { screen = .login })
-                }
+                content
             }
             .frame(maxWidth: 440, alignment: .leading)
             .padding(.horizontal, 24)
@@ -301,14 +395,7 @@ struct AuthFlow: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .onChange(of: screen) { _, _ in model.resetScreenState() }
         .background(BrandColor.canvas.ignoresSafeArea())
-        .sheet(
-            isPresented: $model.captchaVisible,
-            onDismiss: { model.captchaResolved(nil) }
-        ) {
-            CaptchaSheet { token in model.captchaResolved(token) }
-        }
     }
 }
 
@@ -339,9 +426,9 @@ private struct Wordmark: View {
 }
 
 /// Bricolage display heading + one muted sub-line (specs 10–12).
-private struct AuthHeadline: View {
+struct AuthHeadline: View {
     let title: String
-    let sub: String
+    var sub: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -350,10 +437,12 @@ private struct AuthHeadline: View {
                 .kerning(-0.3)
                 .foregroundStyle(BrandColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(sub)
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
+            if let sub {
+                Text(sub)
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 22)
@@ -361,7 +450,7 @@ private struct AuthHeadline: View {
 }
 
 /// Quiet text link (olive by default) — forgot/switch-screen affordances.
-private struct LinkButton: View {
+struct LinkButton: View {
     let title: String
     var tint: Color = BrandColor.olive
     let action: @MainActor () -> Void
@@ -381,31 +470,6 @@ private struct LinkButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// The lime-check "email sent" note (spec 12 sent state).
-private struct SentNote: View {
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(BrandColor.lime)
-                    .frame(width: 22, height: 22)
-                Image(systemName: "checkmark")
-                    .font(.scaled(IconSize.small, weight: .bold))
-                    .foregroundStyle(BrandColor.onLime)
-            }
-            Text(text)
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted900)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -465,11 +529,11 @@ private struct SsoButtons: View {
 @MainActor
 private struct LoginForm: View {
     let model: AuthViewModel
+    @Binding var email: String
+    @Binding var password: String
     let onForgot: @MainActor () -> Void
     let onSignUp: @MainActor () -> Void
 
-    @State private var email = ""
-    @State private var password = ""
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
@@ -523,149 +587,187 @@ private struct LoginForm: View {
 @MainActor
 private struct SignUpForm: View {
     let model: AuthViewModel
+    @Binding var name: String
+    @Binding var email: String
+    @Binding var password: String
     let onLogin: @MainActor () -> Void
 
-    @State private var name = ""
-    @State private var email = ""
-    @State private var password = ""
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        if model.confirmationSent {
-            VStack(spacing: 16) {
-                AuthHeadline(
-                    title: AppStrings.translate(appLocale, "shell.authCheckEmailTitle"),
-                    sub: AppStrings.translate(appLocale, "shell.authCheckEmailSub")
+        VStack(spacing: 12) {
+            AuthHeadline(
+                title: AppStrings.translate(appLocale, "shell.authSignUpTitle"),
+                sub: AppStrings.translate(appLocale, "shell.authSignUpSub")
+            )
+            SsoButtons(model: model, appleLabel: .signUp)
+            AuthField(
+                AppStrings.translate(appLocale, "shell.authName"),
+                text: $name,
+                kind: .name
+            )
+            AuthField(
+                AppStrings.translate(appLocale, "shell.authEmail"),
+                text: $email,
+                kind: .email
+            )
+            VStack(alignment: .leading, spacing: 5) {
+                AuthField(
+                    AppStrings.translate(appLocale, "shell.authPassword"),
+                    text: $password,
+                    kind: .newPassword
                 )
-                SentNote(
-                    text: AppStrings.translate(appLocale, "shell.authCheckEmailNote")
-                )
-                Text(AppStrings.translate(appLocale, "shell.authCheckEmailSpam"))
-                    .font(.golos(12))
+                Text(AppStrings.translate(appLocale, "shell.authPasswordHint"))
+                    .font(.golos(10.5))
                     .foregroundStyle(BrandColor.muted300)
-                ErrorLine(error: model.error)
-                PrimaryButton(
-                    title: AppStrings.translate(appLocale, "shell.authConfirmResend"),
-                    enabled: model.confirmationResendReady && !model.busy
-                ) {
-                    model.resendConfirmation()
-                }
-                if model.confirmationResent {
-                    SentNote(text: AppStrings.translate(appLocale, "shell.authConfirmResent"))
-                }
-                if !model.confirmationResendReady {
-                    Text(AppStrings.translate(appLocale, "shell.authConfirmWait"))
-                        .font(.golos(12))
-                        .foregroundStyle(BrandColor.muted300)
-                }
-                LinkButton(
-                    AppStrings.translate(appLocale, "shell.authBackToSignIn"),
-                    action: onLogin
-                )
+                    .padding(.horizontal, 4)
             }
-            .frame(maxWidth: .infinity)
-        } else {
-            VStack(spacing: 12) {
-                AuthHeadline(
-                    title: AppStrings.translate(appLocale, "shell.authSignUpTitle"),
-                    sub: AppStrings.translate(appLocale, "shell.authSignUpSub")
-                )
-                SsoButtons(model: model, appleLabel: .signUp)
-                AuthField(
-                    AppStrings.translate(appLocale, "shell.authName"),
-                    text: $name,
-                    kind: .name
-                )
-                AuthField(
-                    AppStrings.translate(appLocale, "shell.authEmail"),
-                    text: $email,
-                    kind: .email
-                )
-                VStack(alignment: .leading, spacing: 5) {
-                    AuthField(
-                        AppStrings.translate(appLocale, "shell.authPassword"),
-                        text: $password,
-                        kind: .newPassword
-                    )
-                    Text(AppStrings.translate(appLocale, "shell.authPasswordHint"))
-                        .font(.golos(10.5))
-                        .foregroundStyle(BrandColor.muted300)
-                        .padding(.horizontal, 4)
-                }
-                ErrorLine(error: model.error)
-                PrimaryButton(
-                    title: AppStrings.translate(
-                        appLocale,
-                        model.busy ? "shell.authCreating" : "shell.authCreateAccount"
-                    ),
-                    enabled: !model.busy && !name.isBlank && !email.isBlank && password.count >= 8
-                ) {
-                    model.signUp(name: name, email: email, password: password)
-                }
-                LinkButton(
-                    AppStrings.translate(appLocale, "shell.authHaveAccount"),
-                    tint: BrandColor.ink,
-                    action: onLogin
-                )
-                .padding(.top, 10)
+            ErrorLine(error: model.error)
+            PrimaryButton(
+                title: AppStrings.translate(
+                    appLocale,
+                    model.busy ? "shell.authCreating" : "shell.authCreateAccount"
+                ),
+                enabled: !model.busy && !name.isBlank && !email.isBlank && password.count >= 8
+            ) {
+                model.signUp(name: name, email: email, password: password)
             }
-            .frame(maxWidth: .infinity)
+            LinkButton(
+                AppStrings.translate(appLocale, "shell.authHaveAccount"),
+                tint: BrandColor.ink,
+                action: onLogin
+            )
+            .padding(.top, 10)
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
 @MainActor
 private struct ForgotForm: View {
     let model: AuthViewModel
+    @Binding var email: String
     let onLogin: @MainActor () -> Void
 
-    @State private var email = ""
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        if model.resetSent {
-            VStack(spacing: 16) {
-                AuthHeadline(
-                    title: AppStrings.translate(appLocale, "shell.authResetTitle"),
-                    sub: AppStrings.translate(appLocale, "shell.authResetSub")
-                )
-                SentNote(text: AppStrings.translate(appLocale, "shell.authResetNote"))
-                LinkButton(
-                    AppStrings.translate(appLocale, "shell.authBackToSignIn"),
-                    action: onLogin
-                )
+        VStack(spacing: 12) {
+            AuthHeadline(
+                title: AppStrings.translate(appLocale, "shell.authResetTitle"),
+                sub: AppStrings.translate(appLocale, "shell.authResetSub")
+            )
+            AuthField(
+                AppStrings.translate(appLocale, "shell.authEmail"),
+                text: $email,
+                kind: .email
+            )
+            ErrorLine(error: model.error)
+            PrimaryButton(
+                title: AppStrings.translate(
+                    appLocale,
+                    model.busy ? "shell.authSending" : "shell.authSendCode"
+                ),
+                enabled: !model.busy && !email.isBlank
+            ) {
+                model.sendReset(email: email)
             }
-            .frame(maxWidth: .infinity)
-        } else {
-            VStack(spacing: 12) {
-                AuthHeadline(
-                    title: AppStrings.translate(appLocale, "shell.authResetTitle"),
-                    sub: AppStrings.translate(appLocale, "shell.authResetSub")
-                )
-                AuthField(
-                    AppStrings.translate(appLocale, "shell.authEmail"),
-                    text: $email,
-                    kind: .email
-                )
-                ErrorLine(error: model.error)
-                PrimaryButton(
-                    title: AppStrings.translate(
-                        appLocale,
-                        model.busy ? "shell.authSending" : "shell.authSendResetLink"
-                    ),
-                    enabled: !model.busy && !email.isBlank
-                ) {
-                    model.sendReset(email: email)
-                }
-                LinkButton(
-                    AppStrings.translate(appLocale, "shell.authRemembered"),
-                    tint: BrandColor.ink,
-                    action: onLogin
-                )
-                .padding(.top, 10)
-            }
-            .frame(maxWidth: .infinity)
+            LinkButton(
+                AppStrings.translate(appLocale, "shell.authRemembered"),
+                tint: BrandColor.ink,
+                action: onLogin
+            )
+            .padding(.top, 10)
         }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// The code we emailed, typed here so nobody has to open a link.
+@MainActor
+private struct CodeForm: View {
+    let model: AuthViewModel
+    let type: EmailCodeType
+    let email: String
+    let onBack: @MainActor () -> Void
+
+    @State private var code = ""
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        VStack(spacing: 12) {
+            AuthHeadline(
+                title: AppStrings.translate(appLocale, "shell.authCheckEmailTitle"),
+                sub: AppStrings.translate(
+                    appLocale,
+                    type == .signUp ? "shell.authCodeSentTo" : "shell.authResetCodeSentTo",
+                    ["email": email]
+                )
+            )
+            AuthField(
+                AppStrings.translate(appLocale, "shell.mfaSixDigitLabel"),
+                text: $code,
+                kind: .code
+            )
+            ErrorLine(error: model.error)
+            PrimaryButton(
+                title: AppStrings.translate(
+                    appLocale,
+                    model.busy ? "shell.mfaChecking" : "shell.mfaContinue"
+                ),
+                enabled: !model.busy && code.count == emailCodeLength,
+                action: submit
+            )
+            Text(
+                AppStrings.translate(
+                    appLocale,
+                    model.isCodeResent ? "shell.authCodeResent" : "shell.authCodeCheckSpam"
+                )
+            )
+            .font(.golos(12.5))
+            .foregroundStyle(BrandColor.muted600)
+            .multilineTextAlignment(.center)
+            .padding(.top, 6)
+            if model.resendInSeconds > 0 {
+                Text(
+                    AppStrings.translate(
+                        appLocale,
+                        "shell.authCodeResendIn",
+                        ["seconds": String(model.resendInSeconds)]
+                    )
+                )
+                .font(.golos(12.5, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(BrandColor.muted600)
+                .frame(minHeight: 44)
+            } else {
+                LinkButton(AppStrings.translate(appLocale, "shell.authCodeResend")) {
+                    model.resendCode(type, email: email)
+                }
+            }
+            LinkButton(
+                AppStrings.translate(appLocale, "shell.authUseAnotherEmail"),
+                tint: BrandColor.ink,
+                action: onBack
+            )
+        }
+        .frame(maxWidth: .infinity)
+        .onChange(of: code) { _, typed in
+            let digits = String(typed.filter(\.isNumber).prefix(emailCodeLength))
+            if digits != typed {
+                code = digits
+            } else if digits.count == emailCodeLength {
+                submit()
+            }
+        }
+        // A refused code leaves an empty box for the next one.
+        .onChange(of: model.isCodeRefused) { _, isRefused in
+            if isRefused { code = "" }
+        }
+    }
+
+    private func submit() {
+        model.verifyCode(type, email: email, code: code)
     }
 }
 
@@ -676,12 +778,15 @@ enum AuthFieldKind {
     case email
     case password
     case newPassword
+    case code
 }
 
 struct AuthField: View {
     let title: String
     @Binding var text: String
     let kind: AuthFieldKind
+
+    @FocusState private var isFocused: Bool
 
     /// The field fills its whole row, so a tap anywhere in the pill lands in it.
     /// Scaled, so a bigger font does not clip inside a fixed height.
@@ -714,6 +819,13 @@ struct AuthField: View {
                 case .newPassword:
                     SecureField(title, text: $text)
                         .textContentType(.newPassword)
+                case .code:
+                    TextField(title, text: $text)
+                        // iOS offers the code from Mail above the keyboard, so it has to be up.
+                        .textContentType(.oneTimeCode)
+                        .keyboardType(.numberPad)
+                        .focused($isFocused)
+                        .onAppear { isFocused = true }
                 }
             }
             .font(.golos(14))
@@ -730,7 +842,7 @@ struct AuthField: View {
     }
 }
 
-private struct ErrorLine: View {
+struct ErrorLine: View {
     let error: String?
 
     var body: some View {

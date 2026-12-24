@@ -32,8 +32,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * #228 — the front door in French, actually drawn.
  *
- * French runs long. "Send reset link" is 15 characters; "Envoyer le lien de
- * réinitialisation" is 34, and it sits inside a pill button on a 360dp phone.
+ * French runs long. "Save password" is 13 characters; "Enregistrer le mot de
+ * passe" is 26, and it sits inside a pill button on a 360dp phone.
  * "Se connecter" is fine; the legal line under the sign-up button is not
  * obviously so. None of that is visible to a compiler, to the key-set test, or
  * to anybody reading the diff — the catalogue can be perfect and the screen
@@ -101,14 +101,23 @@ class AuthFrenchRenderTest {
     }
 
     @Test
-    fun `the reset screen renders in French, including the long button`() {
+    fun `the reset screen renders in French`() {
         render(MessageLocale.FR_CA, AuthScreen.Forgot, "auth-reset-fr")
 
         compose.onNodeWithText("Réinitialisez votre mot de passe").assertIsDisplayed()
-        // 34 characters in a pill. The reason this file exists.
-        compose.onNodeWithText("Envoyer le lien de réinitialisation").assertIsDisplayed()
+        compose.onNodeWithText("Envoyer le code").assertIsDisplayed()
         // The footer is one control now, so its sentence is its description, not a Text.
         compose.onAllNodes(hasContentDescription("Retour à la connexion", substring = true)).onLast().assertIsDisplayed()
+    }
+
+    @Test
+    fun `the code screen renders in French`() {
+        render(MessageLocale.FR_CA, AuthScreen.ResetCode, "auth-code-fr")
+
+        compose.onNodeWithText(
+            "Si un compte existe pour sam@harbourpainting.test, nous lui avons envoyé un code à six chiffres.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Envoyer un nouveau code dans 42 s").assertIsDisplayed()
     }
 
     @Test

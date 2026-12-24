@@ -125,6 +125,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             graph.sessionStore.session.collect { session ->
                 if (session == null) {
+                    graph.authManager.doneChoosingPassword()
                     graph.realtime.disconnect()
                     _state.value = RootState.SignedOut
                 } else if (_state.value is RootState.SignedOut ||

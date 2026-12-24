@@ -66,32 +66,38 @@ enum ShellStrings {
             "shell.authCreating": "Creating account…",
             "shell.authHaveAccount": "Already have an account? Sign in",
             "shell.authCheckEmailTitle": "Check your email",
-            "shell.authCheckEmailSub":
-                "Confirm your account from the email we just sent, then sign in.",
-            "shell.authCheckEmailNote":
-                "Check your email to confirm your account, then sign in.",
-            "shell.authCheckEmailSpam": "Check your spam folder if you don’t see the email.",
-            "shell.authConfirmResend": "Resend confirmation email",
-            "shell.authConfirmResent": "We requested another confirmation email.",
-            "shell.authConfirmWait": "You can ask for another email after one minute.",
-            "shell.authConfirmResendFailed": "The confirmation email could not be sent. Try again shortly.",
-            "shell.authBackToSignIn": "Back to sign in",
+            "shell.authCodeSentTo": "We sent a six-digit code to {email}.",
+            "shell.authResetCodeSentTo":
+                "If an account exists for {email}, we sent it a six-digit code.",
+            "shell.authCodeCheckSpam": "No email yet? Check your spam folder.",
+            "shell.authCodeResend": "Send a new code",
+            "shell.authCodeResendIn": "Send a new code in {seconds} s",
+            "shell.authCodeResent": "We sent a new code. Only the newest one works.",
+            "shell.authUseAnotherEmail": "Use a different email",
             "shell.authResetTitle": "Reset your password",
-            "shell.authResetSub": "We'll email you a reset link. It works for an hour.",
-            "shell.authResetNote":
-                "If that email has an account, a reset link is on its way. "
-                + "Didn't get it? Check spam.",
-            "shell.authSendResetLink": "Send reset link",
+            "shell.authResetSub": "We'll email you a six-digit code.",
+            "shell.authSendCode": "Send code",
             "shell.authSending": "Sending…",
             "shell.authRemembered": "Remembered it? Back to sign in",
+            "shell.authNewPasswordTitle": "Choose a new password",
+            "shell.authNewPassword": "New password",
+            "shell.authSavePassword": "Save password",
+            "shell.authNotNow": "Not now",
             /*
-             * The three fallbacks, used only when a failure arrives with nothing
-             * to say. Every other auth failure renders the server's own sentence
-             * verbatim, because those are the API's to word and to translate.
+             * The fallbacks, used only when a failure arrives with nothing to say.
+             * The refusals people can do something about have our own sentence
+             * below; every other one renders the server's.
              */
             "shell.authSignInFailed": "Sign-in failed.",
             "shell.authSignUpFailed": "Sign-up failed.",
-            "shell.authResetFailed": "Couldn't send the reset email.",
+            "shell.authCodeNotSent": "Couldn't send the code. Try again shortly.",
+            "shell.authNewPasswordFailed": "Couldn't save your password. Try again shortly.",
+            "shell.authErrInvalidCredentials": "That email or password isn't right. Try again.",
+            "shell.authErrEmailTaken": "You already have an account with this email. Sign in instead.",
+            "shell.authErrWeakPassword": "That password is too easy to guess. Use at least 8 characters.",
+            "shell.authErrCodeRefused":
+                "That code isn't right or has expired. Check it, or send a new one.",
+            "shell.authErrTooManyAttempts": "Too many attempts. Wait a minute and try again.",
             "shell.authCaptchaRejected":
                 "That security check didn't go through. Please try again.",
 
@@ -549,30 +555,38 @@ enum ShellStrings {
             "shell.authCreating": "Création du compte…",
             "shell.authHaveAccount": "Vous avez déjà un compte ? Connectez-vous",
             "shell.authCheckEmailTitle": "Vérifiez vos courriels",
-            "shell.authCheckEmailSub":
-                "Confirmez votre compte à partir du courriel que nous venons "
-                + "d'envoyer, puis connectez-vous.",
-            "shell.authCheckEmailNote":
-                "Vérifiez vos courriels pour confirmer votre compte, puis connectez-vous.",
-            "shell.authCheckEmailSpam": "Vérifiez le dossier des courriels indésirables si le message n’apparaît pas.",
-            "shell.authConfirmResend": "Renvoyer le courriel de confirmation",
-            "shell.authConfirmResent": "Nous avons demandé un autre courriel de confirmation.",
-            "shell.authConfirmWait": "Vous pouvez demander un autre courriel après une minute.",
-            "shell.authConfirmResendFailed": "L’envoi du courriel de confirmation a échoué. Réessayez dans un instant.",
-            "shell.authBackToSignIn": "Retour à la connexion",
+            "shell.authCodeSentTo": "Nous avons envoyé un code à six chiffres à {email}.",
+            "shell.authResetCodeSentTo":
+                "Si un compte existe pour {email}, nous lui avons envoyé un code à six chiffres.",
+            "shell.authCodeCheckSpam": "Rien reçu ? Vérifiez vos courriels indésirables.",
+            "shell.authCodeResend": "Envoyer un nouveau code",
+            "shell.authCodeResendIn": "Envoyer un nouveau code dans {seconds} s",
+            "shell.authCodeResent":
+                "Nous avons envoyé un nouveau code. Seul le plus récent fonctionne.",
+            "shell.authUseAnotherEmail": "Utiliser un autre courriel",
             "shell.authResetTitle": "Réinitialisez votre mot de passe",
-            "shell.authResetSub":
-                "Nous vous enverrons un lien de réinitialisation par courriel. "
-                + "Il est valide une heure.",
-            "shell.authResetNote":
-                "Si un compte existe pour ce courriel, un lien de réinitialisation "
-                + "est en route. Rien reçu ? Vérifiez vos pourriels.",
-            "shell.authSendResetLink": "Envoyer le lien",
+            "shell.authResetSub": "Nous vous enverrons un code à six chiffres par courriel.",
+            "shell.authSendCode": "Envoyer le code",
             "shell.authSending": "Envoi…",
             "shell.authRemembered": "Ça vous revient ? Retour à la connexion",
+            "shell.authNewPasswordTitle": "Choisissez un nouveau mot de passe",
+            "shell.authNewPassword": "Nouveau mot de passe",
+            "shell.authSavePassword": "Enregistrer le mot de passe",
+            "shell.authNotNow": "Pas maintenant",
             "shell.authSignInFailed": "La connexion a échoué.",
             "shell.authSignUpFailed": "La création du compte a échoué.",
-            "shell.authResetFailed": "Impossible d'envoyer le courriel de réinitialisation.",
+            "shell.authCodeNotSent": "Impossible d'envoyer le code. Réessayez dans un instant.",
+            "shell.authNewPasswordFailed":
+                "Impossible d'enregistrer votre mot de passe. Réessayez dans un instant.",
+            "shell.authErrInvalidCredentials":
+                "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
+            "shell.authErrEmailTaken":
+                "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
+            "shell.authErrWeakPassword":
+                "Ce mot de passe est trop facile à deviner. Utilisez au moins 8 caractères.",
+            "shell.authErrCodeRefused":
+                "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",
+            "shell.authErrTooManyAttempts": "Trop de tentatives. Attendez une minute et réessayez.",
             "shell.authCaptchaRejected":
                 "La vérification de sécurité n'a pas abouti. Veuillez réessayer.",
 
