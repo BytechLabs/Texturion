@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.InlineError
@@ -73,7 +74,6 @@ import com.loonext.android.ui.common.csvExportBytes
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -99,20 +99,16 @@ private fun fullDate(iso: String?): String? =
 @Composable
 private fun relativeDay(iso: String?): String? {
     val locale = LocalAppLocale.current
-    return iso?.let {
-        runCatching {
-            val zone = ZoneId.systemDefault()
-            val then = Instant.parse(it).atZone(zone).toLocalDate()
-            when (ChronoUnit.DAYS.between(then, LocalDate.now(zone))) {
-                in Long.MIN_VALUE..0L -> AppStrings.translate(locale, "settings.dayToday")
-                1L -> AppStrings.translate(locale, "settings.dayYesterday")
-                else -> AppStrings.translate(
-                    locale,
-                    "settings.dayOn",
-                    mapOf("date" to TimestampFormat.monthAndDay(then, locale, dayFirstInEnglish = true)),
-                )
-            }
-        }.getOrNull()
+    val zone = ZoneId.systemDefault()
+    val then = parseServerTime(iso)?.atZone(zone)?.toLocalDate() ?: return null
+    return when (ChronoUnit.DAYS.between(then, LocalDate.now(zone))) {
+        in Long.MIN_VALUE..0L -> AppStrings.translate(locale, "settings.dayToday")
+        1L -> AppStrings.translate(locale, "settings.dayYesterday")
+        else -> AppStrings.translate(
+            locale,
+            "settings.dayOn",
+            mapOf("date" to TimestampFormat.monthAndDay(then, locale, dayFirstInEnglish = true)),
+        )
     }
 }
 

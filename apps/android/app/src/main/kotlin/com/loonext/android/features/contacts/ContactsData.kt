@@ -21,6 +21,7 @@ import com.loonext.android.core.model.OptOut
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.contacts.ContactImport
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.time.parseServerTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -438,7 +439,7 @@ fun contactAttribution(
     val added = createdByName?.trim()?.ifEmpty { null }
     val edited = updatedByName?.trim()?.ifEmpty { null }
     val addedLine = added?.let {
-        val date = com.loonext.android.features.tasks.parseInstant(createdAt)
+        val date = parseServerTime(createdAt)
             ?.atZone(clock.zone)
             ?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
         if (date != null) {
@@ -483,7 +484,7 @@ fun consentLine(
     if (consentSource == null) {
         return AppStrings.translate(locale, "contactsTasks.consentNone")
     }
-    val date = com.loonext.android.features.tasks.parseInstant(consentAt)
+    val date = parseServerTime(consentAt)
         ?.atZone(clock.zone)
         ?.format(DateTimeFormatter.ofPattern("MMM d"))
     val suffix = if (date != null) ", $date" else ""

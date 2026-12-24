@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import android.content.ClipData
 import com.loonext.android.ui.common.SearchField
@@ -949,7 +950,7 @@ private fun hubUsageLine(status: String, usage: Usage): String = when (status) {
 /** "resets in 18 days" from the usage period end; null when unknowable. */
 @Composable
 private fun resetsIn(periodEnd: String?): String? {
-    val end = periodEnd?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return null
+    val end = parseServerTime(periodEnd) ?: return null
     val days = Duration.between(Instant.now(), end).toDays()
     return when {
         days < 0 -> null
