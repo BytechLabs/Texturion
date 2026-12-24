@@ -23,6 +23,19 @@
       }
     },
     {
+      "id": "bookedVisitsReachCustomers",
+      "date": "2026-12-23",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Customers hear about booked visits",
+        "body": "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change."
+      },
+      "fr": {
+        "title": "Vos clients sont avisés des visites",
+        "body": "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto."
+      }
+    },
+    {
       "id": "tasksOneList",
       "date": "2026-12-23",
       "href": "/tasks",

@@ -61,9 +61,9 @@ calendarFeedRoutes.use(
 );
 
 /**
- * How long an undated job occupies, when a calendar insists on a duration.
+ * How long a task nobody has booked occupies, when a calendar insists on a duration.
  *
- * A task carries a due time, not a span — we do not know how long the work
+ * It carries a due time, not a span — we do not know how long the work
  * takes and inventing a number would put a confident lie in somebody's day.
  * One hour is the shortest block that still reads as an appointment rather
  * than a reminder, and the description says what it is.
@@ -79,9 +79,11 @@ interface FeedReader {
 
 interface FeedTask {
   id: string;
+  booking_id: string | null;
   title: string;
   description: string;
   due_at: string;
+  ends_at: string | null;
   addr_street: string | null;
   addr_unit: string | null;
   addr_city: string | null;
@@ -157,14 +159,14 @@ calendarFeedRoutes.get("/calendar/:token/schedule.ics", async (c) => {
     const taskUrl = taskLinkUrl(env.APP_ORIGIN, task.id);
     return {
       /*
-       * Stable for the life of the task, so a rescheduled job MOVES in the
+       * Stable for the life of the task or booking, so a rescheduled one MOVES in the
        * subscriber's calendar instead of appearing twice. The domain suffix is
        * what makes it unique across the internet rather than just across this
        * workspace, which is what the format asks for.
        */
-      uid: `task-${task.id}@loonext.com`,
+      uid: `${task.booking_id ? `booking-${task.booking_id}` : `task-${task.id}`}@loonext.com`,
       start,
-      end: new Date(start.getTime() + DEFAULT_MINUTES * 60_000),
+      end: task.ends_at ? new Date(task.ends_at) : new Date(start.getTime() + DEFAULT_MINUTES * 60_000),
       // The last time WE changed it, so a client comparing two copies keeps
       // the newer. Falling back to the due date rather than to now(): a stamp
       // of now() on every poll tells every client that every event changed.

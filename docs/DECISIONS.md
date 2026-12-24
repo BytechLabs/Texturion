@@ -10939,3 +10939,28 @@ among fifteen that didn't.
   changes, and link to another task.
 - **A task made from a text shows that customer**, unless the person looking
   can't see the number it came in on.
+
+## D183 - a booked visit is the customer's appointment (amends D170, D180)
+
+Everything a customer hears read the task's due date: reminders, a reply that
+confirms, `{job_day}` and `{job_time}`, On my way, the subscribed calendar. A
+visit booked in Planner reached none of it, so a business that used Planner had
+to type the same time twice or have its customer hear nothing.
+
+- **The booked time is the appointment.** The due date counts only for a task
+  nobody has booked.
+- **Bookings less than 4 days apart are one visit.** The customer hears about the
+  first day of a week's work. Later days and extra people change nothing for
+  them. A return visit takes over once the first one has ended, 12 hours after it
+  started at the earliest.
+- **A customer is told about a change only if they were told the old time.** The
+  text waits 10 minutes, and Planner shows it with Undo, Edit text and a way to
+  stop it. Taking the visit off the schedule says it was canceled.
+- **Whether a customer gets reminders is unchanged**: on for a task made from
+  their text or call, off for one made by hand. The booking form shows that
+  choice where the visit is booked, and only when a text could still go out.
+- **A subscribed calendar shows each day somebody is booked**, for the hours they
+  are booked. Two-way Google and Outlook sync still mirrors the due date (D137).
+
+Bookings made before this keep their silence: a reminder is planned for them only
+if one was already waiting for the due date, or the booking changes.

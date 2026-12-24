@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceChip } from "@/components/ui/choice-chip";
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -51,11 +52,14 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
   const [dates, setDates] = useState(() =>
     [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from ?? week.today)]);
   const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
+  const [remind, setRemind] = useState<boolean>();
 
   const task = week.tasks.find((candidate) => candidate.id === taskId);
   const times = typedTimes ?? usualTimes(week, task, people[0] ?? week.people[0]?.id, dates);
   const everyBooking = week.bookings.filter((booking) => booking.task_id === taskId);
   const chosen = week.people.filter((person) => people.includes(person.id));
+  const [firstDay] = dates.toSorted();
+  const reminder = task?.reminder && `${firstDay}T${times.start}` > task.reminder.from ? task.reminder : null;
   const ready = taskId !== "" && people.length > 0 && dates.length > 0 && times.start !== "" && times.end !== "" &&
     times.start !== times.end;
 
@@ -67,13 +71,14 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times });
+        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, remind: reminder ? remind : undefined });
       }}>
         {!start.taskId && !editing && (
           <div className="space-y-1.5">
             <Label htmlFor="booking-task">{t("tasks.columnTask")}</Label>
             <SearchablePicker id="booking-task" value={taskId} onValueChange={(value) => {
               setTaskId(value);
+              setRemind(undefined);
               if (!start.assigneeId) setPeople(likelyPeople(week, { taskId: value }));
             }} allowCustom openAtStart placeholder={t("tasks.planTaskPlaceholder")} searchPlaceholder={t("tasks.planTaskSearch")}
               options={week.tasks.filter((candidate) => !candidate.done).toSorted((a, b) => Number(a.booked) - Number(b.booked))
@@ -119,6 +124,14 @@ export function BookingForm({ week, start, saving, onBook, onRemove, onOpenTask 
               onChange={(event) => setTypedTimes({ start: times.start, end: event.target.value })} />
           </div>
         </div>
+        {reminder && (
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <Checkbox checked={remind ?? reminder.on} onCheckedChange={(checked) => setRemind(checked === true)} />
+            {reminder.customer
+              ? t("tasks.planRemind", { name: reminder.customer })
+              : t("tasks.planRemindCustomer")}
+          </label>
+        )}
         <DialogFooter className="gap-2 sm:justify-between">
           <div className="flex flex-wrap gap-1">
             {task && <Button type="button" variant="ghost" size="sm" onClick={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</Button>}

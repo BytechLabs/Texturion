@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { toast } from "sonner";
 
 import { undoableToast } from "@/components/ui/optimistic-undo";
@@ -6,8 +7,10 @@ import type { Translate } from "@/i18n/translate";
 import { useT } from "@/i18n/provider";
 import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
-import type { BusinessHours } from "@/lib/api/types";
+import type { BookingCorrection, BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
+
+import { showBookingCorrection } from "./task-correction-toast";
 
 /** Two weeks are loaded, so a booking can run into the next one. */
 const LOADED_DAYS = 14;
@@ -48,6 +51,8 @@ export interface PlannerTask {
   booked: boolean;
   minutes: number | null;
   assignee_ids: string[];
+  /** Null when there is no customer to text, or the workspace sends no reminders. A visit has to start after `from` for one to go out. */
+  reminder: { customer: string | null; on: boolean; from: string } | null;
 }
 
 export interface PlannerWeek {
@@ -66,6 +71,7 @@ export interface BookingChange {
   remove: string[];
   /** Only in what the server returns for Undo: who was on each task before. */
   assignees?: { task_id: string; assignee_ids: string[] }[];
+  reminders?: { task_id: string; on: boolean }[];
 }
 
 /** What the booking form holds when it is sent. */
@@ -75,6 +81,8 @@ export interface BookingChoice {
   dates: string[];
   start: string;
   end: string;
+  /** Whether the customer gets a text before the visit. Left out, it stays as it is. */
+  remind?: boolean;
 }
 
 function minutesOf(time: string): number {
@@ -123,7 +131,11 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing?: Pl
     }
     return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
   }));
-  return { save, remove: spareId ? [spareId] : [] };
+  const { remind } = choice;
+  return {
+    save, remove: spareId ? [spareId] : [],
+    ...(remind !== undefined && { reminders: [{ task_id: choice.taskId, on: remind }] }),
+  };
 }
 
 export function warningText(warning: PlannerWarning, t: Translate): string {
@@ -175,11 +187,16 @@ export function useSaveBookings(monday: string, task?: string) {
   const { companyId } = useActiveCompany();
   const client = useQueryClient();
   const queryKey = keys.tasks.plannerWeek(companyId, monday, task);
+  const lastCorrection = useRef<string>(undefined);
   const mutation = useMutation({
-    mutationFn: (change: BookingChange) => apiFetch<{ week: PlannerWeek; undo: BookingChange }>("/v1/planner/bookings", {
+    mutationFn: (change: BookingChange) => apiFetch<{
+      week: PlannerWeek; correction: BookingCorrection | null; undo: BookingChange;
+    }>("/v1/planner/bookings", {
       companyId, method: "PUT", body: { day: monday, days: LOADED_DAYS, task, ...change },
     }),
     onMutate: async (change) => {
+      // Another change replaces the text this offers to edit.
+      if (lastCorrection.current) toast.dismiss(lastCorrection.current);
       await client.cancelQueries({ queryKey });
       const before = client.getQueryData<PlannerWeek>(queryKey);
       if (before) client.setQueryData(queryKey, applied(before, change));
@@ -189,8 +206,10 @@ export function useSaveBookings(monday: string, task?: string) {
       if (context?.before) client.setQueryData(queryKey, context.before);
       toast.error(error instanceof Error ? error.message : t("tasks.updateFailed"));
     },
-    onSuccess: ({ week }) => {
+    onSuccess: ({ week, correction }) => {
       client.setQueryData(queryKey, week);
+      lastCorrection.current = correction?.id;
+      if (correction) showBookingCorrection(correction);
       void client.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
       void client.invalidateQueries({ queryKey: keys.tasks.details(companyId) });
     },

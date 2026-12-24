@@ -365,7 +365,7 @@ describe("the workspace decides whether a reply holds an automatic text", () => 
       newestInbound: replied,
       due: [scheduledRow({ origin })],
       settings: { [setting]: false },
-      task: { deleted_at: null, reminders_off: false, due_at: "2026-08-06T13:00:00Z", done_state: null },
+      task: { deleted_at: null, reminders_off: false, appointment_at: "2026-08-06T13:00:00Z", done_state: null },
     });
     stubFetch(sb.route);
 
@@ -502,7 +502,7 @@ describe("#237 a reminder for a job that is no longer booked", () => {
   const bookedJob = (overrides: Record<string, unknown> = {}) => ({
     deleted_at: null,
     reminders_off: false,
-    due_at: "2026-08-06T13:00:00Z",
+    appointment_at: "2026-08-06T13:00:00Z",
     done_state: null,
     ...overrides,
   });
@@ -522,7 +522,7 @@ describe("#237 a reminder for a job that is no longer booked", () => {
     ["the job was deleted", { deleted_at: "2026-08-02T10:00:00Z" }],
     ["the job was marked done", { done_state: "2026-08-02T10:00:00Z" }],
     ["reminders were switched off for it", { reminders_off: true }],
-    ["the job lost its date", { due_at: null }],
+    ["the job lost its date", { appointment_at: null }],
   ])("does not send when %s", async (_label, patch) => {
     const { sb, fires, fails } = harness({
       due: [reminderRow()],

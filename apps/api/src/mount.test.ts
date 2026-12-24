@@ -20,6 +20,7 @@ import {
 import { runAupSignalsJob } from "./messaging/aup-watch";
 import { runRetentionEnforceJob } from "./workspace/retention-enforce";
 import { runRetentionNoticeJob } from "./workspace/retention-notice";
+import { startNextVisits } from "./crons/next-visits";
 import { expirePaymentRequests } from "./crons/payment-requests";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { buildDataExports,pruneExpiredExports } from "./workspace/export";
@@ -559,6 +560,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       // #224: retires payment requests past their 14-day expiry, so a thread
       // stops showing "Waiting" for a link that no longer opens.
       expirePaymentRequests,
+      startNextVisits,
       sendWorkspaceMfaNotices,
       reconcileOutboundReceipts,
     ]);

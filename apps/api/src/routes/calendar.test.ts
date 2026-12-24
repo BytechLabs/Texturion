@@ -109,6 +109,28 @@ describe("the calendar feed answers the app's own page", () => {
     expect(body).toContain(`DESCRIPTION:Bring ladder\\n\\nOpen in Loonext: ${taskUrl}`);
   });
 
+  it("shows a booked visit for as long as it is booked", async () => {
+    const start = new Date(Date.now() + 86_400_000);
+    start.setUTCMilliseconds(0);
+    const end = new Date(start.getTime() + 4 * 3_600_000);
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_resolve_calendar_feed_token", () => [
+      { company_id: COMPANY_ID, user_id: MEMBER_ID, role: "member", company_name: "Northside Plumbing" },
+    ]);
+    sb.on("POST", "/rest/v1/rpc/api_calendar_feed_tasks", () => ["first-day", "second-day"].map((booking_id) => ({
+      id: "paint", booking_id, title: "Paint the hall", description: "",
+      due_at: start.toISOString(), ends_at: end.toISOString(), updated_at: null,
+    })));
+    stubFetch(sb.route);
+
+    const body = await (await feedApp.request(feedPath, {}, env)).text();
+    const stamp = (at: Date) => at.toISOString().replaceAll(/[-:]|\.\d+/g, "");
+    expect(body).toContain("UID:booking-first-day@loonext.com");
+    expect(body).toContain("UID:booking-second-day@loonext.com");
+    expect(body).toContain(`DTSTART:${stamp(start)}`);
+    expect(body).toContain(`DTEND:${stamp(end)}`);
+  });
+
   it("does not fetch tasks for a role without conversation access", async () => {
     const sb = supabaseStub(env);
     sb.on("POST", "/rest/v1/rpc/api_resolve_calendar_feed_token", () => [

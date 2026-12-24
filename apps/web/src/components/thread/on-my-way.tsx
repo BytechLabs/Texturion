@@ -13,6 +13,8 @@ import {
   resolveLocale,
 } from "@loonext/shared";
 
+import { dayKey } from "@/components/tasks/day-keys";
+import { taskWhen } from "@/components/tasks/task-when";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
@@ -76,21 +78,12 @@ export function OnMyWay({
   const [open, setOpen] = useState(false);
   const send = useSendMessage(conversationId);
 
+  const tasks = useTasks({ conversation_id: conversationId, status: "open" });
   // Today in the DEVICE's zone. The person tapping this is standing somewhere,
   // and "is there a job today" means their today — not the workspace's, which
   // could be a different date for a crew working across a boundary.
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-
-  const tasks = useTasks({
-    conversation_id: conversationId,
-    status: "open",
-    due_after: start.toISOString(),
-    due_before: end.toISOString(),
-  });
-  const hasJobToday = flattenPages(tasks.data).length > 0;
+  const now = new Date();
+  const hasJobToday = flattenPages(tasks.data).some((task) => taskWhen(task, now)?.day === dayKey(now));
 
   // Not a disabled button: a control that is present and inert still costs a
   // reader the moment it takes to work out why it does nothing.

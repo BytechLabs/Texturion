@@ -2,7 +2,7 @@ import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClock
 import type { BusinessHours, Weekday } from "@loonext/shared";
 
 import { dispatchConflicts } from "./dispatch";
-import type { DispatchBlock, DispatchChange, DispatchDay, DispatchPlan, WorkerHours } from "./dispatch";
+import type { DispatchBlock, DispatchChange, DispatchDay, DispatchPlan, DispatchTask, WorkerHours } from "./dispatch";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -54,6 +54,8 @@ export interface PlannerWeek {
     booked: boolean;
     minutes: number | null;
     assignee_ids: string[];
+    /** Null when there is no customer to text, or the workspace sends no reminders. A visit has to start after `from` for one to go out. */
+    reminder: { customer: string | null; on: boolean; from: string } | null;
   }[];
   bookings: PlannerBooking[];
   more_tasks: boolean;
@@ -167,6 +169,11 @@ function savedBooking(block: DispatchBlock, timeZone: string): Omit<PlannerBooki
   };
 }
 
+function reminderChoice({ customer, on, minutes }: NonNullable<DispatchTask["reminder"]>, now: number, timeZone: string) {
+  const { date, time } = wallClock(now + minutes * MINUTE, timeZone);
+  return { customer, on, from: `${date}T${time}` };
+}
+
 export function plannerWeek(plan: DispatchPlan, now: number): PlannerWeek {
   const warned = warnings(plan, now);
   return {
@@ -190,6 +197,7 @@ export function plannerWeek(plan: DispatchPlan, now: number): PlannerWeek {
       id: task.id, title: task.title, done: task.done, booked: task.scheduled_count > 0,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
       minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
+      reminder: task.reminder ? reminderChoice(task.reminder, now, plan.timezone) : null,
     })),
     bookings: plan.blocks.map((block) => ({
       ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? null,

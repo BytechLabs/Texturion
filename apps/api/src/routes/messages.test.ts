@@ -231,7 +231,7 @@ function sendStubs(options: {
     () => [{ display_name: "Sam Okafor" }],
   );
   const taskLookup = stubRoute(restMatch(env, "GET", "tasks"), () => [
-    { due_at: "2026-08-04T18:00:00.000Z" },
+    { appointment_at: "2026-08-04T18:00:00.000Z" },
   ]);
 
   return {
@@ -2184,8 +2184,8 @@ describe("POST /v1/messages/send — #274 the tokens that do real work", () => {
       expect(query.get("deleted_at")).toBe("is.null");
       expect(query.get("task_done_at")).toBe("is.null");
     }
-    expect(filters.some((query) => query.get("due_at")?.startsWith("gte."))).toBe(true);
-    expect(filters.some((query) => query.get("due_on")?.startsWith("gte."))).toBe(true);
+    expect(filters.some((query) => query.get("task_appointment_at")?.startsWith("gte."))).toBe(true);
+    expect(filters.some((query) => query.get("task_appointment_on")?.startsWith("gte."))).toBe(true);
     const sent = (stubs.telnyx.calls[0].body as { text: string }).text;
     expect(sent).not.toContain("{");
     expect(sent.startsWith("Confirming ")).toBe(true);

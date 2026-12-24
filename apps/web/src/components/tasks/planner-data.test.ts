@@ -11,7 +11,7 @@ function person(id: string, days: Partial<PlannerPerson["days"]> = {}): PlannerP
 }
 
 function task(id: string, minutes: number | null = null): PlannerTask {
-  return { id, title: id, due: null, done: false, booked: false, minutes, assignee_ids: [] };
+  return { id, title: id, due: null, done: false, booked: false, minutes, assignee_ids: [], reminder: null };
 }
 
 function booking(id: string, fields: Partial<PlannerBooking> = {}): PlannerBooking {
