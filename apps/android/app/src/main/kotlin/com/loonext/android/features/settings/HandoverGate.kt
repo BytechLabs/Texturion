@@ -1,7 +1,6 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,6 +20,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.ownership.HandoverConfirmation
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 
 /**
@@ -258,7 +258,7 @@ internal fun HandoverConfirmDialog(
             // Only on the email path. There is nothing to resend to somebody whose
             // app is generating the codes, and the button would imply otherwise.
             if (kind == HandoverConfirmation.Kind.EMAIL) {
-                LinkButton(onClick = onResend, enabled = !pending) {
+                SecondaryButton(onClick = onResend, enabled = !pending, compact = true) {
                     Text(t(HandoverConfirmation.RESEND_KEY))
                 }
             }

@@ -16,7 +16,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,8 +33,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -278,7 +276,7 @@ internal fun GreetingRecorderControls(
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    LinkButton(enabled = !pending, onClick = { play(current) }) {
+                    SecondaryButton(enabled = !pending, onClick = { play(current) }, compact = true) {
                         Text(t("settingsMore.hearItBack"))
                     }
                 }
@@ -292,17 +290,17 @@ internal fun GreetingRecorderControls(
                     ) {
                         Text(t(if (pending) "common.saving" else "settingsMore.saveGreeting"))
                     }
-                    LinkButton(enabled = !pending, onClick = ::discard) {
+                    SecondaryButton(enabled = !pending, onClick = ::discard) {
                         Text(t("settingsMore.recordAgain"))
                     }
                 }
             }
 
             else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = ::record) {
+                SecondaryButton(onClick = ::record) {
                     Text(t(if (hasEarlier) "settingsMore.recordAnother" else use.recordKey))
                 }
-                LinkButton(
+                SecondaryButton(
                     onClick = {
                         callError = null
                         phoneCall = PhoneCall(suggestedName)
@@ -322,7 +320,7 @@ internal fun GreetingRecorderControls(
                 title = { Text(t("settingsMore.callingNow", "number" to call.to)) },
                 text = { Text(t("settingsMore.captureSteps")) },
                 confirmButton = {
-                    TextButton(onClick = { phoneCall = null }) { Text(t("common.close")) }
+                    SecondaryButton(onClick = { phoneCall = null }) { Text(t("common.close")) }
                 },
             )
         } else {
@@ -353,7 +351,7 @@ internal fun GreetingRecorderControls(
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         enabled = !pending && call.to.isNotBlank() && call.name.isNotBlank(),
                         onClick = { callMe(call) },
                     ) {
@@ -361,7 +359,7 @@ internal fun GreetingRecorderControls(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { phoneCall = null }) { Text(t("common.cancel")) }
+                    SecondaryButton(onClick = { phoneCall = null }) { Text(t("common.cancel")) }
                 },
             )
         }

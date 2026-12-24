@@ -121,7 +121,7 @@ struct NumberPicker: View {
                 if !typed.isEmpty { note(text("numberPicker.noMatch")) }
             } else {
                 ForEach(found, id: \.code) { place in
-                    link("(\(place.code)) \(place.region)") { search = place.code }
+                    smallButton("(\(place.code)) \(place.region)") { search = place.code }
                 }
             }
         }
@@ -170,10 +170,10 @@ struct NumberPicker: View {
         ) { selection = offer.pick($0) }
             .padding(.top, 6)
         if numbers.count > shown {
-            link(text("numberPicker.more")) { shown += numbersPerMore }
+            smallButton(text("numberPicker.more")) { shown += numbersPerMore }
         }
         if digits == nil {
-            link(text("numberPicker.byDigits")) { digits = "" }
+            smallButton(text("numberPicker.byDigits")) { digits = "" }
         } else {
             digitsField
         }
@@ -212,13 +212,11 @@ struct NumberPicker: View {
             .padding(.vertical, 6)
     }
 
-    private func link(_ title: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.golos(15, weight: .medium))
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-        }
+    private func smallButton(_ title: String, action: @escaping @MainActor () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
+            .frame(minHeight: 44)
     }
 
     private func findPlaces() async {

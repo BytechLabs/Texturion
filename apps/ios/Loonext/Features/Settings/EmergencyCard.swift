@@ -132,6 +132,8 @@ private struct EmergencyWords: View {
                     }
                     .onSubmit { add() }
                 Button(t("settings.emergencyAddWordAction")) { add() }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(saving || draft.isBlank)
             }
             .padding(.top, 8)

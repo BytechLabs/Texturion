@@ -2,7 +2,6 @@ package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +41,7 @@ import com.loonext.android.features.compose.estimateSegments
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.spokenAs
@@ -261,11 +260,10 @@ private fun TemplateListRow(
                 modifier = Modifier.padding(top = 2.dp).spokenAs(updated),
             )
         }
-        Spacer(Modifier.width(4.dp))
-        LinkButton(onClick = onEdit) { Text(t("settingsMore.edit")) }
-        LinkButton(onClick = onDelete) {
-            Text(t("common.delete"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Spacer(Modifier.width(8.dp))
+        SecondaryButton(onClick = onEdit, compact = true) { Text(t("settingsMore.edit")) }
+        Spacer(Modifier.width(8.dp))
+        SecondaryButton(onClick = onDelete, compact = true) { Text(t("common.delete")) }
     }
 }
 
@@ -419,14 +417,14 @@ private fun TemplateEditorDialog(
                 if (existingCategories.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         existingCategories.forEach { existing ->
-                            AssistChip(
+                            SecondaryButton(
                                 onClick = {
                                     haptics.tap()
                                     category = existing
                                 },
                                 enabled = !saving,
-                                label = { Text(existing) },
-                            )
+                                compact = true,
+                            ) { Text(existing) }
                         }
                     }
                 }
@@ -439,19 +437,16 @@ private fun TemplateEditorDialog(
                 // #274: seven chips, so they WRAP. A single row would push the
                 // last ones off a phone, and a variable you cannot see is a
                 // variable that does not exist.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TEMPLATE_VARIABLES.forEach { (token, label, _) ->
-                        AssistChip(
+                        SecondaryButton(
                             onClick = {
                                 haptics.tap()
                                 body = appendToken(body, token)
                             },
                             enabled = !saving,
-                            label = { Text(label) },
-                        )
+                            compact = true,
+                        ) { Text(label) }
                     }
                 }
                 if (trimmedBody.isNotEmpty()) {
@@ -528,7 +523,7 @@ private fun TemplateEditorDialog(
             }
         },
         dismissButton = {
-            LinkButton(onClick = onDismiss, enabled = !saving) { Text(t("common.cancel")) }
+            SecondaryButton(onClick = onDismiss, enabled = !saving) { Text(t("common.cancel")) }
         },
     )
 }

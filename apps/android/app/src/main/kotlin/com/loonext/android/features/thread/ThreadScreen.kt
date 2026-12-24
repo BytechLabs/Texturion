@@ -9,7 +9,9 @@ import com.loonext.android.features.compose.offersCallInstead
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.settings.describeCapChange
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.showUndo
 import android.Manifest
@@ -96,7 +98,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -153,7 +154,6 @@ import com.loonext.android.features.compose.bannerKind
 import com.loonext.android.features.contacts.contactRepeatBadge
 import com.loonext.android.features.settings.openExternal
 import com.loonext.android.ui.common.LocalOpenTrash
-import com.loonext.android.ui.common.TrashSnackbarHost
 import com.loonext.android.features.settings.supportMailto
 import com.loonext.android.features.tasks.ReferenceSource
 import com.loonext.android.features.tasks.ReferenceTarget
@@ -364,7 +364,7 @@ fun ThreadScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = onBack) { Text(t("thread.backToInbox")) }
+                        SecondaryButton(onClick = onBack) { Text(t("thread.backToInbox")) }
                     }
                 } else {
                     LoadError(load.message, onRetry = { controller.retryInitialLoad() })
@@ -390,13 +390,13 @@ fun ThreadScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
                         )
-                        TextButton(onClick = { controller.restoreConversation() }) {
+                        SecondaryButton(onClick = { controller.restoreConversation() }) {
                             Text(t("thread.undo"))
                         }
-                        TextButton(onClick = openTrash) {
+                        SecondaryButton(onClick = openTrash) {
                             Text(t("trash.viewTrash"))
                         }
-                        TextButton(onClick = onBack) { Text(t("thread.backToInbox")) }
+                        SecondaryButton(onClick = onBack) { Text(t("thread.backToInbox")) }
                     }
                 } else if (galleryOpen) {
                     AttachmentsGalleryScreen(
@@ -466,7 +466,7 @@ fun ThreadScreen(
         }
         // Keyboard: the #187/#199 route host pads the ime; a local imePadding
         // here was a consumed no-op and is gone (ImeContractLintTest).
-        TrashSnackbarHost(
+        AppSnackbarHost(
             snackbar,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -1639,11 +1639,11 @@ private fun ThreadLoaded(
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
                 CopyablePhoneNumber(number, style = MaterialTheme.typography.titleMedium)
                 if (canContactPhone) {
-                    TextButton(onClick = {
+                    SecondaryButton(compact = true, onClick = {
                         messagePhone = null
                         onDialPhone(number)
                     }) { Text(t("thread.callWithLoonext")) }
-                    TextButton(onClick = {
+                    SecondaryButton(compact = true, onClick = {
                         messagePhone = null
                         onTextPhone(number)
                     }) { Text(t("thread.textPhoneNumber")) }
@@ -2399,14 +2399,7 @@ private fun SpamSuspectedBanner(
                 modifier = Modifier.weight(1f),
             )
             if (canAct) {
-                Text(
-                    t("thread.notSpam"),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(onClick = onNotSpam),
-                )
+                SecondaryButton(onClick = onNotSpam, compact = true) { Text(t("thread.notSpam")) }
             }
         }
         Text(

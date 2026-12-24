@@ -43,13 +43,19 @@ struct BookingCorrectionSheet: View {
                         editing = true
                     }
                 }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(saving || (editing && (draft.isBlank || draft.count > 1600)))
                 Button(t("contactsTasks.correctionCancel"), role: .destructive) {
                     Task { await submit(cancel: true) }
                 }
+                .buttonStyle(.secondary(BrandColor.destructive))
+                .controlSize(.small)
                 .disabled(saving)
                 Spacer()
                 Button(t("common.close")) { dismiss() }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
         }
         .padding(20)

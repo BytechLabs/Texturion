@@ -347,8 +347,8 @@ struct AttachmentsGalleryView: View {
                 Button(AppStrings.translate(appLocale, "thread.loadMore")) {
                     loadMore()
                 }
-                    .font(.golos(12.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
             Spacer()
         }

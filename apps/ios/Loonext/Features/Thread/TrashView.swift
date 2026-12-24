@@ -186,13 +186,10 @@ struct TrashRowsList: View {
                             appLocale,
                             loadingMore ? "trash.loadingMore" : "trash.loadMore"
                         ))
-                        .font(.golos(13, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
-                        .frame(maxWidth: .infinity, minHeight: 44)
                         // A plain button is only as tappable as its drawn text without this.
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(loadingMore)
                 }
             }
@@ -266,13 +263,8 @@ struct TrashRowView: View {
                     onPurge()
                 } label: {
                     Text(AppStrings.translate(appLocale, "trash.deleteForever"))
-                        .font(.golos(13, weight: .semibold))
-                        .foregroundStyle(BrandColor.destructive)
-                        .frame(minHeight: 44)
-                        .padding(.horizontal, 8)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary(BrandColor.destructive))
                 .accessibilityLabel(
                     AppStrings.translate(appLocale, "trash.deleteForeverAria", ["what": subject])
                 )

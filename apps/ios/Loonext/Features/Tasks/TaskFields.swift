@@ -260,7 +260,9 @@ struct TaskFields: View {
             }
         } actions: {
             if !values.address.isBlank, let url = routeURL([values.address]) {
-                Link(text("contactsTasks.directions"), destination: url).frame(minHeight: 44)
+                Link(text("contactsTasks.directions"), destination: url)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
         }
     }
@@ -291,11 +293,13 @@ struct TaskFields: View {
                         .foregroundStyle(values.priority == .urgent ? BrandColor.destructive : BrandColor.overdueAmber)
                 }
             }
+            .buttonStyle(.plain)
         }
         if let rule = values.repeatRule {
             repeatMenu {
                 TaskRow(icon: "repeat") { Text(taskRepeatDetailLine(rule, locale: appLocale)) }
             }
+            .buttonStyle(.plain)
         }
         if !values.labels.isEmpty {
             TaskRow(icon: "tag", verticalPadding: 0) {
@@ -304,14 +308,15 @@ struct TaskFields: View {
                     Button { sheet = .tag } label: {
                         TaskAddLabel(title: text("contactsTasks.addLabel"), icon: "plus")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
             }
         }
     }
 
     private var offers: some View {
-        WrappingRows(spacing: 18) {
+        WrappingRows(spacing: 8) {
             if values.due == nil, isBooked {
                 Button { sheet = .due } label: {
                     TaskAddLabel(title: text("contactsTasks.dueDate"), icon: "calendar")
@@ -329,7 +334,9 @@ struct TaskFields: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .menuStyle(.button)
+        .buttonStyle(.secondary)
+        .controlSize(.small)
     }
 
     private func priorityMenu<Shown: View>(@ViewBuilder label: () -> Shown) -> some View {
@@ -345,7 +352,6 @@ struct TaskFields: View {
         } label: {
             shown
         }
-        .buttonStyle(.plain)
     }
 
     private func repeatMenu<Shown: View>(@ViewBuilder label: () -> Shown) -> some View {
@@ -361,7 +367,6 @@ struct TaskFields: View {
         } label: {
             shown
         }
-        .buttonStyle(.plain)
     }
 
     private func openCustomRepeat() { sheet = .customRepeat }

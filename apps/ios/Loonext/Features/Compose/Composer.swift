@@ -369,7 +369,7 @@ struct ThreadComposerView: View {
             if !noteOnly, hasJobToday, let sendOnMyWay = onSendOnMyWay {
                 if choosingEta {
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
+                        WrappingRows(spacing: 8) {
                             Text(t(OnMyWay.Copy.prompt))
                                 .font(.golos(13))
                                 .foregroundStyle(BrandColor.muted600)
@@ -378,12 +378,12 @@ struct ThreadComposerView: View {
                                     choosingEta = false
                                     sendOnMyWay(minutes)
                                 }
-                                .font(.golos(13))
                                 .buttonStyle(.secondary)
+                                .controlSize(.small)
                             }
                             Button(t("common.cancel")) { choosingEta = false }
-                                .font(.golos(13))
-                                .foregroundStyle(BrandColor.muted600)
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                         }
                         // What the next tap does, said before it is tapped.
                         Text(t(OnMyWay.Copy.gatedNote))
@@ -395,8 +395,8 @@ struct ThreadComposerView: View {
                     .padding(.top, 6)
                 } else {
                     Button(t(OnMyWay.Copy.action)) { choosingEta = true }
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16)
                         .padding(.top, 6)
@@ -697,9 +697,8 @@ struct ThreadComposerView: View {
                             )
                         }
                     }
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted500)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .padding(.leading, 12)
                 }
             }
@@ -747,16 +746,10 @@ struct ThreadComposerView: View {
             // they need to be. The setting exists either way; almost nobody
             // goes looking.
             if !suggesting, businessUnknown {
-                Button {
+                LinkButton(t("thread.louNeedsBusiness")) {
                     AppRouter.shared.openSettingsSection = .ai
-                } label: {
-                    Text(t("thread.louNeedsBusiness"))
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.olive)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.horizontal, 16)

@@ -134,7 +134,7 @@ struct ContactFieldsCard: View {
                     draft = saved
                     freshKeys = []
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
             }
         }
     }
@@ -234,8 +234,8 @@ private struct ContactFieldRow: View {
                     ReadOnlyLine(ContactFields.kindLabel(field.kind))
                 }
                 Button(t("settings.contactFieldsRemove"), action: onRemove)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(BrandColor.muted600)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(!enabled)
             }
 

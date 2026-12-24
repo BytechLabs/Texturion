@@ -916,11 +916,9 @@ struct ContactImportConsentSheet: View {
                     ? ContactColumns.showFewerValuesLabel(locale: appLocale)
                     : ContactColumns.showAllValuesLabel(total: total, locale: appLocale)
             )
-            .font(.golos(11, weight: .semibold))
-            .foregroundStyle(BrandColor.ink)
-            .padding(.top, 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.secondary)
+        .controlSize(.small)
         .accessibilityAddTraits(.isButton)
     }
 

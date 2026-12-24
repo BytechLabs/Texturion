@@ -1,11 +1,9 @@
 package com.loonext.android.features.settings
 
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PickerOption
 import com.loonext.android.ui.common.SearchablePicker
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.layout.Column
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +36,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -270,7 +269,7 @@ fun OwnershipCard(
                     enabled = !busy,
                 ) { picked -> offerTo = picked }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { confirming = HandoverKind.OFFER },
                     enabled = !busy && offerTo != null,
                     modifier = Modifier.fillMaxWidth(),
@@ -291,7 +290,7 @@ fun OwnershipCard(
             Spacer(Modifier.height(4.dp))
             ReadOnlyLine(t("settingsMore.claimExplain"))
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { confirming = HandoverKind.CLAIM },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -444,7 +443,7 @@ private fun PendingHandoverNotice(
                             Spacer(Modifier.width(8.dp))
                         }
                         if (canCancel) {
-                            LinkButton(onClick = onCancel, enabled = !busy) {
+                            SecondaryButton(onClick = onCancel, enabled = !busy) {
                                 // The owner's veto and the recipient's decline
                                 // are the same button: this is not going ahead.
                                 Text(handoverCancelLabel(isOwner, pending.mine, locale))

@@ -9,7 +9,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,8 +25,7 @@ import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.HoursException
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDate
 import java.time.ZoneId
@@ -141,9 +139,10 @@ fun ClosedDatesCard(
                     }
                 }
                 if (canEdit) {
-                    LinkButton(
+                    SecondaryButton(
                         enabled = !saving,
                         onClick = { commit(saved.filter { it !== entry }, removedMessage) },
+                        compact = true,
                     ) { Text(t("settings.closedDatesRemove")) }
                 }
             }
@@ -160,7 +159,7 @@ fun ClosedDatesCard(
                 },
             )
 
-            canEdit -> OutlinedButton(
+            canEdit -> SecondaryButton(
                 onClick = { adding = true },
                 enabled = !saving,
             ) { Text(t("settings.closedDatesAdd")) }
@@ -231,7 +230,7 @@ private fun ClosureForm(
                 )
             },
         ) { Text(if (saving) t("common.saving") else t("settings.closedDatesAdd")) }
-        TextButton(onClick = onCancel, enabled = !saving) { Text(t("common.cancel")) }
+        SecondaryButton(onClick = onCancel, enabled = !saving) { Text(t("common.cancel")) }
     }
 
     when (picking) {

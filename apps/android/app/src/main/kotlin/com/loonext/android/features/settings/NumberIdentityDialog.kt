@@ -9,13 +9,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -299,9 +300,10 @@ internal fun NumberIdentityDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 } else {
-                                    TextButton(
+                                    SecondaryButton(
                                         enabled = !pending,
                                         onClick = { clear("voicemail_greeting_id") },
+                                        compact = true,
                                     ) {
                                         Text(
                                             t("settingsMore.inheritUse"),
@@ -370,9 +372,10 @@ internal fun NumberIdentityDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             } else {
-                                TextButton(
+                                SecondaryButton(
                                     enabled = !pending,
                                     onClick = { clear("after_hours_calls") },
+                                    compact = true,
                                 ) {
                                     Text(
                                         t("settingsMore.inheritUse"),
@@ -427,9 +430,10 @@ internal fun NumberIdentityDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             } else {
-                                TextButton(
+                                SecondaryButton(
                                     enabled = !pending,
                                     onClick = { clear("ring_strategy") },
+                                    compact = true,
                                 ) {
                                     Text(
                                         t("settingsMore.inheritUse"),
@@ -480,9 +484,10 @@ internal fun NumberIdentityDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             } else {
-                                TextButton(
+                                SecondaryButton(
                                     enabled = !pending,
                                     onClick = { clear("ring_seconds") },
+                                    compact = true,
                                 ) {
                                     Text(
                                         t("settingsMore.inheritUse"),
@@ -569,10 +574,10 @@ internal fun NumberIdentityDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = !pending && loaded is LoadState.Ready,
                 onClick = {
-                    val current = (loaded as? LoadState.Ready)?.value ?: return@TextButton
+                    val current = (loaded as? LoadState.Ready)?.value ?: return@Button
                     coroutines.launch {
                         pending = true
                         error = null
@@ -594,7 +599,7 @@ internal fun NumberIdentityDialog(
             ) { Text(t("common.save")) }
         },
         dismissButton = {
-            TextButton(enabled = !pending, onClick = onDismiss) { Text(t("common.cancel")) }
+            SecondaryButton(enabled = !pending, onClick = onDismiss) { Text(t("common.cancel")) }
         },
     )
 }
@@ -622,7 +627,7 @@ private fun IdentityField(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                TextButton(enabled = enabled, onClick = onUseWorkspace) {
+                SecondaryButton(enabled = enabled, onClick = onUseWorkspace, compact = true) {
                     Text(
                         t("settingsMore.inheritUse"),
                         style = MaterialTheme.typography.bodySmall,
@@ -676,7 +681,7 @@ private fun IdentityToggle(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                TextButton(enabled = enabled, onClick = onUseWorkspace) {
+                SecondaryButton(enabled = enabled, onClick = onUseWorkspace, compact = true) {
                     Text(
                         t("settingsMore.inheritUse"),
                         style = MaterialTheme.typography.bodySmall,

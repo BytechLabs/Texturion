@@ -2,7 +2,6 @@ package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,7 +30,7 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberHaptics
@@ -281,7 +280,7 @@ private fun CalendarFeedBody(
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
+                    SecondaryButton(onClick = {
                         copyToClipboard(context, clipLabel, minted)
                         copied = true
                     }) {
@@ -289,7 +288,7 @@ private fun CalendarFeedBody(
                             if (copied) t("calendarFeed.copied") else t("calendarFeed.copy"),
                         )
                     }
-                    LinkButton(onClick = {
+                    SecondaryButton(onClick = {
                         url = null
                         copied = false
                     }) {
@@ -307,7 +306,7 @@ private fun CalendarFeedBody(
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = ::mint, enabled = !busy) {
+                    SecondaryButton(onClick = ::mint, enabled = !busy) {
                         Text(t("calendarFeed.rotate"))
                     }
                     // Quieter than rotating, and it opens a dialog rather than
@@ -318,10 +317,9 @@ private fun CalendarFeedBody(
         // before the member has confirmed anything — attributing a failure to
         // an action nobody has taken yet, on the one card whose whole point is
         // that turning it off fails silently.
-        LinkButton(onClick = { error = null; confirmingOff = true }, enabled = !busy) {
+        SecondaryButton(onClick = { error = null; confirmingOff = true }, enabled = !busy, color = MaterialTheme.colorScheme.error) {
                         Text(
                             t("calendarFeed.revoke"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

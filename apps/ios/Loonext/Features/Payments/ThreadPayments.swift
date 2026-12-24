@@ -202,17 +202,11 @@ struct ThreadPaymentsPane: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "dollarsign.circle")
-                    .font(.scaled(IconSize.small))
                 Text(AppStrings.translate(appLocale, "payments.askAction"))
-                    .font(.golos(12.5, weight: .semibold))
-                Spacer(minLength: 0)
             }
-            .foregroundStyle(BrandColor.muted600)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.secondary)
+        .controlSize(.small)
     }
 }
 

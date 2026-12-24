@@ -449,30 +449,6 @@ struct AuthHeadline: View {
     }
 }
 
-/// Quiet text link (olive by default) — forgot/switch-screen affordances.
-struct LinkButton: View {
-    let title: String
-    var tint: Color = BrandColor.olive
-    let action: @MainActor () -> Void
-
-    init(_ title: String, tint: Color = BrandColor.olive, action: @escaping @MainActor () -> Void) {
-        self.title = title
-        self.tint = tint
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 /// SSO stacked above the email form (mirrors the web login §1.7): Apple's
 /// required native button first, then Google, then a quiet "or" rule.
 @MainActor
@@ -553,10 +529,9 @@ private struct LoginForm: View {
                 text: $password,
                 kind: .password
             )
-            LinkButton(
-                AppStrings.translate(appLocale, "shell.authInvitePassword"),
-                action: onForgot
-            )
+            Button(AppStrings.translate(appLocale, "shell.authInvitePassword"), action: onForgot)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             ErrorLine(error: model.error)
             PrimaryButton(
                 title: AppStrings.translate(
@@ -567,18 +542,14 @@ private struct LoginForm: View {
             ) {
                 model.signIn(email: email, password: password)
             }
-            LinkButton(
-                AppStrings.translate(appLocale, "shell.authForgot"),
-                tint: BrandColor.muted500,
-                action: onForgot
-            )
-            .padding(.top, 6)
-            LinkButton(
-                AppStrings.translate(appLocale, "shell.authNewHere"),
-                tint: BrandColor.ink,
-                action: onSignUp
-            )
-            .padding(.top, 10)
+            Button(AppStrings.translate(appLocale, "shell.authForgot"), action: onForgot)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .padding(.top, 6)
+            Button(AppStrings.translate(appLocale, "shell.authNewHere"), action: onSignUp)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .padding(.top, 10)
         }
         .frame(maxWidth: .infinity)
     }
@@ -632,12 +603,10 @@ private struct SignUpForm: View {
             ) {
                 model.signUp(name: name, email: email, password: password)
             }
-            LinkButton(
-                AppStrings.translate(appLocale, "shell.authHaveAccount"),
-                tint: BrandColor.ink,
-                action: onLogin
-            )
-            .padding(.top, 10)
+            Button(AppStrings.translate(appLocale, "shell.authHaveAccount"), action: onLogin)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .padding(.top, 10)
         }
         .frame(maxWidth: .infinity)
     }
@@ -672,12 +641,10 @@ private struct ForgotForm: View {
             ) {
                 model.sendReset(email: email)
             }
-            LinkButton(
-                AppStrings.translate(appLocale, "shell.authRemembered"),
-                tint: BrandColor.ink,
-                action: onLogin
-            )
-            .padding(.top, 10)
+            Button(AppStrings.translate(appLocale, "shell.authRemembered"), action: onLogin)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .padding(.top, 10)
         }
         .frame(maxWidth: .infinity)
     }
@@ -741,15 +708,15 @@ private struct CodeForm: View {
                 .foregroundStyle(BrandColor.muted600)
                 .frame(minHeight: 44)
             } else {
-                LinkButton(AppStrings.translate(appLocale, "shell.authCodeResend")) {
+                Button(AppStrings.translate(appLocale, "shell.authCodeResend")) {
                     model.resendCode(type, email: email)
                 }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
-            LinkButton(
-                AppStrings.translate(appLocale, "shell.authUseAnotherEmail"),
-                tint: BrandColor.ink,
-                action: onBack
-            )
+            Button(AppStrings.translate(appLocale, "shell.authUseAnotherEmail"), action: onBack)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
         }
         .frame(maxWidth: .infinity)
         .onChange(of: code) { _, typed in

@@ -1,7 +1,6 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +13,7 @@ import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.SecondaryButton
 import kotlinx.coroutines.CancellationException
 
 internal enum class TrashSource(val kind: String, val titleKey: String) {
@@ -65,7 +65,7 @@ internal fun TrashSourceDialog(
         confirmEnabled = linked != null,
         extraContent = {
             if (failed) {
-                TextButton(onClick = { attempt++ }) { Text(t("trash.retryLinkedJob")) }
+                SecondaryButton(onClick = { attempt++ }, compact = true) { Text(t("trash.retryLinkedJob")) }
             }
             if (jobs.isNotEmpty()) {
                 ChoiceCards(

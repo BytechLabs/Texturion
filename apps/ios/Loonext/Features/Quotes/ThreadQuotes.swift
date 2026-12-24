@@ -334,15 +334,15 @@ struct ThreadQuotesPane: View {
                 Button(model.busy ? t("quotes.saving") : t("quotes.saveDraft")) {
                     Task { await submit(model) }
                 }
-                .font(.golos(13, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(model.busy)
 
                 Button(t("common.cancel")) {
                     if editId == nil { draftOpen = false } else { closeForm() }
                 }
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted500)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
     }
@@ -434,26 +434,26 @@ private struct QuoteStripRow: View {
             ) {
                 onSend()
             }
-            .font(.golos(13, weight: .semibold))
-            .foregroundStyle(BrandColor.olive)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             .disabled(sending)
         }
         if canWithdraw {
             Button(AppStrings.translate(appLocale, "quotes.withdraw"), action: onWithdraw)
-                .font(.golos(13, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(sending)
         }
         if canDecline {
             Button(AppStrings.translate(appLocale, "quotes.markDeclined"), action: onDecline)
-                .font(.golos(13, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(sending)
         }
         if canUndo {
             Button(AppStrings.translate(appLocale, "quotes.undoAcceptance"), action: onUndo)
-                .font(.golos(13, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(sending)
         }
         if canEdit {

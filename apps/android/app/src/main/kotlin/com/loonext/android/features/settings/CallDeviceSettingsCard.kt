@@ -21,7 +21,7 @@ import com.loonext.android.push.ChannelIds
 import com.loonext.android.telephony.RingBeaconPermission
 import com.loonext.android.telephony.collectRingBeaconDevice
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.SecondaryButton
 
 internal enum class CallDeviceSetting(val label: String) {
     NOTIFICATIONS("callDevice.notifications"),
@@ -125,7 +125,7 @@ internal fun CallDeviceSettingsCard() {
     SettingsCard(title = t("callDevice.title"), description = t("callDevice.description")) {
         if (settings.isEmpty()) Text(t("callDevice.ready"))
         for (setting in settings) {
-            LinkButton(onClick = { launchFailed = !context.openCallDeviceSettings(setting) }) {
+            SecondaryButton(onClick = { launchFailed = !context.openCallDeviceSettings(setting) }, compact = true) {
                 Text(t(setting.label))
             }
         }

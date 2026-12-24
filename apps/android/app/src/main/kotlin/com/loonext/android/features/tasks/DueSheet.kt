@@ -40,7 +40,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.IconSize
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
@@ -95,7 +95,7 @@ internal fun DueSheet(
                     "contactsTasks.tomorrow" to today.plusDays(1),
                     "contactsTasks.nextWeek" to mondayOf(today).plusWeeks(1),
                 ).forEach { (label, day) ->
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             haptics.tap()
                             close(TaskDue(day, time))
@@ -113,13 +113,14 @@ internal fun DueSheet(
                 colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
             )
             FlowRow(
-                Modifier.padding(horizontal = 10.dp),
+                Modifier.padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 val chosen = time
                 val clock = chosen?.let { TimestampFormat.clock(it, locale) }
                 val label = t("contactsTasks.dueTime")
-                QuietButton(
+                IconTextButton(
                     Icons.Outlined.Schedule,
                     clock ?: t("contactsTasks.addTime"),
                     onClick = { pickingTime = true },
@@ -135,7 +136,7 @@ internal fun DueSheet(
                     }
                 }
                 if (due != null) {
-                    QuietButton(Icons.Outlined.EventBusy, t("contactsTasks.removeDate"), onClick = { close(null) })
+                    IconTextButton(Icons.Outlined.EventBusy, t("contactsTasks.removeDate"), onClick = { close(null) })
                 }
             }
             Button(

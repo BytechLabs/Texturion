@@ -102,9 +102,7 @@ private struct TextEnableCard: View {
                 }
                 if canCancel && open && order.allowed_actions.allows("cancel") {
                     Button(t("settingsMore.cancelOrder")) { cancelling = true }
-                        .font(.subheadline)
-                        .foregroundStyle(BrandColor.destructive)
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.secondary(BrandColor.destructive))
                         .disabled(busy)
                 }
             }

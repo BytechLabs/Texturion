@@ -11167,3 +11167,13 @@ The referral card opened on a box holding our message, a line explaining that th
 - **Sharing answers the ask.** It then stays away for as long as "Not now" would keep it. On Android the share sheet can't say whether anything was sent, so pressing the button counts.
 - **No amount.** The website promised "$79 each", but each side gets a month of its own plan, and the other business may be on a different one.
 - **The card lists referrals only once there are some**, and names no business.
+
+## D204 - on the phones, an action looks like a button (amends D197)
+
+D197 gave the phones' secondary buttons a readable label, but Android's were still a thin line on a dark card where the iPhone shows a filled shape. Both phones also had well over a hundred actions that were only words, in the colour of the sentence beside them, and nothing said they could be pressed.
+
+- **Any action has a button's shape** on both phones: a soft fill of its label's colour, with no outline. Beside text or in a list row it is the small size. Undo in a message at the bottom of the screen is one too.
+- **One filled button per screen, sheet or dialog.** In a dialog it is the one that does what the dialog asks.
+- **Red is for losing something**, such as deleting an account, giving up a number or signing out.
+- **Only a link that belongs to a sentence stays text**, and it is underlined. A test names the few there are.
+- **One component each.** Android has `SecondaryButton`, `LinkButton` and `AppSnackbarHost` in `ui/common`. The iPhone has `.buttonStyle(.secondary)` in `Theme` and `LinkButton` in `Support`. On Android, a screen that imports Material's own outlined, tonal, elevated or text button fails a test.

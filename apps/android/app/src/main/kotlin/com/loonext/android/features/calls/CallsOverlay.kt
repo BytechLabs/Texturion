@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +43,7 @@ import com.loonext.android.telephony.CallSnapshot
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.telephony.SoftphoneSnapshot
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.SecondaryButton
 import kotlinx.coroutines.delay
 
 /**
@@ -175,7 +175,7 @@ private fun SoftphoneNotice(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text(t("contactsTasks.dismiss")) }
+            SecondaryButton(onClick = onDismiss, compact = true) { Text(t("contactsTasks.dismiss")) }
         }
     }
 }

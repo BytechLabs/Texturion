@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,13 +55,14 @@ import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.IconSize
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.MainActionButton
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.ScreenTitle
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asButton
@@ -314,7 +314,7 @@ internal fun Planner(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp),
             )
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
+        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
     }
 
     val start = booking
@@ -364,7 +364,7 @@ private fun WeekSwitcher(monday: LocalDate, onToday: (() -> Unit)?, onMove: (Lon
             t("contactsTasks.planNextWeek"),
             onClick = { onMove(1) },
         )
-        LinkButton(onClick = { onToday?.invoke() }, enabled = onToday != null) { Text(t("contactsTasks.today")) }
+        SecondaryButton(onClick = { onToday?.invoke() }, enabled = onToday != null, compact = true) { Text(t("contactsTasks.today")) }
     }
 }
 
@@ -435,7 +435,7 @@ private fun PersonDay(
             )
             if (onHours != null) {
                 val label = t("contactsTasks.planHoursTitle", "name" to name)
-                LinkButton(onClick = onHours, modifier = Modifier.semantics { contentDescription = label }) {
+                SecondaryButton(onClick = onHours, modifier = Modifier.semantics { contentDescription = label }, compact = true) {
                     Text(t("contactsTasks.planHours"), Modifier.clearAndSetSemantics {})
                 }
             }

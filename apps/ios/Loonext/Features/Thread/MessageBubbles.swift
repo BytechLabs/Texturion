@@ -197,8 +197,9 @@ struct MessageBubble: View {
                                 ["title": taskLink.title]
                             )
                         )
-                        .font(.golos(11, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
+                        .font(.golos(12, weight: .medium))
+                        .underline()
+                        .foregroundStyle(BrandColor.ink)
                         .padding(.top, 2)
                         .contentShape(Rectangle())
                     }
@@ -577,7 +578,7 @@ struct PendingBubble: View {
                 )
 
             if isWaiting {
-                HStack(spacing: 14) {
+                HStack(spacing: 8) {
                     // "Send now" leads because it is what the person wants in
                     // every case that put a control here: the bars came back,
                     // the cap reset, the old message still matters.
@@ -585,14 +586,14 @@ struct PendingBubble: View {
                         AppStrings.translate(appLocale, "thread.sendNow"),
                         action: onSendNow
                     )
-                        .font(.golos(11, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                     Button(
                         AppStrings.translate(appLocale, "common.delete"),
                         action: onDelete
                     )
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted500)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 1)

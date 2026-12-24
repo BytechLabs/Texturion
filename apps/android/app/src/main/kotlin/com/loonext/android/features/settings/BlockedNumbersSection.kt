@@ -28,9 +28,9 @@ import com.loonext.android.core.model.BlockedSender
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.EmptyState
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
@@ -165,10 +165,11 @@ private fun BlockedNumberRow(
         }
         val action = t(if (blockId == null) "settingsMore.blockedNumbersBlock" else "settingsMore.blockedNumbersUnblock")
         val spoken = "$action ${formatPhone(sender.phone_e164)}"
-        LinkButton(
+        SecondaryButton(
             onClick = ::toggle,
             enabled = !busy,
             modifier = Modifier.semantics { contentDescription = spoken },
+            compact = true,
         ) { Text(action) }
     }
 }

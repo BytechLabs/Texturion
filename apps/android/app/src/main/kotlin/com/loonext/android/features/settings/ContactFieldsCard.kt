@@ -11,7 +11,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,7 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.core.contacts.ContactFields
@@ -206,7 +205,7 @@ fun ContactFieldsCard(scope: SettingsScope) {
                         ReadOnlyLine(ContactFields.kindLabel(field.kind))
                     }
 
-                    TextButton(onClick = {
+                    SecondaryButton(compact = true, onClick = {
                         draft = draft.filterIndexed { i, _ -> i != index }
                         freshKeys = freshKeys.filter { it != index }
                             .map { if (it > index) it - 1 else it }
@@ -235,7 +234,7 @@ fun ContactFieldsCard(scope: SettingsScope) {
         }
 
         if (draft.size < cap) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = {
                     // Smart Defaults: a row arrives as Text with an empty name,
                     // which is the commonest field and one decision fewer.
@@ -277,7 +276,7 @@ fun ContactFieldsCard(scope: SettingsScope) {
                 Button(onClick = { commit() }, enabled = !saving) {
                     Text(t("settings.contactFieldsSave"))
                 }
-                TextButton(onClick = {
+                SecondaryButton(onClick = {
                     draft = saved
                     freshKeys = emptySet()
                 }) { Text(t("settings.contactFieldsDiscard")) }

@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +24,7 @@ import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
@@ -73,14 +74,14 @@ internal fun BookingCorrectionSheet(
                 )
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            FlowRow {
-                TextButton(enabled = !saving && draft?.isBlank() != true, onClick = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(compact = true, enabled = !saving && draft?.isBlank() != true, onClick = {
                     if (draft == null) draft = notice.body else submit(cancel = false)
                 }) { Text(t(if (draft == null) "contactsTasks.correctionEdit" else "common.save")) }
-                TextButton(enabled = !saving, onClick = { submit(cancel = true) }) {
+                SecondaryButton(compact = true, enabled = !saving, onClick = { submit(cancel = true) }) {
                     Text(t("contactsTasks.correctionCancel"))
                 }
-                TextButton(onClick = onClose) { Text(t("common.close")) }
+                SecondaryButton(compact = true, onClick = onClose) { Text(t("common.close")) }
             }
         }
     }

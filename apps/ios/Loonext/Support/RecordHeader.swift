@@ -68,16 +68,12 @@ struct RecordOpenLink: View {
         } label: {
             HStack(spacing: 3) {
                 Text(label)
-                    .font(.golos(13, weight: .semibold))
                 Image(systemName: "chevron.right")
                     .font(.scaled(IconSize.small, weight: .semibold))
             }
-            .foregroundStyle(BrandColor.olive)
-            .padding(.vertical, 8)
-            .padding(.horizontal, 6)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.secondary)
+        .controlSize(.small)
     }
 }
 

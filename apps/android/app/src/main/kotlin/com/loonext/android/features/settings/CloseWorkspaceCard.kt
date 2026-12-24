@@ -21,7 +21,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import kotlinx.coroutines.launch
 
 private const val CLOSE_WORKSPACE = "close_workspace"
@@ -78,7 +78,7 @@ internal fun CloseWorkspaceCard(scope: SettingsScope, workspaceName: String, onC
         title = t("settings.closeWorkspaceTitle"),
         description = t("settings.closeWorkspaceDescription"),
     ) {
-        OutlinedButton(onClick = { isAsking = true }) { Text(t("settings.closeWorkspaceAction")) }
+        SecondaryButton(onClick = { isAsking = true }) { Text(t("settings.closeWorkspaceAction")) }
     }
 
     val pending = proof
@@ -142,7 +142,7 @@ private fun CloseWorkspaceDialog(
                     Text(t(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp))
                 }
                 // The export card is right above this one.
-                LinkButton(onClick = onKeep, enabled = !isClosing, flush = true) {
+                LinkButton(onClick = onKeep, enabled = !isClosing) {
                     Text(t("settings.closeWorkspaceExportFirst"))
                 }
                 OutlinedTextField(

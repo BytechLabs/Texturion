@@ -25,7 +25,7 @@ struct TaskDueSheet: View {
                     time
                     if initial != nil {
                         Button(text("contactsTasks.removeDate")) { finish(nil) }
-                            .foregroundStyle(BrandColor.muted600)
+                            .buttonStyle(.secondary)
                             .frame(minHeight: 44)
                     }
                 }

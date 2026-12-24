@@ -1,6 +1,5 @@
 package com.loonext.android.features.calls
 
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.RecordHeader
 import androidx.compose.foundation.layout.Arrangement
 import com.loonext.android.ui.common.PaperCard
@@ -17,7 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +36,7 @@ import com.loonext.android.ui.common.CenteredLoading
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.ScreenTitle
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.ActivityTimeline
@@ -127,7 +126,7 @@ private fun CallDetailBody(
             PaperCard(Modifier.fillMaxWidth()) {
                 Column {
                     linked.forEach { task ->
-                        TextButton(onClick = { onOpenTask(task.id) }) {
+                        SecondaryButton(onClick = { onOpenTask(task.id) }, compact = true) {
                             Text(task.title + " · " + t(if (task.done) "contactsTasks.tabDone" else "contactsTasks.tabOpen"))
                         }
                     }
@@ -155,13 +154,13 @@ private fun CallDetailBody(
                 actions = if (call.conversation_id != null || call.contact_id != null) {
                     {
                         call.conversation_id?.let { id ->
-                            OutlinedButton(
+                            SecondaryButton(
                                 onClick = { onOpenConversation(id) },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text(t("shell.openConversation")) }
                         }
                         call.contact_id?.let { id ->
-                            OutlinedButton(
+                            SecondaryButton(
                                 onClick = { onOpenContact(id) },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text(t("shell.viewContact")) }

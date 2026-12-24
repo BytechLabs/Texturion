@@ -41,9 +41,9 @@ import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AddChip
 import com.loonext.android.ui.common.IconSize
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
@@ -286,15 +286,11 @@ private fun AddSource(
 @Composable
 private fun ColumnScope.ArchivedSources(archived: List<LeadSource>, onRestore: (LeadSource) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
-    LinkButton(onClick = { isOpen = !isOpen }, flush = true) {
-        Text(
-            t("settings.leadSourcesArchived", "count" to archived.size.toString()),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    SecondaryButton(onClick = { isOpen = !isOpen }, compact = true) {
+        Text(t("settings.leadSourcesArchived", "count" to archived.size.toString()))
         Icon(
             if (isOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(IconSize.Default),
         )
     }
@@ -309,7 +305,7 @@ private fun ColumnScope.ArchivedSources(archived: List<LeadSource>, onRestore: (
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            LinkButton(onClick = { onRestore(source) }) { Text(t("settings.leadSourceRestoreAction")) }
+            SecondaryButton(onClick = { onRestore(source) }, compact = true) { Text(t("settings.leadSourceRestoreAction")) }
         }
     }
 }

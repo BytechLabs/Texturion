@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,11 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,8 +55,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.SecondaryButton
 
 internal val LINE_BREAK = Regex("\\s*\n\\s*")
+
+/** Puts an icon button's icon, not its wider touch area, at the edge. */
+private val ROW_END = 6.dp
 
 /** Text scaled past this leaves no room for a worded button beside the value. */
 private const val LARGE_TEXT_SCALE = 1.3f
@@ -82,7 +83,7 @@ internal fun FieldRow(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
-    Row(modifier.fillMaxWidth().padding(start = TASK_ROW_START, end = 6.dp)) {
+    Row(modifier.fillMaxWidth().padding(start = TASK_ROW_START, end = ROW_END)) {
         Box(Modifier.size(TASK_TOUCH), contentAlignment = Alignment.Center) {
             Icon(
                 icon,
@@ -95,7 +96,9 @@ internal fun FieldRow(
             content()
             if (largeText) wideAction?.invoke()
         }
-        if (!largeText) wideAction?.invoke()
+        if (!largeText && wideAction != null) {
+            Box(Modifier.padding(end = TASK_SIDE - ROW_END)) { wideAction() }
+        }
         action?.invoke()
     }
 }
@@ -127,16 +130,11 @@ internal fun FieldButton(
     )
 }
 
-/** A small button that doesn't compete with the values: an extra to add, or a link beside one. */
+/** A small button with an icon: an extra to add, or an action beside a value. */
 @Composable
-internal fun QuietButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(
-        onClick = onClick,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-        contentPadding = PaddingValues(horizontal = 10.dp),
-        modifier = modifier.heightIn(min = TASK_TOUCH),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(IconSize.Default))
+internal fun IconTextButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    SecondaryButton(onClick = onClick, modifier = modifier, compact = true) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(IconSize.Small))
         Spacer(Modifier.width(6.dp))
         Text(label)
     }

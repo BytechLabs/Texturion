@@ -7,8 +7,8 @@ import com.loonext.android.ui.common.InitialsAvatar
 import androidx.compose.material.icons.outlined.TaskAlt
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.EmptyState
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.RefreshBox
@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -50,7 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -131,7 +129,6 @@ import com.loonext.android.core.model.SpamReviewItem
 import com.loonext.android.core.model.forYouHeadlineWork
 import com.loonext.android.core.model.spamReviewReason
 import kotlinx.coroutines.launch
-import androidx.compose.material3.TextButton
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -687,9 +684,9 @@ internal fun ForYouList(
                     // #736: quiet, and beside the bell that was already here.
                     // While arranging, the same place says "Done".
                     if (editing) {
-                        TextButton(
+                        SecondaryButton(
                             onClick = onToggleEditing,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            compact = true,
                         ) { Text(t("inbox.forYouDoneEditing")) }
                     } else {
                         CircleIconButton(
@@ -1240,10 +1237,9 @@ private fun OutstandingQuoteRow(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            false -> TextButton(
+            false -> SecondaryButton(
                 onClick = onChase,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.heightIn(min = 32.dp),
+                compact = true,
             ) {
                 Text(
                     t("quotes.chase"),
@@ -1255,7 +1251,6 @@ private fun OutstandingQuoteRow(
     }
 }
 
-/** "RECENT CALLS" micro-header with the olive "View all" affordance. */
 @Composable
 private fun RecentCallsHeader(onOpenCalls: (() -> Unit)?) {
     Row(
@@ -1264,18 +1259,7 @@ private fun RecentCallsHeader(onOpenCalls: (() -> Unit)?) {
     ) {
         SectionLabel(t("inbox.forYouRecentCalls"), modifier = Modifier.weight(1f))
         if (onOpenCalls != null) {
-            Text(
-                t("inbox.forYouViewAllCalls"),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clickable(onClick = onOpenCalls)
-                    .padding(4.dp),
-            )
+            SecondaryButton(onClick = onOpenCalls, compact = true) { Text(t("inbox.forYouViewAllCalls")) }
         }
     }
 }
@@ -1696,8 +1680,8 @@ private fun SpamReviewRow(
         )
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onAnswer(true) }) { Text(t("inbox.forYouNotSpam")) }
-            TextButton(onClick = { onAnswer(false) }) { Text(t("inbox.forYouStillSpam")) }
+            SecondaryButton(onClick = { onAnswer(true) }) { Text(t("inbox.forYouNotSpam")) }
+            SecondaryButton(onClick = { onAnswer(false) }) { Text(t("inbox.forYouStillSpam")) }
         }
     }
 }

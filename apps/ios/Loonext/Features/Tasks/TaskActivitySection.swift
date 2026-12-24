@@ -138,14 +138,18 @@ private struct TaskNoteRow: View {
                 .font(.golos(14))
                 .lineLimit(1 ... 6)
                 .textFieldStyle(.roundedBorder)
-            HStack(spacing: 18) {
+            HStack(spacing: 8) {
                 Button { save() } label: {
-                    Text(text("contactsTasks.commentSave")).frame(minHeight: 44)
+                    Text(text("contactsTasks.commentSave"))
                 }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(saving || draft.wrappedValue.isBlank)
                 Button { model.commentEdit = nil } label: {
-                    Text(text("common.cancel")).frame(minHeight: 44)
+                    Text(text("common.cancel"))
                 }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
             .font(.golos(14))
         }

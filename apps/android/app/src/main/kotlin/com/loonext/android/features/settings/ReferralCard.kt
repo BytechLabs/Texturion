@@ -21,7 +21,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ReferralsView
 import com.loonext.android.core.referral.ReferralShare
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.spokenTimeOf
 
 /**
@@ -49,11 +49,11 @@ fun ReferralCard(view: ReferralsView, onCopied: () -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { ReferralShare.share(context, view, locale) }) {
+            SecondaryButton(onClick = { ReferralShare.share(context, view, locale) }) {
                 Text(t(ReferralShare.ACTION_KEY))
             }
             view.link?.let { link ->
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         clipboard.setText(AnnotatedString(link))
                         onCopied()

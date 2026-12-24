@@ -31,11 +31,10 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.EmptyState
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.rememberCsvSave
@@ -174,7 +173,7 @@ fun AuditLogSection(scope: SettingsScope) {
                 fillWidth = true,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { csv.start("audit-log.csv") },
                 enabled = !csv.isSaving && current is LoadState.Ready && current.value.data.isNotEmpty(),
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -213,10 +212,11 @@ fun AuditLogSection(scope: SettingsScope) {
                 }
                 if (page.next_cursor != null) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    LinkButton(
+                    SecondaryButton(
                         onClick = { showOlder(page) },
                         enabled = !loadingOlder,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
+                        compact = true,
                     ) { Text(t("settingsMore.auditShowOlder")) }
                 }
             }
@@ -250,6 +250,6 @@ private fun NoChanges(isFiltered: Boolean, onClear: () -> Unit) {
     EmptyState(
         title = t("settingsMore.auditNoMatch"),
         icon = Icons.Outlined.History,
-        action = { LinkButton(onClick = onClear) { Text(t("contactsTasks.clearFilters")) } },
+        action = { SecondaryButton(onClick = onClear, compact = true) { Text(t("contactsTasks.clearFilters")) } },
     )
 }

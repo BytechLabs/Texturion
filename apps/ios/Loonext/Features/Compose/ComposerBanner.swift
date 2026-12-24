@@ -329,14 +329,13 @@ struct ComposerBannerCard: View {
             Text(copy.body)
                 .font(.golos(11.5))
                 .foregroundStyle(BrandColor.muted600)
-            WrappingRows(spacing: 16, lineSpacing: 0) {
+            WrappingRows(spacing: 8, lineSpacing: 0) {
                 ForEach(Array(actions.enumerated()), id: \.element.labelKey) { index, action in
                     button(action, isFirst: index == 0)
                 }
                 if let onReport {
                     Button(AppStrings.translate(appLocale, "thread.reportThis"), action: onReport)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(BrandColor.muted600)
+                        .buttonStyle(.secondary)
                         .frame(minHeight: 44)
                 }
             }
@@ -364,8 +363,7 @@ struct ComposerBannerCard: View {
                 .disabled(!action.isEnabled)
         } else {
             Button(label, action: action.run)
-                .buttonStyle(.plain)
-                .foregroundStyle(BrandColor.olive)
+                .buttonStyle(.secondary)
                 .frame(minHeight: 44)
                 .disabled(!action.isEnabled)
         }

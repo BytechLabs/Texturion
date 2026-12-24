@@ -15,7 +15,6 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +42,7 @@ import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.userMessage
 import kotlin.coroutines.cancellation.CancellationException
@@ -113,7 +113,7 @@ internal fun ContactFilesSection(
                     }
                 }
                 if (shown.size < current.value.size) {
-                    TextButton(onClick = { showAll = true }) {
+                    SecondaryButton(onClick = { showAll = true }, compact = true) {
                         Text(t("contactsTasks.showAll", "count" to current.value.size.toString()))
                     }
                 }

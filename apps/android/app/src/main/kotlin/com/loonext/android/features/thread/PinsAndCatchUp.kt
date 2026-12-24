@@ -1,5 +1,6 @@
 package com.loonext.android.features.thread
 
+import androidx.compose.foundation.layout.Arrangement
 import com.loonext.android.ui.common.IconSize
 import android.content.Context
 import androidx.compose.foundation.background
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +42,7 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.ui.common.AiOrb
 import com.loonext.android.ui.common.AiOrbState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.theme.BrandColor
 
 /*
@@ -227,11 +228,11 @@ internal fun CatchUpHint(
                 if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
                 else BrandColor.Cream,
             )
-            .padding(start = 14.dp, end = 4.dp),
+            .padding(start = 14.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AiOrb(state = AiOrbState.Idle, size = 14.dp)
-        Spacer(Modifier.width(8.dp))
         Text(
             t("thread.catchUpHint"),
             style = MaterialTheme.typography.labelMedium,
@@ -240,17 +241,16 @@ internal fun CatchUpHint(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onRecap) {
+        SecondaryButton(onClick = onRecap, compact = true) {
             Text(
                 t("thread.catchUpRecap"),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             )
         }
-        TextButton(onClick = onNotNow) {
+        SecondaryButton(onClick = onNotNow, compact = true) {
             Text(
                 t("thread.notNow"),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

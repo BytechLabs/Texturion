@@ -1,6 +1,5 @@
 package com.loonext.android.features.calls
 
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.IconSize
 import android.Manifest
@@ -46,7 +45,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +82,7 @@ import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.PreviewHarness
 import com.loonext.android.ui.common.ResponsivePreviews
 import com.loonext.android.ui.common.RowDivider
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.isCompactHeight
@@ -583,10 +582,10 @@ private fun ConsultActions(consultation: Consultation, senderConnected: Boolean,
             Text(t("contactsTasks.consultingWith", "who" to consultation.targetName))
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { act { manager.cancelConsult() } }, enabled = !pending) {
+                SecondaryButton(onClick = { act { manager.cancelConsult() } }, enabled = !pending, compact = true) {
                     Text(t("contactsTasks.backToCaller"))
                 }
-                TextButton(onClick = { act { manager.completeConsult() } }, enabled = senderConnected && !pending) {
+                SecondaryButton(compact = true, onClick = { act { manager.completeConsult() } }, enabled = senderConnected && !pending) {
                     Text(t("contactsTasks.handOver"))
                 }
             }
@@ -739,7 +738,7 @@ private fun OtherCallRow(call: CallSnapshot, manager: SoftphoneManager) {
                 // #171 R1: an in-call second-ring Decline is the universal
                 // server signal too (decline-mine + local teardown), not a bare
                 // leg hangup that leaves the caller ringing.
-                TextButton(onClick = {
+                SecondaryButton(compact = true, color = MaterialTheme.colorScheme.error, onClick = {
                     haptics.reject()
                     manager.declineCurrent(call.id)
                 }) {
@@ -747,7 +746,6 @@ private fun OtherCallRow(call: CallSnapshot, manager: SoftphoneManager) {
                         t("contactsTasks.decline"),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Spacer(Modifier.width(4.dp))
@@ -1087,7 +1085,7 @@ internal fun TransferTargetRow(
                     modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
                 )
             }
-            TextButton(onClick = onConsult, enabled = enabled) { Text(t("contactsTasks.talkFirst")) }
+            SecondaryButton(onClick = onConsult, enabled = enabled, compact = true) { Text(t("contactsTasks.talkFirst")) }
         }
     }
 }

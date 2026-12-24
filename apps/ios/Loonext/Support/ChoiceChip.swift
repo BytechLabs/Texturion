@@ -2,8 +2,8 @@ import SwiftUI
 
 /// #726: one option in a row of choices.
 ///
-/// A chosen chip is filled and carries a check; an unchosen one is a plain
-/// outline, so a single option on its own can never be mistaken for the answer.
+/// A chosen chip is filled and carries a check; an unchosen one looks like any
+/// other secondary button, so a single option is never mistaken for the answer.
 /// The one chip every single-choice row on the phone uses: language, lead
 /// source, work phase, the photo tool, the task pickers. The Android twin is
 /// `ChoiceChip` in `ui/common`.
@@ -26,21 +26,13 @@ struct ChoiceChip: View {
                         .accessibilityHidden(true)
                 }
                 Text(label)
-                    .font(.golos(12.5, weight: chosen ? .semibold : .regular))
+                    .font(.golos(13, weight: .semibold))
             }
-            .foregroundStyle(chosen ? BrandColor.paper : BrandColor.muted600)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .foregroundStyle(chosen ? BrandColor.paper : BrandColor.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
             .frame(minHeight: minHeight)
-            .background(chosen ? BrandColor.ink : Color.clear, in: Capsule())
-            .overlay(
-                Capsule().stroke(
-                    // muted250 is the named non-text rung for 1px strokes,
-                    // exempt from the AA text assertion.
-                    chosen ? Color.clear : BrandColor.muted250,
-                    lineWidth: 1
-                )
-            )
+            .background(chosen ? BrandColor.ink : BrandColor.ink.opacity(0.1), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

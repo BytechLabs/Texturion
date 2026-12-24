@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -55,6 +54,7 @@ import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import java.time.Instant
 import java.time.ZoneId
@@ -221,7 +221,7 @@ private fun ScheduledRow(
                 )
             }
             if (held && canEdit) {
-                TextButton(onClick = { pickingTime = true }, enabled = !saving) {
+                SecondaryButton(onClick = { pickingTime = true }, enabled = !saving, compact = true) {
                     Text(t("thread.pickAnotherTime"))
                 }
             }

@@ -507,7 +507,8 @@ struct ShellView: View {
                     Button(AppStrings.translate(appLocale, "shell.regFinishRegistration")) {
                         path.append(.registration)
                     }
-                    .font(.subheadline)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .frame(minHeight: 32)
                 }
             }
@@ -532,7 +533,8 @@ struct ShellView: View {
                     pendingSettingsSection = .profile
                     activeSheet = .settings
                 }
-                .font(.subheadline)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -1234,11 +1236,14 @@ private struct LouActivity: View {
                 Button(call.contact_name ?? call.caller_name ?? formatPhone(call.caller_e164)) {
                     AppRouter.shared.openCallSessionId = call.call_session_id
                 }
-                .font(.golos(13, weight: .semibold))
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .frame(minHeight: 44)
             }
             if let nextCursor, nextCursor != cursor {
                 Button(AppStrings.translate(appLocale, "contactsTasks.showMore")) { cursor = nextCursor }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
         }
         .task(id: "\(cursor ?? "")/\(retry)") {

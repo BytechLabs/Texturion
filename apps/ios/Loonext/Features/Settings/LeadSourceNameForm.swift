@@ -41,15 +41,15 @@ struct LeadSourceNameForm: View {
                 .onChange(of: name) { _, next in
                     if next.count > nameMax { name = String(next.prefix(nameMax)) }
                 }
-            HStack(spacing: 20) {
+            HStack(spacing: 8) {
                 Button(saveLabel, action: save)
-                    .foregroundStyle(canSave ? BrandColor.olive : BrandColor.muted500)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(!canSave)
                 Button(t("common.cancel"), action: onClose)
-                    .foregroundStyle(BrandColor.muted600)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
-            .buttonStyle(.plain)
-            .font(.golos(14, weight: .medium))
             .frame(minHeight: 44)
             InlineError(problem)
         }

@@ -33,8 +33,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SelectField
@@ -362,7 +361,7 @@ internal fun RegistrationForm(
                 Text(t(if (brand == null) "settingsMore.enterDetails" else "settingsMore.editDetails"))
             }
         } else {
-            OutlinedButton(onClick = { isOpen = true }, modifier) { Text(t("settingsMore.editTexts")) }
+            SecondaryButton(onClick = { isOpen = true }, modifier) { Text(t("settingsMore.editTexts")) }
         }
         return
     }
@@ -437,7 +436,7 @@ internal fun RegistrationForm(
                     modifier = Modifier.weight(1f),
                 )
                 if (!showsTextFields) {
-                    LinkButton(onClick = { changesTexts = true }, enabled = !saving, flush = true) {
+                    SecondaryButton(onClick = { changesTexts = true }, enabled = !saving, compact = true) {
                         Text(t("settingsMore.changeCarrierTexts"))
                     }
                 }

@@ -194,15 +194,11 @@ struct LeadSourceSettingsCard: View {
                 HStack(spacing: 4) {
                     Text(t("settings.leadSourcesArchived", ["count": String(archived.count)]))
                     Image(systemName: showsArchived ? "chevron.up" : "chevron.down")
-                        .font(.scaled(IconSize.small))
                         .accessibilityHidden(true)
                 }
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted600)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             if showsArchived {
                 ForEach(archived) { source in
                     HStack(spacing: 8) {
@@ -212,9 +208,8 @@ struct LeadSourceSettingsCard: View {
                             .lineLimit(1)
                         Spacer(minLength: 8)
                         Button(t("settings.leadSourceRestoreAction")) { setArchived(source, false) }
-                            .buttonStyle(.plain)
-                            .font(.golos(14, weight: .medium))
-                            .foregroundStyle(BrandColor.olive)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                     }
                     .frame(minHeight: 44)
                 }

@@ -1,7 +1,7 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.SecondaryButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -107,7 +107,7 @@ fun RejectionNotice(
                     modifier = Modifier.padding(top = 2.dp),
                 ) {
                     if (field != null) {
-                        LinkButton(onClick = { onGoToField(field) }) {
+                        SecondaryButton(onClick = { onGoToField(field) }, compact = true) {
                             Text(t("settingsMore.takeMeToIt"))
                         }
                     }
@@ -115,7 +115,8 @@ fun RejectionNotice(
                         // Offered ALONGSIDE the form, not instead of it —
                         // somebody who now knows what to change should not wait
                         // for a reply before changing it.
-                        LinkButton(
+                        SecondaryButton(
+                            compact = true,
                             onClick = {
                                 // The mail SUBJECT stays English and stays out of
                                 // the catalogue: it is read by our support inbox,

@@ -23,7 +23,7 @@ class NoticeGuardTest {
 
     private val guard = PatternGuard(
         name = "NoticeGuardTest",
-        home = setOf("ui/common/Notices.kt", "ui/common/TrashSnackbar.kt"),
+        home = setOf("ui/common/Notices.kt", "ui/common/AppSnackbar.kt"),
         rules = listOf(
             callRule(actionRule, "showSnackbar", Regex("""\bactionLabel\b""")),
             regexRule(visualsRule, Regex("""\bTrashSnackbarVisuals\(""")),

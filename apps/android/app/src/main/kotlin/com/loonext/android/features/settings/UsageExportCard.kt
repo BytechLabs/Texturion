@@ -4,7 +4,6 @@ import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.layout.Arrangement
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +18,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +36,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
@@ -274,7 +272,7 @@ fun UsageExportCard(scope: SettingsScope) {
         description = if (open) null else t(EXPORT_USAGE_BLURB_KEY),
     ) {
         if (!open) {
-            LinkButton(onClick = { open = true }) {
+            SecondaryButton(onClick = { open = true }, compact = true) {
                 Icon(
                     Icons.Outlined.Description,
                     contentDescription = null,
@@ -313,7 +311,7 @@ fun UsageExportCard(scope: SettingsScope) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 10.dp),
             ) {
-                OutlinedButton(
+                SecondaryButton(
                     enabled = !starting,
                     onClick = {
                         error = null
@@ -352,7 +350,7 @@ fun UsageExportCard(scope: SettingsScope) {
                         },
                     )
                 }
-                LinkButton(onClick = { open = false }) { Text(t("common.cancel")) }
+                SecondaryButton(onClick = { open = false }) { Text(t("common.cancel")) }
             }
         }
 
@@ -416,7 +414,7 @@ private fun ExportRow(row: DataExport, onDownload: (String) -> Unit) {
         // sending an empty list rather than a link that 404s.
         val file = row.files.firstOrNull()
         if (file != null && row.allowed_actions.allows("download")) {
-            TextButton(onClick = { onDownload(file.url) }) {
+            SecondaryButton(onClick = { onDownload(file.url) }, compact = true) {
                 Icon(
                     Icons.Outlined.Download,
                     contentDescription = null,

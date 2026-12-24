@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,6 +30,7 @@ import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 
 /** From here the count shows its limit, so nobody meets the limit by surprise. */
@@ -134,9 +134,10 @@ private fun SkillCard(feature: AiFeatureUsage, canTurnOn: Boolean, onOpenSetting
             }
             if (!feature.enabled && canTurnOn && skill != null) {
                 val label = t("shell.louTurnOnAria", "name" to name)
-                TextButton(
+                SecondaryButton(
                     onClick = onOpenSettings,
                     modifier = Modifier.semantics { contentDescription = label },
+                    compact = true,
                 ) { Text(t("shell.louTurnOn")) }
             }
         }

@@ -124,8 +124,8 @@ private struct MyDevicesCard: View {
                         // is spent on the two actions that are not.
                         if !session.isCurrent {
                             Button(t("settings.devicesSignOut")) { signOut(session.id) }
-                                .font(.golos(13))
-                                .foregroundStyle(BrandColor.muted600)
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                                 .disabled(busy)
                         }
                     }
@@ -264,8 +264,8 @@ private struct CrewDevicesCard: View {
                             Button(t("settings.devicesSignOut")) {
                                 target = RevokeTarget(memberId: memberId, name: who)
                             }
-                            .font(.golos(13))
-                            .foregroundStyle(BrandColor.muted600)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(busy)
                         }
                     }

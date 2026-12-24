@@ -1688,17 +1688,15 @@ private struct InboxScheduledLink: View {
         Button(action: onOpenScheduled) {
             HStack(spacing: 8) {
                 Label(AppStrings.translate(appLocale, "inbox.scheduledTitle"), systemImage: "clock")
-                    .font(.golos(13, weight: .semibold))
                 if scheduledCount > 0 { CountPill(scheduledCount) }
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.secondary)
+        .controlSize(.small)
         .accessibilityLabel(AppStrings.translate(appLocale, "inbox.scheduledTitle"))
         .accessibilityValue(scheduledCount > 0 ? String(scheduledCount) : "")
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 30)
+        .padding(.horizontal, 18)
     }
 }
 
@@ -2446,8 +2444,8 @@ private struct SearchResultsPane: View {
                             ) {
                                 controller.searchMore()
                             }
-                            .font(.golos(12.5, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(controller.searchLoadingMore)
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
@@ -2935,9 +2933,8 @@ private struct BulkSelectionBar: View {
                 ) {
                     controller.selectAllLoaded()
                 }
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(controller.bulkRunning)
             }
             if controller.bulkSelection.canEscalate(
@@ -2949,9 +2946,8 @@ private struct BulkSelectionBar: View {
                 ) {
                     controller.selectAllMatchingFilter()
                 }
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(controller.bulkRunning)
             }
 

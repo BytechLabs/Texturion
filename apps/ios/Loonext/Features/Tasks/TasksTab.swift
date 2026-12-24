@@ -601,6 +601,7 @@ private struct TasksFilterRow: View {
         if narrowing.filterCount > 0 {
             Section {
                 Button(text("contactsTasks.clearFilters"), action: clearFilters)
+                    .buttonStyle(.secondary)
             }
         }
     }

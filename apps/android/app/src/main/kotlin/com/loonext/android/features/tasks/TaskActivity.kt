@@ -18,7 +18,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -53,6 +52,7 @@ import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.rememberHaptics
@@ -271,12 +271,13 @@ internal fun TaskNote(
                     textStyle = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = fieldName },
                 )
-                Row {
-                    TextButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(
                         enabled = !saving && editing.isNotBlank(),
                         onClick = { change { mutations.editComment(companyId, taskId, item.id, editing.trim()) } },
+                        compact = true,
                     ) { Text(t("contactsTasks.commentSave")) }
-                    TextButton(onClick = { draft = null }) { Text(t("common.cancel")) }
+                    SecondaryButton(compact = true, onClick = { draft = null }) { Text(t("common.cancel")) }
                 }
             }
             if (item.attachments.isNotEmpty()) {

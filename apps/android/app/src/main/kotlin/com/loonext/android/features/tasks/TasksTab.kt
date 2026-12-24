@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +45,7 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.shell.LocalShellPageActive
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.MainActionButton
@@ -350,7 +350,7 @@ fun TasksTab(
                     .padding(end = 18.dp, bottom = 10.dp),
             )
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
+        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
     }
 
     assigning?.let { task ->

@@ -376,9 +376,7 @@ private struct PortCard: View {
                     Button(AppStrings.translate(appLocale, "settingsMore.cancelTransfer")) {
                         cancelling = true
                     }
-                        .font(.subheadline)
-                        .foregroundStyle(BrandColor.destructive)
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.secondary(BrandColor.destructive))
                         .disabled(busy)
                 }
             }

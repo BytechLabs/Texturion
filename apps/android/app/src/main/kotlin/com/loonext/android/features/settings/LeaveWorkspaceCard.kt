@@ -13,7 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
@@ -50,7 +50,7 @@ fun LeaveWorkspaceCard(
         title = t("settings.leaveTitle"),
         description = t("settings.leaveIntro", "workspace" to workspaceName),
     ) {
-        OutlinedButton(onClick = { confirming = true }, enabled = !leaving) {
+        SecondaryButton(onClick = { confirming = true }, enabled = !leaving) {
             Text(t("settings.leaveAction"))
         }
         InlineError(error)

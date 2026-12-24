@@ -82,9 +82,8 @@ struct WorkspaceExportCard: View {
             .font(.golos(12))
             .foregroundStyle(BrandColor.muted600)
             Button(t("settingsMore.exportDataAgain")) { start() }
-                .font(.golos(14, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .frame(minHeight: 44)
                 .disabled(isStarting)
         }

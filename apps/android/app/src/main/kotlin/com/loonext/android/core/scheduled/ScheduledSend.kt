@@ -125,7 +125,7 @@ object ScheduledSend {
      * still running.
      *
      * Whole sentences only. Button labels stay per-platform, because a Compose
-     * `TextButton` and a web dialog footer have different conventions and a
+     * `LinkButton` and a web dialog footer have different conventions and a
      * shared "Cancel" would be pretending otherwise.
      */
     val COPY_KEYS: Map<String, String> = mapOf(

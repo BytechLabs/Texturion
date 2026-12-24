@@ -2,7 +2,6 @@ package com.loonext.android.features.settings
 
 import android.content.Intent
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +35,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -279,7 +278,7 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
             }
             Spacer(Modifier.height(10.dp))
             Row {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         busy = true
                         actionError = null
@@ -299,10 +298,9 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                     Text(t("settingsMore.newRecoveryCodes"))
                 }
                 Spacer(Modifier.width(8.dp))
-                LinkButton(onClick = { confirmingOff = true }, enabled = !busy) {
+                SecondaryButton(onClick = { confirmingOff = true }, enabled = !busy) {
                     Text(
                         t("settingsMore.turnOff"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -321,13 +319,13 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
              */
             if (missing.contains(FACTOR_PASSKEY) && passkeysAvailable) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = ::beginPasskey, enabled = !busy) {
+                SecondaryButton(onClick = ::beginPasskey, enabled = !busy) {
                     Text(t("settingsMore.tfaAddPasskey"))
                 }
             }
             if (missing.contains(FACTOR_AUTHENTICATOR)) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = ::beginAuthenticator, enabled = !busy) {
+                SecondaryButton(onClick = ::beginAuthenticator, enabled = !busy) {
                     Text(t("settingsMore.tfaAddAuthenticator"))
                 }
             }
@@ -356,7 +354,7 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                 Text(t("settingsMore.tfaUsePasskey"))
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            SecondaryButton(
                 onClick = ::beginAuthenticator,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -423,7 +421,7 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
             },
             extraContent = {
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         // The mobile answer to "scan this QR with this phone".
                         runCatching {
@@ -444,7 +442,7 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                 Spacer(Modifier.height(2.dp))
                 Text(current.secret, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(4.dp))
-                LinkButton(onClick = {
+                SecondaryButton(compact = true, onClick = {
                     copyToClipboard(context, setupKeyLabel, current.secret)
                 }) {
                     Text(t("settingsMore.copyKey"))
@@ -539,7 +537,7 @@ internal fun RecoveryCodesDialog(codes: List<String>, onSaved: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(
+            SecondaryButton(
                 onClick = {
                     copyToClipboard(context, clipboardLabel, codes.joinToString("\n"))
                     copied = true

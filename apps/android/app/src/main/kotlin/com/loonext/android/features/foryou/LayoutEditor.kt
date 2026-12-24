@@ -4,7 +4,6 @@ import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.clickable
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.EmptyState
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +39,7 @@ import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.RowDivider
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.asButton
 
@@ -138,9 +137,9 @@ internal fun LayoutToolbar(
                 }
             }
         }
-        OutlinedButton(
+        SecondaryButton(
             onClick = onReset,
-            modifier = Modifier.padding(top = 12.dp).heightIn(min = 48.dp),
+            modifier = Modifier.padding(top = 12.dp),
         ) { Text(t("inbox.forYouResetLayout")) }
     }
 }
@@ -193,11 +192,10 @@ internal fun PanelEditBar(
                     Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = later)
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(
+                SecondaryButton(
                     onClick = onResize,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = resize },
+                    modifier = Modifier.semantics { contentDescription = resize },
+                    compact = true,
                 ) { Text(sizeName) }
                 if (!showName) {
                     IconButton(onClick = onRemove) {
@@ -238,7 +236,7 @@ internal fun OffPageLine(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = onShow, modifier = Modifier.heightIn(min = 48.dp)) {
+        SecondaryButton(onClick = onShow, compact = true) {
             Text(t("inbox.forYouShowPanel"))
         }
     }

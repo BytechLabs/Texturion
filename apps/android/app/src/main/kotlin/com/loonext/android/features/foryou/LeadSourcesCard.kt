@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import com.loonext.android.ui.common.PaperCard
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +31,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.LeadSourceReport
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.MeasureHeader
 
@@ -116,12 +115,12 @@ fun LeadSourcesCard(
                 // always offered the door to do it. Both phones printed the
                 // instruction and stopped — the state a new workspace opens on,
                 // explaining a task with no way to start it.
-                TextButton(
+                SecondaryButton(
                     onClick = {
                         haptics.tap()
                         onSetUpSources()
                     },
-                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                    compact = true,
                 ) {
                     Text(t("inbox.leadSourcesSetOneUp"))
                     Icon(

@@ -179,13 +179,14 @@ struct TwoFactorCard: View {
                         // so it reads as something to fix, not a statistic.
                         StatusPill(label: t("settingsMore.noRecoveryCodesLeft"), tone: .warn)
                     }
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Button(t("settingsMore.newRecoveryCodes")) { issueCodes() }
                             .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(busy)
                         Button(t("settingsMore.turnOff")) { confirmingOff = true }
-                            .font(.golos(13))
-                            .foregroundStyle(BrandColor.muted600)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(busy)
                     }
                     // #473 — THE SECOND FACTOR, which had no way in.
@@ -264,8 +265,8 @@ struct TwoFactorCard: View {
                     if let url = URL(string: uri) {
                         // The mobile answer to "scan this QR with this phone".
                         Link(t("settingsMore.openAuthenticator"), destination: url)
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                     }
                     ReadOnlyLine(t("settingsMore.orEnterKey"))
                     Text(secret)
@@ -273,8 +274,8 @@ struct TwoFactorCard: View {
                         .foregroundStyle(BrandColor.ink)
                         .textSelection(.enabled)
                     Button(t("settingsMore.copyKey")) { UIPasteboard.general.string = secret }
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.olive)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                     TextField(t("settingsMore.sixDigitCode"), text: $code)
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)

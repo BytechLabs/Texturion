@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +23,7 @@ import com.loonext.android.core.model.PipelineReportResponse
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.MeasureHeader
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.ShareBar
 import com.loonext.android.ui.common.ShareSegment
 
@@ -173,7 +173,7 @@ fun PipelineCard(report: PipelineReportResponse?, onOpenConversation: (String) -
                     style = MaterialTheme.typography.bodySmall,
                 )
                 items.forEach { item ->
-                    TextButton(onClick = { onOpenConversation(item.conversation_id) }) {
+                    SecondaryButton(onClick = { onOpenConversation(item.conversation_id) }, compact = true) {
                         Text(item.label?.takeIf { it.isNotBlank() } ?: t("inbox.pipelineOpenConversation"))
                         item.amount_cents?.let { amount ->
                             val currency = if (item.currency.equals("cad", ignoreCase = true)) {

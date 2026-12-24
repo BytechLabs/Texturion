@@ -2,7 +2,6 @@ package com.loonext.android.features.settings
 
 import com.loonext.android.ui.common.IconSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.features.attachments.MeteredMedia
 import androidx.compose.foundation.layout.Column
@@ -43,7 +42,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.spokenAs
@@ -169,7 +168,7 @@ private fun MyDevicesCard(
                     // and reversible (they sign back in). The pause is spent
                     // on the two actions that are not.
                     if (!session.current) {
-                        LinkButton(
+                        SecondaryButton(
                             onClick = {
                                 busy = true
                                 coroutines.launch {
@@ -186,10 +185,10 @@ private fun MyDevicesCard(
                                 }
                             },
                             enabled = !busy,
+                            compact = true,
                         ) {
                             Text(
                                 t("settings.devicesSignOut"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -199,7 +198,7 @@ private fun MyDevicesCard(
 
         if (others > 0) {
             Spacer(Modifier.padding(top = 4.dp))
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { confirmingAll = true },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -300,13 +299,13 @@ private fun CrewDevicesCard(
                 action = {
                     val memberId = session.member_id
                     if (memberId != null) {
-                        LinkButton(
+                        SecondaryButton(
                             onClick = { target = memberId to name },
                             enabled = !busy,
+                            compact = true,
                         ) {
                             Text(
                                 t("settings.devicesSignOut"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

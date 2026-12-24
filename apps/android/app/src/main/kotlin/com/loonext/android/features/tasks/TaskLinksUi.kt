@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -128,7 +128,7 @@ fun LinkedTasksList(
                 )
             }
             if (limit != null && !showAll && loaded.size > limit) {
-                TextButton(onClick = { showAll = true }) {
+                SecondaryButton(onClick = { showAll = true }, compact = true) {
                     Text(t("contactsTasks.showAll", "count" to loaded.size.toString()))
                 }
             }

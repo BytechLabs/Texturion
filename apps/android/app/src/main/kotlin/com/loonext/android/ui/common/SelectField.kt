@@ -144,7 +144,7 @@ internal fun SelectTrigger(
     copyValue: String? = null,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(
+    SecondaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier

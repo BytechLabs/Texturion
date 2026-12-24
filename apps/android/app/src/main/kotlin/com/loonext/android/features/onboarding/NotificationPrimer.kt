@@ -6,10 +6,10 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.runtime.Composable
@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.loonext.android.core.i18n.t
 import com.loonext.android.push.PushPrefs
+import com.loonext.android.ui.common.SecondaryButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -134,12 +135,12 @@ fun NotificationPrimer(suppressed: Boolean = false) {
             )
         },
         confirmButton = {
-            TextButton(onClick = { dismissed = true; ask.ask() }) {
+            Button(onClick = { dismissed = true; ask.ask() }) {
                 Text(t("shell.notificationsTurnOn"))
             }
         },
         dismissButton = {
-            TextButton(onClick = {
+            SecondaryButton(onClick = {
                 // A deliberate "no" DOES spend the flag: asking somebody who
                 // said no on every launch is how an app gets uninstalled. The
                 // settings card is the way back.

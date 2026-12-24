@@ -154,9 +154,8 @@ private struct LeadSourceChips: View {
             }
             if current != nil {
                 Button(AppStrings.translate(appLocale, "thread.dontKnow")) { onChoose(nil) }
-                    .font(.caption)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(pending)
             }
             // One source is still a question, so whoever can add another is offered the way to.

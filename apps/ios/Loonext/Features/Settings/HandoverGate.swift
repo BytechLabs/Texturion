@@ -274,8 +274,8 @@ struct HandoverProofSheet: View {
                 // otherwise.
                 if kind == .email {
                     Button(t(HandoverConfirmation.resendKey)) { onResend() }
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(pending)
                 }
             }

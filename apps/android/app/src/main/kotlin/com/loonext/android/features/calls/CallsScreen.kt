@@ -1,6 +1,8 @@
 package com.loonext.android.features.calls
 
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.RefreshBox
@@ -9,7 +11,6 @@ import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.SkeletonList
-import com.loonext.android.ui.common.TrashSnackbarHost
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import androidx.compose.animation.AnimatedContent
@@ -61,7 +62,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -658,9 +658,9 @@ fun CallsScreen(
                                         if (loadingMore) {
                                             LoadingIndicator()
                                         } else {
-                                            TextButton(onClick = {
+                                            SecondaryButton(compact = true, onClick = {
                                                 val cursor = current.value.nextCursor
-                                                    ?: return@TextButton
+                                                    ?: return@SecondaryButton
                                                 loadingMore = true
                                                 val key = cacheKey
                                                 val outcome = filter.outcome
@@ -751,7 +751,7 @@ fun CallsScreen(
                 .padding(end = 18.dp, bottom = 10.dp),
         )
         // #691: the Undo for a delete rides here, clear of the dial button.
-        TrashSnackbarHost(
+        AppSnackbarHost(
             snackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1322,7 +1322,7 @@ internal fun CallRow(
             // thing it shortens is not one.
             VoicemailIntakeSummary(call.voicemail_intake)
             if (onOpenAiSettings != null && call.voicemail_intake.lines().isEmpty()) {
-                TextButton(onClick = onOpenAiSettings) { Text(t("settings.aiVoicemailIntake")) }
+                SecondaryButton(onClick = onOpenAiSettings, compact = true) { Text(t("settings.aiVoicemailIntake")) }
             }
             // What it says, for the times playing it is not an option: on a
             // roof, in a truck, next to a running compressor. The player stays

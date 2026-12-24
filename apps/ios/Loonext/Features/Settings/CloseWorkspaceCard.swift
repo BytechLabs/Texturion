@@ -138,11 +138,7 @@ struct CloseWorkspaceSheet: View {
                     Text(t(key)).font(.body)
                 }
                 // The export card is right above this one.
-                Button(t("settings.closeWorkspaceExportFirst"), action: onKeep)
-                    .font(.golos(14, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-                    .buttonStyle(.plain)
-                    .frame(minHeight: 44)
+                LinkButton(t("settings.closeWorkspaceExportFirst"), action: onKeep)
                     .disabled(isClosing)
                 TextField(t("settingsMore.typeToConfirm", ["text": workspaceName]), text: $typedName)
                     .textFieldStyle(.roundedBorder)

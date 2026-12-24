@@ -85,12 +85,10 @@ struct NewPasswordView: View {
                     enabled: !isSaving && password.count >= 8,
                     action: save
                 )
-                LinkButton(
-                    AppStrings.translate(appLocale, "shell.authNotNow"),
-                    tint: BrandColor.muted500,
-                    action: onDone
-                )
-                .disabled(isSaving)
+                Button(AppStrings.translate(appLocale, "shell.authNotNow"), action: onDone)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .disabled(isSaving)
             }
             .frame(maxWidth: .infinity)
         }

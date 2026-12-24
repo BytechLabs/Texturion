@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -173,7 +174,7 @@ internal fun TaskFields(
                 null
             } else {
                 {
-                    QuietButton(
+                    IconTextButton(
                         Icons.Outlined.Directions,
                         t("contactsTasks.directions"),
                         onClick = { links.openUri(routeHref(listOf(values.address))) },
@@ -239,18 +240,21 @@ internal fun TaskFields(
                 )
             }
         }
-        FlowRow(Modifier.padding(start = 9.dp)) {
+        FlowRow(
+            Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             if (due == null && bookedDay != null) {
-                QuietButton(Icons.Outlined.CalendarToday, t("contactsTasks.dueDate"), onClick = { pick(Picking.Due) })
+                IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.dueDate"), onClick = { pick(Picking.Due) })
             }
             if (!flagged) {
-                QuietButton(Icons.Outlined.Flag, t("contactsTasks.priority"), onClick = { pick(Picking.Priority) })
+                IconTextButton(Icons.Outlined.Flag, t("contactsTasks.priority"), onClick = { pick(Picking.Priority) })
             }
             if (values.repeat == null) {
-                QuietButton(Icons.Outlined.Repeat, t("contactsTasks.repeat"), onClick = { pick(Picking.Repeat) })
+                IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.repeat"), onClick = { pick(Picking.Repeat) })
             }
             if (values.labels.isEmpty()) {
-                QuietButton(Icons.AutoMirrored.Outlined.Label, t("contactsTasks.tagAdd"), onClick = { pick(Picking.Tags) })
+                IconTextButton(Icons.AutoMirrored.Outlined.Label, t("contactsTasks.tagAdd"), onClick = { pick(Picking.Tags) })
             }
         }
     }

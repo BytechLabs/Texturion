@@ -1,10 +1,11 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.Button
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +40,7 @@ import com.loonext.android.core.model.TagUsage
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberHaptics
@@ -177,25 +178,23 @@ private fun TagUsageRow(
 
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                row.name,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            val uses = usesLabel(row.uses)
-            // Last used beside the count: a tag with forty uses and nothing
-            // since March is a category the crew has stopped believing in,
-            // and the count alone cannot say that.
-            val usage = timedText { time -> uses + lastUsedSuffix(row.last_used, time) }
-            Text(
-                usage.visible,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.spokenAs(usage),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(row.name, style = MaterialTheme.typography.bodyLarge)
+                val uses = usesLabel(row.uses)
+                // Last used beside the count: a tag with forty uses and nothing
+                // since March is a category the crew has stopped believing in,
+                // and the count alone cannot say that.
+                val usage = timedText { time -> uses + lastUsedSuffix(row.last_used, time) }
+                Text(
+                    usage.visible,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.spokenAs(usage),
+                )
+            }
             if (canManage) {
-                Spacer(Modifier.width(4.dp))
-                LinkButton(onClick = {
+                Spacer(Modifier.width(8.dp))
+                SecondaryButton(compact = true, onClick = {
                     draft = row.description.orEmpty()
                     editing = !editing
                 }) {
@@ -209,8 +208,8 @@ private fun TagUsageRow(
                 }
             }
             if (canMerge) {
-                Spacer(Modifier.width(4.dp))
-                LinkButton(onClick = onMerge) { Text(t("settingsMore.merge")) }
+                Spacer(Modifier.width(8.dp))
+                SecondaryButton(compact = true, onClick = onMerge) { Text(t("settingsMore.merge")) }
             }
         }
 
@@ -224,8 +223,8 @@ private fun TagUsageRow(
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LinkButton(
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SecondaryButton(
                     enabled = !saving,
                     onClick = {
                         error = null
@@ -242,11 +241,11 @@ private fun TagUsageRow(
                             }
                         }
                     },
+                    compact = true,
                 ) { Text(if (saving) t("common.saving") else t("common.save")) }
-                LinkButton(enabled = !saving, onClick = { editing = false }) {
+                SecondaryButton(compact = true, enabled = !saving, onClick = { editing = false }) {
                     Text(
                         t("common.cancel"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -343,10 +342,10 @@ private fun MergeTagDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = into != null && !merging,
                 onClick = {
-                    val target = into ?: return@TextButton
+                    val target = into ?: return@Button
                     haptics.confirm()
                     error = null
                     merging = true
@@ -373,7 +372,7 @@ private fun MergeTagDialog(
             }
         },
         dismissButton = {
-            LinkButton(onClick = onDismiss, enabled = !merging) { Text(t("common.cancel")) }
+            SecondaryButton(onClick = onDismiss, enabled = !merging) { Text(t("common.cancel")) }
         },
     )
 }

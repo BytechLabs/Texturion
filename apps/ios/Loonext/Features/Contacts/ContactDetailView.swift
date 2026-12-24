@@ -724,9 +724,8 @@ struct ContactDetailView: View {
                         refreshKey += 1
                     }
                 }
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(working)
                 Text(t("contactsTasks.optedOutByHand"))
                     .font(.golos(10.5))
@@ -941,18 +940,13 @@ struct ContactDetailView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "plus")
-                            .font(.scaled(IconSize.small, weight: .semibold))
                             .accessibilityHidden(true)
                         Text(t("contactsTasks.addDetails"))
-                            .font(.golos(13, weight: .medium))
-                        Spacer(minLength: 0)
                     }
-                    .foregroundStyle(BrandColor.muted500)
-                    .padding(.horizontal, 15)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 RowDivider()
             }
             // #291: the fields this workspace defined for itself.
@@ -1029,9 +1023,8 @@ struct ContactDetailView: View {
                     ) {
                         editingTimezone.toggle()
                     }
-                    .font(.golos(11, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(working)
                     .accessibilityLabel(
                         editingTimezone
@@ -1043,9 +1036,8 @@ struct ContactDetailView: View {
                     TimezoneSelect(value: zone, enabled: !working) { saveTimezone($0) }
                     if contact.timezone != nil {
                         Button(t("contactsTasks.useAreaCode")) { saveTimezone(nil) }
-                            .font(.golos(11))
-                            .foregroundStyle(BrandColor.muted500)
-                            .buttonStyle(.plain)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(working)
                     }
                 }
@@ -1270,6 +1262,7 @@ struct ContactDetailView: View {
                         }
                     }
                 }
+                .buttonStyle(.filled(BrandColor.destructive))
                 .disabled(working || erasureConfirmation != "ERASE" || erasurePreview?.legal_hold != false)
             }
             .navigationTitle(t("contactsTasks.customerErasureAction"))
@@ -1723,9 +1716,8 @@ private struct ContactCallsSection: View {
                             ["count": String(total)]
                         )
                     ) { showAll = true }
-                        .font(.golos(12, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                     Spacer()
                 }
                 .padding(.top, 8)
@@ -1738,9 +1730,8 @@ private struct ContactCallsSection: View {
                         Button(
                             AppStrings.translate(appLocale, "contactsTasks.showMore")
                         ) { loadMore() }
-                            .font(.golos(12, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
-                            .buttonStyle(.plain)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                     }
                     Spacer()
                 }
