@@ -275,6 +275,7 @@ describe("uploadFilesSequentially (the staged-note-upload chain, D28)", () => {
     expect(result.uploaded).toBe(2);
     expect(result.failed).toEqual([
       {
+        file: expect.objectContaining({ name: "b.pdf" }),
         name: "b.pdf",
         message: "file: content does not match its declared type.",
       },
@@ -286,7 +287,11 @@ describe("uploadFilesSequentially (the staged-note-upload chain, D28)", () => {
     const result = await uploadFilesSequentially(uploadOne, [file("a.pdf")]);
     expect(result.uploaded).toBe(0);
     expect(result.failed).toEqual([
-      { name: "a.pdf", message: "That file didn't upload. Try again." },
+      {
+        file: expect.objectContaining({ name: "a.pdf" }),
+        name: "a.pdf",
+        message: "That file didn't upload. Try again.",
+      },
     ]);
   });
 

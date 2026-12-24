@@ -1,7 +1,7 @@
 "use client";
 
 import { MoreHorizontal } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ActivityTimeline } from '@/components/activity/activity-timeline';
@@ -18,12 +18,14 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import { useDeleteTaskComment, useEditTaskComment, useTaskActivity } from "@/lib/api/task-activity";
-import type { TaskFeedItem } from "@/lib/api/types";
+import type { TaskCommentFile, TaskFeedItem } from "@/lib/api/types";
+import { reducedMotionScrollBehavior } from "@/lib/motion";
 import { Timestamp } from "@/components/ui/timestamp";
 
 import { ReferenceText } from "./reference-text";
 
 type CommentItem = Extract<TaskFeedItem, { kind: "comment" }>;
+type NoteItem = Extract<TaskFeedItem, { kind: "note" }>;
 
 const COMMENT_MAX_LENGTH = 4000;
 
@@ -37,11 +39,17 @@ export function TaskFeed({
   taskId,
   userId,
   canModerate,
+  postedId,
+  taskFileCount,
 }: {
   taskId: string;
   userId: string | undefined;
   /** An owner or admin may delete anyone's comment. */
   canModerate: boolean;
+  /** What this person just posted, which is scrolled to once it is in the list. */
+  postedId: string | null;
+  /** The files listed above the activity, which push it down when one is added. */
+  taskFileCount: number;
 }) {
   const activity = useTaskActivity(taskId);
 
@@ -61,17 +69,25 @@ export function TaskFeed({
                   item={item}
                   canEdit={item.author?.user_id === userId}
                   canDelete={canModerate || item.author?.user_id === userId}
+                  isJustPosted={item.id === postedId}
+                  taskFileCount={taskFileCount}
                 />
               ),
             },
           ];
         }
         if (item.kind === "note") {
-          return [{ id: item.id, occurred_at: item.created_at, node: <Note item={item} /> }];
+          return [
+            {
+              id: item.id,
+              occurred_at: item.created_at,
+              node: <Note item={item} isJustPosted={item.id === postedId} taskFileCount={taskFileCount} />,
+            },
+          ];
         }
         return [];
       }),
-    [activity.items, taskId, userId, canModerate],
+    [activity.items, taskId, userId, canModerate, postedId, taskFileCount],
   );
 
   return (
@@ -91,11 +107,41 @@ export function TaskFeed({
   );
 }
 
-function Note({ item }: { item: Extract<TaskFeedItem, { kind: "note" }> }) {
+/** Scrolls to a note its author just posted, and again when its files move it. */
+function useScrollToPosted(isJustPosted: boolean, fileCount: number, taskFileCount: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isJustPosted) return;
+    ref.current?.scrollIntoView({ behavior: reducedMotionScrollBehavior(), block: "nearest" });
+  }, [isJustPosted, fileCount, taskFileCount]);
+  return ref;
+}
+
+function Files({ files }: { files: TaskCommentFile[] }) {
+  if (files.length === 0) return null;
+  return (
+    <div className="mt-2 space-y-2">
+      {files.map((file) => (
+        <AttachmentItem key={file.id} attachment={file} />
+      ))}
+    </div>
+  );
+}
+
+function Note({
+  item,
+  isJustPosted,
+  taskFileCount,
+}: {
+  item: NoteItem;
+  isJustPosted: boolean;
+  taskFileCount: number;
+}) {
   const t = useT();
+  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileCount);
   const name = item.author?.display_name ?? t("tasks.aTeammate");
   return (
-    <div className="flex gap-2.5">
+    <div ref={ref} className="flex scroll-mb-5 gap-2.5">
       <MemberAvatar name={name} className="mt-0.5 size-6" />
       <div className="min-w-0 flex-1 rounded-app-card border border-app-amber-line bg-app-amber-bg px-3 py-2">
         <div className="flex items-baseline justify-between gap-2">
@@ -106,9 +152,12 @@ function Note({ item }: { item: Extract<TaskFeedItem, { kind: "note" }> }) {
             className="shrink-0 text-[11px] text-app-amber-ink/70"
           />
         </div>
-        <p className="mt-0.5 text-[13px] text-app-amber-ink">
-          <ReferenceText text={item.body} />
-        </p>
+        {item.body !== "" && (
+          <p className="mt-0.5 text-[13px] text-app-amber-ink">
+            <ReferenceText text={item.body} />
+          </p>
+        )}
+        <Files files={item.attachments} />
       </div>
     </div>
   );
@@ -119,22 +168,28 @@ function Comment({
   item,
   canEdit,
   canDelete,
+  isJustPosted,
+  taskFileCount,
 }: {
   taskId: string;
   item: CommentItem;
   canEdit: boolean;
   canDelete: boolean;
+  isJustPosted: boolean;
+  taskFileCount: number;
 }) {
   const t = useT();
   const edit = useEditTaskComment(taskId);
   const remove = useDeleteTaskComment(taskId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.body);
+  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileCount);
   const name = item.author?.display_name ?? t("tasks.aTeammate");
+  const isEmpty = draft.trim() === "" && item.attachments.length === 0;
 
   const save = () => {
     const body = draft.trim();
-    if (body === "" || edit.isPending) return;
+    if (isEmpty || edit.isPending) return;
     if (body === item.body) {
       setEditing(false);
       return;
@@ -149,7 +204,7 @@ function Comment({
   };
 
   return (
-    <div className="flex gap-2.5">
+    <div ref={ref} className="flex scroll-mb-5 gap-2.5">
       <MemberAvatar name={name} className="mt-0.5 size-6" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
@@ -215,7 +270,7 @@ function Comment({
                 type="button"
                 size="sm"
                 onClick={save}
-                disabled={edit.isPending || draft.trim() === ""}
+                disabled={edit.isPending || isEmpty}
               >
                 {t("tasks.commentSave")}
               </Button>
@@ -230,17 +285,13 @@ function Comment({
             </div>
           </div>
         ) : (
-          <p className="mt-0.5 text-[13px] text-app-ink">
-            <ReferenceText text={item.body} />
-          </p>
+          item.body !== "" && (
+            <p className="mt-0.5 text-[13px] text-app-ink">
+              <ReferenceText text={item.body} />
+            </p>
+          )
         )}
-        {item.attachments.length > 0 && (
-          <div className="mt-2 space-y-2">
-            {item.attachments.map((file) => (
-              <AttachmentItem key={file.id} attachment={file} />
-            ))}
-          </div>
-        )}
+        <Files files={item.attachments} />
       </div>
     </div>
   );
