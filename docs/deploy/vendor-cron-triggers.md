@@ -24,7 +24,7 @@ The two lists must stay in lockstep — an unmapped cron throws
 | `0 13 * * *` | daily 13:00 | `pollRegistrations` (10DLC brand/campaign poll — D2 fallback to webhooks; also migrates already-approved campaigns' declared content, once per campaign) | `index.ts:189`, `telnyx/registration.ts` `pollRegistrations` |
 | `10 13 * * *` | daily 13:10 | `pollPortRequests` (port reconcile & resume — PORTING.md §5.2 fallback to webhooks) | `index.ts:193` |
 | `0 14 * * *` | daily 14:00 | `runGraceJob` (day 1/15/27 warnings; day-30 release + campaign deactivation) | `index.ts:196` |
-| `0 15 * * *` | daily 15:00 | `runSubscriptionReconcileJob` (re-mirror non-active companies from Stripe; stale-invite report) | `index.ts:199` |
+| `0 15 * * *` | daily 15:00 | `runSubscriptionReconcileJob` (re-mirror non-active companies from Stripe; stale-invite report), `runReferralMonthsJob` (referral months that are due) | `index.ts` |
 
 Jobs sharing a trigger run sequentially but fail independently; each failure is
 reported to PostHog as an exception naming its job, and the run still rejects

@@ -15,16 +15,14 @@
  * a conversation at a supply counter. That is not a limitation worked around;
  * it is what makes the mechanism defensible for a compliance-forward product.
  *
- * # Why the reward waits for activation
+ * # When each free month is paid
  *
- * A free month is real money, and the cost-protection mandate says cap every
- * cost centre before it is prompted. Self-referral and referral farming are the
- * standard failure modes, and paying on SIGNUP funds both: a signup costs an
- * attacker nothing but an email address.
+ * A free month is real money, and referring yourself is the obvious way to farm it.
  *
- * Paying on ACTIVATION instead — the referee actually sending a message from a
- * paid workspace — closes most of it for free, because the cheapest way to fake
- * it is to become a paying customer who uses the product.
+ * The new business gets its month when it is activated: it sent a text from a paid
+ * workspace and somebody answered. The referrer gets theirs once the new business has
+ * been a paying customer for {@link REFERRAL_STAY_DAYS} days, because until then it can
+ * still ask for all its money back.
  */
 
 /**
@@ -40,14 +38,16 @@ export const REFERRAL_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const REFERRAL_CODE_LENGTH = 8;
 
 /**
- * How many rewards one workspace may earn in a rolling year.
- *
- * A cap, because an uncapped free month is an uncapped bill and this product
- * has one founder. Twelve is far above any plausible honest referrer — a crew
- * that genuinely brings us twelve paying businesses in a year is a
- * conversation to have, not a payout to automate.
+ * How many months one workspace may earn in a rolling year. Further referrals wait for the
+ * year to roll on. `referral_months_due` in SQL holds the same number.
  */
 export const REFERRAL_REWARDS_PER_YEAR = 12;
+
+/**
+ * How long a referred business must stay before its referrer is paid: as long as the
+ * money-back guarantee runs.
+ */
+export const REFERRAL_STAY_DAYS = 30;
 
 /**
  * Normalise a code as typed: upper-cased, with formatting stripped.
@@ -100,17 +100,17 @@ export function mintReferralCode(random: (n: number) => Uint8Array): string {
 
 export type ReferralRefusal =
   | "self_referral"
+  | "not_new"
   | "already_referred"
-  | "referrer_capped"
   | "unknown_code";
 
 export interface ReferralClaim {
   /** The workspace whose code was used, or null when the code is unknown. */
   referrerCompanyId: string | null;
-  /** The owner of the referring workspace, for the self-referral check. */
-  referrerOwnerUserId: string | null;
-  /** How many rewards the referrer has already earned this year. */
-  referrerRewardsThisYear: number;
+  /** The new owner is the referrer, under this or another address, or works for them. */
+  refereeIsReferrer: boolean;
+  /** The new owner has paid for another workspace, open or closed. */
+  refereeWasCustomer: boolean;
   /** True when this workspace has already been referred by anyone, ever. */
   refereeAlreadyReferred: boolean;
 }
@@ -123,36 +123,14 @@ export interface ReferralDecision {
 /**
  * May this referral be recorded?
  *
- * Every rule here is a fraud rule, and each closes a specific hole:
- *
- * SELF-REFERRAL is the obvious one, and the check is on the OWNER rather than
- * the workspace: one person opening a second workspace to refer themselves is
- * the cheap attack, and comparing company ids would miss it entirely.
- *
- * ONE REFERRAL PER REFEREE, EVER. Without it a workspace could be "referred"
- * repeatedly by different codes, which turns one signup into an unbounded
- * number of payouts.
- *
- * THE REFERRER'S CAP. An uncapped free month is an uncapped bill.
- *
- * An UNKNOWN CODE is not an error the visitor should see. Codes get retyped
- * and mis-heard; a signup that proceeds without attribution is a customer we
- * still have, and a signup blocked on a typo is one we do not.
+ * The person signing up is never shown a refusal. Codes get retyped and mis-heard, and
+ * a signup without a referral is still a customer.
  */
-export function decideReferral(claim: ReferralClaim, refereeOwnerUserId: string): ReferralDecision {
+export function decideReferral(claim: ReferralClaim): ReferralDecision {
   if (!claim.referrerCompanyId) return { accepted: false, refusal: "unknown_code" };
-  if (claim.refereeAlreadyReferred) {
-    return { accepted: false, refusal: "already_referred" };
-  }
-  if (
-    claim.referrerOwnerUserId !== null &&
-    claim.referrerOwnerUserId === refereeOwnerUserId
-  ) {
-    return { accepted: false, refusal: "self_referral" };
-  }
-  if (claim.referrerRewardsThisYear >= REFERRAL_REWARDS_PER_YEAR) {
-    return { accepted: false, refusal: "referrer_capped" };
-  }
+  if (claim.refereeAlreadyReferred) return { accepted: false, refusal: "already_referred" };
+  if (claim.refereeIsReferrer) return { accepted: false, refusal: "self_referral" };
+  if (claim.refereeWasCustomer) return { accepted: false, refusal: "not_new" };
   return { accepted: true };
 }
 
@@ -173,8 +151,8 @@ export function referralStage(row: {
   if (row.rewardedAt) return "rewarded";
   if (row.qualifiedAt) {
     const qualified = Date.parse(row.qualifiedAt);
-    const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-    return now.getTime() - qualified >= thirtyDays ? "active" : "signed_up";
+    const stayMs = REFERRAL_STAY_DAYS * 24 * 60 * 60 * 1000;
+    return now.getTime() - qualified >= stayMs ? "active" : "signed_up";
   }
   return "invited";
 }

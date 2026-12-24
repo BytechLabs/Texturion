@@ -181,15 +181,12 @@ await runScript(
     );
 
     if (owed.length > 0) {
-      // Not a rounding difference: rewardSide leaves a row UNSTAMPED when it
-      // refuses to spend a month on a paused plan or a cancelled subscription,
-      // and payPendingReferralRewards pays it on the next resume. A number that
-      // does not move for weeks is a referrer who is owed and not being paid.
+      // The daily referral job pays these. One that stays here for more than 30
+      // days is waiting on the referrer's own plan, or the job isn't running.
       console.log(
         `\n  Earned but not yet paid: ${owed.length}\n` +
-          "  These are referrers with nothing to discount right now — paused, or\n" +
-          "  cancelled. The row stays unstamped and POST /v1/billing/resume pays\n" +
-          "  it. If this number does not move, that retry is not running.",
+          "  The new business hasn't stayed 30 days, or the referrer's plan has no\n" +
+          "  bill to take the month off yet: paused, cancelled, or already discounted.",
       );
       for (const row of owed.slice(0, 10)) {
         console.log(`    ${row.company_id}  earned ${day(row.qualified_at)}`);

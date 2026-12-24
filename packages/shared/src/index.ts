@@ -656,6 +656,7 @@ export {
   REFERRAL_CODE_ALPHABET,
   REFERRAL_CODE_LENGTH,
   REFERRAL_REWARDS_PER_YEAR,
+  REFERRAL_STAY_DAYS,
   decideReferral,
   isReferralCode,
   mintReferralCode,

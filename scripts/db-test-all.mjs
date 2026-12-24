@@ -163,6 +163,7 @@ const SUITES = [
   "dashboard_panels",
   "ownership_codes",
   "work_phase",
+  "referral_months",
   "referral_payout",
   "referral_ask",
   "task_map_projection",

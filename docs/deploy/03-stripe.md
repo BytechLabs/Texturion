@@ -228,6 +228,7 @@ The **runtime** `STRIPE_SECRET_KEY` (the one you put on the Worker) may be a
 - **Customer portal** (write, including configuration reads and session creation)
 - **Customers / Subscriptions** (read + write)
 - **Billing Meter Events** (write)
+- **Charges** (read), for checking that a referred business is new and has kept paying
 
 Webhook signature verification needs **no scope** (it's HMAC). Catalog creation
 (`stripe:setup`, §2) needs **Products / Prices / Meters write** — use a full

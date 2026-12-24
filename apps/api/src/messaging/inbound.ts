@@ -35,7 +35,7 @@ import { captureEvent, errorLogText, reportHandledFailure } from "../observabili
 import { phoneCountry } from "./delivery-by-country";
 import { classifyInbound } from "./spam-flag";
 import { stripImageLocation } from "../attachments/location";
-import { qualifyReferralForSender } from "../referrals/referrals";
+import { qualifyReferral } from "../referrals/referrals";
 import { scanAttachment } from "../attachments/scan";
 import { bytesMatchDeclaredType } from "../routes/core/attachments";
 import type { ConversationEventRow } from "../routes/core/events";
@@ -246,7 +246,7 @@ async function captureFirstInboundReply(
     //
     // Rides the same never-throws contract as everything else in this block: a
     // referral bookkeeping problem must not fail a customer's inbound message.
-    await qualifyReferralForSender(env, db, args.companyId);
+    await qualifyReferral(env, db, args.companyId);
   } catch (error) {
     void reportHandledFailure(env, "first-inbound-reply-record", error, {
       ids: { companyId: args.companyId },

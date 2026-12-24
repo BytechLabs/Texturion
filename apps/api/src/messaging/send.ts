@@ -13,7 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { classifySendFailure, isTollFreeDestination, isUsCaDestination, lookupAreaCode } from "@loonext/shared";
 
 import { capture } from "../analytics/posthog";
-import { qualifyReferralForSender } from "../referrals/referrals";
+import { qualifyReferral } from "../referrals/referrals";
 import { enqueueWebhookEvent } from "../webhooks/outbound";
 import { GRACE_PERIOD_DAYS } from "../billing/grace";
 import { getDb } from "../db";
@@ -988,7 +988,7 @@ export async function dispatchOutbound(
     // set. The RPC is a single stamped update and every send after the first is
     // a no-op, and it swallows its own failures because referral bookkeeping
     // must never be able to fail a text that already went out.
-    await qualifyReferralForSender(env, db, row.company_id);
+    await qualifyReferral(env, db, row.company_id);
     // #243: the carrier accepted it, so the workspace's own systems can be
     // told. Here rather than at the status webhook because `message.sent` is
     // about the handoff — whether it was DELIVERED is a later fact, and one

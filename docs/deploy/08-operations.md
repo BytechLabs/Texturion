@@ -29,7 +29,7 @@ triggers stopped" monitor watches that record (D147, [docs/MONITORING.md](../MON
 | `0 13 * * *` | `pollRegistrations` | Daily 10DLC registration poller (fallback; webhooks are primary). Also migrates already-approved campaigns' declared content — review-ask `sample3` + description, once per campaign (`apps/api/src/index.ts:189`, `apps/api/src/telnyx/registration.ts` `pollRegistrations`/`updateCampaignContent`). |
 | `10 13 * * *` | `pollPortRequests` | Daily port reconcile & resume (PORTING.md §5.2): polls in-flight porting orders, applies missed transitions, resumes stalled sagas (webhooks primary) (`apps/api/src/index.ts:193`). |
 | `0 14 * * *` | `runGraceJob` | Grace warnings (day 1/15/27) + day-30 number release + campaign deactivation (`apps/api/src/index.ts:196`). |
-| `0 15 * * *` | `runSubscriptionReconcileJob` | Re-mirrors non-active companies from Stripe; reports stale invites (`apps/api/src/index.ts:199`). |
+| `0 15 * * *` | `runSubscriptionReconcileJob`, `runReferralMonthsJob` | Re-mirrors non-active companies from Stripe; reports stale invites; pays the referral months that are due (`apps/api/src/index.ts`). |
 
 ### Verify the crons
 

@@ -1,16 +1,13 @@
 import { decideReferral, isReferralCode, mintReferralCode, normalizeReferralCode } from '@loonext/shared';
-import type { ReferralClaim, ReferralDecision } from '@loonext/shared';
+import type { ReferralDecision } from '@loonext/shared';
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isPauseLicensedPrice } from "../billing/plans";
-import {
-  itemHasDiscount,
-  licensedItemOf,
-  prepaidCouponPending,
-} from "../billing/prepay";
+import { itemCouponIds, licensedItemOf } from "../billing/prepay";
 import { getStripe, retrieveSubscription } from "../billing/stripe";
+import { getDb } from "../db";
 import type { Env } from "../env";
 import { reportHandledFailure } from "../observability/capture";
+import { refereeStanding } from "./referee-standing";
 
 /**
  * #399 — referrals: minting a workspace's code, attributing a signup to one,
@@ -28,6 +25,20 @@ import { reportHandledFailure } from "../observability/capture";
 
 /** How many times to retry a code collision before giving up. */
 const MINT_ATTEMPTS = 5;
+
+/** On the subscription: the last referral month put on it, as `<referral id>:<side>`. */
+const REWARD_METADATA_FIELD = "referral_reward";
+
+/** One row of `referral_months_due`. */
+interface DueReferral {
+  referral_id: string;
+  referrer_subscription_id: string;
+  referee_subscription_id: string;
+  referee_customer_id: string;
+  referee_status: string | null;
+  referrer_due: boolean;
+  referee_due: boolean;
+}
 
 function randomBytes(n: number): Uint8Array {
   const bytes = new Uint8Array(n);
@@ -112,7 +123,6 @@ export async function attributeReferral(
   args: {
     rawCode: string;
     refereeCompanyId: string;
-    refereeOwnerUserId: string;
   },
 ): Promise<ReferralAttribution> {
   const code = normalizeReferralCode(args.rawCode);
@@ -129,22 +139,21 @@ export async function attributeReferral(
 
   const facts = data as {
     referrer_company_id: string;
-    referrer_owner_user_id: string | null;
-    referrer_rewards_this_year: number;
+    referee_is_referrer: boolean;
+    referee_was_customer: boolean;
     referee_already_referred: boolean;
   } | null;
 
-  const claim: ReferralClaim = {
+  const decision = decideReferral({
     referrerCompanyId: facts?.referrer_company_id ?? null,
-    referrerOwnerUserId: facts?.referrer_owner_user_id ?? null,
-    referrerRewardsThisYear: (facts?.referrer_rewards_this_year ?? 0),
+    refereeIsReferrer: facts?.referee_is_referrer ?? false,
+    refereeWasCustomer: facts?.referee_was_customer ?? false,
     refereeAlreadyReferred: facts?.referee_already_referred ?? false,
-  };
-  const decision = decideReferral(claim, args.refereeOwnerUserId);
+  });
   if (!decision.accepted) return { recorded: false, refusal: decision.refusal };
 
   const { data: recorded, error: recordError } = await db.rpc("record_referral", {
-    p_company_id: claim.referrerCompanyId,
+    p_company_id: facts?.referrer_company_id,
     p_referee_company: args.refereeCompanyId,
     p_code: code,
   });
@@ -156,284 +165,135 @@ export async function attributeReferral(
 }
 
 /**
- * The referee just sent their first real message. Mark the referral qualified.
+ * Mark the referral earned once the new business has sent a text and been answered, and
+ * give it its free month. The daily job pays the referrer's.
  *
- * Returns whether THIS call was the one that qualified it, so a caller only
- * issues rewards on the transition. Every send after the first is a no-op.
- *
- * Never throws: this rides on the send path, and a referral bookkeeping problem
- * must never be able to fail a customer's text.
+ * Never throws: it runs behind a text that has already gone out.
  */
-export async function qualifyReferralForSender(
+export async function qualifyReferral(
   env: Env,
   db: SupabaseClient,
   refereeCompanyId: string,
-): Promise<{ qualified: boolean; referrerCompanyId?: string }> {
+): Promise<void> {
   try {
     const { data, error } = await db.rpc("qualify_referral", {
       p_referee_company: refereeCompanyId,
     });
-    if (error) throw new Error(error.message);
-    const row = data as
-      | {
-          outcome?: string;
-          referral_id?: string;
-          referrer_company_id?: string;
-          referee_company_id?: string;
-        }
-      | null;
-    if (row?.outcome !== "qualified") return { qualified: false };
-    // Only on the TRANSITION, which the RPC guarantees by stamping once. Both
-    // sides are paid here rather than by a cron, because the moment somebody
-    // earns a month is the moment to give it to them.
-    if (row.referral_id && row.referrer_company_id && row.referee_company_id) {
-      await rewardQualifiedReferral(env, db, {
-        referralId: row.referral_id,
-        referrerCompanyId: row.referrer_company_id,
-        refereeCompanyId: row.referee_company_id,
-      });
+    if (error) throw new Error(`qualify_referral failed: ${error.message}`);
+    const row = data as { outcome: string; referral_id?: string } | null;
+    if (row?.outcome === "qualified" && row.referral_id) {
+      await payReferralMonths(env, db, new Date(), row.referral_id);
     }
-    return { qualified: true, referrerCompanyId: row.referrer_company_id };
   } catch (error) {
     void reportHandledFailure(env, "referral-qualification", error, {
       ids: { refereeCompanyId },
     });
-    return { qualified: false };
   }
 }
 
 /**
- * Give one side of a qualified referral their free month.
+ * Pay the free months that are due, for one referral or for all of them.
  *
- * A 100%-off coupon on the LICENSED item, `duration: once` — the same shape the
- * prepaid year uses, and for the same reason: a "free month" should cover the
- * plan fee and never the metered overage, which is a carrier cost we have
- * already paid. A subscription-level coupon would make somebody's texts free.
- *
- * The stamp comes AFTER Stripe, guarded in SQL on the timestamp being null, so
- * a repeat call cannot issue a second month. It is the reverse order from the
- * prepaid-year grant, and deliberately: there the hazard was re-applying a
- * TWELVE-month coupon and restarting it, so the claim had to come first. Here
- * the coupon is `once` and idempotent in effect — applying it twice before the
- * stamp lands costs at most the month that was already owed, while stamping
- * first would risk marking a reward that never arrived.
- *
- * #277 — A PAUSED WORKSPACE IS SKIPPED AND LEFT UNSTAMPED. Its licensed item is
- * priced at the ~$5 holding fee, so a free month applied now would be spent on
- * the hold rather than on the $29/$79 plan it was earned against — the customer
- * would watch a month they earned buy them nothing. Returning false without
- * stamping is what makes that recoverable: the row keeps its null timestamp and
- * {@link payPendingReferralRewards} pays it the moment the plan comes back. The
- * cancelled-subscription case just below has always worked this way; a pause is
- * the same shape and was simply invisible, because a paused workspace looks
- * completely healthy from here.
+ * Every referral is checked against the new business's payments first, and one that turns
+ * out not to count is voided instead. A month that can't be paid today stays owed, and
+ * the daily job tries again.
  */
-async function rewardSide(
+export async function payReferralMonths(
   env: Env,
   db: SupabaseClient,
-  args: { referralId: string; companyId: string; side: "referrer" | "referee" },
-): Promise<boolean> {
+  now: Date,
+  referralId?: string,
+): Promise<void> {
   const coupon = env.STRIPE_REFERRAL_MONTH_COUPON_ID;
-  // Unset coupon = referrals record and display but never pay out. An honest
-  // half-state: the accounting should exist before the money does.
-  if (!coupon) return false;
+  if (!coupon) return;
 
-  const { data, error } = await db
-    .from("companies")
-    .select("stripe_subscription_id")
-    .eq("id", args.companyId)
-    .limit(1);
-  if (error) throw new Error(`companies lookup failed: ${error.message}`);
-  const subscriptionId = (
-    data?.[0] as { stripe_subscription_id: string | null } | undefined
-  )?.stripe_subscription_id;
-  // No subscription, nothing to discount. A referrer who has since cancelled
-  // earns nothing rather than erroring — they can come back and the row keeps
-  // its unstamped state.
-  if (!subscriptionId) return false;
+  const { data, error } = await db.rpc("referral_months_due", {
+    p_now: now.toISOString(),
+    p_referral_id: referralId ?? null,
+  });
+  if (error) throw new Error(`referral_months_due failed: ${error.message}`);
 
   const stripe = getStripe(env);
-  const subscription = await retrieveSubscription(stripe, subscriptionId);
-  const licensed = licensedItemOf(env, subscription);
-  if (!licensed) {
-    // Say WHICH of the two no-plan-item shapes this is, because they need
-    // different things from us: a pause will be paid on resume and needs
-    // nothing, while an unrecognised subscription is a catalog problem.
-    const paused = subscription.items.data.some(
-      (item) => item.price && isPauseLicensedPrice(env, item.price.id),
-    );
-    console.log(
-      `referral reward (${args.side}) held for ${args.companyId}: ${ 
-        paused ? "workspace paused, pays on resume" : "no plan licensed item"}`,
-    );
-    return false;
-  }
-
-  /**
-   * A prepaid year is running, so the month is HELD rather than paid.
-   *
-   * The write below sends `discounts: [{ coupon }]`, and a POPULATED array REPLACES
-   * the item's discount array. (Not the same call `revokePrepaidYear` makes: an
-   * EMPTY array leaves discounts unchanged, so clearing takes the empty string —
-   * see `clearItemDiscounts`.) A prepaid year is a 100%-off/12-month coupon on
-   * this exact item, so paying the reward here would delete it: the customer
-   * keeps being billed the full plan price for months they already paid for,
-   * while `prepayments.granted_through` still records them as covered. Up to
-   * $790 of paid service, destroyed by a referee sending their first text, with
-   * nothing detecting it.
-   *
-   * `itemHasDiscount` below cannot see this — it is asked only about the referral
-   * coupon — which is why the check is separate and comes first.
-   *
-   * Held, not merged: with the plan line already at $0, a `duration: once`
-   * referral coupon would be consumed against a $0 invoice and the free month
-   * would evaporate. Returning WITHOUT stamping is what makes it a hold —
-   * `payPendingReferralRewards` retries unstamped qualified rows behind every
-   * send, so the month lands by itself once the year ends. Exactly the shape the
-   * paused-workspace branch above already uses.
-   *
-   * `pauseEligibility` carries both sides of this collision with a test behind
-   * it; this path carried neither, which is what makes it an omission rather
-   * than a policy.
-   */
-  if (prepaidCouponPending(env, subscription)) {
-    console.log(
-      `referral reward (${args.side}) held for ${args.companyId}: ` +
-        "prepaid year running, pays when it ends",
-    );
-    return false;
-  }
-
-  if (!itemHasDiscount(licensed, coupon)) {
-    await stripe.subscriptions.update(
-      subscriptionId,
-      { items: [{ id: licensed.id, discounts: [{ coupon }] }] },
-      { idempotencyKey: `referral_reward:${args.referralId}:${args.side}` },
-    );
-  }
-  const { error: stampError } = await db.rpc("stamp_referral_reward", {
-    p_referral_id: args.referralId,
-    p_side: args.side,
-    p_coupon_id: coupon,
-  });
-  if (stampError) {
-    console.error(`stamp_referral_reward failed: ${stampError.message}`);
-  }
-  return true;
-}
-
-/**
- * Pay both sides of a referral that has just qualified.
- *
- * Never throws. This runs behind a send, and one side failing must not stop the
- * other: a referrer whose subscription lapsed should not cost the referee the
- * month they earned by actually using the product.
- */
-export async function rewardQualifiedReferral(
-  env: Env,
-  db: SupabaseClient,
-  args: { referralId: string; referrerCompanyId: string; refereeCompanyId: string },
-): Promise<void> {
-  for (const [side, companyId] of [
-    ["referrer", args.referrerCompanyId],
-    ["referee", args.refereeCompanyId],
-  ] as const) {
+  for (const referral of (data ?? []) as DueReferral[]) {
     try {
-      await rewardSide(env, db, { referralId: args.referralId, companyId, side });
-    } catch (error) {
-      void reportHandledFailure(env, "referral-reward", error, {
-        ids: { companyId, referralId: args.referralId, side },
+      const standing = await refereeStanding(
+        stripe,
+        { customerId: referral.referee_customer_id, status: referral.referee_status },
+        now,
+      );
+      if (standing.outcome === "void") {
+        const { error: voidError } = await db.rpc("void_referral", {
+          p_referral_id: referral.referral_id,
+          p_reason: standing.reason,
+        });
+        if (voidError) throw new Error(`void_referral failed: ${voidError.message}`);
+        continue;
+      }
+      if (referral.referee_due) {
+        await payMonth(env, db, coupon, {
+          referralId: referral.referral_id,
+          side: "referee",
+          subscriptionId: referral.referee_subscription_id,
+        });
+      }
+      if (referral.referrer_due && standing.outcome === "stayed") {
+        await payMonth(env, db, coupon, {
+          referralId: referral.referral_id,
+          side: "referrer",
+          subscriptionId: referral.referrer_subscription_id,
+        });
+      }
+    } catch (error_) {
+      void reportHandledFailure(env, "referral-reward", error_, {
+        ids: { referralId: referral.referral_id },
       });
     }
   }
 }
 
+/** The daily job. */
+export async function runReferralMonthsJob(env: Env, now: Date): Promise<void> {
+  await payReferralMonths(env, getDb(env), now);
+}
+
 /**
- * Pay a month this workspace earned while it had nothing to discount.
+ * Take 100% off the next bill for the plan. The coupon sits on the plan's own line, so
+ * usage beyond the plan is still charged.
  *
- * ONE month per call, not all of them — the loop below says why, and the count
- * it returns is how many actually landed rather than how many were owed.
- *
- * #277 — the other half of the pause. `rewardSide` refuses to spend a free month
- * on a ~$5 holding fee and leaves the row unstamped, which is the correct
- * decision and also, on its own, a month quietly lost: nothing in this product
- * sweeps unstamped rewards, so without a retry "paid on resume" is a comment
- * rather than a behaviour. This is the retry, and `POST /v1/billing/resume` is
- * where it runs — the moment the licensed item is a plan again is the moment the
- * month is worth what it was earned for.
- *
- * THE REFERRER SIDE ONLY, and that is a fact about the product rather than a
- * shortcut. A referee's month is earned by `qualifyReferralForSender`, which
- * fires on an ACCEPTED OUTBOUND SEND — and a paused workspace cannot send at
- * all, because all five SQL gates refuse it. So a referee can never be sitting
- * on a month held back by a pause; only the referrer, whose referee activated
- * while they were away for the winter, can. Reading the referee side too would
- * mean selecting rows owned by ANOTHER tenant (`referrals.company_id` is the
- * referrer's), which is the read the #347 scope guard exists to make somebody
- * argue for. There is nothing to argue for here.
- *
- * NEVER THROWS. It runs after a resume that has already charged the customer;
- * a referral bookkeeping problem must not turn that into a 500, and every reward
- * it fails to pay is still sitting unstamped for the next attempt.
+ * Writing a discount replaces what is on that line, and a free month on a plan that is
+ * already free is wasted. So while any discount is waiting there, such as a prepaid year
+ * or another referral's month, this one stays owed.
  */
-export async function payPendingReferralRewards(
+async function payMonth(
   env: Env,
   db: SupabaseClient,
-  companyId: string,
-): Promise<number> {
-  let paid = 0;
-  try {
-    const { data, error } = await db
-      .from("referrals")
-      .select("id")
-      .eq("company_id", companyId)
-      // Nothing is owed before the referee actually sent something; a voided row
-      // is a reward somebody decided against; and a stamped one has been paid.
-      // None of the three is a retry.
-      .not("qualified_at", "is", null)
-      .is("voided_at", null)
-      .is("referrer_rewarded_at", null);
-    if (error) throw new Error(`referrals lookup failed: ${error.message}`);
+  coupon: string,
+  month: { referralId: string; side: "referrer" | "referee"; subscriptionId: string },
+): Promise<void> {
+  const stripe = getStripe(env);
+  const subscription = await retrieveSubscription(stripe, month.subscriptionId);
+  const planItem = licensedItemOf(env, subscription);
+  if (subscription.status !== "active" || !planItem) return;
 
-    for (const row of (data ?? []) as { id: string }[]) {
-      try {
-        if (
-          await rewardSide(env, db, {
-            referralId: row.id,
-            companyId,
-            side: "referrer",
-          })
-        ) {
-          paid += 1;
-          // ONE MONTH PER CALL, and the rest stay owed rather than being spent.
-          //
-          // The coupon is `duration: once` and `rewardSide` writes
-          // `discounts: [{ coupon }]`, which REPLACES the item's discounts — so
-          // a second one applied before the first reaches an invoice is not a
-          // second month, it is the same month written twice. The loop would
-          // still stamp every row it visited, because `itemHasDiscount` reads
-          // the coupon it just put there and skips straight to the stamp. A
-          // referrer who was away for the winter with three qualified referrals
-          // would come back, receive ONE free month, and find all three recorded
-          // as paid.
-          //
-          // Stopping here leaves the others unstamped, which is the state the
-          // whole pause/resume path is built on: unstamped means still owed, and
-          // still visible to the next attempt. It does mean a second held month
-          // waits for the next resume rather than the next invoice — a month
-          // late is recoverable, a month silently consumed is not.
-          break;
-        }
-      } catch (error_) {
-        void reportHandledFailure(env, "referral-reward-retry", error_, {
-          ids: { companyId, referralId: row.id },
-        });
-      }
-    }
-  } catch (error) {
-    void reportHandledFailure(env, "referral-reward-lookup", error, {
-      ids: { companyId },
-    });
+  const reward = `${month.referralId}:${month.side}`;
+  // Stripe took the month but recording it failed last time.
+  const isAlreadyOnPlan = subscription.metadata[REWARD_METADATA_FIELD] === reward;
+  if (!isAlreadyOnPlan) {
+    if (itemCouponIds(planItem).length > 0) return;
+    await stripe.subscriptions.update(
+      subscription.id,
+      {
+        items: [{ id: planItem.id, discounts: [{ coupon }] }],
+        metadata: { [REWARD_METADATA_FIELD]: reward },
+      },
+      { idempotencyKey: `referral_reward:${reward}` },
+    );
   }
-  return paid;
+
+  const { error } = await db.rpc("stamp_referral_reward", {
+    p_referral_id: month.referralId,
+    p_side: month.side,
+    p_coupon_id: coupon,
+  });
+  if (error) throw new Error(`stamp_referral_reward failed: ${error.message}`);
 }

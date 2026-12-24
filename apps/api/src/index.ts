@@ -16,6 +16,7 @@ import { captureException, errorLogText } from './observability/capture';
 import type { ExceptionContext, WaitUntil } from './observability/capture';
 import { isCronSchedule } from './crons/schedules';
 import type { CronSchedule } from './crons/schedules';
+import { runReferralMonthsJob } from "./referrals/referrals";
 import { runResponseTimeRecapJob } from "./reports/monthly-recap";
 import {
   runOverageWarningJob,
@@ -764,7 +765,11 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   "0 14 * * *": [job("job:grace-and-release", runGraceJob)],
   // Subscription reconcile: re-mirror non-active companies from Stripe;
   // report stale invites.
-  "0 15 * * *": [job("job:subscription-reconcile", runSubscriptionReconcileJob)],
+  "0 15 * * *": [
+    job("job:subscription-reconcile", runSubscriptionReconcileJob),
+    // After the reconcile, so it reads fresh subscription states.
+    job("job:referral-months", runReferralMonthsJob),
+  ],
   // #331: compare our opt-out list against the carrier's. A number Telnyx is
   // blocking that we have no record for is an inbound STOP whose webhook we
   // missed — the composer stays open and every send comes back 40300 until
