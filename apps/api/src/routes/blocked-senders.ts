@@ -43,6 +43,17 @@ export const blockedSendersRoutes = new Hono<AppEnv>();
  */
 const MAX_BLOCKED = 500;
 
+/** Numbers looked up in one query, to keep its URL short. */
+const NAMES_PER_QUERY = 100;
+
+interface BlockedSenderRow {
+  id: string;
+  phone_e164: string;
+  reason: string | null;
+  blocked_by: string | null;
+  created_at: string;
+}
+
 const blockSchema = z.object({
   phone_e164: z
     .string()
@@ -51,7 +62,36 @@ const blockSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 });
 
-/** GET /v1/blocked-senders — who this workspace refuses, newest first. */
+/** The customer saved under each number, for the ones that have a name. */
+async function contactNames(
+  db: ReturnType<typeof getDb>,
+  companyId: string,
+  phones: string[],
+): Promise<Map<string, string | null>> {
+  const batches: string[][] = [];
+  for (let at = 0; at < phones.length; at += NAMES_PER_QUERY) {
+    batches.push(phones.slice(at, at + NAMES_PER_QUERY));
+  }
+  const found = await Promise.all(
+    batches.map(async (batch) =>
+      unwrap<{ phone_e164: string; name: string | null }[]>(
+        await db
+          .from("contacts")
+          .select("phone_e164,name")
+          .eq("company_id", companyId)
+          .is("deleted_at", null)
+          .in("phone_e164", batch),
+        "blocked sender names",
+      ),
+    ),
+  );
+  return new Map(found.flat().map((row) => [row.phone_e164, row.name]));
+}
+
+/**
+ * GET /v1/blocked-senders — who this workspace refuses, newest first, each with
+ * its customer's name. Asking about one number leaves the name out.
+ */
 blockedSendersRoutes.get(
   "/blocked-senders",
   requireCapability("conversations.read"),
@@ -66,11 +106,15 @@ blockedSendersRoutes.get(
       if (!phone.success) return errorResponse(c, "validation_failed", "Enter a complete phone number.");
       query.eq("phone_e164", phone.data);
     }
-    const rows = unwrap<Record<string, unknown>[]>(
+    const rows = unwrap<BlockedSenderRow[]>(
       await query.order("created_at", { ascending: false }).limit(digits === undefined ? MAX_BLOCKED : 1),
       "blocked senders",
     );
-    return c.json({ data: rows });
+    if (digits !== undefined) return c.json({ data: rows });
+    const names = await contactNames(db, c.get("companyId"), rows.map((row) => row.phone_e164));
+    return c.json({
+      data: rows.map((row) => ({ ...row, contact_name: names.get(row.phone_e164) ?? null })),
+    });
   },
 );
 

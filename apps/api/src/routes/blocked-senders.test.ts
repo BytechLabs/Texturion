@@ -157,6 +157,26 @@ describe("GET /v1/blocked-senders", () => {
     expect(reads[0]?.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
 
+  it("names the customer behind a blocked number", async () => {
+    const sb = supabaseStub(env);
+    const block = { id: BLOCK_ID, reason: null, blocked_by: MEMBER_ID, created_at: "2026-08-02T10:00:00+00:00" };
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("GET", "/rest/v1/blocked_senders", () => [
+      { ...block, phone_e164: "+14155559999" },
+      { ...block, phone_e164: "+14155550000" },
+    ]);
+    sb.on("GET", "/rest/v1/contacts", () => [{ phone_e164: "+14155559999", name: "Dana Whitfield" }]);
+
+    const res = await call(sb, "/v1/blocked-senders", { method: "GET" });
+
+    await expect(res.json()).resolves.toMatchObject({
+      data: [{ contact_name: "Dana Whitfield" }, { contact_name: null }],
+    });
+    const [read] = sb.find("GET", "/rest/v1/contacts");
+    expect(read?.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(read?.url.searchParams.get("deleted_at")).toBe("is.null");
+  });
+
   it("filters by sender before limiting the workspace block list", async () => {
     const sb = stubs();
     const res = await call(sb, "/v1/blocked-senders?phone_digits=14155559999", { method: "GET" });
