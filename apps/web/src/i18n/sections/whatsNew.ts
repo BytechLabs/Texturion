@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  filesOnThePhoneTitle: "Add and delete files from your phone",
+  filesOnThePhoneBody: "Add photos and files to a note you already saved, and delete a wrong one from a note or task. Task photos now open inside the app, with zoom.",
   inboxOnThePhoneTitle: "Do more from your phone's inbox",
   inboxOnThePhoneBody: "Tag or delete several conversations at once, see and unblock blocked numbers in Settings, and fix a paused text right where you write it: payment, monthly cap or US texting.",
   registerInTheAppTitle: "Register for US texting from your phone",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   plannerOneWeekBody: "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo.",
   bookedPeopleAssignedTitle: "Booking someone puts the task on their list",
   bookedPeopleAssignedBody: "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
-  forYouNeedsAnswerTitle: "For you lists only who needs an answer",
-  forYouNeedsAnswerBody: "Each customer appears once, with what they wrote. Answering takes them off the list, and their next text or missed call puts them back.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  filesOnThePhoneTitle: "Ajoutez et supprimez des fichiers sur votre téléphone",
+  filesOnThePhoneBody: "Ajoutez des photos et des fichiers à une note déjà enregistrée, et supprimez-en un d'une note ou d'une tâche. Les photos d'une tâche s'ouvrent maintenant dans l'app, avec zoom.",
   inboxOnThePhoneTitle: "Faites-en plus dans la boîte de réception du téléphone",
   inboxOnThePhoneBody: "Étiquetez ou supprimez plusieurs conversations à la fois, débloquez un numéro dans les Paramètres et réglez un texto bloqué sur place : paiement, plafond du mois ou textos américains.",
   registerInTheAppTitle: "Inscrivez-vous aux textos américains sur votre téléphone",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   plannerOneWeekBody: "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler.",
   bookedPeopleAssignedTitle: "Planifier quelqu’un ajoute la tâche à sa liste",
   bookedPeopleAssignedBody: "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
-  forYouNeedsAnswerTitle: "Pour vous : seulement ceux à qui répondre",
-  forYouNeedsAnswerBody: "Chaque client apparaît une seule fois, avec son message. Répondre le retire de la liste, et son prochain texto ou appel manqué l’y remet.",
 };
