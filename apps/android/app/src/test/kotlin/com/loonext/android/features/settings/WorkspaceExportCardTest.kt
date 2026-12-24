@@ -82,6 +82,8 @@ class WorkspaceExportCardTest {
         assertEquals(listOf("POST /v1/exports {}"), server.sent.toList())
 
         answer(row("ready", file(1, 48_000_000)))
+        // Past the card's pause between two looks, which waitUntil walks a frame at a time.
+        compose.mainClock.advanceTimeBy(3_000)
         waitFor("Download (46 MB)")
         compose.onNodeWithText("Made on Dec 3, 2026. We delete it on Dec 10, 2026.").assertIsDisplayed()
         compose.onNodeWithText("Download (46 MB)").performClick()
