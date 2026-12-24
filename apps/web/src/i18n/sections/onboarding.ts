@@ -25,10 +25,6 @@ import type { Translated } from "../translated";
 export const onboardingEn = {
   /* #228 — how big the crew is. People rather than "seats" or "users":
      a plumber has a crew and a licence count is our word, not theirs. */
-  crewSizeSolo: "Just me",
-  crewSize2to3: "2 to 3 of us",
-  crewSize4to10: "4 to 10",
-  crewSize11Plus: "More than 10",
   /* #228 — the signup question. Web-only: there is no signup flow on
      either phone, so these six have no Kotlin or Swift twin. */
   signupSourceAnotherBusiness: "Another business told me",
@@ -36,12 +32,10 @@ export const onboardingEn = {
   signupSourceSocial: "Social media",
   signupSourceOther: "Somewhere else",
   signupSourcePrompt: "How did you hear about us?",
-  signupSourceHint: "Optional. It helps us know what is working.",
   // ── Shared across the wizard ──────────────────────────────────────────────
   continue: "Continue",
   saveAndContinue: "Save and continue",
   optional: "(optional)",
-  edit: "Edit",
   change: "Change",
   checking: "Checking…",
   genericError: "Something went wrong on our end. Try again in a moment.",
@@ -56,35 +50,14 @@ export const onboardingEn = {
   nameSubtitle: "This is the name your customers see.",
   companyNameLabel: "Company name",
   companyNamePlaceholder: "Mike's Plumbing",
-  companyNameHint:
-    "It signs your first text to each customer. You can change it later in Settings.",
-  crewSizeLabel: "How many of you are there?",
 
   // ── Step: the business number ─────────────────────────────────────────────
-  numberTitle: "How do you want your business number?",
-  numberSubtitlePort:
-    "Bring the number your customers already know. It keeps working until the switch completes.",
-  numberSubtitleNew:
-    "Get a fresh local number, or bring the one that's on your trucks and your listing.",
-  numberTypeLegend: "Number type",
-  modeNewLabel: "Get a new number",
-  modeNewHint: "We set up a fresh local number for your area.",
-  modePortLabel: "Bring my existing number",
-  modePortHint: "Transfer the number you already use. It's free.",
+  numberTitle: "Pick your business number",
+  bringNumberLabel: "Already have a business number?",
+  bringNumberHint: "Bring it with you. It's free, and it keeps working while it moves.",
   landlineNote:
-    "Have a landline you'd rather keep with its current carrier? After signup " +
-    "you can add texting to it from Settings → Numbers. Calls don't change, " +
-    "and the carrier review takes a few business days.",
-  countryLegend: "Country",
-  countryUs: "United States",
-  countryCa: "Canada",
-  pickNumberLabel: "Pick your number",
+    "Keeping your landline where it is? You can add texting to it after signup, in Settings, Numbers.",
   pickNumberError: "Pick a number to continue.",
-  usTextingLegend: "Do you also text customers with US numbers?",
-  usTextingYes: "Yes, some of our customers are in the US",
-  usTextingYesHint: "Needs a one-time {fee} carrier registration.",
-  usTextingNo: "No, Canadian customers only",
-  usTextingNoHint: "You can turn US texting on later in Settings.",
   settingUpWorkspace: "Setting up your workspace…",
 
   // ── Step: business identity (10DLC brand) ─────────────────────────────────
@@ -158,6 +131,11 @@ export const onboardingEn = {
   planSubtitle:
     "One flat price for your whole crew. No contracts. Cancel any time.",
   planGroupAria: "Plan",
+  planFitsOneNumber: "Up to {seats} people, {numbers} phone number",
+  planFitsNumbers: "Up to {seats} people, {numbers} phone numbers",
+  plansInclude:
+    "Both include calls and texts for everyday business use, and incoming texts are always free. If you text far more than most, extra texts cost a little more, up to a limit you set.",
+  plansIncludeLink: "What's included",
   perMonth: "/month",
   checkoutCanceled:
     "Checkout was canceled. You haven't been charged. Pick a plan whenever you're ready.",
@@ -167,7 +145,7 @@ export const onboardingEn = {
   addOnsTitle: "Add-ons",
   addOnsHint:
     "Optional. Turn on only what you need. Add or remove them any time.",
-  registrationFeeLine: "+ {fee} one-time carrier registration (US texting)",
+  registrationFeeLine: "+ {fee} one-time fee to register your business with US carriers",
   registrationFeeAria: "Why the registration fee?",
   registrationFeeTooltip:
     "US carriers require every business to register before texting customers. " +
@@ -175,29 +153,26 @@ export const onboardingEn = {
     "file the paperwork for you.",
   portingTimelineTitle: "Bringing your number over",
   afterYouPayTitle: "What happens after you pay",
-  afterYouPayRegistration: "Enter your business and texting details so we can submit them for carrier approval.",
-  afterYouPayNumberReceives: "Calls and incoming texts work as soon as your number is ready, usually in minutes.",
+  afterYouPayWorksUs:
+    "Calls and incoming texts work as soon as your number is ready, usually in minutes.",
+  afterYouPayWorksCa:
+    "Calls and texts with Canadian numbers work as soon as your number is ready, usually in minutes.",
+  afterYouPayRegistration:
+    "You tell us about your business, and we register it with US carriers for you.",
+  afterYouPayUsTexting:
+    "Texting US numbers starts once carriers approve you, usually in 3 to 7 business days. We'll email you.",
   sendingToCheckout: "Sending you to checkout…",
   continueToCheckout: "Continue to checkout",
-  textDefinition:
-    "A “text” is one 160-character message segment. Long texts and " +
-    "emoji use more than one. Incoming texts never count.",
+  moneyBack: "Not for you? Tell us within 30 days and get your whole first payment back.",
   checkoutOpenFailed:
     "We couldn't open checkout. This is usually a brief connection hiccup. " +
     "Check your connection and try again.",
 
   // ── The editable pre-checkout summary ─────────────────────────────────────
-  workspaceTitle: "Your workspace",
-  workspaceHint:
-    "You can still change these before you pay. They lock once your number is set up.",
-  workspaceNameLabel: "Workspace name",
-  workspaceNameRequired: "Your workspace needs a name.",
   businessNumberLabel: "Your business number",
-  alsoTextsUs: "Also texts US",
-  alsoTextUsLabel: "Also text customers with US numbers",
-  usTextingFeeShort:
-    "US texting needs a one-time {fee} carrier registration.",
-  saveNumber: "Save number",
+  alsoTextUsLabel: "Text customers with US numbers",
+  alsoTextUsHint:
+    "Adds a one-time {fee} fee that US carriers charge to register your business. You can turn this on later.",
   saveChangeFailed: "Couldn't save that change. Try again in a moment.",
 
   // ── Port sub-wizard: the number ───────────────────────────────────────────
@@ -429,42 +404,6 @@ export const onboardingEn = {
   textingSampleTooShort: "Make it a realistic text, at least 20 characters.",
   textingSampleTooLong: "Keep it under 1,024 characters.",
 
-  /*
-   * #370 — what picking a crew size says back (crew-copy.ts).
-   *
-   * `seats` and `amount` are DERIVED from PLAN_PRICING by the caller and
-   * interpolated; a hand-written figure on a paying-customer surface is a claim
-   * that silently stops being true the day pricing moves. No en or em dashes on
-   * this surface (Law 6), in either language — `crew-copy.test.ts` checks.
-   */
-  crewFitPrompt:
-    "Everyone answers on the same number, so this only decides which plan " +
-    "fits. Skip it if you'd rather.",
-  crewFitBeyond:
-    "Our biggest plan covers {seats} people. Past that, tell us how your crew " +
-    "works and we'll be straight with you about the fit.",
-  crewFitPlan:
-    "{plan} covers up to {seats} people at {amount} a month, however many " +
-    "customers you text.",
-
-  /*
-   * The plan cards on the wizard's plan step (plan/plans.ts).
-   *
-   * Every figure is DERIVED from PLAN_PRICING and interpolated; only the words
-   * are here. `planLineNumbersOne` / `-Many` are two keys because the catalogue
-   * has no plural rules on purpose (catalog.ts), and no en or em dashes on this
-   * surface in either language (Law 6) — `plan/plan.test.tsx` checks.
-   */
-  planCardTextingIncluded: "Texting included, bound by fair use",
-  planCardIncomingFree: "Incoming texts & photos free, always",
-  planCardOverage: "Busy month? Extra texts bill under fair use, capped by you",
-  planCardNumbersOne: "{count} business number",
-  planCardNumbersMany: "{count} business numbers",
-  planCardCrewStarter: "Your whole crew, {seats} teammates",
-  planCardCrewPro: "{seats} teammates",
-  /** #381: the monthly figure said again in a unit people spend in. */
-  planCardDaily: "about {amount} a day",
-
   // The status line under the setting-up heading (setting-up/headline.ts).
   setupNeedsYou: "One step below needs you. The rest updates itself.",
   setupAllLive: "Everything below is live. Text your new number to see it land.",
@@ -673,21 +612,15 @@ export const onboardingEn = {
  * workspace, **forfait** for a plan, **paramètres** for settings.
  */
 export const onboardingFr: Translated<typeof onboardingEn> = {
-  crewSizeSolo: "Juste moi",
-  crewSize2to3: "2 ou 3 personnes",
-  crewSize4to10: "4 à 10",
-  crewSize11Plus: "Plus de 10",
   signupSourceAnotherBusiness: "Une autre entreprise m'en a parlé",
   signupSourceSearch: "Google ou un autre moteur de recherche",
   signupSourceSocial: "Les réseaux sociaux",
   signupSourceOther: "Ailleurs",
   signupSourcePrompt: "Comment avez-vous entendu parler de nous ?",
-  signupSourceHint: "Facultatif. Cela nous aide à savoir ce qui fonctionne.",
   // ── Shared across the wizard ──────────────────────────────────────────────
   continue: "Continuer",
   saveAndContinue: "Enregistrer et continuer",
   optional: "(facultatif)",
-  edit: "Modifier",
   change: "Changer",
   checking: "Vérification…",
   genericError:
@@ -703,39 +636,14 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   nameSubtitle: "C'est le nom que vos clients voient.",
   companyNameLabel: "Nom de l'entreprise",
   companyNamePlaceholder: "Plomberie Mike",
-  companyNameHint:
-    "Il signe votre premier texto à chaque client. Vous pourrez le changer plus tard dans les paramètres.",
-  crewSizeLabel: "Combien êtes-vous dans l'équipe ?",
 
   // ── Step: the business number ─────────────────────────────────────────────
-  numberTitle: "Comment voulez-vous obtenir votre numéro d'affaires ?",
-  numberSubtitlePort:
-    "Gardez le numéro que vos clients connaissent déjà. Il continue de fonctionner jusqu'à la fin du transfert.",
-  numberSubtitleNew:
-    "Obtenez un nouveau numéro local, ou gardez celui qui est sur vos camions et dans votre fiche.",
-  numberTypeLegend: "Type de numéro",
-  modeNewLabel: "Obtenir un nouveau numéro",
-  modeNewHint: "Nous créons un nouveau numéro local pour votre région.",
-  modePortLabel: "Transférer mon numéro actuel",
-  modePortHint: "Transférez le numéro que vous utilisez déjà. C'est gratuit.",
+  numberTitle: "Choisissez votre numéro d'affaires",
+  bringNumberLabel: "Vous avez déjà un numéro d'affaires ?",
+  bringNumberHint: "Gardez-le. C'est gratuit, et il continue de fonctionner pendant le transfert.",
   landlineNote:
-    "Vous avez une ligne fixe que vous préférez garder chez votre opérateur " +
-    "actuel ? Après l'inscription, vous pourrez y ajouter les textos depuis " +
-    "Paramètres → Numéros. Les appels ne changent pas, et l'examen par " +
-    "l'opérateur prend quelques jours ouvrables.",
-  countryLegend: "Pays",
-  countryUs: "États-Unis",
-  countryCa: "Canada",
-  pickNumberLabel: "Choisissez votre numéro",
+    "Vous gardez votre ligne fixe où elle est ? Vous pourrez y ajouter les textos après l'inscription, dans Paramètres, Numéros.",
   pickNumberError: "Choisissez un numéro pour continuer.",
-  usTextingLegend:
-    "Textez-vous aussi des clients avec des numéros américains ?",
-  usTextingYes: "Oui, certains de nos clients sont aux États-Unis",
-  usTextingYesHint:
-    "Exige une inscription unique de {fee} auprès des opérateurs.",
-  usTextingNo: "Non, seulement des clients canadiens",
-  usTextingNoHint:
-    "Vous pourrez activer les textos vers les États-Unis plus tard dans les paramètres.",
   settingUpWorkspace: "Création de votre espace de travail…",
 
   // ── Step: business identity ───────────────────────────────────────────────
@@ -815,6 +723,11 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   planSubtitle:
     "Un prix fixe pour toute votre équipe. Sans contrat. Annulez quand vous voulez.",
   planGroupAria: "Forfait",
+  planFitsOneNumber: "Jusqu'à {seats} personnes, {numbers} numéro de téléphone",
+  planFitsNumbers: "Jusqu'à {seats} personnes, {numbers} numéros de téléphone",
+  plansInclude:
+    "Les deux comprennent les appels et les textos pour un usage d'affaires courant, et les textos reçus sont toujours gratuits. Si vous textez beaucoup plus que la plupart, les textos supplémentaires coûtent un peu plus, jusqu'à une limite que vous fixez.",
+  plansIncludeLink: "Ce qui est compris",
   perMonth: "/mois",
   checkoutCanceled:
     "Le paiement a été annulé. Rien ne vous a été facturé. Choisissez un forfait quand vous serez prêt.",
@@ -825,7 +738,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   addOnsHint:
     "Facultatif. Activez seulement ce dont vous avez besoin. Ajoutez-les ou retirez-les quand vous voulez.",
   registrationFeeLine:
-    "+ {fee} d'inscription unique auprès des opérateurs (textos vers les États-Unis)",
+    "+ {fee} de frais uniques pour inscrire votre entreprise auprès des opérateurs américains",
   registrationFeeAria: "Pourquoi ces frais d'inscription ?",
   registrationFeeTooltip:
     "Les opérateurs américains exigent que chaque entreprise s'inscrive avant " +
@@ -834,29 +747,27 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "formulaires pour vous.",
   portingTimelineTitle: "Transfert de votre numéro",
   afterYouPayTitle: "Ce qui se passe après le paiement",
-  afterYouPayRegistration: "Fournissez les renseignements sur votre entreprise et vos textos pour que nous puissions les soumettre aux opérateurs.",
-  afterYouPayNumberReceives: "Les appels et les textos entrants fonctionnent dès que votre numéro est prêt, généralement en quelques minutes.",
+  afterYouPayWorksUs:
+    "Les appels et les textos reçus fonctionnent dès que votre numéro est prêt, généralement en quelques minutes.",
+  afterYouPayWorksCa:
+    "Les appels et les textos avec des numéros canadiens fonctionnent dès que votre numéro est prêt, généralement en quelques minutes.",
+  afterYouPayRegistration:
+    "Vous nous parlez de votre entreprise, et nous l'inscrivons pour vous auprès des opérateurs américains.",
+  afterYouPayUsTexting:
+    "Les textos vers les numéros américains commencent dès que les opérateurs vous approuvent, généralement en 3 à 7 jours ouvrables. Nous vous enverrons un courriel.",
   sendingToCheckout: "Redirection vers le paiement…",
   continueToCheckout: "Continuer vers le paiement",
-  textDefinition:
-    "Un « texto » correspond à un segment de message de 160 caractères. Les " +
-    "longs textos et les émojis en utilisent plus d'un. Les textos entrants ne comptent jamais.",
+  moneyBack:
+    "Ça ne vous convient pas ? Dites-le-nous dans les 30 jours et récupérez la totalité de votre premier paiement.",
   checkoutOpenFailed:
     "Impossible d'ouvrir le paiement. C'est habituellement un bref pépin de " +
     "connexion. Vérifiez votre connexion et réessayez.",
 
   // ── The editable pre-checkout summary ─────────────────────────────────────
-  workspaceTitle: "Votre espace de travail",
-  workspaceHint:
-    "Vous pouvez encore modifier ces éléments avant de payer. Ils se verrouillent une fois votre numéro configuré.",
-  workspaceNameLabel: "Nom de l'espace de travail",
-  workspaceNameRequired: "Votre espace de travail a besoin d'un nom.",
   businessNumberLabel: "Votre numéro d'affaires",
-  alsoTextsUs: "Texte aussi vers les États-Unis",
-  alsoTextUsLabel: "Texter aussi des clients avec des numéros américains",
-  usTextingFeeShort:
-    "Les textos vers les États-Unis exigent une inscription unique de {fee} auprès des opérateurs.",
-  saveNumber: "Enregistrer le numéro",
+  alsoTextUsLabel: "Texter des clients avec des numéros américains",
+  alsoTextUsHint:
+    "Ajoute des frais uniques de {fee} que les opérateurs américains exigent pour inscrire votre entreprise. Vous pourrez l'activer plus tard.",
   saveChangeFailed:
     "Impossible d'enregistrer ce changement. Réessayez dans un moment.",
 
@@ -1063,27 +974,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Rédigez un texto réaliste, d'au moins 20 caractères.",
   textingSampleTooLong: "Gardez cela sous 1 024 caractères.",
 
-  crewFitPrompt:
-    "Tout le monde répond sur le même numéro, alors ceci ne sert qu'à " +
-    "déterminer quel forfait convient. Passez la question si vous préférez.",
-  crewFitBeyond:
-    "Notre plus grand forfait couvre {seats} personnes. Au-delà, dites-nous " +
-    "comment votre équipe fonctionne et nous serons francs avec vous sur ce " +
-    "qui convient.",
-  crewFitPlan:
-    "{plan} couvre jusqu'à {seats} personnes pour {amount} par mois, peu " +
-    "importe le nombre de clients à qui vous textez.",
 
-  planCardTextingIncluded: "Textos inclus, selon un usage raisonnable",
-  planCardIncomingFree: "Textos et photos reçus gratuits, toujours",
-  planCardOverage:
-    "Mois chargé ? Les textos supplémentaires sont facturés selon un usage " +
-    "raisonnable, plafonnés par vous",
-  planCardNumbersOne: "{count} numéro d'affaires",
-  planCardNumbersMany: "{count} numéros d'affaires",
-  planCardCrewStarter: "Toute votre équipe, {seats} coéquipiers",
-  planCardCrewPro: "{seats} coéquipiers",
-  planCardDaily: "environ {amount} par jour",
 
   setupNeedsYou:
     "Une étape ci-dessous a besoin de vous. Le reste se met à jour tout seul.",

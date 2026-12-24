@@ -1,4 +1,4 @@
-import type { BillingCurrency } from "@loonext/shared";
+import type { BillingCurrency, SignupSource } from "@loonext/shared";
 import {
   useMutation,
   useQuery,
@@ -173,6 +173,7 @@ export function useOnboardingUpdateCompany() {
       us_texting_enabled?: boolean;
       /** Choose-your-number: a specific pick (E.164), or null to clear it. */
       chosen_number_e164?: string | null;
+      signup_source?: SignupSource;
     }) =>
       apiFetch<Omit<CompanyView, "numbers" | "registration">>("/v1/company", {
         method: "PATCH",

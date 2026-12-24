@@ -12,7 +12,6 @@ import type {
   BillingCurrency,
   CallEndReason,
   CallRouting,
-  CrewSizeBucket,
   DeferralKind,
   HoursException,
   Locale,
@@ -20,6 +19,7 @@ import type {
   MmsMediaKind,
   NumberAccessExplanation,
   PipelineStage,
+  SignupSource,
   VoicemailIntake,
   VoicemailTaskDraft,
   WorkPhase,
@@ -394,7 +394,8 @@ export interface CompanyView {
   country: Country;
   us_texting_enabled: boolean;
   requested_area_code: string;
-  crew_size?: CrewSizeBucket | null;
+  /** #288: how the owner heard about us; null until they answer. */
+  signup_source?: SignupSource | null;
   /** Choose-your-number: the staged onboarding pick shown in the plan-step review; null = auto-assign. */
   chosen_number_e164?: string | null;
   /**

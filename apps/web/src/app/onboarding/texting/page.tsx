@@ -113,7 +113,7 @@ export default function TextingDetailsPage() {
   if (state.status === "error") return <StepError onRetry={state.handleRetry} />;
   if (!ready || !state.snapshot) return <StepLoading />;
 
-  const progress = stepProgress("texting", state.snapshot);
+  const progress = stepProgress("texting");
 
   async function onSubmit(values: FormValues) {
     setFormError(null);

@@ -93,10 +93,10 @@ export interface PublicPageApi {
    */
   walkOnboarding(args: { business: string }): Promise<OnboardingWalk | null>;
   /**
-   * On the number step: Canada, the first of the area codes with numbers, a
-   * number in it (Refresh when the list could not load), Canadian customers
-   * only, then Continue, which creates the workspace. Resolves once the plan
-   * step shows, or says where it stopped.
+   * On the number step: the first of the Canadian area codes with numbers, a
+   * number in it (Try again when the list could not load), then Continue,
+   * which creates the workspace. Resolves once the plan step shows, or says
+   * where it stopped.
    */
   chooseCanadianNumber(args: { areaCodes: readonly string[] }): Promise<NumberChoice>;
   /** On the plan step: Continue to checkout, then waits for Stripe's hosted Checkout. False when it never opened. */

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { RegistrationRow, SubscriptionStatus } from "@/lib/api/types";
 
-import { applicableSteps, brandRowComplete, campaignRowComplete, draftOwesUsRegistration, hasPaid, owesUsRegistration, pathForLocation, previousStepHref, resolveOnboardingLocation, setupComplete, stepAllowed, stepProgress } from './steps';
-import type { OnboardingDraft, OnboardingSnapshot } from './steps';
+import { brandRowComplete, campaignRowComplete, hasPaid, owesUsRegistration, pathForLocation, previousStepHref, resolveOnboardingLocation, setupComplete, stepAllowed, stepProgress } from './steps';
+import type { OnboardingDraft, OnboardingSnapshot, WizardStep } from './steps';
 
 // ---------------------------------------------------------------------------
 // Factories
@@ -99,9 +99,10 @@ function snapshot(options: SnapshotOptions = {}): OnboardingSnapshot {
   };
 }
 
+const WIZARD_STEPS: readonly WizardStep[] = ["name", "number", "plan", "business", "texting"];
+
 const COMPLETE_DRAFT: OnboardingDraft = {
   name: "Mike's Plumbing",
-  country: "US",
   areaCode: "212",
 };
 
@@ -123,16 +124,6 @@ describe(owesUsRegistration, () => {
     expect(
       owesUsRegistration({ country: "CA", us_texting_enabled: false }),
     ).toBe(false);
-  });
-});
-
-describe(draftOwesUsRegistration, () => {
-  it("US drafts owe; CA defaults to owing until declined", () => {
-    expect(draftOwesUsRegistration({ country: "US" })).toBe(true);
-    expect(draftOwesUsRegistration({ country: "CA" })).toBe(true);
-    expect(draftOwesUsRegistration({ country: "CA", usTexting: false })).toBe(
-      false,
-    );
   });
 });
 
@@ -227,7 +218,7 @@ describe(resolveOnboardingLocation, () => {
       resolveOnboardingLocation(
         snapshot({
           company: null,
-          draft: { name: "Mike's", country: "CA", areaCode: "416", usTexting: false },
+          draft: { name: "Mike's", areaCode: "416" },
         }),
       ),
     ).toEqual({ kind: "step", step: "number" });
@@ -472,24 +463,12 @@ describe(stepAllowed, () => {
 // Dots, helpers, paths
 // ---------------------------------------------------------------------------
 
-describe("applicableSteps / stepProgress", () => {
-  it("US signups walk 5 steps; CA-no-US walks 3", () => {
-    expect(applicableSteps(snapshot({ company: null, draft: COMPLETE_DRAFT })))
-      .toEqual(["name", "number", "plan", "business", "texting"]);
-    expect(
-      applicableSteps(
-        snapshot({ company: { country: "CA", usTexting: false } }),
-      ),
-    ).toEqual(["name", "number", "plan"]);
-  });
-
-  it("progress is 1-based within the applicable steps", () => {
-    const ca = snapshot({ company: { country: "CA", usTexting: false } });
-    expect(stepProgress("plan", ca)).toEqual({ index: 3, total: 3 });
-    const us = snapshot({ company: {} });
-    expect(stepProgress("plan", us)).toEqual({ index: 3, total: 5 });
-    expect(stepProgress("business", us)).toEqual({ index: 4, total: 5 });
-    expect(stepProgress("texting", us)).toEqual({ index: 5, total: 5 });
+describe(stepProgress, () => {
+  it("counts to three before payment, and to two after it", () => {
+    expect(stepProgress("name")).toEqual({ index: 1, total: 3 });
+    expect(stepProgress("plan")).toEqual({ index: 3, total: 3 });
+    expect(stepProgress("business")).toEqual({ index: 1, total: 2 });
+    expect(stepProgress("texting")).toEqual({ index: 2, total: 2 });
   });
 });
 
@@ -571,7 +550,7 @@ it("only resolves to steps that the guard allows", () => {
   const statuses: SubscriptionStatus[] = [
     "incomplete", "incomplete_expired", "active", "past_due", "unpaid", "canceled",
   ];
-  const drafts = [{}, { name: "Crew" }, COMPLETE_DRAFT, { ...COMPLETE_DRAFT, country: "CA" as const, usTexting: false }];
+  const drafts = [{}, { name: "Crew" }, COMPLETE_DRAFT];
   const companies = [
     null,
     ...statuses.flatMap((status) => [
@@ -588,11 +567,10 @@ it("only resolves to steps that the guard allows", () => {
           const location = resolveOnboardingLocation(state);
           const allowed = location.kind !== "step" || stepAllowed(location.step, state);
           expect(allowed, JSON.stringify({ company, draft, brand, campaign, location })).toBe(true);
-          const steps = applicableSteps(state);
-          for (const step of steps) {
+          for (const step of WIZARD_STEPS) {
             const back = previousStepHref(step, state);
             if (!back) continue;
-            expect(steps.some((candidate) => back === `/onboarding/${candidate}` && stepAllowed(candidate, state))).toBe(true);
+            expect(WIZARD_STEPS.some((candidate) => back === `/onboarding/${candidate}` && stepAllowed(candidate, state))).toBe(true);
           }
         }
       }

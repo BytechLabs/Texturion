@@ -144,6 +144,8 @@ loonext/
 2. POST /v1/companies
    { name, country ('US'|'CA'), requested_area_code, us_texting_enabled (CA only),
      aup_accepted: true }
+   The number step sends it. The country is the area code's own, and a Canadian
+   company starts with us_texting_enabled=false (D178).
    → creates company (subscription_status='incomplete'), creator becomes owner
      member, creates notification_prefs row.
 
@@ -158,6 +160,8 @@ loonext/
    + one-time $29 US-registration price when applicable (US company, or CA company
    with us_texting_enabled — AND registration_fee_paid_at IS NULL; see §2).
    client_reference_id = company_id. automatic_tax on.
+   The plan step lets a Canadian company turn US texting on, with its fee, and
+   puts the 30-day guarantee under the checkout button.
    Before payment, explain when the number can receive texts, which registration
    details are needed after checkout, and that first US carrier approval
    typically takes 3 to 7 business days. The inbox stays available during US
@@ -191,6 +195,7 @@ loonext/
 7. Customer lands on the setup checklist, which live-renders the states:
    number provisioning → number active; US registration pending → approved.
    The app opens as soon as the workspace has paid, in both countries (D177).
+   The owner can say how they heard about us here, once (D178).
 ```
 
 ### 4.2 Country/registration branches

@@ -42,9 +42,9 @@ describe(searchAreaCodes, () => {
   });
 
   it("matches typing a city via the area code's timezone city", () => {
-    const toronto = searchAreaCodes("Toronto", "CA", "en", 50);
+    const toronto = searchAreaCodes("Toronto", "CA", "en", { limit: 50 });
     expect(toronto.map((h) => h.code)).toContain("416");
-    const denver = searchAreaCodes("denver", "US", "en", 50);
+    const denver = searchAreaCodes("denver", "US", "en", { limit: 50 });
     expect(denver.map((h) => h.code)).toContain("303");
   });
 
@@ -76,7 +76,7 @@ describe(searchAreaCodes, () => {
   ] as const)(
     "finds %s city %s → NPA %s from the curated index",
     (country, city, code) => {
-      const hits = searchAreaCodes(city, country, "en", 50);
+      const hits = searchAreaCodes(city, country, "en", { limit: 50 });
       expect(hits.map((h) => h.code)).toContain(code);
     },
   );
@@ -84,7 +84,7 @@ describe(searchAreaCodes, () => {
   it("keeps curated-city matches in the chosen country only", () => {
     // "London" is a curated CA metro (519/226/548); it must not leak US codes,
     // and a US search for it falls through to region/timezone matching only.
-    const londonCa = searchAreaCodes("London", "CA", "en", 50);
+    const londonCa = searchAreaCodes("London", "CA", "en", { limit: 50 });
     expect(londonCa.map((h) => h.code)).toContain("519");
     expect(londonCa.every((h) => h.country === "CA")).toBe(true);
   });
@@ -92,15 +92,15 @@ describe(searchAreaCodes, () => {
   it("ranks a curated city match above a bare region-name substring", () => {
     // Typing "Houston" must lead with Houston NPAs, not some unrelated TX code
     // that merely shares the "texas" region string.
-    const hits = searchAreaCodes("Houston", "US", "en", 8);
+    const hits = searchAreaCodes("Houston", "US", "en", { limit: 8 });
     expect(["713", "281", "832", "346"]).toContain(hits[0].code);
   });
 
   it("matches region full names and 2-letter codes", () => {
-    const ontario = searchAreaCodes("ontario", "CA", "en", 100);
+    const ontario = searchAreaCodes("ontario", "CA", "en", { limit: 100 });
     expect(ontario.length).toBeGreaterThan(5);
     expect(ontario.every((h) => h.region === "ON")).toBe(true);
-    const byCode = searchAreaCodes("ny", "US", "en", 100);
+    const byCode = searchAreaCodes("ny", "US", "en", { limit: 100 });
     expect(byCode.some((h) => h.region === "NY")).toBe(true);
   });
 
@@ -109,28 +109,28 @@ describe(searchAreaCodes, () => {
       searchAreaCodes("416", "US", "en").map((h) => h.code),
     ).not.toContain("416");
     expect(
-      searchAreaCodes("Toronto", "US", "en", 100).map((h) => h.code),
+      searchAreaCodes("Toronto", "US", "en", { limit: 100 }).map((h) => h.code),
     ).not.toContain("416");
   });
 
   it("returns nothing for empty queries and respects the limit", () => {
     expect(searchAreaCodes("", "US", "en")).toEqual([]);
     expect(searchAreaCodes("   ", "CA", "en")).toEqual([]);
-    expect(searchAreaCodes("2", "US", "en", 5)).toHaveLength(5);
+    expect(searchAreaCodes("2", "US", "en", { limit: 5 })).toHaveLength(5);
   });
 
   it("matches French city aliases with or without accents", () => {
-    const montreal = searchAreaCodes("Montréal", "CA", "fr-CA", 50);
+    const montreal = searchAreaCodes("Montréal", "CA", "fr-CA", { limit: 50 });
     expect(montreal.map((h) => h.code)).toContain("514");
 
-    const quebec = searchAreaCodes("Quebec", "CA", "fr-CA", 50);
+    const quebec = searchAreaCodes("Quebec", "CA", "fr-CA", { limit: 50 });
     expect(quebec.map((h) => h.code)).toContain("418");
 
     const philadelphia = searchAreaCodes(
       "Philadelphie",
       "US",
       "fr-CA",
-      50,
+      { limit: 50 },
     );
     expect(philadelphia.map((h) => h.code)).toContain("215");
   });
@@ -140,7 +140,7 @@ describe(searchAreaCodes, () => {
       "Colombie Britannique",
       "CA",
       "fr-CA",
-      100,
+      { limit: 100 },
     );
     expect(french.length).toBeGreaterThan(0);
     expect(french.every((h) => h.region === "BC")).toBe(true);
@@ -152,7 +152,7 @@ describe(searchAreaCodes, () => {
       "British Columbia",
       "CA",
       "fr-CA",
-      100,
+      { limit: 100 },
     );
     expect(englishAlias).toHaveLength(french.length);
     expect(englishAlias.every((h) => h.regionName === "Colombie-Britannique"))
@@ -214,5 +214,13 @@ describe("areaCodesForCountry / regionName", () => {
         expect(french[code]).not.toBe(code);
       }
     }
+  });
+
+  it("searches both countries when none is fixed, the likely one first", () => {
+    const countries = (first: "US" | "CA") =>
+      searchAreaCodes("41", null, "en", { limit: 50, first }).map((hit) => hit.country);
+    expect(new Set(countries("US"))).toEqual(new Set(["US", "CA"]));
+    expect(countries("CA")[0]).toBe("CA");
+    expect(countries("US")[0]).toBe("US");
   });
 });

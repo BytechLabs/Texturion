@@ -1,10 +1,8 @@
-import { isCrewSizeBucket, isSignupSource } from "@loonext/shared";
-
 import type { OnboardingDraft, PortDraft } from "./steps";
 
 /**
  * Pre-company wizard draft (steps "name" and "number"). POST /v1/companies
- * needs name + country + area code + AUP in a single call, so these two
+ * needs name + area code + AUP in a single call, so these two
  * screens persist locally until the company exists; every later step writes
  * server-side immediately (G7 resumability).
  */
@@ -31,19 +29,6 @@ export function parseDraft(raw: string | null): OnboardingDraft {
     const obj = value as Record<string, unknown>;
     const draft: OnboardingDraft = {};
     if (typeof obj.name === "string") draft.name = obj.name;
-    if (obj.country === "US" || obj.country === "CA") {
-      draft.country = obj.country;
-    }
-    // #370: validated on the way OUT of storage, not just on the way in. A
-    // hand-edited or stale draft must not turn into a bucket the enum does not
-    // have, which the API would 422 — and refusing the whole signup over a
-    // segmentation field is the one outcome this question is not worth.
-    if (typeof obj.signupSource === "string" && isSignupSource(obj.signupSource)) {
-      draft.signupSource = obj.signupSource;
-    }
-    if (typeof obj.crewSize === "string" && isCrewSizeBucket(obj.crewSize)) {
-      draft.crewSize = obj.crewSize;
-    }
     if (typeof obj.areaCode === "string" && /^\d{3}$/.test(obj.areaCode)) {
       draft.areaCode = obj.areaCode;
     }
@@ -53,7 +38,6 @@ export function parseDraft(raw: string | null): OnboardingDraft {
     ) {
       draft.chosenNumber = obj.chosenNumber;
     }
-    if (typeof obj.usTexting === "boolean") draft.usTexting = obj.usTexting;
     if (obj.mode === "new" || obj.mode === "port") draft.mode = obj.mode;
     if (typeof obj.port === "object" && obj.port !== null) {
       draft.port = parsePortDraft(obj.port as Record<string, unknown>);

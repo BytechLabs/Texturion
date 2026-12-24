@@ -698,22 +698,13 @@ export type {
 
 export {
   SIGNUP_SOURCES,
-  SIGNUP_SOURCE_HINT,
   SIGNUP_SOURCE_LABELS,
   SIGNUP_SOURCE_PROMPT,
-  isSignupSource,
   type SignupSourceKey,
 } from "./signup-source";
 export type { SignupSource } from "./signup-source";
 
-export {
-  CREW_SIZE_BUCKETS,
-  CREW_SIZE_LABELS,
-  isBeyondSupportedCrew,
-  isCrewSizeBucket,
-  planFitForCrew,
-  type CrewSizeKey,
-} from "./crew-size";
+export { CREW_SIZE_BUCKETS } from "./crew-size";
 export type { CrewSizeBucket } from "./crew-size";
 export {
   SAVED_VIEW_COUNT_CEILING,

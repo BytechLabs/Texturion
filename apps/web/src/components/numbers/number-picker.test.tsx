@@ -1,88 +1,186 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment happy-dom
 
-import type { AvailableNumbersResult } from "@/lib/api/types";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { LocaleProvider } from "@/i18n/provider";
-import { NumberPicker } from "./number-picker";
+import type { AvailableNumbersResult } from "@/lib/api/types";
 
-/** Hoisted mock the hook reads; each test seeds it before rendering. */
-const listState: {
-  data: AvailableNumbersResult | null;
-  isPending: boolean;
-  isError: boolean;
-  isFetching: boolean;
-} = { data: null, isPending: false, isError: false, isFetching: false };
+import { NumberPicker, pickedAreaCode } from "./number-picker";
 
-vi.mock("@/lib/api/numbers", () => ({
-  useAvailableNumbers: () => ({ ...listState, refetch: vi.fn() }),
+type Search = {
+  country: "US" | "CA";
+  areaCode: string | null;
+  bestEffort: boolean;
+  contains?: string;
+};
+
+const DENVER = { phone_number: "+13035550123", region: "Denver", features: ["sms"] };
+const SAN_FRANCISCO = { phone_number: "+14155550123", region: "San Francisco", features: ["sms"] };
+const OAKLAND = { phone_number: "+15105550199", region: "Oakland", features: ["sms"] };
+
+const inventory = vi.hoisted(() => ({
+  searches: [] as unknown[],
+  answer: (_search: unknown): unknown => undefined,
+  isError: false,
+  refetch: vi.fn(),
 }));
 
+vi.mock("@/lib/api/numbers", () => ({
+  useAvailableNumbers: (search: Search, { enabled = true } = {}) => {
+    if (!enabled) return { data: undefined, isLoading: false, isError: false };
+    inventory.searches.push(search);
+    return {
+      data: inventory.isError ? undefined : inventory.answer(search),
+      isLoading: false,
+      isError: inventory.isError,
+      refetch: inventory.refetch,
+    };
+  },
+}));
+
+function answerWith(answer: (search: Search) => Partial<AvailableNumbersResult>) {
+  inventory.answer = (search) => ({
+    data: [],
+    masked: false,
+    best_effort_exhausted: false,
+    ...answer(search as Search),
+  });
+}
+
+const onSelect = vi.fn();
+
+function Picker(props: { country?: "US" | "CA"; initialAreaCode?: string; start?: string }) {
+  const { start = null, ...rest } = props;
+  const [selected, setSelected] = useState<string | null>(start);
+  return (
+    <NumberPicker
+      {...rest}
+      selected={selected}
+      onSelect={(value) => {
+        onSelect(value);
+        setSelected(value);
+      }}
+    />
+  );
+}
+
+function type(text: string) {
+  fireEvent.change(screen.getByLabelText("City or area code"), { target: { value: text } });
+}
+
+function picked(): string | null {
+  return screen.queryByRole("radio", { checked: true })?.textContent ?? null;
+}
 
 beforeEach(() => {
-  listState.data = null;
-  listState.isPending = false;
-  listState.isError = false;
-  listState.isFetching = false;
+  inventory.searches = [];
+  inventory.isError = false;
+  inventory.refetch.mockClear();
+  onSelect.mockClear();
+  answerWith(({ country, areaCode }) => {
+    if (country === "CA") return { masked: true };
+    return { data: areaCode === null ? [DENVER, SAN_FRANCISCO] : [SAN_FRANCISCO] };
+  });
 });
+afterEach(cleanup);
 
-describe("NumberPicker (#86: area code + digits are filters, not a gate)", () => {
-  it("browses available numbers immediately, with no area code chosen", () => {
-    listState.data = {
-      data: [
-        { phone_number: "+13035550123", region: "Denver", features: ["sms"] },
-        { phone_number: "+12125550100", region: "New York", features: ["sms"] },
-      ],
-      masked: false,
-      best_effort_exhausted: false,
-    };
-    const html = renderToStaticMarkup(
-      <NumberPicker country="US" onSelect={() => {}} />,
-    );
-    // The number list renders WITHOUT first picking an area code (the fix).
-    expect(html).toContain("Denver");
-    expect(html).toContain("New York");
-    // The area code is offered as an optional filter, not a required first step.
-    expect(html).toContain("Area code (optional)");
-    // The empty "pick an area code first" gate is gone.
-    expect(html).not.toContain("No numbers available");
+describe(NumberPicker, () => {
+  it("lists numbers before any area code, and picks none of them", () => {
+    render(<Picker country="US" />);
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("still lets an initial area code narrow the list", () => {
-    listState.data = {
-      data: [
-        { phone_number: "+17205550100", region: "Denver", features: ["sms"] },
-      ],
-      masked: false,
-      best_effort_exhausted: false,
-    };
-    const html = renderToStaticMarkup(
-      <NumberPicker country="US" initialAreaCode="720" onSelect={() => {}} />,
-    );
-    expect(html).toContain("Denver");
-    expect(html).toContain("Change area code");
+  it("picks the first number once the area code is known", () => {
+    render(<Picker />);
+    type("415");
+    expect(picked()).toContain("(415) 555-0123");
+    expect(onSelect).toHaveBeenLastCalledWith(SAN_FRANCISCO.phone_number);
   });
 
-  it("guides a Canadian pick to an area code when inventory is masked", () => {
-    listState.data = { data: [], masked: true, best_effort_exhausted: false };
-    const html = renderToStaticMarkup(
-      <NumberPicker country="CA" onSelect={() => {}} />,
-    );
-    // Masked CA numbers can't be browsed, so the picker points at the filter.
-    expect(html).toContain("pick an area code above");
+  it("offers area codes for a city, and takes the one tapped", () => {
+    render(<Picker />);
+    type("san francisco");
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /\(415\)/ }));
+    expect(picked()).toContain("(415) 555-0123");
   });
 
-  it("renders a selected area code in the reader's locale", () => {
-    listState.data = { data: [], masked: true, best_effort_exhausted: false };
-    const html = renderToStaticMarkup(
+  it("assigns a Canadian number by area code, with nothing else to tap", () => {
+    render(<Picker />);
+    type("416");
+    expect(screen.getByText("You'll get a (416) number")).toBeInstanceOf(HTMLElement);
+    expect(onSelect).toHaveBeenLastCalledWith("416");
+  });
+
+  it("drops the pick when the search moves off it", () => {
+    render(<Picker />);
+    type("416");
+    type("");
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+  });
+
+  it("keeps an earlier pick when it opens", () => {
+    render(<Picker initialAreaCode="415" start="+14155559999" />);
+    expect(picked()).toContain("(415) 555-9999");
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("looks nearby on its own when the area code has none", () => {
+    answerWith(({ areaCode, bestEffort }) => ({
+      data: areaCode === "415" && bestEffort ? [OAKLAND] : [],
+    }));
+    render(<Picker />);
+    type("415");
+    expect(screen.getByText("No (415) numbers right now. These are nearby.")).toBeInstanceOf(HTMLElement);
+    expect(picked()).toContain("(510) 555-0199");
+  });
+
+  it("says so when a Canadian area code has run out", () => {
+    answerWith(({ bestEffort }) => ({ masked: bestEffort }));
+    render(<Picker />);
+    type("416");
+    expect(screen.getByText("No (416) numbers right now, so you'll get one nearby")).toBeInstanceOf(HTMLElement);
+    expect(onSelect).toHaveBeenLastCalledWith("416");
+  });
+
+  it("searches by digits only when asked", () => {
+    vi.useFakeTimers();
+    render(<Picker country="US" />);
+    expect(screen.queryByLabelText("Search by digits")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Search by digits" }));
+    fireEvent.change(screen.getByLabelText("Search by digits"), { target: { value: "77-0" } });
+    act(() => { vi.runAllTimers(); });
+    expect(inventory.searches.at(-1)).toMatchObject({ contains: "770" });
+    vi.useRealTimers();
+  });
+
+  it("offers a retry when the search fails", () => {
+    inventory.isError = true;
+    render(<Picker country="US" />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(inventory.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("stays in the workspace's country once that is fixed", () => {
+    render(<Picker country="US" />);
+    type("416");
+    expect(screen.getByText("No US or Canadian area code matches that.")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("names the area in the reader's language", () => {
+    render(
       <LocaleProvider userLocale="fr-CA">
-        <NumberPicker
-          country="CA"
-          initialAreaCode="604"
-          onSelect={() => {}}
-        />
+        <Picker initialAreaCode="604" />
       </LocaleProvider>,
     );
-    expect(html).toContain("(604) · Colombie-Britannique");
-    expect(html).toContain("Changer l&#x27;indicatif régional");
+    expect(screen.getByText("(604) · Colombie-Britannique")).toBeInstanceOf(HTMLElement);
   });
+});
+
+it("reads the area code from either kind of pick", () => {
+  expect(pickedAreaCode("+14155550123")).toBe("415");
+  expect(pickedAreaCode("416")).toBe("416");
 });

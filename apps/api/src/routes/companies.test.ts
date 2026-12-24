@@ -577,6 +577,32 @@ describe("POST /v1/companies — first-touch attribution (#296)", () => {
   });
 });
 
+describe("PATCH /v1/company: how the owner heard about us (D178)", () => {
+  async function answer(source: string): Promise<{ sb: SupabaseStub; status: number }> {
+    const sb = stubWithRole("owner");
+    sb.on("PATCH", "/rest/v1/companies", () => [{ id: COMPANY_ID, signup_source: source }]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/company", {
+      method: "PATCH",
+      companyId: COMPANY_ID,
+      body: { signup_source: source },
+    });
+    return { sb, status: res.status };
+  }
+
+  it("stores the answer on its own", async () => {
+    const { sb, status } = await answer("search");
+    expect(status).toBe(200);
+    expect(sb.find("PATCH", "/rest/v1/companies")[0].body).toMatchObject({ signup_source: "search" });
+  });
+
+  it("refuses an answer that is not one of the four", async () => {
+    const { sb, status } = await answer("billboard");
+    expect(status).toBe(422);
+    expect(sb.find("PATCH", "/rest/v1/companies")).toHaveLength(0);
+  });
+});
+
 describe("GET /v1/company", () => {
   it("returns company + numbers + registration for any member", async () => {
     const sb = stubWithRole("member");

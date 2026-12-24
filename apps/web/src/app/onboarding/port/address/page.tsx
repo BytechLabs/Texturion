@@ -11,7 +11,8 @@ import { useT } from "@/i18n/provider";
 import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 
 import { StepError, StepLoading, StepShell } from "../../step-shell";
-import { portStepProgress, usePortWizardGuard } from "../use-port-wizard";
+import { stepProgress } from "../../steps";
+import { usePortWizardGuard } from "../use-port-wizard";
 
 /**
  * Port sub-step 3 (PORTING.md §8.1 step 3): the SERVICE address on file with
@@ -46,14 +47,14 @@ export default function PortAddressPage() {
   }
   if (!ready || !onboarding.snapshot) return <StepLoading />;
 
-  const country = onboarding.draft.country ?? "US";
+  const country = onboarding.company?.country ?? "US";
   const regionLabel =
     country === "US"
       ? t("onboarding.stateLabel")
       : t("onboarding.provinceLabel");
   const postalLabel =
     country === "US" ? t("onboarding.zipLabel") : t("onboarding.postalLabel");
-  const progress = portStepProgress(onboarding.snapshot);
+  const progress = stepProgress("number");
 
   function onContinue() {
     setError(null);

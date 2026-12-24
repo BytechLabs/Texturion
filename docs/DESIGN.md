@@ -215,25 +215,29 @@ ratios, which fail only when something is genuinely wrong.
 One question per screen, progress dots, big friendly type, petrol primary buttons,
 back always available, state persisted server-side (resumable). Flow:
 
-1. **Account** (`/signup`): email+password or magic link; then company name.
-2. **"Where do your customers text you?"** — country (US/CA) + area code picker (type a
-   city or code; shows "(416) — Toronto" style hints from the NANP table).
-3. **Business identity** (feeds carrier registration): legal/business name,
-   address, website (optional), "Do you have an EIN/Business Number?" → yes (enter it) /
-   no ("No problem — we'll register you as a sole proprietor", last-4 SSN/SIN + mobile for
-   verification). Every field has a one-line plain-English "why we ask" hint. AUP checkbox.
-4. **Plan** — two cards (Starter/Pro), feature deltas in 5 lines max, "$29/mo" huge,
-   "500 outgoing texts included" in human terms, US one-time fee line shown to US companies
-   with tooltip. **The honest-timeline card sits here, pre-payment**: "You'll get your
-   number instantly. Receiving texts works right away. Sending to US numbers activates
-   after carrier registration (usually 3–7 business days) — we handle it."
-5. **Stripe Checkout** (hosted) → return to `/onboarding/setting-up`.
+1. **Account** (`/signup`): email+password or magic link; then the company name, alone on
+   its screen.
+2. **"Pick your business number"**: one field takes a city or an area code, and the area
+   code decides the country (D178). The first number in it is already picked. When the area
+   code has none, nearby numbers show without asking. "Already have a business number?"
+   leads to the transfer (PORTING.md §8.1).
+3. **Plan**: two cards with the price, how many people and how many numbers. One sentence
+   covers what both include and links to the fair-use policy; no message counts or per-text
+   prices (#85, #121). Then the number with a Change link, the US registration fee for
+   companies that owe it (a checkbox for Canadian ones), and the checkout button with the
+   30-day guarantee under it. The button sits on the first phone screen. "What happens after
+   you pay" says what works when, before payment.
+4. **Stripe Checkout** (hosted) → return to `/onboarding/setting-up`.
+5. **Business and texting details**, for companies that owe US registration (SPEC §4.1).
+   Every field has a one-line plain-English "why we ask" hint. No EIN means we register them
+   as a sole proprietor.
 6. **Setting-up screen** (realtime-driven, no polling UI): three checklist rows animating
    pending→done via Broadcast events — "Creating your number" → reveals the number in
    36px tabular type with a copy button and confetti-free ✓; "Registering your business
    with carriers" (US: stays pending with the timeline sentence; CA-only: instant ✓);
    "Inbox ready" → CTA "Open your inbox". If sole-prop: OTP input row appears here
-   ("Enter the code we texted to (…) ").
+   ("Enter the code we texted to (…) "). Under the list, the owner can tap how they heard
+   about us, once.
 7. First inbox visit: the G4 activation empty state. A dismissible progress card tracks:
    number ✓ / first inbound / first reply / teammate invited — quiet checklist, not a tour.
 

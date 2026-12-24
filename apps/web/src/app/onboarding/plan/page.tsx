@@ -2,17 +2,16 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Info } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ModuleCard } from "@/components/billing/module-card";
 import { PORT_CHECKOUT_TIMELINE_KEYS } from "@/components/porting/copy";
-import {
-  HONEST_TIMELINE,
-  HONEST_TIMELINE_CA_ONLY,
-} from "@/components/registration/copy";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { choiceSurface, SelectDot } from "@/components/ui/select-dot";
 import {
   Tooltip,
@@ -30,25 +29,29 @@ import {
 import {
   currencyForCountry,
   formatMoney,
-  planFitForCrew,
   US_REGISTRATION_FEE_CENTS,
 } from "@loonext/shared";
 
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
-import { useOnboardingCheckout, useOnboardingCheckoutCurrencies } from "@/lib/api/onboarding";
+import {
+  useOnboardingCheckout,
+  useOnboardingCheckoutCurrencies,
+  useOnboardingUpdateCompany,
+} from "@/lib/api/onboarding";
 import { usePortRequestsForCompany } from "@/lib/api/porting";
 import { PLAN_MODULE_CARDS } from "@/lib/api/types";
 import type { PlanId, PlanModule } from "@/lib/api/types";
-import { consumePlanIntent } from "@/lib/marketing/plan-intent";
+import { formatPhone } from "@/lib/format/phone";
+import { consumePlanIntent, stashPlanIntent } from "@/lib/marketing/plan-intent";
 import type { PlanIntent } from "@/lib/marketing/plan-intent";
 import { cn } from "@/lib/utils";
 
+import { areaCodeHint } from "../area-codes";
 import { StepError, StepLoading, StepShell } from "../step-shell";
 import { owesUsRegistration, pendingRegistrationStep, previousStepHref, stepProgress } from "../steps";
 import { useWizardStepGuard } from "../use-onboarding-state";
 import { planCards } from "./plans";
-import { WorkspaceSummary } from "./workspace-summary";
 
 /** The add-on cards this step may offer: the catalog minus regions_ca, which
  *  is inert in the single-region model and refused by the checkout API. */
@@ -61,6 +64,7 @@ function PlanStep() {
   const { state, ready } = useWizardStepGuard("plan");
   const searchParams = useSearchParams();
   const checkout = useOnboardingCheckout();
+  const update = useOnboardingUpdateCompany();
   const currencies = useOnboardingCheckoutCurrencies(
     ready ? state.companyId : null,
     state.company?.billing_currency,
@@ -74,9 +78,7 @@ function PlanStep() {
   );
   const [modules, setModules] = useState<PlanModule[]>([]);
   const [planOverride, setPlanOverride] = useState<PlanId | null>(null);
-  const crewSize = state.company?.crew_size ?? state.draft.crewSize;
-  const crewPlan = crewSize ? planFitForCrew(crewSize) : null;
-  const selectedPlan = planOverride ?? planIntent?.plan ?? crewPlan ?? "starter";
+  const selectedPlan = planOverride ?? planIntent?.plan ?? "starter";
 
   useEffect(() => {
     if (!ready || planIntent !== undefined) return;
@@ -85,10 +87,15 @@ function PlanStep() {
     setModules(intent?.modules ?? []);
     trackPlanBuilderViewed(
       "onboarding",
-      intent?.plan ?? crewPlan ?? "starter",
+      intent?.plan ?? "starter",
       intent?.modules ?? [],
     );
-  }, [ready, planIntent, crewPlan]);
+  }, [ready, planIntent]);
+
+  // Changing the number leaves this page, and the choice has to survive it.
+  useEffect(() => {
+    if (planIntent !== undefined) stashPlanIntent({ plan: selectedPlan, modules });
+  }, [planIntent, selectedPlan, modules]);
 
   function toggleModule(id: PlanModule) {
     setModules((current) => {
@@ -127,7 +134,7 @@ function PlanStep() {
   const { company } = state;
   const { companyId } = state;
   const { data: planCurrencies } = currencies;
-  const progress = stepProgress("plan", state.snapshot);
+  const progress = stepProgress("plan");
   const owes = owesUsRegistration(company);
   const priceAudience = currencyForCountry(company.country);
   const registrationFee = formatMoney(
@@ -146,15 +153,30 @@ function PlanStep() {
   const porting = (ports.data?.data ?? []).some(
     (p) => p.status !== "cancelled",
   );
-  let numberTimeline: readonly string[] = owes ? HONEST_TIMELINE : HONEST_TIMELINE_CA_ONLY;
-  if (porting) {
-    numberTimeline = PORT_CHECKOUT_TIMELINE_KEYS.map((key) => t(key));
-  } else if (company.country === "US" && company.subscription_status !== "canceled") {
-    numberTimeline = [t("onboarding.afterYouPayNumberReceives"), t("shell.regHonestTimelineUs")];
+  const beforeFirstCheckout =
+    company.subscription_status === "incomplete" ||
+    company.subscription_status === "incomplete_expired";
+  const campaign = state.registration?.campaign ?? company.registration.campaign;
+  const timeline = porting
+    ? PORT_CHECKOUT_TIMELINE_KEYS.map((key) => t(key))
+    : [t(company.country === "US" ? "onboarding.afterYouPayWorksUs" : "onboarding.afterYouPayWorksCa")];
+  if (needsRegistrationDetails) timeline.push(t("onboarding.afterYouPayRegistration"));
+  if (!porting && owes && campaign?.status !== "approved") {
+    timeline.push(t("onboarding.afterYouPayUsTexting"));
   }
-  const timeline = needsRegistrationDetails
-    ? [t("onboarding.afterYouPayRegistration"), ...numberTimeline]
-    : numberTimeline;
+  const areaLabel =
+    areaCodeHint(company.requested_area_code, null, t.locale)?.label ??
+    company.requested_area_code;
+
+  async function saveUsTexting(usTexting: boolean) {
+    try {
+      await update.mutateAsync({ companyId, us_texting_enabled: usTexting });
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : t("onboarding.saveChangeFailed"),
+      );
+    }
+  }
 
   async function choose(plan: PlanId) {
     setFormError(null);
@@ -217,79 +239,62 @@ function PlanStep() {
           </p>
         ) : null}
 
-        {/* Edit-until-checkout (G7): the fields that lock at provisioning —
-            workspace name + number (country, area code, US-texting) — stay
-            editable here, the last step before payment. A country change
-            re-routes the wizard. Number edit is hidden for a port-in. */}
-        <WorkspaceSummary
-          companyId={companyId}
-          name={company.name}
-          country={company.country}
-          chosenNumber={company.chosen_number_e164 ?? null}
-          areaCode={company.requested_area_code}
-          usTexting={company.us_texting_enabled}
-          canEditNumber={!porting}
-        />
-
-        {/* Select a plan (radio-style cards), tune add-ons below, then one
-            "Continue to checkout" button commits — plan isn't charged on tap. */}
-        <div
-          role="radiogroup"
-          aria-label={t("onboarding.planGroupAria")}
-          className="grid gap-4 sm:grid-cols-2"
-        >
-          {planCards(t, planCurrencies, priceAudience).map((plan) => {
-            const selected = selectedPlan === plan.id;
-            return (
-              <button
-                key={plan.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => selectPlan(plan.id)}
-                disabled={choosing !== null}
-                className={cn(
-                  "flex flex-col rounded-lg border bg-card p-5 text-left transition-colors",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  choiceSurface(selected),
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-sm font-medium text-muted-foreground">
-                    {plan.name}
-                  </h2>
-                  <SelectDot on={selected} />
-                </div>
-                <p className="mt-1 flex items-baseline gap-1.5">
-                  {/* §3.4: the price in the tokens-track emotional-number scale. */}
-                  <span className="app-emotional-number">{plan.price}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {t("onboarding.perMonth")}
+        <div className="space-y-3">
+          <div
+            role="radiogroup"
+            aria-label={t("onboarding.planGroupAria")}
+            className="space-y-2"
+          >
+            {planCards(t, planCurrencies, priceAudience).map((plan) => {
+              const selected = selectedPlan === plan.id;
+              return (
+                <button
+                  key={plan.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => selectPlan(plan.id)}
+                  disabled={choosing !== null}
+                  className={cn(
+                    "flex w-full items-start gap-3 rounded-lg border bg-card p-4 text-left transition-colors",
+                    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    choiceSurface(selected),
+                  )}
+                >
+                  <span className="mt-1.5">
+                    <SelectDot on={selected} />
                   </span>
-                </p>
-                {/* #381: the same price in the unit it is actually felt in.
-                    *Applying: Contrast & Anchoring.* */}
-                <p className="mt-0.5 text-xs text-muted-foreground">{plan.daily}</p>
-                <ul className="mt-4 flex-1 space-y-2">
-                  {plan.lines.map((line) => (
-                    <li key={line} className="flex items-start gap-2 text-sm">
-                      <Check
-                        className="mt-0.5 size-4 shrink-0 text-primary"
-                        strokeWidth={1.75}
-                        aria-hidden
-                      />
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-                {plan.id === "pro" && soleProp ? (
-                  <p className="mt-3 text-[13px] text-muted-foreground">
-                    {t("onboarding.soleProp1Number")}
-                  </p>
-                ) : null}
-              </button>
-            );
-          })}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="font-medium">{plan.name}</span>
+                      <span className="whitespace-nowrap">
+                        <span className="text-2xl font-semibold tabular-nums">{plan.price}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {t("onboarding.perMonth")}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="block text-sm text-muted-foreground">{plan.fits}</span>
+                    {plan.id === "pro" && soleProp ? (
+                      <span className="mt-2 block text-[13px] text-muted-foreground">
+                        {t("onboarding.soleProp1Number")}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[13px] text-muted-foreground">
+            {t("onboarding.plansInclude")}{" "}
+            <Link
+              href="/legal/fair-use"
+              target="_blank"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              {t("onboarding.plansIncludeLink")}
+            </Link>
+          </p>
         </div>
 
         {/* #12 plan builder: opt-in add-ons. Toggle before choosing a plan;
@@ -323,7 +328,51 @@ function PlanStep() {
           </div>
         )}
 
-        {owesFee ? (
+        {beforeFirstCheckout && !porting ? (
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+            <div className="min-w-0">
+              <p className="text-[13px] text-muted-foreground">
+                {t("onboarding.businessNumberLabel")}
+              </p>
+              <p className="font-medium tabular-nums">
+                {company.chosen_number_e164 ? (
+                  <CopyablePhoneNumber
+                    number={company.chosen_number_e164}
+                    label={formatPhone(company.chosen_number_e164)}
+                  />
+                ) : areaLabel}
+              </p>
+            </div>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/onboarding/number">{t("onboarding.change")}</Link>
+            </Button>
+          </div>
+        ) : null}
+
+        {beforeFirstCheckout && company.country === "CA" ? (
+          <label
+            htmlFor="us-texting"
+            className="flex items-start gap-3 border-t border-border pt-4 text-sm"
+          >
+            <Checkbox
+              id="us-texting"
+              className="mt-0.5"
+              checked={
+                update.isPending
+                  ? update.variables.us_texting_enabled === true
+                  : company.us_texting_enabled
+              }
+              onCheckedChange={(checked) => void saveUsTexting(checked === true)}
+              disabled={update.isPending || choosing !== null}
+            />
+            <span>
+              <span className="font-medium">{t("onboarding.alsoTextUsLabel")}</span>
+              <span className="mt-0.5 block text-[13px] text-muted-foreground">
+                {t("onboarding.alsoTextUsHint", { fee: registrationFee })}
+              </span>
+            </span>
+          </label>
+        ) : (owesFee ? (
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             {t("onboarding.registrationFeeLine", { fee: registrationFee })}
             <Tooltip>
@@ -338,12 +387,32 @@ function PlanStep() {
               </TooltipContent>
             </Tooltip>
           </p>
-        ) : null}
+        ) : null)}
 
-        {/* The honest-timeline card (G7, pre-payment; SPEC §4.1 verbatim) —
-            the §3.4 emotional peak: one warm section, calm padding, plain
-            language, no wall of compliance text. */}
-        <div className="rounded-lg border border-border bg-card p-5">
+        <div className="space-y-3">
+          {formError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {formError}
+            </p>
+          ) : null}
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={() => void choose(selectedPlan)}
+            disabled={choosing !== null || update.isPending}
+          >
+            {choosing === null
+              ? t("onboarding.continueToCheckout")
+              : t("onboarding.sendingToCheckout")}
+          </Button>
+          {beforeFirstCheckout ? (
+            <p className="text-center text-[13px] text-muted-foreground">
+              {t("onboarding.moneyBack")}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
           <h2 className="text-[15px] font-medium">
             {porting
               ? t("onboarding.portingTimelineTitle")
@@ -365,27 +434,6 @@ function PlanStep() {
             ))}
           </ul>
         </div>
-
-        <Button
-          size="lg"
-          className="w-full"
-          onClick={() => void choose(selectedPlan)}
-          disabled={choosing !== null}
-        >
-          {choosing === null
-            ? t("onboarding.continueToCheckout")
-            : t("onboarding.sendingToCheckout")}
-        </Button>
-
-        <p className="text-[13px] text-muted-foreground">
-          {t("onboarding.textDefinition")}
-        </p>
-
-        {formError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {formError}
-          </p>
-        ) : null}
       </div>
     </StepShell>
   );

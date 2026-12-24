@@ -10817,3 +10817,23 @@ for any registration details still missing.
 `registration.awaiting_first_approval` is gone from `GET /v1/me` and
 `GET /v1/company`. Phone builds from before this decision read a missing value
 as "not waiting", so they open too, with no store update.
+
+## D178 - sign-up asks for a name and a number, and works out the rest
+
+Sign-up took three long screens before anyone could see a price. It asked for the
+crew size, how the owner heard about us, the country, whether to buy or bring a
+number and, in Canada, about US customers. Most of those answers were already
+known or changed nothing.
+
+- **Country** comes from the area code. It is not asked.
+- **US texting starts off for Canadian businesses.** It used to start on, so the
+  one-time registration fee was in the total unless they said no. The plan step
+  offers it as a checkbox with the fee beside it, and Settings turns it on later.
+- **Crew size is no longer asked.** It only preselected a plan, and both plans
+  now say how many people they fit. Replaces #370's question. The column and the
+  answers already given stay, so retention can still be split by them (D98).
+- **How the owner heard about us** (#288) is asked after payment, on the
+  setting-up screen, as one tap. It is still optional, and an unanswered one
+  stays distinguishable from every answer.
+- **The first number in an area code is already picked.** No area code is ever
+  filled in for the owner (#78), and browsing without one still works (#86).

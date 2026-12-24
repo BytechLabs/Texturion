@@ -1,23 +1,26 @@
 "use client";
 
-import { Loader2, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { NANP_AREA_CODES } from "@loonext/shared";
+import { Loader2, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
-import { SimpleSelect } from "@/components/ui/simple-select";
+import { areaCodeHint, searchAreaCodes } from "@/app/onboarding/area-codes";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadError } from "@/components/ui/load-error";
 import { choiceSurface, SelectDot } from "@/components/ui/select-dot";
-import { areaCodeHint, searchAreaCodes } from "@/app/onboarding/area-codes";
 import { useT } from "@/i18n/provider";
 import { useAvailableNumbers } from "@/lib/api/numbers";
 import { formatPhone } from "@/lib/format/phone";
-import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 
 type Country = "US" | "CA";
-type DigitMatch = "anywhere" | "start" | "end";
+
+const DIGITS_SETTLE_MS = 400;
+const MIN_SEARCH_DIGITS = 2;
 
 /**
  * A NumberPicker pick is either a full E.164 (order that exact number) or a
@@ -28,356 +31,273 @@ export function isFullNumber(value: string): boolean {
   return /^\+1\d{10}$/.test(value);
 }
 
-/**
- * Digit filter over the batch already on screen.
- *
- * #513 — AND THE COMMENT THAT USED TO BE HERE WAS WRONG. It said Telnyx
- * "silently ignores" the server-side digit filters, which is why this was
- * built as a client-side pass in the first place. Checked against the live API
- * on 2026-08-02: `filter[phone_number][contains]` is honoured, and every
- * number it returns really does contain the pattern (10 of 10, for two
- * different patterns). The belief was false and it had hardened into a
- * comment, so the search kept discarding what somebody typed.
- *
- * This still runs, and still earns its place: it is INSTANT. A person typing
- * digits sees the visible list narrow on every keystroke without a round trip.
- * What changed is that the fetch now carries the pattern too, so asking for
- * another batch returns numbers chosen WITH it rather than twenty more picked
- * at random and then mostly thrown away.
- *
- * `start` and `end` remain client-only. Telnyx has `starts_with`/`ends_with`,
- * but a NANP number's first three digits are the area code — which this picker
- * already asks for separately — so sending both would be two filters fighting
- * over the same digits.
- */
-function matchesDigits(e164: string, digits: string, match: DigitMatch): boolean {
-  if (!digits) return true;
-  const local = e164.replace(/^\+1/, "");
-  if (match === "start") return local.startsWith(digits);
-  if (match === "end") return local.endsWith(digits);
-  return local.includes(digits);
+/** The area code of a pick, whichever of its two forms it takes. */
+export function pickedAreaCode(value: string): string {
+  return isFullNumber(value) ? value.slice(2, 5) : value;
+}
+
+/** Orders the search and the first list only. The area code decides the country. */
+function likelyCountry(): Country {
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  return Object.values(NANP_AREA_CODES).some(
+    (entry) => entry.country === "CA" && entry.timezone === timeZone,
+  )
+    ? "CA"
+    : "US";
 }
 
 /**
- * Shared choose-your-number picker. Area code and digits are FILTERS, not a
- * gate (#86): the picker shows a live, refreshable Telnyx list of available
- * numbers immediately, and an area code (optional) narrows it. Two outcomes via
- * onSelect(value):
- *  - a full E.164 (US, and any revealed number) — order that exact number;
- *  - a 3-digit area code — when Telnyx MASKS the digits (Canadian inventory
- *    reads "+14375------"), no individual number is orderable, so the user
- *    picks the AREA CODE and we assign the number at order time. Because CA
- *    numbers are always masked, a Canadian pick needs an area code; a US pick
- *    can browse the whole country and filter by digits.
- * The caller interprets the value (E.164 vs area code) and owns the write.
+ * Shared choose-your-number picker. The area code and the digits narrow the
+ * list, and neither is required (#86). `onSelect` receives one of:
+ *  - a full E.164, to order that exact number;
+ *  - a 3-digit area code, where the carrier hides the digits until the order
+ *    (Canada reads "+14375------"), to be assigned a number in it;
+ *  - null, when the search no longer covers the last pick.
+ *
+ * Once an area code is given, its first number is picked. Nothing is picked
+ * before that, because nothing says where the business is.
  */
 export function NumberPicker({
   country,
   initialAreaCode = null,
-  selected = null,
+  selected,
   onSelect,
 }: {
-  country: Country;
+  /** Fixed once the workspace has a number. Omit it to search both countries. */
+  country?: Country;
   initialAreaCode?: string | null;
-  /** The current pick — an E.164 or a 3-digit area code — highlighted below. */
-  selected?: string | null;
-  onSelect: (value: string) => void;
+  selected: string | null;
+  onSelect: (value: string | null) => void;
 }) {
   const t = useT();
-  const [areaCode, setAreaCode] = useState<string | null>(initialAreaCode);
-  const [query, setQuery] = useState("");
-  const [bestEffort, setBestEffort] = useState(false);
+  const likely = useMemo(() => likelyCountry(), []);
+  const [query, setQuery] = useState(initialAreaCode ?? "");
+  const [searchingDigits, setSearchingDigits] = useState(false);
   const [digits, setDigits] = useState("");
-  const [match, setMatch] = useState<DigitMatch>("anywhere");
+  const settledDigits = useDebouncedValue(digits, DIGITS_SETTLE_MS);
 
-  // With no area code chosen, typing in the (optional) area-code field searches
-  // NANP codes. An empty field means "browse all": the list below loads a broad
-  // country-wide batch. Only while the user is actively typing an area-code
-  // search do we hand the view over to the NANP results instead of the numbers.
-  // A complete code in that field is already an answer, so it filters the
-  // numbers without a second tap on its own suggestion.
-  const typedHint = areaCode === null ? areaCodeHint(query.trim(), country, t.locale) : null;
-  const activeCode = areaCode ?? typedHint?.code ?? null;
-  const searchingAreaCode = activeCode === null && query.trim() !== "";
-  const areaResults = useMemo(
+  const typed = query.trim();
+  const area = areaCodeHint(typed, country ?? null, t.locale);
+  const areaCode = area?.code ?? null;
+  const places = useMemo(
     () =>
-      searchingAreaCode
-        ? searchAreaCodes(query, country, t.locale)
+      areaCode === null
+        ? searchAreaCodes(typed, country ?? null, t.locale, { first: likely })
         : [],
-    [searchingAreaCode, query, country, t.locale],
+    [areaCode, typed, country, t.locale, likely],
   );
 
-  // Fires immediately with a broad country search; an area code, when set,
-  // narrows it (the server treats area_code as optional). The digit filter runs
-  // client-side over whatever batch comes back.
-  // #513: the pattern goes to the SEARCH, not only to the list. Only for
-  // "anywhere" — see the note above on why the other two stay local. Below two
-  // digits there is nothing to narrow, and the API refuses it.
-  const searchDigits =
-    match === "anywhere" && digits.length >= 2 ? digits : undefined;
-  const list = useAvailableNumbers({
-    country,
-    areaCode: activeCode,
-    bestEffort,
-    contains: searchDigits,
-  });
-
-  const hint = areaCode ? areaCodeHint(areaCode, country, t.locale) : null;
-  const numbers = list.data?.data ?? [];
-  const masked = list.data?.masked ?? false;
-  const filtered = numbers.filter((n) =>
-    matchesDigits(n.phone_number, digits, match),
+  const search = {
+    country: area?.country ?? country ?? likely,
+    areaCode,
+    contains:
+      settledDigits.length >= MIN_SEARCH_DIGITS ? settledDigits : undefined,
+  };
+  const exact = useAvailableNumbers(
+    { ...search, bestEffort: false },
+    // Canadian digits are hidden, so there is nothing to browse without a code.
+    { enabled: areaCode !== null || search.country === "US" },
   );
+  const noneExact = exact.data?.masked === false && exact.data.data.length === 0;
+  const nearby = useAvailableNumbers(
+    { ...search, bestEffort: true },
+    { enabled: noneExact && areaCode !== null },
+  );
+  const list = noneExact && areaCode !== null ? nearby : exact;
 
-  function renderNumberChoices() {
-    if (list.isError) {
-      return (
-        <p className="text-sm text-destructive">
-          {t("misc.numbersLoadFailed")}
-        </p>
-      );
+  const masked = list.data?.masked === true;
+  const found = masked ? [] : (list.data?.data ?? []);
+  const pickIsListed = found.some((n) => n.phone_number === selected);
+  const pickAbove = selected !== null && isFullNumber(selected) && !pickIsListed;
+  const firstPick = masked ? areaCode : (found[0]?.phone_number ?? null);
+
+  useEffect(() => {
+    if (selected === null && areaCode !== null && firstPick !== null) {
+      onSelect(firstPick);
     }
-    if (list.isPending) {
-      return (
-        <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-          {t("misc.numbersFinding")}
-        </div>
-      );
+  }, [selected, areaCode, firstPick, onSelect]);
+
+  function searchFor(next: string) {
+    setQuery(next);
+    if (selected !== null && pickedAreaCode(selected) !== next.trim()) {
+      onSelect(null);
     }
-    if (masked && activeCode) {
-      return (
-        // Canada: Telnyx doesn't reveal the exact digits before order, so the
-        // pick is the AREA CODE — we assign the actual number at setup.
+  }
+
+  function renderRow(phoneNumber: string, region: string | null) {
+    const on = selected === phoneNumber;
+    return (
+      <div
+        key={phoneNumber}
+        className={cn(
+          "group/phone flex items-center pr-3 transition-colors",
+          on ? "bg-accent/40" : "hover:bg-accent/20",
+        )}
+      >
         <button
           type="button"
           role="radio"
-          aria-checked={selected === activeCode}
-          onClick={() => onSelect(activeCode)}
-          className={cn(
-            "flex w-full items-start gap-3 rounded-md border px-3 py-2.5 text-left transition-colors",
-            choiceSurface(selected === activeCode),
-          )}
+          aria-checked={on}
+          onClick={() => onSelect(phoneNumber)}
+          className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
-          <SelectDot on={selected === activeCode} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">
-              {t("misc.numbersGetInAreaCode", { code: activeCode })}
-            </span>
-            <span className="mt-0.5 block text-[13px] text-muted-foreground">
-              {t("misc.numbersMaskedInAreaCode", { code: activeCode })}
-            </span>
+          <SelectDot on={on} />
+          <span
+            className={cn(
+              "flex-1 text-base tabular-nums",
+              on ? "font-semibold text-primary" : "font-medium",
+            )}
+          >
+            {formatPhone(phoneNumber)}
           </span>
+          {region ? (
+            <span className="shrink-0 text-[13px] text-muted-foreground">{region}</span>
+          ) : null}
         </button>
+        <CopyablePhoneNumber number={phoneNumber} iconOnly className={phoneCopyOnHover} />
+      </div>
+    );
+  }
+
+  function renderNumbers() {
+    if (list.isError) {
+      return (
+        <LoadError
+          variant="inline"
+          message={t("misc.numbersLoadFailed")}
+          onRetry={() => void list.refetch()}
+        />
       );
     }
-    if (masked) {
+    if (list.isLoading) {
       return (
-        // Canada with no area code chosen: masked numbers can't be browsed,
-        // so guide the user to pick an area code above.
-        <p className="text-sm text-muted-foreground">
-          {t("misc.numbersMaskedPickAreaCode")}
+        <p className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+          {t("misc.numbersFinding")}
         </p>
       );
     }
-    if (filtered.length > 0) {
+    if (masked && areaCode !== null) {
       return (
-        <ul className="max-h-64 divide-y divide-border overflow-auto rounded-lg border">
-          {filtered.map((n) => {
-            const on = selected === n.phone_number;
-            return (
-              <li
-                key={n.phone_number}
-                className={cn(
-                  "flex items-center transition-colors",
-                  on ? "bg-accent/40" : "hover:bg-accent/20",
-                )}
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => onSelect(n.phone_number)}
-                  className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left"
-                >
-                  <SelectDot on={on} />
-                  <span
-                    className={cn(
-                      "flex-1 text-base tabular-nums",
-                      on ? "font-semibold text-primary" : "font-medium",
-                    )}
-                  >
-                    {formatPhone(n.phone_number)}
-                  </span>
-                  {n.region ? (
-                    <span className="shrink-0 text-[13px] text-muted-foreground">
-                      {n.region}
-                    </span>
-                  ) : null}
-                </button>
-                <CopyablePhoneNumber number={n.phone_number} iconOnly className="m-1 p-2" />
-              </li>
-            );
-          })}
-        </ul>
+        <div
+          role="status"
+          className={cn("flex items-start gap-3 rounded-md border px-3 py-2.5", choiceSurface(true))}
+        >
+          <SelectDot on />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">
+              {t(noneExact ? "misc.numbersGetNearAreaCode" : "misc.numbersGetInAreaCode", {
+                code: areaCode,
+              })}
+            </p>
+            {noneExact ? null : (
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
+                {t("misc.numbersMaskedInAreaCode", { code: areaCode })}
+              </p>
+            )}
+          </div>
+        </div>
       );
     }
-    if (digits && numbers.length > 0) {
-      return (
-        <p className="text-sm text-muted-foreground">
-          {t("misc.numbersNoneMatchDigits", {
-            match:
-              match === "start"
-                ? t("misc.numbersMatchStart")
-                : (match === "end"
-                  ? t("misc.numbersMatchEnd")
-                  : t("misc.numbersMatchAnywhere")),
-            digits,
-          })}
+    if (found.length === 0 && !pickAbove) {
+      return list.data === undefined ? null : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {search.contains
+            ? t("misc.numbersNoneWithDigits", { digits: search.contains })
+            : t("misc.numbersNoneAtAll")}
         </p>
       );
     }
     return (
-      <p className="text-sm text-muted-foreground">
-        {bestEffort
-          ? t("misc.numbersNoneNearAreaCode", { code: activeCode ?? "" })
-          : (activeCode
-            ? t("misc.numbersNoneInAreaCode", { code: activeCode })
-            : t("misc.numbersNoneAtAll"))}
-      </p>
+      <div className="space-y-2">
+        {noneExact && areaCode !== null ? (
+          <p role="status" className="text-[13px] text-muted-foreground">
+            {t("misc.numbersNearby", { code: areaCode })}
+          </p>
+        ) : null}
+        <div
+          role="radiogroup"
+          aria-label={t("misc.numbersAvailable")}
+          className="max-h-64 divide-y divide-border overflow-auto rounded-lg border"
+        >
+          {pickAbove ? renderRow(selected, null) : null}
+          {found.map((n) => renderRow(n.phone_number, n.region))}
+        </div>
+      </div>
     );
   }
 
+  const browsing = areaCode !== null || typed === "";
+
   return (
     <div className="space-y-3">
-      {/* Area code: an OPTIONAL filter, not a gate. */}
-      {areaCode === null ? (
-        <div className="space-y-2">
-          <Label htmlFor="np-area">{t("misc.areaCodeLabel")}</Label>
-          <Input
-            id="np-area"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              country === "US"
-                ? t("misc.areaCodeSearchUs")
-                : t("misc.areaCodeSearchCa")
-            }
-            autoComplete="off"
-            inputMode="search"
-          />
-          {typedHint && (
-            <p role="status" className="text-[13px] text-muted-foreground">{typedHint.label}</p>
-          )}
-          {searchingAreaCode && areaResults.length > 0 ? (
-            <ul className="max-h-56 divide-y divide-border overflow-auto rounded-lg border">
-              {areaResults.map((item) => (
-                <li key={item.code}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAreaCode(item.code);
-                      setQuery("");
-                    }}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                  >
-                    <span className="tabular-nums">{item.label}</span>
-                    <span className="text-[13px] text-muted-foreground">
-                      {item.region}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (searchingAreaCode ? (
-            <p className="text-[13px] text-muted-foreground">
-              {country === "US"
-                ? t("misc.areaCodeNoMatchUs")
-                : t("misc.areaCodeNoMatchCa")}
-            </p>
-          ) : null)}
-        </div>
+      <div className="space-y-2">
+        <Label htmlFor="np-area">{t("misc.areaCodeLabel")}</Label>
+        <Input
+          id="np-area"
+          value={query}
+          onChange={(event) => searchFor(event.target.value)}
+          placeholder={
+            search.country === "US"
+              ? t("misc.areaCodeSearchUs")
+              : t("misc.areaCodeSearchCa")
+          }
+          autoComplete="off"
+          inputMode="search"
+        />
+        {area ? (
+          <p role="status" className="text-[13px] text-muted-foreground">{area.label}</p>
+        ) : null}
+      </div>
+
+      {browsing ? null : (places.length > 0 ? (
+        <ul className="max-h-64 divide-y divide-border overflow-auto rounded-lg border">
+          {places.map((place) => (
+            <li key={place.code}>
+              <button
+                type="button"
+                onClick={() => searchFor(place.code)}
+                className="w-full px-3 py-3 text-left text-sm tabular-nums transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+              >
+                {place.label}
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium">
-            {hint ? hint.label : t("misc.areaCodeNamed", { code: areaCode })}
-          </span>
+        <p role="status" className="text-[13px] text-muted-foreground">
+          {t("misc.areaCodeNoMatch")}
+        </p>
+      ))}
+
+      {browsing ? renderNumbers() : null}
+
+      {browsing && !masked && (searchingDigits || found.length > 0) ? (
+        (searchingDigits ? (
+          <Input
+            value={digits}
+            onChange={(event) =>
+              setDigits(event.target.value.replaceAll(/\D/g, "").slice(0, 7))
+            }
+            placeholder={t("misc.digitsPlaceholder")}
+            aria-label={t("misc.digitsAction")}
+            inputMode="numeric"
+            autoComplete="off"
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- The button this replaces opens the field.
+            autoFocus
+          />
+        ) : (
           <Button
+            type="button"
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setAreaCode(null);
-              setBestEffort(false);
-              setDigits("");
-            }}
+            onClick={() => setSearchingDigits(true)}
           >
-            {t("misc.areaCodeChange")}
+            <Search className="size-4" strokeWidth={1.75} aria-hidden />
+            {t("misc.digitsAction")}
           </Button>
-        </div>
-      )}
-
-      {/* The numbers. Hidden only while the user is actively searching for an
-          area code (they're picking a filter, not a number yet). */}
-      {!searchingAreaCode && (
-        <>
-          {/* Optional digit filter — one clean field + a small anywhere/start/end
-              selector. Filters the fetched batch instantly (client-side). Hidden
-              for the masked area-code choice. */}
-          {masked ? null : (
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={digits}
-                onChange={(e) =>
-                  setDigits(e.target.value.replaceAll(/\D/g, "").slice(0, 7))
-                }
-                placeholder={t("misc.digitsPlaceholder")}
-                inputMode="numeric"
-                aria-label={t("misc.digitsFilterAria")}
-                className="h-9 min-w-44 flex-1"
-              />
-              <SimpleSelect
-                value={match}
-                onValueChange={(next) => setMatch(next as DigitMatch)}
-                ariaLabel={t("misc.digitsWhereAria")}
-                options={[
-                  { value: "anywhere", label: t("misc.digitsAnywhere") },
-                  { value: "start", label: t("misc.digitsAtStart") },
-                  { value: "end", label: t("misc.digitsAtEnd") },
-                ]}
-                className="w-40 grow sm:grow-0"
-              />
-            </div>
-          )}
-
-          {renderNumberChoices()}
-
-          {/* The masked (CA) case is a single area-code choice — no list to widen
-              or refresh, so hide those controls there. */}
-          {masked ? null : (
-            <div className="flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={bestEffort}
-                  onCheckedChange={(checked) => setBestEffort(checked === true)}
-                />
-                {t("misc.numbersShowNearby")}
-              </label>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void list.refetch()}
-                disabled={list.isFetching}
-              >
-                <RefreshCw
-                  className={cn("size-4", list.isFetching && "animate-spin")}
-                  aria-hidden
-                />
-                {t("misc.numbersRefresh")}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+        ))
+      ) : null}
     </div>
   );
 }

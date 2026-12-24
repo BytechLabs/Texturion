@@ -155,6 +155,8 @@ export const patchSchema = z
       .regex(/^\+1\d{10}$/)
       .nullable()
       .optional(),
+    // #288: asked once the owner has paid, while their number is being set up.
+    signup_source: z.enum(SIGNUP_SOURCES).optional(),
     /**
      * #481: what a departing owner wants their customers told, in their own
      * words. `null` turns the off-ramp off and clears the opt-in with it.
@@ -443,6 +445,7 @@ export const patchSchema = z
       body.first_message_identification !== undefined ||
       body.quiet_hours_confirm_enabled !== undefined ||
       body.response_stats_per_member !== undefined ||
+      body.signup_source !== undefined ||
       body.tags_locked !== undefined,
     { error: "Provide at least one field to update." },
   );
@@ -986,6 +989,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
 
   const patch: Record<string, unknown> = {};
   if (body.name !== undefined) patch.name = body.name;
+  if (body.signup_source !== undefined) patch.signup_source = body.signup_source;
   if (body.offramp_message !== undefined) {
     // The message and the opt-in move together — the CHECK constraint requires
     // it, and so does the meaning: writing the words IS the opt-in, and there

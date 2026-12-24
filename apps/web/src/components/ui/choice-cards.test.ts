@@ -18,11 +18,11 @@ import { ChoiceCards } from "./choice-cards";
  * that stops matching anything fails too.
  */
 const OPEN_EXCEPTIONS: Record<string, string> = {
-  "app/onboarding/plan/page.tsx": "radio cards with a price and a feature list: the plan choice",
+  "app/onboarding/plan/page.tsx": "radio cards with a price: the plan choice",
   "components/contacts/duplicate-contacts-card.tsx":
     "which record survives a merge: each row also has a button that copies its number",
   "components/numbers/number-picker.tsx":
-    "rows of live numbers and area codes: results to pick from, not options with consequences",
+    "rows of live numbers: results to pick from, not options with consequences",
 };
 
 const BUILT_BY_HAND =
@@ -87,8 +87,6 @@ describe("#746 one ChoiceCards", () => {
         "components/settings/after-hours-calls-card.tsx",
         "components/settings/number-access-dialog.tsx",
         "app/(app)/settings/missed-calls/page.tsx",
-        "app/onboarding/number/page.tsx",
-        "app/onboarding/name/page.tsx",
         "components/settings/cancel-subscription-card.tsx",
       ]),
     );
