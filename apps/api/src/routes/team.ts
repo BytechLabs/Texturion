@@ -349,11 +349,10 @@ teamRoutes.get("/members/:id/holdings", requireCapability("team.manage"), async 
     p_user_id: rows[0].user_id,
   });
   if (error) throw new Error(`api_member_holdings failed: ${error.message}`);
-  const holdings = data as { conversations: number; tasks: number; bookings: number };
+  const holdings = data as { conversations: number; tasks: number };
   return c.json({
     conversations: (holdings.conversations ?? 0),
     tasks: (holdings.tasks ?? 0),
-    bookings: (holdings.bookings ?? 0),
   });
 });
 
@@ -518,7 +517,7 @@ ${
 
 ` 
       }${moved.bookings > 0
-        ? `Their ${moved.bookings} upcoming booking(s) in Planner went to the workspace owner, so every visit still has somebody going.
+        ? `Nobody is booked for ${moved.bookings} of their upcoming visit(s) yet. They are at the top of Planner.
 
 `
         : ""}Everything they sent stays on the record under their name.

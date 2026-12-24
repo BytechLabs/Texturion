@@ -34,8 +34,7 @@ export function RemoveMemberDialog({ member, name, teammates, open, onOpenChange
 
   const nameOf = (mate: Member) => mate.display_name || t("appShell.teamFallbackName");
   const workers = teammates.filter((mate) => roleHasCapability(mate.role, "conversations.note"));
-  const owner = teammates.find((mate) => mate.role === "owner");
-  const { conversations = 0, tasks = 0, bookings = 0 } = holdings.data ?? {};
+  const { conversations = 0, tasks = 0 } = holdings.data ?? {};
   const work = [
     { count: conversations, one: t("appShell.countConversationOne"), many: t("appShell.countConversationMany") },
     { count: tasks, one: t("appShell.countTaskOne"), many: t("appShell.countTaskMany") },
@@ -81,9 +80,6 @@ export function RemoveMemberDialog({ member, name, teammates, open, onOpenChange
               { value: NOBODY, label: t("appShell.teamNobodyYet") },
             ]}
           />
-          {takesOver === NOBODY && bookings > 0 && owner && (
-            <p className="text-sm text-muted-foreground">{t("appShell.teamBookingsToOwner", { name: nameOf(owner) })}</p>
-          )}
         </div>
       )}
     </ConfirmDialog>

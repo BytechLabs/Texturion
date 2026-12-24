@@ -70,6 +70,11 @@ export interface DispatchPlan {
   queue_truncated: boolean;
 }
 
+/** The plan as stored: a booking can be waiting for somebody to go. */
+export type StoredPlan = Omit<DispatchPlan, "blocks"> & {
+  blocks: (Omit<DispatchBlock, "assignee_id"> & { assignee_id: string | null })[];
+};
+
 export interface DispatchDetail {
   task_id: string;
   updated_at: string;
@@ -89,6 +94,23 @@ export type DispatchChange =
 export interface DispatchDraft {
   blocks: DispatchChange[];
   details: DispatchDetail[];
+}
+
+/**
+ * The plan without the bookings nobody is on yet, which the phone apps already
+ * installed can't read. A task with no other booking counts as not scheduled.
+ */
+export function assignedPlan(plan: StoredPlan): DispatchPlan {
+  const isAssigned = (block: StoredPlan["blocks"][number]): block is DispatchBlock => block.assignee_id !== null;
+  const open = plan.blocks.filter((block) => !isAssigned(block));
+  return {
+    ...plan,
+    blocks: plan.blocks.filter(isAssigned),
+    tasks: plan.tasks.map((task) => ({
+      ...task,
+      scheduled_count: task.scheduled_count - open.filter((block) => block.task_id === task.id).length,
+    })),
+  };
 }
 
 export function dispatchRecipients(plan: DispatchPlan, draft: DispatchDraft, actorId: string): Map<string, string[]> {

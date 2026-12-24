@@ -31,7 +31,8 @@ struct PlannerWarning: Decodable, Equatable, Sendable {
 struct PlannerBooking: Decodable, Equatable, Identifiable, Sendable {
     let id: String
     let task_id: String
-    let assignee_id: String
+    /// Nil when nobody is going yet.
+    let assignee_id: String?
     let date: String
     let start: String
     let end: String
@@ -81,7 +82,7 @@ struct PlannerWeek: Decodable, Sendable {
 struct SavedBooking: Codable, Equatable, Sendable {
     let id: String
     let task_id: String
-    let assignee_id: String
+    let assignee_id: String?
     let date: String
     let start: String
     let end: String
@@ -130,6 +131,7 @@ struct BookingTimes: Equatable, Sendable {
 struct BookingChoice: Sendable {
     /// The title typed when it's a new task.
     var taskId: String
+    /// Empty when nobody is going yet.
     let assigneeIds: [String]
     let dates: [String]
     let times: BookingTimes
@@ -139,6 +141,7 @@ struct BookingChoice: Sendable {
 struct BookingStart: Identifiable, Sendable {
     let id = UUID()
     var taskId: String? = nil
+    /// The person pressed.
     var assigneeId: String? = nil
     /// The day pressed. Without one, the first day with time left from `from` on.
     var date: String? = nil
@@ -212,7 +215,7 @@ extension PlannerWeek {
         return bookings.first { saved.contains($0.id) && $0.warning != nil }?.warning
     }
 
-    func bookings(for personId: String, on date: String) -> [PlannerBooking] {
+    func bookings(for personId: String?, on date: String) -> [PlannerBooking] {
         bookings.filter { $0.assignee_id == personId && $0.date == date }
     }
 
@@ -221,48 +224,62 @@ extension PlannerWeek {
         tasks.filter { !$0.done && !$0.booked }.sorted { ($0.due ?? "9999") < ($1.due ?? "9999") }
     }
 
-    /// Who a booking starts with: the person it was made on, else the people on the task,
-    /// else the only person there is.
+    /// Who a booking starts with: the only person there is, else whoever it was made for,
+    /// else the people on the task.
     func likelyPeople(_ start: BookingStart) -> [String] {
-        if let booking = start.booking { return [booking.assignee_id] }
+        if people.count == 1 { return [people[0].id] }
+        if let booking = start.booking { return booking.assignee_id.map { [$0] } ?? [] }
         if let assigneeId = start.assigneeId { return [assigneeId] }
-        let assigned = (start.taskId.flatMap(task)?.assignee_ids ?? []).filter { person($0) != nil }
-        if !assigned.isEmpty { return assigned }
-        return people.count == 1 ? [people[0].id] : []
+        return (start.taskId.flatMap(task)?.assignee_ids ?? []).filter { person($0) != nil }
+    }
+
+    /// With nobody chosen, anybody's time counts.
+    private func whoseTime(_ assigneeId: String?) -> [PlannerPerson] {
+        assigneeId == nil ? people : people.filter { $0.id == assigneeId }
     }
 
     /// The first day this person still has time in, looking from `from`.
     func nextWorkingDay(_ assigneeId: String?, from: String) -> String {
-        let worker = person(assigneeId) ?? people.first
+        let anyOf = whoseTime(assigneeId)
         return days.first { date in
-            guard date >= from, let day = worker?.days[date] else { return false }
-            return !day.off && day.free < day.end
+            date >= from && anyOf.contains { person in
+                guard let day = person.days[date] else { return false }
+                return !day.off && day.free < day.end
+            }
         } ?? from
     }
 
-    /// One day starts when the person is next free. Several days are whole working days.
+    /// One day starts when the person is next free, or anybody is with nobody going yet.
+    /// Several days are whole working days.
     func usualTimes(task: PlannerTask?, assigneeId: String?, dates: [String]) -> BookingTimes {
-        guard let first = dates.min(), let day = person(assigneeId)?.days[first] else {
+        let workingFirst = { (a: PlannerDay, b: PlannerDay) in a.off == b.off ? a.free < b.free : b.off }
+        guard let first = dates.min(), let day = whoseTime(assigneeId).compactMap({ $0.days[first] }).min(by: workingFirst)
+        else {
             return BookingTimes(start: "08:00", end: "10:00")
         }
         if dates.count > 1 { return BookingTimes(start: day.start, end: day.end) }
         return BookingTimes(start: day.free, end: PlannerClock.time(day.free, plus: task?.minutes ?? usualMinutes))
     }
 
-    /// One booking per person per day. A booking already there is changed rather than doubled.
+    /// One booking per person per day. A booking already there is changed rather than doubled,
+    /// and one with nobody on it is filled first.
     func change(for choice: BookingChoice, editing: PlannerBooking? = nil) -> BookingChange {
+        let going: [String?] = choice.assigneeIds.isEmpty ? [nil] : choice.assigneeIds
         var spareId: String?
-        if let editing, !choice.assigneeIds.contains(editing.assignee_id) || !choice.dates.contains(editing.date) {
+        if let editing, !going.contains(editing.assignee_id) || !choice.dates.contains(editing.date) {
             spareId = editing.id
         }
         var change = BookingChange()
         for date in choice.dates.sorted() {
-            for assigneeId in choice.assigneeIds {
+            let sameDay = bookings.filter { $0.task_id == choice.taskId && $0.date == date }
+            var open = sameDay.filter { $0.assignee_id == nil && $0.id != editing?.id }
+            for assigneeId in going {
                 let booked = { (candidate: PlannerBooking) in
-                    candidate.task_id == choice.taskId && candidate.assignee_id == assigneeId && candidate.date == date
+                    candidate.assignee_id == assigneeId && candidate.date == date
                 }
-                var id = bookings.first(where: booked)?.id
+                var id = sameDay.first(where: booked)?.id
                 if let editing, booked(editing) { id = editing.id }
+                if id == nil, !open.isEmpty { id = open.removeFirst().id }
                 if id == nil {
                     id = spareId
                     spareId = nil

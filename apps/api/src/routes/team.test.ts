@@ -1540,7 +1540,6 @@ describe("GET /v1/members/:id/holdings (#276)", () => {
     sb.on("POST", "/rest/v1/rpc/api_member_holdings", () => ({
       conversations: 4,
       tasks: 7,
-      bookings: 2,
     }));
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -1552,7 +1551,7 @@ describe("GET /v1/members/:id/holdings (#276)", () => {
       { companyId: COMPANY_ID },
     );
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({ conversations: 4, tasks: 7, bookings: 2 });
+    await expect(res.json()).resolves.toEqual({ conversations: 4, tasks: 7 });
     expect(sb.find("POST", "/rest/v1/rpc/api_member_holdings")[0].body).toEqual({
       p_company_id: COMPANY_ID,
       p_user_id: "u-target",
@@ -1784,6 +1783,6 @@ describe("DELETE /v1/members/me (#406 — leaving on your own)", () => {
     // Says what actually happened to the work, so the owner knows whether
     // anything needs picking up.
     expect(mail.text).toContain("unassigned");
-    expect(mail.text).toContain("2 upcoming booking(s) in Planner went to the workspace owner");
+    expect(mail.text).toContain("Nobody is booked for 2 of their upcoming visit(s) yet");
   });
 });

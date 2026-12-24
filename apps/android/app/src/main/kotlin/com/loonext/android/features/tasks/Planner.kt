@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -139,21 +140,15 @@ internal fun Planner(
     fun nameOf(id: String) = week?.people?.firstOrNull { it.id == id }?.name
         ?: AppStrings.translate(locale, "contactsTasks.teammate")
 
-    fun bookedMessage(choice: BookingChoice) = AppStrings.translate(
-        locale,
-        "contactsTasks.planBooked",
-        mapOf(
-            "who" to ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(choice.assigneeIds.map(::nameOf)),
-            "when" to (
-                choice.dates.singleOrNull()?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
-                    ?: AppStrings.translate(
-                        locale,
-                        "contactsTasks.planDayCount",
-                        mapOf("count" to choice.dates.size.toString()),
-                    )
-                ),
-        ),
-    )
+    fun bookedMessage(choice: BookingChoice): String {
+        val days = choice.dates.singleOrNull()?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
+            ?: AppStrings.translate(locale, "contactsTasks.planDayCount", mapOf("count" to choice.dates.size.toString()))
+        if (choice.assigneeIds.isEmpty()) {
+            return AppStrings.translate(locale, "contactsTasks.planBookedNobody", mapOf("when" to days))
+        }
+        val names = ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(choice.assigneeIds.map(::nameOf))
+        return AppStrings.translate(locale, "contactsTasks.planBooked", mapOf("who" to names, "when" to days))
+    }
 
     /** Shows [change] at once and sends it. Null when it could not be saved, and the week is put back. */
     suspend fun send(at: LocalDate, change: BookingChange): SavedBookings? {
@@ -279,6 +274,12 @@ internal fun Planner(
                         modifier = Modifier.padding(top = 10.dp).asHeading(),
                     )
                 }
+                val nobodyYet = week.bookingsOn(null, date.toString())
+                if (nobodyYet.isNotEmpty()) {
+                    item(key = "nobody") {
+                        NobodyDay(week, nobodyYet) { open(BookingStart(taskId = it.task_id, booking = it)) }
+                    }
+                }
                 items(week.people, key = { "person:${it.id}" }) { person ->
                     PersonDay(
                         week = week,
@@ -399,6 +400,19 @@ private fun DayStrip(monday: LocalDate, chosen: LocalDate, week: PlannerWeek?, o
     }
 }
 
+/** The visits of the day that nobody is going to yet. */
+@Composable
+private fun NobodyDay(week: PlannerWeek, bookings: List<PlannerBooking>, onOpen: (PlannerBooking) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            t("contactsTasks.planNobody"),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight().asHeading(),
+        )
+        BookingCards(week, bookings, onOpen)
+    }
+}
+
 @Composable
 private fun PersonDay(
     week: PlannerWeek,
@@ -434,10 +448,15 @@ private fun PersonDay(
             val off = person.days[date.toString()]?.off == true
             Muted(t(if (off) "contactsTasks.planOff" else "contactsTasks.planNothing"))
         }
-        for (booking in bookings) {
-            val task = week.task(booking.task_id) ?: continue
-            BookingCard(booking, task) { onOpen(booking) }
-        }
+        BookingCards(week, bookings, onOpen)
+    }
+}
+
+@Composable
+private fun BookingCards(week: PlannerWeek, bookings: List<PlannerBooking>, onOpen: (PlannerBooking) -> Unit) {
+    for (booking in bookings) {
+        val task = week.task(booking.task_id) ?: continue
+        BookingCard(booking, task) { onOpen(booking) }
     }
 }
 

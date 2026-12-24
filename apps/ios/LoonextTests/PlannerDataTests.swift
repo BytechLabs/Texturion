@@ -6,7 +6,7 @@ import XCTest
 final class PlannerDataTests: XCTestCase {
     private let days = (0 ..< 14).map { PlannerClock.shift("2026-12-21", by: $0) }
 
-    private func booking(_ id: String, _ taskId: String, _ personId: String, _ date: String) -> PlannerBooking {
+    private func booking(_ id: String, _ taskId: String, _ personId: String?, _ date: String) -> PlannerBooking {
         PlannerBooking(id: id, task_id: taskId, assignee_id: personId, date: date, start: "08:00", end: "13:00")
     }
 
@@ -79,6 +79,7 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(week.likelyPeople(BookingStart(taskId: "gate")), ["ben"])
         XCTAssertEqual(week.likelyPeople(BookingStart(taskId: "sink")), [])
         XCTAssertEqual(week.likelyPeople(BookingStart(booking: week.bookings[0])), ["ana"])
+        XCTAssertEqual(week.likelyPeople(BookingStart(booking: booking("b2", "gate", nil, "2026-12-24"))), [])
         XCTAssertEqual(makeWeek(people: ["ana"]).likelyPeople(BookingStart()), ["ana"])
     }
 
@@ -103,6 +104,10 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(
             week.usualTimes(task: week.task("sink"), assigneeId: "ana", dates: ["2026-12-29", "2026-12-28"]),
             BookingTimes(start: "08:00", end: "17:00")
+        )
+        XCTAssertEqual(
+            week.usualTimes(task: nil, assigneeId: nil, dates: ["2026-12-24"]),
+            BookingTimes(start: "08:00", end: "10:00")
         )
         XCTAssertEqual(
             week.usualTimes(task: nil, assigneeId: "ana", dates: []),
@@ -146,6 +151,23 @@ final class PlannerDataTests: XCTestCase {
         let change = week.change(for: choice("roof", ["ana"], ["2026-12-28"]), editing: week.bookings[0])
         XCTAssertEqual(change.save.map(\.id), ["b2"])
         XCTAssertEqual(change.remove, ["b1"])
+    }
+
+    func testAVisitNobodyHasYetIsFilledBeforeAnotherIsAdded() {
+        var week = makeWeek()
+        week.bookings = [booking("b1", "roof", nil, "2026-12-24")]
+        let change = week.change(for: choice("roof", ["ana", "ben"], ["2026-12-24"]))
+        XCTAssertEqual(change.save.map(\.assignee_id), ["ana", "ben"])
+        XCTAssertEqual(change.save[0].id, "b1")
+        XCTAssertNotEqual(change.save[1].id, "b1")
+    }
+
+    func testTakingEverybodyOffABookingKeepsTheVisit() {
+        let week = makeWeek()
+        let change = week.change(for: choice("roof", [], ["2026-12-24"]), editing: week.bookings[0])
+        XCTAssertEqual(change.save.map(\.id), ["b1"])
+        XCTAssertNil(change.save[0].assignee_id)
+        XCTAssertEqual(change.remove, [])
     }
 
     func testTheWeekShowsAChangeBeforeTheServerAnswers() {

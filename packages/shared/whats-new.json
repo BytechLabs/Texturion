@@ -23,6 +23,19 @@
       }
     },
     {
+      "id": "bookBeforeChoosingWho",
+      "date": "2026-12-23",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Book the day now, choose who later",
+        "body": "A visit in Planner no longer needs a person. It waits under Nobody yet until you give it to someone, and your customer still gets their reminder."
+      },
+      "fr": {
+        "title": "Planifiez le jour, choisissez qui plus tard",
+        "body": "Une visite dans Planificateur n’a plus besoin d’une personne. Elle attend sous Personne pour le moment, et votre client reçoit quand même son rappel."
+      }
+    },
+    {
       "id": "joinFromInvite",
       "date": "2026-12-23",
       "href": "/settings/team",

@@ -69,11 +69,6 @@ struct RemoveMemberSheet: View {
                 label: question,
                 enabled: !removing
             ) { takesOver = $0 }
-            if takesOver == nil, let owner, let holdings, holdings.bookings > 0 {
-                Text(t("settingsMore.bookingsToOwner", ["name": nameOf(owner)]))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
         }
         .padding(.top, 16)
     }
@@ -87,10 +82,6 @@ struct RemoveMemberSheet: View {
         }
         choices.append(SelectOption(nil, title: t("settingsMore.nobodyYet")))
         return choices
-    }
-
-    private var owner: Member? {
-        teammates.first { $0.role == MemberRole.owner }
     }
 
     private var work: [String] {

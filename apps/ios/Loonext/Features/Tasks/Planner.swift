@@ -68,6 +68,7 @@ struct Planner: View {
                         .font(.golos(17, weight: .semibold))
                         .foregroundStyle(BrandColor.ink)
                         .accessibilityAddTraits(.isHeader)
+                    nobodySection(shown)
                     ForEach(shown.people) { person in personSection(person, in: shown) }
                     toBookSection(shown)
                 } else if let failure {
@@ -205,6 +206,22 @@ struct Planner: View {
 
     // MARK: - People
 
+    /// The visits of the day that nobody is going to yet.
+    @ViewBuilder
+    private func nobodySection(_ week: PlannerWeek) -> some View {
+        let bookings = week.bookings(for: nil, on: date)
+        if !bookings.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(text("contactsTasks.planNobody"))
+                    .font(.golos(15, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                    .frame(minHeight: 44)
+                    .accessibilityAddTraits(.isHeader)
+                bookingCards(bookings, in: week)
+            }
+        }
+    }
+
     private func personSection(_ person: PlannerPerson, in week: PlannerWeek) -> some View {
         let name = person.shownName(locale: appLocale)
         let bookings = week.bookings(for: person.id, on: date)
@@ -235,9 +252,13 @@ struct Planner: View {
             if bookings.isEmpty {
                 note(person.days[date]?.off == true ? "contactsTasks.planOff" : "contactsTasks.planNothing")
             }
-            ForEach(bookings) { booking in
-                if let task = week.task(booking.task_id) { bookingCard(booking, task) }
-            }
+            bookingCards(bookings, in: week)
+        }
+    }
+
+    private func bookingCards(_ bookings: [PlannerBooking], in week: PlannerWeek) -> some View {
+        ForEach(bookings) { booking in
+            if let task = week.task(booking.task_id) { bookingCard(booking, task) }
         }
     }
 
@@ -375,18 +396,19 @@ struct Planner: View {
         }
         guard let week else { return nil }
         form = nil
-        let names = choice.assigneeIds.map { id in
-            week.person(id)?.shownName(locale: appLocale) ?? text("contactsTasks.teammate")
-        }
+        save(week.change(for: choice, editing: editing), in: week.days[0], message: bookedMessage(choice, in: week))
+        return nil
+    }
+
+    private func bookedMessage(_ choice: BookingChoice, in week: PlannerWeek) -> String {
         let when = choice.dates.count == 1
             ? shortDay(choice.dates[0])
             : text("contactsTasks.planDayCount", ["count": String(choice.dates.count)])
-        save(
-            week.change(for: choice, editing: editing),
-            in: week.days[0],
-            message: text("contactsTasks.planBooked", ["who": namesInWords(names, locale: appLocale), "when": when])
-        )
-        return nil
+        if choice.assigneeIds.isEmpty { return text("contactsTasks.planBookedNobody", ["when": when]) }
+        let names = choice.assigneeIds.map { id in
+            week.person(id)?.shownName(locale: appLocale) ?? text("contactsTasks.teammate")
+        }
+        return text("contactsTasks.planBooked", ["who": namesInWords(names, locale: appLocale), "when": when])
     }
 
     private func remove(_ bookings: [PlannerBooking]) {

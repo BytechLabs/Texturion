@@ -99,6 +99,8 @@ data class ForYouTriageTask(
     /** Null for a task promoted from a call (D64), or a standalone one. */
     val message_id: String? = null,
     val due_at: String? = null,
+    /** The next visit booked for it, before anybody is going. */
+    val scheduled_at: String? = null,
     val overdue: Boolean = false,
 )
 

@@ -38,6 +38,12 @@ describe("what a booking starts with", () => {
     expect(usualTimes(busy, undefined, "sam", ["2026-12-22"])).toEqual({ start: "13:00", end: "15:00" });
   });
 
+  it("begins when anybody at work is free when nobody is going yet", () => {
+    const on = (off: boolean, free: string) => ({ "2026-12-22": { off, start: "08:00", end: "17:00", free } });
+    const crew = week([], [person("sam", on(false, "13:00")), person("mia", on(false, "10:30")), person("ana", on(true, "08:00"))]);
+    expect(usualTimes(crew, undefined, undefined, ["2026-12-22"])).toEqual({ start: "10:30", end: "12:30" });
+  });
+
   it("takes whole working days once there are several", () => {
     expect(usualTimes(week(), task("paint", 90), "sam", ["2026-12-23", "2026-12-22"])).toEqual(times);
   });
@@ -63,6 +69,21 @@ describe("what a save sends", () => {
   it("changes a booking the person already has that day instead of adding another", () => {
     const { save } = changeFor(week([booking("b1")]), { taskId: "paint", assigneeIds: ["sam"], dates: ["2026-12-22"], ...times });
     expect(save).toMatchObject([{ id: "b1", ...times }]);
+  });
+
+  it("fills a visit nobody has yet before adding another", () => {
+    const { save, remove } = changeFor(week([booking("open", { assignee_id: null })]),
+      { taskId: "paint", assigneeIds: ["sam", "mia"], dates: ["2026-12-22"], ...times });
+    expect(save[0]).toMatchObject({ id: "open", assignee_id: "sam" });
+    expect(save[1].id).not.toBe("open");
+    expect(remove).toEqual([]);
+  });
+
+  it("frees a person's booking without losing the visit", () => {
+    const editing = booking("b1");
+    const { save, remove } = changeFor(week([editing]), { taskId: "paint", assigneeIds: [], dates: ["2026-12-22"], ...times }, editing);
+    expect(save).toMatchObject([{ id: "b1", assignee_id: null }]);
+    expect(remove).toEqual([]);
   });
 
   it("moves the booking being edited", () => {

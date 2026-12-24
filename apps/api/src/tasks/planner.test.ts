@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { DispatchBlock, DispatchPlan, DispatchTask } from "./dispatch";
+import { assignedPlan } from "./dispatch";
+import type { DispatchBlock, DispatchPlan, DispatchTask, StoredPlan } from "./dispatch";
 import { bookingChanges, ownShifts, plannerWeek, undoBookings } from "./planner";
 
 const ZONE = "America/Los_Angeles";
@@ -92,6 +93,32 @@ describe("the Planner week", () => {
     expect(plannerWeek(plan([task("a", { done: true })], blocks), MORNING).bookings.every(({ warning }) => warning === null)).toBe(true);
     expect(plannerWeek(plan([task("a")], blocks), Date.parse("2026-12-22T09:00:00Z")).bookings
       .every(({ warning }) => warning === null)).toBe(true);
+  });
+});
+
+describe("a visit nobody is going to yet", () => {
+  const visit = block("open", "a", "2026-12-22T16:00:00Z", "2026-12-22T18:00:00Z");
+  const stored: StoredPlan = {
+    ...plan([task("a", { scheduled_count: 1 })]),
+    blocks: [{ ...visit, assignee_id: null }],
+  };
+
+  it("is in the week with no warning, and takes up nobody's time", () => {
+    const week = plannerWeek(stored, MORNING);
+    expect(week.bookings).toMatchObject([{ id: "open", assignee_id: null, start: "08:00", warning: null }]);
+    expect(week.tasks[0].booked).toBe(true);
+    expect(week.people[0].days["2026-12-22"].free).toBe("08:00");
+  });
+
+  it("goes back to nobody when giving it to somebody is undone", () => {
+    const given = { id: "open", task_id: "a", assignee_id: "sam", date: "2026-12-22", start: "08:00", end: "10:00" };
+    expect(undoBookings(stored, bookingChanges(stored, [given], []) ?? []).save).toEqual([{ ...given, assignee_id: null }]);
+  });
+
+  it("is left out for the phone apps that need a person on every booking", () => {
+    const { blocks, tasks } = assignedPlan(stored);
+    expect(blocks).toEqual([]);
+    expect(tasks[0].scheduled_count).toBe(0);
   });
 });
 

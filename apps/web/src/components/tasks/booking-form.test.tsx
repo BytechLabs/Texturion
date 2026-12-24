@@ -69,11 +69,23 @@ describe("booking a task", () => {
     expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ start: "13:30", end: "15:30" }));
   });
 
-  it("can't book nobody, or a day that has passed", () => {
+  it("can't book a day that has passed", () => {
     open({ taskId: "paint" });
     expect(screen.getByRole("button", { name: /December 21/ }).hasAttribute("disabled")).toBe(true);
-    press("Mia");
-    expect(screen.getByRole("button", { name: "Book" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("books a day before anybody is chosen", () => {
+    const { onBook } = open({ taskId: "paint" });
+    press("Nobody yet");
+    expect(screen.getByRole("button", { name: "Mia" }).getAttribute("aria-pressed")).toBe("false");
+    press("Book");
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ assigneeIds: [], dates: ["2026-12-22"] }));
+  });
+
+  it("starts with nobody when it was made in that row, whoever is on the task", async () => {
+    open({ assigneeId: null, date: "2026-12-23" });
+    fireEvent.click(await screen.findByRole("option", { name: "Paint the hall" }));
+    expect(screen.getByRole("button", { name: "Nobody yet" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("texts the customer before the visit unless that is unticked", () => {

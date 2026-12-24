@@ -16,12 +16,13 @@ export interface UpcomingBooking {
   ends_at: string;
 }
 
+/** Only bookings with somebody on them. */
 export async function upcomingBookings(
   db: SupabaseClient, companyId: string, taskIds: string[],
 ): Promise<UpcomingBooking[]> {
   return unwrap<UpcomingBooking[]>(
     await db.from("task_schedule_blocks").select("task_id,assignee_id,starts_at,ends_at")
-      .eq("company_id", companyId).in("task_id", taskIds).gt("ends_at", new Date().toISOString())
+      .eq("company_id", companyId).in("task_id", taskIds).not("assignee_id", "is", null).gt("ends_at", new Date().toISOString())
       .order("starts_at"),
     "upcoming bookings",
   );

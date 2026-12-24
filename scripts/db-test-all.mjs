@@ -243,6 +243,7 @@ const SUITES = [
   "planner_assigns_people",
   "task_search",
   "booked_visits",
+  "visits_with_nobody",
 ];
 
 const args = process.argv.slice(2);

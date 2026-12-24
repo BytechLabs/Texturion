@@ -1083,7 +1083,8 @@ struct ForYouList: View {
                         TaskLineRow(
                             title: row.title,
                             overdue: row.overdue,
-                            dueAt: row.due_at
+                            dueAt: row.due_at,
+                            scheduledAt: row.scheduled_at
                         ) { openTask(row.task_id) }
                     }
                 }

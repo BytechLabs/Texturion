@@ -50,6 +50,8 @@ struct ForYouTriageTask: Codable, Sendable {
     /// Nil for a task promoted from a call (D64), or a standalone one.
     let message_id: String?
     let due_at: String?
+    /// The next visit booked for it, before anybody is going.
+    var scheduled_at: String? = nil
     @Default<DefaultFalse> var overdue: Bool
 }
 

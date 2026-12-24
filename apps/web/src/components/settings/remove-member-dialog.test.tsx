@@ -43,7 +43,7 @@ afterEach(() => { cleanup(); remove.mockClear(); });
 
 describe(RemoveMemberDialog, () => {
   it("hands the work to whoever removes them unless they pick somebody else", async () => {
-    open({ conversations: 1, tasks: 3, bookings: 2 });
+    open({ conversations: 1, tasks: 3 });
     expect(screen.getByLabelText("Who takes over 1 conversation and 3 tasks?").textContent).toContain("Ana (you)");
     expect(confirm()).toEqual({ memberId: "m-sam", reassignTo: "ana" });
 
@@ -52,22 +52,20 @@ describe(RemoveMemberDialog, () => {
   });
 
   it("offers only people who can do the work", async () => {
-    open({ conversations: 0, tasks: 1, bookings: 0 });
+    open({ conversations: 0, tasks: 1 });
     fireEvent.click(screen.getByRole("combobox"));
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["Dana", "Ana (you)", "Nobody yet"]);
   });
 
-  it("says who gets booked visits when nobody takes over", async () => {
-    open({ conversations: 0, tasks: 1, bookings: 1 });
-    expect(screen.queryByText("Booked visits go to Dana.")).toBeNull();
+  it("leaves the work with nobody when that is chosen", async () => {
+    open({ conversations: 0, tasks: 1 });
     await choose("Nobody yet");
-    expect(screen.getByText("Booked visits go to Dana.")).toBeDefined();
     expect(confirm()).toEqual({ memberId: "m-sam", reassignTo: null });
   });
 
   it("asks nothing about somebody with no open work", () => {
-    open({ conversations: 0, tasks: 0, bookings: 0 });
+    open({ conversations: 0, tasks: 0 });
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(confirm()).toEqual({ memberId: "m-sam", reassignTo: "ana" });
   });

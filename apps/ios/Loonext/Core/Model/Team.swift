@@ -13,7 +13,6 @@ struct Member: Codable, Sendable {
 struct MemberHoldings: Codable, Sendable {
     @Default<DefaultZero> var conversations: Int
     @Default<DefaultZero> var tasks: Int
-    @Default<DefaultZero> var bookings: Int
 }
 
 struct Invite: Codable, Sendable {
