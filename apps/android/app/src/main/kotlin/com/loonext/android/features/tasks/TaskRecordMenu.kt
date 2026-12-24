@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.DueChoice
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,14 +16,14 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Task
 import com.loonext.android.ui.common.RecordMenu
-import com.loonext.android.ui.common.TASK_DUE_MOVES
 import com.loonext.android.ui.common.TaskActionId
 import com.loonext.android.ui.common.TaskActionsInput
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.taskActions
 import com.loonext.android.ui.common.userMessage
-import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.launch
 
 /** The link a task opens at on the web: the task list with the drawer on that task. */
@@ -30,17 +31,7 @@ internal fun taskLink(origin: String, taskId: String): String =
     "$origin/tasks?task=${java.net.URLEncoder.encode(taskId, "UTF-8")}"
 
 /**
- * The new due instant for a relative move, keeping the time of day (the move
- * changes the date and leaves the appointment time alone). A task with no due
- * date moves from [now].
- */
-internal fun movedDueAt(dueAt: String?, days: Int, now: Instant, zone: ZoneId): String {
-    val from = (parseInstant(dueAt) ?: now).atZone(zone)
-    return encodeDueAt(from.plusDays(days.toLong()).toLocalDateTime(), zone)
-}
-
-/**
- * The task's menu with its own writes: done, a due move, copy link, open and delete.
+ * The task's menu with its own writes: done, a due date, copy link, open and delete.
  *
  * Delete asks first with a plain confirmation, because a row does not carry the
  * notes and files the detail screen weighs before it asks. A repeating job deletes
@@ -63,6 +54,8 @@ internal fun TaskRecordMenu(
     val clipboard = LocalClipboardManager.current
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
+    val zone = ZoneId.systemDefault()
+    val due = taskDue(task, zone)
     var confirmDelete by remember { mutableStateOf(false) }
 
     RecordMenu(
@@ -77,6 +70,8 @@ internal fun TaskRecordMenu(
                 canOpen = onOpen != null,
                 canCopyLink = true,
                 allowedActions = task.allowed_actions,
+                canMoveDue = !hasVisitAhead(task, ZonedDateTime.now(zone)),
+                hasDue = due != null,
             ),
         ),
         onSelect = { actionId, subId ->
@@ -89,11 +84,12 @@ internal fun TaskRecordMenu(
                 }
                 TaskActionId.DONE -> onToggleDone(task, !task.done)
                 TaskActionId.DUE -> {
-                    val days = TASK_DUE_MOVES.firstOrNull { it.id == subId }?.id?.toIntOrNull() ?: return@RecordMenu
-                    val next = movedDueAt(task.due_at, days, Instant.now(), ZoneId.systemDefault())
+                    val choice = DueChoice.entries.find { it.name == subId } ?: return@RecordMenu
+                    val now = LocalDateTime.now(zone)
+                    val next = quickDueDays(now.toLocalDate())[choice]?.let { dueOnDay(it, due?.time, now) }
                     scope.launch {
                         try {
-                            mutations.setDue(companyId, task.id, next, scope = if (needsScopeChoice(task.repeat)) TaskScope.This else null)
+                            mutations.setDue(companyId, task.id, next, zone, scope = if (needsScopeChoice(task.repeat)) TaskScope.This else null)
                             onChanged()
                         } catch (cause: Exception) {
                             onMessage(cause.userMessage(locale))

@@ -50,11 +50,17 @@ struct GroupedTasks: Identifiable, Sendable {
     var id: TaskDayGroup { group }
 }
 
+/// While a visit is still to come, it is the task's date.
+func hasVisitAhead(_ task: TaskItem, now: Date) -> Bool {
+    guard let visit = parseWireTimestamp(task.scheduled_at) else { return false }
+    return taskDateKey(visit) >= taskDateKey(now)
+}
+
 /// A booking still to come wins over the due date, which wins over a visit that has passed.
 func taskWhen(_ task: TaskItem, now: Date) -> TaskWhen? {
     let booking = parseWireTimestamp(task.scheduled_at)
         .map { TaskWhen(day: taskDateKey($0), at: $0, booked: true) }
-    if let booking, booking.day >= taskDateKey(now) { return booking }
+    if hasVisitAhead(task, now: now) { return booking }
     if let day = task.due_on { return TaskWhen(day: day, at: nil, booked: false) }
     if let due = parseWireTimestamp(task.due_at) {
         return TaskWhen(day: taskDateKey(due), at: due, booked: false)

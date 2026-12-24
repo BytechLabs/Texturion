@@ -300,11 +300,11 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.noteFileTooBig" to "Files must be 25 MB or less.",
         "contactsTasks.noteUploading" to "Uploading file {file} of {total}…",
         "contactsTasks.noteUploadFailedOne" to
-            "The note posted, but {count} file didn't upload. Retry from the note " +
-            "in the conversation.",
+            "Your note is posted, but a file didn't upload. " +
+            "Send it again.",
         "contactsTasks.noteUploadFailedMany" to
-            "The note posted, but {count} files didn't upload. Retry from the note " +
-            "in the conversation.",
+            "Your note is posted, but {count} files didn't upload. " +
+            "Send them again.",
         "contactsTasks.removeNamed" to "Remove {name}",
 
         // The task's job address
@@ -1151,11 +1151,11 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.noteFileTooBig" to "Les fichiers doivent faire 25 Mo ou moins.",
         "contactsTasks.noteUploading" to "Téléversement du fichier {file} sur {total}…",
         "contactsTasks.noteUploadFailedOne" to
-            "La note a été publiée, mais {count} fichier n'a pas été téléversé. " +
-            "Réessayez depuis la note dans la conversation.",
+            "Votre note est publiée, mais un fichier n'a pas été téléversé. " +
+            "Envoyez-le de nouveau.",
         "contactsTasks.noteUploadFailedMany" to
-            "La note a été publiée, mais {count} fichiers n'ont pas été téléversés. " +
-            "Réessayez depuis la note dans la conversation.",
+            "Votre note est publiée, mais {count} fichiers n'ont pas été téléversés. " +
+            "Envoyez-les de nouveau.",
         "contactsTasks.removeNamed" to "Retirer {name}",
 
         // L'adresse du travail

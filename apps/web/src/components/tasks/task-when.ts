@@ -31,12 +31,18 @@ export interface TaskWhen {
   booked: boolean;
 }
 
+/** While a visit is still to come, it is the task's date. */
+export function hasVisitAhead(task: Pick<Task, "scheduled_at">, now: Date): boolean {
+  if (!task.scheduled_at) return false;
+  return dayKey(new Date(task.scheduled_at)) >= dayKey(now);
+}
+
 /** A booking still to come wins over the due date, which wins over a visit that has passed. */
 export function taskWhen(task: Task, now: Date): TaskWhen | null {
   const booking = task.scheduled_at
     ? { day: dayKey(new Date(task.scheduled_at)), at: task.scheduled_at, booked: true }
     : null;
-  if (booking && booking.day >= dayKey(now)) return booking;
+  if (hasVisitAhead(task, now)) return booking;
   if (task.due_on) return { day: task.due_on, at: null, booked: false };
   if (task.due_at) return { day: dayKey(new Date(task.due_at)), at: task.due_at, booked: false };
   return booking;

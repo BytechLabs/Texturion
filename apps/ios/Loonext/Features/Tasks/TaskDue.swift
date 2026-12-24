@@ -45,6 +45,21 @@ struct TaskDue: Equatable, Sendable {
         )
         return at.map { TaskDue(at: $0) } ?? TaskDue(day: day)
     }
+
+    /// Keeps the time, unless it has already passed on that day.
+    static func on(_ day: String, keeping time: Date?, now: Date = Date()) -> TaskDue {
+        let due = on(day, sameTimeAs: time)
+        return due.isPast(now: now) ? TaskDue(day: day) : due
+    }
+}
+
+/// The days people pick most, offered wherever a due date can change.
+func quickDueDays(from today: String) -> [(choice: DueChoice, day: String)] {
+    [
+        (.today, today),
+        (.tomorrow, PlannerClock.shift(today, by: 1)),
+        (.nextWeek, nextMonday(after: today)),
+    ]
 }
 
 /// As the API takes it. A null `due_at` clears either kind.
