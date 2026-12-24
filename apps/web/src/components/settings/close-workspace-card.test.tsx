@@ -232,6 +232,17 @@ describe("CloseWorkspaceCard, when the server asks who is doing this", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
+  it("takes the business name in any case", () => {
+    mount(<CloseWorkspaceCard company={COMPANY} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close this workspace" }));
+    const close = screen.getByRole<HTMLButtonElement>("button", { name: "Close workspace" });
+    const field = screen.getByLabelText(/to confirm/i);
+    fireEvent.change(field, { target: { value: "Alvarez" } });
+    expect(close.disabled).toBe(true);
+    fireEvent.change(field, { target: { value: " alvarez plumbing" } });
+    expect(close.disabled).toBe(false);
+  });
+
   it("gives the digits somewhere to be typed", () => {
     // A refusal about a code, on a screen with no field in it, is not a missing
     // feature: it is a workspace that cannot be closed from the only screen that

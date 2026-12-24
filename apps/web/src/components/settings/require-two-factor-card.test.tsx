@@ -340,7 +340,7 @@ async function answer(digits: string) {
 /** The submit, once it has stopped offering to submit. */
 function busySubmit(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", {
-    name: HANDOVER_CONFIRM_SUBMITTING,
+    name: sayEnglish(HANDOVER_CONFIRM_SUBMITTING),
   });
 }
 

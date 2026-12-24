@@ -575,7 +575,8 @@ struct SettingsHome: View {
                         scope: scope,
                         company: company,
                         onCompanyUpdated: onCompanyUpdated,
-                        onOpenNumbers: { path.append(SettingsSection.numbers) }
+                        onOpenNumbers: { path.append(SettingsSection.numbers) },
+                        onClosed: onSignOut
                     )
                 case .hours:
                     HoursSectionView(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)

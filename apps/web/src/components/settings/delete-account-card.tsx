@@ -164,20 +164,13 @@ export function DeleteAccountCard() {
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor="delete-account-confirm">
-              {t("settings.typeToConfirmLead")}
-              {" "}
-              <span className="font-medium text-foreground">
-                {CONFIRM_WORD}
-              </span>
-              {" "}
-              {t("settings.typeToConfirmTail")}
+              {t("settings.typeToConfirm", { text: CONFIRM_WORD })}
             </Label>
             <Input
               id="delete-account-confirm"
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
               autoComplete="off"
-              placeholder={CONFIRM_WORD}
             />
           </div>
           <DialogFooter>

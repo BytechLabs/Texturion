@@ -418,6 +418,26 @@ private let settingsLeaveEn: [String: String] = [
         + "your open work goes back to the team. To come back, someone will need "
         + "to invite you again.",
     "settings.leaveStay": "Stay",
+    "settings.closeWorkspaceTitle": "Close this workspace",
+    "settings.closeWorkspaceDescription":
+        "Ends the account for everyone and gives up your phone numbers.",
+    "settings.closeWorkspaceAction": "Close this workspace",
+    "settings.closeWorkspaceConfirmTitle": "Close {name}?",
+    "settings.closeWorkspaceConfirmDescription":
+        "Everyone is signed out and billing stops today.",
+    "settings.closeWorkspaceNumberReleased":
+        "Your phone numbers go back to the phone company today. Other "
+        + "businesses can get them, and we can't get them back. To keep one, move "
+        + "it to another carrier first.",
+    "settings.closeWorkspaceErased":
+        "Everything else is erased in 30 days. The email we send you says how "
+        + "to undo it before then.",
+    "settings.closeWorkspaceRecordsKept":
+        "We keep the list of people who replied STOP and, for three years, a "
+        + "record of consent with names and messages removed.",
+    "settings.closeWorkspaceExportFirst": "Export your data first",
+    "settings.closeWorkspaceKeep": "Keep it",
+    "settings.closeWorkspaceConfirmAction": "Close workspace",
 ]
 
 private let settingsLeaveFr: [String: String] = [
@@ -433,6 +453,28 @@ private let settingsLeaveFr: [String: String] = [
         + "que vous avez envoyés restent, et votre travail en cours retourne à "
         + "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay": "Rester",
+    "settings.closeWorkspaceTitle": "Fermer cet espace de travail",
+    "settings.closeWorkspaceDescription":
+        "Met fin au compte pour toute l'équipe et libère vos numéros de "
+        + "téléphone.",
+    "settings.closeWorkspaceAction": "Fermer cet espace de travail",
+    "settings.closeWorkspaceConfirmTitle": "Fermer {name} ?",
+    "settings.closeWorkspaceConfirmDescription":
+        "Tout le monde est déconnecté et la facturation s'arrête aujourd'hui.",
+    "settings.closeWorkspaceNumberReleased":
+        "Vos numéros retournent à l'entreprise de téléphonie aujourd'hui. "
+        + "D'autres entreprises peuvent les obtenir, et nous ne pouvons pas les "
+        + "récupérer. Pour en garder un, transférez-le d'abord à un autre "
+        + "fournisseur.",
+    "settings.closeWorkspaceErased":
+        "Tout le reste est effacé dans 30 jours. Le courriel que nous vous "
+        + "envoyons explique comment annuler d'ici là.",
+    "settings.closeWorkspaceRecordsKept":
+        "Nous gardons la liste des personnes qui ont répondu STOP et, pendant "
+        + "trois ans, une trace du consentement sans les noms ni les textos.",
+    "settings.closeWorkspaceExportFirst": "Exporter d’abord vos données",
+    "settings.closeWorkspaceKeep": "Le garder",
+    "settings.closeWorkspaceConfirmAction": "Fermer l'espace de travail",
 ]
 
 // ---------------------------------------------------------------------------

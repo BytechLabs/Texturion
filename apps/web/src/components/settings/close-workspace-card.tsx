@@ -4,8 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { supportMailto } from "@loonext/shared";
-
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { sayEnglish, sayWith, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import { useCloseWorkspace } from "@/lib/api/companies";
 import { useActionConfirmation } from "@/lib/hooks/use-action-confirmation";
 import { HandoverConfirmDialog } from "@/components/ownership/handover-confirm-dialog";
@@ -35,10 +33,6 @@ import { endSessionOnThisDevice } from "@/lib/auth/end-session";
  */
 export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
   const t = useT();
-  // #228: the shared support module takes the lookup. `say` is this reader's
-  // language; `sayEnglish` is the mail SUBJECT, which stays one heading so the
-  // support inbox stays searchable.
-  const say = sayWith(t);
   const router = useRouter();
   const close = useCloseWorkspace();
   // #537 audit: this file's own copy calls the closure irreversible after 30 days,
@@ -48,7 +42,7 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
 
-  const confirmed = typed.trim() === company.name.trim();
+  const confirmed = typed.trim().toLowerCase() === company.name.trim().toLowerCase();
 
   async function confirm(code?: string) {
     close.mutate(code, {
@@ -120,22 +114,7 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
           </DialogHeader>
           <ul className="list-disc space-y-1.5 pl-5 text-sm">
             <li>{t("settings.closeWorkspaceNumberReleased")}</li>
-            <li>
-              {t("settings.closeWorkspaceUndoLead")}{" "}
-              <a
-                className="font-medium underline underline-offset-2 hover:no-underline"
-                href={supportMailto({
-                  companyId: company.id,
-                  companyName: company.name,
-                  plan: company.plan,
-                  platform: "web",
-                  subject: `Please undo the closure of ${company.name}`,
-                }, say, sayEnglish)}
-              >
-                {t("settings.closeWorkspaceEmailUs")}
-              </a>{" "}
-              {t("settings.closeWorkspaceUndoTail")}
-            </li>
+            <li>{t("settings.closeWorkspaceErased")}</li>
             <li>{t("settings.closeWorkspaceRecordsKept")}</li>
           </ul>
           <a
@@ -150,18 +129,13 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
           </a>
           <div className="space-y-2">
             <Label htmlFor="close-confirm">
-              {t("settings.typeToConfirmLead")}
-              {" "}
-              <span className="font-medium text-foreground">{company.name}</span>
-              {" "}
-              {t("settings.typeToConfirmTail")}
+              {t("settings.typeToConfirm", { text: company.name })}
             </Label>
             <Input
               id="close-confirm"
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
               autoComplete="off"
-              placeholder={company.name}
             />
           </div>
           <DialogFooter>

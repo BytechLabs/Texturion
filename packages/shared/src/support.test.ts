@@ -92,8 +92,8 @@ describe("what we ask the customer to send us", () => {
   });
 
   it("lets a screen seed its own subject", () => {
-    // The close-workspace card asks about ONE thing, and the subject should
-    // say so rather than making a worried owner explain it.
+    // A screen that asks about one thing says so, rather than making a worried
+    // owner explain it.
     const url = supportMailto({ ...CTX, subject: "Please undo my closure" }, say, say);
     const params = new URLSearchParams(new URL(url).search);
     expect(params.get("subject")).toBe("Please undo my closure");

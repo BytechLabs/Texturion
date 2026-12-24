@@ -126,6 +126,18 @@ describe("when the code came back refused", () => {
     expect(field().value).toBe("");
     expect(confirmButton().disabled).toBe(true);
   });
+
+  it("empties the field after a second refusal too", () => {
+    const { rerender, ...callbacks } = open();
+    const answered = (pending: boolean) =>
+      rerender(<HandoverConfirmDialog {...callbacks} pending={pending} rejected />);
+    answered(false);
+    fireEvent.change(field(), { target: { value: "222222" } });
+    answered(true);
+    expect(field().value).toBe("222222");
+    answered(false);
+    expect(field().value).toBe("");
+  });
 });
 
 describe("what can be resent", () => {

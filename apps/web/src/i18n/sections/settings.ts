@@ -276,8 +276,7 @@ export const settingsEn = {
     "it, sending pauses until you raise it, and nothing is billed past it.",
 
   /* Typing a word to confirm, on the two screens that ask for one. */
-  typeToConfirmLead: "Type",
-  typeToConfirmTail: "to confirm",
+  typeToConfirm: "Type {text} to confirm",
   neverMind: "Never mind",
   addAction: "Add",
 
@@ -300,9 +299,9 @@ export const settingsEn = {
     "Your phone numbers go back to the phone company today. Other " +
     "businesses can get them, and we can't get them back. To keep one, " +
     "move it to another carrier first.",
-  closeWorkspaceUndoLead: "Everything else is erased in 30 days. Until then,",
-  closeWorkspaceEmailUs: "email us",
-  closeWorkspaceUndoTail: "and we can bring it back.",
+  closeWorkspaceErased:
+    "Everything else is erased in 30 days. The email we send you says how " +
+    "to undo it before then.",
   closeWorkspaceRecordsKept:
     "We keep the list of people who replied STOP and, for three years, a " +
     "record of consent with names and messages removed.",
@@ -924,8 +923,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "l'atteint, l'envoi s'arrête jusqu'à ce que vous l'augmentiez, et rien " +
     "n'est facturé au-delà.",
 
-  typeToConfirmLead: "Tapez",
-  typeToConfirmTail: "pour confirmer",
+  typeToConfirm: "Tapez {text} pour confirmer",
   neverMind: "Laisser tomber",
   addAction: "Ajouter",
 
@@ -948,9 +946,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "D'autres entreprises peuvent les obtenir, et nous ne pouvons pas les " +
     "récupérer. Pour en garder un, transférez-le d'abord à un autre " +
     "fournisseur.",
-  closeWorkspaceUndoLead: "Tout le reste est effacé dans 30 jours. D'ici là,",
-  closeWorkspaceEmailUs: "écrivez-nous",
-  closeWorkspaceUndoTail: "et nous pouvons tout rétablir.",
+  closeWorkspaceErased:
+    "Tout le reste est effacé dans 30 jours. Le courriel que nous vous " +
+    "envoyons explique comment annuler d'ici là.",
   closeWorkspaceRecordsKept:
     "Nous gardons la liste des personnes qui ont répondu STOP et, pendant " +
     "trois ans, une trace du consentement sans les noms ni les textos.",

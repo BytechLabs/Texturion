@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.ownership.HandoverConfirmation
@@ -230,15 +232,15 @@ internal fun HandoverConfirmDialog(
     // nothing re-keyed and the rejected digits stayed there with Confirm still enabled.
     // An authenticator code has rotated by then, so pressing it again was certain to
     // fail — and on the emailed path it spent another of the five attempts doing so.
-    LaunchedEffect(rejected) { if (rejected) code = "" }
+    LaunchedEffect(rejected, pending) { if (rejected && !pending) code = "" }
 
     ConfirmDialog(
-        title = HandoverConfirmation.TITLE,
-        body = HandoverConfirmation.where(kind),
-        confirmLabel = HandoverConfirmation.SUBMIT,
+        title = t(HandoverConfirmation.TITLE_KEY),
+        body = HandoverConfirmation.where(kind, LocalAppLocale.current),
+        confirmLabel = t(HandoverConfirmation.SUBMIT_KEY),
         confirmEnabled = HandoverConfirmation.isCode(code),
         pending = pending,
-        error = if (rejected) HandoverConfirmation.REJECTED else null,
+        error = if (rejected) t(HandoverConfirmation.REJECTED_KEY) else null,
         onDismiss = onDismiss,
         onConfirm = { onConfirm(code) },
         extraContent = {
@@ -250,14 +252,14 @@ internal fun HandoverConfirmDialog(
                     .padding(top = 10.dp),
                 singleLine = true,
                 enabled = !pending,
-                label = { Text(HandoverConfirmation.FIELD) },
+                label = { Text(t(HandoverConfirmation.FIELD_KEY)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             )
             // Only on the email path. There is nothing to resend to somebody whose
             // app is generating the codes, and the button would imply otherwise.
             if (kind == HandoverConfirmation.Kind.EMAIL) {
                 LinkButton(onClick = onResend, enabled = !pending) {
-                    Text(HandoverConfirmation.RESEND)
+                    Text(t(HandoverConfirmation.RESEND_KEY))
                 }
             }
         },

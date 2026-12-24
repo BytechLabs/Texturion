@@ -533,7 +533,7 @@ private struct ReleaseNumberSheet: View {
         ) {
             TextField(
                 AppStrings.translate(
-                    appLocale, "settingsMore.typeToConfirm", ["number": display]
+                    appLocale, "settingsMore.typeToConfirm", ["text": display]
                 ),
                 text: $typed
             )

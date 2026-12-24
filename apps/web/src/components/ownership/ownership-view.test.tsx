@@ -337,7 +337,7 @@ describe("accepting a workspace when the server asks who is asking", () => {
     // a failure with no customer behind it, in a test about a double submit.
     expect(
       screen.getByRole<HTMLButtonElement>("button", {
-          name: HANDOVER_CONFIRM_SUBMITTING,
+          name: sayEnglish(HANDOVER_CONFIRM_SUBMITTING),
         }).disabled,
     ).toBe(true);
 

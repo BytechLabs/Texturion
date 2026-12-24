@@ -96,20 +96,18 @@ checkbox you can just tap again is noise on a small screen.
 
 | Action | W | A | I | Where |
 |---|:-:|:-:|:-:|---|
-| Delete a file / attachment | **confirm** ² | — | — | `task-attachments.tsx`; no mobile surface deletes files |
+| Delete a file / attachment | **confirm** ² | confirm | confirm | `task-attachments.tsx`, `DeleteFileDialog.kt`, `Composer.swift` |
 | Delete a task | confirm | confirm with notes or files | confirm with notes or files | `task-detail-panel.tsx`, `TaskDetailScreen.kt`, `TaskDetailView.swift` |
 | Delete a contact | confirm | confirm | confirm | `contacts/[id]/page.tsx`, `ContactDetailScreen.kt`, `ContactDetailView.swift` |
 | Delete a template | confirm | confirm | confirm | `settings/templates/page.tsx`, `TemplatesSection.{kt,swift}` |
 | Leave the workspace | confirm | confirm | confirm | `leave-workspace-card.tsx`, `LeaveWorkspaceCard.{kt,swift}` |
 | Delete your account | confirm | confirm | confirm | `delete-account-card.tsx`, `DeleteAccountCard.{kt,swift}` |
 | Release a number | confirm | confirm | confirm | `number-card.tsx`, `NumbersSection.{kt,swift}` |
-| Remove a crew member | confirm | — | — | `settings/team/page.tsx`; team management is web-only |
-| Close the workspace | confirm | — | — | `close-workspace-card.tsx`; web-only |
+| Remove a crew member | confirm | confirm | confirm | `settings/team/page.tsx`, `RemoveMemberDialog.kt`, `RemoveMemberSheet.swift` |
+| Close the workspace | confirm | confirm | confirm | `close-workspace-card.tsx`, `CloseWorkspaceCard.{kt,swift}` |
 
-**A dash is "the surface does not exist here", not "unguarded".** Three of these
-are deliberately web-only — deleting files, managing the crew, and closing the
-workspace are back-office jobs done sitting down. Every destructive action that
-DOES exist on a phone is guarded on that phone.
+The phones do everything the website does (D187), so each of these is on all
+three clients and guarded the same way on each.
 
 ² Added by this audit, and it was the worst finding: a single click on a file's
 remove control deleted it and reported success. No confirmation, no undo, and

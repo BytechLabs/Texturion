@@ -200,12 +200,12 @@ class HandoverGateTest {
 
     /**
      * The funnel decides off `proof.kind`, so every screen has to hand it the kind the
-     * server actually named. Two do it by giving the held proof straight back; the
-     * third rebuilds its proof on every press and has to carry the kind across
+     * server actually named. Most do it by giving the held proof straight back; the
+     * numbers screen rebuilds its proof on every press and has to carry the kind across
      * deliberately.
      *
-     * Named per file rather than derived, because there are three of them and each
-     * answers this differently — the same reason `check-sign-out-path` names its native
+     * Named per file rather than derived, because they don't all answer this the same
+     * way — the same reason `check-sign-out-path` names its native
      * call sites. Every entry is re-checked: a file that has moved fails loudly instead
      * of quietly stopping being covered.
      */
@@ -221,6 +221,12 @@ class HandoverGateTest {
             Triple(
                 "features/settings/OwnershipPrompt.kt",
                 "attempt(pending, code)",
+                "the dialog is rendered from the HELD proof and gives that same value " +
+                    "back, so the kind the server named travels with the digits",
+            ),
+            Triple(
+                "features/settings/CloseWorkspaceCard.kt",
+                "close(pending, it)",
                 "the dialog is rendered from the HELD proof and gives that same value " +
                     "back, so the kind the server named travels with the digits",
             ),

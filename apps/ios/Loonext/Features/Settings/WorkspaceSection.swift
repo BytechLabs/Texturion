@@ -14,6 +14,7 @@ struct WorkspaceSectionView: View {
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
     let onOpenNumbers: @MainActor () -> Void
+    let onClosed: @MainActor () -> Void
 
     var body: some View {
         BusinessCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
@@ -23,6 +24,9 @@ struct WorkspaceSectionView: View {
         )
         ContactFieldsCard(scope: scope)
         WorkspaceExportCard(scope: scope)
+        if scope.role == MemberRole.owner {
+            CloseWorkspaceCard(scope: scope, workspaceName: company.name, onClosed: onClosed)
+        }
     }
 }
 
