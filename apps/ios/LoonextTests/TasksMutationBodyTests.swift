@@ -21,11 +21,7 @@ final class TasksMutationBodyTests: XCTestCase {
     }
 
     func testClearingTheDueDateSendsAnExplicitJsonNull() throws {
-        XCTAssertEqual(try encoded(taskDueBody(nil)), "{\"due_at\":null}")
-        XCTAssertEqual(
-            try encoded(taskDueBody("2026-07-15T15:00:00-04:00")),
-            "{\"due_at\":\"2026-07-15T15:00:00-04:00\"}"
-        )
+        XCTAssertEqual(try encoded(.object(taskDueFields(nil))), "{\"due_at\":null}")
     }
 
     func testMetadataBodiesAreSingleField() throws {

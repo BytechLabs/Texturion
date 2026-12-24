@@ -24,6 +24,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import com.loonext.android.core.model.JobPhotoLink
+import java.time.ZoneId
 
 /**
  * Tasks feature data access. Mutations honor the binding invariants:
@@ -150,24 +151,23 @@ class TaskMutations(private val api: ApiClient) {
             scope,
         )
 
-    /** [dueAt] must be ISO 8601 WITH offset ([encodeDueAt]); null clears. */
-    suspend fun setDue(
+    /** A null `due_at` clears either kind of date. */
+    internal suspend fun setDue(
         companyId: String,
         taskId: String,
-        dueAt: String?,
+        due: TaskDue?,
+        zone: ZoneId,
         scope: TaskScope? = null,
     ): Task =
         patch(
             companyId,
             taskId,
             buildJsonObject {
-                if (dueAt == null) put("due_at", JsonNull) else put("due_at", dueAt)
+                val day = due?.dueOn
+                if (day != null) put("due_on", day) else put("due_at", due?.dueAt(zone))
             },
             scope,
         )
-
-    suspend fun setDueDay(companyId: String, taskId: String, day: String, scope: TaskScope?): Task =
-        patch(companyId, taskId, buildJsonObject { put("due_on", day) }, scope)
 
     /** #693: none | low | normal | high | urgent. */
     suspend fun setPriority(

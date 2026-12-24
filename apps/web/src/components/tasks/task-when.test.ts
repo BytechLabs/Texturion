@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeTranslate } from "@/i18n/translate";
 import type { Task } from "@/lib/api/types";
 
-import { formatWhen, groupTasks, taskWhen } from "./task-when";
+import { formatWhen, groupTasks, hasVisitAhead, taskWhen } from "./task-when";
 
 /** Wednesday 23 December 2026, 10 in the morning on this device. */
 const now = new Date(2026, 11, 23, 10);
@@ -17,6 +17,15 @@ describe(taskWhen, () => {
     expect(taskWhen(task("a", { ...due, scheduled_at: at(21, 9) }), now)).toMatchObject({ day: "2026-12-30", booked: false });
     expect(taskWhen(task("a", { scheduled_at: at(21, 9) }), now)).toMatchObject({ day: "2026-12-21", booked: true });
     expect(taskWhen(task("a"), now)).toBeNull();
+  });
+});
+
+describe(hasVisitAhead, () => {
+  it("lasts until the day of the visit is over", () => {
+    expect(hasVisitAhead(task("a", { scheduled_at: at(24, 9) }), now)).toBe(true);
+    expect(hasVisitAhead(task("a", { scheduled_at: at(23, 8) }), now)).toBe(true);
+    expect(hasVisitAhead(task("a", { scheduled_at: at(22, 9) }), now)).toBe(false);
+    expect(hasVisitAhead(task("a", { due_on: "2026-12-30" }), now)).toBe(false);
   });
 });
 

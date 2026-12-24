@@ -184,6 +184,7 @@ function TaskDetailLoaded({
   const [scopeAsk, setScopeAsk] = useState<((scope: TaskScope) => void) | null>(null);
   /** Counts the edits given up on, so the fields go back to what is saved. */
   const [undone, setUndone] = useState(0);
+  const [postedId, setPostedId] = useState<string | null>(null);
   const scoped = (run: (scope?: TaskScope) => void) => {
     if (needsScopeChoice(task.repeat)) setScopeAsk(() => run);
     else run();
@@ -430,15 +431,21 @@ function TaskDetailLoaded({
             <TaskLinksSection taskId={task.id} />
             <section className="space-y-1">
               <h2 className="text-sm font-semibold text-app-ink">{t("tasks.activity")}</h2>
-              <TaskFeed taskId={task.id} userId={me.data?.user_id} canModerate={role === "owner" || role === "admin"} />
+              <TaskFeed
+                taskId={task.id}
+                userId={me.data?.user_id}
+                canModerate={role === "owner" || role === "admin"}
+                postedId={postedId}
+                taskFileCount={task.attachments.length}
+              />
             </section>
           </>
         )}
       </div>
 
       {!noAccess && (task.message_id !== null && task.conversation_id !== null
-        ? <TaskNoteComposer taskId={task.id} conversationId={conversationId} />
-        : <TaskCommentComposer taskId={task.id} />)}
+        ? <TaskNoteComposer taskId={task.id} conversationId={conversationId} onPosted={setPostedId} />
+        : <TaskCommentComposer taskId={task.id} onPosted={setPostedId} />)}
 
       <ScopeDialog
         open={scopeAsk !== null}
