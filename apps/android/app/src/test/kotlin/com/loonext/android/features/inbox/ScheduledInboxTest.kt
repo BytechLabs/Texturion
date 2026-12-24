@@ -118,7 +118,10 @@ class ScheduledInboxTest {
                         "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît ici.",
                     ).fetchSemanticsNodes().isNotEmpty()
                 }
-                compose.onNodeWithText("Annulé — ce texto ne partira pas.").assertExists()
+                // The row goes before the server answers; this note comes after.
+                compose.waitUntil(timeoutMillis = 5000) {
+                    compose.onAllNodesWithText("Annulé — ce texto ne partira pas.").fetchSemanticsNodes().isNotEmpty()
+                }
                 assertEquals("""{"scheduled_messages":[]}""", queued.get())
             } finally {
                 graph.appScope.cancel()
