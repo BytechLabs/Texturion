@@ -38,7 +38,7 @@ struct ForYouTab: View {
     @State private var state: LoadState<ForYou> = .loading
     @State private var loadedScope: QueueScope?
     @State private var lineSelection: QueueScope?
-    @State private var hasScheduleDecisions = false
+    @State private var showsScheduleDecisions = false
     @State private var recentCalls: LoadState<[Call]> = .loading
     /// #287: money asked for and not yet answered. Empty rather than a
     /// LoadState — the section is absent until it has rows either way, so a
@@ -272,9 +272,9 @@ struct ForYouTab: View {
                         companyId: companyId,
                         refreshKey: refreshKey,
                         onChanged: { refreshKey += 1 },
-                        onHasDecisions: { hasScheduleDecisions = $0 }
+                        onShown: { showsScheduleDecisions = $0 }
                     ),
-                    hasScheduleDecisions: hasScheduleDecisions,
+                    showsScheduleDecisions: showsScheduleDecisions,
                     linePicker: linePicker,
                     lineFiltered: selectedLine != nil
                 )
@@ -513,6 +513,8 @@ private struct ForYouTitle: View {
 }
 
 struct ForYouList: View {
+    private static let sectionGap: CGFloat = 14
+
     let forYou: ForYou
     let spamReview: [SpamReviewItem]
     let onAnswerSpamReview: @MainActor (String, Bool) -> Void
@@ -573,7 +575,7 @@ struct ForYouList: View {
     /// #736: a spoken confirmation with nothing to save.
     let onAnnounce: @MainActor (String) -> Void
     var scheduleDecisions: ScheduleDecisionsSection? = nil
-    var hasScheduleDecisions = false
+    var showsScheduleDecisions = false
     var linePicker: PhoneLineMenu? = nil
     var lineFiltered = false
 
@@ -623,7 +625,7 @@ struct ForYouList: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Self.sectionGap) {
                 heading
                 if let linePicker {
                     linePicker
@@ -637,7 +639,10 @@ struct ForYouList: View {
                     onOpenSettings: onOpenSettings
                 )
                 if let scheduleDecisions {
-                    scheduleDecisions.id(scheduleDecisions.companyId)
+                    // With nothing to decide it still loads, so it takes back its gap.
+                    scheduleDecisions
+                        .id(scheduleDecisions.companyId)
+                        .padding(.bottom, showsScheduleDecisions ? 0 : -Self.sectionGap)
                 }
                 // #342: above the queue, because "you're all caught up" is not
                 // true if somebody has been texting a thread nobody can see.
@@ -691,7 +696,7 @@ struct ForYouList: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 ForYouTitle()
-                if total > 0 || lineFiltered || !hasScheduleDecisions {
+                if total > 0 || lineFiltered || !showsScheduleDecisions {
                     Text(subtitle)
                         .font(.golos(13))
                         .foregroundStyle(BrandColor.muted600)

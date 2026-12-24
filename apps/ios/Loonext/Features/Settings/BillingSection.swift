@@ -295,7 +295,7 @@ private struct ReferralCardSection: View {
     @State private var view: ReferralsView?
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if let view {
                 ReferralCard(view: view) {
                     scope.showMessage(
@@ -1054,7 +1054,7 @@ private struct ModulesCard: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             switch state {
             // Loading quietly and hiding an empty catalog are both correct: the
             // card only exists when there is something sellable (web parity).
@@ -1191,7 +1191,7 @@ private struct MissedWhileOffNote: View {
     private var show: Bool { !company.subscriptionActive }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if let missed, missed.total > 0 {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(
@@ -2125,7 +2125,7 @@ private struct WinbackNote: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if let offer {
                 VStack(alignment: .leading, spacing: 0) {
                     CancellationAnswerText(offer: offer)

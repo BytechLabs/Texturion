@@ -49,6 +49,8 @@ the public job-photo page keep their own type scale and are out of scope).
   (`SecondaryButton`, `.secondary`). A link inside or under a sentence is
   underlined (`LinkButton`).
 - A chip is a filled, rounded token; a section label is never a chip.
+- On the iPhone, a card that starts empty and loads itself sits in a `VStack`. A
+  `Group` that draws nothing never runs its `.task`, so the card never loads.
 - Every user-facing string comes from the catalogue, in English and French.
 
 ## Select and picker audit (#746, 2026-11-11)
