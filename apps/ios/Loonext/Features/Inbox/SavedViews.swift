@@ -41,7 +41,6 @@ enum DefaultEmptyFilters: DefaultCodableProvider {
 
 struct SavedViewDefaults: Codable, Sendable, Equatable {
     var conversations: String?
-    var tasks: String?
 }
 
 enum DefaultNoSavedViewDefaults: DefaultCodableProvider {

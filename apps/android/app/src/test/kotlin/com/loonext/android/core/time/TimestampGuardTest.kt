@@ -45,8 +45,6 @@ class TimestampGuardTest {
         Entry("features/settings/UsageExportCard.kt", "DateTimeFormatter", "ISO_INSTANT builds the range sent to the export endpoint; a machine format."),
         Entry("features/settings/UsageSection.kt", "DateTimeFormatter", "Billing-period bounds and month names on the history bars: calendar days and months."),
         Entry("features/tasks/QuickAdd.kt", "DateTimeFormatter", "The ISO instant a parsed quick-add sends to the API; a machine format."),
-        Entry("features/tasks/TaskCalendar.kt", "DateTimeFormatter", "The ISO day keys sent to the tasks API."),
-        Entry("features/tasks/TaskFilters.kt", "DateTimeFormatter", "ISO offset bounds sent to the tasks API; a machine format."),
         Entry("features/tasks/TaskFormat.kt", "DateTimeFormatter", "The offset-bearing ISO a picked due time is sent to the API as; a machine format."),
         Entry("features/tasks/TaskPlanning.kt", "getDisplayName", "A weekday NAME for a repeat rule, not a moment."),
         Entry("features/tasks/TaskPlanningUi.kt", "getDisplayName", "Weekday chips for a repeat rule, not a moment."),

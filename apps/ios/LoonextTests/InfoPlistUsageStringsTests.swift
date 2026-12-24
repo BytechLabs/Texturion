@@ -2,8 +2,8 @@ import XCTest
 
 /// The purpose strings are build settings in project.yml, and nothing at build
 /// time notices one going missing: iOS ends the app at the microphone or contacts
-/// request, silently ignores the location request, and refuses Face ID to App
-/// Lock (#330). This reads the Info.plist the host app actually shipped with.
+/// request, and refuses Face ID to App Lock (#330). This reads the Info.plist the
+/// host app actually shipped with.
 final class InfoPlistUsageStringsTests: XCTestCase {
     private let requiredKeys = [
         // App Lock (#330), Features/Security/AppLockGate.swift.
@@ -12,8 +12,6 @@ final class InfoPlistUsageStringsTests: XCTestCase {
         "NSMicrophoneUsageDescription",
         // The phone's own contacts on the Contacts tab (#459).
         "NSContactsUsageDescription",
-        // The task map's My location button.
-        "NSLocationWhenInUseUsageDescription",
     ]
 
     func testTheseTestsReadTheAppsOwnInfoPlist() {

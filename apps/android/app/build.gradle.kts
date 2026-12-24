@@ -122,11 +122,6 @@ android {
             "SUPABASE_PUBLISHABLE_KEY",
             "\"sb_publishable_iHmvcjwNRbHKk70eqIZS6w_c2ZLdbrL\"",
         )
-        // The Map's basemap: OpenStreetMap's standard tiles with their credit, the
-        // same bridge the web serves (D160, docs/MAP-TILES.md). osmdroid names the
-        // app in every tile request's user agent, as the tile policy requires.
-        buildConfigField("String", "MAP_TILE_URL", "\"https://tile.openstreetmap.org/{z}/{x}/{y}.png\"")
-        buildConfigField("String", "MAP_TILE_ATTRIBUTION", "\"\\u00A9 OpenStreetMap contributors\"")
         // Production's web app; only the nonprod build replaces these.
         buildConfigField("String", "APP_ORIGIN", "\"https://app.loonext.com\"")
         buildConfigField("String", "APP_HOST", "\"app.loonext.com\"")
@@ -312,11 +307,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    // Tasks Map view (#184): osmdroid renders standard OSM raster tiles (the
-    // same tile source the web map island uses) inside an AndroidView. No API
-    // key, no Play Services. Tile policy compliance (user agent + attribution)
-    // is handled at the MapView call site (features/tasks/TaskMap.kt).
-    implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation(libs.telnyx.webrtc)
     // Initialized manually from BuildConfig when the founder provisions
     // Firebase (no google-services plugin) — no-ops gracefully until then.

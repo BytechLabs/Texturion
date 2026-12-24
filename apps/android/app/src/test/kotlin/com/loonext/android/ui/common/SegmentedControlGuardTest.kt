@@ -30,7 +30,6 @@ class SegmentedControlGuardTest {
             GuardException("features/inbox/InboxTab.kt", toggleRole, 1, "The filter sheet's chips: multi-select filters, not exclusive choices."),
             GuardException("features/tasks/Planner.kt", toggleRole, 1, "The week's days: a calendar strip of dates, with a dot on the ones that have bookings."),
             GuardException("features/tasks/PlannerSheets.kt", toggleRole, 1, "The days a task is booked on: any number of them can be on."),
-            GuardException("features/tasks/TasksUi.kt", toggleRole, 1, "The task filter chips and the sort pill: multi-select filters, not exclusive choices."),
             GuardException("features/thread/MessageActions.kt", toggleRole, 3, "The new-task sheet's assignee, nobody and due chips: a person can be one of several assignees and a due is cleared by tapping it again, so neither is an exclusive track."),
         ),
     )

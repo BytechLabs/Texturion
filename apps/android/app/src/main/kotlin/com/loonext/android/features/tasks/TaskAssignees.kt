@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +84,8 @@ internal fun AssigneeStack(
     size: Dp = 28.dp,
     glyph: TextUnit = 9.5.sp,
     memberIds: List<String>,
+    /** The colour behind the avatars, which shows as a gap where they overlap. */
+    ring: Color = MaterialTheme.colorScheme.surface,
 ) {
     if (names.isEmpty()) return
     val teammate = t("contactsTasks.teammate")
@@ -98,7 +101,6 @@ internal fun AssigneeStack(
             "count" to "$extra",
         )
     }
-    val ring = MaterialTheme.colorScheme.surface
     Row(
         modifier.clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(-(size * 0.3f)),

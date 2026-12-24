@@ -100,6 +100,18 @@ class DeepLinkTest {
     }
 
     @Test
+    fun `every tasks page lands on the list`() {
+        // An old link such as /tasks?view=calendar has no more to its path than /tasks.
+        assertEquals(DeepLink.Tasks, deepLinkFor(listOf("tasks")))
+        assertEquals(DeepLink.Tasks, deepLinkFor(listOf("tasks", "planner")))
+    }
+
+    @Test
+    fun `a task named in the query opens it`() {
+        assertEquals(DeepLink.Task("task-9"), deepLinkFor(listOf("tasks"), taskParam = "task-9"))
+    }
+
+    @Test
     fun `a blank task param is not a task`() {
         assertEquals(
             DeepLink.Thread("conv-1"),

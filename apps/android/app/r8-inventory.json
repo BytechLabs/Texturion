@@ -25,7 +25,6 @@
     "org.jetbrains.kotlinx:kotlinx-coroutines-android": { "r8": "ships-rules", "why": "Main dispatcher and exception handler are found through ServiceLoader. R8 rewrites META-INF/services as it renames; the check confirms each provider exists." },
     "io.coil-kt.coil3:coil-compose": { "r8": "no-reflection", "why": "Compose image host." },
     "io.coil-kt.coil3:coil-network-okhttp": { "r8": "ships-rules", "why": "The network fetcher registers through ServiceLoader. R8 rewrites that services file as it renames; the check confirms the provider exists." },
-    "org.osmdroid:osmdroid-android": { "r8": "no-reflection", "why": "Ships no rules. Only ArchiveFileFactory reflects, for offline tile archives, which this app does not open. MapView is built in code, not inflated." },
     "com.github.team-telnyx:telnyx-webrtc-android": { "r8": "own-rules", "why": "Sends its socket messages through Gson by field name, and its native library calls Java by name. Ships no rules. Renamed, calling never registers.", "keepRules": ["-keep class com.telnyx.webrtc.** { *; }"] },
     "com.google.firebase:firebase-messaging": { "r8": "ships-rules", "why": "Component registrars are loaded by class name from manifest metadata; firebase-components keeps them and the check asserts it." },
     "com.posthog:posthog-android": { "r8": "ships-rules", "why": "Serializes its events and remote config with Gson by field name; its consumer rules keep those classes. Reads posthog-meta.properties from assets for the mapping id the release workflow writes." }
@@ -112,7 +111,6 @@
     "org.jetbrains.kotlin": "Stdlib only. kotlin-reflect is not on the classpath, so nothing reads Kotlin metadata at run time.",
     "org.jetbrains.kotlinx": "Coroutines use ServiceLoader (checked); serialization is generated code plus our rules.",
     "org.jspecify": "Annotations only.",
-    "org.osmdroid": "See direct entry.",
     "org.slf4j": "Via Ktor. No binder is shipped, so it logs nowhere; Ktor's rules silence the missing binder."
   },
   "expect": {

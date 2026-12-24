@@ -6,8 +6,7 @@ import XCTest
 /// Every list showed a bare spinner in the middle of an empty screen. This fails on a
 /// `.redacted` placeholder anywhere, and on a `CenteredLoading()` in any file that is
 /// not named below with the reason its loading is not a list. A screen that loads a
-/// list moves to `ListSkeleton`; a screen that loads one record, a form, a board, a map
-/// or a calendar is named here.
+/// list moves to `ListSkeleton`; a screen that loads one record or a form is named here.
 ///
 /// P-0  the scan read source files and `ListSkeleton` is in use.
 /// P-1  no file outside the shared views draws list loading itself, unless named below.
@@ -30,9 +29,6 @@ final class ListSkeletonPatternGuardTests: XCTestCase {
             PatternException(file: "Features/Compose/NewConversationView.swift", rule: "CenteredLoading", reason: "The new-conversation form booting its numbers and templates; a form, not a list."),
             PatternException(file: "Features/Thread/ThreadView.swift", rule: "CenteredLoading", reason: "A thread is a column of bubbles and a composer, not a list of rows; its skeleton keeps its own shape."),
             PatternException(file: "Features/Thread/AttachmentsGalleryView.swift", rule: "CenteredLoading", reason: "The gallery is a grid of thumbnails, not a list of rows."),
-            PatternException(file: "Features/Tasks/TaskBoard.swift", rule: "CenteredLoading", reason: "A board of columns, not a list."),
-            PatternException(file: "Features/Tasks/TaskCalendarView.swift", rule: "CenteredLoading", reason: "A calendar grid, not a list."),
-            PatternException(file: "Features/Tasks/TaskMapView.swift", rule: "CenteredLoading", reason: "A map with pins, not a list."),
             PatternException(file: "Features/ForYou/ForYouTab.swift", rule: "CenteredLoading", reason: "The For you dashboard of panels, each its own shape, not a list."),
             PatternException(file: "Features/Payments/PaymentsSection.swift", rule: "CenteredLoading", reason: "A settings section that loads one form of toggles and keys."),
             PatternException(file: "Features/Settings/AiSection.swift", rule: "CenteredLoading", reason: "A settings section that loads one form of toggles."),

@@ -359,15 +359,13 @@ fun MakeTaskSheet(
     onCreateWithExtras: ((String, String?, String?, TaskAddressInput?, TaskCreateExtras) -> Unit)? = null,
     tagsLoader: (suspend () -> List<Tag>)? = null,
     linked: Boolean = false,
-    initialDueOn: String? = null,
     customerField: (@Composable () -> Unit)? = null,
     customerAddress: String? = null,
     customerReady: Boolean = true,
-    /** The zone due chips and labels are read in; the workspace's where it differs. */
-    zone: ZoneId = ZoneId.systemDefault(),
     loadLinkedTasks: (suspend () -> List<LinkedSourceTask>)? = null,
     onOpenLinkedTask: ((String) -> Unit)? = null,
 ) {
+    val zone = ZoneId.systemDefault()
     var linkedTasks by remember { mutableStateOf<Result<List<LinkedSourceTask>>?>(null) }
     var sourceRetry by remember { mutableStateOf(0) }
     LaunchedEffect(sourceRetry) {
@@ -402,9 +400,8 @@ fun MakeTaskSheet(
             assigneeIds = listOf(meUserId)
         }
     }
-    // A prefilled due opens More so the day it chose is on screen.
-    var moreOpen by remember { mutableStateOf(!standalone || initialDueOn != null) }
-    var dueOn by remember { mutableStateOf(initialDueOn) }
+    var moreOpen by remember { mutableStateOf(!standalone) }
+    var dueOn by remember { mutableStateOf<String?>(null) }
     var due by remember { mutableStateOf<DueChoice?>(null) }
     var priority by remember { mutableStateOf(TaskPriority.NORMAL) }
     var labels by remember { mutableStateOf<List<TaskLabel>>(emptyList()) }

@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +69,6 @@ import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.userMessage
-import com.loonext.android.ui.theme.BrandColor
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
@@ -509,11 +507,6 @@ private fun Muted(text: String) = Text(
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
-
-/** Amber follows the app's own light or dark choice, not the phone's. */
-@Composable
-private fun warningInk(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) BrandColor.DarkAmber else BrandColor.Amber
 
 internal fun warningText(warning: PlannerWarning, locale: String): String = when (warning.reason) {
     "overlap" -> AppStrings.translate(locale, "contactsTasks.planWarnOverlap", mapOf("title" to warning.title.orEmpty()))

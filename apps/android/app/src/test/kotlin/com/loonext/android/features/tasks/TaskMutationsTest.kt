@@ -142,11 +142,38 @@ class TaskMutationsTest {
     @Test
     fun `bulk assign adds people by assignee_ids`() = runTest {
         server.enqueue(MockResponse(body = """{"action":"assign","matched":1}"""))
-        mutations.bulk("c1", "assign", ids = listOf("t1"), assigneeIds = listOf("u2", "u3"))
+        mutations.bulk("c1", listOf("t1"), BulkTaskChange("assign", assigneeIds = listOf("u2", "u3")))
         assertEquals(
             """{"action":"assign","ids":["t1"],"assignee_ids":["u2","u3"]}""",
             server.takeRequest().body?.utf8(),
         )
+    }
+
+    @Test
+    fun `bulk unassign sends an explicit JSON null`() = runTest {
+        server.enqueue(MockResponse(body = """{"action":"assign","matched":1}"""))
+        mutations.bulk("c1", listOf("t1"), BulkTaskChange("assign", unassign = true))
+        assertEquals(
+            """{"action":"assign","ids":["t1"],"target_user_id":null}""",
+            server.takeRequest().body?.utf8(),
+        )
+    }
+
+    @Test
+    fun `the open list reads every page and keeps a task that moved between them once`() = runTest {
+        fun page(ids: List<String>, next: String?) = MockResponse(
+            body = """{"data":[${ids.joinToString(",") { taskBody.replace("\"t1\"", "\"$it\"") }}],"next_cursor":${next?.let { "\"$it\"" }}}""",
+        )
+        server.enqueue(page(listOf("a", "b"), next = "p2"))
+        server.enqueue(page(listOf("b", "c"), next = null))
+        val list = mutations.openTasks("c1")
+        assertEquals(listOf("a", "b", "c"), list.data.map { it.id })
+        assertEquals(null, list.next_cursor)
+        val first = server.takeRequest().url
+        assertEquals("open", first.queryParameter("status"))
+        assertEquals("all", first.queryParameter("assigned_user_id"))
+        assertEquals("100", first.queryParameter("limit"))
+        assertEquals("p2", server.takeRequest().url.queryParameter("cursor"))
     }
 
     @Test

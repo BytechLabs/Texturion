@@ -32,8 +32,8 @@ func taskIsAssignedTo(_ userId: String, ids: [String]?, assignedUserId: String?)
 }
 
 /// The people to draw, in crew order. A name comes from the payload's own
-/// `assignees` first (the server resolves it, so board and map cards need no
-/// roster), then from `roster`; a blank name stays nil.
+/// `assignees` first (the server resolves it), then from `roster`; a blank name
+/// stays nil.
 func taskAssigneeFaces(
     ids: [String],
     profiles: [TaskProfile]?,
@@ -152,6 +152,8 @@ extension TaskDetail {
 struct AssigneeStack: View {
     let faces: [AssigneeFace]
     var size: CGFloat = 28
+    /// The colour behind the stack, which parts one avatar from the next.
+    var ground: Color = BrandColor.paper
 
     @Environment(\.appLocale) private var appLocale
 
@@ -165,7 +167,7 @@ struct AssigneeStack: View {
             HStack(spacing: -size * 0.3) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, face in
                     InitialsAvatar(name: face.name, size: size, memberId: face.id)
-                        .overlay(Circle().strokeBorder(BrandColor.paper, lineWidth: 1.5))
+                        .overlay(Circle().strokeBorder(ground, lineWidth: 1.5))
                         .zIndex(Double(shown.count - index))
                 }
                 if extra > 0 { overflowChip }
@@ -183,6 +185,6 @@ struct AssigneeStack: View {
             .foregroundStyle(BrandColor.muted900)
             .frame(width: size, height: size)
             .background(BrandColor.avatarTint, in: Circle())
-            .overlay(Circle().strokeBorder(BrandColor.paper, lineWidth: 1.5))
+            .overlay(Circle().strokeBorder(ground, lineWidth: 1.5))
     }
 }

@@ -190,6 +190,7 @@ sealed interface DeepLink {
     data class Calls(val sessionId: String? = null, val transferId: String? = null) : DeepLink
 
     data object Inbox : DeepLink
+    data object Tasks : DeepLink
     data object ForYou : DeepLink
 
     /**
@@ -238,7 +239,10 @@ fun deepLinkFor(
         )
 
     segments.firstOrNull() == "inbox" -> DeepLink.Inbox
-    segments.size >= 2 && segments[0] == "tasks" -> DeepLink.Task(segments[1])
+    segments.firstOrNull() == "tasks" -> {
+        val taskId = segments.getOrNull(1)?.takeUnless { it == "planner" } ?: taskParam
+        if (taskId.isNullOrBlank()) DeepLink.Tasks else DeepLink.Task(taskId)
+    }
 
     // #336: a call now has an address, so `/calls/<session>` is a real link
     // somebody can be handed. The PATH wins over the `?call=` param: the query
@@ -780,6 +784,11 @@ private fun ReadyShell(
                 DeepLink.Inbox -> {
                     routeStack.clear()
                     tab = ShellTab.Inbox
+                }
+
+                DeepLink.Tasks -> {
+                    routeStack.clear()
+                    tab = ShellTab.Tasks
                 }
 
                 DeepLink.ForYou -> {

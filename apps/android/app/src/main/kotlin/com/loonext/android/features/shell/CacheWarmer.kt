@@ -8,9 +8,6 @@ import com.loonext.android.features.contacts.ContactsSnapshot
 import com.loonext.android.features.inbox.fetchInboxDefault
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.tasks.TaskMutations
-import com.loonext.android.features.tasks.TasksTabKind
-import com.loonext.android.features.tasks.fetchTaskListSnapshot
-import com.loonext.android.features.tasks.taskListArms
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -43,13 +40,9 @@ suspend fun warmStoreCache(graph: AppGraph, companyId: String) = coroutineScope 
             .let { ContactsSnapshot(it.data, it.next_cursor) }
     }
     warm(CacheKeys.tasks(companyId)) {
-        fetchTaskListSnapshot(
-            TaskMutations(graph.api),
-            companyId,
-            taskListArms(TasksTabKind.Open, null, false, null, null),
-            0,
-        )
+        TaskMutations(graph.api).openTasks(companyId)
     }
+    warm(CacheKeys.inboxMembers(companyId)) { TaskMutations(graph.api).members(companyId).data }
     warm(CacheKeys.notifications(companyId)) { graph.notificationsRepo.feed(companyId) }
     warm(CacheKeys.calls(companyId)) {
         fetchCallsLog(

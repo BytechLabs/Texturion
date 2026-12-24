@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The link a task opens at on the web: the tasks board with the drawer on that task.
+/// The link a task opens at on the web: the list with that task on top.
 func taskLink(origin: URL, taskId: String) -> String {
     let encoded = taskId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? taskId
     return "\(origin.absoluteString)/tasks?task=\(encoded)"
@@ -22,13 +22,8 @@ func movedDueAt(
     return encodeDueAt(next, timeZone: timeZone)
 }
 
-/// #712: a task's action menu, for every place a task is drawn as a row, a card or a
-/// calendar entry. The task list provides it in the environment; a view that finds none
-/// simply has no long-press menu.
-///
-/// It is a host rather than a pile of parameters because the list, the board and the
-/// calendar are each a screen deep and would otherwise carry the same callbacks only to
-/// hand them to one menu.
+/// #712: a task row's action menu. The task list provides it in the environment; a row
+/// that finds none simply has no long-press menu.
 struct TaskMenuHost {
     let actions: (TaskItem) -> [RecordAction]
     let perform: @MainActor (_ task: TaskItem, _ actionId: String, _ subId: String?) -> Void

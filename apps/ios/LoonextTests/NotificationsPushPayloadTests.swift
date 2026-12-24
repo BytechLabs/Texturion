@@ -465,6 +465,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
             case "task": expected = .task(taskId: try XCTUnwrap(vector.taskId))
             case "calls": expected = .calls(sessionId: vector.sessionId, transferId: vector.transferId)
             case "forYou": expected = .forYou
+            case "tasks": expected = .tasks
             case "settings":
                 expected = .settings(section: try XCTUnwrap(sections[vector.section ?? ""]))
             default:
@@ -536,6 +537,13 @@ final class NotificationsPushPayloadTests: XCTestCase {
             parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/tasks/task-9"),
             .task(taskId: "task-9")
         )
+    }
+
+    func testATasksLinkOpensTheListWhateverViewItNames() {
+        for link in ["/tasks", "/tasks?view=calendar", "/tasks?view=map&tab=open", "/tasks/planner", "/tasks/views/v1"] {
+            XCTAssertEqual(parsePushRoute(url: link), .tasks, link)
+        }
+        XCTAssertEqual(parsePushRoute(url: "/tasks?view=board&task=task-9"), .task(taskId: "task-9"))
     }
 
     func testCallsUrlsRouteToCallsWithTheSession() {

@@ -1,0 +1,90 @@
+package com.loonext.android.features.tasks
+
+import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.Task
+import com.loonext.android.core.time.TimestampFormat
+import java.time.Clock
+import java.time.Duration
+import java.time.LocalDate
+import java.time.ZonedDateTime
+
+/** The task list's headings, in order. The web twin of this file is `task-when.ts`. */
+internal enum class TaskGroup(val labelKey: String) {
+    Overdue("contactsTasks.overdue"),
+    Today("contactsTasks.today"),
+    Tomorrow("contactsTasks.tomorrow"),
+    ThisWeek("contactsTasks.thisWeek"),
+    NextWeek("contactsTasks.nextWeek"),
+    Later("contactsTasks.later"),
+    NoDate("contactsTasks.noDate"),
+}
+
+/** The one day a task is listed under. [at] is set when a time was given. */
+internal data class TaskWhen(val day: LocalDate, val at: ZonedDateTime?, val booked: Boolean)
+
+internal data class ListedTask(val task: Task, val time: TaskWhen?)
+
+internal data class GroupedTasks(val group: TaskGroup, val rows: List<ListedTask>)
+
+/** A date this far off needs its year. */
+private val HALF_YEAR = Duration.ofDays(183)
+
+private val SOONEST_FIRST = compareBy<ListedTask>(
+    { it.time?.day },
+    { it.time?.at == null },
+    { it.time?.at?.toInstant() },
+)
+
+/** A booking still to come wins over the due date, which wins over a visit that has passed. */
+internal fun taskWhen(task: Task, now: ZonedDateTime): TaskWhen? {
+    fun timed(iso: String?, booked: Boolean) =
+        parseInstant(iso)?.atZone(now.zone)?.let { TaskWhen(it.toLocalDate(), it, booked) }
+
+    val booking = timed(task.scheduled_at, booked = true)
+    if (booking != null && booking.day >= now.toLocalDate()) return booking
+    return task.due_on?.let { TaskWhen(LocalDate.parse(it), at = null, booked = false) }
+        ?: timed(task.due_at, booked = false)
+        ?: booking
+}
+
+internal fun isOverdue(task: Task, now: ZonedDateTime): Boolean =
+    isOverdue(task, Clock.fixed(now.toInstant(), now.zone))
+
+private fun taskGroup(task: Task, time: TaskWhen?, now: ZonedDateTime): TaskGroup {
+    if (time == null) return TaskGroup.NoDate
+    val today = now.toLocalDate()
+    val nextMonday = mondayOf(today).plusWeeks(1)
+    return when {
+        time.day < today || (!time.booked && isOverdue(task, now)) -> TaskGroup.Overdue
+        time.day == today -> TaskGroup.Today
+        time.day == today.plusDays(1) -> TaskGroup.Tomorrow
+        time.day < nextMonday -> TaskGroup.ThisWeek
+        time.day < nextMonday.plusWeeks(1) -> TaskGroup.NextWeek
+        else -> TaskGroup.Later
+    }
+}
+
+/** Soonest first. A task with no time follows the timed ones on its day. */
+internal fun groupTasks(tasks: List<Task>, now: ZonedDateTime): List<GroupedTasks> =
+    tasks.map { ListedTask(it, taskWhen(it, now)) }
+        .groupBy { taskGroup(it.task, it.time, now) }
+        .toSortedMap()
+        .map { (group, rows) -> GroupedTasks(group, rows.sortedWith(SOONEST_FIRST)) }
+
+/** "9 AM", "Fri 9 AM" or "Jan 8, 9 AM". [underHeading] leaves out a day the heading already says. */
+internal fun formatWhen(time: TaskWhen, now: ZonedDateTime, locale: String?, underHeading: Boolean = false): String {
+    val today = now.toLocalDate()
+    val clock = time.at?.let { TimestampFormat.shortClock(it, locale) }
+    val named = when (time.day) {
+        today -> "contactsTasks.today"
+        today.plusDays(1) -> "contactsTasks.tomorrow"
+        else -> null
+    }
+    if (named != null && underHeading) return clock.orEmpty()
+    if (named != null) return listOfNotNull(AppStrings.translate(locale, named), clock).joinToString(" ")
+    if (time.day > today && time.day < mondayOf(today).plusWeeks(2)) {
+        return listOfNotNull(TimestampFormat.shortWeekday(time.day, locale), clock).joinToString(" ")
+    }
+    val farOff = Duration.between(now, time.day.atStartOfDay(now.zone)).abs() > HALF_YEAR
+    return listOfNotNull(TimestampFormat.shortDate(time.day, locale, includeYear = farOff), clock).joinToString(", ")
+}

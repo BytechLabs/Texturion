@@ -193,7 +193,6 @@ private struct NewTaskSheetContent: View {
     let onNotice: @MainActor (String, String?) -> Void
     let onCreated: @MainActor () -> Void
     let onDismiss: @MainActor () -> Void
-    var initialDueOn: String?
     var initialAddress: String?
 
     @State private var host: NewTaskHost?
@@ -208,7 +207,6 @@ private struct NewTaskSheetContent: View {
                     contactName: contactName,
                     locale: appLocale,
                     onDismiss: onDismiss,
-                    initialDueOn: initialDueOn,
                     initialAddress: initialAddress
                 )
             } else {
@@ -242,7 +240,6 @@ private struct NewTaskSheetModifier: ViewModifier {
     let contactId: String?
     let contactName: String
     let onCreated: @MainActor () -> Void
-    var initialDueOn: String?
     var initialAddress: String?
 
     @State private var notice: String?
@@ -265,7 +262,6 @@ private struct NewTaskSheetModifier: ViewModifier {
                     },
                     onCreated: onCreated,
                     onDismiss: { isPresented = false },
-                    initialDueOn: initialDueOn,
                     initialAddress: initialAddress
                 )
             }
@@ -283,7 +279,6 @@ extension View {
         contactId: String? = nil,
         contactName: String = "",
         onCreated: @escaping @MainActor () -> Void = {},
-        initialDueOn: String? = nil,
         initialAddress: String? = nil
     ) -> some View {
         modifier(
@@ -295,7 +290,6 @@ extension View {
                 contactId: contactId,
                 contactName: contactName,
                 onCreated: onCreated,
-                initialDueOn: initialDueOn,
                 initialAddress: initialAddress
             )
         )

@@ -1,0 +1,192 @@
+package com.loonext.android.features.tasks
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import com.loonext.android.core.model.Page
+import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TaskContact
+import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.theme.LoonextTheme
+import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+internal val noTaskRowActions = TaskRowActions(
+    showPeople = true,
+    memberName = { null },
+    onOpen = {},
+    onToggleDone = { _, _ -> },
+    onAssign = {},
+    onToggleSelected = {},
+    menu = { _, _, _ -> },
+)
+
+/** The same cases as the web's `task-list.test.tsx`, over the list on its own. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class TaskListTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val now = ZonedDateTime.now()
+    private val happened = mutableListOf<String>()
+    private var showDone by mutableStateOf(false)
+
+    private fun task(id: String, daysAway: Long? = null, street: String? = null, customer: String? = null, done: Boolean = false) = Task(
+        id = id, company_id = "c1", title = "Task $id", due_on = daysAway?.let { now.toLocalDate().plusDays(it).toString() },
+        addr_street = street, contact = customer?.let { TaskContact(id = "p1", name = it) }, done = done,
+        created_by_user_id = "u1", created_at = "2026-01-01T00:00:00Z", updated_at = "2026-01-01T00:00:00Z",
+    )
+
+    private val route get() = arrayOf(task("a", daysAway = 0, street = "9 Mill Rd"), task("b", daysAway = 0, street = "88 Alder St"))
+
+    private fun show(
+        vararg tasks: Task,
+        selection: Set<String>? = null,
+        directions: Boolean = false,
+        showPeople: Boolean = true,
+        onShowAll: (() -> Unit)? = null,
+        done: List<Task> = emptyList(),
+    ) {
+        val links = object : UriHandler {
+            override fun openUri(uri: String) {
+                happened += uri
+            }
+        }
+        compose.setContent {
+            LoonextTheme {
+                CompositionLocalProvider(LocalUriHandler provides links) {
+                    TaskList(
+                        tasks = tasks.toList(),
+                        now = now,
+                        selection = selection,
+                        directions = directions,
+                        onShowAll = onShowAll,
+                        showDone = showDone,
+                        onShowDone = { showDone = it },
+                        done = LoadState.Ready(Page(done)),
+                        loadingMore = false,
+                        onLoadMore = {},
+                        onRetry = {},
+                        actions = TaskRowActions(
+                            showPeople = showPeople,
+                            memberName = { null },
+                            onOpen = { happened += "open ${it.id}" },
+                            onToggleDone = { task, isDone -> happened += "done ${task.id} $isDone" },
+                            onAssign = { happened += "assign ${it.id}" },
+                            onToggleSelected = { happened += "pick ${it.id}" },
+                            menu = { _, _, _ -> },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun headings() = compose
+        .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        .fetchSemanticsNodes()
+        .map { node -> node.config[SemanticsProperties.Text].joinToString("") { it.text } }
+
+    @Test
+    fun `tasks are listed under when they happen, with who for and where`() {
+        show(task("b", daysAway = 0, street = "14 Birch Lane", customer = "Maria Alvarez"), task("a", daysAway = -3), task("c"))
+        assertEquals(listOf("Overdue", "Today", "No date"), headings())
+        compose.onNodeWithText("Maria Alvarez, 14 Birch Lane", substring = true).assertExists()
+    }
+
+    @Test
+    fun `a long group shows 20 and offers the rest`() {
+        show(*Array(130) { task("$it") })
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Show 110 more"))
+        compose.onAllNodesWithText("Task 20").assertCountEquals(0)
+        compose.onNodeWithText("Show 110 more").performClick()
+        list.performScrollToNode(hasText("Task 129"))
+    }
+
+    @Test
+    fun `one person's day has directions`() {
+        show(*route, directions = true)
+        compose.onNodeWithText("Directions").performClick()
+        assertTrue(happened.single(), "destination=88" in happened.single())
+    }
+
+    @Test
+    fun `everyone's day has none`() {
+        show(*route)
+        compose.onAllNodesWithText("Directions").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the row, its circle and its people are three controls`() {
+        show(task("a"))
+        compose.onNode(hasText("Task a")).performClick()
+        compose.onNodeWithContentDescription("Mark done").performClick()
+        compose.onNodeWithText("Assign").performClick()
+        assertEquals(listOf("open a", "done a true", "assign a"), happened)
+    }
+
+    @Test
+    fun `people are left out when there is only one`() {
+        show(task("a"), showPeople = false)
+        compose.onAllNodesWithText("Assign").assertCountEquals(0)
+    }
+
+    @Test
+    fun `while selecting, the whole row is one check box`() {
+        show(task("a"), task("b"), selection = setOf("b"))
+        compose.onNode(hasText("Task b"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        compose.onNode(hasText("Task a")).performClick()
+        assertEquals(listOf("pick a"), happened)
+    }
+
+    @Test
+    fun `finished tasks come on request`() {
+        show(task("a"), done = listOf(task("z", done = true)))
+        compose.onAllNodesWithText("Task z").assertCountEquals(0)
+        compose.onNodeWithText("Show done").performClick()
+        compose.onNodeWithText("Task z").assertExists()
+        compose.onNodeWithText("Hide done").performClick()
+        compose.onAllNodesWithText("Task z").assertCountEquals(0)
+    }
+
+    @Test
+    fun `an empty list says what to do next`() {
+        show()
+        compose.onNodeWithText("No open tasks.").assertExists()
+    }
+
+    @Test
+    fun `a list a filter emptied offers all of it again`() {
+        show(onShowAll = { happened += "all" })
+        compose.onNodeWithText("No tasks match.").assertExists()
+        compose.onNodeWithText("Show all tasks").performClick()
+        assertEquals(listOf("all"), happened)
+    }
+}

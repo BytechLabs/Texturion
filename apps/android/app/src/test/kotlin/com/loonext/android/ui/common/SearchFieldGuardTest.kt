@@ -25,7 +25,6 @@ class SearchFieldGuardTest {
         ),
         roster = listOf(
             GuardException("features/inbox/InboxTab.kt", glyph, 2, "The header button that opens the search, and the icon of the search page's idle prompt."),
-            GuardException("features/tasks/TasksTab.kt", glyph, 1, "The header button that shows the task search field."),
             GuardException("features/thread/ThreadScreen.kt", glyph, 1, "The header button opens the in-conversation SearchField."),
         ),
     )

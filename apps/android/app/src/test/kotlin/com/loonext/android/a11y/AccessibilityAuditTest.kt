@@ -58,6 +58,8 @@ import com.loonext.android.features.compose.ThreadComposer
 import com.loonext.android.features.inbox.InboxAuditBody
 import com.loonext.android.features.settings.SettingsIndex
 import com.loonext.android.features.tasks.TaskListRow
+import com.loonext.android.features.tasks.noTaskRowActions
+import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.features.thread.DayDividerLine
 import com.loonext.android.features.thread.EventLine
 import com.loonext.android.features.thread.MessageBubble
@@ -75,6 +77,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import java.io.File
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -277,13 +281,13 @@ class AccessibilityAuditTest(private val fontScale: Float) {
 
     @Test fun `complete a task`() = audit("tasks") {
         Column(Modifier.fillMaxWidth()) {
-            TaskListRow(
+            val now = ZonedDateTime.of(2026, 7, 15, 12, 0, 0, 0, ZoneOffset.UTC)
+            for (task in listOf(
                 task("t1", "Measure the back fence before the quote", due = "2026-07-16T15:00:00Z"),
-                assigneeNames = listOf("Dana Whitcomb", "Sam Ortiz"),
-                onClick = {},
-                onToggleDone = {},
-            )
-            TaskListRow(task("t2", "Send the invoice", done = true), assigneeNames = emptyList(), onClick = {}, onToggleDone = {})
+                task("t2", "Send the invoice", done = true),
+            )) {
+                TaskListRow(task, time = taskWhen(task, now), now = now, actions = noTaskRowActions)
+            }
         }
     }
 

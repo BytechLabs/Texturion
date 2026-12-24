@@ -184,42 +184,19 @@ class TaskPlanningWireTest {
     }
 
     @Test
-    fun `list sends priority tag and sort`() = runTest {
-        server.enqueue(MockResponse(body = """{"data":[],"next_cursor":null}"""))
-        val arm = taskListArms(
-            TasksTabKind.Open, null, false, null, null,
-            extra = TaskExtraFilters(priorities = setOf("high"), tagId = "g1", sort = TaskSort.Priority),
-        ).single()
-        mutations.list("c1", arm, cursor = null)
-        val url = server.takeRequest().url
-        assertEquals("high", url.queryParameter("priority"))
-        assertEquals("g1", url.queryParameter("tag_id"))
-        assertEquals("priority", url.queryParameter("sort"))
-    }
-
-    @Test
-    fun `bulk set priority and label actions carry their values and the filter`() = runTest {
+    fun `bulk set priority and tag changes carry their values`() = runTest {
         server.enqueue(MockResponse(body = """{"action":"set_priority","matched":2,"applied":[],"failed":[]}"""))
-        mutations.bulk("c1", "set_priority", ids = listOf("t1", "t2"), priority = "low")
-        val byIds = bodyOf(server.takeRequest())
-        assertEquals("set_priority", byIds["action"]?.jsonPrimitive?.content)
-        assertEquals("low", byIds["priority"]?.jsonPrimitive?.content)
+        mutations.bulk("c1", listOf("t1", "t2"), BulkTaskChange("set_priority", priority = "low"))
+        assertEquals(
+            """{"action":"set_priority","ids":["t1","t2"],"priority":"low"}""",
+            server.takeRequest().body?.utf8(),
+        )
 
         server.enqueue(MockResponse(body = """{"action":"add_label","matched":0,"applied":[],"failed":[]}"""))
-        mutations.bulk(
-            "c1", "add_label",
-            filters = TaskListFilters(
-                status = "open", assignedUserId = "me",
-                priorities = listOf("urgent", "high"), tagId = "g9", q = "gutter",
-            ),
-            tagId = "g1",
+        mutations.bulk("c1", listOf("t1"), BulkTaskChange("add_label", tagId = "g1"))
+        assertEquals(
+            """{"action":"add_label","ids":["t1"],"tag_id":"g1"}""",
+            server.takeRequest().body?.utf8(),
         )
-        val filtered = bodyOf(server.takeRequest())
-        assertEquals("g1", filtered["tag_id"]?.jsonPrimitive?.content)
-        val filter = filtered["filter"]!!.jsonObject
-        assertEquals("me", filter["assigned_user_id"]?.jsonPrimitive?.content)
-        assertEquals("gutter", filter["q"]?.jsonPrimitive?.content)
-        assertEquals("g9", filter["tag_id"]?.jsonPrimitive?.content)
-        assertEquals(listOf("urgent", "high"), filter["priority"]?.jsonArray?.map { it.jsonPrimitive.content })
     }
 }

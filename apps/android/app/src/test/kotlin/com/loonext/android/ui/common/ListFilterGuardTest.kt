@@ -3,8 +3,8 @@ package com.loonext.android.ui.common
 import org.junit.Test
 
 /**
- * #733: a list's Filter button and Views menu are [ListFilterRow] (its pieces
- * [ListFilterButton] and [ListViewsMenu]). Fails on a file outside
+ * #733: a list's Filter button and Views menu are [ListFilterButton] and
+ * [ListViewsMenu]. Fails on a file outside
  * `ListFilterHeader.kt` that draws either by hand: it uses the Tune or Bookmarks
  * icon the pair is built on, or reads the label keys only they carry (the Filter
  * button's "N on" name, the Views menu's name, "Save these filters" and "Manage

@@ -60,7 +60,7 @@ data class Task(
     val reminders_off: Boolean = false,
     val confirmed_at: String? = null,
     val confirmed_by: String? = null,
-    val contact: TaskContactLocation? = null,
+    val contact: TaskContact? = null,
     /** Present on checklist rows (GET /v1/conversations/:id/tasks). */
     val attachment_count: Int? = null,
     /**
@@ -76,16 +76,6 @@ data class Task(
     val addr_postal_code: String? = null,
     val addr_country: String? = null,
     val addr_provenance: String? = null,
-    /**
-     * #214/Map: the task's OWN geocoded coordinates (from its addr_* address,
-     * cached by the geocode-tasks cron; projected by TASK_COLUMNS). Null until
-     * geocoded or when the task has no address. The Map view prefers these over
-     * the contact's saved location so a job pins at its SITE, not where the
-     * customer lives — the founder-reported wrong-pin fix, web parity with
-     * apps/web/src/components/tasks/views/map-types.ts.
-     */
-    val lat: Double? = null,
-    val lng: Double? = null,
     /**
      * #693: how much it matters ("none" | "low" | "normal" | "high" | "urgent"),
      * the workspace tags on it, and the repeating job it belongs to. All
@@ -186,11 +176,9 @@ val Task.isCallTask: Boolean get() = message_id == null
 val TaskDetail.isCallTask: Boolean get() = message_id == null
 
 @Serializable
-data class TaskContactLocation(
+data class TaskContact(
     val id: String,
     val name: String? = null,
-    val lat: Double? = null,
-    val lng: Double? = null,
 )
 
 @Serializable
@@ -342,7 +330,7 @@ data class TaskDetail(
     val conversation_id: String? = null,
     /** #689: the contact a standalone task was linked to. */
     val contact_id: String? = null,
-    val contact: TaskContactLocation? = null,
+    val contact: TaskContact? = null,
     val title: String,
     val description: String = "",
     val assigned_user_id: String? = null,

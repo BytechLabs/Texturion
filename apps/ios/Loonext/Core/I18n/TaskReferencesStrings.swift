@@ -1,7 +1,6 @@
 import Foundation
 
-/// #690 / #689: the words for task numbers, references, links, the Filters
-/// control, saved views for tasks and the quick-add line.
+/// #690 / #689: the words for task numbers, references, links and the quick-add line.
 ///
 /// Its own section rather than a corner of `ContactsTasksStrings`: a `taskRefs.`
 /// namespace is one feature, and a translator working through it sees the whole
@@ -38,7 +37,6 @@ enum TaskReferencesStrings {
                 + "limit of 50 links.",
 
             // ── Linked tasks on a conversation or a contact ─────────────────
-            "taskRefs.linkedTitle": "Linked tasks",
             "taskRefs.linkedEmpty": "No linked tasks yet.",
             "taskRefs.linkedLoadFailed": "Couldn't load the linked tasks.",
             "taskRefs.howAnchored": "On this conversation",
@@ -67,52 +65,6 @@ enum TaskReferencesStrings {
             "taskRefs.histParentRemoved": "{by} removed {task} as the parent",
             "taskRefs.histSubTaskAdded": "{by} added {task} as a sub-task",
             "taskRefs.histSubTaskRemoved": "{by} removed the sub-task {task}",
-
-            // ── The Filters control ──────────────────────────────────────────
-            "taskRefs.filtersTitle": "Filters",
-            "taskRefs.filtersSpoken": "Filters, {count} in use",
-            "taskRefs.filtersClear": "Clear all",
-            "taskRefs.filtersApply": "Apply",
-            "taskRefs.filterPeople": "People",
-            "taskRefs.filterAnyone": "Anyone",
-            "taskRefs.filterCreatedBy": "Created by",
-            "taskRefs.filterContact": "Contact",
-            "taskRefs.filterAnyContact": "Any contact",
-            "taskRefs.filterContactSelected": "Chosen contact",
-            "taskRefs.filterClearContact": "Clear the contact filter",
-            "taskRefs.filterDue": "Due",
-            "taskRefs.dueAny": "Any time",
-            "taskRefs.dueRange": "Between dates",
-            "taskRefs.dueFrom": "From",
-            "taskRefs.dueTo": "To",
-            "taskRefs.filterDetails": "Details",
-            "taskRefs.filterSource": "Where it came from",
-            "taskRefs.filterAnySource": "Anywhere",
-            "taskRefs.sourceText": "A text",
-            "taskRefs.sourceCall": "A call",
-            "taskRefs.sourceNone": "Added by hand",
-            "taskRefs.filterHasAttachments": "Has files",
-            "taskRefs.filterHasReferences": "Has references",
-            "taskRefs.filterAnyLabel": "Any tag",
-            "taskRefs.filterLayout": "Layout",
-            "taskRefs.groupTitle": "Group by",
-            "taskRefs.groupStatus": "Status",
-            "taskRefs.groupAssignee": "Assignee",
-            "taskRefs.groupPriority": "Priority",
-            "taskRefs.sortUpdated": "Recently changed",
-
-            // ── Saved views ──────────────────────────────────────────────────
-            "taskRefs.viewsTitle": "Views",
-            "taskRefs.viewsManage": "Manage views",
-            "taskRefs.viewsEmpty": "No saved views yet. Set up the filters you use, then save the view.",
-            "taskRefs.viewDefaultTag": "Opens first",
-            "taskRefs.viewSharedTag": "Shared with the crew",
-            "taskRefs.viewActions": "Actions for {name}",
-            "taskRefs.viewDeleteBody":
-                "The whole crew uses {name}. It will be gone for everyone.",
-            "taskRefs.viewDropsDueChip":
-                "Due today and Due this week change every day, so a view does not keep them. "
-                + "Overdue and a range of dates are kept.",
 
             // ── Quick add ────────────────────────────────────────────────────
             "taskRefs.quickAddPlaceholder": "Fix furnace @rehman tomorrow 9am #urgent",
@@ -151,7 +103,6 @@ enum TaskReferencesStrings {
                 + "atteint sa limite de 50 liens.",
 
             // ── Linked tasks on a conversation or a contact ─────────────────
-            "taskRefs.linkedTitle": "Tâches liées",
             "taskRefs.linkedEmpty": "Aucune tâche liée pour l'instant.",
             "taskRefs.linkedLoadFailed": "Impossible de charger les tâches liées.",
             "taskRefs.howAnchored": "Sur cette conversation",
@@ -182,55 +133,6 @@ enum TaskReferencesStrings {
             "taskRefs.histParentRemoved": "{by} a retiré {task} comme tâche parente",
             "taskRefs.histSubTaskAdded": "{by} a ajouté {task} comme sous-tâche",
             "taskRefs.histSubTaskRemoved": "{by} a retiré la sous-tâche {task}",
-
-            // ── The Filters control ──────────────────────────────────────────
-            "taskRefs.filtersTitle": "Filtres",
-            "taskRefs.filtersSpoken": "Filtres, {count} actifs",
-            "taskRefs.filtersClear": "Tout effacer",
-            "taskRefs.filtersApply": "Appliquer",
-            "taskRefs.filterPeople": "Personnes",
-            "taskRefs.filterAnyone": "Tout le monde",
-            "taskRefs.filterCreatedBy": "Créée par",
-            "taskRefs.filterContact": "Client",
-            "taskRefs.filterAnyContact": "Tous les clients",
-            "taskRefs.filterContactSelected": "Client choisi",
-            "taskRefs.filterClearContact": "Effacer le filtre de client",
-            "taskRefs.filterDue": "Échéance",
-            "taskRefs.dueAny": "En tout temps",
-            "taskRefs.dueRange": "Entre deux dates",
-            "taskRefs.dueFrom": "Du",
-            "taskRefs.dueTo": "Au",
-            "taskRefs.filterDetails": "Détails",
-            "taskRefs.filterSource": "Provenance",
-            "taskRefs.filterAnySource": "N'importe où",
-            "taskRefs.sourceText": "Un texto",
-            "taskRefs.sourceCall": "Un appel",
-            "taskRefs.sourceNone": "Ajoutée à la main",
-            "taskRefs.filterHasAttachments": "Avec fichiers",
-            "taskRefs.filterHasReferences": "Avec références",
-            "taskRefs.filterAnyLabel": "Toutes les étiquettes",
-            "taskRefs.filterLayout": "Affichage",
-            "taskRefs.groupTitle": "Regrouper par",
-            "taskRefs.groupStatus": "Statut",
-            "taskRefs.groupAssignee": "Responsable",
-            "taskRefs.groupPriority": "Priorité",
-            "taskRefs.sortUpdated": "Modifiées récemment",
-
-            // ── Saved views ──────────────────────────────────────────────────
-            "taskRefs.viewsTitle": "Vues",
-            "taskRefs.viewsManage": "Gérer les vues",
-            "taskRefs.viewsEmpty":
-                "Aucune vue enregistrée. Réglez les filtres que vous utilisez, puis "
-                + "enregistrez la vue.",
-            "taskRefs.viewDefaultTag": "S'ouvre en premier",
-            "taskRefs.viewSharedTag": "Partagée avec l'équipe",
-            "taskRefs.viewActions": "Actions pour {name}",
-            "taskRefs.viewDeleteBody":
-                "Toute l'équipe utilise {name}. Elle disparaîtra pour tout le monde.",
-            "taskRefs.viewDropsDueChip":
-                "Échéance aujourd'hui et Échéance cette semaine changent chaque jour, "
-                + "donc une vue ne les garde pas. En retard et une plage de dates sont "
-                + "conservées.",
 
             // ── Quick add ────────────────────────────────────────────────────
             "taskRefs.quickAddPlaceholder": "Fix furnace @rehman tomorrow 9am #urgent",

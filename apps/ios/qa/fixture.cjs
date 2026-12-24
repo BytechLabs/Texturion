@@ -436,7 +436,7 @@ const server = createServer(async (req, res) => {
     if (path === `/v1/contacts/${contactID}`) return json(state.contacts[0]);
     if (path === "/v1/tasks") {
       if (!state.fieldwork) return json(page([task]));
-      return json(page([{ ...task, due_on: companyToday(), lat: 43.6426, lng: -79.3871 }]));
+      return json(page([{ ...task, due_on: companyToday(), addr_street: "88 Queen St" }]));
     }
     if (path === "/v1/planner" && state.fieldwork) return json(plannerWeek(searchParams.get("day")));
     if (path === "/v1/planner/bookings" && state.fieldwork && req.method === "PUT") {

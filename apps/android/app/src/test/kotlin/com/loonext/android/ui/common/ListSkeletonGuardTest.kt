@@ -18,8 +18,6 @@ class ListSkeletonGuardTest {
         ),
         roster = listOf(
             GuardException("features/settings/SettingsHome.kt", "repeat over skeleton blocks", 1, "SettingsSectionSkeleton: hairline cards of text lines, not a list of rows."),
-            GuardException("features/tasks/TaskBoard.kt", "repeat over skeleton blocks", 1, "Board columns, not a list."),
-            GuardException("features/tasks/TaskCalendar.kt", "repeat over skeleton blocks", 1, "A calendar grid of day cells, not a list."),
         ),
     )
 

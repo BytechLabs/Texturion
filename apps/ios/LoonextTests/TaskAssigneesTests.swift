@@ -104,26 +104,6 @@ final class TaskAssigneesTests: XCTestCase {
         XCTAssertNil(single["assignee_ids"])
     }
 
-    func testBulkAssignAddsPeopleAndOnlyNullUnassigns() {
-        let add = taskBulkBody(
-            action: "assign", ids: ["t1"], filters: nil, targetUserId: nil, unassign: false,
-            assigneeIds: ["u1", "u2"]
-        )
-        XCTAssertEqual(add["assignee_ids"], .array([.string("u1"), .string("u2")]))
-        XCTAssertNil(add["target_user_id"])
-
-        let legacy = taskBulkBody(
-            action: "assign", ids: ["t1"], filters: nil, targetUserId: "u3", unassign: false
-        )
-        XCTAssertEqual(legacy["target_user_id"], .string("u3"))
-        XCTAssertNil(legacy["assignee_ids"])
-
-        let clear = taskBulkBody(
-            action: "assign", ids: ["t1"], filters: nil, targetUserId: nil, unassign: true
-        )
-        XCTAssertEqual(clear["target_user_id"], .null)
-    }
-
     // MARK: spoken label and summary
 
     private func faces(_ names: [String]) -> [AssigneeFace] {

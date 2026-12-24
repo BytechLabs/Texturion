@@ -29,7 +29,6 @@ final class SectionLabelPatternGuardTests: XCTestCase {
         exceptions: [
             PatternException(file: "Core/Model/EmergencyFlag.swift", rule: handBuilt, reason: "The urgent badge's own word inside its filled capsule, not a label over a group."),
             PatternException(file: "Features/Calls/DialerSheet.swift", rule: handBuilt, reason: "The letters under a dial pad key (ABC, DEF), part of the key."),
-            PatternException(file: "Features/Tasks/TaskCalendarView.swift", rule: handBuilt, reason: "A weekday initial over a calendar column, centred, not a group heading."),
             PatternException(file: "Features/Tasks/TaskDetailView.swift", rule: handBuilt, reason: "A note's author and time byline, the caption of one note."),
             PatternException(file: "Features/Thread/MessageBubbles.swift", rule: handBuilt, reason: "The centred day divider (TODAY) between messages, which heads no group of fields."),
         ],

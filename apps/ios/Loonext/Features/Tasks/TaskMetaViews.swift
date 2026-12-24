@@ -4,9 +4,9 @@ import SwiftUI
 ///
 /// Zen of Clarity: a row shows a mark only when it says something. A normal
 /// priority, an empty label list and a task that does not repeat draw nothing,
-/// so the list reads the same as it did before and the exceptions stand out.
+/// so the exceptions stand out.
 
-// MARK: - Marks on rows and cards
+// MARK: - Marks on rows
 
 /// "High" / "Urgent" with a flag, in a label colour (never a fill, so it reads
 /// in both themes). Low, normal and none draw nothing.
@@ -72,31 +72,25 @@ struct TaskLabelChips: View {
     }
 }
 
+/// Every mark a task has earned, for the row to lay out beside its date and place.
 struct TaskRowBadges: View {
     let task: TaskItem
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let priority = task.priorityValue
-        let repeats = taskShowsRepeatIcon(task.repeatRule)
-        let calendarHold = task.calendar_hold == true
-        if priority.isFlagged || repeats || !task.labelList.isEmpty || calendarHold || task.confirmed_at != nil {
-            HStack(spacing: 8) {
-                TaskPriorityMark(priority: priority)
-                if repeats { TaskRepeatMark() }
-                TaskLabelChips(labels: task.labelList)
-                if calendarHold {
-                    Text(AppStrings.translate(appLocale, "contactsTasks.calendarHold"))
-                        .font(.caption)
-                        .foregroundStyle(BrandColor.muted700)
-                }
-                if task.confirmed_at != nil {
-                    Image(systemName: "calendar.badge.checkmark")
-                        .foregroundStyle(BrandColor.olive)
-                        .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.mapConfirmed"))
-                }
-                Spacer(minLength: 0)
-            }
+        TaskPriorityMark(priority: task.priorityValue)
+        if taskShowsRepeatIcon(task.repeatRule) { TaskRepeatMark() }
+        TaskLabelChips(labels: task.labelList)
+        if task.calendar_hold == true {
+            Text(AppStrings.translate(appLocale, "contactsTasks.calendarHold"))
+                .font(.golos(13))
+                .foregroundStyle(BrandColor.muted700)
+        }
+        if task.confirmed_at != nil {
+            Image(systemName: "calendar.badge.checkmark")
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(BrandColor.olive)
+                .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.confirmed"))
         }
     }
 }

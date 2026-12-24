@@ -53,7 +53,7 @@ shared inbox, and a shared inbox that forgets is not one.
 | Voice recordings | Voicemail audio, stored in our bucket | App functionality | User content → Audio data | Audio → Voice or sound recordings |
 | Call history | Who called, when, how it ended, duration | App functionality | Usage data | Personal info |
 | Contacts | Customer records the business keeps: name, phone, address, notes | App functionality | Contacts | Personal info, Contacts |
-| Approximate location | Job addresses geocoded to a point; the map's "my location"; the city a device signed in from, on the signed-in-devices list (#236) | App functionality; account security | Location → Coarse location | Location → Approximate location |
+| Approximate location | Job addresses geocoded to a point; the city a device signed in from, on the signed-in-devices list (#236) | App functionality; account security | Location → Coarse location | Location → Approximate location |
 | Crash and error data | Stack traces, no message bodies | Diagnostics | Diagnostics | App info and performance |
 
 **Not collected:** precise (GPS-grade) location, health, financial account
@@ -77,7 +77,6 @@ profile. No data is sold. Message content is not used to train anyone's model
 | `BLUETOOTH_CONNECT` | Route call audio to a headset in a van | Call time |
 | `POST_NOTIFICATIONS` | A ringing call and a customer's text | First launch |
 | `USE_FULL_SCREEN_INTENT` | A ringing call reaches a locked phone | Install |
-| `ACCESS_COARSE_LOCATION` | "Jobs near me" on the map | Only when the map's location button is tapped |
 | `READ_CONTACTS`, `WRITE_CONTACTS`, sync settings | #183 "Call/Text with Loonext" rows in the system Contacts app | Only when the user turns that feature on |
 | `WAKE_LOCK`, `VIBRATE`, `INTERNET`, `ACCESS_NETWORK_STATE` | Ordinary app operation | Install |
 

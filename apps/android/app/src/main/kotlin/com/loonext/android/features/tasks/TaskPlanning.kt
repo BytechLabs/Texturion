@@ -31,7 +31,7 @@ object TaskPriority {
     /** An unknown or missing value reads as the default, never as a crash. */
     fun normalize(value: String?): String = value?.takeIf { it in PICKER } ?: NORMAL
 
-    /** Only the two that ask for attention are drawn on a row or card. */
+    /** Only the two that ask for attention are drawn on a row. */
     fun isFlagged(value: String?): Boolean = value == HIGH || value == URGENT
 
     fun labelKey(value: String?): String = when (normalize(value)) {
@@ -40,88 +40,6 @@ object TaskPriority {
         LOW -> "contactsTasks.priorityLow"
         NONE -> "contactsTasks.priorityNone"
         else -> "contactsTasks.priorityNormal"
-    }
-}
-
-/** The list order the filter sheet offers; [wire] null is the server default. */
-enum class TaskSort(val wire: String?, val labelKey: String) {
-    Created(null, "contactsTasks.sortCreated"),
-    Due("due", "contactsTasks.sortDue"),
-    Priority("priority", "contactsTasks.sortPriority"),
-    Updated("updated", "taskViews.sortUpdated"),
-}
-
-/** #689 G: how the board (and the list sections) group tasks. A view setting: no request carries it. */
-enum class TaskGroup(val wire: String, val labelKey: String) {
-    Status("status", "taskViews.groupStatus"),
-    Assignee("assignee", "taskViews.groupAssignee"),
-    Priority("priority", "taskViews.groupPriority"),
-}
-
-/** The #693 filter dimensions, carried beside the tab and chips as one value. */
-internal val TASK_LIST_COLUMNS = setOf("status", "assignee", "due", "scheduled")
-
-data class TaskExtraFilters(
-    val priorities: Set<String> = emptySet(),
-    val tagId: String? = null,
-    val sort: TaskSort = TaskSort.Created,
-    /** #690: the customer, whoever made it, where it came from, and what it carries. */
-    val contactId: String? = null,
-    val createdBy: String? = null,
-    val source: String? = null,
-    val sourceLineId: String? = null,
-    val hasAttachments: Boolean = false,
-    val hasReferences: Boolean = false,
-    val notConfirmed: Boolean = false,
-    /** A due window that came from a saved view; the Overdue / Today / Week chips are separate. */
-    val dueAfter: String? = null,
-    val dueBefore: String? = null,
-    val group: TaskGroup = TaskGroup.Status,
-    val statusOnly: String? = null,
-    val scheduled: Boolean? = null,
-    val columns: Set<String> = TASK_LIST_COLUMNS,
-) {
-    val isFiltering: Boolean
-        get() = priorities.isNotEmpty() || tagId != null || contactId != null ||
-            createdBy != null || source != null || sourceLineId != null || hasAttachments || hasReferences || notConfirmed ||
-            dueAfter != null || dueBefore != null || statusOnly != null || scheduled != null
-
-    /** How many of the Filters sheet's own filters are on (the number on the pill). */
-    val activeCount: Int
-        get() = listOf(
-            priorities.isNotEmpty(), tagId != null, contactId != null, createdBy != null,
-            source != null, sourceLineId != null, hasAttachments, hasReferences, notConfirmed, dueAfter != null || dueBefore != null,
-            statusOnly != null, scheduled != null,
-        ).count { it }
-
-    /** True when anything differs from the plain list. */
-    val isCustom: Boolean get() = isFiltering || sort != TaskSort.Created || group != TaskGroup.Status || columns != TASK_LIST_COLUMNS
-
-    /** Stable text for cache keys: the same filters always spell the same. */
-    fun key(): String {
-        val base = listOf(
-            TaskPriority.PICKER.filter { it in priorities }.joinToString(",").ifEmpty { "-" },
-            tagId ?: "-",
-            sort.wire ?: "-",
-        )
-        // The #690 parts are appended only when one is set, so the key of a plain
-        // list is the key it always was.
-        val more = listOf(
-            contactId ?: "-",
-            createdBy ?: "-",
-            source ?: "-",
-            if (hasAttachments) "files" else "-",
-            if (hasReferences) "refs" else "-",
-            if (notConfirmed) "unconfirmed" else "-",
-            dueAfter ?: "-",
-            dueBefore ?: "-",
-            sourceLineId ?: "-",
-            statusOnly ?: "-",
-            scheduled?.toString() ?: "-",
-            group.wire,
-        )
-        val plain = more.dropLast(1).all { it == "-" } && group == TaskGroup.Status
-        return (if (plain) base else base + more).joinToString("/")
     }
 }
 
@@ -137,7 +55,7 @@ enum class TaskScope(val wire: String) {
  */
 fun needsScopeChoice(repeat: TaskRepeat?): Boolean = repeat != null && !repeat.stopped
 
-/** The row/card repeat icon: a repeat that has not ended. */
+/** The row's repeat icon: a repeat that has not ended. */
 fun showsRepeatIcon(repeat: TaskRepeat?): Boolean = repeat != null && !repeat.stopped
 
 object RepeatKind {

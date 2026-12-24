@@ -10907,8 +10907,9 @@ place an address added since lookups were paused (#802).
   Show done at the end. Selecting several is in the menu, so it is out of the
   way until somebody needs it.
 - **Directions replaces the map.** When the list is one person's, Today and
-  Tomorrow open Google Maps with the stops in order. It works for any address,
-  with no coordinates, no map tiles and no lookup of our own.
+  Tomorrow open directions with the stops in order, in Google Maps, or Apple Maps
+  on iPhone. It works for any address, with no coordinates, no map tiles and no
+  lookup of our own. The phone apps no longer ask for location.
 
 The API keeps `has_location`, the date range and the other filters, because phone
 apps already installed still send them. They can go once those versions age out.

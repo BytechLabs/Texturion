@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,24 +17,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
@@ -45,23 +36,14 @@ import com.loonext.android.features.settings.OnCallCard
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.features.settings.TeamSection
-import com.loonext.android.features.tasks.NewTaskSheetHost
-import com.loonext.android.features.tasks.TaskCalendarSnapshot
-import com.loonext.android.features.tasks.TaskCalendarView
-import com.loonext.android.features.tasks.TaskMapView
-import com.loonext.android.features.tasks.taskCalendarBaseAssignee
-import com.loonext.android.features.tasks.taskCalendarFilterKey
-import com.loonext.android.features.tasks.taskMapFilterKey
-import com.loonext.android.features.tasks.TasksTabKind
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.YearMonth
-import java.time.ZoneId
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -87,20 +69,19 @@ import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.ForYouWaiting
-import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.PipelineReport
 import com.loonext.android.core.model.PipelineReportResponse
 import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Tag
-import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TrashCallDetail
 import com.loonext.android.core.model.TrashConversationDetail
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashMessageDetail
 import com.loonext.android.core.model.TrashVoicemailDetail
-import com.loonext.android.core.model.TaskContactLocation
+import com.loonext.android.core.model.TaskContact
+import com.loonext.android.features.tasks.TaskPriority
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.TaskProfile
 import com.loonext.android.core.model.TaskSourceMessage
@@ -121,8 +102,9 @@ import com.loonext.android.features.settings.TrashScreen
 import com.loonext.android.features.shell.AccountSheetContent
 import com.loonext.android.features.tasks.Planner
 import com.loonext.android.features.tasks.TaskDetailScreen
-import com.loonext.android.features.tasks.TaskListLoader
-import com.loonext.android.features.tasks.TaskListSnapshot
+import com.loonext.android.features.tasks.TaskFilterBar
+import com.loonext.android.features.tasks.TaskFilterItems
+import com.loonext.android.features.tasks.TaskListFilters
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.tasks.TasksTab
 import com.loonext.android.telephony.CallDirection
@@ -146,6 +128,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.model.MessageLocale
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.TimeUnit
 
 /**
  * Pictures of the phone, for the issues that close on "somebody looked".
@@ -177,6 +166,8 @@ class IssueEvidenceScreenshotTest {
     /** What /v1/members and /v1/calls answer; a test that needs more rows sets these first. */
     private var membersJson = MEMBERS_JSON
     private var callsJson = CALLS_JSON
+    private var openTasksJson = "[]"
+    private var tasksDelaySeconds = 0L
 
     @Before
     fun setUp() {
@@ -188,6 +179,11 @@ class IssueEvidenceScreenshotTest {
                     path == "/v1/contacts/p1/activity" -> MockResponse(body = ACTIVITY_JSON)
                     path == "/v1/members" -> MockResponse(body = membersJson)
                     path == "/v1/tags" -> MockResponse(body = TAGS_JSON)
+                    path == "/v1/tasks" -> {
+                        val rows = if (request.url.queryParameter("status") == "done") doneTasksJson() else openTasksJson
+                        MockResponse.Builder().body("""{"data":$rows,"next_cursor":null}""")
+                            .headersDelay(tasksDelaySeconds, TimeUnit.SECONDS).build()
+                    }
                     path == "/v1/calls" -> MockResponse(body = callsJson)
                     path == "/v1/conversations" -> MockResponse(body = CONVERSATIONS_JSON)
                     path == "/v1/contacts/p1/linked-tasks" -> MockResponse(body = LINKED_TASKS_JSON)
@@ -630,11 +626,49 @@ class IssueEvidenceScreenshotTest {
     }
 
     // --- 12. tasks ----------------------------------------------------------------------
-    // The real Tasks tab, painted from the cache entry the app itself reads first; the
-    // mock server answers 404 to the revalidation, which keeps what is cached.
 
-    @Test fun `tasks light`() = shoot("tasks", dark = false, settle = true) { tasks() }
-    @Test fun `tasks dark`() = shoot("tasks", dark = true, settle = true) { tasks() }
+    @Test fun `tasks light`() = tasks("tasks", dark = false)
+    @Test fun `tasks dark`() = tasks("tasks", dark = true)
+
+    @Test fun `tasks-selecting light`() = tasks("tasks-selecting", dark = false) { selectTwoTasks() }
+    @Test fun `tasks-selecting dark`() = tasks("tasks-selecting", dark = true) { selectTwoTasks() }
+
+    @Test fun `tasks-filter light`() = shoot("tasks-filter", dark = false) { taskFilter() }
+    @Test fun `tasks-filter dark`() = shoot("tasks-filter", dark = true) { taskFilter() }
+
+    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
+    fun `tasks-done light`() = tasks("tasks-done", dark = false, heightDp = 1400) { showDoneTasks() }
+
+    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
+    fun `tasks-done dark`() = tasks("tasks-done", dark = true, heightDp = 1400) { showDoneTasks() }
+
+    @Test fun `tasks-directions light`() = tasks("tasks-directions", dark = false) { filterToOnePerson() }
+
+    @Test fun `tasks-empty light`() = tasks("tasks-empty", dark = false, open = "[]", waitFor = "No open tasks.")
+    @Test fun `tasks-empty dark`() = tasks("tasks-empty", dark = true, open = "[]", waitFor = "No open tasks.")
+
+    @Test fun `tasks-no-match light`() = tasks("tasks-no-match", dark = false) { searchForNothing() }
+
+    @Test fun `tasks-loading light`() {
+        membersJson = TEAM_MEMBERS_JSON
+        tasksDelaySeconds = 6
+        shoot("tasks-loading", dark = false, settle = true) { tasksTab() }
+    }
+
+    @Test fun `tasks-fr light`() = tasks("tasks-fr", dark = false, locale = MessageLocale.FR_CA)
+    @Test fun `tasks-fr dark`() = tasks("tasks-fr", dark = true, locale = MessageLocale.FR_CA)
+
+    @Test fun `tasks-fr-selecting light`() =
+        tasks("tasks-fr-selecting", dark = false, locale = MessageLocale.FR_CA) {
+            selectTwoTasks(more = "Plus", select = "Sélectionner des tâches")
+        }
+
+    @Test fun `tasks-large-text light`() = tasks("tasks-large-text", dark = false, fontScale = 1.8f)
+
+    @Test fun `tasks-large-text-selecting light`() =
+        tasks("tasks-large-text-selecting", dark = false, fontScale = 1.8f) { selectTwoTasks() }
+
+    @Test fun `tasks-one-person light`() = tasks("tasks-one-person", dark = false, members = MEMBERS_JSON)
 
     @Test fun `planner light`() = planner("planner", dark = false)
     @Test fun `planner dark`() = planner("planner", dark = true)
@@ -703,31 +737,125 @@ class IssueEvidenceScreenshotTest {
         """.trimIndent()
     }
 
-    @Composable
-    private fun tasks() {
-        val now = java.time.Instant.now()
-        fun task(id: String, title: String, dueHours: Long?, assignee: String?, done: Boolean = false) = Task(
-            id = id,
-            company_id = "co_1",
-            title = title,
-            assigned_user_id = assignee,
-            due_at = dueHours?.let { now.plus(java.time.Duration.ofHours(it)).toString() },
-            created_by_user_id = "usr_1",
-            created_at = now.minus(java.time.Duration.ofDays(2)).toString(),
-            updated_at = now.minus(java.time.Duration.ofDays(1)).toString(),
-            done = done,
-            status = if (done) "done" else "open",
-        )
-        val rows = listOf(
-            task("t1", "Replace the kitchen faucet at 14 Alder St", -5, "usr_1"),
-            task("t2", "Quote the water heater swap for Priya", 3, "usr_1"),
-            task("t3", "Call back about the permit", 26, null),
-            task("t4", "Order shutoff valves", 74, "usr_1"),
-        )
-        graph.storeCache.flowOf<TaskListSnapshot>(CacheKeys.tasks("co_1", "default")).value =
-            TaskListSnapshot(rows, false, TaskListLoader(TaskMutations(graph.api), "co_1", emptyList()))
-        TasksTab(graph = graph, companyId = "co_1", me = previewMe(), onOpenTask = {})
+    private fun tasks(
+        name: String,
+        dark: Boolean,
+        heightDp: Int = 844,
+        open: String = openTasksJson(),
+        members: String = TEAM_MEMBERS_JSON,
+        locale: String = MessageLocale.EN,
+        fontScale: Float = 1f,
+        waitFor: String = "Replace the kitchen faucet",
+        afterShow: () -> Unit = {},
+    ) {
+        openTasksJson = open
+        membersJson = members
+        shoot(
+            name,
+            dark,
+            heightDp = heightDp,
+            settle = true,
+            afterShow = {
+                waitForText(waitFor)
+                afterShow()
+            },
+        ) {
+            CompositionLocalProvider(
+                LocalAppLocale provides locale,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+            ) { tasksTab() }
+        }
     }
+
+    @Composable
+    private fun tasksTab() = TasksTab(graph = graph, companyId = "co_1", me = previewMe(), onOpenTask = {})
+
+    private fun selectTwoTasks(more: String = "More", select: String = "Select tasks") {
+        compose.onNodeWithContentDescription(more).performClick()
+        waitForText(select)
+        compose.onNodeWithText(select).performClick()
+        compose.onNodeWithText("Order the pressure valve").performClick()
+        compose.onNodeWithText("Replace the kitchen faucet").performClick()
+    }
+
+    /** The menu's own surface, since its popup window cannot be captured. */
+    @Composable
+    private fun taskFilter() {
+        val filters = TaskListFilters(priorities = setOf(TaskPriority.URGENT), tagId = "tg1")
+        val tags = listOf("Repeat customer", "Landlord").mapIndexed { index, name -> Tag(id = "tg${index + 1}", name = name) }
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), horizontalAlignment = Alignment.End) {
+            TaskFilterBar(
+                search = "",
+                onSearch = {},
+                filters = filters,
+                onChange = {},
+                teammates = emptyList(),
+                tags = tags,
+            )
+            Surface(
+                shape = MaterialTheme.shapes.extraSmall,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shadowElevation = 3.dp,
+                modifier = Modifier.width(220.dp),
+            ) {
+                Column(Modifier.padding(vertical = 8.dp)) { TaskFilterItems(filters, {}, tags, onClear = {}) }
+            }
+        }
+    }
+
+    private fun showDoneTasks() {
+        compose.onNodeWithText("Show done").performScrollTo().performClick()
+        waitForText("Send the invoice for Alder St")
+    }
+
+    private fun filterToOnePerson() {
+        openTasksJson = openTasksJson(onlyFor = "usr_1")
+        compose.onNodeWithText("Everyone").performClick()
+        waitForText("Just me")
+        compose.onNodeWithText("Just me").performClick()
+        waitForText("Directions")
+    }
+
+    private fun searchForNothing() {
+        openTasksJson = "[]"
+        compose.onNode(hasSetTextAction()).performTextInput("skylight")
+        waitForText("Show all tasks")
+    }
+
+    private fun openTasksJson(onlyFor: String? = null): String {
+        val today = ZonedDateTime.now().truncatedTo(ChronoUnit.HOURS)
+        fun day(offset: Long) = "\"due_on\":\"${today.plusDays(offset).toLocalDate()}\""
+        fun booked(offset: Long, hour: Int) = "\"scheduled_at\":\"${today.plusDays(offset).withHour(hour).toInstant()}\""
+        fun customer(name: String, street: String? = null) =
+            "\"contact\":{\"id\":\"p-$name\",\"name\":\"$name\"}" + (street?.let { ",\"addr_street\":\"$it\"" } ?: "")
+        fun people(vararg ids: String) = "\"assignee_ids\":[${ids.joinToString(",") { "\"$it\"" }}]"
+        val tag = """"labels":[{"id":"tg1","name":"Repeat customer","color":null}]"""
+        return listOf(
+            taskJson("t1", "Order the pressure valve", day(-3), people("usr_1"), "\"priority\":\"urgent\""),
+            taskJson("t2", "Replace the kitchen faucet", booked(0, 9), customer("Maria Alvarez", "14 Birch Lane"), people("usr_1")),
+            taskJson(
+                "t3", "Quote the water heater swap and measure the closet it has to fit in before the visit",
+                booked(0, 13), customer("Priya Nair", "88 Alder Street"), people("usr_2", "usr_3"), tag,
+            ),
+            taskJson("t4", "Call back about the permit", day(0), people()),
+            taskJson("t5", "Fit the laundry sink", booked(1, 8), customer("Sam Okafor", "9 Mill Road"), people("usr_1")),
+            taskJson(
+                "t6", "Service the boiler", day(1), customer("Marcus Bell"), people("usr_2"),
+                """"repeat":{"kind":"schedule","unit":"year","every":1}""",
+            ),
+            taskJson("t7", "Drop off the spare keys", day(24), people("usr_3")),
+            taskJson("t8", "Restock the van", people()),
+        ).filter { onlyFor == null || "\"assignee_ids\":[\"$onlyFor\"" in it }.joinToString(",", "[", "]")
+    }
+
+    private fun doneTasksJson() = listOf(
+        taskJson("d1", "Send the invoice for Alder St", "\"done\":true", "\"assignee_ids\":[\"usr_1\"]"),
+        taskJson("d2", "Clear the gutters", "\"done\":true", "\"assignee_ids\":[\"usr_2\"]"),
+    ).joinToString(",", "[", "]")
+
+    private fun taskJson(id: String, title: String, vararg fields: String) =
+        """{"id":"$id","company_id":"co_1","title":"$title","created_by_user_id":"usr_1",""" +
+            """"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",${fields.joinToString(",")}}"""
 
     // --- 13. contacts -------------------------------------------------------------------
 
@@ -754,92 +882,6 @@ class IssueEvidenceScreenshotTest {
         graph.storeCache.flowOf<ContactsSnapshot>(CacheKeys.contacts("co_1")).value =
             ContactsSnapshot(rows, null)
         ContactsTab(graph = graph, companyId = "co_1", me = previewMe())
-    }
-
-    // --- 14. calendar-create (#739) ---------------------------------------------------------
-    // The month grid with an empty day long-pressed, which opens New task due that day. Android
-    // has no week view (the calendar is the month grid and a day list), so there is no
-    // calendar-week shot.
-
-    @Test fun `calendar-create light`() =
-        shoot("calendar-create", dark = false, settle = true, afterShow = { longPressEmptyDay() }) { calendarCreate() }
-
-    @Test fun `calendar-create dark`() =
-        shoot("calendar-create", dark = true, settle = true, afterShow = { longPressEmptyDay() }) { calendarCreate() }
-
-    private fun longPressEmptyDay() {
-        val emptyDay = SemanticsMatcher("an empty day") { node ->
-            node.config.getOrNull(SemanticsProperties.ContentDescription)
-                ?.any { it.endsWith(", 0 tasks") } == true
-        }
-        // The sheet is its own window, which a test cannot capture, so this shows the tapped day
-        // with the visible "New task on ..." button that opens it.
-        compose.onAllNodes(emptyDay)[16].performClick()
-    }
-
-    @Composable
-    private fun calendarCreate() {
-        val zone = ZoneId.of("America/Los_Angeles")
-        val month = YearMonth.now(zone)
-        fun due(day: Int, hour: Int) = month.atDay(day).atTime(hour, 0).atZone(zone).toInstant().toString()
-        fun task(id: String, title: String, day: Int, hour: Int = 9, done: Boolean = false) = Task(
-            id = id,
-            company_id = "co_1",
-            title = title,
-            assigned_user_id = "usr_1",
-            due_at = due(day, hour),
-            created_by_user_id = "usr_1",
-            created_at = due(1, 8),
-            updated_at = due(1, 8),
-            done = done,
-            status = if (done) "done" else "open",
-        )
-        val rows = listOf(
-            task("t1", "Replace the kitchen faucet", 3),
-            task("t2", "Quote the water heater swap", 9),
-            task("t3", "Order shutoff valves", 9, 14),
-            task("t4", "Walk the Alder St job", 12, done = true),
-            task("t5", "Call back about the permit", 19),
-            task("t6", "Inspect the boiler", 24),
-        )
-        graph.storeCache.flowOf<TaskCalendarSnapshot>(
-            CacheKeys.tasks(
-                "co_1",
-                taskCalendarFilterKey(month, taskCalendarBaseAssignee(TasksTabKind.All, null, false), false, null),
-            ),
-        ).value = TaskCalendarSnapshot(rows, undatedOpen = 2, undatedDone = 0, undatedTruncated = false)
-        var dueOn by remember { mutableStateOf<String?>(null) }
-        Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(12.dp))
-            TaskCalendarView(
-                cache = graph.storeCache,
-                mutations = TaskMutations(graph.api),
-                companyId = "co_1",
-                tab = TasksTabKind.All,
-                assigneeChip = null,
-                unassignedChip = false,
-                dueChip = null,
-                q = null,
-                refreshKey = 0,
-                memberName = { "Jordan Lee" },
-                onOpenTask = {},
-                onToggleDone = { _, _ -> },
-                zone = zone,
-                onCreateTask = { day -> dueOn = day.toString() },
-            )
-        }
-        dueOn?.let { day ->
-            NewTaskSheetHost(
-                graph = graph,
-                companyId = "co_1",
-                conversationId = null,
-                contactId = null,
-                contactName = "",
-                onDismiss = { dueOn = null },
-                initialDueOn = day,
-                zone = zone,
-            )
-        }
     }
 
     // --- 15. calendar-settings (#744) ---------------------------------------------------------
@@ -944,47 +986,6 @@ class IssueEvidenceScreenshotTest {
         membersJson = TEAM_MEMBERS_JSON
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
             OnCallCard(settingsScope())
-        }
-    }
-
-    // --- 18. tasks-map (#752) ---------------------------------------------------------------------
-    // Map tiles are fetched over the network, which a test cannot do, so the pins sit on the
-    // map's blank ground.
-
-    @Test fun `tasks-map light`() = shoot("tasks-map", dark = false, settle = true) { tasksMap(located = true) }
-    @Test fun `tasks-map dark`() = shoot("tasks-map", dark = true, settle = true) { tasksMap(located = true) }
-
-    @Test fun `tasks-map-unlocated light`() = shoot("tasks-map-unlocated", dark = false, settle = true) { tasksMap(located = false) }
-    @Test fun `tasks-map-unlocated dark`() = shoot("tasks-map-unlocated", dark = true, settle = true) { tasksMap(located = false) }
-
-    @Composable
-    private fun tasksMap(located: Boolean) {
-        val now = java.time.Instant.now()
-        fun task(id: String, title: String, contact: String, lat: Double?, lng: Double?) = Task(
-            id = id,
-            company_id = "co_1",
-            title = title,
-            assigned_user_id = "usr_1",
-            due_at = now.plus(java.time.Duration.ofHours(30)).toString(),
-            created_by_user_id = "usr_1",
-            created_at = now.minus(java.time.Duration.ofDays(2)).toString(),
-            updated_at = now.minus(java.time.Duration.ofDays(1)).toString(),
-            status = "open",
-            contact = TaskContactLocation(id = "c-$id", name = contact),
-            lat = lat.takeIf { located },
-            lng = lng.takeIf { located },
-        )
-        val rows = listOf(
-            task("t1", "Replace the kitchen faucet", "Dana Whitcomb", 37.8044, -122.2712),
-            task("t2", "Quote the water heater swap", "Priya Nair", 37.7749, -122.4194),
-            task("t3", "Order shutoff valves", "Sam Okafor", 37.8715, -122.2730),
-            task("t4", "Inspect the boiler", "Marcus Bell", 37.6879, -122.4702),
-            task("t5", "Re-pipe the laundry room", "Dana Whitcomb", 37.8044, -122.2712),
-        )
-        graph.storeCache.flowOf<List<Task>>(CacheKeys.tasks("co_1", taskMapFilterKey(null, false, null, ""))).value = rows
-        Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(12.dp))
-            TaskMapView(graph = graph, companyId = "co_1", onOpenTask = {}, modifier = Modifier.fillMaxSize())
         }
     }
 
@@ -1208,7 +1209,7 @@ class IssueEvidenceScreenshotTest {
             company_id = "co_1",
             conversation_id = "c1",
             contact_id = "p1",
-            contact = TaskContactLocation(id = "p1", name = "Dana Whitcomb"),
+            contact = TaskContact(id = "p1", name = "Dana Whitcomb"),
             title = "Replace the kitchen faucet at 14 Alder St",
             description = "Brushed nickel, single handle. Bring the shutoff valve and a basin wrench.",
             assigned_user_id = "usr_1",

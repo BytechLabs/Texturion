@@ -43,7 +43,6 @@ final class TimestampFormatTests: XCTestCase {
         let day = try XCTUnwrap(parseWireTimestamp("2026-11-12T17:00:00Z"))
         XCTAssertEqual(TimestampFormat.monthAndDay(day, locale: "fr-CA", timeZone: toronto), "12 novembre")
         XCTAssertEqual(TimestampFormat.monthAndDay(day, locale: "en", timeZone: toronto), "November 12")
-        XCTAssertEqual(TimestampFormat.monthAndYear(day, locale: "fr-CA", timeZone: toronto), "novembre 2026")
 
         let instant = "2026-12-01T00:15:00Z"
         XCTAssertEqual(TimestampFormat.longDate(instant, locale: "fr-CA", timeZone: .gmt), "1 décembre 2026")

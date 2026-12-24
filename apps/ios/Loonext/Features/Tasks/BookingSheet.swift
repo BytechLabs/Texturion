@@ -305,39 +305,3 @@ struct BookingSheet: View {
         }
     }
 }
-
-/// Lays views out side by side, starting a new row when one is full.
-private struct WrappingRows: Layout {
-    let spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let placed = frames(of: subviews, width: proposal.width ?? .infinity)
-        return CGSize(width: placed.map(\.maxX).max() ?? 0, height: placed.map(\.maxY).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (subview, frame) in zip(subviews, frames(of: subviews, width: bounds.width)) {
-            subview.place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                proposal: ProposedViewSize(frame.size)
-            )
-        }
-    }
-
-    private func frames(of subviews: Subviews, width: CGFloat) -> [CGRect] {
-        var placed: [CGRect] = []
-        var next = CGPoint.zero
-        var rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            if next.x > 0, next.x + size.width > width {
-                next = CGPoint(x: 0, y: next.y + rowHeight + spacing)
-                rowHeight = 0
-            }
-            placed.append(CGRect(origin: next, size: size))
-            next.x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-        }
-        return placed
-    }
-}

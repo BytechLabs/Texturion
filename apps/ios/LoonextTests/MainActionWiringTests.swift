@@ -83,8 +83,7 @@ final class MainActionWiringTests: XCTestCase {
                 text.contains(headerCircle),
                 "\(tab.path) still draws its own ink circle in the header"
             )
-            // An add circle is a plus in a 38pt frame. Tasks' list and board switcher
-            // also uses 38pt circles, and is not an add button.
+            // An add circle is a plus in a 38pt frame.
             XCTAssertFalse(
                 drawsPlusIn38ptCircle(text),
                 "\(tab.path) still draws its own 38pt add circle"

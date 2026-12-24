@@ -13,8 +13,11 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.contacts.ContactRow
 import com.loonext.android.features.tasks.SourceCallCard
 import com.loonext.android.features.tasks.TaskListRow
+import com.loonext.android.features.tasks.noTaskRowActions
+import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
+import java.time.ZonedDateTime
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,20 +82,17 @@ class SpokenTimeSemanticsTest {
 
     @Test fun `a task row speaks its due time, not 5m`() {
         show {
-            TaskListRow(
-                task = Task(
-                    id = "t1",
-                    company_id = "co",
-                    title = "Send the invoice",
-                    due_at = fiveMinutesAgo,
-                    created_by_user_id = "u1",
-                    created_at = "2026-01-01T00:00:00Z",
-                    updated_at = "2026-01-01T00:00:00Z",
-                ),
-                assigneeNames = emptyList(),
-                onClick = {},
-                onToggleDone = {},
+            val now = ZonedDateTime.now()
+            val task = Task(
+                id = "t1",
+                company_id = "co",
+                title = "Send the invoice",
+                due_at = fiveMinutesAgo,
+                created_by_user_id = "u1",
+                created_at = "2026-01-01T00:00:00Z",
+                updated_at = "2026-01-01T00:00:00Z",
             )
+            TaskListRow(task, time = taskWhen(task, now), now = now, actions = noTaskRowActions)
         }
         assertSpokenNotCompact()
     }

@@ -23,7 +23,6 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import com.loonext.android.core.model.JobPhotoLink
 
 /**
@@ -34,86 +33,44 @@ import com.loonext.android.core.model.JobPhotoLink
  */
 class TaskMutations(private val api: ApiClient) {
 
+    /** Up to [pages] pages of the list, as one. Its cursor is null when that was all of it. */
     suspend fun list(
         companyId: String,
         filters: TaskListFilters,
-        cursor: String?,
-        limit: Int = 25,
-    ): Page<Task> = api.get(
-        "/v1/tasks",
-        query = taskQueryParams(filters, cursor, limit),
-        companyId = companyId,
-    )
+        status: String,
+        pages: Int = 1,
+        cursor: String? = null,
+    ): Page<Task> {
+        val rows = mutableListOf<Task>()
+        var next = cursor
+        for (read in 1..pages) {
+            val page = api.get<Page<Task>>(
+                "/v1/tasks",
+                query = taskQueryParams(filters, status, next),
+                companyId = companyId,
+            )
+            rows += page.data
+            next = page.next_cursor
+            if (next == null) break
+        }
+        // A task changed between two reads can be on both pages.
+        return Page(rows.distinctBy { it.id }, next)
+    }
 
-    /**
-     * #478: one action, every task matching either explicit ids or the CURRENT
-     * filter.
-     *
-     * The filter branch sends the SAME field names GET /v1/tasks takes, because
-     * the server resolves them with the same query builder the list uses —
-     * "everything I am looking at" cannot mean something different here.
-     *
-     * There is no send action and there never can be: the server's zod enum and
-     * the SQL enum are the two gates, and this method has no way to express one.
-     */
-    suspend fun bulk(
-        companyId: String,
-        action: String,
-        ids: List<String>? = null,
-        filters: TaskListFilters? = null,
-        targetUserId: String? = null,
-        /** True when the caller means "unassign", which is a null the server needs. */
-        unassign: Boolean = false,
-        /** #693: for `set_priority`. */
-        priority: String? = null,
-        /** #693: for `add_label` / `remove_label`. */
-        tagId: String? = null,
-        /**
-         * #689 C: for `assign`, these people are ADDED to every selected task
-         * and nobody is removed. Wins over [targetUserId].
-         */
-        assigneeIds: List<String>? = null,
-    ): BulkTasksResult = api.post(
+    /** The whole open list, which is grouped by day only once all of it is here. */
+    suspend fun openTasks(companyId: String, filters: TaskListFilters = TaskListFilters()): Page<Task> =
+        list(companyId, filters, TaskStatus.OPEN, pages = MAX_OPEN_PAGES)
+
+    /** #478: one [change] to every task in [ids]. */
+    suspend fun bulk(companyId: String, ids: Collection<String>, change: BulkTaskChange): BulkTasksResult = api.post(
         "/v1/tasks/bulk",
         buildJsonObject {
-            put("action", action)
-            if (ids != null) {
-                putJsonArray("ids") { ids.forEach { add(it) } }
-            } else if (filters != null) {
-                putJsonObject("filter") {
-                    filters.status?.let { put("status", it) }
-                    filters.assignedUserId?.takeUnless { it == ASSIGNEE_ALL }
-                        ?.let { put("assigned_user_id", it) }
-                    if (filters.unassigned) put("unassigned", true)
-                    if (filters.overdue) put("overdue", true)
-                    filters.conversationId?.let { put("conversation_id", it) }
-                    filters.q?.let { put("q", it) }
-                    if (filters.priorities.isNotEmpty()) {
-                        putJsonArray("priority") { filters.priorities.forEach { add(it) } }
-                    }
-                    filters.tagId?.let { put("tag_id", it) }
-                    filters.dueBefore?.let { put("due_before", it) }
-                    filters.dueAfter?.let { put("due_after", it) }
-                    filters.contactId?.let { put("contact_id", it) }
-                    filters.createdBy?.let { put("created_by", it) }
-                    filters.source?.let { put("source", it) }
-                    filters.sourceLineId?.let { put("source_line_id", it) }
-                    if (filters.hasAttachments) put("has_attachments", true)
-                    if (filters.hasReferences) put("has_references", true)
-                    filters.confirmed?.let { put("confirmed", it) }
-                    filters.scheduled?.let { put("scheduled", it) }
-                    filters.dueOnBefore?.let { put("due_on_before", it) }
-                    filters.dueOnAfter?.let { put("due_on_after", it) }
-                }
-            }
-            // Explicit null is meaningful (unassign), so it is only written when
-            // the caller says so rather than whenever the id is absent.
-            if (assigneeIds != null) {
-                putJsonArray("assignee_ids") { assigneeIds.forEach { add(it) } }
-            } else if (targetUserId != null) put("target_user_id", targetUserId)
-            else if (unassign) put("target_user_id", JsonNull)
-            if (priority != null) put("priority", priority)
-            if (tagId != null) put("tag_id", tagId)
+            put("action", change.action)
+            putJsonArray("ids") { ids.forEach { add(it) } }
+            change.assigneeIds?.let { people -> putJsonArray("assignee_ids") { people.forEach { add(it) } } }
+            if (change.unassign) put("target_user_id", JsonNull)
+            change.priority?.let { put("priority", it) }
+            change.tagId?.let { put("tag_id", it) }
         },
         companyId = companyId,
     )
@@ -455,17 +412,6 @@ class TaskMutations(private val api: ApiClient) {
             companyId = companyId,
         )
 
-    suspend fun listLocated(
-        companyId: String,
-        filters: TaskListFilters,
-        cursor: String?,
-        limit: Int = 100,
-    ): Page<Task> = api.get(
-        "/v1/tasks",
-        query = taskQueryParams(filters, cursor, limit) + ("has_location" to "true"),
-        companyId = companyId,
-    )
-
     suspend fun sourceTasks(companyId: String, conversationId: String, messageId: String? = null, callId: String? = null): List<LinkedSourceTask> =
         api.get<Page<LinkedSourceTask>>(
             "/v1/conversations/$conversationId/tasks/source",
@@ -525,6 +471,19 @@ class TaskMutations(private val api: ApiClient) {
     )
 }
 
+private const val MAX_OPEN_PAGES = 10
+
+/** What POST /v1/tasks/bulk does to each task it is given. */
+data class BulkTaskChange(
+    val action: String,
+    /** For `assign`: these people are added, and nobody is taken off. */
+    val assigneeIds: List<String>? = null,
+    /** For `assign`: takes everyone off. */
+    val unassign: Boolean = false,
+    val priority: String? = null,
+    val tagId: String? = null,
+)
+
 @Serializable
 data class LinkedSourceTask(val id: String, val title: String, val done: Boolean)
 
@@ -541,102 +500,3 @@ data class TaskTagAdded(
 /** Adds `scope` to a patch/post body when the caller chose one. */
 internal fun withScope(body: JsonObject, scope: TaskScope?): JsonObject =
     if (scope == null) body else JsonObject(body + ("scope" to JsonPrimitive(scope.wire)))
-
-/**
- * Sequential multi-arm cursor pagination over GET /v1/tasks.
- *
- * Statusless tabs (Mine / All) have no all-statuses mode on the route, so
- * they run TWO status-scoped queries — the loader drains arm 0 (open) before
- * starting arm 1 (done), which keeps open rows listed before done rows.
- *
- * The dual-cursor invariant is structural here: each arm's cursor is only
- * ever passed back with that arm's own (immutable) filter set, and any filter
- * change builds a NEW loader — a cursor can never cross orderings.
- */
-class TaskListLoader(
-    private val mutations: TaskMutations,
-    private val companyId: String,
-    private val arms: List<TaskListFilters>,
-    private val limit: Int = 25,
-) {
-    private var armIndex = 0
-    private var cursor: String? = null
-    private var exhausted = arms.isEmpty()
-
-    val hasMore: Boolean get() = !exhausted
-
-    /** Load the next page (empty when everything is drained). */
-    suspend fun nextPage(): List<Task> {
-        while (!exhausted) {
-            val page = mutations.list(companyId, arms[armIndex], cursor, limit)
-            if (page.next_cursor != null) {
-                cursor = page.next_cursor
-            } else if (armIndex + 1 < arms.size) {
-                armIndex++
-                cursor = null
-            } else {
-                exhausted = true
-            }
-            if (page.data.isNotEmpty()) return page.data
-            // An empty page with a follow-up arm: keep going so "Load more"
-            // never returns nothing while rows still exist in the next arm.
-        }
-        return emptyList()
-    }
-}
-
-/**
- * Drain EVERY page of located tasks so the map plots all pins, not just the
- * first page (web parity: map-view's useAllTasks + flattenPages). One filter
- * set for the whole drain, so the cursor is always passed back with the exact
- * params that minted it. The page cap is a runaway guard, not a depth anyone
- * should reach (40 × 100 rows); the id de-dupe absorbs rows that shift pages
- * while a drain is in flight.
- */
-internal data class TaskMapRows(val located: List<Task>, val total: Int?)
-
-internal suspend fun drainLocatedTasks(
-    mutations: TaskMutations,
-    companyId: String,
-    assigneeUserId: String?,
-    unassigned: Boolean,
-    due: DueChip? = null,
-    q: String? = null,
-    extra: TaskExtraFilters = TaskExtraFilters(),
-    mapDay: java.time.LocalDate? = null,
-    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
-): TaskMapRows {
-    // ASSIGNEE_ALL is UI sugar meaning "no assignee pin" (taskQueryParams
-    // parity) — normalize it away before it reaches the wire.
-    val assignee = assigneeUserId?.takeUnless { it == ASSIGNEE_ALL }
-    val dueFilters = due?.let { dueChipFilters(it, java.time.Clock.system(zone)) }
-        ?: TaskListFilters(dueBefore = extra.dueBefore, dueAfter = extra.dueAfter)
-    val filters = dueFilters.copy(
-        status = extra.statusOnly,
-        assignedUserId = assignee,
-        unassigned = unassigned,
-        q = q?.trim()?.ifEmpty { null },
-        priorities = TaskPriority.PICKER.filter { it in extra.priorities },
-        tagId = extra.tagId,
-        contactId = extra.contactId,
-        createdBy = extra.createdBy,
-        source = extra.source,
-        sourceLineId = extra.sourceLineId,
-        confirmed = if (extra.notConfirmed) false else null,
-        scheduled = extra.scheduled,
-        scheduleAfter = mapDay?.let { isoAtStartOfDay(it, zone) },
-        scheduleBefore = mapDay?.let { isoAtStartOfDay(it.plusDays(1), zone) },
-    )
-    val acc = mutableListOf<Task>()
-    var cursor: String? = null
-    var pages = 0
-    do {
-        val page = mutations.listLocated(companyId, filters, cursor)
-        acc += page.data
-        cursor = page.next_cursor
-        pages++
-    } while (cursor != null && pages < 40)
-    val total = mutations.list(companyId, filters.copy(includeCount = true, explicitScope = true,
-        assignedUserId = assignee ?: ASSIGNEE_ALL), cursor = null, limit = 1)
-    return TaskMapRows(acc.distinctBy { it.id }, total.total_count.takeUnless { cursor != null })
-}
