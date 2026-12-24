@@ -28,9 +28,7 @@ struct TaskNoteComposer: View {
     @Environment(\.appLocale) private var appLocale
 
     private var maxLength: Int { conversationId == nil ? commentBodyMax : noteBodyMax }
-    /// Only a note in a conversation can be files with nothing written.
-    private var canSendFilesAlone: Bool { conversationId != nil || noteMissingFiles != nil }
-    private var isEmpty: Bool { body_.isBlank && (staged.isEmpty || !canSendFilesAlone) }
+    private var isEmpty: Bool { body_.isBlank && staged.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

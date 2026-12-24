@@ -1,5 +1,6 @@
 package com.loonext.android.features.compose
 
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import android.Manifest
 import com.loonext.android.ui.common.EmptyStateSize
@@ -894,13 +895,8 @@ fun ThreadComposer(
     }
 
     if (confirmCollision) {
-        val secondsAgo = lastOutbound?.created_at
-            ?.let {
-                runCatching {
-                    java.time.Duration.between(java.time.Instant.parse(it), java.time.Instant.now())
-                        .seconds
-                }.getOrDefault(0L)
-            }
+        val secondsAgo = parseServerTime(lastOutbound?.created_at)
+            ?.let { java.time.Duration.between(it, java.time.Instant.now()).seconds }
             ?.coerceAtLeast(0L) ?: 0L
         ConfirmDialog(
             title = t("thread.collisionTitle"),

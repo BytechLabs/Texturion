@@ -1,6 +1,7 @@
 package com.loonext.android.features.calls
 
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
@@ -140,7 +141,6 @@ import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -1037,7 +1037,7 @@ private fun OngoingCallRow(
 @Composable
 private fun OngoingTicker(anchorIso: String, color: Color, modifier: Modifier = Modifier) {
     val anchorMs = remember(anchorIso) {
-        runCatching { Instant.parse(anchorIso).toEpochMilli() }.getOrNull()
+        parseServerTime(anchorIso)?.toEpochMilli()
     } ?: return
     var elapsedMs by remember(anchorIso) {
         mutableStateOf((System.currentTimeMillis() - anchorMs).coerceAtLeast(0L))
@@ -1472,9 +1472,8 @@ private fun groupByDay(
 }
 
 private fun dayLabel(iso: String, today: LocalDate, locale: String? = null): String {
-    val date = runCatching {
-        Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalDate()
-    }.getOrNull() ?: return AppStrings.translate(locale, "contactsTasks.earlier")
+    val date = parseServerTime(iso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+        ?: return AppStrings.translate(locale, "contactsTasks.earlier")
     return when {
         date == today -> AppStrings.translate(locale, "contactsTasks.today")
         date == today.minusDays(1) ->

@@ -46,6 +46,7 @@ import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
 
@@ -90,19 +91,15 @@ internal fun DueSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf(
-                    "contactsTasks.today" to today,
-                    "contactsTasks.tomorrow" to today.plusDays(1),
-                    "contactsTasks.nextWeek" to mondayOf(today).plusWeeks(1),
-                ).forEach { (label, day) ->
+                quickDueDays(today).forEach { (choice, day) ->
                     SecondaryButton(
                         onClick = {
                             haptics.tap()
-                            close(TaskDue(day, time))
+                            close(dueOnDay(day, time, LocalDateTime.now()))
                         },
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(t(label)) }
+                    ) { Text(t(choice.labelKey)) }
                 }
             }
             DatePicker(

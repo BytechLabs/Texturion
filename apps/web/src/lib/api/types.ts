@@ -1335,7 +1335,7 @@ export interface TaskFeedPerson {
   display_name: string | null;
 }
 
-/** A file on a task comment. */
+/** A file on a comment or a note in a task's activity. */
 export interface TaskCommentFile {
   id: string;
   file_name: string | null;
@@ -1427,6 +1427,7 @@ export type TaskFeedItem =
       id: string;
       body: string;
       author: TaskFeedPerson | null;
+      attachments: TaskCommentFile[];
       created_at: string;
     }
   | {

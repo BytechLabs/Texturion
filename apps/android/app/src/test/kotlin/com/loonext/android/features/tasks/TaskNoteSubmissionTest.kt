@@ -98,11 +98,11 @@ class TaskNoteSubmissionTest {
                 return accepted
             }
 
-            assertFalse("a photo needs a note to go to", send(noteMissingFiles = null))
+            assertTrue("a photo can be posted on its own", send(noteMissingFiles = null))
             assertTrue(send(noteMissingFiles = "n1"))
             draft.onTextChange("Second visit")
             assertTrue(send(noteMissingFiles = "n1"))
-            assertEquals(listOf("n1", null), sent.map(TaskNoteDraft::addTo))
+            assertEquals(listOf(null, "n1", null), sent.map(TaskNoteDraft::addTo))
         } finally {
             Dispatchers.resetMain()
         }

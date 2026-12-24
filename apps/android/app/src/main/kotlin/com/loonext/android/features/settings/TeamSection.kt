@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.InlineError
@@ -79,7 +80,7 @@ private fun expiryDate(iso: String): String =
     TimestampFormat.label(iso, TimestampFormat.Style.LONG).ifEmpty { iso }
 
 private fun isExpired(invite: Invite, now: Instant = Instant.now()): Boolean =
-    runCatching { Instant.parse(invite.expires_at) }.getOrNull()?.isBefore(now) != false
+    parseServerTime(invite.expires_at)?.isBefore(now) != false
 
 /**
  * #315: every role names itself. The `else -> "Member"` this replaced was a

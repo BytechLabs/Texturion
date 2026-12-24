@@ -273,7 +273,7 @@ internal fun TaskNote(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SecondaryButton(
-                        enabled = !saving && editing.isNotBlank(),
+                        enabled = !saving && (editing.isNotBlank() || item.attachments.isNotEmpty()),
                         onClick = { change { mutations.editComment(companyId, taskId, item.id, editing.trim()) } },
                         compact = true,
                     ) { Text(t("contactsTasks.commentSave")) }

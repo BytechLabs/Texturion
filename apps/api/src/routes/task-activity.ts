@@ -8,7 +8,7 @@
  *          { data, next_cursor }. Each item is one of
  *            { kind: "event",   id, event, from, to, from_user, to_user, actor, created_at }
  *            { kind: "comment", id, body, author, edited_at, attachments, created_at }
- *            { kind: "note",    id, body, author, created_at }
+ *            { kind: "note",    id, body, author, attachments, created_at }
  *            { kind: "reference", id, direction: "in" | "out", source_kind:
  *              "note" | "task_description" | "task_comment", target_kind?,
  *              conversation_id, contact: {id, name} | null,
@@ -23,7 +23,8 @@
  *          are user ids and `from_user` / `to_user` carry the names
  *          (`assignee_added` has a `to`, `assignee_removed` a `from`).
  *   POST   /v1/tasks/:id/comments            N: { body, mention_user_ids? } -> 201 the
- *          comment. Commenting subscribes the author; every id in
+ *          comment. `body` is "" for a comment that is only its files.
+ *          Commenting subscribes the author; every id in
  *          mention_user_ids (up to 10, teammates who can see the task) is
  *          subscribed too, even if they had unfollowed, and is pushed a mention.
  *          The task's other followers are pushed the comment (#689 D).
@@ -76,10 +77,10 @@ type Db = ReturnType<typeof getDb>;
 const COMMENT_BODY_MAX = 4000;
 
 const commentSchema = z.object({
+  /** Empty when the comment is only its files, which upload after it (POST /v1/attachments). */
   body: z
     .string()
     .trim()
-    .min(1, "body: write something.")
     .max(COMMENT_BODY_MAX, `body: at most ${COMMENT_BODY_MAX} characters.`),
   /** Teammates named in the comment (#689 D). The client sends ids, like a note's mentions. */
   mention_user_ids: z.array(z.uuid()).max(10).optional(),
@@ -141,24 +142,24 @@ const personOf = (people: Map<string, Person>, id: string | null): Person | null
   return people.get(id) ?? { user_id: id, display_name: null };
 };
 
-async function loadCommentFiles(
+async function loadFiles(
   db: Db,
   companyId: string,
-  commentIds: string[],
+  ownerIds: string[],
 ): Promise<Map<string, FileRef[]>> {
   const files = new Map<string, FileRef[]>();
-  if (commentIds.length === 0) return files;
+  if (ownerIds.length === 0) return files;
   const rows = unwrap<(FileRef & { owner_id: string })[]>(
     await db
       .from("attachments")
       .select("id,owner_id,file_name,content_type,size_bytes,created_at")
       .eq("company_id", companyId)
-      .eq("owner_type", "task_comment")
-      .in("owner_id", commentIds)
+      .in("owner_type", ["task_comment", "note"])
+      .in("owner_id", ownerIds)
       .is("deleted_at", null)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true }),
-    "task comment files",
+    "task activity files",
   );
   for (const row of rows) {
     const { owner_id, ...file } = row;
@@ -229,6 +230,7 @@ function shapeItems(
       id: row.id,
       body: row.detail.body,
       author: personOf(people, row.user_id),
+      attachments: files.get(row.id) ?? [],
       created_at: row.at,
     };
   });
@@ -312,7 +314,7 @@ async function commentItem(
 ): Promise<Record<string, unknown>> {
   const [people, files] = await Promise.all([
     loadPeople(db, [row.author_user_id]),
-    loadCommentFiles(db, companyId, [row.id]),
+    loadFiles(db, companyId, [row.id]),
   ]);
   return shapeItems(
     [
@@ -385,10 +387,12 @@ taskActivityRoutes.get(
     }
     const [people, files] = await Promise.all([
       loadPeople(db, userIds),
-      loadCommentFiles(
+      loadFiles(
         db,
         companyId,
-        pageRows.filter((row) => row.kind === "comment").map((row) => row.id),
+        pageRows
+          .filter((row) => row.kind === "comment" || row.kind === "note")
+          .map((row) => row.id),
       ),
     ]);
 
