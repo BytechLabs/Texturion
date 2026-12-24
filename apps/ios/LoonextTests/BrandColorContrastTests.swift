@@ -146,7 +146,7 @@ final class BrandColorContrastTests: XCTestCase {
                 BrandColor.paperFixed, "paperFixed",
                 on: BrandColor.inkFixed, "inkFixed", floor: aa, dark: dark
             )
-            // `FilledButtonStyle`.
+            // `CapsuleButtonStyle`.
             assertReadable(BrandColor.paper, "paper", on: BrandColor.ink, "ink", floor: aa, dark: dark)
             assertReadable(
                 BrandColor.paper, "paper",

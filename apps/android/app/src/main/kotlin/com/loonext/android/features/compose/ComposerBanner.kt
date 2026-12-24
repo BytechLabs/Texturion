@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +25,7 @@ import com.loonext.android.features.settings.MAX_CAP_MULTIPLIER
 import com.loonext.android.features.settings.SettingsRoleGate
 import com.loonext.android.features.settings.normalizeCapMultiplier
 import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.OutlinedButton
 import kotlin.math.floor
 
 private val PAYMENT_FAILED = setOf(SubscriptionStatus.PAST_DUE, SubscriptionStatus.UNPAID)

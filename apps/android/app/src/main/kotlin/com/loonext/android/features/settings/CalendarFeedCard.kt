@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +31,7 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberHaptics

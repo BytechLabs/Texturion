@@ -12,7 +12,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.features.inbox.bulkResultMessage
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.announcesChanges
 
 private val BUTTON_PADDING = PaddingValues(horizontal = 16.dp)

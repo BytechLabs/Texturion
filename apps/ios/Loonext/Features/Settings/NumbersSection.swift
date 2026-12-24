@@ -472,7 +472,7 @@ private struct NumberCard: View {
                 Button(AppStrings.translate(appLocale, "settingsMore.chooseNumber")) {
                     choosing = true
                 }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .padding(.top, 8)
             }
         }
@@ -962,7 +962,7 @@ private struct AddNumberCard: View {
                         error = nil
                         picking = true
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                 }
                 .sheet(isPresented: $picking) {
                     NumberPickerSheet(

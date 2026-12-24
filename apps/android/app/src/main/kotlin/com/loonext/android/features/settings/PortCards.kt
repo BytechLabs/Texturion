@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +44,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.RejectionDomain
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage

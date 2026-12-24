@@ -134,7 +134,7 @@ struct RegistrationSteps: View {
                     Button(
                         text(submitting ? "settingsMore.resubmitting" : "settingsMore.resubmitNoChanges")
                     ) { resubmit() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.secondary)
                         .disabled(submitting)
                         .padding(.top, 8)
                 }
@@ -256,7 +256,7 @@ private struct SolePropOtpRow: View {
                 resending ? "settingsMore.sending" : "settingsMore.resendPin"
             )
         ) { resend() }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
             .disabled(verifying || resending)
             .padding(.top, 6)
         InlineError(error)

@@ -155,7 +155,7 @@ struct HeldNumbersCard: View {
                     AppStrings.translate(appLocale, "settings.heldGetInTouch"),
                     value: SettingsSection.help
                 )
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .padding(.top, 10)
             }
         }
@@ -195,7 +195,7 @@ struct HeldNumbersCard: View {
                     confirming = row
                 }
                 .font(.golos(13, weight: .semibold))
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .disabled(pending)
             }
         }

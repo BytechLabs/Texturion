@@ -13,7 +13,6 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +32,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.JobPhotoLink
 import com.loonext.android.features.settings.copyToClipboard
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.absoluteTime
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage

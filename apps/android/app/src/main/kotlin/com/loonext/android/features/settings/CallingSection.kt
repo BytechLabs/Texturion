@@ -3,6 +3,7 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Column
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.ConfirmDialog
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem

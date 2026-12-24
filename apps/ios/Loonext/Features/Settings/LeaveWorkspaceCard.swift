@@ -32,7 +32,7 @@ struct LeaveWorkspaceCard: View {
             )
         ) {
             Button(t("settings.leaveAction")) { confirming = true }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .disabled(leaving)
             InlineError(error)
         }

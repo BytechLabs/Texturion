@@ -170,7 +170,7 @@ struct CalendarFeedCard: View {
                     copied = true
                     Haptics.confirm()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 Button(t("calendarFeed.done")) {
                     url = nil
                     copied = false
@@ -203,7 +203,7 @@ struct CalendarFeedCard: View {
             }
             HStack(spacing: 16) {
                 Button(t("calendarFeed.rotate")) { Task { await mint() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .disabled(working)
                 // Plain rather than bordered: turning it off is the quiet
                 // option on a card whose subject is having one.

@@ -340,7 +340,7 @@ private struct ThreadBody: View {
                         AppStrings.translate(appLocale, "thread.backToInbox"),
                         action: onBack
                     )
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -375,17 +375,17 @@ private struct ThreadBody: View {
             Button(Toast.undoLabel(appLocale)) {
                 controller.restoreConversation()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
             // #710/#735: the native Trash.
             Button(AppStrings.translate(appLocale, "trash.viewTrash")) {
                 AppRouter.shared.openTrash = true
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
             Button(
                 AppStrings.translate(appLocale, "thread.backToInbox"),
                 action: onBack
             )
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

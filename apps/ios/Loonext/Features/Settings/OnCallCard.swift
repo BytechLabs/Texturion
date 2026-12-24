@@ -140,9 +140,12 @@ struct OnCallCard: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(BrandColor.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain)
                     .disabled(busy || roster.isEmpty)
                     .padding(.top, 6)
                 }

@@ -294,7 +294,7 @@ struct RegistrationForm: View {
                 .disabled(saving)
             } else {
                 Button(openLabel) { isOpen = true }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

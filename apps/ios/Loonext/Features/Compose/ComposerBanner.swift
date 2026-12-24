@@ -359,7 +359,7 @@ struct ComposerBannerCard: View {
         let label = AppStrings.translate(appLocale, action.labelKey)
         if isFirst {
             Button(label, action: action.run)
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .frame(minHeight: 44)
                 .disabled(!action.isEnabled)
         } else {

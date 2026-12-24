@@ -109,7 +109,7 @@ struct WebsiteWidgetCard: View {
                     Haptics.tap()
                     open = true
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
             } else if let snippet = key {
                 loaded(widgetSnippet(key: snippet, locale: company.locale))
             } else {

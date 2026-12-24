@@ -72,7 +72,7 @@ struct ShareJobPhotos: View {
                     )
                     .font(.golos(13))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .disabled(busy)
                 .padding(.top, 8)
             }
@@ -106,7 +106,7 @@ struct ShareJobPhotos: View {
                     )
                         .font(.golos(12.5))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
             }
 
             Button {

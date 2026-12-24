@@ -123,7 +123,7 @@ struct GreetingRecorderControls: View {
     @ViewBuilder
     private var startButtons: some View {
         Button(t(hasEarlier ? "settingsMore.recordAnother" : use.recordKey)) { record() }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
         Button(t("settingsMore.recordOnPhone")) {
             callError = nil
             phoneCall = PhoneCall(name: suggestedName)

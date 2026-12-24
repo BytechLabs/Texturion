@@ -82,7 +82,7 @@ struct ConfirmSheet<Extra: View>: View {
             HStack {
                 if !dismissText.isEmpty {
                     Button(dismissText) { onDismiss() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.secondary)
                         .disabled(pending)
                 }
                 Spacer()

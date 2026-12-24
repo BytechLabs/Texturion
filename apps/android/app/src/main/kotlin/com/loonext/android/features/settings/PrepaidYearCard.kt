@@ -3,7 +3,6 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +22,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.PrepayOffer
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.userMessage
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException

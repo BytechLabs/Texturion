@@ -34,8 +34,7 @@ struct ProfileSectionView: View {
                 AppStrings.translate(appLocale, "settingsMore.signOutThisDevice"),
                 role: .destructive
             ) { onSignOut() }
-                .buttonStyle(.bordered)
-                .tint(BrandColor.destructive)
+                .buttonStyle(.secondary(BrandColor.destructive))
         }
         // #406: here because every role can open this screen. Workspace settings
         // are for owners and admins only. An owner leaving would strand a
@@ -184,7 +183,7 @@ private struct ChangeEmailBlock: View {
             Button(AppStrings.translate(appLocale, "settingsMore.changeEmail")) {
                 editing = true
             }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 TextField(
@@ -268,7 +267,7 @@ private struct ChangePasswordBlock: View {
                 )) {
                     editing = true
                 }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                 if let linkedAccountsName {
                     ReadOnlyLine(
                         AppStrings.translate(

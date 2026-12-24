@@ -95,7 +95,7 @@ struct ContactFieldsCard: View {
                 draft.append(ContactFieldDef(kind: "text"))
                 freshKeys.insert(draft.count - 1)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
         }
 
         if draft.count >= cap {

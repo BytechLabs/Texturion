@@ -258,7 +258,7 @@ struct TrashRowView: View {
                     Text(AppStrings.translate(appLocale, "trash.restore"))
                         .frame(minHeight: 32)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.secondary)
                 .accessibilityLabel(
                     AppStrings.translate(appLocale, "trash.restoreAria", ["what": subject])
                 )

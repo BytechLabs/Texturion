@@ -88,7 +88,7 @@ struct ReminderRulesCard: View {
                     return copy
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
         }
     }
 
@@ -118,7 +118,7 @@ struct ReminderRulesCard: View {
                     )
                 )
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
         }
     }
 

@@ -90,13 +90,13 @@ struct OwnershipPrompt: View {
                         Button(AppStrings.translate(appLocale, "settingsMore.askTakeOver")) {
                             confirmingClaim = true
                         }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.secondary)
                             .disabled(busy)
                     }
                     if let cancelLabel = handoverPromptCancelLabel(kind, locale: appLocale),
                        current.canCancel {
                         Button(cancelLabel) { cancel() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.secondary)
                             .disabled(busy)
                     }
                 }

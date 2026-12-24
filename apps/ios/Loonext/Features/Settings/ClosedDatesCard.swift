@@ -70,7 +70,7 @@ struct ClosedDatesCard: View {
                 )
             } else if canEdit {
                 Button(t("settings.closedDatesAdd")) { adding = true }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .disabled(saving)
             } else if upcoming.isEmpty {
                 ReadOnlyLine(t("settings.closedDatesEmpty"))

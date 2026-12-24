@@ -660,7 +660,7 @@ private struct AskForPaymentSheet: View {
 
             HStack {
                 Button(AppStrings.translate(appLocale, "common.cancel")) { onDismiss() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .disabled(sending)
                 Spacer()
                 Button(sendLabel) { send() }

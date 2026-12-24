@@ -480,8 +480,7 @@ private struct AfterHoursCard: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Button(t("settings.afterHoursSetHours"), action: onOpenHours)
-                    .buttonStyle(.bordered)
-                    .tint(BrandColor.olive)
+                    .buttonStyle(.secondary)
                     .padding(.top, 8)
             }
         }
@@ -787,8 +786,7 @@ private struct CallerIdCard: View {
                     error = nil
                     editing = true
                 }
-                .buttonStyle(.bordered)
-                .tint(BrandColor.olive)
+                .buttonStyle(.secondary)
                 .disabled(saving)
             }
         }
@@ -813,7 +811,7 @@ private struct CallerIdCard: View {
                     .buttonStyle(.filled)
                     .disabled(saving || draftInvalid)
                 Button(t("common.cancel")) { editing = false }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .disabled(saving)
             }
             .padding(.top, 6)

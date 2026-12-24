@@ -103,7 +103,7 @@ struct ScheduleDecisionsSection: View {
             }
             Button(text("calendarFeed.openTask")) { AppRouter.shared.openTaskId = decision.task.id }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.secondary)
         .disabled(pendingId != nil)
     }
 

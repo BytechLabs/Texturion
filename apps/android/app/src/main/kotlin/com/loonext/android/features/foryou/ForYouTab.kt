@@ -8,6 +8,7 @@ import com.loonext.android.ui.common.InitialsAvatar
 import androidx.compose.material.icons.outlined.TaskAlt
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.EmptyState
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.SkeletonList
@@ -130,7 +131,6 @@ import com.loonext.android.core.model.SpamReviewItem
 import com.loonext.android.core.model.forYouHeadlineWork
 import com.loonext.android.core.model.spamReviewReason
 import kotlinx.coroutines.launch
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonPrimitive

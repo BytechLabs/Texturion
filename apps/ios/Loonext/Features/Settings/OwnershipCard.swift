@@ -253,7 +253,7 @@ struct OwnershipCard: View {
                         : target.display_name
                 )
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
             .disabled(busy || offerTo == nil)
         }
     }
@@ -267,7 +267,7 @@ struct OwnershipCard: View {
             Button(AppStrings.translate(appLocale, "settingsMore.askTakeOver")) {
                 confirming = HandoverConfirm(kind: HandoverKind.claim, who: "")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.secondary)
             .disabled(busy)
         }
     }
@@ -523,7 +523,7 @@ private struct PendingHandoverNotice: View {
                                     locale: appLocale
                                 )
                             ) { onCancel() }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.secondary)
                                 .disabled(busy)
                         }
                     }

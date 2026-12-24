@@ -1,5 +1,6 @@
 package com.loonext.android.features.contacts
 
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
@@ -45,7 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.timezoneProvenanceLabel

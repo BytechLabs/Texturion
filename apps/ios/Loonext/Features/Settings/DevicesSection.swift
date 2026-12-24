@@ -133,7 +133,7 @@ private struct MyDevicesCard: View {
 
                 if others > 0 {
                     Button(t("settings.devicesSignOutEverywhere")) { confirmingAll = true }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.secondary)
                         .disabled(busy)
                         .padding(.top, 12)
                         .frame(maxWidth: .infinity, alignment: .leading)

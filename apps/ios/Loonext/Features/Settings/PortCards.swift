@@ -187,7 +187,7 @@ struct PortsBlock: View {
                 Button(AppStrings.translate(appLocale, "settingsMore.startTransfer")) {
                     starting = true
                 }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
             }
             .sheet(isPresented: $starting) {
                 StartPortSheet(scope: scope, company: company) {

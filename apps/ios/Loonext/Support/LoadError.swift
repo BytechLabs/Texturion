@@ -27,7 +27,8 @@ struct LoadError: View {
 
     private var retry: some View {
         Button(AppStrings.translate(appLocale, "common.retry")) { onRetry() }
-            .buttonStyle(.bordered)
+            .font(variant == .inline ? .golos(13, weight: .medium) : .body)
+            .buttonStyle(.secondary)
             .controlSize(variant == .inline ? .small : .regular)
     }
 

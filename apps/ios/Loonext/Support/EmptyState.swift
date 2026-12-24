@@ -61,7 +61,7 @@ struct EmptyState: View {
             }
             if let actionTitle, let action {
                 Button(actionTitle) { action() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .padding(.top, 4)
             }
         }

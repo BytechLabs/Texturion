@@ -1,6 +1,5 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -22,7 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -42,6 +40,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
@@ -98,8 +97,6 @@ internal fun DueSheet(
                             haptics.tap()
                             close(dueOnDay(day, time, LocalDateTime.now()))
                         },
-                        // The usual hairline can't be seen on a sheet in dark.
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { Text(t(choice.labelKey)) }
