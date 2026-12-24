@@ -108,7 +108,7 @@ struct TaskCrew: Codable, Equatable, Sendable {
     let assignee_ids: [String]
 }
 
-struct TaskReminder: Codable, Equatable, Sendable {
+struct ReminderChoice: Codable, Equatable, Sendable {
     let task_id: String
     let on: Bool
 }
@@ -118,7 +118,7 @@ struct BookingChange: Codable, Equatable, Sendable {
     var remove: [String] = []
     /// Only in what the server returns for Undo: who was on each task before.
     var assignees: [TaskCrew]? = nil
-    var reminders: [TaskReminder]? = nil
+    var reminders: [ReminderChoice]? = nil
 }
 
 struct BookingsRequest: Encodable, Sendable {
@@ -128,7 +128,7 @@ struct BookingsRequest: Encodable, Sendable {
     let save: [SavedBooking]
     let remove: [String]
     let assignees: [TaskCrew]?
-    let reminders: [TaskReminder]?
+    let reminders: [ReminderChoice]?
 
     init(day: String, task: String?, change: BookingChange) {
         self.day = day
@@ -318,7 +318,7 @@ extension PlannerWeek {
             }
         }
         if let spareId { change.remove = [spareId] }
-        if let remind = choice.remind { change.reminders = [TaskReminder(task_id: choice.taskId, on: remind)] }
+        if let remind = choice.remind { change.reminders = [ReminderChoice(task_id: choice.taskId, on: remind)] }
         return change
     }
 

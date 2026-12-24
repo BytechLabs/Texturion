@@ -183,7 +183,7 @@ final class PlannerDataTests: XCTestCase {
         var choice = choice("roof", ["ana"], ["2026-12-24"])
         XCTAssertNil(makeWeek().change(for: choice).reminders)
         choice.remind = false
-        XCTAssertEqual(makeWeek().change(for: choice).reminders, [TaskReminder(task_id: "roof", on: false)])
+        XCTAssertEqual(makeWeek().change(for: choice).reminders, [ReminderChoice(task_id: "roof", on: false)])
     }
 
     func testTheWeekShowsAChangeBeforeTheServerAnswers() {
@@ -226,7 +226,7 @@ final class PlannerDataTests: XCTestCase {
         let saved = try JSONDecoder().decode(SavedBookings.self, from: Data(json.utf8))
         XCTAssertEqual(saved.correction?.body, "Your visit moved.")
         let again = BookingsRequest(day: "2026-12-21", task: nil, change: saved.undo)
-        XCTAssertEqual(again.reminders, [TaskReminder(task_id: "roof", on: true)])
+        XCTAssertEqual(again.reminders, [ReminderChoice(task_id: "roof", on: true)])
     }
 
     func testAWarningThisVersionDoesNotKnowSaysNothing() {
