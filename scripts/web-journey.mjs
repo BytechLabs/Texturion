@@ -353,16 +353,16 @@ async function checkJourney(page, web, api, telnyx) {
     await inbox.setViewportSize({ width: 390, height: 640 });
     await incomingMessage.click({ button: "right" });
     await inbox.getByRole("menuitem", { name: "Make a task" }).click();
-    const taskForm = inbox.getByRole("dialog", { name: "Make a task" });
-    await taskForm.getByLabel("Task", { exact: true }).fill(task);
+    const taskForm = inbox.getByRole("dialog", { name: "New task" });
+    await taskForm.getByLabel("What needs doing?", { exact: true }).fill(task);
     const taskUrl = new URL("/v1/tasks", api).href;
     const [created] = await Promise.all([
       inbox.waitForResponse((response) => response.request().method() === "POST" && response.url() === taskUrl),
-      taskForm.getByRole("button", { name: "Create", exact: true }).click(),
+      taskForm.getByRole("button", { name: "Create task", exact: true }).click(),
     ]);
     assert.equal(created.status(), 201);
     assert.equal((await created.json()).title, task);
-    await inbox.getByText("Made a task from this message.", { exact: true }).waitFor();
+    await inbox.getByText("Task created.", { exact: true }).waitFor();
     await taskForm.waitFor({ state: "hidden" });
 
     await inbox.setViewportSize({ width: 320, height: 640 });
