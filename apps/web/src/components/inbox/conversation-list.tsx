@@ -26,6 +26,8 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { LoadError } from "@/components/ui/load-error";
 
 import { BulkBar } from "./bulk-bar";
+import type { RowPlace } from "./use-flip-rows";
+import { useFlipRows } from "./use-flip-rows";
 import { useInboxShortcuts } from "./use-inbox-shortcuts";
 import { ConversationRow } from "./conversation-row";
 import {
@@ -39,64 +41,21 @@ const COMPACT_ROW_ESTIMATE = 56;
 const PREVIEW_ROW_ESTIMATE = 80;
 
 /**
- * FLIP the rows that moved (G4: realtime re-sort animated, subtle). Runs
- * against the virtualizer's absolute offsets: any row whose offset changed
- * since the last layout animates from its old position over 200ms ease-out.
- *
- * `prefers-reduced-motion` must be checked in JS here: this is a scripted
- * WAAPI animation, which the globals.css media query does NOT zero (that rule
- * only affects CSS transitions/animations). When the viewer asked to reduce
- * motion — or WAAPI is unavailable — the offsets are still recorded so the
- * next real move animates correctly, but no animation plays now.
- */
-function useFlipRows(
-  rowElements: React.RefObject<Map<string, HTMLElement>>,
-  offsets: Map<string, number>,
-) {
-  const previous = useRef<Map<string, number>>(new Map());
-  useLayoutEffect(() => {
-    const prev = previous.current;
-    const animate = !prefersReducedMotion();
-    if (animate) {
-      for (const [id, offset] of offsets) {
-        const before = prev.get(id);
-        const el = rowElements.current.get(id);
-        if (
-          before !== undefined &&
-          before !== offset &&
-          el &&
-          typeof el.animate === "function"
-        ) {
-          el.animate(
-            [
-              { transform: `translateY(${before - offset}px)` },
-              { transform: "translateY(0px)" },
-            ],
-            { duration: 200, easing: "ease-out" },
-          );
-        }
-      }
-    }
-    previous.current = offsets;
-  }, [offsets, rowElements]);
-}
-
-/**
  * #11 exit animation: a leaving row (one an external status/spam/assign change
  * dropped from this filter) is captured as a "ghost" at its last on-screen
  * offset and rendered for 150ms playing the leave keyframe, while the real rows
  * FLIP up to close the gap. Ghosts live OUTSIDE the virtualizer's row set, so
  * the live render is never touched — worst case a ghost is skipped (today's
- * instant snap). Mirrors useFlipRows: rows + offsets are params, so their
+ * instant snap). Mirrors useFlipRows: rows + places are params, so their
  * per-render identity is expected (not a stale-closure hazard).
  */
 type RowGhost = { id: string; row: ConversationListItem; top: number };
 function useRowExit(
   rows: ConversationListItem[],
-  offsets: Map<string, number>,
+  places: ReadonlyMap<string, RowPlace>,
 ): RowGhost[] {
   const lastRows = useRef<Map<string, ConversationListItem>>(new Map());
-  const lastOffsets = useRef<Map<string, number>>(new Map());
+  const lastPlaces = useRef<ReadonlyMap<string, RowPlace>>(new Map());
   const [ghosts, setGhosts] = useState<RowGhost[]>([]);
 
   useLayoutEffect(() => {
@@ -104,8 +63,8 @@ function useRowExit(
     if (!prefersReducedMotion()) {
       const leaving: RowGhost[] = [];
       for (const [id, row] of lastRows.current) {
-        // Only rows that were actually on screen (had an offset) can ghost.
-        const top = lastOffsets.current.get(id);
+        // Only rows that were actually on screen can ghost.
+        const top = lastPlaces.current.get(id)?.start;
         if (!current.has(id) && top !== undefined) leaving.push({ id, row, top });
       }
       if (leaving.length > 0) {
@@ -122,8 +81,8 @@ function useRowExit(
       }
     }
     lastRows.current = current;
-    lastOffsets.current = offsets;
-  }, [rows, offsets]);
+    lastPlaces.current = places;
+  }, [rows, places]);
 
   return ghosts;
 }
@@ -227,14 +186,13 @@ export function ConversationList({
 
   const virtualItems = virtualizer.getVirtualItems();
 
-  // FLIP: current offsets per conversation id.
-  const offsets = new Map<string, number>();
+  const places = new Map<string, RowPlace>();
   for (const item of virtualItems) {
     const row = rows[item.index];
-    if (row) offsets.set(row.id, item.start);
+    if (row) places.set(row.id, item);
   }
-  useFlipRows(rowElements, offsets);
-  const ghosts = useRowExit(rows, offsets);
+  useFlipRows(rowElements, places);
+  const ghosts = useRowExit(rows, places);
   const focus = useInboxFocus();
   useEffect(() => {
     const request = focus?.current;
@@ -266,8 +224,9 @@ export function ConversationList({
     }
   }, [lastIndex, rows.length, query]);
 
-  // Skeleton on FIRST load only (G4) — realtime updates never skeleton.
-  if (query.isPending) return <InboxListSkeleton />;
+  // Skeleton on FIRST load only (G4) — realtime updates never skeleton. The pinned
+  // rows go on top, so showing the others first would move them.
+  if (query.isPending || pinnedQuery.isLoading) return <InboxListSkeleton />;
 
   // #299: DATA OUTRANKS THE ERROR CARD. React Query keeps the last successful
   // pages when a refetch fails, and this branch threw them away — so a network
