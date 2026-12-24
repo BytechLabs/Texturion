@@ -1818,17 +1818,8 @@ export interface OffboardResult {
  */
 export interface AuditEntry {
   id: string;
-  /** Null when the system acted (a scheduled job, a provider webhook). */
-  actor_user_id: string | null;
-  actor_name: string | null;
-  actor_ip: string | null;
-  /** Dotted `subject.verb`, e.g. "member.role_changed". */
-  action: string;
-  target_type: string;
-  target_id: string | null;
-  /** Shape of the change — never message bodies or customer content. */
-  before: Record<string, unknown>;
-  after: Record<string, unknown>;
+  /** What happened, in one sentence in the language that was asked for. */
+  summary: string;
   occurred_at: string;
 }
 

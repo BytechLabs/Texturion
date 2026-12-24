@@ -42,6 +42,7 @@ import type { CompanyAiSettings } from '../ai/settings';
 import { capture } from "../analytics/posthog";
 import { auditDiff } from "../audit/diff";
 import { recordAuditFromRequest } from "../audit/log";
+import { WRITTEN_SETTINGS } from "../audit/setting-names";
 import { alertProhibitedCategory } from "../messaging/aup-signup-screen";
 import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
@@ -823,22 +824,30 @@ const aiSettingsSchema = z
  * the diff can report set/cleared/edited (see `textKeys` at the call site) —
  * the words themselves never enter the log.
  */
-const AUDITED_COMPANY_SETTINGS = [
+export const AUDITED_COMPANY_SETTINGS = [
   "name",
   "timezone",
   "country",
   "requested_area_code",
+  "chosen_number_e164",
   "us_texting_enabled",
-  "aup_accepted",
+  "locale",
+  "signup_source",
+  "business_hours",
+  "business_hours_exceptions",
   "away_enabled",
   "away_message",
-  "business_hours",
   // #232: "why did our website leads stop reaching the sales line" has one
   // honest answer only if the log says who repointed it and when.
   "widget_number_id",
   "mctb_enabled",
   "mctb_message",
+  "emergency_keyword_enabled",
+  "emergency_reply_enabled",
+  "emergency_keywords",
   "emergency_message",
+  "lead_chase_enabled",
+  "lead_chase_crew_enabled",
   "voicemail_greeting",
   "voicemail_greeting_id",
   // #278: which calls reach a person after hours is exactly the kind of change
@@ -850,17 +859,20 @@ const AUDITED_COMPANY_SETTINGS = [
   // both questions whose answer is a settings change somebody made.
   "ring_strategy",
   "ring_seconds",
-  "voicemail_enabled",
-  "caller_id_name",
-  "caller_id_lookup",
+  "call_screening",
+  "cnam_display_name",
   "cnam_submitted_at",
+  "caller_id_lookup",
   "overage_cap_multiplier",
-  "billing_alerts_enabled",
-  "response_time_per_member",
-  "quiet_hours_confirm",
-  "chosen_number_e164",
+  "push_include_content",
+  "first_message_identification",
+  "quiet_hours_confirm_enabled",
+  "response_stats_per_member",
+  "tags_locked",
+  "offramp_message",
+  "offramp_opted_in_at",
   ...AUTOMATIC_TEXT_KEYS,
-].join(",");
+];
 
 companiesRoutes.patch(
   "/company/ai-settings",
@@ -1281,7 +1293,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
     ? (
         await db
           .from("companies")
-          .select(AUDITED_COMPANY_SETTINGS)
+          .select(AUDITED_COMPANY_SETTINGS.join(","))
           .eq("id", c.get("companyId"))
           .maybeSingle()
       ).data
@@ -1318,12 +1330,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
       // Only the keys this request actually sent, intersected with what we
       // consider auditable at all.
       only: patchedColumns,
-      textKeys: [
-        "away_message",
-        "mctb_message",
-        "emergency_message",
-        "voicemail_greeting",
-      ],
+      textKeys: WRITTEN_SETTINGS,
     },
   );
   if (settingsDelta) {

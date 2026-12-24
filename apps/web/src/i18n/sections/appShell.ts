@@ -455,27 +455,28 @@ export const appShellEn = {
 
   // ── Settings › Audit log ──────────────────────────────────────────────────
   historyTitle: "Audit log",
-  historyDescription: "Every change to your workspace — who made it, and when.",
+  historyDescription: "Who changed what in your workspace. Kept for 12 months.",
   historyFilterPerson: "Person",
   historyFilterEveryone: "Everyone",
   historyFilterChange: "Change",
-  historyFilterEverything: "Everything",
-  historyFilterFrom: "From",
-  historyFilterTo: "To",
-  historyRetention: "Kept for 12 months. This record cannot be edited, by anyone.",
+  historyFilterEverything: "All changes",
+  historyFilterWhen: "When",
+  historyFilterAnyTime: "Any time",
+  historyFilterLastWeek: "Last 7 days",
+  historyKindTeam: "Team",
+  historyKindCustomers: "Customers",
+  historyKindDeletions: "Deletions and exports",
+  historyKindNumbers: "Phone numbers",
+  historyKindSettings: "Settings",
+  historyKindBilling: "Billing and account",
   historyExportCsv: "Export CSV",
   historyExporting: "Exporting…",
-  historyExportFailed: "Couldn't export the history. Try again in a moment.",
-  historyEmptyTitle: "Nothing in this window",
-  historyEmptyBody:
-    "Changes to your team, your numbers and your settings show up here as " +
-    "they happen. Widen the dates to look further back.",
+  historyExportFailed: "Couldn't export the audit log. Try again.",
+  historyEmptyTitle: "No changes yet",
+  historyEmptyBody: "Changes to your team, numbers and settings show up here.",
+  historyNoMatch: "No changes match",
   historyShowOlder: "Show older",
   historyLoadingMore: "Loading…",
-  historyDetails: "Details",
-  historyDetailBy: "By",
-  historyDetailWas: "Was",
-  historyDetailNow: "Now",
 
   // ── Settings › Calling ────────────────────────────────────────────────────
   callingTitle: "Calling",
@@ -846,96 +847,6 @@ export const appShellEn = {
   workspaceNightOff:
     "Your texts go out at any hour. Automatic texts still wait for the " +
     "customer's morning.",
-
-  /* ── Settings › History: one audit row as a sentence ──────────────────────
-     `lib/settings/audit-sentence.ts` builds these. The reader is usually not
-     technical and is often looking for the one line that explains something,
-     so a row reads as something that HAPPENED rather than as
-     `member.role_changed / member / 4f2a…`.
-
-     The sentence is assembled from pieces because the parts are separately
-     variable — who, which setting, how many people — and the pieces are keyed
-     rather than concatenated in code so a translator can place them. Loonext
-     is a product name and stays put; a ROLE name and a PLAN name arrive from
-     the server and are interpolated verbatim, because renaming somebody's
-     role in a log entry would make the log disagree with the screen it
-     describes. */
-
-  /** The filter dropdown's label for each action. */
-  auditActionInvited: "Invited someone",
-  auditActionInviteRevoked: "Cancelled an invite",
-  auditActionInviteResent: "Resent an invite",
-  auditActionJoined: "Joined the workspace",
-  auditActionRoleChanged: "Changed a role",
-  auditActionDeactivated: "Removed a member",
-  auditActionReactivated: "Restored a member",
-  auditActionNumberAccess: "Changed number access",
-  auditActionSettings: "Changed settings",
-  auditActionPlan: "Changed the plan",
-  auditActionModule: "Changed an add-on",
-  auditActionContactsImported: "Imported contacts",
-  auditActionContactsExported: "Exported contacts",
-  auditActionContactsBulkDeleted: "Deleted contacts in bulk",
-
-  /** Who did it, when the row carries a person we cannot name. */
-  auditActorSomeone: "Someone",
-  /** …and the role, plan or count a row was written without. */
-  auditRoleFallback: "their role",
-  auditPlanFallback: "another plan",
-  auditCountFallback: "some",
-  auditEmailFallback: "someone",
-
-  /** The whole line, one per action. */
-  auditInvited: "{who} invited {email} as {role}",
-  auditInviteRevoked: "{who} cancelled an invite",
-  auditInviteResent: "{who} resent an invite to {email}",
-  auditJoined: "{who} joined as {role}",
-  auditRoleChanged: "{who} changed a member from {before} to {after}",
-  auditDeactivated: "{who} removed a member from the workspace",
-  auditReactivated: "{who} restored a member",
-  auditNumberAccessChanged: "{who} {phrase}",
-  auditSettingsChanged: "{who} changed {what}",
-  auditPlanChanged: "{who} changed the plan to {plan}",
-  auditModuleChanged: "{who} changed an add-on",
-  auditContactsImported: "{who} imported {count} contacts",
-  auditContactsExported: "{who} exported {count} contacts",
-  auditContactsDeleted: "{who} deleted {count} contacts",
-  /** A row written by a newer server than this build still reads as something. */
-  auditUnknownAction: "{who} — {action}",
-
-  /** What changed about a number's access. */
-  auditAccessEveryone: "opened a number to everyone",
-  auditAccessRole: "limited a number to {role}s",
-  auditAccessRoleFallback: "a role",
-  auditAccessOnePerson: "limited a number to 1 person",
-  auditAccessPeople: "limited a number to {count} people",
-
-  /** Which settings moved, in words. */
-  auditSettingsFallback: "settings",
-  auditSettingName: "the workspace name",
-  auditSettingTimezone: "the timezone",
-  auditSettingBusinessHours: "business hours",
-  auditSettingAwayEnabled: "the away reply",
-  auditSettingAwayMessage: "the away message",
-  auditSettingMctbEnabled: "the missed-call text-back",
-  auditSettingMctbMessage: "the missed-call message",
-  auditSettingFirstMessageId: "first-message identification",
-  auditSettingQuietHours: "the night-texting confirmation",
-  auditSettingTagsLocked: "who can create tags",
-  auditSettingVoicemailGreeting: "the voicemail greeting",
-  auditSettingCallScreening: "call screening",
-  auditSettingCnam: "the caller ID",
-  auditSettingCallerIdLookup: "caller ID lookup",
-  auditSettingOverageCap: "the spending cap",
-  auditSettingEnrichAddress: "Lou's address pre-fill",
-  auditSettingEnrichDue: "Lou's due-date pre-fill",
-  auditSettingSuggestReplies: "Lou's reply drafts",
-  auditSettingTranscribeVoicemail: "voicemail transcripts",
-  auditSettingVoicemailIntake: "extracting details from voicemail transcripts",
-  auditSettingCallWrapup: "dictating a wrap-up after a call",
-  auditSettingSummarizeThreads: "conversation catch-ups",
-  /** Joining that list: "a, b and c". The comma-joined head, then the last. */
-  auditListAnd: "{items} and {last}",
 } as const;
 
 export const appShellFr: Translated<typeof appShellEn> = {
@@ -1387,30 +1298,30 @@ export const appShellFr: Translated<typeof appShellEn> = {
   // ── Paramètres › Journal d'audit ──────────────────────────────────────────
   historyTitle: "Journal d'audit",
   historyDescription:
-    "Chaque changement dans votre espace de travail — qui l'a fait, et quand.",
+    "Qui a changé quoi dans votre espace de travail. Conservé 12 mois.",
   historyFilterPerson: "Personne",
   historyFilterEveryone: "Tout le monde",
   historyFilterChange: "Changement",
-  historyFilterEverything: "Tout",
-  historyFilterFrom: "Du",
-  historyFilterTo: "Au",
-  historyRetention:
-    "Conservé 12 mois. Ce registre ne peut être modifié par personne.",
+  historyFilterEverything: "Tous les changements",
+  historyFilterWhen: "Quand",
+  historyFilterAnyTime: "N'importe quand",
+  historyFilterLastWeek: "7 derniers jours",
+  historyKindTeam: "Équipe",
+  historyKindCustomers: "Clients",
+  historyKindDeletions: "Suppressions et exportations",
+  historyKindNumbers: "Numéros de téléphone",
+  historyKindSettings: "Paramètres",
+  historyKindBilling: "Facturation et compte",
   historyExportCsv: "Exporter en CSV",
   historyExporting: "Exportation…",
-  historyExportFailed:
-    "Impossible d'exporter l'historique. Réessayez dans un moment.",
-  historyEmptyTitle: "Rien dans cette période",
+  historyExportFailed: "Impossible d'exporter le journal d'audit. Réessayez.",
+  historyEmptyTitle: "Aucun changement pour l'instant",
   historyEmptyBody:
     "Les changements à votre équipe, à vos numéros et à vos paramètres " +
-    "apparaissent ici au fur et à mesure. Élargissez les dates pour remonter " +
-    "plus loin.",
+    "apparaissent ici.",
+  historyNoMatch: "Aucun changement ne correspond",
   historyShowOlder: "Afficher plus ancien",
   historyLoadingMore: "Chargement…",
-  historyDetails: "Détails",
-  historyDetailBy: "Par",
-  historyDetailWas: "Avant",
-  historyDetailNow: "Après",
 
   // ── Paramètres › Appels ───────────────────────────────────────────────────
   callingTitle: "Appels",
@@ -1801,73 +1712,4 @@ export const appShellFr: Translated<typeof appShellEn> = {
   workspaceNightOff:
     "Vos textos partent à toute heure. Les textos automatiques attendent " +
     "quand même le matin du client.",
-
-  // ── Paramètres › Journal d'audit : une entrée, en une phrase ─────────────
-  auditActionInvited: "A invité quelqu'un",
-  auditActionInviteRevoked: "A annulé une invitation",
-  auditActionInviteResent: "A renvoyé une invitation",
-  auditActionJoined: "S'est joint à l'espace de travail",
-  auditActionRoleChanged: "A changé un rôle",
-  auditActionDeactivated: "A retiré un membre",
-  auditActionReactivated: "A réintégré un membre",
-  auditActionNumberAccess: "A modifié l'accès à un numéro",
-  auditActionSettings: "A modifié des paramètres",
-  auditActionPlan: "A changé le forfait",
-  auditActionModule: "A modifié une option",
-  auditActionContactsImported: "A importé des contacts",
-  auditActionContactsExported: "A exporté des contacts",
-  auditActionContactsBulkDeleted: "A supprimé des contacts en lot",
-
-  auditActorSomeone: "Quelqu'un",
-  auditRoleFallback: "son rôle",
-  auditPlanFallback: "un autre forfait",
-  auditCountFallback: "quelques",
-  auditEmailFallback: "quelqu'un",
-
-  auditInvited: "{who} a invité {email} à titre de {role}",
-  auditInviteRevoked: "{who} a annulé une invitation",
-  auditInviteResent: "{who} a renvoyé une invitation à {email}",
-  auditJoined: "{who} s'est joint à titre de {role}",
-  auditRoleChanged: "{who} a fait passer un membre de {before} à {after}",
-  auditDeactivated: "{who} a retiré un membre de l'espace de travail",
-  auditReactivated: "{who} a réintégré un membre",
-  auditNumberAccessChanged: "{who} {phrase}",
-  auditSettingsChanged: "{who} a modifié {what}",
-  auditPlanChanged: "{who} a changé le forfait pour {plan}",
-  auditModuleChanged: "{who} a modifié une option",
-  auditContactsImported: "{who} a importé {count} contacts",
-  auditContactsExported: "{who} a exporté {count} contacts",
-  auditContactsDeleted: "{who} a supprimé {count} contacts",
-  auditUnknownAction: "{who} — {action}",
-
-  auditAccessEveryone: "a ouvert un numéro à tout le monde",
-  auditAccessRole: "a limité un numéro aux {role}s",
-  auditAccessRoleFallback: "un rôle",
-  auditAccessOnePerson: "a limité un numéro à 1 personne",
-  auditAccessPeople: "a limité un numéro à {count} personnes",
-
-  auditSettingsFallback: "des paramètres",
-  auditSettingName: "le nom de l'espace de travail",
-  auditSettingTimezone: "le fuseau horaire",
-  auditSettingBusinessHours: "les heures d'ouverture",
-  auditSettingAwayEnabled: "la réponse d'absence",
-  auditSettingAwayMessage: "le message d'absence",
-  auditSettingMctbEnabled: "le texto après un appel manqué",
-  auditSettingMctbMessage: "le message d'appel manqué",
-  auditSettingFirstMessageId: "l'identification au premier message",
-  auditSettingQuietHours: "la confirmation des textos en soirée",
-  auditSettingTagsLocked: "qui peut créer des étiquettes",
-  auditSettingVoicemailGreeting: "le message d'accueil de la boîte vocale",
-  auditSettingCallScreening: "le filtrage des appels",
-  auditSettingCnam: "l'afficheur",
-  auditSettingCallerIdLookup: "la recherche d'afficheur",
-  auditSettingOverageCap: "le plafond de dépenses",
-  auditSettingEnrichAddress: "le préremplissage d'adresse de Lou",
-  auditSettingEnrichDue: "le préremplissage d'échéance de Lou",
-  auditSettingSuggestReplies: "les propositions de réponse de Lou",
-  auditSettingTranscribeVoicemail: "la transcription des messages vocaux",
-  auditSettingVoicemailIntake: "l’extraction des détails des transcriptions de messages vocaux",
-  auditSettingCallWrapup: "la dictée d'un compte rendu après un appel",
-  auditSettingSummarizeThreads: "les rattrapages de conversation",
-  auditListAnd: "{items} et {last}",
 };

@@ -212,4 +212,65 @@ begin
   raise notice 'AL-4 PASSED: audit_log read path scopes, filters and pages';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- AL-5. A row names who or what it is about, from this workspace only, and the
+--       kind filter takes a list of actions.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_c uuid := 'a1a1a1a1-a1a1-4a1a-8a1a-a1a100000003';
+  v_b uuid := 'a1a1a1a1-a1a1-4a1a-8a1a-a1a100000002';
+  v_actor uuid := 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+  v_member uuid; v_contact uuid; v_foreign uuid; v_conversation uuid; v_number uuid;
+  v_count int; v_name text;
+begin
+  update public.profiles set display_name = 'Sam Rivera' where user_id = v_actor;
+  insert into public.company_members (company_id, user_id, role) values (v_c, v_actor, 'owner')
+    on conflict do nothing;
+  select id into v_member from public.company_members where company_id = v_c and user_id = v_actor;
+  insert into public.phone_numbers (company_id, number_e164, status, country, provisioning_key)
+    values (v_c, '+14155550171', 'active', 'US', 'audit-names') returning id into v_number;
+  insert into public.contacts (company_id, name, phone_e164) values (v_c, 'Maria Alvarez', '+14155550172')
+    returning id into v_contact;
+  insert into public.contacts (company_id, name, phone_e164) values (v_b, 'Someone else', '+14155550173')
+    returning id into v_foreign;
+  insert into public.conversations (company_id, contact_id, phone_number_id)
+    values (v_c, v_contact, v_number) returning id into v_conversation;
+
+  insert into public.audit_log (company_id, actor_user_id, action, target_type, target_id, after) values
+    (v_c, v_actor, 'member.deactivated',   'member',       v_member::text,       '{}'),
+    (v_c, v_actor, 'ownership.offered',    'company',      v_c::text,            jsonb_build_object('to_member_id', v_member)),
+    (v_c, v_actor, 'number.identity_changed','phone_number', v_number::text,       '{}'),
+    (v_c, v_actor, 'record.deleted',       'conversation', v_conversation::text, '{}'),
+    (v_c, null,    'opt_out.recorded',     'contact',      '+14155550172',       '{}'),
+    (v_c, null,    'opt_out.revoked',      'contact',      '+14155550179',       '{}'),
+    (v_c, v_actor, 'record.purged',        'contact',      v_foreign::text,      '{}'),
+    (v_c, v_actor, 'webhook.endpoint_deleted',     'company',      'not-an-id',          '{}');
+
+  for v_name, v_count in
+    select w.action, 1 from (values
+      ('member.deactivated',    'Sam Rivera'),
+      ('ownership.offered',     'Sam Rivera'),
+      ('number.identity_changed', '+14155550171'),
+      ('record.deleted',        'Maria Alvarez'),
+      ('opt_out.recorded',      'Maria Alvarez'),
+      ('opt_out.revoked',       '+14155550179'),
+      ('record.purged',         null),
+      ('webhook.endpoint_deleted',      null)
+    ) as w(action, name)
+    left join public.api_list_audit_log(v_c, 100) l on l.action = w.action
+    where l.id is null or l.target_name is distinct from w.name
+  loop
+    raise exception 'AL-5 FAILED: % does not name its subject', v_name;
+  end loop;
+
+  select count(*) into v_count from public.api_list_audit_log(
+    v_c, 100, p_actions => array['opt_out.recorded', 'opt_out.revoked']);
+  if v_count is distinct from 2 then
+    raise exception 'AL-5 FAILED: the list of actions returned % rows (want 2)', v_count;
+  end if;
+
+  raise notice 'AL-5 PASSED: rows name their subject';
+end $$;
+
 rollback;
