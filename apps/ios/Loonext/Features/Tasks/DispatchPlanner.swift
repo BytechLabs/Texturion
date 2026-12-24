@@ -5,6 +5,8 @@ private struct DispatchMember: Codable, Identifiable, Sendable {
     let id: String
     let name: String?
     let shifts: [String: DispatchShift]?
+    /// By date, for the days this worker has their own shift. Its times are instants.
+    let availability: [String: DispatchShift]?
 }
 
 private struct DispatchWindow: Codable, Equatable, Sendable {
@@ -778,24 +780,14 @@ private struct DispatchTimelineScale {
     init?(plan: DispatchPlan, day: DispatchDay, blocks: [DispatchBlock]) {
         let start = dispatchInstant(day.start)
         dayEnd = dispatchInstant(day.end)
-        let zone = TimeZone(identifier: plan.timezone) ?? .current
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let weekday = String(calendar.component(.weekday, from: start) - 1)
-        let shifts = plan.members.compactMap { $0.shifts?[weekday] }.filter { $0.start != nil && $0.end != nil }
+        let shifts = plan.members.compactMap { $0.availability?[day.date] }.filter { $0.start != nil && $0.end != nil }
         if day.closed == true && day.opens_at == nil && shifts.isEmpty && blocks.isEmpty { return nil }
         let opening = day.opens_at.map(dispatchInstant) ?? (shifts.isEmpty ? start : nil)
         let closing = day.closes_at.map(dispatchInstant) ?? (shifts.isEmpty ? dayEnd : nil)
-        func local(_ clock: String?) -> Date? {
-            guard let clock else { return nil }
-            let parts = clock.split(separator: ":").compactMap { Int($0) }
-            guard parts.count == 2 else { return nil }
-            return calendar.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: start)
-        }
         let starts = [opening].compactMap { $0 }
-            + blocks.map { dispatchInstant($0.starts_at) } + shifts.compactMap { local($0.start) }
+            + blocks.map { dispatchInstant($0.starts_at) } + shifts.compactMap { $0.start.map(dispatchInstant) }
         let ends = [closing].compactMap { $0 }
-            + blocks.map { dispatchInstant($0.ends_at) } + shifts.compactMap { local($0.end) }
+            + blocks.map { dispatchInstant($0.ends_at) } + shifts.compactMap { $0.end.map(dispatchInstant) }
         first = max(start, starts.min() ?? start)
         last = min(dayEnd, ends.max() ?? dayEnd)
     }

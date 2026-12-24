@@ -42,7 +42,13 @@ export interface DispatchDay {
 export interface DispatchPlan {
   revision: number;
   timezone: string;
-  members: { id: string; name: string | null; shifts?: Record<string, DispatchShift> }[];
+  members: {
+    id: string;
+    name: string | null;
+    shifts?: Record<string, DispatchShift>;
+    /** By date, for the days this worker has their own shift. Its times are instants. */
+    availability?: Record<string, DispatchShift>;
+  }[];
   days: DispatchDay[];
   tasks: DispatchTask[];
   blocks: DispatchBlock[];

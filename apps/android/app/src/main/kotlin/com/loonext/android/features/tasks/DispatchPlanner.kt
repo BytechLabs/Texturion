@@ -78,7 +78,13 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
 @Serializable
-internal data class DispatchMember(val id: String, val name: String?, val shifts: Map<String, DispatchShift> = emptyMap())
+internal data class DispatchMember(
+    val id: String,
+    val name: String?,
+    val shifts: Map<String, DispatchShift> = emptyMap(),
+    /** By date, for the days this worker has their own shift. Its times are instants. */
+    val availability: Map<String, DispatchShift> = emptyMap(),
+)
 
 @Serializable
 internal data class DispatchWindow(val start: String, val end: String)

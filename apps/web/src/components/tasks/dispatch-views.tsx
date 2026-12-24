@@ -65,16 +65,12 @@ export function DispatchSchedule({ plan, day, focused, editable, onSelect, onSta
   const dayEnd = Date.parse(day.end);
   const blocks = blocksOnDay(plan, day.date);
   const unplanned = plan.tasks.filter((task) => !task.done && task.scheduled_count === 0).slice(0, 200);
-  const weekday = new Date(`${day.date}T12:00:00Z`).getUTCDay();
   const shifts = plan.members.flatMap((member) => {
-    const shift = member.shifts?.[String(weekday)];
-    return shift?.start && shift.end ? [{
-      start: shiftTime(day.date, shift.start, plan.timezone),
-      end: shiftTime(day.date, shift.end, plan.timezone),
-    }] : [];
+    const shift = member.availability?.[day.date];
+    return shift?.start && shift.end ? [{ start: Date.parse(shift.start), end: Date.parse(shift.end) }] : [];
   });
-  const starts = [...shifts.flatMap(({ start }) => start ?? []), ...blocks.map((block) => Date.parse(block.starts_at))];
-  const ends = [...shifts.flatMap(({ end }) => end ?? []), ...blocks.map((block) => Date.parse(block.ends_at))];
+  const starts = [...shifts.map(({ start }) => start), ...blocks.map((block) => Date.parse(block.starts_at))];
+  const ends = [...shifts.map(({ end }) => end), ...blocks.map((block) => Date.parse(block.ends_at))];
   const closed = day.closed && !day.opens_at && shifts.length === 0 && blocks.length === 0;
   if (day.opens_at || shifts.length === 0) starts.push(Date.parse(day.opens_at ?? day.start));
   if (day.closes_at || shifts.length === 0) ends.push(Date.parse(day.closes_at ?? day.end));

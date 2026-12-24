@@ -656,7 +656,7 @@ class IssueEvidenceScreenshotTest {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
         return """
             {"plan":{"revision":2,"timezone":"UTC",
-              "members":[{"id":"usr_1","name":"Dana Brightside","shifts":{"${today.dayOfWeek.value}":{"start":"08:30","end":"16:30","breaks":[{"start":"12:00","end":"12:45"}]}}},{"id":"usr_2","name":"Sam Rivera"}],
+              "members":[{"id":"usr_1","name":"Dana Brightside","shifts":{"${today.dayOfWeek.value}":{"start":"08:30","end":"16:30","breaks":[{"start":"12:00","end":"12:45"}]}},"availability":{"$today":{"start":"${today}T08:30:00Z","end":"${today}T16:30:00Z","breaks":[]}}},{"id":"usr_2","name":"Sam Rivera"}],
               "days":[{"date":"$today","start":"${today}T00:00:00Z","end":"${today.plusDays(1)}T00:00:00Z","opens_at":"${today}T08:00:00Z"}],
               "tasks":[
                 {"id":"t1","title":"Replace kitchen shutoff valve","updated_at":"${today}T08:00:00Z","dispatch_estimate":40},
