@@ -1025,6 +1025,10 @@ struct MessagingRepository: Sendable {
         try await api.post("/v1/attachments/\(attachmentId)/report", companyId: companyId)
     }
 
+    func deleteAttachment(companyId: String, attachmentId: String) async throws {
+        try await api.delete("/v1/attachments/\(attachmentId)", companyId: companyId)
+    }
+
     /// The conversation gallery (D21): MMS + note/task attachments merged,
     /// newest first, cursor-paged. Every item carries a freshly-minted
     /// short-lived signed URL — fetched per view, NEVER cached (each visit to

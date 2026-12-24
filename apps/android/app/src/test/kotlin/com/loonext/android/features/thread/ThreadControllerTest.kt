@@ -7,6 +7,7 @@ import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.data.MeRepository
 import com.loonext.android.core.data.StoreCache
+import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.ConversationDetailContact
 import com.loonext.android.core.model.Message
@@ -33,6 +34,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -130,6 +132,8 @@ class ThreadControllerTest {
     /** #696: what GET /v1/blocked-senders answers with, as the raw `data` array. */
     @Volatile
     private var blockedRows = "[]"
+    @Volatile
+    private var fileDeleteStatus = 204
     private val blockedReadStarted = CountDownLatch(1)
     private val blockedReadPhoneDigits = AtomicReference<String?>(null)
     @Volatile
@@ -228,6 +232,8 @@ class ThreadControllerTest {
                         blockedRows = "[]"
                         MockResponse(code = 204)
                     }
+
+                    request.method == "DELETE" && path == "/v1/attachments/f1" -> MockResponse(code = fileDeleteStatus)
 
                     // Every other secondary read is refetched inside runCatching,
                     // so an empty page (or a decode miss) is tolerated by design.
@@ -607,6 +613,36 @@ class ThreadControllerTest {
         val controller = controller()
         controller.start()
         awaitUntil { controller.blockedSender?.id == "b9" }
+    }
+
+    private fun noteWithTwoFiles() = msg("n1", T3).copy(
+        direction = MessageDirection.NOTE,
+        status = null,
+        attachments = listOf(
+            AttachmentSummary("f1", "application/pdf", 1_000, "spec.pdf"),
+            AttachmentSummary("f2", "image/jpeg", 1_000, "gauge.jpg"),
+        ),
+    )
+
+    @Test
+    fun `a deleted file leaves its note, and the note keeps the others`() {
+        serverDetail = detailWith(listOf(noteWithTwoFiles()), nextCursor = null)
+        val controller = controller()
+        controller.start()
+        awaitUntil { controller.messages.isNotEmpty() }
+        runBlocking { controller.deleteFile("f1") }
+        assertEquals(listOf("f2"), controller.messages.single().attachments.map { it.id })
+    }
+
+    @Test
+    fun `a file that couldn't be deleted stays on its note`() {
+        serverDetail = detailWith(listOf(noteWithTwoFiles()), nextCursor = null)
+        fileDeleteStatus = 500
+        val controller = controller()
+        controller.start()
+        awaitUntil { controller.messages.isNotEmpty() }
+        assertTrue(runCatching { runBlocking { controller.deleteFile("f1") } }.isFailure)
+        assertEquals(listOf("f1", "f2"), controller.messages.single().attachments.map { it.id })
     }
 
     // --- Harness --------------------------------------------------------------

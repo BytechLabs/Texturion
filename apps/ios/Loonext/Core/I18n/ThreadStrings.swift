@@ -358,6 +358,12 @@ enum ThreadStrings {
             "thread.loadAnyway": "Load",
             "thread.fileCantOpen": "This file can't be opened.",
             "thread.reportThisFile": "Report this file",
+            "thread.fileActions": "Actions for {name}",
+            "thread.addingFiles": "Adding files…",
+            "thread.deleteFile": "Delete file",
+            "thread.deleteFileTitle": "Delete this file?",
+            "thread.deleteFileNamedBody": "\"{name}\" is removed for everyone on the crew. This can't be undone.",
+            "thread.deleteFileBody": "This file is removed for everyone on the crew. This can't be undone.",
             "thread.reportFileTitle": "Report this file?",
             "thread.reportFileBody":
                 "Nobody on your team will be able to open {name} until an owner or "
@@ -1157,6 +1163,12 @@ enum ThreadStrings {
             "thread.loadAnyway": "Charger",
             "thread.fileCantOpen": "Impossible d'ouvrir ce fichier.",
             "thread.reportThisFile": "Signaler ce fichier",
+            "thread.fileActions": "Actions pour {name}",
+            "thread.addingFiles": "Ajout des fichiers…",
+            "thread.deleteFile": "Supprimer le fichier",
+            "thread.deleteFileTitle": "Supprimer ce fichier ?",
+            "thread.deleteFileNamedBody": "« {name} » est retiré pour toute l'équipe. Cette action est irréversible.",
+            "thread.deleteFileBody": "Ce fichier est retiré pour toute l'équipe. Cette action est irréversible.",
             "thread.reportFileTitle": "Signaler ce fichier ?",
             "thread.reportFileBody":
                 "Personne dans votre équipe ne pourra ouvrir {name} tant qu'un "

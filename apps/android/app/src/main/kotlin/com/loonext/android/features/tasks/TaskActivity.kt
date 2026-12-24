@@ -280,7 +280,7 @@ internal fun TaskNote(
                 }
             }
             if (item.attachments.isNotEmpty()) {
-                AttachmentRow(item.attachments.map(::commentFile), mutations, companyId, onError)
+                AttachmentRow(item.attachments.map(::commentFile), mutations, companyId, onDeleted = null, onError)
             }
         }
         if (actions.isNotEmpty() && draft == null) {

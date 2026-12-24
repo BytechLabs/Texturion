@@ -14,12 +14,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddTask
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Message
+import com.loonext.android.features.compose.AttachmentPicker
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.MessageActionId
 import com.loonext.android.ui.common.RecordViewer
@@ -52,7 +56,7 @@ import com.loonext.android.core.time.TimestampFormat
 /**
  * Long-press actions for one message, drawn from `messageActions` (#712): copy,
  * done toggle, pin/unpin, retry (failed sends only, honoring the retry rule),
- * Make a task, and delete.
+ * Make a task, add files to a note, and delete.
  */
 @Composable
 fun MessageActionsSheet(
@@ -61,6 +65,8 @@ fun MessageActionsSheet(
     onTogglePin: () -> Unit,
     onRetry: () -> Unit,
     onMakeTask: () -> Unit,
+    /** Null when the member may not write notes. */
+    onAddFiles: (() -> Unit)?,
     onCopied: () -> Unit,
     /** #691: null when the member lacks records.delete. */
     onDelete: (() -> Unit)? = null,
@@ -81,7 +87,7 @@ fun MessageActionsSheet(
             )
             // #712: the rows ARE the message's action list. The long-press sheet is
             // the only surface a bubble has, and it draws what messageActions says.
-            messageActions(message, RecordViewer(canWrite = true, canDelete = onDelete != null))
+            messageActions(message, RecordViewer(canWrite = onAddFiles != null, canDelete = onDelete != null))
                 .visible()
                 .forEach { action ->
                     ActionRow(
@@ -117,6 +123,10 @@ fun MessageActionsSheet(
                                 haptics.tap()
                                 onMakeTask()
                             }
+                            MessageActionId.ADD_FILES -> {
+                                haptics.tap()
+                                onAddFiles?.invoke()
+                            }
                             MessageActionId.DELETE -> {
                                 haptics.tap()
                                 onDelete?.invoke()
@@ -129,12 +139,33 @@ fun MessageActionsSheet(
     }
 }
 
+/** Where the files for a note come from. */
+@Composable
+internal fun AddFilesSheet(picker: AttachmentPicker, onDismiss: () -> Unit) {
+    val haptics = rememberHaptics()
+
+    fun pick(open: () -> Unit) {
+        haptics.tap()
+        onDismiss()
+        open()
+    }
+
+    AppSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            ActionRow(Icons.Outlined.PhotoCamera, t("thread.takePhoto")) { pick(picker.takePhoto) }
+            ActionRow(Icons.Outlined.Photo, t("thread.photoLibrary")) { pick(picker.pickPhotos) }
+            ActionRow(Icons.Outlined.AttachFile, t("thread.attachFiles")) { pick(picker.pickFiles) }
+        }
+    }
+}
+
 private fun messageActionIcon(id: String): ImageVector = when (id) {
     MessageActionId.COPY_TEXT -> Icons.Outlined.ContentCopy
     MessageActionId.RETRY -> Icons.Outlined.Refresh
     MessageActionId.DONE -> Icons.Outlined.CheckCircle
     MessageActionId.MAKE_TASK -> Icons.Outlined.AddTask
     MessageActionId.PIN -> Icons.Outlined.PushPin
+    MessageActionId.ADD_FILES -> Icons.Outlined.AttachFile
     else -> Icons.Outlined.Delete
 }
 

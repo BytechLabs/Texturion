@@ -181,6 +181,10 @@ class ThreadController(
     var pendingSends by mutableStateOf<List<PendingSend>>(emptyList())
         private set
 
+    /** The ids of notes whose files are still uploading. */
+    var notesGettingFiles by mutableStateOf<Set<String>>(emptySet())
+        private set
+
     /**
      * #233: texts written for this thread that have not gone yet.
      *
@@ -1045,34 +1049,51 @@ class ThreadController(
             }
             messages = mergeMessagesFirstPage(messages, listOf(note))
             persistSnapshot()
-            if (files.isEmpty()) return@launch
-            var failedCount = 0
-            for (file in files) {
-                val bytes = readStagedFile(appContext, file)
-                if (bytes == null) {
-                    failedCount++
-                    continue
-                }
-                try {
-                    showFileOnNote(note.id, uploader.upload(companyId, note.id, file.name, file.contentType, bytes))
-                } catch (_: Exception) {
-                    failedCount++
-                }
+            uploadToNote(note.id, files)
+        }
+    }
+
+    /** Adds files to a note that is already saved. */
+    fun addFiles(noteId: String, files: List<StagedFile>) {
+        scope.launch { uploadToNote(noteId, files) }
+    }
+
+    private suspend fun uploadToNote(noteId: String, files: List<StagedFile>) {
+        if (files.isEmpty()) return
+        notesGettingFiles = notesGettingFiles + noteId
+        var failedCount = 0
+        for (file in files) {
+            val bytes = readStagedFile(appContext, file)
+            if (bytes == null) {
+                failedCount++
+                continue
             }
-            if (failedCount > 0) {
-                notify(
-                    if (failedCount == files.size) {
-                        say("thread.noteFilesAllFailed")
-                    } else {
-                        say(
-                            "thread.noteFilesSomeFailed",
-                            "failed" to failedCount.toString(),
-                            "total" to files.size.toString(),
-                        )
-                    },
-                )
+            try {
+                showFileOnNote(noteId, uploader.upload(companyId, noteId, file.name, file.contentType, bytes))
+            } catch (_: Exception) {
+                failedCount++
             }
         }
+        notesGettingFiles = notesGettingFiles - noteId
+        if (failedCount > 0) {
+            notify(
+                if (failedCount == files.size) {
+                    say("thread.noteFilesAllFailed")
+                } else {
+                    say(
+                        "thread.noteFilesSomeFailed",
+                        "failed" to failedCount.toString(),
+                        "total" to files.size.toString(),
+                    )
+                },
+            )
+        }
+    }
+
+    suspend fun deleteFile(fileId: String) {
+        repo.deleteAttachment(companyId, fileId)
+        val note = messages.find { message -> message.attachments.any { it.id == fileId } } ?: return
+        replaceMessage(note.copy(attachments = note.attachments.filterNot { it.id == fileId }))
     }
 
     private fun showFileOnNote(noteId: String, file: Attachment) {

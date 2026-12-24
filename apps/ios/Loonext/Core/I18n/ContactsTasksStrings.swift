@@ -219,7 +219,6 @@ enum ContactsTasksStrings {
             "contactsTasks.files": "Photos and files",
             "contactsTasks.activity": "Activity",
             "contactsTasks.photo": "Photo",
-            "contactsTasks.file": "File",
             "contactsTasks.couldntLoad": "Couldn't load",
             "contactsTasks.attachFiles": "Attach files",
             "contactsTasks.histCreated": "{by} created this task",
@@ -259,7 +258,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentSave": "Save",
             "contactsTasks.commentActions": "Comment actions",
             "contactsTasks.removeNamed": "Remove {name}",
-            "contactsTasks.noteFilesCap": "Up to {count} files per note.",
             "contactsTasks.noteFileTooBig": "Files must be 25 MB or less.",
             "contactsTasks.noteUploadFailedOne":
                 "The note posted, but {count} file didn't upload. Retry from the note "
@@ -1012,7 +1010,6 @@ enum ContactsTasksStrings {
             "contactsTasks.files": "Photos et fichiers",
             "contactsTasks.activity": "Activité",
             "contactsTasks.photo": "Photo",
-            "contactsTasks.file": "Fichier",
             "contactsTasks.couldntLoad": "Chargement impossible",
             "contactsTasks.attachFiles": "Joindre des fichiers",
             "contactsTasks.histCreated": "{by} a créé cette tâche",
@@ -1052,7 +1049,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentSave": "Enregistrer",
             "contactsTasks.commentActions": "Actions du commentaire",
             "contactsTasks.removeNamed": "Retirer {name}",
-            "contactsTasks.noteFilesCap": "Jusqu'à {count} fichiers par note.",
             "contactsTasks.noteFileTooBig": "Les fichiers doivent faire 25 Mo ou moins.",
             "contactsTasks.noteUploadFailedOne":
                 "La note a été publiée, mais {count} fichier n'a pas été téléversé. "

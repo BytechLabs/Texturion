@@ -184,6 +184,14 @@ class RecordActionsTest {
     }
 
     @Test
+    fun `only a note takes more files, and only from someone who may write notes`() {
+        val note = message(direction = MessageDirection.NOTE, status = null)
+        assertTrue("add-files" in messageActions(note, viewer(MemberRole.MEMBER)).visibleIds())
+        assertFalse("add-files" in messageActions(note, viewer(MemberRole.READ_ONLY)).visibleIds())
+        assertFalse("add-files" in messageActions(message(), viewer(MemberRole.OWNER)).visibleIds())
+    }
+
+    @Test
     fun `a call offers call back, text, copy and the two deletes last`() {
         fun list(role: String, voicemail: Boolean) = callActions(
             CallActionsInput(

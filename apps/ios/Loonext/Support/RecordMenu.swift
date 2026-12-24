@@ -117,6 +117,7 @@ func recordActionSymbol(_ id: String) -> String {
     case "unmute": return "bell"
     case "follow": return "bell.badge"
     case "attachments": return "photo.on.rectangle"
+    case "add-files": return "paperclip"
     case "spam": return "exclamationmark.octagon"
     case "block": return "hand.raised"
     case "unblock", "opt-in": return "arrow.uturn.backward"

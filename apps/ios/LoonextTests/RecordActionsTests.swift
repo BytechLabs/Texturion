@@ -239,6 +239,15 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
+    func testOnlyANoteTakesMoreFilesAndOnlyFromSomeoneWhoMayWriteNotes() {
+        let note = message(direction: MessageDirection.note, status: nil)
+        XCTAssertTrue(messageActions(note, viewer: viewer(MemberRole.member)).visibleIds.contains("add-files"))
+        XCTAssertFalse(messageActions(note, viewer: viewer(MemberRole.readOnly)).visibleIds.contains("add-files"))
+        XCTAssertFalse(messageActions(message(), viewer: viewer(MemberRole.owner)).visibleIds.contains("add-files"))
+        let withoutCamera = messageActions(note, viewer: viewer(MemberRole.member), fileSources: [.photos, .files])
+        XCTAssertEqual(withoutCamera.first { $0.id == "add-files" }?.submenu.map(\.id), ["photos", "files"])
+    }
+
     func testACallOffersCallBackTextCopyAndTheTwoDeletesLast() {
         func list(_ role: String, voicemail: Bool) -> [String] {
             callActions(

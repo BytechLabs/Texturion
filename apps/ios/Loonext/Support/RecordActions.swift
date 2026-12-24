@@ -293,10 +293,16 @@ enum MessageActionId {
     static let done = "done"
     static let makeTask = "make-task"
     static let pin = "pin"
+    static let addFiles = "add-files"
     static let delete = "delete"
 }
 
-func messageActions(_ message: Message, viewer: RecordViewer) -> [RecordAction] {
+func messageActions(
+    _ message: Message,
+    viewer: RecordViewer,
+    /// A simulator has no camera.
+    fileSources: [NoteFileSource] = NoteFileSource.allCases
+) -> [RecordAction] {
     let note = message.direction == MessageDirection.note
     return [
         RecordAction(
@@ -324,6 +330,11 @@ func messageActions(_ message: Message, viewer: RecordViewer) -> [RecordAction] 
         RecordAction(
             id: MessageActionId.pin, labelKey: "recordMenu.pin",
             group: .state, checked: message.pinned_at != nil
+        ),
+        RecordAction(
+            id: MessageActionId.addFiles, labelKey: "recordMenu.addFiles",
+            group: .attachments, allowed: note && viewer.canWrite,
+            submenu: fileSources.map { RecordSubAction(id: $0.rawValue, labelKey: $0.labelKey) }
         ),
         RecordAction(
             id: MessageActionId.delete,

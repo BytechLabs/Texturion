@@ -33,6 +33,7 @@ struct SignedAudioAttachment: View {
     /// #240: (attachmentId, variant). "preview" for anything rendered in
     /// the timeline; "original" when the bytes leave for another app.
     let mintUrl: @MainActor (String, String) async throws -> String
+    var onDelete: (@MainActor () -> Void)?
 
     @State private var player: AVPlayer?
     @State private var playing = false
@@ -80,7 +81,8 @@ struct SignedAudioAttachment: View {
             Spacer(minLength: 0)
             AttachmentSaveButton(
                 fileName: attachmentFileName(attachment),
-                mintOriginal: { try await mintUrl(attachment.id, "original") }
+                mintOriginal: { try await mintUrl(attachment.id, "original") },
+                onDelete: onDelete
             )
         }
         .frame(maxWidth: 240, alignment: .leading)
@@ -194,6 +196,7 @@ struct AttachmentFileChip: View {
     /// the timeline; "original" when the bytes leave for another app.
     let mintUrl: @MainActor (String, String) async throws -> String
     let onOpen: @MainActor () -> Void
+    var onDelete: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
     @State private var openVideo = false
@@ -212,7 +215,8 @@ struct AttachmentFileChip: View {
             if kind != .video {
                 AttachmentSaveButton(
                     fileName: attachmentFileName(attachment),
-                    mintOriginal: mintOriginal
+                    mintOriginal: mintOriginal,
+                    onDelete: onDelete
                 )
             }
         }
@@ -224,7 +228,8 @@ struct AttachmentFileChip: View {
                 label: label,
                 contentType: attachment.content_type,
                 fileName: attachment.file_name,
-                mintOriginal: mintOriginal
+                mintOriginal: mintOriginal,
+                onDelete: onDelete
             )
         }
     }

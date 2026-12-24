@@ -1,6 +1,4 @@
-import PhotosUI
 import SwiftUI
-import UniformTypeIdentifiers
 
 private let commentBodyMax = 4000
 
@@ -24,10 +22,7 @@ struct TaskNoteComposer: View {
     @State private var noteMissingFiles: String?
     @State private var posting = false
     @State private var error: String?
-    @State private var pickerOpen = false
-    @State private var cameraOpen = false
-    @State private var libraryOpen = false
-    @State private var photoSelection: [PhotosPickerItem] = []
+    @State private var fileSource: NoteFileSource?
     @State private var referencePickerOpen = false
 
     @Environment(\.appLocale) private var appLocale
@@ -79,9 +74,9 @@ struct TaskNoteComposer: View {
                 Menu {
                     AttachmentSourceActions(
                         locale: appLocale,
-                        onCamera: { cameraOpen = true },
-                        onPhotos: { libraryOpen = true },
-                        onFiles: { pickerOpen = true }
+                        onCamera: { pick(.camera) },
+                        onPhotos: { pick(.photos) },
+                        onFiles: { pick(.files) }
                     )
                 } label: {
                     Image(systemName: "paperclip")
@@ -91,7 +86,7 @@ struct TaskNoteComposer: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .disabled(posting || staged.count >= noteFilesMax)
+                .disabled(posting || staged.count >= maxNoteFiles)
                 .accessibilityLabel(
                     AppStrings.translate(appLocale, "contactsTasks.attachFiles")
                 )
@@ -139,68 +134,17 @@ struct TaskNoteComposer: View {
         .referencePickerSheet(isPresented: $referencePickerOpen, search: referenceSearch) { pick in
             body_ = insertingReference(into: body_, insert: pick.insertText)
         }
-        .photosPicker(
-            isPresented: $libraryOpen,
-            selection: $photoSelection,
-            maxSelectionCount: max(1, noteFilesMax - staged.count),
-            matching: .images
+        .noteFilePicker(
+            $fileSource,
+            room: maxNoteFiles - staged.count,
+            onPicked: { staged += $0 },
+            onProblem: { error = $0 }
         )
-        .onChange(of: photoSelection) { _, items in
-            guard !items.isEmpty else { return }
-            photoSelection = []
-            Task {
-                for item in items where staged.count < noteFilesMax {
-                    await stageImage(try? await item.loadTransferable(type: Data.self))
-                }
-            }
-        }
-        .fullScreenCover(isPresented: $cameraOpen) {
-            AttachmentCamera(onCapture: { data in
-                cameraOpen = false
-                Task { await stageImage(data) }
-            }, onCancel: { cameraOpen = false })
-            .ignoresSafeArea()
-        }
-        .fileImporter(
-            isPresented: $pickerOpen,
-            allowedContentTypes: [.item],
-            allowsMultipleSelection: true
-        ) { result in
-            guard case .success(let urls) = result else { return }
-            stage(urls)
-        }
     }
 
-    private func stage(_ urls: [URL]) {
-        let room = noteFilesMax - staged.count
+    private func pick(_ source: NoteFileSource) {
         error = nil
-        for url in urls.prefix(room) {
-            applyStage(stageNoteFile(pickedURL: url, locale: appLocale))
-        }
-        if urls.count > room {
-            error = AppStrings.translate(appLocale, "contactsTasks.noteFilesCap", ["count": String(noteFilesMax)])
-        }
-    }
-
-    private func stageImage(_ data: Data?) async {
-        guard let data else {
-            error = AppStrings.translate(appLocale, "thread.photoReadFailed")
-            return
-        }
-        let locale = appLocale
-        applyStage(await Task.detached(operation: { stageNotePhoto(data: data, locale: locale) }).value)
-    }
-
-    private func applyStage(_ result: FileStageResult) {
-        switch result {
-        case .ready(let file):
-            if staged.count < noteFilesMax {
-                staged.append(file)
-            } else {
-                discardStagedFile(file)
-            }
-        case .rejected(let reason): error = reason
-        }
+        fileSource = source
     }
 
     private func post() {

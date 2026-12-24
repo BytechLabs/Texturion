@@ -106,6 +106,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -181,11 +182,14 @@ import com.loonext.android.features.compose.IncomingShare
 import com.loonext.android.features.compose.stageIncomingShare
 import com.loonext.android.features.compose.DraftSuggestionsCache
 import com.loonext.android.features.compose.Nanp
+import com.loonext.android.features.compose.MAX_NOTE_FILES
 import com.loonext.android.features.compose.NoteFileUploader
 import com.loonext.android.features.compose.ThreadComposer
 import com.loonext.android.features.compose.WrapUpTranscriber
+import com.loonext.android.features.compose.rememberAttachmentPicker
 import com.loonext.android.features.compose.rememberComposerState
 import com.loonext.android.features.compose.selectComposerBanner
+import com.loonext.android.features.compose.stageNoteFiles
 import com.loonext.android.features.compose.usSendApproved
 import com.loonext.android.features.compose.usSuspended
 import com.loonext.android.features.compose.usTextingOff
@@ -757,6 +761,24 @@ private fun ThreadLoaded(
         Capability.CONVERSATIONS_NOTE,
     )
     var makeTaskFor by remember { mutableStateOf<Message?>(null) }
+    var deletingFile by remember { mutableStateOf<AttachmentSummary?>(null) }
+    var pickingFiles by remember { mutableStateOf(false) }
+    // Saved, because the camera can close this app while it takes the photo.
+    var addingFilesTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val noteIsFull = t("thread.attachLimitNote")
+    val photoReadFailed = t("thread.photoReadFailed")
+    val filePicker = rememberAttachmentPicker(
+        mimeTypes = arrayOf("*/*"),
+        onCameraError = { onNotice(photoReadFailed) },
+        onPick = { uris ->
+            addingFilesTo?.let { noteId ->
+                val alreadyOnNote = controller.messages.find { it.id == noteId }?.attachments?.size ?: 0
+                val staged = stageNoteFiles(context, uris, alreadyOnNote, locale)
+                staged.problems.forEach(onNotice)
+                controller.addFiles(noteId, staged.files)
+            }
+        },
+    )
     var quoteDraftOpen by remember(controller.conversationId) { mutableStateOf(false) }
 
     // #520: is there a job on this thread due TODAY? Asked here rather than in
@@ -1005,6 +1027,8 @@ private fun ThreadLoaded(
                                         repo.attachmentUrl(companyId, id, "original").url
                                     },
                                     onOpenAttachment = onOpenAttachment,
+                                    onDeleteFile = if (canWrite) ({ deletingFile = it }) else null,
+                                    gettingFiles = message.id in controller.notesGettingFiles,
                                     onOpenTask = onOpenTask,
                                 )
                             }
@@ -1580,6 +1604,19 @@ private fun ThreadLoaded(
                 actionsFor = null
                 makeTaskFor = message
             },
+            onAddFiles = if (canWrite) {
+                {
+                    actionsFor = null
+                    if (message.attachments.size >= MAX_NOTE_FILES) {
+                        onNotice(noteIsFull)
+                    } else {
+                        addingFilesTo = message.id
+                        pickingFiles = true
+                    }
+                }
+            } else {
+                null
+            },
             onCopied = { onNotice(copiedCopy) },
             onDelete = if (canDelete) {
                 {
@@ -1590,6 +1627,15 @@ private fun ThreadLoaded(
                 null
             },
             onDismiss = { actionsFor = null },
+        )
+    }
+    if (pickingFiles) AddFilesSheet(filePicker, onDismiss = { pickingFiles = false })
+    deletingFile?.let { file ->
+        DeleteFileDialog(
+            file = file,
+            delete = controller::deleteFile,
+            onDeleted = { deletingFile = null },
+            onDismiss = { deletingFile = null },
         )
     }
     messagePhone?.takeIf { canLinkPhones }?.let { number ->

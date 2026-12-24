@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.Icon
@@ -63,13 +65,22 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.features.compose.MmsKind
 import com.loonext.android.features.compose.mmsKindOf
+import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.RecordAction
+import com.loonext.android.ui.common.RecordMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
+
+private const val DELETE_FILE = "delete"
+private val FILE_ACTIONS = listOf(
+    RecordAction("save", "thread.saveAttachment", ActionGroup.ATTACHMENTS),
+    RecordAction(DELETE_FILE, "thread.deleteFile", ActionGroup.DANGER, destructive = true),
+)
 
 private const val MAX_ZOOM = 4f
 private const val ZOOM_STEP = 0.5f
@@ -96,6 +107,8 @@ internal fun AttachmentViewer(
     fileName: String = attachmentFileName(contentType),
     preview: String? = null,
     mintOriginal: suspend () -> String,
+    /** Null for a file that can't be deleted. */
+    onDelete: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val video = mmsKindOf(contentType) == MmsKind.Video
@@ -196,6 +209,20 @@ internal fun AttachmentViewer(
                         }
                     }
                     Spacer(Modifier.weight(1f))
+                    if (onDelete != null) {
+                        IconButton(
+                            onClick = {
+                                onClose()
+                                onDelete()
+                            },
+                        ) {
+                            Icon(
+                                Icons.Outlined.Delete,
+                                contentDescription = t("thread.deleteFile"),
+                                modifier = Modifier.size(IconSize.Default),
+                            )
+                        }
+                    }
                     AttachmentSaveButton(contentType, fileName, mintOriginal, withLabel = true)
                 }
             }
@@ -279,6 +306,8 @@ internal fun AttachmentSaveButton(
     fileName: String = attachmentFileName(contentType),
     mintOriginal: suspend () -> String,
     withLabel: Boolean = false,
+    /** Puts save in a menu with delete. */
+    onDelete: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -313,6 +342,23 @@ internal fun AttachmentSaveButton(
     if (withLabel || failed) {
         TextButton(onClick = onSave, enabled = !saving) {
             Text(if (saving) t("thread.savingAttachment") else label)
+        }
+    } else if (onDelete != null) {
+        var menuOpen by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menuOpen = true }, enabled = !saving) {
+                Icon(
+                    Icons.Outlined.MoreVert,
+                    contentDescription = t("thread.fileActions", "name" to fileName),
+                    modifier = Modifier.size(IconSize.Default),
+                )
+            }
+            RecordMenu(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                actions = FILE_ACTIONS,
+                onSelect = { actionId, _ -> if (actionId == DELETE_FILE) onDelete() else onSave() },
+            )
         }
     } else {
         IconButton(onClick = onSave, enabled = !saving) {

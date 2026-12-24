@@ -388,6 +388,15 @@ final class TaskDetailModel {
         }
     }
 
+    func deleteFile(_ fileId: String) async {
+        do {
+            try await mutations.deleteAttachment(companyId: companyId, attachmentId: fileId)
+            refresh()
+        } catch {
+            AppRouter.shared.say(error.userMessage)
+        }
+    }
+
     func delete(scope: String?) {
         guard !isDeleting else { return }
         isDeleting = true
