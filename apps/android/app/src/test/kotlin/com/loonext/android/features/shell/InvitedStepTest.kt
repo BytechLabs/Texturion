@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performTextInput
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Me
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +32,7 @@ class InvitedStepTest {
         email = "jo@example.test",
         role = "member",
         invited_by = "u2",
-        expires_at = "2027-01-01T00:00:00Z",
+        expires_at = Instant.now().plus(7, ChronoUnit.DAYS).toString(),
         created_at = "2026-12-23T00:00:00Z",
         company_name = "Harbour Painting",
     )
