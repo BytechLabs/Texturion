@@ -4,11 +4,10 @@
  *
  * ## The defect this exists for
  *
- * `packages/shared` has ONE entry point. Its `package.json` declares
- * `"exports": { ".": "./src/index.ts" }` and nothing else, so there is no subpath a
- * client can reach a module by — `@loonext/shared/handover-confirmation` does not
- * resolve. Every symbol therefore has to be re-exported from `src/index.ts` by hand,
- * and `src/index.ts` is 81 named lists somebody types out.
+ * A client reaches `packages/shared` through `src/index.ts`, unless the module has its
+ * own path in `package.json` `exports`. `@loonext/shared/handover-confirmation` does not
+ * resolve, so every other symbol has to be re-exported from `src/index.ts` by hand, and
+ * `src/index.ts` is 81 named lists somebody types out.
  *
  * A rule was added to the handover vocabulary (#581/#7) saying WHERE the six digits
  * somebody types are checked: our API for the code it emailed, Supabase in the client
@@ -47,14 +46,15 @@
  *
  * ## What this checks
  *
- * For every non-test module in `packages/shared/src`: it is referenced by the barrel,
- * and every `export`ed name in it is either forwarded or marked `@internal`.
+ * For every non-test module in `packages/shared/src` without its own path in
+ * `package.json`: every `export`ed name in it is either forwarded or marked `@internal`.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SRC = "packages/shared/src";
 const BARREL = `${SRC}/index.ts`;
+const PACKAGE = "packages/shared/package.json";
 
 /**
  * Comments are prose. Without this, a barrel that DOCUMENTS a name it forgot to
@@ -157,8 +157,14 @@ function internalAt(raw, _stripped, name) {
 const barrel = stripComments(readFileSync(BARREL, "utf8"));
 const byModule = forwarded(barrel);
 
+const ownPaths = new Set(
+  Object.values(JSON.parse(readFileSync(PACKAGE, "utf8")).exports).map((path) =>
+    path.replace("./src/", ""),
+  ),
+);
+
 const modules = readdirSync(SRC).filter(
-  (file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && file !== "index.ts",
+  (file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !ownPaths.has(file),
 );
 
 const problems = [];
@@ -169,17 +175,18 @@ let keptInternal = 0;
 for (const file of modules) {
   const name = file.replace(/\.ts$/, "");
   const names = byModule.get(name);
+  if (names === null) continue;
+  const raw = readFileSync(join(SRC, file), "utf8");
   if (names === undefined) {
+    if ([...declared(raw).values()].every(Boolean)) continue;
     problems.push(
-      `${SRC}/${file} is not re-exported by the barrel at all. ` +
-        `packages/shared has no subpath exports, so nothing outside the package can ` +
-        `reach a single line of it — including the clients it was written for.`,
+      `${SRC}/${file} is not re-exported by the barrel and has no path of its own in ` +
+        `${PACKAGE}, so nothing outside the package can reach a single line of it, ` +
+        `including the clients it was written for.`,
     );
     continue;
   }
-  if (names === null) continue;
   checkedModules += 1;
-  const raw = readFileSync(join(SRC, file), "utf8");
 
   // A multi-declarator export cannot be read reliably from a line, so it is REFUSED
   // rather than half-checked. A guard that silently covers the first name and not the
