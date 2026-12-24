@@ -1,6 +1,8 @@
 package com.loonext.android.features.tasks
 
+import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskDetail
+import com.loonext.android.ui.common.DueChoice
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -26,5 +28,20 @@ internal fun dueFromInstant(iso: String?, zone: ZoneId): TaskDue? {
     return TaskDue(at.toLocalDate(), at.toLocalTime().truncatedTo(ChronoUnit.MINUTES))
 }
 
-internal fun taskDue(task: TaskDetail, zone: ZoneId): TaskDue? =
-    task.due_on?.let { TaskDue(LocalDate.parse(it)) } ?: dueFromInstant(task.due_at, zone)
+internal fun taskDue(task: TaskDetail, zone: ZoneId): TaskDue? = readDue(task.due_on, task.due_at, zone)
+
+internal fun taskDue(task: Task, zone: ZoneId): TaskDue? = readDue(task.due_on, task.due_at, zone)
+
+private fun readDue(dueOn: String?, dueAt: String?, zone: ZoneId): TaskDue? =
+    dueOn?.let { TaskDue(LocalDate.parse(it)) } ?: dueFromInstant(dueAt, zone)
+
+/** The days people pick most, offered wherever a due date can change. */
+internal fun quickDueDays(today: LocalDate): Map<DueChoice, LocalDate> = mapOf(
+    DueChoice.Today to today,
+    DueChoice.Tomorrow to today.plusDays(1),
+    DueChoice.NextWeek to mondayOf(today).plusWeeks(1),
+)
+
+/** Keeps the time, unless it has already passed on that day. */
+internal fun dueOnDay(day: LocalDate, time: LocalTime?, now: LocalDateTime): TaskDue =
+    TaskDue(day, time?.takeIf { day.atTime(it) > now })

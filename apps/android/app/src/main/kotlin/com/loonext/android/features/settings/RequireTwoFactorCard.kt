@@ -16,6 +16,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SelectField
@@ -182,7 +183,7 @@ internal fun RequireTwoFactorCard(scope: SettingsScope, company: CompanyView, on
 @Composable
 private fun policyNote(policy: WorkspaceMfa, company: CompanyView): String {
     if (!policy.required) return t("settingsMore.requireTwoFactorOff")
-    val isWaiting = parseServerInstant(policy.grace_until)?.isAfter(Instant.now()) == true
+    val isWaiting = parseServerTime(policy.grace_until)?.isAfter(Instant.now()) == true
     val zone = runCatching { ZoneId.of(company.timezone) }.getOrDefault(ZoneId.systemDefault())
     return listOfNotNull(
         if (isWaiting) {

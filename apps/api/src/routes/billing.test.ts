@@ -1613,7 +1613,7 @@ describe("POST /v1/billing/change-plan (SPEC §9 plan changes)", () => {
     // it is why the two checks are a pair rather than a choice.
     const orphaned = subscriptionFixture();
     (orphaned.items.data[0] as Record<string, unknown>).discounts = [
-      { id: "di_prepaid", coupon: { id: env.STRIPE_PREPAID_YEAR_COUPON_ID } },
+      { id: "di_prepaid", source: { type: "coupon", coupon: env.STRIPE_PREPAID_YEAR_COUPON_ID } },
     ];
     const harness = makeHarness([
       companyEndpoint(activeStarter()),
@@ -1626,6 +1626,27 @@ describe("POST /v1/billing/change-plan (SPEC §9 plan changes)", () => {
     expect(harness.callsTo("POST", /subscriptions\/sub_1/)).toHaveLength(0);
   });
 
+  /** A subscription that carries its prepaid year's coupon until the first write to it. */
+  function prepaidSubscriptionEndpoints(
+    fixture: () => ReturnType<typeof subscriptionFixture>,
+  ) {
+    let discounts = [
+      { id: "di_1", source: { type: "coupon", coupon: env.STRIPE_PREPAID_YEAR_COUPON_ID } },
+    ];
+    const live = () => {
+      const subscription = fixture();
+      Object.assign(subscription.items.data[0], { discounts });
+      return subscription;
+    };
+    return [
+      endpoint("GET", /api\.stripe\.com\/v1\/subscriptions\/sub_1/, live),
+      endpoint("POST", /api\.stripe\.com\/v1\/subscriptions\/sub_1/, () => {
+        discounts = [];
+        return live();
+      }),
+    ];
+  }
+
   it("UPGRADE with consent converts: coupon off, $217.50 credited, then the swap", async () => {
     // #583/D131, the whole feature in one path. A crew prepaid a Starter year and
     // outgrew Starter in month three; they are owed the nine months they will not
@@ -1635,14 +1656,9 @@ describe("POST /v1/billing/change-plan (SPEC §9 plan changes)", () => {
       endpoint("POST", /\/rest\/v1\/rpc\/open_prepayment/, () => prepaidYear()),
       previewEndpoint(),
       convertEndpoint(),
-      endpoint("GET", /api\.stripe\.com\/v1\/subscriptions\/sub_1/, () =>
-        subscriptionFixture(),
-      ),
+      ...prepaidSubscriptionEndpoints(subscriptionFixture),
       balanceEndpoint(),
       stampEndpoint(),
-      endpoint("POST", /api\.stripe\.com\/v1\/subscriptions\/sub_1/, () =>
-        proSubscription(),
-      ),
       allowanceRpc(),
       endpoint("PATCH", /\/rest\/v1\/companies/, () => new Response(null, { status: 204 })),
     ]);
@@ -1691,20 +1707,13 @@ describe("POST /v1/billing/change-plan (SPEC §9 plan changes)", () => {
         conversionPreviewRow({ plan: "pro", amount_cents: 79_000, credit_cents: 59_250 }),
       ),
       convertEndpoint({ plan: "pro", amount_cents: 79_000, credit_cents: 59_250 }),
-      endpoint("GET", /api\.stripe\.com\/v1\/subscriptions\/sub_1/, () =>
-        proSubscription(),
-      ),
+      ...prepaidSubscriptionEndpoints(proSubscription),
       endpoint("POST", /customers\/cus_1\/balance_transactions/, () => ({
         id: "cbtxn_2",
         amount: -59_250,
         currency: "usd",
       })),
       stampEndpoint(),
-      // The conversion clears the coupon with an item write, which a downgrade on
-      // its own never makes — the schedule owns the items from here.
-      endpoint("POST", /api\.stripe\.com\/v1\/subscriptions\/sub_1/, () =>
-        proSubscription(),
-      ),
       endpoint("HEAD", /\/rest\/v1\/phone_numbers/, () => countResponse(1)),
       endpoint("HEAD", /\/rest\/v1\/company_members/, () => countResponse(3)),
       endpoint("POST", /api\.stripe\.com\/v1\/subscription_schedules$/, () => ({
@@ -1729,6 +1738,10 @@ describe("POST /v1/billing/change-plan (SPEC §9 plan changes)", () => {
     const credits = harness.callsTo("POST", /customers\/cus_1\/balance_transactions/);
     expect(credits).toHaveLength(1);
     expect(credits[0].form().get("amount")).toBe("-59250");
+
+    // The new schedule starts after the coupon came off, so it must not put it back.
+    const [phases] = harness.callsTo("POST", /subscription_schedules\/sub_sched_1/);
+    expect([...phases.form().keys()].filter((key) => key.includes("discounts"))).toEqual([]);
   });
 
   it("credits nothing when the year is fully consumed, rather than moving $0", async () => {
@@ -2765,7 +2778,7 @@ describe("#277 the seasonal pause", () => {
     // $29/$79 credit on a ~$5 charge.
     const withMonth = subscriptionFixture();
     (withMonth.items.data[0] as Record<string, unknown>).discounts = [
-      { id: "di_1", coupon: { id: env.STRIPE_REFERRAL_MONTH_COUPON_ID } },
+      { id: "di_1", source: { type: "coupon", coupon: env.STRIPE_REFERRAL_MONTH_COUPON_ID } },
     ];
     const harness = makeHarness([
       companyEndpoint(activeUnpaused()),

@@ -2,6 +2,7 @@ package com.loonext.android.core.snooze
 
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -254,7 +255,7 @@ class SnoozeLogicTest {
         // outright, which would have made every real snooze look elapsed.
         assertEquals(
             java.time.Instant.parse("2026-08-05T18:00:00Z").toEpochMilli(),
-            parseInstantMillis("2026-08-05T18:00:00+00:00"),
+            parseServerTime("2026-08-05T18:00:00+00:00")?.toEpochMilli(),
         )
         assertTrue(isSnoozed("2026-08-05T18:00:00+00:00", millis(10)))
     }

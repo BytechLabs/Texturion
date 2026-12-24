@@ -1,5 +1,6 @@
 package com.loonext.android.features.quotes
 
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.core.net.ApiClient
@@ -71,7 +72,7 @@ object Quotes {
         if (status == QuoteStatus.DRAFT) return QuoteStatus.DRAFT
         if (status == QuoteStatus.WITHDRAWN) return QuoteStatus.WITHDRAWN
         if (status == QuoteStatus.EXPIRED) return QuoteStatus.EXPIRED
-        val expiry = parseIsoMillis(expiresAt) ?: return status
+        val expiry = parseServerTime(expiresAt)?.toEpochMilli() ?: return status
         return if (expiry <= nowMillis) QuoteStatus.EXPIRED else status
     }
 
@@ -85,12 +86,6 @@ object Quotes {
             QuoteStatus.SENT, QuoteStatus.VIEWED -> true
             else -> false
         }
-
-    /** Null rather than an exception: a bad string is a missing date, not a crash. */
-    private fun parseIsoMillis(iso: String?): Long? {
-        if (iso.isNullOrBlank()) return null
-        return runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrNull()
-    }
 }
 
 /**

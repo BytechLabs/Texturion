@@ -43,6 +43,23 @@ class TaskDueTest {
     }
 
     @Test
+    fun `the quick days are today, tomorrow and next Monday`() {
+        assertEquals(
+            listOf(day, day.plusDays(1), LocalDate.of(2026, 12, 28)),
+            quickDueDays(day).values.toList(),
+        )
+    }
+
+    @Test
+    fun `a new day keeps the time, unless it has passed today, and adds none`() {
+        val afternoon = day.atTime(15, 0)
+        val morning = LocalTime.of(9, 30)
+        assertEquals(TaskDue(day.plusDays(1), morning), dueOnDay(day.plusDays(1), morning, afternoon))
+        assertEquals(TaskDue(day), dueOnDay(day, morning, afternoon))
+        assertEquals(TaskDue(day.plusDays(1)), dueOnDay(day.plusDays(1), null, afternoon))
+    }
+
+    @Test
     fun `a day is late once it's over and a time as soon as it has passed`() {
         val noon = day.atTime(12, 0)
         assertFalse(TaskDue(day).isPast(noon))

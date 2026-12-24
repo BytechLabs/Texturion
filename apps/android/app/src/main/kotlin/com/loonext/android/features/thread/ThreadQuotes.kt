@@ -39,6 +39,7 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.payments.Payments
 import com.loonext.android.features.quotes.QUOTE_STATUS_KEYS
 import com.loonext.android.features.quotes.Quote
@@ -103,16 +104,14 @@ private data class PendingQuoteDecision(val id: String, val action: QuoteDecisio
 
 private fun canUndoAcceptance(quote: Quote, now: Long): Boolean =
     quote.allowed_actions?.contains("undo_acceptance") == true &&
-        (quote.expires_at?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L) > now
+        (parseServerTime(quote.expires_at)?.toEpochMilli() ?: 0L) > now
 
 private fun isWorthShowing(quote: Quote, now: Long): Boolean {
     if (canUndoAcceptance(quote, now)) return true
     val status = quote.shownStatus(now)
     if (status != QuoteStatus.WITHDRAWN && !Quotes.isDecided(status)) return true
-    val decided = quote.decided_at?.let {
-        runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull()
-    } ?: return false
-    return now - decided < RECENT_DECISION_MS
+    val decided = parseServerTime(quote.decided_at) ?: return false
+    return now - decided.toEpochMilli() < RECENT_DECISION_MS
 }
 
 @Composable
