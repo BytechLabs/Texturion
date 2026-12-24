@@ -40,12 +40,12 @@
       "date": "2026-12-24",
       "href": "/settings/workspace",
       "en": {
-        "title": "Close your workspace from your phone",
-        "body": "Owners can now do it in the app, at the bottom of Settings, Workspace. It says what happens to your numbers and data first."
+        "title": "Close your workspace, and reopen it",
+        "body": "Owners can close it at the bottom of Settings, Workspace, now in both apps too. Your numbers and data are kept for 30 days. Sign in before then to reopen it."
       },
       "fr": {
-        "title": "Fermez votre espace de travail depuis votre téléphone",
-        "body": "Le propriétaire peut maintenant le faire dans l'application, au bas de Paramètres, Espace de travail. Vous y voyez d'abord ce qui arrive à vos numéros et à vos données."
+        "title": "Fermez votre espace de travail, et rouvrez-le",
+        "body": "Le propriétaire peut le fermer au bas de Paramètres, Espace de travail, maintenant aussi dans les applications. Vos numéros et vos données sont conservés 30 jours. Connectez-vous d'ici là pour le rouvrir."
       }
     },
     {
