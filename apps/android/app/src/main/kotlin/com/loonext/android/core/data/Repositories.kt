@@ -46,7 +46,7 @@ class MeRepository(private val api: ApiClient) {
     suspend fun me(companyId: String? = null): Me =
         api.get("/v1/me", companyId = companyId)
 
-    suspend fun updateDisplayName(name: String): Map<String, String> =
+    suspend fun updateDisplayName(name: String): JsonObject =
         api.patch("/v1/me", mapOf("display_name" to name), companyId = null)
 
     /**

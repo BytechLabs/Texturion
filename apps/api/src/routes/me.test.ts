@@ -91,6 +91,7 @@ describe("GET /v1/me", () => {
       // that needs no interpretation on three clients.
       email_state: null,
       has_password: true,
+      linked_accounts: [],
       // #228: null means "ask the device, then the workspace" — never English.
       // Sent unresolved because the device half only exists on the client.
       locale: null,
@@ -119,6 +120,14 @@ describe("GET /v1/me", () => {
     expect(membershipCall.url.searchParams.get("deactivated_at")).toBe(
       "is.null",
     );
+  });
+
+  it("lists the Google and Apple accounts the person can sign in with", async () => {
+    const sb = baseStub();
+    stubFetch(jwksRoute(auth), sb.route);
+    const token = await auth.token({ providers: ["email", "google", "github"] });
+    const res = await apiRequest(app, env, token, "/v1/me", { companyId: null });
+    await expect(res.json()).resolves.toMatchObject({ linked_accounts: ["google"] });
   });
 
   it("hydrates the X-Company-Id company: subscription, plan, registration snapshot, numbers", async () => {

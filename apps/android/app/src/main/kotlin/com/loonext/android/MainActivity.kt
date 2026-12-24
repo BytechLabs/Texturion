@@ -1299,6 +1299,9 @@ private fun ReadyShell(
                                         settingAnchor = anchor
                                     },
                                     onSignOut = root::signOut,
+                                    reloadMe = {
+                                        readShellData { graph.meRepo.me(companyId) }?.let { hydratedMe = it }
+                                    },
                                 )
                             }
                         }

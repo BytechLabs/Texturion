@@ -11063,3 +11063,11 @@ retired.
 - **Archiving takes a source off its numbers.** Reports about the past keep its name.
 - **Adding a name they already have answers with that source**, brought back if it was
   archived, instead of an error that explains how to bring it back.
+
+## D189 - the password control says how somebody signs in (amends D18)
+
+D18 gave the Account page a list of Google, Apple and Password, each marked linked or not linked. Nothing in the list could be pressed, two of its three rows usually said "Not linked", and the phones had no list at all, only a button reading "Change or set password". The one thing the list was for is knowing whether there is a password to change.
+
+- **No status list.** The button says "Set a password" or "Change password", and one line under the title names the other way in. Somebody with only a password sees no line.
+- **The server answers for all three apps.** `GET /v1/me` returns `has_password` and `linked_accounts`, the second read from the verified token, so no app works it out from Supabase identities.
+- **An Apple relay address has no Change email.** Apple made it, so there is nothing to change; the page says it is forwarded.

@@ -33,13 +33,13 @@ object SettingsStrings : AppStrings.Section {
         AI_EN + CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN + HELP_EN +
             SUPPORT_EN + DELETE_ACCOUNT_EN + EMERGENCY_EN + DEVICES_EN +
             HOURS_EN + CALLING_EN + HELD_EN + HOLD_COPY_EN + REGISTRATION_EN +
-            BILLING_EN + LEAD_SOURCES_EN
+            BILLING_EN + LEAD_SOURCES_EN + SIGN_IN_EN
 
     override val frCA: Map<String, String> =
         AI_FR + CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR + HELP_FR +
             SUPPORT_FR + DELETE_ACCOUNT_FR + EMERGENCY_FR + DEVICES_FR +
             HOURS_FR + CALLING_FR + HELD_FR + HOLD_COPY_FR + REGISTRATION_FR +
-            BILLING_FR + LEAD_SOURCES_FR
+            BILLING_FR + LEAD_SOURCES_FR + SIGN_IN_FR
 }
 
 // ---------------------------------------------------------------------------
@@ -2368,4 +2368,27 @@ private val LEAD_SOURCES_FR = mapOf(
     "settings.leadSourceRestoreAction" to "Réactiver",
     "settings.leadSourcesArchived" to "Archivées ({count})",
     "settings.addAction" to "Ajouter",
+)
+
+private val SIGN_IN_EN = mapOf(
+    "settings.emailRelayNote" to "Apple made this address and forwards it to your own email.",
+    "settings.passwordSetAction" to "Set a password",
+    "settings.passwordChangeAction" to "Change password",
+    "settings.passwordSet" to "Password set.",
+    "settings.passwordOnlyAccounts" to
+        "You sign in with {accounts}. A password gives you another way in.",
+    "settings.passwordAlsoAccounts" to "You can also sign in with {accounts}.",
+    "settings.signInGoogleOrApple" to "Google or Apple",
+)
+
+private val SIGN_IN_FR = mapOf(
+    "settings.emailRelayNote" to
+        "Apple a créé cette adresse et la transfère à votre propre courriel.",
+    "settings.passwordSetAction" to "Définir un mot de passe",
+    "settings.passwordChangeAction" to "Changer le mot de passe",
+    "settings.passwordSet" to "Mot de passe défini.",
+    "settings.passwordOnlyAccounts" to
+        "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
+    "settings.passwordAlsoAccounts" to "Vous pouvez aussi vous connecter avec {accounts}.",
+    "settings.signInGoogleOrApple" to "Google ou Apple",
 )

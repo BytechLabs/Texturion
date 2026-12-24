@@ -106,6 +106,7 @@ private let settingsStringsEnglish: [String: String] = settingsStringsFolded([
     settingsHeldEn,
     settingsBillingEn,
     settingsLeadSourcesEn,
+    settingsSignInEn,
     settingsCoreEn,
 ])
 
@@ -123,6 +124,7 @@ private let settingsStringsFrench: [String: String] = settingsStringsFolded([
     settingsHeldFr,
     settingsBillingFr,
     settingsLeadSourcesFr,
+    settingsSignInFr,
     settingsCoreFr,
 ])
 
@@ -2549,4 +2551,25 @@ private let settingsLeadSourcesFr: [String: String] = [
     "settings.leadSourceRestoreAction": "Réactiver",
     "settings.leadSourcesArchived": "Archivées ({count})",
     "settings.addAction": "Ajouter",
+]
+
+private let settingsSignInEn: [String: String] = [
+    "settings.emailRelayNote": "Apple made this address and forwards it to your own email.",
+    "settings.passwordSetAction": "Set a password",
+    "settings.passwordChangeAction": "Change password",
+    "settings.passwordSet": "Password set.",
+    "settings.passwordOnlyAccounts": "You sign in with {accounts}. A password gives you another way in.",
+    "settings.passwordAlsoAccounts": "You can also sign in with {accounts}.",
+    "settings.signInGoogleOrApple": "Google or Apple",
+]
+
+private let settingsSignInFr: [String: String] = [
+    "settings.emailRelayNote": "Apple a créé cette adresse et la transfère à votre propre courriel.",
+    "settings.passwordSetAction": "Définir un mot de passe",
+    "settings.passwordChangeAction": "Changer le mot de passe",
+    "settings.passwordSet": "Mot de passe défini.",
+    "settings.passwordOnlyAccounts":
+        "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
+    "settings.passwordAlsoAccounts": "Vous pouvez aussi vous connecter avec {accounts}.",
+    "settings.signInGoogleOrApple": "Google ou Apple",
 ]

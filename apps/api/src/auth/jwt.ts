@@ -2,11 +2,13 @@ import { trimTrailingCharacters } from "@loonext/shared";
 import { defineMiddleware } from "hono/handler";
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
-import type { AppEnv, AssuranceLevel } from "../context";
+import type { AppEnv, AssuranceLevel, LinkedAccount } from "../context";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { errorResponse, OVERLOADED_MESSAGE } from "../http/errors";
 import { reportHandledFailure } from "../observability/capture";
+
+const LINKED_ACCOUNTS: LinkedAccount[] = ["google", "apple"];
 
 /**
  * Remote JWKS resolvers cached per isolate, keyed by URL. jose caches the
@@ -94,6 +96,7 @@ export async function verifyAccessToken(
   sessionId: string | null;
   aal: AssuranceLevel;
   factorProvedAt: number | null;
+  linkedAccounts: LinkedAccount[];
 }> {
   const { payload } = await jwtVerify(token, remoteJwks(env.SUPABASE_JWKS_URL), {
     algorithms: ["ES256"],
@@ -124,7 +127,17 @@ export async function verifyAccessToken(
     sessionId,
     aal,
     factorProvedAt: factorProvedAt(payload.amr),
+    linkedAccounts: linkedAccounts(payload.app_metadata),
   };
+}
+
+/** The Google and Apple accounts this person can sign in with, as GoTrue lists them. */
+function linkedAccounts(appMetadata: unknown): LinkedAccount[] {
+  if (typeof appMetadata !== "object" || appMetadata === null) return [];
+  const { providers } = appMetadata as { providers?: unknown };
+  return Array.isArray(providers)
+    ? LINKED_ACCOUNTS.filter((account) => providers.includes(account))
+    : [];
 }
 
 /**
@@ -161,11 +174,12 @@ export function jwtAuth() {
       return errorResponse(c, "unauthorized", "Missing or invalid access token.");
     }
     try {
-      const { userId, sessionId, aal, factorProvedAt: verifiedFactorAt } =
+      const { userId, sessionId, aal, factorProvedAt: verifiedFactorAt, linkedAccounts: linked } =
         await verifyAccessToken(token, env);
       c.set("userId", userId);
       c.set("aal", aal);
       c.set("factorProvedAt", verifiedFactorAt);
+      c.set("linkedAccounts", linked);
       if (sessionId) c.set("sessionId", sessionId);
     } catch (error) {
       if (keySetUnavailable(error)) {

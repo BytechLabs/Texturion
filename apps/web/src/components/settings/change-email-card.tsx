@@ -43,10 +43,8 @@ type Values = z.infer<ReturnType<typeof makeSchema>>;
  * and new address; the change commits only when both are confirmed. Plain-
  * language, one action.
  *
- * Apple private-relay accounts (§1.8): the email is shown READ-ONLY with a note
- * that delivery routes through Apple — no inline edit, since the account may
- * have no reachable real inbox (the reliable path for those users is "Set a
- * password" in the card below).
+ * An Apple private-relay address is shown with a note instead: Apple makes it, so there is
+ * nothing to change here.
  */
 export function ChangeEmailCard({ email }: { email: string | null }) {
   const t = useT();
@@ -86,14 +84,9 @@ export function ChangeEmailCard({ email }: { email: string | null }) {
     return (
       <SettingsCard id="change-email"
         title={t("settings.emailCardTitle")}
-        description={t("settings.emailCardDescription")}
+        description={email ? t("settings.emailSignedInAs", { email }) : undefined}
       >
-        <p className="text-sm">
-          <span className="font-medium">{email}</span>
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("settings.emailRelayNote")}
-        </p>
+        <p className="text-sm">{t("settings.emailRelayNote")}</p>
       </SettingsCard>
     );
   }

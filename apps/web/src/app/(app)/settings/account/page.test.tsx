@@ -12,7 +12,7 @@ const { state, leave } = vi.hoisted(() => ({ state: { role: "member" }, leave: v
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/lib/supabase/browser", () => ({
   getSupabaseBrowser: () => ({
-    auth: { getUser: async () => ({ data: { user: { email: "sam@example.test", identities: [] } }, error: null }) },
+    auth: { getUser: async () => ({ data: { user: { email: "sam@example.test" } }, error: null }) },
   }),
 }));
 vi.mock("@/lib/api/me", () => ({ useMe: () => ({ data: { has_password: true } }) }));
@@ -22,7 +22,6 @@ vi.mock("@/lib/company/provider", () => ({
 vi.mock("@/lib/api/team", () => ({
   useLeaveWorkspace: () => ({ isPending: false, mutateAsync: leave }),
 }));
-vi.mock("@/components/settings/account-methods", () => ({ AccountMethods: () => null }));
 vi.mock("@/components/settings/change-email-card", () => ({ ChangeEmailCard: () => null }));
 vi.mock("@/components/settings/change-password-card", () => ({ ChangePasswordCard: () => null }));
 vi.mock("@/components/settings/two-factor-card", () => ({ TwoFactorCard: () => null }));

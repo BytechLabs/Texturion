@@ -729,7 +729,6 @@ private let settingsMoreProfileEn: [String: String] = [
     "settingsMore.account": "Account",
     "settingsMore.atLeast8": "At least 8 characters.",
     "settingsMore.changeEmail": "Change email",
-    "settingsMore.changePassword": "Change or set password",
     "settingsMore.codeFromEmail": "Code from the email",
     "settingsMore.emailConfirmSent":
         "Check both inboxes. Confirmation links went to your old and new "
@@ -739,9 +738,6 @@ private let settingsMoreProfileEn: [String: String] = [
     "settingsMore.nameSaved": "Name saved.",
     "settingsMore.newEmail": "New email",
     "settingsMore.newPassword": "New password",
-    "settingsMore.passwordOauthNote":
-        "If you signed up with Google or Apple, this sets a password you can "
-        + "also sign in with.",
     "settingsMore.passwordTooShort": "Use at least 8 characters.",
     "settingsMore.passwordUpdated": "Password updated.",
     "settingsMore.reauthCodeNote":
@@ -763,7 +759,6 @@ private let settingsMoreProfileFr: [String: String] = [
     "settingsMore.account": "Compte",
     "settingsMore.atLeast8": "Au moins 8 caractères.",
     "settingsMore.changeEmail": "Changer le courriel",
-    "settingsMore.changePassword": "Changer ou définir le mot de passe",
     "settingsMore.codeFromEmail": "Code reçu par courriel",
     "settingsMore.emailConfirmSent":
         "Vérifiez les deux boîtes de réception. Des liens de confirmation ont "
@@ -774,9 +769,6 @@ private let settingsMoreProfileFr: [String: String] = [
     "settingsMore.nameSaved": "Nom enregistré.",
     "settingsMore.newEmail": "Nouveau courriel",
     "settingsMore.newPassword": "Nouveau mot de passe",
-    "settingsMore.passwordOauthNote":
-        "Si vous vous êtes inscrit avec Google ou Apple, ceci définit un mot "
-        + "de passe avec lequel vous pourrez aussi vous connecter.",
     "settingsMore.passwordTooShort": "Utilisez au moins 8 caractères.",
     "settingsMore.passwordUpdated": "Mot de passe mis à jour.",
     "settingsMore.reauthCodeNote":

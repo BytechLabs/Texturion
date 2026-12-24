@@ -489,7 +489,8 @@ struct ShellView: View {
             me: hydratedMe,
             onSignOut: { root.signOut() },
             initialSection: .billing,
-            onSwitchWorkspace: { root.switchWorkspace($0) }
+            onSwitchWorkspace: { root.switchWorkspace($0) },
+            reloadMe: { await reloadMe() }
         )
     }
 
@@ -542,11 +543,12 @@ struct ShellView: View {
 
     private func refreshTwoFactorDeadline() {
         guard hydratedMe.company?.mfa_setup?.enrolled == false else { return }
-        Task {
-            if let me = try? await graph.meApi.me(companyId: companyId) {
-                hydratedMe = me
-            }
-        }
+        Task { await reloadMe() }
+    }
+
+    private func reloadMe() async {
+        guard let me = try? await graph.meApi.me(companyId: companyId) else { return }
+        hydratedMe = me
     }
 
     // MARK: - The tab shell (root of the navigation stack)
@@ -959,7 +961,8 @@ struct ShellView: View {
                 me: hydratedMe,
                 onSignOut: { root.signOut() },
                 initialSection: pendingSettingsSection,
-                initialAnchor: pendingSettingsAnchor
+                initialAnchor: pendingSettingsAnchor,
+                reloadMe: { await reloadMe() }
             )
         case .trash:
             TrashView(

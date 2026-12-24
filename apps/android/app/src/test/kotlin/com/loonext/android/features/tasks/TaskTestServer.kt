@@ -36,6 +36,8 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
         private set
     private lateinit var server: MockWebServer
 
+    val url: String get() = server.url("/").toString().trimEnd('/')
+
     @Volatile
     var task = JsonObject(emptyMap())
 

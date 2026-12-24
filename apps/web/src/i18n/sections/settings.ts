@@ -164,9 +164,7 @@ export const settingsEn = {
   opening: "Opening…",
 
   /* Sign-in methods. "Google" and "Apple" are product names and stay put. */
-  signInPassword: "Password",
-  signInLinked: "Linked",
-  signInNotLinked: "Not linked",
+  signInGoogleOrApple: "Google or Apple",
 
   /* After-hours calling (#278). */
   afterHoursTitle: "After hours",
@@ -630,10 +628,7 @@ export const settingsEn = {
 
   /* Changing the email on the account (D18 §1.5). */
   emailCardTitle: "Email",
-  emailCardDescription: "The address we use to reach you.",
-  emailRelayNote:
-    "Email is routed through Apple. To sign in on another device, set a " +
-    "password below.",
+  emailRelayNote: "Apple made this address and forwards it to your own email.",
   emailSignedInAs: "You're signed in as {email}.",
   emailAddOne: "Add an email to your account.",
   emailChangeSent:
@@ -650,12 +645,8 @@ export const settingsEn = {
   /* Setting or changing the password (D18 §1.6, §1.8). */
   passwordSetAction: "Set a password",
   passwordChangeAction: "Change password",
-  passwordSetting: "Setting…",
-  passwordSetDescription:
-    "Add a password so you can sign in on any device, not just with Google or " +
-    "Apple.",
-  passwordChangeDescription:
-    "Pick a new password. We may ask you to confirm it's you.",
+  passwordOnlyAccounts: "You sign in with {accounts}. A password gives you another way in.",
+  passwordAlsoAccounts: "You can also sign in with {accounts}.",
   passwordNewLabel: "New password",
   passwordConfirmLabel: "Confirm password",
   passwordCodeLabel: "Confirmation code",
@@ -846,9 +837,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   clearAction: "Effacer",
   opening: "Ouverture…",
 
-  signInPassword: "Mot de passe",
-  signInLinked: "Lié",
-  signInNotLinked: "Non lié",
+  signInGoogleOrApple: "Google ou Apple",
 
   afterHoursTitle: "En dehors des heures",
   afterHoursNoHours:
@@ -1316,10 +1305,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   myAccessUnnamedNumber: "Un numéro",
 
   emailCardTitle: "Courriel",
-  emailCardDescription: "L'adresse que nous utilisons pour vous joindre.",
-  emailRelayNote:
-    "Le courriel passe par Apple. Pour vous connecter sur un autre appareil, " +
-    "définissez un mot de passe ci-dessous.",
+  emailRelayNote: "Apple a créé cette adresse et la transfère à votre propre courriel.",
   emailSignedInAs: "Vous êtes connecté en tant que {email}.",
   emailAddOne: "Ajoutez un courriel à votre compte.",
   emailChangeSent:
@@ -1337,13 +1323,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   passwordSetAction: "Définir un mot de passe",
   passwordChangeAction: "Changer le mot de passe",
-  passwordSetting: "Définition…",
-  passwordSetDescription:
-    "Ajoutez un mot de passe pour vous connecter sur n'importe quel appareil, " +
-    "pas seulement avec Google ou Apple.",
-  passwordChangeDescription:
-    "Choisissez un nouveau mot de passe. Nous pourrions vous demander de " +
-    "confirmer votre identité.",
+  passwordOnlyAccounts:
+    "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
+  passwordAlsoAccounts: "Vous pouvez aussi vous connecter avec {accounts}.",
   passwordNewLabel: "Nouveau mot de passe",
   passwordConfirmLabel: "Confirmer le mot de passe",
   passwordCodeLabel: "Code de confirmation",
