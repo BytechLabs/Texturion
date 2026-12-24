@@ -101,7 +101,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.mediaSaveFailed" to "Couldn't save. Retry",
         "thread.mediaRetry" to "Didn't load. Retry",
         "thread.teammate" to "Teammate",
-        "thread.you" to "You",
         "thread.youSuffix" to " (you)",
         "thread.selected" to "Selected",
         "thread.micNeededForCalls" to
@@ -285,30 +284,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.copyText" to "Copy text",
         "thread.done" to "Done",
         "thread.retrySend" to "Retry send",
-        "thread.makeTask" to "Make a task",
 
         // --- Make a task (#214) ------------------------------------------------
         "thread.newTask" to "New task",
-        "thread.newTaskFrom" to "From {name}'s message · posts to the conversation",
-        "thread.taskTitle" to "Title",
         "thread.taskTitleFallback" to "Follow up",
-        "thread.due" to "Due",
-        "thread.dueToday" to "Today",
-        "thread.dueTomorrow9" to "Tomorrow 9 AM",
         "thread.pickATime" to "Pick a time…",
-        "thread.createTask" to "Create task",
-        "thread.setDueDate" to "Set due date",
-        "thread.nobodyYet" to "Nobody yet",
-        "thread.suggested" to "Suggested",
-        "thread.addressSection" to "Address",
-        "thread.clear" to "Clear",
-        "thread.showAddress" to "Show address",
-        "thread.hideAddress" to "Hide address",
-        "thread.addrStreet" to "Street",
-        "thread.addrUnit" to "Unit / suite",
-        "thread.addrCity" to "City",
-        "thread.addrState" to "State / province",
-        "thread.addrPostal" to "Postal code",
 
         // --- Contact panel (#165 / #301) -----------------------------------------
         "thread.openContact" to "Open contact",
@@ -659,11 +639,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.audioMessage" to "Audio message",
         "thread.audioUnavailable" to "Audio unavailable · tap to retry",
 
-        // --- Quoting the source message (#214) ----------------------------------
-        // Its own key because the quotation MARKS belong to a language rather
-        // than to a layout: French sets a quotation in guillemets, with spaces.
-        "thread.quoted" to "“{text}”",
-
         // --- Somebody already answered (#408) -----------------------------------
         "thread.duplicateReplyNamed" to "{name} replied {ago}.",
         "thread.duplicateReplyAuto" to "An automatic reply went out {ago}.",
@@ -694,19 +669,10 @@ object ThreadStrings : AppStrings.Section {
         "thread.noteFilesAllFailed" to "The note saved, but its files didn't upload.",
         "thread.noteFilesSomeFailed" to
             "The note saved, but {failed} of {total} files didn't upload.",
-        "thread.taskCreated" to "Task created.",
-        "thread.alreadyHasTask" to "This message already has a task.",
         // D64: an answered call can become a task.
         "thread.tasksFromSource" to "Tasks from this source",
-        "thread.taskCreatedFromCall" to "Made a task from this call.",
-        "thread.alreadyHasCallTask" to "This call is already a task.",
-        "thread.callTaskSourceUnavailable" to "Only an answered call or a saved voicemail can become a task.",
         "thread.makeTaskFromCall" to "Make a task from this call",
-        "thread.callTaskTitle" to "Call from {name}",
-        "thread.newTaskFromCall" to "From {name}'s call · posts to the conversation",
-        "thread.newTaskFor" to "For {name}",
-        "thread.newTaskMore" to "More",
-        "thread.taskCreatedStandalone" to "Task created.",
+        "thread.callTaskTitle" to "Follow up with {name}",
         "thread.markedAsSpam" to "Marked as spam.",
         "thread.markedAsNotSpam" to "Marked as not spam. It stays closed.",
         "thread.spamCleared" to "Thanks. We won't flag this one.",
@@ -921,7 +887,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.mediaSaveFailed" to "Échec de l'enregistrement. Réessayer",
         "thread.mediaRetry" to "Échec du chargement. Réessayer",
         "thread.teammate" to "Collègue",
-        "thread.you" to "Vous",
         "thread.youSuffix" to " (vous)",
         "thread.selected" to "Sélectionné",
         "thread.micNeededForCalls" to
@@ -1105,31 +1070,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.copyText" to "Copier le texte",
         "thread.done" to "Fait",
         "thread.retrySend" to "Renvoyer",
-        "thread.makeTask" to "Créer une tâche",
 
         // --- Make a task (#214) ------------------------------------------------
         "thread.newTask" to "Nouvelle tâche",
-        "thread.newTaskFrom" to
-            "Depuis le message de {name} · publié dans la conversation",
-        "thread.taskTitle" to "Titre",
         "thread.taskTitleFallback" to "Faire un suivi",
-        "thread.due" to "Échéance",
-        "thread.dueToday" to "Aujourd'hui",
-        "thread.dueTomorrow9" to "Demain 9 h",
         "thread.pickATime" to "Choisir une heure…",
-        "thread.createTask" to "Créer la tâche",
-        "thread.setDueDate" to "Fixer l'échéance",
-        "thread.nobodyYet" to "Personne encore",
-        "thread.suggested" to "Suggéré",
-        "thread.addressSection" to "Adresse",
-        "thread.clear" to "Effacer",
-        "thread.showAddress" to "Afficher l'adresse",
-        "thread.hideAddress" to "Masquer l'adresse",
-        "thread.addrStreet" to "Rue",
-        "thread.addrUnit" to "Unité / suite",
-        "thread.addrCity" to "Ville",
-        "thread.addrState" to "Province / État",
-        "thread.addrPostal" to "Code postal",
 
         // --- Contact panel (#165 / #301) -----------------------------------------
         "thread.openContact" to "Ouvrir la fiche",
@@ -1510,9 +1455,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.audioMessage" to "Message audio",
         "thread.audioUnavailable" to "Audio indisponible · touchez pour réessayer",
 
-        // --- Quoting the source message ------------------------------------------------
-        "thread.quoted" to "« {text} »",
-
         // --- Somebody already answered ---------------------------------------------------
         "thread.duplicateReplyNamed" to "{name} a répondu {ago}.",
         "thread.duplicateReplyAuto" to "Une réponse automatique est partie {ago}.",
@@ -1546,18 +1488,9 @@ object ThreadStrings : AppStrings.Section {
         "thread.noteFilesSomeFailed" to
             "La note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
             "pas été téléversés.",
-        "thread.taskCreated" to "Tâche créée.",
-        "thread.alreadyHasTask" to "Ce message a déjà une tâche.",
         "thread.tasksFromSource" to "Tâches liées à cette source",
-        "thread.taskCreatedFromCall" to "Tâche créée à partir de cet appel.",
-        "thread.alreadyHasCallTask" to "Cet appel est déjà une tâche.",
-        "thread.callTaskSourceUnavailable" to "Seuls un appel auquel on a répondu ou un message vocal enregistré peuvent devenir une tâche.",
         "thread.makeTaskFromCall" to "Créer une tâche à partir de cet appel",
-        "thread.callTaskTitle" to "Appel de {name}",
-        "thread.newTaskFromCall" to "Depuis l'appel de {name} · publié dans la conversation",
-        "thread.newTaskFor" to "Pour {name}",
-        "thread.newTaskMore" to "Plus",
-        "thread.taskCreatedStandalone" to "Tâche créée.",
+        "thread.callTaskTitle" to "Faire un suivi avec {name}",
         "thread.markedAsSpam" to "Marquée comme pourriel.",
         "thread.markedAsNotSpam" to "Marquée comme non pourriel. Elle reste fermée.",
         // Web's `spamCleared`, character for character.

@@ -10,7 +10,7 @@ final class RecordMenuStringsTests: XCTestCase {
             XCTAssertFalse(body.contains("recordMenu."), "\(locale): the key did not resolve")
             XCTAssertFalse(body.contains("{"), "\(locale): a token is left on screen: \(body)")
         }
-        // A row has no notes or files to name, so the menu must not read the detail screen's {what} sentence.
+        // A row has no notes or files to name, so the menu must not read the detail screen's {summary} sentence.
         let url = try UiPatternScan.sourceRoot().appendingPathComponent("Features/Tasks/TaskRecordMenu.swift")
         let menu = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(
@@ -19,7 +19,7 @@ final class RecordMenuStringsTests: XCTestCase {
         )
         XCTAssertFalse(
             menu.contains("\"contactsTasks.deleteTaskBody\""),
-            "the list menu reads the {what} sentence"
+            "the list menu reads the {summary} sentence"
         )
     }
 

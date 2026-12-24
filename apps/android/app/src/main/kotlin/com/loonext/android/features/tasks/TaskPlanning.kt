@@ -3,6 +3,7 @@ package com.loonext.android.features.tasks
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.TaskRepeat
 import com.loonext.android.core.model.TaskRepeatEnds
+import com.loonext.android.core.time.TimestampFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -14,7 +15,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * #693: priority, labels and repeating jobs. Pure rules only: nothing here
+ * #693: priority, tags and repeating tasks. Pure rules only: nothing here
  * draws, so the wire shapes and the sentences are unit-testable.
  */
 
@@ -25,11 +26,14 @@ object TaskPriority {
     const val HIGH = "high"
     const val URGENT = "urgent"
 
-    /** Most pressing first, the order the pickers list them in. */
-    val PICKER = listOf(URGENT, HIGH, NORMAL, LOW, NONE)
+    /** Most pressing first. */
+    private val ALL = listOf(URGENT, HIGH, NORMAL, LOW, NONE)
+
+    /** What a person can pick. A task can still arrive with one of the others. */
+    val CHOICES = listOf(URGENT, HIGH, NORMAL)
 
     /** An unknown or missing value reads as the default, never as a crash. */
-    fun normalize(value: String?): String = value?.takeIf { it in PICKER } ?: NORMAL
+    fun normalize(value: String?): String = value?.takeIf { it in ALL } ?: NORMAL
 
     /** Only the two that ask for attention are drawn on a row. */
     fun isFlagged(value: String?): Boolean = value == HIGH || value == URGENT
@@ -43,7 +47,7 @@ object TaskPriority {
     }
 }
 
-/** Which occurrences an edit or a delete reaches on a repeating job. */
+/** Which occurrences an edit or a delete reaches on a repeating task. */
 enum class TaskScope(val wire: String) {
     This("this"),
     Future("future"),
@@ -51,7 +55,7 @@ enum class TaskScope(val wire: String) {
 
 /**
  * Whether to ask "this one / this and future". Only a repeat that is still
- * producing jobs has a future; a stopped one has none to carry an edit to.
+ * producing tasks has a future; a stopped one has none to carry an edit to.
  */
 fun needsScopeChoice(repeat: TaskRepeat?): Boolean = repeat != null && !repeat.stopped
 
@@ -84,8 +88,8 @@ object RepeatEnd {
 enum class MonthlyMode { Date, Nth }
 
 /**
- * The repeat sheet's working copy. [toRepeat] turns it into the wire rule, and
- * [problem] says why it cannot be saved yet (a schedule with no due date).
+ * The repeat form's working copy. [toRepeat] turns it into the wire rule, and
+ * [problem] says why it cannot be saved yet.
  */
 data class RepeatDraft(
     val kind: String = RepeatKind.SCHEDULE,
@@ -100,8 +104,7 @@ data class RepeatDraft(
     val remindCustomer: Boolean? = null,
 ) {
     /** Null when the draft can be saved, otherwise a catalogue key saying why not. */
-    fun problem(due: LocalDate?): String? = when {
-        kind == RepeatKind.SCHEDULE && due == null -> "contactsTasks.repeatNeedsDue"
+    val problem: String? get() = when {
         kind == RepeatKind.AFTER_DONE && unit == RepeatUnit.YEAR -> "contactsTasks.repeatNoYearly"
         every < 1 -> "contactsTasks.repeatEveryMin"
         endKind == RepeatEnd.ON && endOn == null -> "contactsTasks.repeatNeedsEndDate"
@@ -138,7 +141,7 @@ data class RepeatDraft(
     }
 
     companion object {
-        /** A job tied to a conversation or contact reads better as "after it's done". */
+        /** A task tied to a conversation or contact reads better as "after it's done". */
         fun forLinked(linked: Boolean) = RepeatDraft(
             kind = if (linked) RepeatKind.AFTER_DONE else RepeatKind.SCHEDULE,
             unit = if (linked) RepeatUnit.MONTH else RepeatUnit.WEEK,
@@ -157,6 +160,29 @@ data class RepeatDraft(
             remindCustomer = repeat.remind_customer,
         )
     }
+}
+
+/** The repeats most tasks need, offered before the full form. */
+internal enum class UsualRepeat(val labelKey: String, val unit: String, val every: Int = 1) {
+    EveryDay("contactsTasks.everyDay", RepeatUnit.DAY),
+    EveryWeek("contactsTasks.everyWeek", RepeatUnit.WEEK),
+    EveryTwoWeeks("contactsTasks.everyTwoWeeks", RepeatUnit.WEEK, every = 2),
+    EveryMonth("contactsTasks.everyMonth", RepeatUnit.MONTH),
+    EveryYear("contactsTasks.everyYear", RepeatUnit.YEAR),
+    ;
+
+    val draft get() = RepeatDraft(unit = unit, every = every)
+
+    /** A saved weekly repeat also names its day. */
+    fun matches(other: RepeatDraft): Boolean =
+        other.weekdays.size <= 1 && other.copy(weekdays = emptySet(), remindCustomer = null) == draft
+}
+
+/** The first day of a schedule on a task with no due date. A repeat counted from being done needs none. */
+internal fun firstRepeatDay(draft: RepeatDraft, today: LocalDate): LocalDate? = when {
+    draft.kind != RepeatKind.SCHEDULE -> null
+    draft.unit != RepeatUnit.WEEK || draft.weekdays.isEmpty() -> today
+    else -> generateSequence(today) { it.plusDays(1) }.first { it.dayOfWeek.value in draft.weekdays }
 }
 
 /** 1..4, or -1 for the last, of this weekday in its month. */
@@ -219,7 +245,7 @@ internal fun ordinalWord(nth: Int?, locale: String?): String = AppStrings.transl
 )
 
 /**
- * The one line a repeating job is described by: "Repeats every Monday",
+ * The one line a repeating task is described by: "Repeats every Monday",
  * "Repeats 6 months after it's done". Paused and ended repeats say so after it.
  */
 fun repeatSummary(repeat: TaskRepeat, locale: String? = null): String {
@@ -270,7 +296,10 @@ fun repeatSummary(repeat: TaskRepeat, locale: String? = null): String {
     }
     val tail = buildList {
         when (repeat.ends.kind) {
-            RepeatEnd.ON -> repeat.ends.on?.let { add(say("contactsTasks.repeatUntil", "date" to it)) }
+            RepeatEnd.ON -> repeat.ends.on?.let {
+                val day = TimestampFormat.shortDate(LocalDate.parse(it), locale, includeYear = true)
+                add(say("contactsTasks.repeatUntil", "date" to day))
+            }
             RepeatEnd.AFTER -> repeat.ends.after?.let {
                 add(say("contactsTasks.repeatTimes", "count" to "$it"))
             }
@@ -278,5 +307,5 @@ fun repeatSummary(repeat: TaskRepeat, locale: String? = null): String {
         if (repeat.stopped) add(say("contactsTasks.repeatEnded"))
         else if (repeat.paused) add(say("contactsTasks.repeatPausedTag"))
     }
-    return (listOf(base) + tail).joinToString(" · ")
+    return (listOf(base) + tail).joinToString(", ")
 }

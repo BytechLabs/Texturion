@@ -168,13 +168,6 @@ data class TaskSourceCall(
     val has_voicemail: Boolean = false,
 )
 
-/**
- * D64: a task with no message owns its done state, so it is written on the task.
- * True for a standalone task (#689) as well as a call task.
- */
-val Task.isCallTask: Boolean get() = message_id == null
-val TaskDetail.isCallTask: Boolean get() = message_id == null
-
 @Serializable
 data class TaskContact(
     val id: String,
@@ -237,37 +230,11 @@ data class TaskFeedItem(
     val kind: String,
     val id: String,
     val created_at: String,
-    // kind = event: a task_events.kind and the stored before/after values.
-    val event: String? = null,
-    val from: kotlinx.serialization.json.JsonElement? = null,
-    val to: kotlinx.serialization.json.JsonElement? = null,
-    val from_user: TaskProfile? = null,
-    val to_user: TaskProfile? = null,
-    val actor: TaskProfile? = null,
-    // kind = comment or note
     val body: String? = null,
     val author: TaskProfile? = null,
     val edited_at: String? = null,
     val attachments: List<TaskFeedFile> = emptyList(),
-    // kind = reference (#690): "in" = something points at this task, "out" = this
-    // task's own text points elsewhere.
-    val direction: String? = null,
-    /** "note", "task_description" or "task_comment". */
-    val source_kind: String? = null,
-    /** For direction "out": "task", "contact" or "conversation". */
-    val target_kind: String? = null,
-    val conversation_id: String? = null,
-    val contact: TaskRefContact? = null,
-    val task: TaskRefTask? = null,
 )
-
-/** #690: the contact on a reference item. */
-@Serializable
-data class TaskRefContact(val id: String, val name: String? = null)
-
-/** #690: the task on a reference item. */
-@Serializable
-data class TaskRefTask(val id: String, val number: Int? = null, val title: String? = null)
 
 /**
  * #294 — POST /v1/tasks/:id/photos/share.

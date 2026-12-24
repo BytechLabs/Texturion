@@ -96,7 +96,7 @@ checkbox you can just tap again is noise on a small screen.
 | Action | W | A | I | Where |
 |---|:-:|:-:|:-:|---|
 | Delete a file / attachment | **confirm** ² | — | — | `task-attachments.tsx`; no mobile surface deletes files |
-| Delete a task | confirm | confirm | confirm | `task-detail-panel.tsx`, `TaskDetailScreen.kt`, `TaskDetailView.swift` |
+| Delete a task | confirm | confirm with notes or files | confirm with notes or files | `task-detail-panel.tsx`, `TaskDetailScreen.kt`, `TaskDetailView.swift` |
 | Delete a contact | confirm | confirm | confirm | `contacts/[id]/page.tsx`, `ContactDetailScreen.kt`, `ContactDetailView.swift` |
 | Delete a template | confirm | confirm | confirm | `settings/templates/page.tsx`, `TemplatesSection.{kt,swift}` |
 | Leave the workspace | confirm | confirm | confirm | `leave-workspace-card.tsx`, `LeaveWorkspaceCard.{kt,swift}` |

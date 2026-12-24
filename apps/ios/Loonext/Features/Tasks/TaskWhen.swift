@@ -68,9 +68,9 @@ func taskGroup(_ row: DatedTask, now: Date) -> TaskDayGroup {
     if when.day < today || (row.overdue && !when.booked) { return .overdue }
     if when.day == today { return .today }
     if when.day == PlannerClock.shift(today, by: 1) { return .tomorrow }
-    let nextMonday = PlannerClock.shift(PlannerClock.monday(of: today), by: plannerWeekDays)
-    if when.day < nextMonday { return .thisWeek }
-    return when.day < PlannerClock.shift(nextMonday, by: plannerWeekDays) ? .nextWeek : .later
+    let monday = nextMonday(after: today)
+    if when.day < monday { return .thisWeek }
+    return when.day < nextMonday(after: monday) ? .nextWeek : .later
 }
 
 /// Soonest first. A task with no time follows the timed ones on its day.

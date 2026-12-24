@@ -28,11 +28,6 @@ final class TasksMutationBodyTests: XCTestCase {
         )
     }
 
-    func testUnassigningSendsAnExplicitJsonNull() throws {
-        XCTAssertEqual(try encoded(taskAssignBody(nil)), "{\"assigned_user_id\":null}")
-        XCTAssertEqual(try encoded(taskAssignBody("u2")), "{\"assigned_user_id\":\"u2\"}")
-    }
-
     func testMetadataBodiesAreSingleField() throws {
         XCTAssertEqual(try encoded(taskCommentBody("On my way")), "{\"body\":\"On my way\"}")
         XCTAssertEqual(try encoded(taskRenameBody("Send the quote")), "{\"title\":\"Send the quote\"}")

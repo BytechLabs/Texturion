@@ -3,7 +3,6 @@ package com.loonext.android.features.tasks
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.time.TimestampFormat
-import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -47,8 +46,11 @@ internal fun taskWhen(task: Task, now: ZonedDateTime): TaskWhen? {
         ?: booking
 }
 
-internal fun isOverdue(task: Task, now: ZonedDateTime): Boolean =
-    isOverdue(task, Clock.fixed(now.toInstant(), now.zone))
+internal fun isOverdue(task: Task, now: ZonedDateTime): Boolean {
+    if (task.done) return false
+    task.due_on?.let { return LocalDate.parse(it) < now.toLocalDate() }
+    return parseInstant(task.due_at)?.isBefore(now.toInstant()) == true
+}
 
 private fun taskGroup(task: Task, time: TaskWhen?, now: ZonedDateTime): TaskGroup {
     if (time == null) return TaskGroup.NoDate
@@ -71,13 +73,13 @@ internal fun groupTasks(tasks: List<Task>, now: ZonedDateTime): List<GroupedTask
         .toSortedMap()
         .map { (group, rows) -> GroupedTasks(group, rows.sortedWith(SOONEST_FIRST)) }
 
-/** "9 AM", "Fri 9 AM" or "Jan 8, 9 AM". [underHeading] leaves out a day the heading already says. */
+/** "9 AM", "tomorrow", "Fri 9 AM" or "Jan 8, 9 AM". [underHeading] leaves out a day the heading already says. */
 internal fun formatWhen(time: TaskWhen, now: ZonedDateTime, locale: String?, underHeading: Boolean = false): String {
     val today = now.toLocalDate()
     val clock = time.at?.let { TimestampFormat.shortClock(it, locale) }
     val named = when (time.day) {
-        today -> "contactsTasks.today"
-        today.plusDays(1) -> "contactsTasks.tomorrow"
+        today -> "contactsTasks.onToday"
+        today.plusDays(1) -> "contactsTasks.onTomorrow"
         else -> null
     }
     if (named != null && underHeading) return clock.orEmpty()
@@ -88,3 +90,8 @@ internal fun formatWhen(time: TaskWhen, now: ZonedDateTime, locale: String?, und
     val farOff = Duration.between(now, time.day.atStartOfDay(now.zone)).abs() > HALF_YEAR
     return listOfNotNull(TimestampFormat.shortDate(time.day, locale, includeYear = farOff), clock).joinToString(", ")
 }
+
+/** The same moment with its full date, for a screen reader. */
+internal fun exactWhen(time: TaskWhen, locale: String?): String =
+    time.at?.let { TimestampFormat.exact(it.toInstant().toString(), locale, it.zone) }
+        ?: TimestampFormat.fullDay(time.day, locale)

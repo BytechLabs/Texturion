@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Loonext
 
@@ -194,6 +195,41 @@ final class ActivityLineTests: XCTestCase {
             recordType: .task, recordId: "t1", nameOf: nameOf
         )
         XCTAssertNil(line.open)
+    }
+
+    func testATasksOwnPageDoesNotRepeatItsTitle() {
+        let created = item("created", ["title": "Fix tap"])
+        XCTAssertEqual(say(created, type: .task, recordId: "t1"), "Created")
+        XCTAssertTrue(say(created, type: .contact).contains("Fix tap"))
+    }
+
+    func testAnAddressReadsAsOneLine() {
+        let address: JSONValue = [
+            "street": "14 Birch Lane", "unit": .null, "city": "Napa",
+            "state": "CA", "postal_code": "94559", "country": .null,
+        ]
+        XCTAssertEqual(activityValue("address", address), "14 Birch Lane, Napa, CA 94559")
+    }
+
+    @MainActor
+    func testAPageReadsOldestFirstWithWhatPeopleWroteInItsPlace() {
+        func event(_ kind: String, _ id: String, _ iso: String) -> ActivityItem {
+            ActivityItem(
+                id: id, kind: kind, category: "change", occurred_at: iso,
+                actor: ActivityActor(type: "system"), payload: [:]
+            )
+        }
+        let written = ActivityExtra(id: "c1", occurredAt: "2026-11-10T09:00:00Z", view: AnyView(EmptyView()))
+        // The server sends the newest first, and puts the person on the task in the same moment it is made.
+        let entries = activityInOrder(
+            [
+                event("completed", "a3", "2026-11-10T10:00:00Z"),
+                event("created", "a1", "2026-11-10T08:00:00Z"),
+                event("edited", "a2", "2026-11-10T08:00:00Z"),
+            ],
+            extras: [written]
+        )
+        XCTAssertEqual(entries.map(\.id), ["event a1", "event a2", "extra c1", "event a3"])
     }
 
     func testSpeaksFrenchForEveryKindItKnows() {

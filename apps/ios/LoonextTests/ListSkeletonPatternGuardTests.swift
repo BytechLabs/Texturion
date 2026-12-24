@@ -25,7 +25,6 @@ final class ListSkeletonPatternGuardTests: XCTestCase {
             PatternException(file: "Features/Shell/RootView.swift", rule: "CenteredLoading", reason: "The app booting before any screen exists; there is no list to shape a skeleton like."),
             PatternException(file: "Features/Calls/CallDetailView.swift", rule: "CenteredLoading", reason: "One call's detail page loading a single record."),
             PatternException(file: "Features/Contacts/ContactDetailView.swift", rule: "CenteredLoading", reason: "One contact's detail page loading a single record."),
-            PatternException(file: "Features/Tasks/TaskDetailView.swift", rule: "CenteredLoading", reason: "One task's detail page loading a single record."),
             PatternException(file: "Features/Compose/NewConversationView.swift", rule: "CenteredLoading", reason: "The new-conversation form booting its numbers and templates; a form, not a list."),
             PatternException(file: "Features/Thread/ThreadView.swift", rule: "CenteredLoading", reason: "A thread is a column of bubbles and a composer, not a list of rows; its skeleton keeps its own shape."),
             PatternException(file: "Features/Thread/AttachmentsGalleryView.swift", rule: "CenteredLoading", reason: "The gallery is a grid of thumbnails, not a list of rows."),

@@ -199,19 +199,7 @@ private struct TaskListRow: View {
 
     private var tickButton: some View {
         Button { context.onTick(task, !done) } label: {
-            ZStack {
-                if done {
-                    Circle().fill(BrandColor.lime)
-                    Image(systemName: "checkmark")
-                        .font(.scaled(IconSize.small, weight: .bold))
-                        .foregroundStyle(BrandColor.onLime)
-                } else {
-                    Circle().strokeBorder(BrandColor.muted500, lineWidth: 1.5)
-                }
-            }
-            .frame(width: 22, height: 22)
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
+            TaskDoneRing(isDone: done)
         }
         .buttonStyle(.plain)
         .disabled(!task.doneToggleAllowed)

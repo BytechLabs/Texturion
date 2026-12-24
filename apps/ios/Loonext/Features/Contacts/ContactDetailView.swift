@@ -52,7 +52,7 @@ struct ContactDetailView: View {
     /// appear, rather than the screen refusing to open over them.
     @State private var customFieldDefs: [ContactFieldDef] = []
     @State private var confirmOptOut = false
-    @State private var newTaskOpen = false
+    @State private var newTask: NewTaskContext?
     @State private var confirmBlock = false
     @State private var confirmDelete = false
     @State private var showErasure = false
@@ -514,13 +514,16 @@ struct ContactDetailView: View {
         }
     }
 
+    private func shownName(_ contact: Contact) -> String {
+        guard let name = contact.name, !name.isBlank else { return formatPhone(contact.phone_e164) }
+        return name
+    }
+
     /// #733: the shared record header: avatar, name, the number with its copy
     /// affordance, the customer's history, the overflow menu beside the title and the
     /// action row under it.
     private func identityHeader(_ contact: Contact) -> some View {
-        let name = (contact.name?.isBlank ?? true)
-            ? formatPhone(contact.phone_e164)
-            : (contact.name ?? "")
+        let name = shownName(contact)
         return RecordHeader {
             ContactSquareAvatar(
                 name: name,
@@ -562,15 +565,7 @@ struct ContactDetailView: View {
             actionPills(contact)
         }
         // On the header, not the pill, so the row can wrap without presenting twice.
-        .newTaskSheet(
-            isPresented: $newTaskOpen,
-            graph: graph,
-            companyId: companyId,
-            conversationId: conversationId,
-            contactId: contact.id,
-            contactName: name,
-            initialAddress: contact.address
-        )
+        .newTaskSheet($newTask, graph: graph, companyId: companyId)
     }
 
     /// Spec 07 action row: the ink "Text" pill (contextual, #82 — opens the
@@ -629,7 +624,12 @@ struct ContactDetailView: View {
             // #689: a task for this customer that no text or call prompted.
             Button {
                 Haptics.tap()
-                newTaskOpen = true
+                newTask = NewTaskContext(
+                    conversationId: conversationId,
+                    contactId: contact.id,
+                    contactName: shownName(contact),
+                    address: contact.address
+                )
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "text.badge.plus")

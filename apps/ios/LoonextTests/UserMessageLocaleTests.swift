@@ -61,11 +61,11 @@ final class UserMessageLocaleTests: XCTestCase {
         // A key WE set names our own sentence. It must not be replaced by the
         // code's generic one just because the reader is French.
         var error = serverError("network", "Network unreachable.", status: 0)
-        error.messageKey = "common.loadFailed"
+        error.messageKey = "contactsTasks.saveFailed"
         for locale in [MessageLocale.en, MessageLocale.frCA] {
             XCTAssertEqual(
                 error.userMessage(locale),
-                AppStrings.translate(locale, "common.loadFailed")
+                AppStrings.translate(locale, "contactsTasks.saveFailed")
             )
         }
     }

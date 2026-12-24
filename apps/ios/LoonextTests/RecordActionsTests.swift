@@ -301,6 +301,21 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
+    func testATasksOwnMenuHoldsWhatItsScreenDoesNotShow() {
+        let actions = taskActions(
+            TaskActionsInput(
+                done: false, hasAccess: true, canDelete: true, canOpen: false, canCopyLink: false,
+                movesDue: false, isConfirmed: true, isFollowing: false, canLink: true
+            )
+        )
+        XCTAssertEqual(actions.visibleIds, ["done", "confirmed", "link", "following", "delete"])
+        XCTAssertEqual(actions.first { $0.id == TaskActionId.confirmed }?.checked, true)
+        XCTAssertEqual(actions.first { $0.id == TaskActionId.following }?.checked, false)
+        XCTAssertEqual(
+            actions.first { $0.id == TaskActionId.link }?.submenu.map(\.id), TaskRelation.all
+        )
+    }
+
     private func contact(
         _ role: String,
         optedOut: Bool = false,
@@ -377,7 +392,8 @@ final class RecordActionsTests: XCTestCase {
             )
             + taskActions(
                 TaskActionsInput(
-                    done: false, hasAccess: true, canDelete: true, canOpen: true, canCopyLink: true
+                    done: false, hasAccess: true, canDelete: true, canOpen: true, canCopyLink: true,
+                    isConfirmed: true, isFollowing: true, canLink: true
                 )
             )
             + contactActions(

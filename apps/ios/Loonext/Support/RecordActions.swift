@@ -408,6 +408,9 @@ enum TaskActionId {
     static let copyLink = "copy-link"
     static let done = "done"
     static let due = "due"
+    static let confirmed = "confirmed"
+    static let link = "link"
+    static let following = "following"
     static let delete = "delete"
 }
 
@@ -428,6 +431,13 @@ struct TaskActionsInput: Sendable {
     /// False on the task's own screen, where it is already open.
     let canOpen: Bool
     let canCopyLink: Bool
+    /// False on the task's own screen, where the date itself can be pressed.
+    var movesDue = true
+    /// Whether the customer said they'll be there. Nil leaves it out, as a list row does.
+    var isConfirmed: Bool? = nil
+    /// Whether the viewer hears about changes. Nil leaves it out, as a list row does.
+    var isFollowing: Bool? = nil
+    var canLink = false
     /// #722: the server's complete, reopen and trash for this member; nil keeps the checks above alone.
     var allowedActions: [String]? = nil
 }
@@ -450,7 +460,20 @@ func taskActions(_ input: TaskActionsInput) -> [RecordAction] {
         ),
         RecordAction(
             id: TaskActionId.due, labelKey: "recordMenu.moveDue",
-            group: .state, allowed: input.hasAccess, submenu: recordTaskDueMoves
+            group: .state, allowed: input.hasAccess && input.movesDue, submenu: recordTaskDueMoves
+        ),
+        RecordAction(
+            id: TaskActionId.confirmed, labelKey: "recordMenu.customerConfirmed",
+            group: .state, allowed: input.isConfirmed != nil, checked: input.isConfirmed ?? false
+        ),
+        RecordAction(
+            id: TaskActionId.link, labelKey: "recordMenu.linkTask",
+            group: .state, allowed: input.canLink,
+            submenu: TaskRelation.all.map { RecordSubAction(id: $0, labelKey: TaskRelation.labelKey($0)) }
+        ),
+        RecordAction(
+            id: TaskActionId.following, labelKey: "recordMenu.tellMeOfChanges",
+            group: .alerts, allowed: input.isFollowing != nil, checked: input.isFollowing ?? false
         ),
         RecordAction(
             id: TaskActionId.delete, labelKey: "recordMenu.deleteTask",

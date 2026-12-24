@@ -1,0 +1,169 @@
+import XCTest
+@testable import Loonext
+
+/// What an open task shows in its rows, and what stays when an edit comes back.
+final class TaskDetailFieldsTests: XCTestCase {
+    private func at(_ day: Int, _ hour: Int) -> Date {
+        Calendar(identifier: .gregorian).date(
+            from: DateComponents(year: 2026, month: 12, day: day, hour: hour)
+        )!
+    }
+
+    /// Wednesday 23 December 2026, 10 in the morning on this phone.
+    private var now: Date { at(23, 10) }
+
+    private func decode<T: Decodable>(_ json: String) throws -> T {
+        try JSONDecoder().decode(T.self, from: Data(json.utf8))
+    }
+
+    private func task(_ more: String = "", done: Bool = false) throws -> TaskDetail {
+        let rest = more.isEmpty ? "" : "," + more
+        return try decode(#"""
+        {"id":"t1","company_id":"c1","title":"Fix the sink","created_by_user_id":"u1",
+         "created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
+         "done":\#(done),"status":"open"\#(rest)}
+        """#)
+    }
+
+    private func rows(_ task: TaskDetail) -> TaskFieldValues {
+        TaskFieldValues(task, now: now, locale: MessageLocale.en, nameOf: { $0 == "u2" ? "Ben" : nil })
+    }
+
+    // MARK: When
+
+    func testABookedTaskShowsItsVisitAndItsDueDateOnlyIfItHasOne() throws {
+        let booked = rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\""))
+        XCTAssertEqual(booked.booked, TaskWhen(day: "2026-12-24", at: at(24, 9), booked: true))
+        XCTAssertNil(booked.due)
+
+        let both = rows(try task(
+            "\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\",\"due_on\":\"2026-12-30\""
+        ))
+        XCTAssertEqual(both.due, TaskDue(day: "2026-12-30"))
+    }
+
+    func testOnlyAnOpenTaskIsLate() throws {
+        XCTAssertTrue(rows(try task("\"due_on\":\"2026-12-22\"")).isOverdue)
+        XCTAssertFalse(rows(try task("\"due_on\":\"2026-12-23\"")).isOverdue)
+        XCTAssertFalse(rows(try task("\"due_on\":\"2026-12-22\"", done: true)).isOverdue)
+        XCTAssertFalse(rows(try task()).isOverdue)
+    }
+
+    // MARK: Reminders
+
+    func testAReminderIsOfferedOnlyWhereATextCanGoOut() throws {
+        let due = "\"due_on\":\"2026-12-24\",\"conversation_id\":\"v1\""
+        XCTAssertEqual(rows(try task(due)).reminder, TaskReminder(isOn: true, news: nil))
+        XCTAssertEqual(
+            rows(try task(due + #","reminders":{"state":"sent"}"#)).reminder,
+            TaskReminder(isOn: true, news: "A reminder was sent.")
+        )
+        XCTAssertEqual(
+            rows(try task(due + #","reminders_off":true"#)).reminder, TaskReminder(isOn: false, news: nil)
+        )
+
+        let none = [
+            #""due_on":"2026-12-24""#,
+            #""conversation_id":"v1""#,
+            #""due_on":"2026-12-22","conversation_id":"v1""#,
+            due + #","reminders":{"state":"none_configured"}"#,
+            due + #","viewer_level":"none""#,
+            due + #","calendar_hold":true"#,
+        ]
+        for more in none {
+            XCTAssertNil(rows(try task(more)).reminder, more)
+        }
+        XCTAssertNil(rows(try task(due, done: true)).reminder)
+    }
+
+    // MARK: Who and where
+
+    func testTheCustomerIsTheContactOrWhoeverCalled() throws {
+        XCTAssertNil(rows(try task()).customer)
+        XCTAssertEqual(
+            rows(try task(#""contact":{"id":"k1","name":"Pat"}"#)).customer,
+            TaskCustomer(contactId: "k1", name: "Pat")
+        )
+        let call = #"""
+        "source_call":{"id":"call1","call_session_id":"s1","caller_e164":null,"caller_name":null,
+         "outcome":"answered","started_at":"2026-12-23T09:00:00Z","ended_at":null,"contact_id":null}
+        """#
+        XCTAssertEqual(
+            rows(try task(call)).customer, TaskCustomer(contactId: nil, name: "Unknown caller")
+        )
+    }
+
+    func testPeopleAreNamedFromTheTaskThenFromTheTeam() throws {
+        let shown = rows(try task(#"""
+        "assignee_ids":["u1","u2"],"assignees":[{"user_id":"u1","display_name":"Sam"}]
+        """#)).people
+        XCTAssertEqual(shown, [AssigneeFace(id: "u1", name: "Sam"), AssigneeFace(id: "u2", name: "Ben")])
+    }
+
+    func testAnAddressSaysWhereItCameFromUnlessSomebodyTypedIt() throws {
+        let place = #""addr_street":"14 Birch Lane","addr_city":"Napa","addr_provenance":"#
+        let read = rows(try task(place + #""message""#))
+        XCTAssertEqual(read.address, "14 Birch Lane, Napa")
+        XCTAssertEqual(read.addressSource, "From the message")
+        XCTAssertNil(rows(try task(place + #""manual""#)).addressSource)
+    }
+
+    func testAStoppedRepeatIsGone() throws {
+        let live = #""repeat":{"kind":"schedule","unit":"day","every":1}"#
+        XCTAssertNotNil(rows(try task(live)).repeatRule)
+        let stopped = #""repeat":{"kind":"schedule","unit":"day","every":1,"stopped":true}"#
+        XCTAssertNil(rows(try task(stopped)).repeatRule)
+    }
+
+    func testATaskOnANumberTheyCannotSeeIsHidden() throws {
+        XCTAssertTrue(try task(#""viewer_level":"none""#).isHidden)
+        XCTAssertFalse(try task().isHidden)
+    }
+
+    // MARK: After an edit
+
+    func testAnEditKeepsWhatItsAnswerLeavesOut() throws {
+        let before = try task(#"""
+        "scheduled_at":"2026-12-24T14:00:00Z","number":142,"allowed_actions":["complete"],
+        "priority":"high","labels":[{"id":"l1","name":"Warranty"}],
+        "contact":{"id":"k1","name":"Pat"},"due_on":"2026-12-30","reminders":{"state":"sent"}
+        """#)
+        let row: TaskRowPatch = try decode(#"""
+        {"id":"t1","title":"Fix the tap","description":"Bring washers","due_on":"2026-12-30",
+         "updated_at":"2026-12-02T00:00:00Z"}
+        """#)
+        let after = before.applying(row)
+        XCTAssertEqual(after.title, "Fix the tap")
+        XCTAssertEqual(after.description, "Bring washers")
+        XCTAssertEqual(after.due_on, "2026-12-30")
+        XCTAssertEqual(after.scheduled_at, "2026-12-24T14:00:00Z")
+        XCTAssertEqual(after.number, 142)
+        XCTAssertEqual(after.allowed_actions, ["complete"])
+        XCTAssertEqual(after.priorityValue, .high)
+        XCTAssertEqual(after.labelList.map(\.name), ["Warranty"])
+        XCTAssertEqual(after.contact?.name, "Pat")
+        XCTAssertEqual(after.reminders?.state, "sent")
+    }
+
+    func testANewTimeForgetsTheOldReminder() throws {
+        let before = try task(#""due_at":"2026-12-24T14:00:00Z","reminders":{"state":"sent"}"#)
+        let row: TaskRowPatch = try decode(#"""
+        {"id":"t1","title":"Fix the sink","due_at":"2026-12-28T14:00:00Z",
+         "updated_at":"2026-12-02T00:00:00Z"}
+        """#)
+        XCTAssertNil(before.applying(row).reminders)
+    }
+
+    // MARK: Deleting
+
+    func testDeletingSaysWhatGoesWithTheTaskAndNothingForAPlainOne() {
+        let en = MessageLocale.en
+        XCTAssertNil(taskDeleteSummary(notes: 0, files: 0, locale: en))
+        XCTAssertEqual(taskDeleteSummary(notes: 1, files: 0, locale: en), "a note")
+        XCTAssertEqual(taskDeleteSummary(notes: 0, files: 2, locale: en), "2 files")
+        XCTAssertEqual(taskDeleteSummary(notes: 3, files: 1, locale: en), "3 notes and a file")
+        XCTAssertEqual(
+            taskDeleteSummary(notes: 1, files: 2, locale: MessageLocale.frCA), "une note et 2 fichiers"
+        )
+    }
+}

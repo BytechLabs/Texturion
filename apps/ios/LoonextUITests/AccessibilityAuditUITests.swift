@@ -147,6 +147,91 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
     }
 
+    private static let largestText = "UICTContentSizeCategoryAccessibilityXXXL"
+
+    /// A task in each of its states and the New task form, each with a second picture of what
+    /// is further down or under the keyboard.
+    func testEvidenceTaskScreens() {
+        for theme in ["light", "dark"] {
+            evidence("taskDetail", showing: "Add an address", theme)
+            evidence("taskDetailBooked", showing: "Booked", theme)
+            evidence("taskDetailFull", showing: "Repeats every", theme) { $0.swipeUp() }
+            evidence("taskDetailHidden", showing: "access to its number", theme)
+            evidence("newTask", showing: "Create task", theme) { $0.swipeDown() }
+            evidence("newTaskTyped", showing: "Due tomorrow", theme) { $0.swipeDown() }
+            evidence("newTaskFromText", showing: "From the message", theme) { $0.swipeDown() }
+        }
+    }
+
+    func testEvidenceTaskScreensInCanadianFrench() {
+        evidence("taskDetailFull", showing: "Urgente", "light", canadianFrench: true) { $0.swipeUp() }
+        evidence("taskDetailHidden", showing: "Ses messages", "light", canadianFrench: true)
+        evidence("newTaskTyped", showing: "Élevée", "light", canadianFrench: true) { $0.swipeDown() }
+    }
+
+    func testEvidenceTaskScreensAtLargestText() {
+        for surface in ["taskDetail", "taskDetailFull"] {
+            evidence(surface, showing: "Mark done", "light", contentSize: Self.largestText) { $0.swipeUp() }
+        }
+        evidence("newTaskTyped", showing: "Due tomorrow", "light", contentSize: Self.largestText) { $0.swipeDown() }
+    }
+
+    /// The two questions a row can open that have a screen of their own.
+    func testEvidenceTaskSheets() {
+        let app = launchEvidence("taskDetail", "light")
+        defer { app.terminate() }
+        let due = app.buttons["Add a due date"].firstMatch
+        XCTAssertTrue(due.waitForExistence(timeout: 40))
+        due.tap()
+        XCTAssertTrue(app.buttons["Next week"].firstMatch.waitForExistence(timeout: 10))
+        sleep(1)
+        attach(app, "task due date", "light")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        let repeats = app.buttons["Repeat"].firstMatch
+        XCTAssertTrue(repeats.waitForExistence(timeout: 10))
+        repeats.tap()
+        let custom = app.buttons["Custom…"].firstMatch
+        XCTAssertTrue(custom.waitForExistence(timeout: 10))
+        attach(app, "task repeat menu", "light")
+        custom.tap()
+        XCTAssertTrue(element(app, labelContains: "Ends").waitForExistence(timeout: 10))
+        sleep(1)
+        attach(app, "task custom repeat", "light")
+    }
+
+    func testNewTaskAsksOnlyForATitle() {
+        let app = launchEvidence("newTask", "light")
+        defer { app.terminate() }
+        let create = app.buttons["Create task"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: 40))
+        create.tap()
+        XCTAssertTrue(element(app, labelContains: "Give the task a title.").waitForExistence(timeout: 10))
+    }
+
+    /// Pictures of one screen: as it opens, then again after `next`.
+    private func evidence(
+        _ surface: String,
+        showing words: String,
+        _ theme: String,
+        contentSize: String? = nil,
+        canadianFrench: Bool = false,
+        then next: (@MainActor (XCUIApplication) -> Void)? = nil
+    ) {
+        let app = launchEvidence(surface, theme, contentSize: contentSize, canadianFrench: canadianFrench)
+        defer { app.terminate() }
+        XCTAssertTrue(
+            element(app, labelContains: words).waitForExistence(timeout: 40), "\(surface) never appeared"
+        )
+        sleep(2)
+        let name = surface + (contentSize == nil ? "" : " largest text") + (canadianFrench ? " fr-CA" : "")
+        attach(app, name, theme)
+        guard let next else { return }
+        next(app)
+        sleep(1)
+        attach(app, name + " more", theme)
+    }
+
     private func evidencePlanner(_ theme: String) {
         let app = launchEvidence("planner", theme)
         defer { app.terminate() }
@@ -283,10 +368,14 @@ final class AccessibilityAuditUITests: XCTestCase {
     private func launchEvidence(
         _ surface: String,
         _ theme: String,
-        contentSize: String? = nil
+        contentSize: String? = nil,
+        canadianFrench: Bool = false
     ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-a11yAuditSurface", surface, "-theme", theme]
+        if canadianFrench {
+            app.launchArguments += ["-ui_locale", "fr-CA", "-AppleLanguages", "(fr-CA)", "-AppleLocale", "fr_CA"]
+        }
         if let contentSize {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize]
         }

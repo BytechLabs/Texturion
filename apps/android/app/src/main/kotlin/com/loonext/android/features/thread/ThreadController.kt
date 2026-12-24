@@ -124,13 +124,6 @@ class ThreadController(
      */
     var locale: String? = null
 
-    /**
-     * #724: where "Task created" sends the reader. Kept current by the screen,
-     * like [locale]; null (a test, or a host with no task screen) leaves the
-     * confirmation plain.
-     */
-    var onOpenTask: ((taskId: String) -> Unit)? = null
-
     var load by mutableStateOf<LoadState<Unit>>(LoadState.Loading)
         private set
     var conversation by mutableStateOf<ConversationDetail?>(null)
@@ -1207,44 +1200,20 @@ class ThreadController(
         }
     }
 
-    fun makeTask(
-        message: Message,
-        title: String,
-        assignedUserId: String? = null,
-        dueAtIso: String? = null,
-        address: com.loonext.android.core.model.TaskAddressInput? = null,
-    ) {
-        scope.launch {
-            try {
-                val task =
-                    repo.createTask(companyId, message.id, title, assignedUserId, dueAtIso, address)
-                replaceMessage(
-                    message.copy(
-                        has_task = true,
-                        promoted_task = MessageTaskLink(task.id, task.title),
-                        promoted_tasks = (message.promoted_tasks ?: listOfNotNull(message.promoted_task)) + MessageTaskLink(task.id, task.title),
-                    ),
-                )
-                val open = onOpenTask
-                if (open == null) {
-                    notify(say("thread.taskCreated"))
-                } else {
-                    notify(say("thread.taskCreated"), say("common.open")) { open(task.id) }
-                }
-            } catch (cause: ApiDecodeException) {
-                // The task WAS created (2xx) — only the response decode failed.
-                // Success, honestly reported; the refresh fetches truth.
-                notify(say("thread.taskCreated"))
-                runCatching { refreshMessagesFirstPage() }
-            } catch (cause: Exception) {
-                if ((cause as? ApiException)?.code == ApiErrorCode.CONFLICT) {
-                    notify(say("thread.alreadyHasTask"))
-                    runCatching { refreshMessagesFirstPage() }
-                } else {
-                    notify(cause.userMessageForReader())
-                }
-            }
+    /** [task] is null when it was made but the answer couldn't be read, so the text is read again. */
+    fun taskMade(message: Message, task: Task?) {
+        if (task == null) {
+            scope.launch { runCatching { refreshMessagesFirstPage() } }
+            return
         }
+        val link = MessageTaskLink(task.id, task.title)
+        replaceMessage(
+            message.copy(
+                has_task = true,
+                promoted_task = link,
+                promoted_tasks = (message.promoted_tasks ?: listOfNotNull(message.promoted_task)) + link,
+            ),
+        )
     }
 
     // --- Conversation controls --------------------------------------------------------

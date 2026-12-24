@@ -28,6 +28,15 @@ enum A11yAuditSurface: String, CaseIterable {
     /// #746: the on-call picker, which lives in Hours rather than Team.
     case onCall
     case planner
+    /// A task with nothing set, a booked one, one with everything set, and one on a number
+    /// this person can't see.
+    case taskDetail
+    case taskDetailBooked
+    case taskDetailFull
+    case taskDetailHidden
+    case newTask
+    case newTaskTyped
+    case newTaskFromText
     /// #749: the Calling settings, with after-hours calls on voicemail and the note
     /// saying who chose it.
     case callingSettings
@@ -95,6 +104,20 @@ struct A11yAuditHost: View {
             trashListFixture()
         case .planner:
             A11yPlannerSurface()
+        case .taskDetail:
+            A11yTaskSurface(taskId: A11yFixtureData.plainTask)
+        case .taskDetailBooked:
+            A11yTaskSurface(taskId: A11yFixtureData.bookedTask)
+        case .taskDetailFull:
+            A11yTaskSurface(taskId: A11yFixtureData.fullTask)
+        case .taskDetailHidden:
+            A11yTaskSurface(taskId: A11yFixtureData.hiddenTask)
+        case .newTask:
+            A11yNewTaskSurface(source: NewTaskContext())
+        case .newTaskTyped:
+            A11yNewTaskSurface(source: NewTaskContext(title: A11yFixtureData.typedTitle))
+        case .newTaskFromText:
+            A11yNewTaskSurface(source: A11yFixtureData.textSource())
         case .contactDetail:
             A11yContactSurface()
         case .calendarSettings:

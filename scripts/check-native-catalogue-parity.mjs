@@ -43,10 +43,6 @@ const surfaceCopy = new Set([
 const existingCopy = new Set([
   "contactsTasks.assigneesCount",
   "contactsTasks.repeatEveryLabel",
-  "contactsTasks.repeatKindAfterDone",
-  "contactsTasks.repeatKindAfterDoneHint",
-  "contactsTasks.repeatKindScheduleHint",
-  "contactsTasks.repeatNeedsDue",
   "contactsTasks.scopeBody",
   "contactsTasks.scopeThis",
   "settings.cancelReasonSeasonal",

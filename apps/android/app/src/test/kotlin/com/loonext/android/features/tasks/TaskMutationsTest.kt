@@ -101,13 +101,6 @@ class TaskMutationsTest {
     }
 
     @Test
-    fun `unassigning sends an explicit JSON null`() = runTest {
-        server.enqueue(MockResponse(body = taskBody))
-        mutations.assign("c1", "t1", null)
-        assertEquals("""{"assigned_user_id":null}""", server.takeRequest().body?.utf8())
-    }
-
-    @Test
     fun `replacing the crew sends assignee_ids and an empty list unassigns everyone`() = runTest {
         server.enqueue(MockResponse(body = taskBody))
         mutations.setAssignees("c1", "t1", listOf("u1", "u2"))
@@ -118,12 +111,11 @@ class TaskMutationsTest {
     }
 
     @Test
-    fun `create sends the whole crew and assignee_ids wins over the single id`() = runTest {
+    fun `create sends the whole crew, and an empty one means nobody`() = runTest {
         server.enqueue(MockResponse(code = 201, body = taskBody))
         mutations.create(
             companyId = "c1",
             title = "Pour the slab",
-            assignedUserId = "u1",
             assigneeIds = listOf("u1", "u2"),
             dueAt = null,
         )
@@ -133,7 +125,7 @@ class TaskMutationsTest {
         )
         server.enqueue(MockResponse(code = 201, body = taskBody))
         mutations.create(
-            companyId = "c1", title = "Nobody", assignedUserId = null,
+            companyId = "c1", title = "Nobody",
             assigneeIds = emptyList(), dueAt = null,
         )
         assertEquals("""{"title":"Nobody","assignee_ids":[]}""", server.takeRequest().body?.utf8())
@@ -183,7 +175,6 @@ class TaskMutationsTest {
             companyId = "c1",
             messageId = "m1",
             title = "Fix the sink",
-            assignedUserId = null,
             dueAt = null,
             address = com.loonext.android.core.model.TaskAddressInput(
                 street = "12 Elm St",
@@ -292,7 +283,6 @@ class TaskMutationsTest {
         mutations.create(
             companyId = "c1",
             title = "Call from Ana",
-            assignedUserId = null,
             dueAt = null,
             sourceCallId = "call1",
         )
@@ -307,12 +297,12 @@ class TaskMutationsTest {
         mutations.create(
             companyId = "c1",
             title = "Order a filter",
-            assignedUserId = "u1",
+            assigneeIds = listOf("u1"),
             dueAt = null,
             contactId = "k1",
         )
         assertEquals(
-            """{"title":"Order a filter","assigned_user_id":"u1","contact_id":"k1"}""",
+            """{"title":"Order a filter","assignee_ids":["u1"],"contact_id":"k1"}""",
             server.takeRequest().body?.utf8(),
         )
 
@@ -320,7 +310,6 @@ class TaskMutationsTest {
         mutations.create(
             companyId = "c1",
             title = "Call back",
-            assignedUserId = null,
             dueAt = null,
             conversationId = "v1",
         )

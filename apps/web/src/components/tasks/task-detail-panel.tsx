@@ -371,7 +371,7 @@ function TaskDetailLoaded({
                 </FieldLink>
               </FieldRow>
             )}
-            booked={booked !== null}
+            bookedDay={booked?.day}
             dueMarks={!booked && marks}
             due={due}
             overdue={isOverdue(task)}

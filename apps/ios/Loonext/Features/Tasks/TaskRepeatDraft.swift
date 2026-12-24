@@ -2,8 +2,8 @@ import Foundation
 
 /// #693: the repeat a person is building, before it becomes a request body.
 ///
-/// Pure on purpose: what the sheet offers, what it refuses and what it sends are
-/// all decided here, where a test can reach them without a screen.
+/// Pure on purpose: what the sheet offers and what it sends are decided here,
+/// where a test can reach them without a screen.
 
 enum TaskMonthMode: String, Sendable {
     /// "On day 15."
@@ -12,33 +12,15 @@ enum TaskMonthMode: String, Sendable {
     case nth
 }
 
-/// Why a repeat cannot be saved yet. The sheet shows the sentence and keeps the
-/// Save button off, instead of letting the server answer 422.
-enum TaskRepeatProblem: Equatable, Sendable {
-    /// A schedule is a run of due dates, so it has nothing to count from.
-    case needsDue
-    /// A weekly schedule needs at least one day.
-    case needsWeekday
-
-    var messageKey: String {
-        switch self {
-        case .needsDue: return "contactsTasks.repeatNeedsDue"
-        case .needsWeekday: return "contactsTasks.repeatNeedsWeekday"
-        }
-    }
-}
-
+/// `due` below is a day like "2026-12-24": the weekday, the day of the month and
+/// the week a repeat means are the ones the task is due on.
 struct TaskRepeatDraft: Equatable, Sendable {
     var kind: String = TaskRepeatKind.schedule
     var unit: String = TaskRepeatUnit.week
     var every: Int = 1
-    /// ISO weekdays, 1 = Monday. Used by a weekly schedule.
-    var weekdays: [Int] = [1]
+    /// ISO weekdays, 1 = Monday. Empty means the day the task is due.
+    var weekdays: [Int] = []
     var monthMode: TaskMonthMode = .day
-    var monthDay: Int = 1
-    /// 1...4, or -1 for the last. Used by a monthly schedule on a weekday.
-    var nth: Int = 1
-    var nthWeekday: Int = 1
     /// "never", "on" or "after".
     var endsKind: String = "never"
     var endsOn: Date = Date()
@@ -53,27 +35,11 @@ struct TaskRepeatDraft: Equatable, Sendable {
             : [TaskRepeatUnit.day, TaskRepeatUnit.week, TaskRepeatUnit.month, TaskRepeatUnit.year]
     }
 
-    /// A fresh draft. A job tied to a customer defaults to "after it's done"
-    /// (the next one is due some time after this one is finished); a standalone
-    /// one defaults to a schedule seeded from its due date.
-    static func starting(
-        due: Date?,
-        afterDone: Bool,
-        calendar: Calendar = .current
-    ) -> TaskRepeatDraft {
-        var draft = TaskRepeatDraft()
-        if let due {
-            let weekday = isoWeekday(due, calendar: calendar)
-            draft.weekdays = [weekday]
-            draft.nthWeekday = weekday
-            draft.monthDay = calendar.component(.day, from: due)
-            draft.nth = min((draft.monthDay - 1) / 7 + 1, 4)
-        }
-        if afterDone || due == nil {
-            draft.kind = TaskRepeatKind.afterDone
-            draft.unit = TaskRepeatUnit.month
-        }
-        return draft
+    /// Where the full form starts. A customer's task usually comes back some time
+    /// after it is done; any other keeps to a schedule.
+    static func starting(hasCustomer: Bool) -> TaskRepeatDraft {
+        guard hasCustomer else { return TaskRepeatDraft() }
+        return TaskRepeatDraft(kind: TaskRepeatKind.afterDone, unit: TaskRepeatUnit.month)
     }
 
     /// Switch kind, moving a unit the new kind does not offer to the nearest one
@@ -83,88 +49,82 @@ struct TaskRepeatDraft: Equatable, Sendable {
         if !Self.units(for: next).contains(unit) { unit = TaskRepeatUnit.month }
     }
 
-    func problem(hasDue: Bool) -> TaskRepeatProblem? {
-        if kind == TaskRepeatKind.schedule && !hasDue { return .needsDue }
-        if kind == TaskRepeatKind.schedule && unit == TaskRepeatUnit.week && weekdays.isEmpty {
-            return .needsWeekday
-        }
-        return nil
+    /// The day a schedule starts when the task has no due date: today, or the
+    /// next of the weekdays chosen.
+    func firstDay(today: String) -> String? {
+        guard kind == TaskRepeatKind.schedule else { return nil }
+        guard unit == TaskRepeatUnit.week, !weekdays.isEmpty else { return today }
+        let week = (0 ..< plannerWeekDays).map { PlannerClock.shift(today, by: $0) }
+        return week.first { day in
+            taskDay(day).map { weekdays.contains(isoWeekday($0)) } ?? false
+        } ?? today
     }
 
     /// The `repeat` object for POST /v1/tasks and PATCH /v1/tasks/:id.
-    func wireBody(calendar: Calendar = .current) -> JSONValue {
-        let sendUnit = Self.units(for: kind).contains(unit) ? unit : TaskRepeatUnit.month
+    func wireBody(due: String?) -> JSONValue {
+        let rule = asRule(due: due)
         var object: [String: JSONValue] = [
-            "kind": .string(kind),
-            "unit": .string(sendUnit),
-            "every": .number(Double(min(max(every, 1), 99))),
+            "kind": .string(rule.kind),
+            "unit": .string(rule.unit),
+            "every": .number(Double(rule.interval)),
             "paused": .bool(paused),
         ]
-        if kind == TaskRepeatKind.schedule {
-            if let remindCustomer { object["remind_customer"] = .bool(remindCustomer) }
-            if sendUnit == TaskRepeatUnit.week {
-                object["weekdays"] = .array(
-                    Array(Set(weekdays)).sorted().map { .number(Double($0)) }
-                )
-            }
-            if sendUnit == TaskRepeatUnit.month {
-                switch monthMode {
-                case .day:
-                    object["month_day"] = .number(Double(min(max(monthDay, 1), 31)))
-                case .nth:
-                    object["nth"] = .number(Double(nth))
-                    object["nth_weekday"] = .number(Double(nthWeekday))
-                }
-            }
+        if let remindCustomer, kind == TaskRepeatKind.schedule {
+            object["remind_customer"] = .bool(remindCustomer)
         }
-        switch endsKind {
-        case "on":
-            object["ends"] = .object([
-                "kind": .string("on"),
-                "on": .string(Self.dayString(endsOn, calendar: calendar)),
-            ])
-        case "after":
-            object["ends"] = .object([
-                "kind": .string("after"),
-                "after": .number(Double(max(endsAfter, 1))),
-            ])
-        default:
-            object["ends"] = .object(["kind": .string("never")])
+        if let days = rule.weekdays { object["weekdays"] = .array(days.map { .number(Double($0)) }) }
+        if let day = rule.month_day { object["month_day"] = .number(Double(day)) }
+        if let nth = rule.nth, let weekday = rule.nth_weekday {
+            object["nth"] = .number(Double(nth))
+            object["nth_weekday"] = .number(Double(weekday))
         }
+        var ends: [String: JSONValue] = ["kind": .string(rule.ends?.kind ?? "never")]
+        if let on = rule.ends?.on { ends["on"] = .string(on) }
+        if let after = rule.ends?.after { ends["after"] = .number(Double(after)) }
+        object["ends"] = .object(ends)
         return .object(object)
     }
 
     /// This draft as the rule the server would send back, so the one summary
     /// function words both.
-    func asRule() -> TaskRepeatRule {
+    func asRule(due: String?) -> TaskRepeatRule {
         let sendUnit = Self.units(for: kind).contains(unit) ? unit : TaskRepeatUnit.month
-        let isSchedule = kind == TaskRepeatKind.schedule
-        let ends: TaskRepeatEnds
+        var rule = TaskRepeatRule(
+            kind: kind, unit: sendUnit, every: min(max(every, 1), 99), paused: paused, stopped: false
+        )
         switch endsKind {
         case "on":
-            ends = TaskRepeatEnds(kind: "on", on: Self.dayString(endsOn), after: nil)
+            rule.ends = TaskRepeatEnds(kind: "on", on: Self.dayString(endsOn), after: nil)
         case "after":
-            ends = TaskRepeatEnds(kind: "after", on: nil, after: max(endsAfter, 1))
+            rule.ends = TaskRepeatEnds(kind: "after", on: nil, after: max(endsAfter, 1))
         default:
-            ends = TaskRepeatEnds(kind: "never", on: nil, after: nil)
+            rule.ends = TaskRepeatEnds(kind: "never", on: nil, after: nil)
         }
-        return TaskRepeatRule(
-            kind: kind,
-            unit: sendUnit,
-            every: min(max(every, 1), 99),
-            weekdays: isSchedule && sendUnit == TaskRepeatUnit.week
-                ? Array(Set(weekdays)).sorted() : nil,
-            month_day: isSchedule && sendUnit == TaskRepeatUnit.month && monthMode == .day
-                ? monthDay : nil,
-            nth: isSchedule && sendUnit == TaskRepeatUnit.month && monthMode == .nth
-                ? nth : nil,
-            nth_weekday: isSchedule && sendUnit == TaskRepeatUnit.month && monthMode == .nth
-                ? nthWeekday : nil,
-            ends: ends,
-            paused: paused,
-            stopped: false,
-            id: nil
-        )
+        guard kind == TaskRepeatKind.schedule else { return rule }
+
+        let anchor = due.flatMap { taskDay($0) }
+        if sendUnit == TaskRepeatUnit.week {
+            var days = Set(weekdays)
+            if days.isEmpty, let anchor { days.insert(isoWeekday(anchor)) }
+            rule.weekdays = days.isEmpty ? nil : days.sorted()
+        }
+        if sendUnit == TaskRepeatUnit.month, let anchor {
+            if monthMode == .nth {
+                rule.nth = Self.nthOfMonth(anchor)
+                rule.nth_weekday = isoWeekday(anchor)
+            } else {
+                rule.month_day = Calendar(identifier: .gregorian).component(.day, from: anchor)
+            }
+        }
+        return rule
+    }
+
+    /// 1 to 4, or -1 for the last, of this weekday in its month.
+    static func nthOfMonth(_ date: Date) -> Int {
+        let calendar = Calendar(identifier: .gregorian)
+        let day = calendar.component(.day, from: date)
+        let days = calendar.range(of: .day, in: .month, for: date)?.count ?? 31
+        return day + 7 > days ? -1 : (day - 1) / 7 + 1
     }
 
     // MARK: Dates
@@ -192,21 +152,16 @@ struct TaskRepeatDraft: Equatable, Sendable {
 }
 
 extension TaskRepeatDraft {
-    /// Edit what is already there.
-    init(rule: TaskRepeatRule, calendar: Calendar = .current) {
+    /// Edit what is already there. A repeat on the day the task is due keeps following it.
+    init(rule: TaskRepeatRule, due: String?, calendar: Calendar = .current) {
         self.init()
         kind = rule.kind
         unit = rule.unit
         every = rule.interval
-        if let days = rule.weekdays, !days.isEmpty {
-            weekdays = Array(Set(days)).sorted()
-        }
-        if let day = rule.month_day { monthDay = day }
-        if let ruleNth = rule.nth, let ruleWeekday = rule.nth_weekday {
-            monthMode = .nth
-            nth = ruleNth
-            nthWeekday = ruleWeekday
-        }
+        let days = Set(rule.weekdays ?? [])
+        let dueWeekday = due.flatMap { taskDay($0) }.map { isoWeekday($0) }
+        if days != Set([dueWeekday].compactMap { $0 }) { weekdays = days.sorted() }
+        monthMode = rule.nth == nil ? .day : .nth
         if let ends = rule.ends {
             endsKind = ends.kind
             if let on = ends.on, let date = Self.parseDay(on, calendar: calendar) {
@@ -223,72 +178,4 @@ extension TaskRepeatDraft {
 /// Sunday = 1, so the shift is the same one the calendar grid uses.
 func isoWeekday(_ date: Date, calendar: Calendar = .current) -> Int {
     (calendar.component(.weekday, from: date) + 5) % 7 + 1
-}
-
-// MARK: - The new-task draft
-
-/// What the New task sheet adds beyond a title: priority, labels and a repeat.
-struct TaskDraftMeta: Equatable, Sendable {
-    var priority: TaskPriority = .normal
-    /// Existing workspace tags, by id.
-    var labelIds: [String] = []
-    /// Names typed for tags that do not exist yet; created once the task is.
-    var newLabelNames: [String] = []
-    var repeatDraft: TaskRepeatDraft? = nil
-    /// #689 C: the crew chosen on a standalone task, nil when the sheet did not
-    /// choose one (a message or a call keeps the single-assignee shorthand).
-    var assigneeIds: [String]? = nil
-    var dueOn: String? = nil
-
-    /// Prefix on the id of a not-yet-created label in the editor's list.
-    static let pendingPrefix = "new:"
-
-    /// Normal is what the server gives a task that says nothing, so it is not
-    /// sent.
-    var priorityWire: String? { priority == .normal ? nil : priority.rawValue }
-
-    func repeatBody(calendar: Calendar = .current) -> JSONValue? {
-        repeatDraft.map { $0.wireBody(calendar: calendar) }
-    }
-
-    func isValid(hasDue: Bool) -> Bool {
-        repeatDraft.map { $0.problem(hasDue: hasDue) == nil } ?? true
-    }
-
-    /// Put a label on the draft: an existing tag by id, or a typed name. A name
-    /// that matches an existing tag uses that tag instead of making a twin.
-    mutating func addLabel(tagId: String?, name: String?, available: [Tag]) {
-        if let tagId {
-            if !labelIds.contains(tagId) { labelIds.append(tagId) }
-            return
-        }
-        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !name.isEmpty else { return }
-        if let match = available.first(where: { $0.name.lowercased() == name.lowercased() }) {
-            if !labelIds.contains(match.id) { labelIds.append(match.id) }
-        } else if !newLabelNames.contains(where: { $0.lowercased() == name.lowercased() }) {
-            newLabelNames.append(name)
-        }
-    }
-
-    mutating func removeLabel(id: String) {
-        if id.hasPrefix(Self.pendingPrefix) {
-            let name = String(id.dropFirst(Self.pendingPrefix.count))
-            newLabelNames.removeAll { $0 == name }
-        } else {
-            labelIds.removeAll { $0 == id }
-        }
-    }
-
-    /// The labels as the editor lists them: chosen tags first, then pending names.
-    func displayLabels(available: [Tag]) -> [TaskLabel] {
-        let chosen = labelIds.compactMap { id -> TaskLabel? in
-            guard let tag = available.first(where: { $0.id == id }) else { return nil }
-            return TaskLabel(id: tag.id, name: tag.name, color: tag.color)
-        }
-        let pending = newLabelNames.map {
-            TaskLabel(id: Self.pendingPrefix + $0, name: $0, color: nil)
-        }
-        return chosen + pending
-    }
 }

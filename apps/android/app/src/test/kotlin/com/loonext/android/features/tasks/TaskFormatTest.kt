@@ -109,17 +109,6 @@ class TaskFormatTest {
         assertNull(parseInstant(""))
     }
 
-    // ---- isOverdue ---------------------------------------------------------
-
-    @Test
-    fun `overdue means past-due AND not done`() {
-        assertTrue(isOverdue(task(done = false, dueAt = "2026-07-15T15:00:00Z"), clock))
-        assertFalse(isOverdue(task(done = true, dueAt = "2026-07-15T15:00:00Z"), clock))
-        assertFalse(isOverdue(task(done = false, dueAt = "2026-07-15T17:00:00Z"), clock))
-        assertFalse(isOverdue(task(done = false, dueAt = null), clock))
-        assertFalse(isOverdue(task(done = false, dueAt = "garbage"), clock))
-    }
-
     // ---- formatDue ---------------------------------------------------------
 
     @Test

@@ -55,6 +55,7 @@ import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.valueOrNull
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -91,7 +92,6 @@ fun TasksTab(
     var pulling by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var savingBulk by remember { mutableStateOf(false) }
-    var quickAddOpen by remember { mutableStateOf(false) }
     var newTaskOpen by remember { mutableStateOf(false) }
     var plannerOpen by remember { mutableStateOf(false) }
     var assigning by remember { mutableStateOf<Task?>(null) }
@@ -328,7 +328,7 @@ fun TasksTab(
             MainActionButton(
                 icon = Icons.Outlined.AddTask,
                 contentDescription = t("thread.newTask"),
-                onClick = { quickAddOpen = true },
+                onClick = { newTaskOpen = true },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 18.dp, bottom = 10.dp),
@@ -350,27 +350,11 @@ fun TasksTab(
             onDismiss = { assigning = null },
         )
     }
-    if (quickAddOpen) {
-        QuickAddSheet(
-            mutations = mutations,
-            companyId = companyId,
-            meUserId = me.user_id,
-            members = members.orEmpty(),
-            onDismiss = { quickAddOpen = false },
-            onCreated = { refreshKey++ },
-            onMoreOptions = {
-                quickAddOpen = false
-                newTaskOpen = true
-            },
-        )
-    }
     if (newTaskOpen) {
-        NewTaskSheetHost(
+        NewTaskSheet(
             graph = graph,
             companyId = companyId,
-            conversationId = null,
-            contactId = null,
-            contactName = "",
+            start = NewTaskStart(),
             onDismiss = { newTaskOpen = false },
             onCreated = { refreshKey++ },
         )
@@ -421,8 +405,6 @@ private fun TasksHeader(onPlanner: () -> Unit, onSelect: (() -> Unit)?) {
         }
     }
 }
-
-private fun <T> LoadState<T>.valueOrNull(): T? = (this as? LoadState.Ready)?.value
 
 /** The value on screen, which outlives the wait for a different one. */
 @Composable

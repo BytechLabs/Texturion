@@ -42,6 +42,9 @@ sealed interface LoadState<out T> {
     data class Failed(val message: String, val code: String? = null) : LoadState<Nothing>
 }
 
+/** What has loaded, or null while it loads and when it failed. */
+internal fun <T> LoadState<T>.valueOrNull(): T? = (this as? LoadState.Ready)?.value
+
 /**
  * The sentence a screen shows when a load or a save failed.
  *

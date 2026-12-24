@@ -25,14 +25,6 @@ object TaskRelation {
         PARENT -> "taskLinks.relParent"
         else -> "taskLinks.relSubTask"
     }
-
-    /** The sentence in the activity feed for a link added or removed. */
-    fun historyKey(relation: String, added: Boolean): String = when (relation) {
-        BLOCKED_BY -> if (added) "taskLinks.histBlockedBy" else "taskLinks.histBlockedByRemoved"
-        BLOCKS -> if (added) "taskLinks.histBlocks" else "taskLinks.histBlocksRemoved"
-        PARENT -> if (added) "taskLinks.histParent" else "taskLinks.histParentRemoved"
-        else -> if (added) "taskLinks.histSubTask" else "taskLinks.histSubTaskRemoved"
-    }
 }
 
 @Serializable

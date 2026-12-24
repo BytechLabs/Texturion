@@ -27,80 +27,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** #690 and #689 G: links, references and quick add. */
+/** #690: links and references. */
 class TaskLinksTest {
     private val me = "11111111-1111-4111-8111-111111111111"
     private val sam = "22222222-2222-4222-8222-222222222222"
     private val customer = "44444444-4444-4444-8444-444444444444"
-
-    private fun obj(vararg pairs: Pair<String, Any>): JsonObject = buildJsonObject {
-        for ((k, v) in pairs) {
-            when (v) {
-                is Boolean -> put(k, JsonPrimitive(v))
-                else -> put(k, JsonPrimitive(v.toString()))
-            }
-        }
-    }
-
-    // --- activity sentences ------------------------------------------------------
-
-    private fun feed(kind: String, build: (TaskFeedItem) -> TaskFeedItem = { it }) =
-        build(TaskFeedItem(kind = kind, id = "i1", created_at = "2026-11-10T12:00:00Z"))
-
-    @Test
-    fun `a link event reads as blocked by, sub-task of and their removals`() {
-        fun event(name: String, relation: String, side: String): TaskFeedItem {
-            val link = obj("relation" to relation, "task_id" to sam, "title" to "Order the part").let {
-                JsonObject(it + ("number" to JsonPrimitive(4)))
-            }
-            return feed("event") { item ->
-                item.copy(event = name, to = if (side == "to") link else null, from = if (side == "from") link else null)
-            }
-        }
-        assertEquals(
-            "Rehman marked it blocked by T-4 Order the part",
-            taskHistorySentence(event("link_added", "blocked_by", "to"), "Rehman"),
-        )
-        assertEquals(
-            "Rehman made it a sub-task of T-4 Order the part",
-            taskHistorySentence(event("link_added", "parent", "to"), "Rehman"),
-        )
-        assertEquals(
-            "Rehman removed T-4 Order the part as a sub-task",
-            taskHistorySentence(event("link_removed", "sub_task", "from"), "Rehman"),
-        )
-        assertEquals("Rehman updated this task", taskHistorySentence(feed("event") { it.copy(event = "link_added") }, "Rehman"))
-    }
-
-    @Test
-    fun `a reference reads as where it was written and who wrote it`() {
-        val inNote = feed("reference") {
-            it.copy(
-                direction = "in", source_kind = "note",
-                contact = com.loonext.android.core.model.TaskRefContact("c1", "Jane Smith"),
-            )
-        }
-        assertEquals(
-            "Referenced in a note on the conversation with Jane Smith, by Rehman",
-            taskReferenceSentence(inNote, "Rehman"),
-        )
-        val fromTask = feed("reference") {
-            it.copy(
-                direction = "in", source_kind = "task_description",
-                task = com.loonext.android.core.model.TaskRefTask("t1", 139, "Order the part"),
-            )
-        }
-        assertEquals("Referenced from T-139 Order the part, by Rehman", taskReferenceSentence(fromTask, "Rehman"))
-        val toContact = feed("reference") {
-            it.copy(
-                direction = "out", target_kind = "contact",
-                contact = com.loonext.android.core.model.TaskRefContact("c1", "Jane Smith"),
-            )
-        }
-        assertEquals("Linked to customer Jane Smith, by Rehman", taskReferenceSentence(toContact, "Rehman"))
-        // French reads too, and no key is left showing.
-        assertFalse(taskReferenceSentence(toContact, "Rehman", "fr-CA").contains("taskLinks."))
-    }
 
     @Test
     fun `a refused link is said plainly`() {
@@ -241,26 +172,5 @@ class TaskLinksTest {
         server.enqueue(MockResponse(body = """{"data":[]}"""))
         repo.linkedTasksOfContact("co", "ct1")
         assertEquals("/v1/contacts/ct1/linked-tasks", server.takeRequest().url.encodedPath)
-    }
-
-    @Test
-    fun `quick add preview names only what was understood`() {
-        val result = parseQuickAdd(
-            "Fix furnace @sam tomorrow 9am #urgent",
-            QuickAddContext(
-                now = java.time.Instant.parse("2026-11-11T15:30:00Z"),
-                timeZone = "America/Toronto",
-                selfUserId = me,
-                members = listOf(QuickAddMember(sam, "Sam Rivera")),
-                labels = emptyList(),
-            ),
-        )
-        val lines = quickAddPreviewLines(result, dueText = { "due:$it" }, priorityText = { "pri:$it" })
-        assertEquals(
-            listOf("quickAdd.assigneeLabel", "quickAdd.dueLabel", "quickAdd.priorityLabel"),
-            lines.map { it.labelKey },
-        )
-        assertEquals("Fix furnace", result.title)
-        assertTrue(quickAddPreviewLines(parseQuickAdd("Order the part", QuickAddContext(java.time.Instant.EPOCH, "UTC", me, emptyList(), emptyList())), { it }, { it }).isEmpty())
     }
 }

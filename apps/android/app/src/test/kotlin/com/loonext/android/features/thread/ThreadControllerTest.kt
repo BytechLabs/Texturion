@@ -17,6 +17,7 @@ import com.loonext.android.core.model.OPT_OUT_SOURCE_STOP
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.model.ScheduledMessagePage
+import com.loonext.android.core.model.Task
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.realtime.RealtimeEvent
@@ -206,14 +207,6 @@ class ThreadControllerTest {
                         eventFetches.incrementAndGet()
                         MockResponse(code = 200, body = """{"data":[]}""")
                     }
-
-                    // #724: the created task, whose id Open has to carry.
-                    request.method == "POST" && path == "/v1/tasks" ->
-                        MockResponse(
-                            code = 201,
-                            body = """{"id":"t-new","company_id":"co1","message_id":"m2","title":"Call back",""" +
-                                """"created_by_user_id":"u1","created_at":"$T1","updated_at":"$T1"}""",
-                        )
 
                     request.method == "GET" && path == "/v1/blocked-senders" -> {
                         val rows = blockedRows
@@ -452,6 +445,40 @@ class ThreadControllerTest {
         )
     }
 
+    @Test
+    fun `a text turned into a task says so at once`() {
+        val controller = controller()
+        controller.start()
+        awaitUntil { controller.load is LoadState.Ready }
+        val text = controller.messages.single { it.id == "m2" }
+        assertEquals(false, text.has_task)
+
+        controller.taskMade(
+            text,
+            Task(id = "t-new", company_id = "co1", title = "Call back", created_by_user_id = "u1", created_at = T1, updated_at = T1),
+        )
+
+        assertEquals(true, controller.messages.single { it.id == "m2" }.has_task)
+        assertEquals(listOf("Call back"), controller.messages.single { it.id == "m2" }.promoted_tasks?.map { it.title })
+    }
+
+    @Test
+    fun `a task whose answer was lost is found by reading the text again`() {
+        val controller = controller()
+        controller.start()
+        awaitUntil { controller.load is LoadState.Ready }
+        val text = controller.messages.single { it.id == "m2" }
+        serverDetail = serverDetail.copy(
+            messages = serverDetail.messages.copy(
+                data = serverDetail.messages.data.map { if (it.id == "m2") it.copy(has_task = true) else it },
+            ),
+        )
+
+        controller.taskMade(text, null)
+
+        awaitUntil { controller.messages.single { it.id == "m2" }.has_task }
+    }
+
     /**
      * #607 — a payment frame re-reads the audit timeline on the open thread.
      *
@@ -466,40 +493,6 @@ class ThreadControllerTest {
      * be wrong HERE is that nothing calls it — a `when` with no arm for this
      * event compiles, runs, and silently does nothing at all.
      */
-    /**
-     * #724: making a task from a message confirms with an Open that goes to the
-     * task that was just created, not to the thread or to a list.
-     */
-    @Test
-    fun `task created from a message offers Open on that task`() {
-        val controller = controller()
-        val opened = AtomicReference<String?>(null)
-        controller.onOpenTask = { opened.set(it) }
-        controller.start()
-        awaitUntil { controller.load is LoadState.Ready }
-
-        controller.makeTask(msg("m2", T2), "Call back")
-        awaitUntil { controller.notice?.text == "Task created." }
-
-        val notice = controller.notice!!
-        assertEquals("Open", notice.actionLabel)
-        notice.action!!.invoke()
-        assertEquals("t-new", opened.get())
-    }
-
-    /** With nowhere to go (no task screen wired), the confirmation stays plain. */
-    @Test
-    fun `task created with no task screen has no Open`() {
-        val controller = controller()
-        controller.start()
-        awaitUntil { controller.load is LoadState.Ready }
-
-        controller.makeTask(msg("m2", T2), "Call back")
-        awaitUntil { controller.notice?.text == "Task created." }
-
-        assertEquals(null, controller.notice!!.actionLabel)
-    }
-
     @Test
     fun `a payment frame re-reads the thread's audit timeline`() {
         val controller = controller()

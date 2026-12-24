@@ -364,12 +364,6 @@ enum ShellStrings {
                 + "belongs to the workspace, under Workspace.",
             "shell.languageSaved": "Language updated.",
 
-            // ── The country picker (#214) ─────────────────────────────────────
-            "shell.country": "Country",
-            "shell.countryNotSet": "Not set",
-            "shell.countrySearch": "Search countries",
-            "shell.countryNoMatch": "No countries match \"{query}\".",
-
             /*
              * ── When calling itself refuses (#136…) ──────────────────────────
              *
@@ -820,11 +814,6 @@ enum ShellStrings {
                 "Ce n'est pas la langue des textos envoyés à vos clients. Celle-là "
                 + "appartient à l'espace de travail, sous Espace de travail.",
             "shell.languageSaved": "Langue mise à jour.",
-
-            "shell.country": "Pays",
-            "shell.countryNotSet": "Non défini",
-            "shell.countrySearch": "Rechercher un pays",
-            "shell.countryNoMatch": "Aucun pays ne correspond à « {query} ».",
 
             // ── When calling itself refuses ───────────────────────────────────
             "shell.ringing": "Sonnerie…",

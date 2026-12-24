@@ -1,217 +1,307 @@
 package com.loonext.android.features.tasks
 
-import android.widget.Toast
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.core.i18n.LocalAppLocale
-import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.Member
-import com.loonext.android.core.model.ContactSummary
+import com.loonext.android.core.model.AddressProvenance
+import com.loonext.android.core.model.CompanyAiSettings
+import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.Conversation
+import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.Page
+import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskAddressInput
+import com.loonext.android.core.model.TaskEnrichment
+import com.loonext.android.core.model.TaskLabel
+import com.loonext.android.core.model.VoicemailTaskDraft
 import com.loonext.android.core.net.ApiClient
-import com.loonext.android.core.net.ApiDecodeException
-import com.loonext.android.features.calls.CallsRepository
-import com.loonext.android.features.thread.MakeTaskSheet
-import com.loonext.android.ui.common.userMessage
-import kotlinx.coroutines.launch
+import com.loonext.android.core.net.ApiErrorCode
+import com.loonext.android.core.net.ApiException
+import com.loonext.android.features.compose.AiOutcome
+import com.loonext.android.ui.common.formatPhone
+import java.net.URLEncoder
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
-/**
- * #689: "New task", a task with no text or call behind it. The same sheet a
- * message uses, with a blank title and everything but the title under More.
- *
- * [conversationId] links the task to a conversation (which fixes its contact);
- * otherwise [contactId] links it to a contact. Both are optional.
- */
-@Composable
-fun NewTaskSheetHost(
-    graph: AppGraph,
-    companyId: String,
-    conversationId: String?,
-    contactId: String?,
-    contactName: String,
-    onDismiss: () -> Unit,
-    onCreated: () -> Unit = {},
-    initialAddress: String? = null,
-) {
-    val context = LocalContext.current
-    val locale = LocalAppLocale.current
-    val scope = rememberCoroutineScope()
-    var members by remember { mutableStateOf<List<Member>>(emptyList()) }
-    var meUserId by remember { mutableStateOf<String?>(null) }
-    var pickedCustomer by remember { mutableStateOf<ContactSummary?>(null) }
-    var pickedConversation by remember { mutableStateOf(conversationId) }
-    var addressSeed by remember { mutableStateOf(initialAddress) }
-    var changedCustomer by remember { mutableStateOf(false) }
-    var customerReady by remember { mutableStateOf(conversationId != null || contactId == null) }
-    var pickCustomer by remember { mutableStateOf(false) }
-    val activeContact = if (changedCustomer) pickedCustomer?.id else contactId
-    val activeName = if (changedCustomer) pickedCustomer?.let { it.name ?: it.phone_e164 }.orEmpty() else contactName
-    LaunchedEffect(pickedCustomer, changedCustomer) {
-        if (!changedCustomer) {
-            if (conversationId == null && contactId != null) {
-                val contact = runCatching {
-                    graph.api.get<ContactSummary>("/v1/contacts/$contactId", companyId = companyId)
-                }.getOrNull()
-                pickedConversation = contact?.let { findBookingConversation(graph.api, companyId, it) }
-            }
-            customerReady = true
-            return@LaunchedEffect
-        }
-        val customer = pickedCustomer
-        pickedConversation = customer?.let { findBookingConversation(graph.api, companyId, it) }
-        addressSeed = customer?.let {
-            runCatching { graph.api.get<BookingAddress>("/v1/contacts/${it.id}", companyId = companyId).address }
-                .getOrNull()
-        }
-        customerReady = true
+private const val SEEDED_TITLE_MAX = 120
+
+/** What a New task control already knows, so the form can start from it. */
+data class NewTaskStart(
+    val title: String = "",
+    val customer: NewTaskCustomer? = null,
+    val address: String = "",
+    val notes: String = "",
+    /** The text or call it's made from, which also decides the customer. */
+    val source: NewTaskSource? = null,
+)
+
+data class NewTaskCustomer(
+    val name: String?,
+    val contactId: String? = null,
+    val phone: String? = null,
+    val conversationId: String? = null,
+)
+
+sealed interface NewTaskSource {
+    data class Text(val messageId: String, val body: String) : NewTaskSource
+
+    /** A line in a conversation knows only the call's session. */
+    data class Call(val callId: String?, val sessionId: String? = null, val hasVoicemail: Boolean = false) : NewTaskSource
+}
+
+internal fun newTaskFromText(message: Message, customer: NewTaskCustomer, locale: String?) = NewTaskStart(
+    title = messageTaskTitle(message.body, locale),
+    customer = customer,
+    source = NewTaskSource.Text(message.id, message.body.trim()),
+)
+
+/** [callId] or [sessionId] says which call, unless [voicemail] does. */
+internal fun newTaskFromCall(
+    callerName: String,
+    conversationId: String,
+    callId: String?,
+    sessionId: String?,
+    voicemail: VoicemailTaskDraft?,
+    locale: String?,
+) = NewTaskStart(
+    title = voicemail?.title ?: AppStrings.translate(locale, "thread.callTaskTitle", mapOf("name" to callerName)),
+    customer = NewTaskCustomer(callerName, conversationId = conversationId),
+    notes = voicemail?.description.orEmpty(),
+    source = NewTaskSource.Call(voicemail?.call_id ?: callId, sessionId, hasVoicemail = voicemail != null),
+)
+
+/** The first words of a text, on one line. */
+internal fun messageTaskTitle(body: String, locale: String?): String {
+    val line = body.trim().replace(Regex("""\s+"""), " ")
+    return when {
+        line.isEmpty() -> AppStrings.translate(locale, "thread.taskTitleFallback")
+        line.length > SEEDED_TITLE_MAX -> line.take(SEEDED_TITLE_MAX - 3) + "…"
+        else -> line
     }
-    LaunchedEffect(companyId) {
-        runCatching { CallsRepository(graph.api).members(companyId).data }
-            .onSuccess { members = it }
-        runCatching { graph.meRepo.me(companyId) }.onSuccess { meUserId = it.user_id }
+}
+
+/** The date and address Lou read in the text or voicemail. */
+internal data class TaskSuggestion(val due: TaskDue?, val address: TaskAddressInput?) {
+    val line: String get() = address?.let(::addressLine).orEmpty()
+}
+
+internal fun readSuggestion(found: TaskEnrichment, settings: CompanyAiSettings, zone: ZoneId): TaskSuggestion? {
+    if (found.enrichment_disabled) return null
+    return TaskSuggestion(
+        due = found.due_at.takeIf { settings.enrich_task_due }?.let { dueFromInstant(it, zone) },
+        address = found.address.takeIf { settings.enrich_task_address }?.let {
+            TaskAddressInput(
+                street = it.street,
+                unit = it.unit,
+                city = it.city,
+                state = it.state,
+                postal_code = it.postal_code,
+                country = it.country,
+                provenance = found.address_provenance ?: AddressProvenance.MANUAL,
+            )
+        },
+    )
+}
+
+/** The task as it would be created now. */
+internal data class NewTask(
+    val title: String,
+    val due: TaskDue?,
+    /** Null leaves it to the server, which picks whoever is making the task. */
+    val assigneeIds: List<String>?,
+    val priority: String,
+    val labels: List<TaskLabel>,
+    val address: TaskAddressInput?,
+    val notes: String,
+    val repeat: RepeatDraft?,
+)
+
+/** What has been typed and picked so far. */
+internal class NewTaskState(val start: NewTaskStart) {
+    /** A null pick is still a choice: no due date. */
+    private class Picked<T>(val value: T)
+
+    var title by mutableStateOf(start.title)
+    var customer by mutableStateOf(start.customer)
+        private set
+    var address by mutableStateOf(start.address)
+    var notes by mutableStateOf(start.notes)
+    var repeat by mutableStateOf<RepeatDraft?>(null)
+        private set
+    var suggestion by mutableStateOf<TaskSuggestion?>(null)
+        private set
+
+    // Null until it's picked, so the title can still fill it in.
+    private var pickedDue by mutableStateOf<Picked<TaskDue?>?>(null)
+    private var pickedPeople by mutableStateOf<List<String>?>(null)
+    private var pickedPriority by mutableStateOf<String?>(null)
+
+    /** The address that came with the customer, before anybody changes it. */
+    private var customerAddress = start.address
+
+    private var addedLabels by mutableStateOf<List<TaskLabel>>(emptyList())
+    private var removedLabels by mutableStateOf<Set<String>>(emptySet())
+
+    /** Somebody wrote something here that closing the form would lose. */
+    val isTyped: Boolean get() = title != start.title || notes != start.notes
+
+    /** A repeat counts from a date, so it goes when the date does. */
+    fun pickDue(due: TaskDue?) {
+        pickedDue = Picked(due)
+        if (due == null) repeat = null
     }
 
-    MakeTaskSheet(
-        message = null,
-        contactName = activeName,
-        members = members,
-        meUserId = meUserId,
-        aiRepo = graph.aiRepo,
-        companyId = companyId,
-        conversationId = pickedConversation.orEmpty(),
-        standalone = true,
-        customerField = {
-            TextButton(onClick = { pickCustomer = true }) {
-                Text(t("contactsTasks.bookingCustomer", "name" to activeName.ifBlank { t("taskViews.pickCustomer") }))
-            }
-        },
-        customerAddress = addressSeed,
-        customerReady = customerReady,
-        linked = pickedConversation != null || activeContact != null,
-        tagsLoader = { TaskMutations(graph.api).tags(companyId).data },
-        onCreate = { _, _, _, _, _ -> },
-        onCreateWithExtras = { title, assignedUserId, dueAtIso, address: TaskAddressInput?, extras ->
-            onDismiss()
-            scope.launch {
-                var createdId: String? = null
-                val notice = try {
-                    val mutations = TaskMutations(graph.api)
-                    val created = mutations.create(
-                        companyId = companyId,
-                        title = title,
-                        assignedUserId = assignedUserId,
-                        assigneeIds = extras.assigneeIds,
-                        dueAt = dueAtIso,
-                        dueOn = extras.dueOn,
-                        address = address,
-                        conversationId = pickedConversation,
-                        contactId = if (pickedConversation == null) activeContact else null,
-                        priority = extras.priority,
-                        labelIds = extras.labels.filter { it.id.isNotEmpty() }.map { it.id },
-                        repeat = extras.repeat,
-                    )
-                    // A label typed by name does not exist yet; the task does now.
-                    extras.labels.filter { it.id.isEmpty() }.forEach { label ->
-                        runCatching { mutations.addLabel(companyId, created.id, name = label.name) }
-                    }
-                    onCreated()
-                    createdId = created.id
-                    AppStrings.translate(locale, "thread.taskCreatedStandalone")
-                } catch (_: ApiDecodeException) {
-                    // The task WAS created (2xx); only the response decode failed.
-                    onCreated()
-                    AppStrings.translate(locale, "thread.taskCreatedStandalone")
-                } catch (cause: Exception) {
-                    cause.userMessage(locale ?: "en")
-                }
-                val id = createdId
-                if (id != null) {
-                    // #724: the confirmation carries Open, so the new task is one tap away.
-                    graph.createdTaskNotices.tryEmit(
-                        CreatedTaskNotice(notice, AppStrings.translate(locale, "common.open"), id),
-                    )
-                } else {
-                    Toast.makeText(context, notice, Toast.LENGTH_SHORT).show()
-                }
-            }
-        },
-        onDismiss = onDismiss,
-    )
-    if (pickCustomer) {
-        ContactPickerSheet(
-            repo = remember(graph) { ReferenceRepository(graph.api) },
-            companyId = companyId,
-            onPick = { customer ->
-                if (!changedCustomer || pickedCustomer != customer) {
-                    customerReady = false
-                    changedCustomer = true
-                    pickedCustomer = customer
-                }
-                pickCustomer = false
-            },
-            onDismiss = { pickCustomer = false },
+    fun pickPeople(ids: List<String>) {
+        pickedPeople = ids
+    }
+
+    fun pickPriority(priority: String) {
+        pickedPriority = priority
+    }
+
+    /** The date it counts [from] is kept, even if the title that gave it changes. */
+    fun pickRepeat(next: RepeatDraft?, from: TaskDue?) {
+        repeat = next
+        if (next != null && from != null) pickedDue = Picked(from)
+    }
+
+    fun addLabel(label: TaskLabel) {
+        addedLabels = addedLabels + label
+    }
+
+    fun removeLabel(label: TaskLabel) {
+        addedLabels = addedLabels.filterNot { it.name == label.name }
+        removedLabels = removedLabels + label.name
+    }
+
+    fun pickCustomer(contact: Contact?) {
+        customer = contact?.let {
+            NewTaskCustomer(it.name?.ifBlank { null } ?: formatPhone(it.phone_e164), it.id, it.phone_e164)
+        }
+        if (address.isBlank() || address == customerAddress) address = contact?.address.orEmpty()
+        customerAddress = contact?.address.orEmpty()
+    }
+
+    fun suggest(found: TaskSuggestion) {
+        suggestion = found
+        if (address.isBlank()) address = found.line
+    }
+
+    /** Lou's reading of the address, for as long as nobody has changed it. */
+    val suggestedAddress: TaskAddressInput?
+        get() = suggestion?.takeIf { it.line.isNotEmpty() && it.line == address }?.address
+
+    /**
+     * A date, a person or a tag in the title fills in its field. The words of a text
+     * or a call are left alone.
+     */
+    fun read(context: QuickAddContext): NewTask {
+        val parsed = parseQuickAdd(if (start.source == null) title else "", context)
+        val parsedDue = dueFromInstant(parsed.dueAt, ZoneId.of(context.timeZone))
+            ?.let { if (parsed.dueHasTime) it else it.copy(time = null) }
+        val parsedLabels = parsed.labels
+            .filter { label -> label.name !in removedLabels && addedLabels.none { it.id == label.id } }
+            .map { TaskLabel(it.id, it.name) }
+        return NewTask(
+            title = (if (start.source == null) parsed.title else title).trim(),
+            due = pickedDue.let { if (it == null) parsedDue ?: suggestion?.due else it.value },
+            // Your own id is empty until your profile loads.
+            assigneeIds = pickedPeople?.map { it.ifEmpty { context.selfUserId } }?.filter(String::isNotEmpty)
+                ?: parsed.assignee?.let { listOf(it.userId) }
+                ?: context.selfUserId.ifEmpty { null }?.let(::listOf),
+            priority = pickedPriority ?: parsed.priority ?: TaskPriority.NORMAL,
+            labels = parsedLabels + addedLabels,
+            address = suggestedAddress ?: readAddress(address),
+            notes = notes.trim(),
+            repeat = repeat,
         )
     }
 }
 
+/** What became of Lou's suggestion, for the workspace's AI record (#431). Null when there was none. */
+internal fun suggestionOutcome(suggestion: TaskSuggestion?, made: NewTask, address: String): String? =
+    AiOutcome.forEnrichment(
+        suggestedAddress = suggestion?.address != null,
+        suggestedDue = suggestion?.due != null,
+        addressEdited = address.isNotBlank() && address != suggestion?.line,
+        addressCleared = address.isBlank(),
+        dueEdited = made.due != null && made.due != suggestion?.due,
+        dueCleared = made.due == null,
+    )
+
+internal fun newTaskProblem(cause: Exception, source: NewTaskSource?, locale: String?): String {
+    val refusal = (cause as? ApiException)?.takeIf { source != null }
+    return when {
+        refusal?.code == ApiErrorCode.CONFLICT -> AppStrings.translate(locale, "contactsTasks.alreadyATask")
+        // The server says why a call can't become a task.
+        source is NewTaskSource.Call && refusal?.code == ApiErrorCode.VALIDATION_FAILED -> refusal.message
+        else -> AppStrings.translate(locale, "contactsTasks.newTaskFailed")
+    }
+}
+
+/** GET /v1/calls/:sessionId, read only for the call's own id. */
 @Serializable
-private data class BookingAddress(val address: String? = null)
+private data class CallIdRef(val id: String)
 
-internal suspend fun findBookingConversation(api: ApiClient, companyId: String, contact: ContactSummary): String? =
-    runCatching {
-        api.get<Page<Conversation>>("/v1/conversations", query = mapOf("q" to contact.phone_e164), companyId = companyId)
-            .data.firstOrNull { it.contact_id == contact.id && !it.is_spam }?.id
-    }.getOrNull()
+/** Finds what a new task hangs off, once each. */
+internal class NewTaskLinks(private val api: ApiClient, private val companyId: String) {
+    private val callIds = mutableMapOf<String, String>()
+    private val conversationIds = mutableMapOf<String, String?>()
 
-/** The card a standalone task shows where a message or call task shows its source. */
-@Composable
-internal fun NoSourceCard(contactName: String?, modifier: Modifier = Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        modifier = modifier,
-    ) {
-        Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
-            Text(
-                t("contactsTasks.noSource"),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                t("contactsTasks.noSourceHint"),
-                fontSize = 11.5.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 3.dp),
-            )
-            if (!contactName.isNullOrBlank()) {
-                Text(
-                    contactName,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
+    suspend fun callId(source: NewTaskSource.Call): String = source.callId ?: source.sessionId.orEmpty().let { session ->
+        callIds.getOrPut(session) {
+            api.get<CallIdRef>("/v1/calls/${URLEncoder.encode(session, "UTF-8")}", companyId = companyId).id
         }
     }
+
+    /** Null when they have no conversation yet. */
+    suspend fun conversationId(customer: NewTaskCustomer): String? {
+        if (customer.conversationId != null) return customer.conversationId
+        val contactId = customer.contactId ?: return null
+        val phone = customer.phone ?: return null
+        if (contactId !in conversationIds) conversationIds[contactId] = findConversation(api, companyId, contactId, phone)
+        return conversationIds[contactId]
+    }
+}
+
+internal suspend fun findConversation(api: ApiClient, companyId: String, contactId: String, phone: String): String? =
+    try {
+        api.get<Page<Conversation>>("/v1/conversations", query = mapOf("q" to phone), companyId = companyId)
+            .data.firstOrNull { it.contact_id == contactId && !it.is_spam }?.id
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // The contact on its own still links the task to the customer.
+        null
+    }
+
+/** Creates the task with everything the server knows by id. */
+internal suspend fun TaskMutations.createNew(
+    companyId: String,
+    task: NewTask,
+    start: NewTaskStart,
+    customer: NewTaskCustomer?,
+    links: NewTaskLinks,
+    zone: ZoneId,
+): Task {
+    // The conversation already says who the customer is.
+    val conversationId = customer.takeIf { start.source == null }?.let { links.conversationId(it) }
+    return create(
+        companyId = companyId,
+        messageId = (start.source as? NewTaskSource.Text)?.messageId,
+        sourceCallId = (start.source as? NewTaskSource.Call)?.let { links.callId(it) },
+        conversationId = conversationId,
+        contactId = customer?.contactId.takeIf { start.source == null && conversationId == null },
+        title = task.title,
+        assigneeIds = task.assigneeIds,
+        dueAt = task.due?.dueAt(zone),
+        dueOn = task.due?.dueOn,
+        address = task.address,
+        priority = task.priority.takeIf { it != TaskPriority.NORMAL },
+        labelIds = task.labels.map(TaskLabel::id).filter(String::isNotEmpty),
+        repeat = task.repeat?.toRepeat(task.due?.day),
+        description = task.notes.ifEmpty { null },
+    )
 }

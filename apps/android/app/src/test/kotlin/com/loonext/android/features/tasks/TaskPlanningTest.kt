@@ -222,7 +222,7 @@ class TaskPlanningTest {
     @Test
     fun `an end paused and ended repeat say so after the rule`() {
         assertEquals(
-            "Repeats every day · until 2026-12-31",
+            "Repeats every day, until Dec 31, 2026",
             summary(
                 TaskRepeat(
                     kind = "schedule", unit = "day", every = 1,
@@ -231,7 +231,7 @@ class TaskPlanningTest {
             ),
         )
         assertEquals(
-            "Repeats every day · 5 times · Paused",
+            "Repeats every day, 5 times, Paused",
             summary(
                 TaskRepeat(
                     kind = "schedule", unit = "day", every = 1,
@@ -240,7 +240,7 @@ class TaskPlanningTest {
             ),
         )
         assertEquals(
-            "Repeats every day · Repeat ended",
+            "Repeats every day, Repeat ended",
             summary(TaskRepeat(kind = "schedule", unit = "day", every = 1, stopped = true)),
         )
     }
@@ -265,13 +265,6 @@ class TaskPlanningTest {
     private val monday = LocalDate.of(2026, 11, 9)
 
     @Test
-    fun `a schedule with no due date cannot be saved, after it's done can`() {
-        assertEquals("contactsTasks.repeatNeedsDue", RepeatDraft().problem(null))
-        assertNull(RepeatDraft().problem(monday))
-        assertNull(RepeatDraft(kind = RepeatKind.AFTER_DONE, unit = RepeatUnit.MONTH).problem(null))
-    }
-
-    @Test
     fun `after it's done has no yearly form`() {
         assertEquals(
             listOf("day", "week", "month"),
@@ -279,7 +272,7 @@ class TaskPlanningTest {
         )
         assertEquals(
             "contactsTasks.repeatNoYearly",
-            RepeatDraft(kind = RepeatKind.AFTER_DONE, unit = RepeatUnit.YEAR).problem(monday),
+            RepeatDraft(kind = RepeatKind.AFTER_DONE, unit = RepeatUnit.YEAR).problem,
         )
     }
 
@@ -287,9 +280,9 @@ class TaskPlanningTest {
     fun `an end date and a count are required when chosen`() {
         assertEquals(
             "contactsTasks.repeatNeedsEndDate",
-            RepeatDraft(endKind = RepeatEnd.ON).problem(monday),
+            RepeatDraft(endKind = RepeatEnd.ON).problem,
         )
-        assertNull(RepeatDraft(endKind = RepeatEnd.ON, endOn = LocalDate.of(2027, 1, 1)).problem(monday))
+        assertNull(RepeatDraft(endKind = RepeatEnd.ON, endOn = LocalDate.of(2027, 1, 1)).problem)
     }
 
     @Test
@@ -361,52 +354,6 @@ class TaskPlanningTest {
         assertEquals(
             JsonPrimitive(true),
             repeatJson(TaskRepeat(kind = "after_done", unit = "day", every = 1, paused = true))["paused"],
-        )
-    }
-
-    // ---- history -----------------------------------------------------------
-
-    private fun event(kind: String, from: kotlinx.serialization.json.JsonElement? = null, to: kotlinx.serialization.json.JsonElement? = null) =
-        TaskFeedItem(kind = "event", id = "e", created_at = "2026-11-10T12:00:00Z", event = kind, from = from, to = to)
-
-    @Test
-    fun `history reads the new event kinds`() {
-        assertEquals(
-            "Sam set the priority to Urgent",
-            taskHistorySentence(event("priority", to = JsonPrimitive("urgent")), "Sam", locale = "en"),
-        )
-        assertEquals(
-            "Sam added the tag Warranty",
-            taskHistorySentence(
-                event("label_added", to = buildJsonObject { put("tag_id", "g1"); put("name", "Warranty") }),
-                "Sam", locale = "en",
-            ),
-        )
-        assertEquals(
-            "Sam removed the tag VIP",
-            taskHistorySentence(
-                event("label_removed", from = buildJsonObject { put("tag_id", "g2"); put("name", "VIP") }),
-                "Sam", locale = "en",
-            ),
-        )
-        assertEquals(
-            "Sam set this to repeat: Repeats every day",
-            taskHistorySentence(
-                event("repeat", to = buildJsonObject { put("kind", "schedule"); put("unit", "day"); put("every", 1) }),
-                "Sam", locale = "en",
-            ),
-        )
-        assertEquals(
-            "Sam stopped this repeating",
-            taskHistorySentence(event("repeat"), "Sam", locale = "en"),
-        )
-    }
-
-    @Test
-    fun `history on a label with no name falls back to updated`() {
-        assertEquals(
-            "Sam updated this task",
-            taskHistorySentence(event("label_added", to = JsonPrimitive("x")), "Sam", locale = "en"),
         )
     }
 

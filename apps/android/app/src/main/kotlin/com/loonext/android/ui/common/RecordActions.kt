@@ -50,7 +50,7 @@ data class RecordSubAction(
 
 data class RecordAction(
     val id: String,
-    /** A `recordMenu.*` catalogue key, so every surface says the same words. */
+    /** A catalogue key, so every surface says the same words. */
     val labelKey: String,
     val group: ActionGroup,
     /**
@@ -386,6 +386,9 @@ object TaskActionId {
     const val COPY_LINK = "copy-link"
     const val DONE = "done"
     const val DUE = "due"
+    const val CONFIRMED = "confirmed"
+    const val LINK = "link"
+    const val FOLLOWING = "following"
     const val DELETE = "delete"
 }
 
@@ -394,6 +397,14 @@ val TASK_DUE_MOVES: List<RecordSubAction> = listOf(
     RecordSubAction("-1", labelKey = "recordMenu.dueDayEarlier"),
     RecordSubAction("1", labelKey = "recordMenu.dueDayLater"),
     RecordSubAction("7", labelKey = "recordMenu.dueWeekLater"),
+)
+
+/** The ways one task can be linked to another, by the name the API gives each. */
+val TASK_LINKS: List<RecordSubAction> = listOf(
+    RecordSubAction("blocked_by", labelKey = "taskLinks.relBlockedBy"),
+    RecordSubAction("blocks", labelKey = "taskLinks.relBlocks"),
+    RecordSubAction("parent", labelKey = "taskLinks.relParent"),
+    RecordSubAction("sub_task", labelKey = "taskLinks.relSubTask"),
 )
 
 data class TaskActionsInput(
@@ -410,6 +421,13 @@ data class TaskActionsInput(
     val canCopyLink: Boolean,
     /** #722: the server's complete, reopen and trash for this member; null keeps the checks above alone. */
     val allowedActions: List<String>? = null,
+    /** False on the task's own screen, which has the due date itself. */
+    val canMoveDue: Boolean = true,
+    /** Whether the customer confirmed. Null where that can't be changed. */
+    val confirmed: Boolean? = null,
+    /** Whether this member hears of changes. Null where that can't be changed. */
+    val following: Boolean? = null,
+    val canLink: Boolean = false,
 )
 
 fun taskActions(input: TaskActionsInput): List<RecordAction> = listOf(
@@ -423,7 +441,19 @@ fun taskActions(input: TaskActionsInput): List<RecordAction> = listOf(
     ),
     RecordAction(
         TaskActionId.DUE, "recordMenu.moveDue", ActionGroup.STATE,
-        allowed = input.hasAccess, submenu = TASK_DUE_MOVES,
+        allowed = input.hasAccess && input.canMoveDue, submenu = TASK_DUE_MOVES,
+    ),
+    RecordAction(
+        TaskActionId.CONFIRMED, "contactsTasks.customerConfirmed", ActionGroup.STATE,
+        allowed = input.confirmed != null, checked = input.confirmed == true,
+    ),
+    RecordAction(
+        TaskActionId.LINK, "contactsTasks.linkTask", ActionGroup.STATE,
+        allowed = input.canLink, submenu = TASK_LINKS,
+    ),
+    RecordAction(
+        TaskActionId.FOLLOWING, "contactsTasks.tellMeOfChanges", ActionGroup.ALERTS,
+        allowed = input.following != null, checked = input.following == true,
     ),
     RecordAction(
         TaskActionId.DELETE, "recordMenu.deleteTask", ActionGroup.DANGER,

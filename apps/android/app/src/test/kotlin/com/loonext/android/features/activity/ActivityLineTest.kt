@@ -147,6 +147,23 @@ class ActivityLineTest {
     }
 
     @Test
+    fun `a due day is said as that day, and an address as one line`() {
+        val due = item("edited", buildJsonObject { put("field", "due"); put("to", "2026-12-24") })
+        assertEquals("Set due time to Dec 24", say(due))
+        val address = obj("street" to JsonPrimitive("14 Birch Lane"), "city" to JsonPrimitive("Napa"), "state" to JsonPrimitive("CA"), "unit" to JsonNull)
+        assertEquals(
+            "Set address to 14 Birch Lane, Napa, CA",
+            say(item("edited", obj("field" to JsonPrimitive("address"), "from" to JsonNull, "to" to address))),
+        )
+    }
+
+    @Test
+    fun `a task's own history says it was created without naming it again`() {
+        val made = item("created", buildJsonObject { put("title", "Fix tap") }, source = ActivitySource("task", "t1", null))
+        assertEquals("Created", say(made, type = ActivityRecordType.TASK, recordId = "t1"))
+    }
+
+    @Test
     fun `says a cleared field and a boolean`() {
         assertEquals(
             "Cleared email (was a@b.co)",

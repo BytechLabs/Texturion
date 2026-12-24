@@ -91,7 +91,7 @@ describe("#746 one SearchablePicker", () => {
     expect(stale).toEqual([]);
   });
 
-  it("is used for time zones, countries and teammates, and the scan looked", () => {
+  it("is used for time zones and teammates, and the scan looked", () => {
     expect(files.length).toBeGreaterThan(200);
     const users = files
       .filter(({ text }) => /<SearchablePicker\b/.test(text))
@@ -99,7 +99,6 @@ describe("#746 one SearchablePicker", () => {
     expect(users).toEqual(
       expect.arrayContaining([
         "components/settings/timezone-select.tsx",
-        "components/ui/country-picker.tsx",
         "components/settings/on-call-card.tsx",
       ]),
     );

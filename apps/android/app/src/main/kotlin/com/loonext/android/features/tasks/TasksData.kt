@@ -124,22 +124,6 @@ class TaskMutations(private val api: ApiClient) {
         scope: TaskScope? = null,
     ): Task = patch(companyId, taskId, buildJsonObject { put("description", description) }, scope)
 
-    suspend fun assign(
-        companyId: String,
-        taskId: String,
-        userId: String?,
-        scope: TaskScope? = null,
-    ): Task =
-        patch(
-            companyId,
-            taskId,
-            buildJsonObject {
-                if (userId == null) put("assigned_user_id", JsonNull)
-                else put("assigned_user_id", userId)
-            },
-            scope,
-        )
-
     /**
      * #689 C: replace the whole crew. An empty list unassigns everyone; the
      * server answers 422 for more than ten or for a non-member.
@@ -186,14 +170,15 @@ class TaskMutations(private val api: ApiClient) {
 
     /**
      * #693: set or change the repeat rule, or clear it with null. The server
-     * always applies a repeat change to this job and the ones after it, so no
-     * scope is sent.
+     * always applies a repeat change to this task and the ones after it, so no
+     * scope is sent. [firstDay] is the due date a schedule needs when there is none.
      */
-    suspend fun setRepeat(companyId: String, taskId: String, repeat: TaskRepeat?): Task =
+    suspend fun setRepeat(companyId: String, taskId: String, repeat: TaskRepeat?, firstDay: String? = null): Task =
         patch(
             companyId,
             taskId,
             buildJsonObject {
+                if (firstDay != null) put("due_on", firstDay)
                 if (repeat == null) put("repeat", JsonNull) else put("repeat", repeatJson(repeat))
             },
         )
@@ -427,14 +412,9 @@ class TaskMutations(private val api: ApiClient) {
         companyId: String,
         messageId: String? = null,
         title: String?,
-        assignedUserId: String?,
-        dueAt: String?,
+        dueAt: String? = null,
         address: TaskAddressInput? = null,
-        /**
-         * #689 C: the whole crew (up to ten). Wins over [assignedUserId] on the
-         * server, and an empty list means nobody — so it is written whenever it
-         * is non-null.
-         */
+        /** #689 C: the whole crew, up to ten. An empty list means nobody, and null leaves it to the server. */
         assigneeIds: List<String>? = null,
         /** D64: an answered call to promote instead. At most one of the two. */
         sourceCallId: String? = null,
@@ -455,9 +435,7 @@ class TaskMutations(private val api: ApiClient) {
             if (messageId != null || sourceCallId != null) put("independent_source", true)
             if (title != null) put("title", title)
             if (description != null) put("description", description)
-            if (assigneeIds != null) {
-                putJsonArray("assignee_ids") { assigneeIds.forEach { add(it) } }
-            } else if (assignedUserId != null) put("assigned_user_id", assignedUserId)
+            if (assigneeIds != null) putJsonArray("assignee_ids") { assigneeIds.forEach { add(it) } }
             if (dueAt != null) put("due_at", dueAt)
             if (dueOn != null) put("due_on", dueOn)
             if (address != null) put("address", taskAddressJson(address))

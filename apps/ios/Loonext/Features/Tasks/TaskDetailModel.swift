@@ -1,0 +1,411 @@
+import Foundation
+import Observation
+
+/// An open task: what the server says about it, and each change made to it.
+@MainActor
+@Observable
+final class TaskDetailModel {
+    enum Phase {
+        case loading
+        case ready(TaskDetail)
+        /// Somebody deleted it.
+        case gone
+        case failed(String)
+    }
+
+    /// Asked before a task with notes or files is deleted.
+    struct Deletion {
+        let summary: String
+        let scope: String?
+    }
+
+    /// What somebody has typed over one of their comments.
+    struct CommentEdit {
+        let id: String
+        var words: String
+    }
+
+    /// Told which of a repeating task's dates it is for.
+    private typealias Edit = @MainActor (_ scope: String?) async throws -> Void
+
+    let graph: AppGraph
+    let companyId: String
+    let taskId: String
+
+    private(set) var phase = Phase.loading
+    /// Empty until they load.
+    private(set) var members: [Member] = []
+    private(set) var tags: [Tag] = []
+    /// What people wrote about the task.
+    private(set) var notes: [TaskFeedItem] = []
+    private(set) var earlierNotes: String?
+    private(set) var links: [TaskLink] = []
+    /// Goes up when the task should be read again.
+    private(set) var refreshes = 0
+    /// Goes up when an edit is given up, so the fields go back to what is saved.
+    private(set) var resets = 0
+    private(set) var isDeleting = false
+    private(set) var isDeleted = false
+    var correction: BookingCorrectionNotice?
+    var asksScope = false
+    var asksDeleteScope = false
+    var confirmingDelete: Deletion?
+    /// Kept here because reading the list again draws its rows afresh.
+    var commentEdit: CommentEdit?
+
+    @ObservationIgnored var isShown = false
+    @ObservationIgnored private var waitingForScope: [Edit] = []
+    @ObservationIgnored private var hasReadNotes = false
+
+    init(graph: AppGraph, companyId: String, taskId: String) {
+        self.graph = graph
+        self.companyId = companyId
+        self.taskId = taskId
+    }
+
+    var task: TaskDetail? {
+        if case .ready(let task) = phase { return task }
+        return nil
+    }
+
+    var mutations: TaskMutations { TaskMutations(api: graph.api) }
+
+    func name(of userId: String?) -> String? {
+        guard let name = members.first(where: { $0.user_id == userId })?.display_name, !name.isBlank else {
+            return nil
+        }
+        return name
+    }
+
+    private func text(_ key: String) -> String {
+        AppStrings.translate(UiLocaleStore.shared.resolved, key)
+    }
+
+    // MARK: - Reading
+
+    func refresh() { refreshes += 1 }
+
+    func load() async {
+        if case .loading = phase,
+           let cached: TaskDetail = await graph.api.cachedGet("/v1/tasks/\(taskId)", companyId: companyId),
+           !Task.isCancelled {
+            phase = .ready(cached)
+        }
+        do {
+            let fresh = try await mutations.detail(companyId: companyId, taskId: taskId)
+            phase = .ready(fresh)
+        } catch is CancellationError {
+            return
+        } catch let error as ApiError where error.code == ApiErrorCode.notFound {
+            // Deleting it here closes the screen instead.
+            if !isDeleted { phase = .gone }
+        } catch {
+            // A refresh that fails keeps what's on screen.
+            if task != nil, (error as? ApiError)?.invalidatesOfflineReads != true { return }
+            phase = .failed(error.userMessage)
+        }
+    }
+
+    func loadNotes() async {
+        guard let task, !task.isHidden else { return }
+        guard let page = try? await mutations.activity(companyId: companyId, taskId: taskId) else { return }
+        notes = page.data.filter(\.isWritten)
+        earlierNotes = page.next_cursor
+        hasReadNotes = true
+    }
+
+    func loadEarlierNotes() {
+        guard let cursor = earlierNotes else { return }
+        Task {
+            do {
+                let page = try await mutations.activity(companyId: companyId, taskId: taskId, cursor: cursor)
+                notes = page.data.filter(\.isWritten) + notes
+                earlierNotes = page.next_cursor
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+        }
+    }
+
+    func loadLinks() async {
+        let found = try? await TaskReferencesApi(api: graph.api).links(companyId: companyId, taskId: taskId)
+        if let found { links = found }
+    }
+
+    func loadChoices() async {
+        let api = mutations
+        let company = companyId
+        async let people = try? await api.members(companyId: company)
+        async let labels = try? await api.tags(companyId: company)
+        members = await people?.data ?? []
+        tags = await labels?.data ?? []
+    }
+
+    /// Details change on `task.changed`, and a task made from a text is done when its text is.
+    func followChanges() async {
+        for await event in await graph.realtime.events() {
+            switch event.event {
+            case "task.changed":
+                let changed = event.payload["conversation_id"]?.stringValue
+                let mine = task?.conversation_id
+                if changed == nil || mine == nil || changed == mine { refresh() }
+            case "message.status":
+                let changed = event.payload["message_id"]?.stringValue
+                if task == nil || changed == task?.message_id { refresh() }
+            default:
+                break
+            }
+        }
+    }
+
+    // MARK: - Saving
+
+    private func save(_ work: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do {
+                try await work()
+                refresh()
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+        }
+    }
+
+    /// Shows a change at once, and takes it back when it doesn't go through.
+    private func showAndSave(
+        _ change: (inout TaskDetail) -> Void,
+        _ work: @escaping @MainActor () async throws -> Void
+    ) {
+        guard let before = task else { return }
+        var after = before
+        change(&after)
+        phase = .ready(after)
+        Task {
+            do {
+                try await work()
+            } catch {
+                phase = .ready(before)
+                AppRouter.shared.say(error.userMessage)
+            }
+            refresh()
+        }
+    }
+
+    /// An edit to a repeating task asks first whether the later ones change too.
+    private func edit(_ change: @escaping Edit) {
+        guard taskNeedsScope(task?.repeatRule) else {
+            save { try await change(nil) }
+            return
+        }
+        waitingForScope.append(change)
+        Task {
+            // A sheet that has just closed swallows a question asked in the same breath.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !waitingForScope.isEmpty else { return }
+            if isShown {
+                asksScope = true
+            } else {
+                // The screen closed on a field being typed in, so there is nobody to ask.
+                answerScope(TaskScope.this)
+            }
+        }
+    }
+
+    /// Nil gives the edit up.
+    func answerScope(_ scope: String?) {
+        asksScope = false
+        let edits = waitingForScope
+        waitingForScope = []
+        guard !edits.isEmpty else { return }
+        guard let scope else {
+            resets += 1
+            return
+        }
+        save {
+            for change in edits { try await change(scope) }
+        }
+    }
+
+    private func update(_ body: JSONValue, scope: String? = nil) async throws {
+        let row = try await mutations.update(companyId: companyId, taskId: taskId, body: body, scope: scope)
+        if let task { phase = .ready(task.applying(row)) }
+        if let queued = row.correction { correction = queued }
+    }
+
+    // MARK: - Changes
+
+    func rename(_ title: String) {
+        edit { [self] scope in try await update(taskRenameBody(title), scope: scope) }
+    }
+
+    func setDue(_ due: TaskDue?) {
+        edit { [self] scope in try await update(.object(taskDueFields(due)), scope: scope) }
+    }
+
+    func setPeople(_ userIds: [String]) {
+        guard userIds != task?.assigneeIds else { return }
+        edit { [self] scope in try await update(taskAssigneesBody(userIds), scope: scope) }
+    }
+
+    func setAddress(_ line: String) {
+        let body = taskAddressPatchBody(readAddress(line) ?? AddressFieldValues(), provenance: AddressProvenance.manual)
+        edit { [self] scope in try await update(body, scope: scope) }
+    }
+
+    func setNotes(_ notes: String) {
+        edit { [self] scope in try await update(taskDescribeBody(notes), scope: scope) }
+    }
+
+    func setPriority(_ priority: TaskPriority) {
+        guard priority != task?.priorityValue else { return }
+        edit { [self] scope in try await update(taskPriorityBody(priority), scope: scope) }
+    }
+
+    func addTag(id: String?, name: String?) {
+        edit { [self] scope in
+            _ = try await mutations.addTag(companyId: companyId, taskId: taskId, tagId: id, name: name, scope: scope)
+        }
+    }
+
+    func removeTag(_ label: TaskLabel) {
+        edit { [self] scope in
+            try await mutations.removeTag(companyId: companyId, taskId: taskId, tagId: label.id, scope: scope)
+        }
+    }
+
+    /// A repeat is always for this task and the ones after it, so it never asks which.
+    func setRepeat(_ draft: TaskRepeatDraft?, firstDue: TaskDue?) {
+        guard let task else { return }
+        let due = firstDue ?? task.due
+        var fields: [String: JSONValue] = [:]
+        if let firstDue { fields = taskDueFields(firstDue) }
+        fields["repeat"] = draft?.wireBody(due: due?.day) ?? .null
+        let body = JSONValue.object(fields)
+        save { [self] in try await update(body) }
+    }
+
+    func setCustomer(_ customer: Contact?) {
+        save { [self] in
+            var conversationId: String?
+            if let customer {
+                conversationId = await findBookingConversation(graph: graph, companyId: companyId, contact: customer)
+            }
+            try await mutations.setCustomer(
+                companyId: companyId, taskId: taskId, contactId: customer?.id, conversationId: conversationId
+            )
+        }
+    }
+
+    func setReminder(_ isOn: Bool) {
+        showAndSave({ task in
+            task.reminders_off = !isOn
+            task.reminders = nil
+        }, { [self] in
+            _ = try await mutations.setReminders(companyId: companyId, taskId: taskId, off: !isOn)
+        })
+    }
+
+    func toggleDone() {
+        guard let task else { return }
+        let isDone = !task.done
+        if isDone { Haptics.confirm() } else { Haptics.tap() }
+        showAndSave({ $0.done = isDone }, { [self] in
+            try await mutations.setTaskDone(
+                companyId: companyId, taskId: taskId, messageId: task.message_id, done: isDone
+            )
+        })
+    }
+
+    func toggleConfirmed() {
+        guard let task else { return }
+        let isConfirmed = task.confirmed_at == nil
+        showAndSave({ $0.confirmed_at = isConfirmed ? encodeDueAt(Date()) : nil }, { [self] in
+            try await mutations.setConfirmed(companyId: companyId, taskId: taskId, confirmed: isConfirmed)
+        })
+    }
+
+    func toggleFollowing() {
+        guard let task else { return }
+        let isFollowing = task.subscribed != true
+        showAndSave({ $0.subscribed = isFollowing }, { [self] in
+            try await mutations.follow(companyId: companyId, taskId: taskId, follow: isFollowing)
+        })
+    }
+
+    func link(_ relation: String, to otherTaskId: String) {
+        Task {
+            do {
+                _ = try await TaskReferencesApi(api: graph.api).addLink(
+                    companyId: companyId, taskId: taskId, relation: relation, otherTaskId: otherTaskId
+                )
+                refresh()
+            } catch {
+                AppRouter.shared.say(taskLinkErrorKey(error).map { text($0) } ?? error.userMessage)
+            }
+        }
+    }
+
+    func unlink(_ link: TaskLink) {
+        links.removeAll { $0.id == link.id }
+        Task {
+            do {
+                try await TaskReferencesApi(api: graph.api).removeLink(
+                    companyId: companyId, taskId: taskId, otherTaskId: link.task_id, relation: link.relation
+                )
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+            refresh()
+        }
+    }
+
+    // MARK: - Deleting
+
+    func requestDelete() {
+        if taskNeedsScope(task?.repeatRule) {
+            asksDeleteScope = true
+        } else {
+            askThenDelete(scope: nil)
+        }
+    }
+
+    /// A task with notes or files asks first. A plain one goes at once.
+    func askThenDelete(scope: String?) {
+        Task {
+            // The question about a repeating task has to close before the next one opens.
+            if scope != nil { try? await Task.sleep(for: .milliseconds(300)) }
+            if !hasReadNotes { await loadNotes() }
+            guard let task else { return }
+            let written = task.activity.filter { $0.kind == "note" }.count
+                + notes.filter { $0.kind == "comment" }.count
+            if let summary = taskDeleteSummary(
+                notes: written, files: task.attachments.count, locale: UiLocaleStore.shared.resolved
+            ) {
+                confirmingDelete = Deletion(summary: summary, scope: scope)
+            } else {
+                delete(scope: scope)
+            }
+        }
+    }
+
+    func delete(scope: String?) {
+        guard !isDeleting else { return }
+        isDeleting = true
+        Task {
+            do {
+                let queued = try await mutations.delete(companyId: companyId, taskId: taskId, scope: scope)
+                isDeleted = true
+                if let queued {
+                    correction = queued
+                } else {
+                    AppRouter.shared.say(text("contactsTasks.deleted"))
+                }
+            } catch let error as ApiError where error.code == ApiErrorCode.forbidden {
+                AppRouter.shared.say(text("contactsTasks.deleteForbidden"))
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+            isDeleting = false
+        }
+    }
+}

@@ -43,10 +43,8 @@ import com.loonext.android.core.model.ThreadSummary
 import com.loonext.android.core.model.TagMergeResult
 import com.loonext.android.core.model.TagUsage
 import com.loonext.android.core.model.Task
-import com.loonext.android.core.model.TaskAddressInput
 import com.loonext.android.core.model.Template
 import com.loonext.android.core.model.Usage
-import com.loonext.android.core.data.taskAddressJson
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
@@ -758,31 +756,6 @@ class MessagingRepository(private val api: ApiClient) {
     ): Message = api.patch(
         "/v1/messages/$messageId",
         buildJsonObject { put("pinned", pinned) },
-        companyId = companyId,
-    )
-
-    /**
-     * Promote a message into a task ("Make a task"). 409 = already promoted.
-     * #214: [address] carries the confirmed enriched (or hand-entered) job
-     * address; null when the task has none.
-     */
-    suspend fun createTask(
-        companyId: String,
-        messageId: String,
-        title: String,
-        assignedUserId: String? = null,
-        dueAtIso: String? = null,
-        address: TaskAddressInput? = null,
-    ): Task = api.post(
-        "/v1/tasks",
-        buildJsonObject {
-            put("message_id", messageId)
-            put("independent_source", true)
-            put("title", title)
-            if (assignedUserId != null) put("assigned_user_id", assignedUserId)
-            if (dueAtIso != null) put("due_at", dueAtIso)
-            if (address != null) put("address", taskAddressJson(address))
-        },
         companyId = companyId,
     )
 

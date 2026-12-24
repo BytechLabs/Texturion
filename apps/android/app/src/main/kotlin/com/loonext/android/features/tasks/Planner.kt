@@ -89,6 +89,7 @@ internal fun Planner(
     onClose: () -> Unit,
     onOpenTask: (String) -> Unit,
     bookTask: String? = null,
+    startDay: LocalDate? = null,
 ) {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
@@ -96,7 +97,7 @@ internal fun Planner(
     val canBook = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     val canSetHours = MemberRole.has(role, Capability.SETTINGS_MANAGE)
     val today = LocalDate.now(workspaceZone(timezone))
-    var date by remember(companyId) { mutableStateOf(today) }
+    var date by remember(companyId) { mutableStateOf(startDay ?: today) }
     val monday = mondayOf(date)
 
     var loaded by remember { mutableStateOf<Pair<LocalDate, PlannerWeek>?>(null) }
@@ -197,7 +198,7 @@ internal fun Planner(
                 sheetError = null
                 try {
                     taskId = TaskMutations(graph.api)
-                        .create(companyId, title = taskId, assignedUserId = null, dueAt = null).id
+                        .create(companyId, title = taskId).id
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {

@@ -223,6 +223,21 @@ class RecordActionsTest {
         assertEquals(listOf("copy-link"), task(MemberRole.MEMBER, canOpen = false, hasAccess = false))
     }
 
+    @Test
+    fun `a task's own screen adds confirmed, a link and following, and leaves the due date to its row`() {
+        val open = TaskActionsInput(
+            done = false, hasAccess = true, canDelete = true, canOpen = false, canCopyLink = true,
+            canMoveDue = false, confirmed = false, following = true, canLink = true,
+        )
+        assertEquals(
+            listOf("copy-link", "done", "confirmed", "link", "following", "delete"),
+            taskActions(open).visibleIds(),
+        )
+        assertEquals(listOf("following"), taskActions(open).visible().filter { it.checked == true }.map { it.id })
+        val hidden = open.copy(hasAccess = false, confirmed = null, following = null, canLink = false)
+        assertEquals(listOf("copy-link", "delete"), taskActions(hidden).visibleIds())
+    }
+
     private fun contact(
         role: String,
         optedOut: Boolean = false,
@@ -285,7 +300,7 @@ class RecordActionsTest {
             messageActions(message(), viewer(MemberRole.OWNER)) +
             messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER)) +
             callActions(CallActionsInput(true, true, "+1", true, true)) +
-            taskActions(TaskActionsInput(false, true, true, true, true)) +
+            taskActions(TaskActionsInput(false, true, true, true, true, confirmed = false, following = false, canLink = true)) +
             contactActions(ContactActionsInput(true, false, false, false, true, true)) +
             scheduledActions()
         val keys = everything.map { it.labelKey } +

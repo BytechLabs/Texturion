@@ -47,7 +47,7 @@ fun taskQueryParams(filters: TaskListFilters, status: String, cursor: String? = 
         "assigned_user_id" to filters.assignee.takeUnless { unassigned },
         "unassigned" to "true".takeIf { unassigned },
         "q" to filters.q.trim().ifEmpty { null },
-        "priority" to TaskPriority.PICKER.filter { it in filters.priorities }.joinToString(",").ifEmpty { null },
+        "priority" to TaskPriority.CHOICES.filter { it in filters.priorities }.joinToString(",").ifEmpty { null },
         "tag_id" to filters.tagId,
         "cursor" to cursor,
         "limit" to TASK_PAGE_SIZE.toString(),

@@ -7,7 +7,7 @@ import SwiftUI
 /// One sheet, two jobs: on the task detail it REPLACES the crew (so choosing
 /// nobody and applying unassigns everyone), and on the bulk bar it ADDS these
 /// people to every selected task (so it needs at least one person). Callers own
-/// the fetch and the write; the sheet is pure UI, like `MemberPickerSheet`.
+/// the fetch and the write; the sheet is pure UI.
 @MainActor
 struct TaskAssigneesSheet: View {
     let members: [Member]

@@ -2,8 +2,7 @@ import XCTest
 
 /// #746: a long list found by typing is `SearchablePicker` and nowhere else.
 ///
-/// A system search drawer (`.searchable`) over a list of choices was built for the time
-/// zone and again for the country. This fails on `.searchable` outside
+/// This fails on a system search drawer (`.searchable`) outside
 /// `Support/SearchablePicker.swift`, unless named below.
 ///
 /// P-0  the scan read source files and `SearchablePicker` is in use.
@@ -18,9 +17,7 @@ final class SearchablePickerPatternGuardTests: XCTestCase {
         rules: [
             PatternRule(name: "searchable list", pattern: #"\.searchable\("#),
         ],
-        exceptions: [
-            PatternException(file: "Theme/CountryField.swift", rule: "searchable list", reason: "The country field: free text that also suggests, so an off-list value such as an enrichment's CA is still accepted as typed."),
-        ],
+        exceptions: [],
         usePattern: #"\bSearchablePicker(?:Sheet)?\("#,
         minUsers: 2
     )

@@ -21,12 +21,13 @@ final class A11yFixtureStorage: SessionStorage, @unchecked Sendable {
     func remove() { lock.withLock { stored = nil } }
 }
 
-/// Answers every GET the fixture screens make from `A11yFixtureData`, and refuses the
-/// rest with a 404 envelope, which each screen already treats as "nothing there".
+/// Answers every read the fixture screens make from `A11yFixtureData`, and refuses the
+/// rest with a 404 envelope, which each screen already treats as "nothing there". Asking
+/// Lou to read a text is a POST that changes nothing, so it is answered too.
 struct A11yFixtureTransport: HTTPClient {
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         let url = request.url ?? URL(fileURLWithPath: "/")
-        let isRead = (request.httpMethod ?? "GET") == "GET"
+        let isRead = (request.httpMethod ?? "GET") == "GET" || url.path.hasSuffix("/tasks/enrich")
         let body = isRead ? A11yFixtureData.body(path: url.path, query: url.query ?? "") : nil
         let payload = body ?? #"{"error":{"code":"not_found","message":"missing"}}"#
         guard let response = HTTPURLResponse(
@@ -90,12 +91,14 @@ enum A11yFixtureData {
         case "/v1/contact-fields": return json(["data": [Any](), "cap": 10] as [String: Any])
         case "/v1/conversations": return json(page([]))
         case "/v1/tasks": return json(page(query.contains("status=done") ? doneTasks() : openTasks()))
+        case "/v1/tasks/enrich": return json(readFromText())
+        case "/v1/company/ai-settings": return json([String: Any]())
         case "/v1/planner": return json(planner())
         case "/v1/calls": return json(page(calls()))
         case "/v1/contacts/\(contactId)": return json(contact())
         case "/v1/contacts/\(contactId)/activity": return json(page([]))
         case "/v1/contacts/\(contactId)/linked-tasks": return json(page(linkedTasks()))
-        default: return nil
+        default: return oneTask(route)
         }
     }
 
@@ -237,28 +240,36 @@ enum A11yFixtureData {
         return row.merging(more) { _, new in new }
     }
 
-    /// Something under every heading of the list, whichever day it runs. The list goes by
-    /// the phone's clock, so these do too.
-    private static func openTasks() -> [[String: Any]] {
+    /// The task screens go by the phone's clock, so these do too.
+    private static func day(_ offset: Int) -> Date {
         let today = Calendar.current.startOfDay(for: Date())
-        func day(_ offset: Int) -> Date {
-            Calendar.current.date(byAdding: .day, value: offset, to: today) ?? today
-        }
-        func time(_ offset: Int, _ hour: Int) -> String { iso(day(offset).addingTimeInterval(Double(hour) * 3600)) }
-        let dana: [String: Any] = ["id": contactId, "name": "Dana Whitcomb"]
+        return Calendar.current.date(byAdding: .day, value: offset, to: today) ?? today
+    }
+
+    private static func time(_ offset: Int, _ hour: Int) -> String {
+        iso(day(offset).addingTimeInterval(Double(hour) * 3600))
+    }
+
+    private static func dana() -> [String: Any] {
+        ["id": contactId, "name": "Dana Whitcomb"]
+    }
+
+    /// Something under every heading of the list, whichever day it runs.
+    private static func openTasks() -> [[String: Any]] {
+        let today = day(0)
         let landlord: [[String: Any]] = [["id": "tg1", "name": "Landlord"]]
         let monthly: [String: Any] = ["kind": "schedule", "unit": "month", "every": 1]
         return [
             task("t1", "Fix boiler", [
-                "due_on": taskDateKey(day(-2)), "priority": "urgent", "contact": dana, "addr_street": "88 Queen St",
+                "due_on": taskDateKey(day(-2)), "priority": "urgent", "contact": dana(), "addr_street": "88 Queen St",
             ]),
             task("t2", "Install sink", [
-                "scheduled_at": time(0, 9), "contact": dana, "addr_street": "41 Bay St",
+                "scheduled_at": time(0, 9), "contact": dana(), "addr_street": "41 Bay St",
                 "assignee_ids": ["u1", "u3"], "confirmed_at": ago(days: 1),
             ]),
             task("t3", "Order tiles", ["due_on": taskDateKey(today), "assigned_user_id": NSNull()]),
             task("t4", "Swap panel", [
-                "scheduled_at": time(1, 13), "contact": dana, "priority": "high", "assigned_user_id": "u2",
+                "scheduled_at": time(1, 13), "contact": dana(), "priority": "high", "assigned_user_id": "u2",
             ]),
             task("t5", "Check furnace", ["due_on": taskDateKey(day(3)), "repeat": monthly, "labels": landlord]),
             task("t6", "Send quote", ["due_at": time(8, 15), "assigned_user_id": "u3"]),
@@ -269,6 +280,134 @@ enum A11yFixtureData {
 
     private static func doneTasks() -> [[String: Any]] {
         [task("d1", "Flush tank", done: true), task("d2", "Pay invoice", done: true)]
+    }
+
+    // MARK: One task
+
+    static let plainTask = "t8"
+    static let bookedTask = "t2"
+    static let fullTask = "t5"
+    static let hiddenTask = "t9"
+
+    /// "/v1/tasks/t2" and what hangs off it.
+    private static func oneTask(_ route: String) -> String? {
+        let parts = route.split(separator: "/").map { String($0) }
+        guard parts.count >= 3, parts[1] == "tasks" else { return nil }
+        let id = parts[2]
+        guard parts.count > 3 else { return taskDetail(id).map { json($0) } }
+        switch parts[3] {
+        case "links": return json(page(id == fullTask ? taskLinks() : []))
+        case "activity": return json(page(id == fullTask ? taskComments() : []))
+        case "record-activity": return json(page(taskHistory(id)))
+        default: return nil
+        }
+    }
+
+    private static func taskDetail(_ id: String) -> [String: Any]? {
+        switch id {
+        case plainTask:
+            return task(id, "Clear drain", ["number": 108])
+        case bookedTask:
+            let message: [String: Any] = [
+                "id": "ms1", "body": textWords, "created_at": ago(days: 1), "direction": "inbound",
+            ]
+            return task(id, "Install sink", [
+                "number": 102, "scheduled_at": time(1, 9), "confirmed_at": ago(days: 1),
+                "contact": dana(), "conversation_id": "cv1", "message_id": "ms1",
+                "source": ["kind": "message", "id": "ms1"], "source_message": message,
+                "addr_street": "41 Bay St", "addr_city": "Toronto", "addr_provenance": "message",
+                "assignee_ids": ["u1", "u3"], "description": "Bring washers",
+            ])
+        case fullTask:
+            let weekly: [String: Any] = [
+                "kind": "schedule", "unit": "week", "every": 1, "weekdays": [isoWeekday(day(1))],
+            ]
+            let voicemail: [String: Any] = [
+                "id": "cl2", "call_session_id": "cs2", "caller_e164": "+14165550134",
+                "caller_name": "Dana Whitcomb", "outcome": "voicemail", "started_at": ago(days: 3),
+                "contact_id": contactId, "has_voicemail": true,
+            ]
+            let quote: [String: Any] = [
+                "id": "at1", "source": "task_comment", "kind": "file", "file_name": "Quote.pdf",
+                "content_type": "application/pdf", "size_bytes": 48_000, "created_at": ago(days: 1),
+            ]
+            return task(id, "Check furnace", [
+                "number": 105, "due_at": time(1, 9), "priority": "urgent", "repeat": weekly, "labels": tags(),
+                "contact": dana(), "conversation_id": "cv1",
+                "reminders": ["state": "queued", "next_send_at": time(0, 18)],
+                "source": ["kind": "call", "id": "cl2"], "source_call": voicemail,
+                "addr_street": "88 Queen St", "addr_unit": "Unit 4", "addr_city": "Toronto",
+                "addr_state": "ON", "addr_postal_code": "M5V 2T6",
+                "description": "Ring twice", "attachments": [quote], "subscribed": true,
+            ])
+        case hiddenTask:
+            return task(id, "Send quote", [
+                "number": 109, "due_on": taskDateKey(day(-1)), "viewer_level": "none", "assigned_user_id": "u3",
+            ])
+        default:
+            return nil
+        }
+    }
+
+    private static func taskLinks() -> [[String: Any]] {
+        [
+            ["relation": "blocked_by", "task_id": "t3", "number": 103, "title": "Order tiles", "done": false],
+            ["relation": "sub_task", "task_id": "d1", "number": 101, "title": "Flush tank", "done": true],
+        ]
+    }
+
+    private static func taskComments() -> [[String: Any]] {
+        [
+            [
+                "kind": "comment", "id": "cm1", "created_at": ago(days: 1), "body": "Filter ordered",
+                "author": ["user_id": "u3", "display_name": "Priya Nair"],
+            ],
+        ]
+    }
+
+    /// Newest first, as the server sends it.
+    private static func taskHistory(_ id: String) -> [[String: Any]] {
+        let sam: [String: Any] = ["type": "member", "user_id": "u1", "display_name": "Sam Rivera"]
+        let created: [String: Any] = [
+            "id": "ev1", "kind": "created", "category": "change", "occurred_at": ago(days: 9),
+            "actor": sam, "payload": [String: Any](),
+        ]
+        guard id == fullTask else { return [created] }
+        let tagged: [String: Any] = [
+            "id": "ev2", "kind": "tagged", "category": "change", "occurred_at": ago(days: 2),
+            "actor": sam, "payload": ["name": "Landlord"],
+        ]
+        return [tagged, created]
+    }
+
+    // MARK: New task
+
+    static let typedTitle = ["Fix sink", "tomorrow 9am", "@Priya #high", "#landlord"].joined(separator: " ")
+
+    /// Longer than a title can be, so the form quotes it too.
+    private static let textWords = [
+        "Morning Sam.", "Kitchen tap", "leaks again", "and the", "cupboard floor", "is wet.",
+        "Could you", "come Thursday", "at nine?", "We are", "at 41", "Bay St,", "side door.",
+    ].joined(separator: " ")
+
+    @MainActor
+    static func textSource() -> NewTaskContext {
+        let row: [String: Any] = [
+            "id": "ms1", "conversation_id": "cv1", "direction": "inbound",
+            "body": textWords, "created_at": ago(days: 0.1),
+        ]
+        guard let message = try? JSONDecoder().decode(Message.self, from: Data(json(row).utf8)) else {
+            preconditionFailure("fixture text")
+        }
+        return NewTaskContext.text(message, from: "Dana Whitcomb", locale: UiLocaleStore.shared.resolved)
+    }
+
+    private static func readFromText() -> [String: Any] {
+        [
+            "address": ["street": "41 Bay St", "city": "Toronto"],
+            "address_provenance": "message",
+            "due_at": time(2, 9),
+        ]
     }
 
     private static func planner() -> [String: Any] {
@@ -402,6 +541,39 @@ struct A11yPlannerSurface: View {
 
     var body: some View {
         Planner(graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me(), onTask: { _ in })
+    }
+}
+
+/// A task as its row opens it.
+@MainActor
+struct A11yTaskSurface: View {
+    let taskId: String
+
+    @State private var graph = A11yFixtureGraph.make()
+
+    var body: some View {
+        NavigationStack {
+            TaskDetailView(
+                graph: graph,
+                companyId: A11yFixtureData.companyId,
+                me: A11yFixtureData.me(),
+                taskId: taskId,
+                onOpenConversation: { _, _ in }
+            )
+        }
+    }
+}
+
+@MainActor
+struct A11yNewTaskSurface: View {
+    let source: NewTaskContext
+
+    @State private var graph = A11yFixtureGraph.make()
+
+    var body: some View {
+        NewTaskSheet(
+            graph: graph, companyId: A11yFixtureData.companyId, source: source, onCreated: { _ in }
+        )
     }
 }
 

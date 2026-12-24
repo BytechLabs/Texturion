@@ -25,7 +25,7 @@ final class ToastPatternGuardTests: XCTestCase {
             PatternRule(name: "undo timer by hand", pattern: #"\.seconds\([^\n]*\?\s*\d+(?:\.\d+)?\s*:\s*\d"#),
         ],
         exceptions: [],
-        usePattern: #"\bToast\.(?:undoable|created|undoLabel|seconds)\(|\.createdAlert\("#,
+        usePattern: #"\bToast\.(?:undoable|created|undoLabel|seconds)\("#,
         minUsers: 5
     )
 

@@ -84,6 +84,13 @@ struct InboxDestination: Equatable, Sendable {
     // setting as the fix for what the reader is looking at (shell opens the
     // sheet seeded with it, then clears)
     @Published var openSettingsSection: SettingsSection?
+    @Published var notice: ThreadNotice?         // command: say this over whatever screen is up
     @Published var viewedConversationId: String?  // report: thread currently on screen (nil when none)
     @Published var contactsRevision: Int = 0      // report: a pushed contact detail popped — refetch the list
+
+    func say(_ text: String) {
+        notice = ThreadNotice(id: Self.newNoticeId(), text: text)
+    }
+
+    static func newNoticeId() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 }

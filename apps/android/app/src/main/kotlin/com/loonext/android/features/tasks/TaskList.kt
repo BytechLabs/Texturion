@@ -45,7 +45,6 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
-import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
@@ -59,13 +58,7 @@ import com.loonext.android.ui.common.spokenAs
 import java.time.ZonedDateTime
 
 private const val GROUP_PREVIEW = 20
-private val SIDE = 18.dp
-private val CIRCLE = 23.dp
-private val TOUCH = 48.dp
 private val HEADING_GAP = 20.dp
-
-/** Lines the circle up with the headings. Its touch target reaches further out. */
-private val ROW_START = SIDE - (TOUCH - CIRCLE) / 2
 
 /** Lines a text button's words up with the headings. */
 private val BUTTON_INSET = 6.dp
@@ -175,7 +168,7 @@ private fun LazyListScope.doneRows(
                         t("contactsTasks.nothingDone"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = SIDE, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = TASK_SIDE, vertical = 12.dp),
                     )
                 }
             }
@@ -195,7 +188,7 @@ private fun LazyListScope.doneRows(
 private fun GroupHeading(label: String, stops: List<String>, modifier: Modifier = Modifier) {
     val links = LocalUriHandler.current
     Row(
-        modifier.fillMaxWidth().padding(start = SIDE, end = BUTTON_INSET, top = HEADING_GAP).heightIn(min = TOUCH),
+        modifier.fillMaxWidth().padding(start = TASK_SIDE, end = BUTTON_INSET, top = HEADING_GAP).heightIn(min = TASK_TOUCH),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).asHeading())
@@ -239,16 +232,15 @@ internal fun TaskListRow(
         Modifier.toggleable(selected, role = Role.Checkbox) { actions.onToggleSelected(task) }
     }
     Box(modifier) {
-        Row(Modifier.fillMaxWidth().then(press).padding(start = ROW_START)) {
+        Row(Modifier.fillMaxWidth().then(press).padding(start = TASK_ROW_START)) {
             if (selected == null) {
                 DoneCircle(
                     done = task.done,
                     onToggle = { actions.onToggleDone(task, it) },
-                    ring = CIRCLE,
                     enabled = task.doneToggleAllowed(),
                 )
             } else {
-                Box(Modifier.size(TOUCH), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(TASK_TOUCH), contentAlignment = Alignment.Center) {
                     Checkbox(checked = selected, onCheckedChange = null)
                 }
             }
@@ -258,9 +250,9 @@ internal fun TaskListRow(
                 Modifier
                     .weight(1f)
                     .padding(
-                        top = ((TOUCH - line) / 2).coerceAtLeast(0.dp),
+                        top = ((TASK_TOUCH - line) / 2).coerceAtLeast(0.dp),
                         bottom = 10.dp,
-                        end = if (actions.showPeople) 12.dp else SIDE,
+                        end = if (actions.showPeople) 12.dp else TASK_SIDE,
                     ),
             ) {
                 Text(
@@ -329,9 +321,7 @@ private fun timingText(time: TaskWhen, now: ZonedDateTime, locale: String, under
         if (time.booked) text else AppStrings.translate(locale, "contactsTasks.dueWhen", mapOf("when" to text))
 
     val shown = formatWhen(time, now, locale, underHeading).ifEmpty { return null }
-    val said = time.at?.let { TimestampFormat.exact(it.toInstant().toString(), locale, it.zone) }
-        ?: TimestampFormat.fullDay(time.day, locale)
-    return TimedText(due(shown), due(said))
+    return TimedText(due(shown), due(exactWhen(time, locale)))
 }
 
 @Composable
@@ -342,7 +332,7 @@ private fun RowPeople(task: Task, names: List<String?>, onAssign: (() -> Unit)?,
         Modifier.clickable(onClickLabel = t("contactsTasks.assignPeople"), role = Role.Button, onClick = onAssign)
     }
     Box(
-        modifier.then(change).sizeIn(minWidth = TOUCH, minHeight = TOUCH).padding(end = SIDE),
+        modifier.then(change).sizeIn(minWidth = TASK_TOUCH, minHeight = TASK_TOUCH).padding(end = TASK_SIDE),
         contentAlignment = Alignment.CenterEnd,
     ) {
         if (names.isEmpty()) {
@@ -372,7 +362,7 @@ private fun EmptyTasks(onShowAll: (() -> Unit)?) {
 /** One group, shaped like the list that replaces it. */
 @Composable
 internal fun TaskListSkeleton() = Column {
-    Box(Modifier.padding(start = SIDE, top = HEADING_GAP).height(TOUCH), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.padding(start = TASK_SIDE, top = HEADING_GAP).height(TASK_TOUCH), contentAlignment = Alignment.CenterStart) {
         SkeletonBlock(72.dp, 13.dp)
     }
     RowsSkeleton(rows = 8)
@@ -380,4 +370,4 @@ internal fun TaskListSkeleton() = Column {
 
 @Composable
 private fun RowsSkeleton(rows: Int) =
-    SkeletonList(rows = rows, avatarSize = CIRCLE, rowPadding = PaddingValues(horizontal = SIDE, vertical = 14.dp))
+    SkeletonList(rows = rows, avatarSize = TASK_CIRCLE, rowPadding = PaddingValues(horizontal = TASK_SIDE, vertical = 14.dp))

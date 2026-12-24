@@ -1,10 +1,12 @@
 package com.loonext.android.features.activity
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.TaskAddressInput
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.calls.callEndReason
 import com.loonext.android.features.calls.callRoutingReason
 import com.loonext.android.features.calls.formatCallDuration
+import com.loonext.android.features.tasks.addressLine
 import com.loonext.android.features.thread.messageAutomationName
 import java.time.Instant
 import java.time.LocalDate
@@ -156,7 +158,9 @@ fun activityValue(field: String, value: JsonElement?, locale: String? = null): S
         is JsonPrimitive -> when {
             value.isString ->
                 if (field in TIME_FIELDS) {
-                    TimestampFormat.label(value.content, TimestampFormat.Style.LONG, locale)
+                    // A due date without a time is a plain day.
+                    dayOrNull(value.content)?.let { TimestampFormat.shortDate(it, locale) }
+                        ?: TimestampFormat.label(value.content, TimestampFormat.Style.LONG, locale)
                 } else {
                     clip(value.content)
                 }
@@ -164,11 +168,23 @@ fun activityValue(field: String, value: JsonElement?, locale: String? = null): S
                 say(locale, if (value.booleanOrNull == true) "activity.valueYes" else "activity.valueNo")
             else -> value.content
         }
-        is JsonObject -> clip(partsOf(value.values))
+        is JsonObject -> clip(if (field == "address") addressLine(addressOf(value)) else partsOf(value.values))
         is JsonArray -> clip(partsOf(value))
         else -> say(locale, "activity.valueNone")
     }
 }
+
+private fun dayOrNull(value: String): LocalDate? = runCatching { LocalDate.parse(value) }.getOrNull()
+
+private fun addressOf(value: JsonObject) = TaskAddressInput(
+    street = value.text("street"),
+    unit = value.text("unit"),
+    city = value.text("city"),
+    state = value.text("state"),
+    postal_code = value.text("postal_code"),
+    country = value.text("country"),
+    provenance = "",
+)
 
 private fun partsOf(values: Collection<JsonElement>): String =
     values
@@ -357,8 +373,12 @@ fun activityLine(
             )
         }
         "created" -> line(
-            if (title != null) say(locale, "activity.createdNamed", "title" to title)
-            else say(locale, "activity.created"),
+            // On the task's own page its title is already at the top.
+            if (title != null && recordType != ActivityRecordType.TASK) {
+                say(locale, "activity.createdNamed", "title" to title)
+            } else {
+                say(locale, "activity.created")
+            },
             ActivityIcon.CHECK,
         )
         "edited" -> line(editSentence(item, locale), ActivityIcon.EDIT)

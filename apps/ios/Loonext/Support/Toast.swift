@@ -8,8 +8,7 @@ import SwiftUI
 /// - **Undo**: a change the product can put back. One Undo action, held for
 ///   `undoSeconds`. `Toast.undoable`.
 /// - **Open**: something created somewhere else. One Open action, held as long as an
-///   Undo would be. `Toast.created`, and `.createdAlert` where the confirmation is an
-///   alert over a sheet rather than a toast.
+///   Undo would be. `Toast.created`.
 /// - **Plain**: success or error with nothing to take back. `plainSeconds`.
 ///
 /// A delete the product cannot put back asks first through `ConfirmDialog` and then
@@ -108,42 +107,5 @@ struct ToastView: View {
         .background(.regularMaterial, in: Capsule())
         .padding(.horizontal, 24)
         .onTapGesture { onDismiss() }
-    }
-}
-
-/// The confirmation that a task was made, as an alert over the sheet that made it, with
-/// Open when the task can be opened from here.
-private struct CreatedAlert: ViewModifier {
-    @Binding var notice: String?
-    @Binding var openTaskId: String?
-    @Environment(\.appLocale) private var appLocale
-
-    func body(content: Content) -> some View {
-        content.alert(
-            notice ?? "",
-            isPresented: Binding(
-                get: { notice != nil },
-                set: { if !$0 { notice = nil } }
-            )
-        ) {
-            if let taskId = openTaskId {
-                Button(Toast.openLabel(appLocale)) {
-                    notice = nil
-                    openTaskId = nil
-                    AppRouter.shared.openTaskId = taskId
-                }
-            }
-            Button(AppStrings.translate(appLocale, "common.close"), role: .cancel) {
-                notice = nil
-                openTaskId = nil
-            }
-        }
-    }
-}
-
-extension View {
-    /// The Open shape for a confirmation that is an alert: the one place it is drawn.
-    func createdAlert(notice: Binding<String?>, openTaskId: Binding<String?>) -> some View {
-        modifier(CreatedAlert(notice: notice, openTaskId: openTaskId))
     }
 }

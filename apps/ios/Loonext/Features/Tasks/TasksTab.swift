@@ -32,9 +32,7 @@ struct TasksTab: View {
     @State private var assigningSelection = false
     @State private var assigning: DatedTask?
 
-    @State private var quickAddOpen = false
-    @State private var fullFormAfterQuickAdd = false
-    @State private var newTaskOpen = false
+    @State private var newTask: NewTaskContext?
     @State private var plannerOpen = false
     @State private var menu: TaskMenuController?
 
@@ -83,13 +81,7 @@ struct TasksTab: View {
                     change(.assign(userIds))
                 }
             }
-            .sheet(isPresented: $quickAddOpen, onDismiss: openFullForm) { quickAddSheet }
-            .newTaskSheet(
-                isPresented: $newTaskOpen,
-                graph: graph,
-                companyId: companyId,
-                onCreated: { refreshKey += 1 }
-            )
+            .newTaskSheet($newTask, graph: graph, companyId: companyId) { _ in refreshKey += 1 }
     }
 
     private var page: some View {
@@ -128,7 +120,7 @@ struct TasksTab: View {
             label: text("thread.newTask"),
             isVisible: selection == nil
         ) {
-            quickAddOpen = true
+            newTask = NewTaskContext()
         }
         .overlay(alignment: .bottom) { noticeToast }
         .onChange(of: narrowing) { done = nil }
@@ -349,10 +341,10 @@ struct TasksTab: View {
     private func assign(_ task: TaskItem, to userIds: [String]) {
         Task {
             do {
-                _ = try await TaskMutations(api: graph.api).setAssignees(
+                try await TaskMutations(api: graph.api).update(
                     companyId: companyId,
                     taskId: task.id,
-                    userIds: userIds,
+                    body: taskAssigneesBody(userIds),
                     scope: taskNeedsScope(task.repeatRule) ? "this" : nil
                 )
             } catch {
@@ -412,30 +404,6 @@ struct TasksTab: View {
             }
             savingSelection = false
         }
-    }
-
-    // MARK: - New task
-
-    private var quickAddSheet: some View {
-        QuickAddSheet(
-            graph: graph,
-            companyId: companyId,
-            me: me,
-            members: members,
-            tags: tags,
-            onCreated: { refreshKey += 1 },
-            onFullForm: {
-                fullFormAfterQuickAdd = true
-                quickAddOpen = false
-            },
-            onClose: { quickAddOpen = false }
-        )
-    }
-
-    private func openFullForm() {
-        guard fullFormAfterQuickAdd else { return }
-        fullFormAfterQuickAdd = false
-        newTaskOpen = true
     }
 
     // MARK: - Notice

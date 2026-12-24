@@ -33,7 +33,7 @@ import com.loonext.android.core.realtime.RealtimeClient
 import com.loonext.android.core.update.UpdateRepository
 import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.contacts.MultipartClient
-import com.loonext.android.features.tasks.CreatedTaskNotice
+import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.tasks.TaskNoteUploads
 import com.loonext.android.features.settings.SettingsRepository
@@ -104,8 +104,8 @@ class AppGraph(
 
     val connectionWatch by lazy { ConnectionWatch(app, appScope) }
 
-    /** #724: "Task created, Open" confirmations, shown by one host at the app root. */
-    val createdTaskNotices = MutableSharedFlow<CreatedTaskNotice>(extraBufferCapacity = 4)
+    /** #724: what just happened to a task, shown by one host at the app root. */
+    val taskNotices = MutableSharedFlow<TaskNotice>(extraBufferCapacity = 4)
 
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)

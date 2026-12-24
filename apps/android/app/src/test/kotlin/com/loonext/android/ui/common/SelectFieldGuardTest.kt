@@ -27,7 +27,6 @@ class SelectFieldGuardTest {
             GuardException("features/tasks/TasksTab.kt", menu, 1, "The page's overflow: actions."),
             GuardException("features/tasks/TaskBulkBar.kt", menu, 1, "The bulk bar's overflow: actions on the selected tasks."),
             GuardException("features/tasks/TaskFilterBar.kt", menu, 1, "The Filter button's list: any number of its boxes can be ticked."),
-            GuardException("features/tasks/TaskDetailScreen.kt", menu, 1, "A comment's edit and delete: actions."),
             GuardException("features/thread/AttachmentsGalleryScreen.kt", menu, 1, "A file's report action."),
         ),
     )
