@@ -16,6 +16,8 @@ import XCTest
 /// P-4  the empty state's own action is an outline button.
 /// P-5  no button is drawn by the system's bordered styles: a filled one's white label
 ///      can't be read in the dark theme, and the other's grey one looks switched off.
+/// P-6  an underlined link follows a sentence. Everything else that can be pressed looks
+///      like a button.
 final class OneFilledPrimaryPatternGuardTests: XCTestCase {
     private struct Allowed {
         let file: String
@@ -106,13 +108,31 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
     }
 
     func testP5ButtonsUseTheAppsOwnStyles() throws {
+        XCTAssertEqual(
+            try files(containing: ".buttonStyle(.bordered"), [],
+            "Use `.buttonStyle(.filled)` or `.buttonStyle(.secondary)`."
+        )
+    }
+
+    func testP6UnderlinedLinksOnlyFollowASentence() throws {
+        XCTAssertEqual(
+            try files(containing: " LinkButton("),
+            [
+                "BillingSection.swift", "CloseWorkspaceCard.swift", "Composer.swift",
+                "PlanStep.swift", "UsageSection.swift",
+            ],
+            "An action is a `.secondary` button."
+        )
+    }
+
+    private func files(containing needle: String) throws -> [String] {
         let base = try UiPatternScan.sourceRoot()
         let walker = try XCTUnwrap(FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil))
         var found: [String] = []
         for case let url as URL in walker where url.pathExtension == "swift" {
             let text = UiPatternScan.stripComments(try String(contentsOf: url, encoding: .utf8))
-            if text.contains(".buttonStyle(.bordered") { found.append(url.lastPathComponent) }
+            if text.contains(needle) { found.append(url.lastPathComponent) }
         }
-        XCTAssertEqual(found, [], "Use `.buttonStyle(.filled)` or `.buttonStyle(.secondary)`.")
+        return found.sorted()
     }
 }

@@ -115,7 +115,7 @@ struct GreetingRecorderControls: View {
 
     private var startControls: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) { startButtons }
+            HStack(spacing: 8) { startButtons }
             VStack(alignment: .leading, spacing: 8) { startButtons }
         }
     }
@@ -128,11 +128,12 @@ struct GreetingRecorderControls: View {
             callError = nil
             phoneCall = PhoneCall(name: suggestedName)
         }
+        .buttonStyle(.secondary)
     }
 
     @ViewBuilder
     private func takeControls(_ current: GreetingTake) -> some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             Text(
                 t(
                     "settingsMore.recordedLength",
@@ -143,6 +144,8 @@ struct GreetingRecorderControls: View {
             Button(t("settingsMore.hearItBack")) {
                 if !recorder.play(current) { error = t("settingsMore.takeWontPlay") }
             }
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             .disabled(pending)
         }
         if hasEarlier {
@@ -153,11 +156,12 @@ struct GreetingRecorderControls: View {
             .textFieldStyle(.roundedBorder)
             .disabled(pending)
         }
-        HStack(spacing: 16) {
+        HStack(spacing: 8) {
             Button(t(pending ? "common.saving" : "settingsMore.saveGreeting")) { save(current) }
                 .buttonStyle(.filled)
                 .disabled(pending || name.trimmingCharacters(in: .whitespaces).isEmpty)
             Button(t("settingsMore.recordAgain")) { discard() }
+                .buttonStyle(.secondary)
                 .disabled(pending)
         }
     }

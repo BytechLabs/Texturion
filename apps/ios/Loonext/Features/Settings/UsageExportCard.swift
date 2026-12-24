@@ -433,8 +433,7 @@ struct UsageExportCard: View {
                     .buttonStyle(.filled)
                     .disabled(starting)
                 Button(t("common.cancel")) { open = false }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(BrandColor.muted700)
+                    .buttonStyle(.secondary)
                     .disabled(starting)
             }
         }
@@ -472,9 +471,8 @@ struct UsageExportCard: View {
                             stoppedWatching = false
                             reloadKey += 1
                         }
-                        .buttonStyle(.plain)
-                        .font(.golos(12.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                     }
                 }
                 .padding(.top, 4)
@@ -598,13 +596,11 @@ private struct UsageExportRow: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.down.circle")
-                            .font(.footnote)
                         Text(file.name)
-                            .font(.golos(12.5, weight: .semibold))
                     }
-                    .foregroundStyle(BrandColor.olive)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
 
             if export.status == DataExportStatus.ready && export.files.isEmpty {

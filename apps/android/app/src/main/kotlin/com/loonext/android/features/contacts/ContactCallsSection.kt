@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadError
@@ -39,7 +40,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -219,7 +219,7 @@ internal fun ContactCallsSection(
                         }
                     }
                     if (capped) {
-                        TextButton(onClick = {
+                        SecondaryButton(compact = true, onClick = {
                             haptics.tap()
                             showAll = true
                         }) {
@@ -240,9 +240,9 @@ internal fun ContactCallsSection(
                             if (loadingMore) {
                                 LoadingIndicator(Modifier.size(28.dp))
                             } else {
-                                TextButton(onClick = {
+                                SecondaryButton(compact = true, onClick = {
                                     val cursor = current.value.nextCursor
-                                        ?: return@TextButton
+                                        ?: return@SecondaryButton
                                     haptics.tap()
                                     loadingMore = true
                                     scope.launch {

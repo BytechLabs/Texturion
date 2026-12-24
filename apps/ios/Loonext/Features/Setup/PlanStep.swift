@@ -117,7 +117,7 @@ struct PlanStep: View {
             enabled: !busy
         ) { plan = $0 }
         SetupNote(text("setup.plansInclude"))
-        SetupLink(title: text("setup.fairUse")) { openExternal(fairUseUrl) }
+        LinkButton(text("setup.fairUse")) { openExternal(fairUseUrl) }
     }
 
     private func businessNumber(_ offer: SetupOffer) -> some View {
@@ -136,7 +136,7 @@ struct PlanStep: View {
             }
             Spacer()
             if offer.movingNumber == nil {
-                SetupLink(title: text("setup.change"), action: onChangeNumber)
+                SetupButton(title: text("setup.change"), action: onChangeNumber)
                     .disabled(busy)
             }
         }

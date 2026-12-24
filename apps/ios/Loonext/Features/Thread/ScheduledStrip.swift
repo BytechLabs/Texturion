@@ -102,7 +102,8 @@ private struct ScheduledStripRow: View {
                 }
                 if row.isHeld, row.allowed_actions.allows("edit") {
                     Button(t("thread.pickAnotherTime")) { pickingTime = true }
-                        .font(.caption2)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(saving)
                 }
             }

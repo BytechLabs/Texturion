@@ -3,7 +3,6 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Column
 import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +28,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -60,7 +59,7 @@ fun TextEnableBlock(
             title = t("settingsMore.textEnableTitle"),
             description = t("settingsMore.textEnableDesc"),
         ) {
-            OutlinedButton(onClick = { starting = true }) {
+            SecondaryButton(onClick = { starting = true }) {
                 Text(t("settingsMore.textEnableAction"))
             }
         }
@@ -188,10 +187,9 @@ private fun TextEnableCard(
                 Spacer(Modifier.width(8.dp))
             }
             if (canCancel && open && order.allowed_actions.allows("cancel")) {
-                LinkButton(onClick = { cancelling = true }, enabled = !busy) {
+                SecondaryButton(onClick = { cancelling = true }, enabled = !busy, color = MaterialTheme.colorScheme.error) {
                     Text(
                         t("settingsMore.cancelOrder"),
-                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
@@ -279,7 +277,7 @@ private fun TextEnableDocumentsRow(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(modifier = Modifier.padding(top = 6.dp)) {
-        OutlinedButton(
+        SecondaryButton(
             onClick = { picker.pick("loa") },
             enabled = !uploading,
         ) {
@@ -292,7 +290,7 @@ private fun TextEnableDocumentsRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(
+        SecondaryButton(
             onClick = { picker.pick("bill") },
             enabled = !uploading,
         ) {
@@ -361,12 +359,12 @@ private fun VerificationRow(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(modifier = Modifier.padding(top = 6.dp)) {
-        OutlinedButton(
+        SecondaryButton(
             onClick = { requestCode("sms") },
             enabled = !requesting && !verifying,
         ) { Text(t("settingsMore.textMeTheCode")) }
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(
+        SecondaryButton(
             onClick = { requestCode("call") },
             enabled = !requesting && !verifying,
         ) { Text(t("settingsMore.callMeInstead")) }

@@ -157,8 +157,7 @@ struct WebsiteWidgetCard: View {
                 Haptics.tap()
                 confirming = true
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(BrandColor.olive)
+            .buttonStyle(.secondary)
         }
         .padding(.top, 10)
 
@@ -177,8 +176,7 @@ struct WebsiteWidgetCard: View {
                 .disabled(busy)
 
                 Button(t("common.cancel")) { confirming = false }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .buttonStyle(.secondary)
             }
             .padding(.top, 6)
         }

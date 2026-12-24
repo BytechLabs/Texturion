@@ -22,7 +22,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.PrepayOffer
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -140,7 +140,7 @@ internal fun PrepaidYearCard(scope: SettingsScope, canBuy: Boolean) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (figures != null) {
-                OutlinedButton(onClick = ::pay, enabled = !isOpening) {
+                SecondaryButton(onClick = ::pay, enabled = !isOpening) {
                     Text(t("settingsMore.prepaidYearPayAction", "price" to figures.money(figures.price, locale)))
                 }
                 InlineError(error)

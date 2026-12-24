@@ -28,9 +28,8 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -94,14 +93,14 @@ internal fun WorkspaceExportCard(scope: SettingsScope) {
             )
             row != null && row.files.isNotEmpty() -> {
                 Downloads(row)
-                LinkButton(onClick = ::start, enabled = !starting, flush = true) {
+                SecondaryButton(onClick = ::start, enabled = !starting, compact = true) {
                     Text(t("settingsMore.exportDataAgain"))
                 }
             }
             else -> {
                 InlineError((latest as? LoadState.Failed)?.message)
                 if (row?.status == "failed") InlineError(t("settingsMore.exportDataFailed"))
-                OutlinedButton(onClick = ::start, enabled = !starting && latest !is LoadState.Loading) {
+                SecondaryButton(onClick = ::start, enabled = !starting && latest !is LoadState.Loading) {
                     Text(t("settingsMore.exportDataAction"))
                 }
             }
@@ -114,7 +113,7 @@ private fun Downloads(row: DataExport) {
     val context = LocalContext.current
     val locale = LocalAppLocale.current
     row.files.forEachIndexed { index, file ->
-        OutlinedButton(onClick = { openExternal(context, file.url) }) {
+        SecondaryButton(onClick = { openExternal(context, file.url) }) {
             Icon(Icons.Outlined.Download, contentDescription = null, Modifier.size(IconSize.Default))
             Spacer(Modifier.width(6.dp))
             Text(downloadLabel(file.size_bytes ?: 0, index + 1, row.files.size))

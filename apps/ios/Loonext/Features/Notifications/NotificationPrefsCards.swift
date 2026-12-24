@@ -267,7 +267,7 @@ private struct PushSetting: View {
                         openURL(url)
                     }
                 }
-                .font(.golos(13.5, weight: .semibold))
+                .buttonStyle(.secondary)
             }
         case .unavailable:
             statusText("inbox.notifPushUnavailable")

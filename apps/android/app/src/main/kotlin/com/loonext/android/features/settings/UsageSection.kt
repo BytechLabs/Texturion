@@ -50,6 +50,7 @@ import com.loonext.android.core.model.UsageMonth
 import com.loonext.android.core.model.UsageStatus
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -175,9 +176,7 @@ private fun QuietCard() {
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(4.dp))
-        LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }) {
-            Text(t("settingsMore.seeFairUse"))
-        }
+        LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }) { Text(t("settingsMore.seeFairUse")) }
     }
 }
 
@@ -349,7 +348,7 @@ private fun CapCard(
                                 },
                             )
                         }
-                        LinkButton(
+                        SecondaryButton(
                             onClick = { pending = current },
                             enabled = !saving,
                         ) { Text(t("common.cancel")) }

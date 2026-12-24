@@ -18,7 +18,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,6 +48,7 @@ import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -351,13 +351,13 @@ fun ThreadQuotes(
                 modifier = Modifier.padding(top = 4.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = ::save, enabled = !busy) {
+                SecondaryButton(onClick = ::save, enabled = !busy, compact = true) {
                     Text(
                         if (busy) t("quotes.saving") else t("quotes.saveDraft"),
                         fontSize = 13.sp,
                     )
                 }
-                TextButton(onClick = { if (editId != null) closeForm() else onCloseDraft() }) {
+                SecondaryButton(onClick = { if (editId != null) closeForm() else onCloseDraft() }, compact = true) {
                     Text(t("common.cancel"), fontSize = 13.sp)
                 }
             }
@@ -426,7 +426,7 @@ private fun QuoteRow(
             if (status == QuoteStatus.DRAFT && canSend) {
                 // The amount rides on the button: this is the act the customer
                 // sees, and it binds a price.
-                TextButton(onClick = onSend, enabled = !sending) {
+                SecondaryButton(onClick = onSend, enabled = !sending, compact = true) {
                     Icon(
                         Icons.Outlined.Send,
                         contentDescription = null,
@@ -439,17 +439,17 @@ private fun QuoteRow(
                 }
             }
             if (canWithdraw) {
-                TextButton(onClick = { onDecision(QuoteDecision.Withdraw) }) {
+                SecondaryButton(onClick = { onDecision(QuoteDecision.Withdraw) }, compact = true) {
                     Text(t("quotes.withdraw"), fontSize = 13.sp)
                 }
             }
             if (canDecline) {
-                TextButton(onClick = { onDecision(QuoteDecision.Decline) }) {
+                SecondaryButton(compact = true, onClick = { onDecision(QuoteDecision.Decline) }) {
                     Text(t("quotes.markDeclined"), fontSize = 13.sp)
                 }
             }
             if (canUndo) {
-                TextButton(onClick = { onDecision(QuoteDecision.Undo) }) {
+                SecondaryButton(compact = true, onClick = { onDecision(QuoteDecision.Undo) }) {
                     Text(t("quotes.undoAcceptance"), fontSize = 13.sp)
                 }
             }

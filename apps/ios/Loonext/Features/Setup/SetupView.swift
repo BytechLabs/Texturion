@@ -129,7 +129,7 @@ struct SetupPage<Content: View>: View {
                         .accessibilityLabel(AppStrings.translate(appLocale, "common.back"))
                     }
                     Spacer()
-                    SetupLink(title: AppStrings.translate(appLocale, "shell.signOut"), action: onSignOut)
+                    SetupButton(title: AppStrings.translate(appLocale, "shell.signOut"), action: onSignOut)
                 }
                 Text(title)
                     .font(.display(26))
@@ -153,13 +153,14 @@ struct SetupPage<Content: View>: View {
 
 /// A quieter action on a setup page, in line with its fields.
 @MainActor
-struct SetupLink: View {
+struct SetupButton: View {
     let title: String
     let action: @MainActor () -> Void
 
     var body: some View {
         Button(title, action: action)
-            .font(.golos(15, weight: .medium))
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             .frame(minHeight: 44)
     }
 }

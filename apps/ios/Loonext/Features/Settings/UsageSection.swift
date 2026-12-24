@@ -220,10 +220,7 @@ private struct QuietCard: View {
         SettingsCard(title: t("settingsMore.usageTitle")) {
             Text(t("settingsMore.usageQuiet"))
                 .font(.callout)
-            Spacer().frame(height: 4)
-            Button(t("settingsMore.seeFairUse")) { openExternal(fairUseUrl) }
-                .buttonStyle(.borderless)
-                .tint(BrandColor.olive)
+            LinkButton(t("settingsMore.seeFairUse")) { openExternal(fairUseUrl) }
         }
     }
 }
@@ -404,8 +401,7 @@ private struct CapCard: View {
                             .buttonStyle(.filled)
                             .disabled(saving)
                             Button(t("common.cancel")) { pending = current }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(BrandColor.muted700)
+                                .buttonStyle(.secondary)
                                 .disabled(saving)
                         }
                     }

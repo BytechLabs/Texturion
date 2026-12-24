@@ -949,7 +949,7 @@ export function findKotlinLiterals(source) {
   const found = [];
   const code = stripPreviewBodies(stripComments(source));
   for (const match of code.matchAll(
-    /\b(?:Text|OutlinedButton|TextButton|Button)\s*\(\s*"([^"]{4,})"/g,
+    /\b(?:Text|SecondaryButton|LinkButton|Button)\s*\(\s*"([^"]{4,})"/g,
   )) {
     if (BILINGUAL_PAIR_ENGLISH.has(match[1])) continue;
     if (looksLikeProse(match[1])) found.push(match[1]);

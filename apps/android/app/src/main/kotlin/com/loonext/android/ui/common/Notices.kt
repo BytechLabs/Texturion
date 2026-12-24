@@ -23,7 +23,7 @@ const val NOTICE_ACTION_WINDOW_MS = 10_000L
 /**
  * Shows [message] with one Undo for [NOTICE_ACTION_WINDOW_MS]; [onUndo] runs if
  * it is pressed. A non-null [trashLabel] adds the "View Trash" action beside it
- * (see [TrashSnackbarHost]).
+ * (see [AppSnackbarHost]).
  */
 suspend fun SnackbarHostState.showUndo(
     message: String,

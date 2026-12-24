@@ -41,9 +41,8 @@ struct SpamSuspectedBanner: View {
                         AppStrings.translate(appLocale, "thread.notSpam"),
                         action: onNotSpam
                     )
-                        .buttonStyle(.plain)
-                        .font(.golos(12.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                 }
             }
             Text(AppStrings.translate(appLocale, "thread.spamBody"))

@@ -1,12 +1,13 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,8 +67,8 @@ import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.Capability
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.ResyncOnResume
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.spokenAs
@@ -413,7 +414,7 @@ private fun NumberCard(
                 )
                 // #722: and the server's list must offer the remediation.
                 if (canManage && needsNumberChoice(number) && number.allowed_actions.allows("remediate")) {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { choosing = true },
                         modifier = Modifier.padding(top = 8.dp),
                     ) { Text(t("settingsMore.chooseNumber")) }
@@ -443,30 +444,27 @@ private fun NumberCard(
             mayReleaseNumber(number.status, number.number_e164, company.subscriptionActive)
 
         if ((configurable && canManage) || (releasable && canRelease)) {
-            Row(modifier = Modifier.padding(top = 6.dp)) {
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (configurable && canManage) {
                     // #307: how the line ANSWERS, beside who can use it. The
                     // same kind of question about one number, and a second
                     // number is a second business.
-                    LinkButton(onClick = { managingIdentity = true }) {
+                    SecondaryButton(onClick = { managingIdentity = true }, compact = true) {
                         Text(t("settingsMore.numberIdentityTitle"))
                     }
                     // #307: a SECOND entry rather than more rows in the first
                     // dialog — when the line is open is a different question,
                     // asked at a different time.
-                    LinkButton(onClick = { managingHours = true }) {
+                    SecondaryButton(onClick = { managingHours = true }, compact = true) {
                         Text(t("settingsMore.numberHoursTitle"))
                     }
-                    LinkButton(onClick = { managingAccess = true }) {
+                    SecondaryButton(onClick = { managingAccess = true }, compact = true) {
                         Text(t("settingsMore.whoCanUse"))
                     }
                 }
                 if (releasable && canRelease) {
-                    LinkButton(onClick = { releasing = true }) {
-                        Text(
-                            t("settingsMore.release"),
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                    SecondaryButton(onClick = { releasing = true }, compact = true, color = MaterialTheme.colorScheme.error) {
+                        Text(t("settingsMore.release"))
                     }
                 }
             }
@@ -871,7 +869,7 @@ private fun NumberAccessDialog(
             ) { Text(if (pending) t("common.saving") else t("common.save")) }
         },
         dismissButton = {
-            LinkButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
+            SecondaryButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
         },
     )
 }
@@ -1018,7 +1016,7 @@ internal fun AddNumberCard(
             else -> t("settingsMore.addNumberBilled")
         },
     ) {
-        OutlinedButton(onClick = {
+        SecondaryButton(onClick = {
             // One key per attempt-intent: reused across retries of THIS
             // dialog, regenerated the next time it opens.
             idempotencyKey = UUID.randomUUID().toString()

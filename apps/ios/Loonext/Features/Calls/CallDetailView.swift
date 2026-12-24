@@ -84,6 +84,8 @@ struct CallDetailView: View {
                                 Button(task.title + " · " + t(task.done ? "contactsTasks.tabDone" : "contactsTasks.tabOpen")) {
                                     AppRouter.shared.openTaskId = task.id
                                 }
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                                 .frame(minHeight: 44)
                             }
                         }

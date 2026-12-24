@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -30,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -264,7 +264,7 @@ private fun ManageViewsSheet(views: ListViews, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = {
+                        SecondaryButton(compact = true, onClick = {
                             views.onDefault(if (entry.isDefault) null else entry.id)
                         }) {
                             Text(
@@ -277,7 +277,7 @@ private fun ManageViewsSheet(views: ListViews, onDismiss: () -> Unit) {
                             )
                         }
                         if (canManage) {
-                            TextButton(onClick = { renaming = entry }) {
+                            SecondaryButton(compact = true, onClick = { renaming = entry }) {
                                 Text(t("inbox.viewRename"), style = MaterialTheme.typography.labelLarge)
                             }
                         }
@@ -285,7 +285,7 @@ private fun ManageViewsSheet(views: ListViews, onDismiss: () -> Unit) {
                     if (canManage) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (views.canShare) {
-                                TextButton(onClick = { views.onShare(entry.id, !entry.shared) }) {
+                                SecondaryButton(onClick = { views.onShare(entry.id, !entry.shared) }, compact = true) {
                                     Text(
                                         if (entry.shared) {
                                             t("inbox.viewMakeMine")
@@ -296,7 +296,7 @@ private fun ManageViewsSheet(views: ListViews, onDismiss: () -> Unit) {
                                     )
                                 }
                             }
-                            TextButton(onClick = {
+                            SecondaryButton(compact = true, color = MaterialTheme.colorScheme.error, onClick = {
                                 if (entry.shared) {
                                     deleting = entry
                                 } else {
@@ -306,7 +306,6 @@ private fun ManageViewsSheet(views: ListViews, onDismiss: () -> Unit) {
                                 Text(
                                     t("common.delete"),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.error,
                                 )
                             }
                         }
@@ -330,12 +329,12 @@ private fun ManageViewsSheet(views: ListViews, onDismiss: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(enabled = draft.isNotBlank(), onClick = {
+                Button(enabled = draft.isNotBlank(), onClick = {
                     views.onRename(entry.id, draft)
                     renaming = null
                 }) { Text(t("common.save")) }
             },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text(t("common.cancel")) } },
+            dismissButton = { SecondaryButton(onClick = { renaming = null }) { Text(t("common.cancel")) } },
         )
     }
     deleting?.let { entry ->
@@ -415,7 +414,7 @@ fun ActiveFilterChips(
                 }
             }
         }
-        TextButton(onClick = {
+        SecondaryButton(compact = true, onClick = {
             haptics.tap()
             onClearAll()
         }) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.HorizontalDivider
@@ -13,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +35,7 @@ import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.snoozePresets
 import com.loonext.android.core.snooze.SnoozeLead
 import com.loonext.android.core.snooze.snoozeReturnLabel
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import java.time.Instant
 import java.time.LocalTime
@@ -161,7 +162,7 @@ fun SnoozeSection(
         DatePickerDialog(
             onDismissRequest = { pickerKind = null },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     val millis = pickerState.selectedDateMillis
                     if (millis != null) {
                         val date = Instant.ofEpochMilli(millis)
@@ -195,7 +196,7 @@ fun SnoozeSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pickerKind = null }) { Text(t("common.cancel")) }
+                SecondaryButton(onClick = { pickerKind = null }) { Text(t("common.cancel")) }
             },
         ) {
             DatePicker(state = pickerState)

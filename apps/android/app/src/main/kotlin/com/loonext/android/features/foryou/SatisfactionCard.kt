@@ -2,6 +2,7 @@ package com.loonext.android.features.foryou
 
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.clickable
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
@@ -19,7 +20,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -172,7 +172,7 @@ private fun PoorJobs(report: SatisfactionReport, onOpenTask: (String) -> Unit, m
     Column(modifier) {
         Text(SatisfactionFormat.poorRatingLine(report.poor, locale), style = MaterialTheme.typography.bodySmall)
         report.poor_jobs.forEach { job ->
-            TextButton(onClick = { onOpenTask(job.task_id) }) {
+            SecondaryButton(onClick = { onOpenTask(job.task_id) }, compact = true) {
                 Text(job.title?.takeIf { it.isNotBlank() } ?: t("inbox.satisfactionOpenJob"))
                 Text("${job.score}/5", modifier = Modifier.padding(start = 8.dp))
             }

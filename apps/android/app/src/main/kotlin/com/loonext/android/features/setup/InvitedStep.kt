@@ -19,8 +19,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Invite
 import com.loonext.android.features.shell.RootState
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 
 /** Shown before any setup to somebody a team is waiting for. */
 @Composable
@@ -51,10 +50,10 @@ internal fun InvitedStep(
             if (index == 0) {
                 Button(join, Modifier.fillMaxWidth(), enabled = canJoin) { Text(label, textAlign = TextAlign.Center) }
             } else {
-                OutlinedButton(join, Modifier.fillMaxWidth(), enabled = canJoin) { Text(label, textAlign = TextAlign.Center) }
+                SecondaryButton(join, Modifier.fillMaxWidth(), enabled = canJoin) { Text(label, textAlign = TextAlign.Center) }
             }
         }
         InlineError(step.joinFailure)
-        LinkButton(onClick = onSetUpOwn, flush = true) { Text(t("shell.setUpOwnBusiness")) }
+        SecondaryButton(onClick = onSetUpOwn, compact = true) { Text(t("shell.setUpOwnBusiness")) }
     }
 }

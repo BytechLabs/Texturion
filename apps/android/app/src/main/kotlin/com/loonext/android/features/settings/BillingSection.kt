@@ -34,7 +34,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,7 +66,7 @@ import com.loonext.android.core.model.OpenPrepaidYear
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.rememberCacheFirst
@@ -324,7 +323,7 @@ private fun PortalButton(
                 Text(if (opening) openingLabel else label)
             }
         } else {
-            OutlinedButton(onClick = onClick, enabled = !opening) {
+            SecondaryButton(onClick = onClick, enabled = !opening) {
                 Text(if (opening) openingLabel else label)
             }
         }
@@ -516,7 +515,7 @@ private fun CancelCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(
+        SecondaryButton(
             onClick = { csv.start("contacts.csv") },
             enabled = !csv.isSaving,
         ) { Text(if (csv.isSaving) exportingLabel else exportLabel) }
@@ -695,7 +694,7 @@ private fun CancellationOfferNote(
     // the dialog: nobody may agree to a recurring charge they have not read.
     if (pauseAnswer != null) {
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { pauseError = null; pausing = true }) {
+        SecondaryButton(onClick = { pauseError = null; pausing = true }) {
             Text(pauseAnswer.actionLabel)
         }
     }
@@ -708,12 +707,12 @@ private fun CancellationOfferNote(
     when (action) {
         CancellationOfferAction.ChangePlan -> if (label != null) {
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { changingPlan = true }) { Text(label) }
+            SecondaryButton(onClick = { changingPlan = true }) { Text(label) }
         }
 
         CancellationOfferAction.OpenHelp -> if (label != null && onOpenHelp != null) {
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onOpenHelp) { Text(label) }
+            SecondaryButton(onClick = onOpenHelp) { Text(label) }
         }
 
         // Coming back is not something a live subscription can be offered, so
@@ -1014,7 +1013,7 @@ private fun OffRampCard(scope: SettingsScope, company: CompanyView) {
                 Text(if (saved == null) t("settings.offRampStart") else t("common.save"))
             }
             if (saved != null) {
-                TextButton(onClick = { draft = ""; save(null) }, enabled = !busy) {
+                SecondaryButton(onClick = { draft = ""; save(null) }, enabled = !busy) {
                     Text(t("settings.offRampTurnOff"))
                 }
             }
@@ -1258,7 +1257,7 @@ private fun CanceledSubscriptionCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            LinkButton(
+            SecondaryButton(
                 onClick = {
                     wavedAway = true
                     // Process-lifetime, like the reason record on the way out:
@@ -1273,6 +1272,7 @@ private fun CanceledSubscriptionCard(
                             }
                     }
                 },
+                compact = true,
             ) { Text(t("settings.winbackNoThanks")) }
         }
 
@@ -1334,7 +1334,7 @@ private fun CanceledSubscriptionCard(
                 val label = offer?.actionLabel
                 when (offer?.action) {
                     CancellationOfferAction.ResubscribeStarter -> if (label != null) {
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = { resubscribe("starter") },
                             enabled = opening == null,
                         ) {
@@ -1349,7 +1349,7 @@ private fun CanceledSubscriptionCard(
                     }
 
                     CancellationOfferAction.OpenHelp -> if (label != null && onOpenHelp != null) {
-                        OutlinedButton(onClick = onOpenHelp) { Text(label) }
+                        SecondaryButton(onClick = onOpenHelp) { Text(label) }
                     }
 
                     // A live plan switch needs a live subscription. There is
@@ -1467,7 +1467,7 @@ private fun PlanCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }, flush = true) {
+            LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }) {
                 Text(t("settings.planFairUse"))
             }
         } else if (pause is PauseRead.Loading) {
@@ -1515,7 +1515,7 @@ private fun PlanCard(
                 // of the two routes out of this state. A louder button here would
                 // out-rank it.
                 onOpenNumbers?.let { open ->
-                    LinkButton(onClick = open) { Text(t("settings.planOpenNumbers")) }
+                    SecondaryButton(onClick = open, compact = true) { Text(t("settings.planOpenNumbers")) }
                 }
             }
         }
@@ -1534,7 +1534,7 @@ private fun PlanCard(
         if (canManage && company.pending_plan == "starter" && starterDate != null) {
             val keptPro = t("settings.keepingPro")
             Text(t("settings.starterStarts", "date" to starterDate))
-            OutlinedButton(
+            SecondaryButton(
                 enabled = !keepingPro,
                 onClick = {
                     keepingPro = true
@@ -1670,7 +1670,7 @@ private fun ChangePlanControl(
     onRefreshCompany: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton(
+    SecondaryButton(
         onClick = { open = true },
         modifier = Modifier.padding(top = 10.dp),
     ) {

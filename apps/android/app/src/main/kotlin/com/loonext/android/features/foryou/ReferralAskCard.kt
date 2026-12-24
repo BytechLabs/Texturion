@@ -21,8 +21,8 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ReferralMoment
 import com.loonext.android.core.model.ReferralsView
 import com.loonext.android.core.referral.ReferralShare
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.SecondaryButton
 
 /**
  * #288 — the ask, at the moment it has been earned.
@@ -83,7 +83,7 @@ fun ReferralAskCard(
                 ) {
                     Text(t(ReferralShare.ACTION_KEY))
                 }
-                OutlinedButton(onClick = onAnswered) {
+                SecondaryButton(onClick = onAnswered) {
                     Text(t(ReferralShare.ASK_DISMISS_KEY))
                 }
             }

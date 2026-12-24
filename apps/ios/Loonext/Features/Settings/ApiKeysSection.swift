@@ -63,7 +63,8 @@ struct ApiKeysSectionView: View {
                 SettingsCard(title: words("apiKeys.loadFailed")) {
                     Text(failed).font(.footnote).foregroundStyle(.secondary)
                     Button(words("apiKeys.createAction")) { Task { await load() } }
-                        .font(.footnote)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                 }
             } else if !loaded {
                 Text(words("apiKeys.savingAction"))
@@ -75,7 +76,8 @@ struct ApiKeysSectionView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Button(words("apiKeys.createAction")) { creating = true }
-                        .font(.footnote)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                 }
             } else {
                 ForEach(apiKeys) { key in
@@ -95,7 +97,8 @@ struct ApiKeysSectionView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         Button(words("apiKeys.createAction")) { creating = true }
-                            .font(.footnote)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(atCap)
                         if atCap {
                             Text(
@@ -180,7 +183,7 @@ private struct ApiTokenCard: View {
             Text(token)
                 .font(.caption.monospaced())
                 .textSelection(.enabled)
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button(
                     AppStrings.translate(
                         appLocale,
@@ -190,9 +193,11 @@ private struct ApiTokenCard: View {
                     UIPasteboard.general.string = token
                     copied = true
                 }
-                .font(.footnote)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 Button(AppStrings.translate(appLocale, "apiKeys.tokenDone"), action: onDone)
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
         }
     }
@@ -242,14 +247,16 @@ private struct CreateApiKeyCard: View {
                 }
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button(words(saving ? "apiKeys.savingAction" : "apiKeys.saveAction")) {
                     Task { await save() }
                 }
-                .font(.footnote)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button(words("apiKeys.cancelAction"), action: onCancel)
-                    .font(.footnote)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
         }
     }
@@ -316,7 +323,8 @@ private struct ApiKeyCard: View {
                 Button(words("apiKeys.revokeAction"), role: .destructive) {
                     confirming = true
                 }
-                .font(.footnote)
+                .buttonStyle(.secondary(BrandColor.destructive))
+                .controlSize(.small)
             }
         }
         // Ethical Friction: this breaks a live integration and cannot be undone.

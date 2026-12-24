@@ -24,8 +24,7 @@ import com.loonext.android.core.model.Usage
 import com.loonext.android.features.settings.MAX_CAP_MULTIPLIER
 import com.loonext.android.features.settings.SettingsRoleGate
 import com.loonext.android.features.settings.normalizeCapMultiplier
-import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import kotlin.math.floor
 
 private val PAYMENT_FAILED = setOf(SubscriptionStatus.PAST_DUE, SubscriptionStatus.UNPAID)
@@ -375,18 +374,18 @@ fun ComposerBannerCard(
         ) {
             actions.forEachIndexed { index, action ->
                 if (index == 0) {
-                    OutlinedButton(onClick = action.onClick, enabled = action.enabled) {
+                    SecondaryButton(onClick = action.onClick, enabled = action.enabled) {
                         Text(t(action.labelKey))
                     }
                 } else {
-                    LinkButton(onClick = action.onClick, enabled = action.enabled, flush = true) {
+                    SecondaryButton(onClick = action.onClick, enabled = action.enabled) {
                         Text(t(action.labelKey))
                     }
                 }
             }
             if (onReport != null) {
-                LinkButton(onClick = onReport, flush = true) {
-                    Text(t("thread.reportThis"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SecondaryButton(onClick = onReport) {
+                    Text(t("thread.reportThis"))
                 }
             }
         }

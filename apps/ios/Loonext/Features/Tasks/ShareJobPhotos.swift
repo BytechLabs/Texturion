@@ -125,10 +125,9 @@ struct ShareJobPhotos: View {
                 }
             } label: {
                 Text(AppStrings.translate(appLocale, "contactsTasks.jobPhotosTurnOff"))
-                    .font(.golos(12))
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(BrandColor.muted600)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             .disabled(busy)
         }
         .padding(12)

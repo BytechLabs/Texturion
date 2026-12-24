@@ -275,8 +275,8 @@ private struct TemplateRowView: View {
             // One presentation per view: each sheet hangs off the button that
             // raises it rather than stacking two modifiers on the row.
             Button(t("settingsMore.edit")) { editing = true }
-                .font(.subheadline)
-                .buttonStyle(.borderless)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .sheet(isPresented: $editing) {
                     TemplateEditorSheet(
                         scope: scope,
@@ -291,9 +291,8 @@ private struct TemplateRowView: View {
                     )
                 }
             Button(t("common.delete")) { confirmingDelete = true }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .buttonStyle(.borderless)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .sheet(isPresented: $confirmingDelete) {
                     ConfirmSheet(
                         title: t(
@@ -524,7 +523,6 @@ private struct TemplateEditorSheet: View {
                 ) {
                     ForEach(existingCategories, id: \.self) { existing in
                         Button(existing) { category = existing }
-                            .font(.golos(13, weight: .medium))
                             .buttonStyle(.secondary)
                             .controlSize(.small)
                             .disabled(saving)
@@ -550,7 +548,6 @@ private struct TemplateEditorSheet: View {
             ) {
                 ForEach(templateVariables) { variable in
                     Button(variable.label) { draft = appendToken(draft, variable.token) }
-                        .font(.golos(13, weight: .medium))
                         .buttonStyle(.secondary)
                         .controlSize(.small)
                         .disabled(saving)

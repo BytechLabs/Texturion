@@ -57,6 +57,8 @@ struct Planner: View {
                     ScreenTitle(text: text("contactsTasks.planner"))
                     Spacer()
                     Button(text("common.close")) { dismiss() }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .frame(minHeight: 44)
                 }
                 VStack(spacing: 8) {
@@ -150,7 +152,8 @@ struct Planner: View {
             Spacer()
             if date != today {
                 Button(text("contactsTasks.today")) { date = today }
-                    .font(.golos(14, weight: .semibold))
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .frame(minHeight: 44)
             }
         }
@@ -234,7 +237,8 @@ struct Planner: View {
                     .foregroundStyle(BrandColor.ink)
                 if canSetHours {
                     Button(text("contactsTasks.planHours")) { hoursFor = person }
-                        .font(.golos(13))
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .frame(minHeight: 44)
                         .accessibilityLabel(text("contactsTasks.planHoursTitle", ["name": name]))
                 }

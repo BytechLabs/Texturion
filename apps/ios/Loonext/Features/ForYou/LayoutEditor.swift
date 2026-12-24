@@ -99,12 +99,9 @@ struct PanelEditBar: View {
     private var resizeButton: some View {
         Button(action: onResize) {
             Text(sizeLabel)
-                .font(.golos(13, weight: .semibold))
-                .foregroundStyle(BrandColor.olive)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.secondary)
+        .controlSize(.small)
         .accessibilityLabel(resizeName)
     }
 }
@@ -125,12 +122,9 @@ struct OffPageLine: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: action) {
                 Text(AppStrings.translate(appLocale, "inbox.forYouShowPanel"))
-                    .font(.golos(13, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
         }
         .padding(.leading, 6)
     }

@@ -11,12 +11,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 
@@ -86,45 +89,30 @@ fun ConfirmDialog(
             ) { Text(if (pending) t("settingsMore.working") else confirmLabel) }
         },
         dismissButton = dismissLabel?.let { label ->
-            { OutlinedButton(onClick = onDismiss, enabled = !pending) { Text(label) } }
+            { SecondaryButton(onClick = onDismiss, enabled = !pending) { Text(label) } }
         },
     )
 }
 
-/**
- * A text button that LOOKS like one.
- *
- * #462: "Some buttons dont look like they are clickable in the settings even
- * though they are." Material's `TextButton` draws its label in
- * `colorScheme.primary`, and this theme maps primary to Ink — the same colour
- * as body text (`onSurface`). So every text button in settings rendered as a
- * line of ordinary prose: same colour, no fill, no border, nothing to say it
- * could be tapped. True in both themes; 17.05:1 on paper either way, which is
- * exactly the contrast of the paragraph next to it.
- *
- * Olive is what MOBILE-DESIGN.md reserves for "counts, LINKS, emphasis", and
- * it is what iOS has always tinted these with (`.tint(BrandColor.olive)`).
- * 4.41:1 light, 9.33:1 dark — legible on its own, and unmistakably not prose.
- */
+/** An underlined link that belongs to the sentence above it. Any other action is a [SecondaryButton]. */
 @Composable
 fun LinkButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    /** Starts and ends with the text, for a link among fields rather than in a row of buttons. */
-    flush: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     TextButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        contentPadding = if (flush) PaddingValues(vertical = 8.dp) else ButtonDefaults.TextButtonContentPadding,
+        contentPadding = PaddingValues(vertical = 8.dp),
         colors = ButtonDefaults.textButtonColors(
             contentColor = MaterialTheme.colorScheme.secondary,
         ),
-        content = content,
-    )
+    ) {
+        ProvideTextStyle(TextStyle(textDecoration = TextDecoration.Underline)) { content() }
+    }
 }
 
 /** Calm one-sentence inline error under a form control. */

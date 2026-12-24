@@ -48,9 +48,8 @@ struct AddressList: View {
                         Button(
                             AppStrings.translate(appLocale, "contactsTasks.addressMakePrimary")
                         ) { onMakePrimary(entry.id) }
-                            .font(.golos(11))
-                            .buttonStyle(.plain)
-                            .foregroundStyle(BrandColor.muted600)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                     }
                     Button {
                         onRemove(entry.id)
@@ -101,7 +100,8 @@ struct AddressList: View {
                         draftAddress = ""
                         adding = false
                     }
-                    .font(.golos(13, weight: .semibold))
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(
                         draftAddress.trimmingCharacters(in: .whitespacesAndNewlines)
                             .isEmpty
@@ -111,8 +111,8 @@ struct AddressList: View {
                         draftLabel = ""
                         draftAddress = ""
                     }
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted600)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
             } else {
                 Button {
@@ -120,13 +120,11 @@ struct AddressList: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
-                            .font(.scaled(IconSize.small, weight: .medium))
                         Text(AppStrings.translate(appLocale, "contactsTasks.addressAddAnother"))
-                            .font(.golos(13))
                     }
-                    .foregroundStyle(BrandColor.muted600)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
         .padding(.top, 6)

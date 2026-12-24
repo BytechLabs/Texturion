@@ -150,21 +150,23 @@ private struct TagUsageRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text(row.name)
-                    .font(.golos(13.5))
-                    .foregroundStyle(BrandColor.ink)
-                Spacer(minLength: 8)
-                // Last used beside the count: a tag with forty uses and nothing
-                // since March is a category the crew has stopped believing in,
-                // and the count alone cannot say that.
-                let usage = timedText(locale: appLocale) { time in
-                    usesLabel(row.uses, appLocale)
-                        + lastUsedSuffix(row.last_used, appLocale, time: time)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.name)
+                        .font(.golos(13.5))
+                        .foregroundStyle(BrandColor.ink)
+                    // Last used beside the count: a tag with forty uses and nothing
+                    // since March is a category the crew has stopped believing in,
+                    // and the count alone cannot say that.
+                    let usage = timedText(locale: appLocale) { time in
+                        usesLabel(row.uses, appLocale)
+                            + lastUsedSuffix(row.last_used, appLocale, time: time)
+                    }
+                    Text(usage.visible)
+                        .spokenAs(usage)
+                        .font(.golos(11))
+                        .foregroundStyle(BrandColor.muted500)
                 }
-                Text(usage.visible)
-                    .spokenAs(usage)
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted500)
+                Spacer(minLength: 8)
                 if canManage {
                     Button(
                         t(
@@ -176,15 +178,13 @@ private struct TagUsageRow: View {
                         draft = row.description ?? ""
                         editing.toggle()
                     }
-                    .font(.subheadline)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(BrandColor.olive)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
                 if canMerge {
                     Button(t("settingsMore.merge")) { onMerge() }
-                        .font(.subheadline)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(BrandColor.olive)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                 }
             }
 
@@ -199,16 +199,14 @@ private struct TagUsageRow: View {
                             draft = String(next.prefix(tagDescriptionMax))
                         }
                     }
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     Button(saving ? t("common.saving") : t("common.save")) { save() }
-                        .font(.subheadline)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(BrandColor.olive)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(saving)
                     Button(t("common.cancel")) { editing = false }
-                        .font(.subheadline)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(BrandColor.muted500)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(saving)
                 }
                 .padding(.top, 4)

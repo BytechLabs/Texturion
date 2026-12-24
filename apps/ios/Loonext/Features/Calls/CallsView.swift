@@ -566,8 +566,8 @@ struct CallsView: View {
                                 ProgressView()
                             } else {
                                 Button(t("contactsTasks.loadMore")) { loadMore() }
-                                    .font(.golos(12, weight: .semibold))
-                                    .foregroundStyle(BrandColor.olive)
+                                    .buttonStyle(.secondary)
+                                    .controlSize(.small)
                             }
                             Spacer()
                         }
@@ -1090,7 +1090,8 @@ private struct CallRow: View {
                     Button(AppStrings.translate(appLocale, "settings.aiVoicemailIntake")) {
                         AppRouter.shared.openSettingsSection = .ai
                     }
-                    .font(.golos(12, weight: .semibold))
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .padding(.leading, 64)
                     .padding(.trailing, 15)
                 }

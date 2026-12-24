@@ -45,11 +45,9 @@ struct CallEffectNote: View {
                     AppRouter.shared.openCalls = true
                 } label: {
                     Text(AppStrings.translate(appLocale, "settingsMore.callEffectView"))
-                        .font(.golos(13, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
-                        .frame(minHeight: 44, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
         .task(id: scope.companyId) { await load() }

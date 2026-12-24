@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -39,9 +38,9 @@ import com.loonext.android.core.model.TrashKind
 import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
@@ -251,13 +250,13 @@ internal fun ContactSelectionBar(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (canTag && tags.isNotEmpty()) {
-                    OutlinedButton(onClick = { choosingTags = true }, enabled = !busy) {
+                    SecondaryButton(onClick = { choosingTags = true }, enabled = !busy) {
                         Text(t("contactsTasks.labels"))
                     }
                 }
-                OutlinedButton(onClick = onExport, enabled = !busy) { Text(t("contactsTasks.exportCsv")) }
+                SecondaryButton(onClick = onExport, enabled = !busy) { Text(t("contactsTasks.exportCsv")) }
                 if (picked.size < shown.size) {
-                    TextButton(onClick = { selection.select(shown) }, enabled = !busy) {
+                    SecondaryButton(onClick = { selection.select(shown) }, enabled = !busy) {
                         Text(t("contactsTasks.selectAllContacts", "count" to "${shown.size}"))
                     }
                 }

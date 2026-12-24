@@ -15,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +31,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.JobPhotoLink
 import com.loonext.android.features.settings.copyToClipboard
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.absoluteTime
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -92,7 +91,7 @@ fun ShareJobPhotos(
 
     val current = link
     if (current == null) {
-        OutlinedButton(
+        SecondaryButton(
             onClick = {
                 haptics.tap()
                 busy = true
@@ -151,7 +150,7 @@ fun ShareJobPhotos(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = {
+                SecondaryButton(onClick = {
                     haptics.tap()
                     copyToClipboard(context, clipboardLabel, current.url)
                 }) {
@@ -163,7 +162,7 @@ fun ShareJobPhotos(
                     Text(t("contactsTasks.copy"), modifier = Modifier.padding(start = 6.dp))
                 }
             }
-            TextButton(
+            SecondaryButton(
                 onClick = {
                     busy = true
                     coroutines.launch {
@@ -174,6 +173,7 @@ fun ShareJobPhotos(
                     }
                 },
                 enabled = !busy,
+                compact = true,
             ) {
                 Text(t("contactsTasks.jobPhotosTurnOff"), fontSize = 12.sp)
             }

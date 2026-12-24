@@ -139,9 +139,8 @@ struct AuditLogSectionView: View {
                 }
                 filterBox {
                     Button(t(exporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv")) { export() }
-                        .font(.golos(15))
-                        .foregroundStyle(canExport ? BrandColor.olive : BrandColor.muted500)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
                         .disabled(!canExport)
@@ -204,9 +203,8 @@ struct AuditLogSectionView: View {
             if page.next_cursor != nil {
                 Divider()
                 Button(t("settingsMore.auditShowOlder")) { showOlder(page) }
-                    .font(.golos(14, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
                     .disabled(loadingOlder)

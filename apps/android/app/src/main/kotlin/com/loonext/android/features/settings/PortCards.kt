@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,7 +43,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.RejectionDomain
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
@@ -252,7 +251,7 @@ fun PortsBlock(
             title = t("settingsMore.bringNumber"),
             description = t("settingsMore.bringNumberDesc"),
         ) {
-            OutlinedButton(onClick = { starting = true }) {
+            SecondaryButton(onClick = { starting = true }) {
                 Text(t("settingsMore.startTransfer"))
             }
         }
@@ -455,10 +454,9 @@ private fun PortCard(
                 port.status != PortStatus.CANCEL_PENDING &&
                 port.allowed_actions.allows("cancel")
             ) {
-                LinkButton(onClick = { cancelling = true }, enabled = !busy) {
+                SecondaryButton(onClick = { cancelling = true }, enabled = !busy, color = MaterialTheme.colorScheme.error) {
                     Text(
                         t("settingsMore.cancelTransfer"),
-                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
@@ -683,7 +681,7 @@ private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged:
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(modifier = Modifier.padding(top = 6.dp)) {
-        OutlinedButton(
+        SecondaryButton(
             onClick = { picker.pick("loa") },
             enabled = !uploading,
         ) {
@@ -696,7 +694,7 @@ private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged:
             )
         }
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(
+        SecondaryButton(
             onClick = { picker.pick("invoice") },
             enabled = !uploading,
         ) {
@@ -881,7 +879,7 @@ private fun StartPortDialog(
             }
         },
         dismissButton = {
-            LinkButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
+            SecondaryButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
         },
     )
 }
@@ -992,7 +990,7 @@ private fun FixPortDialog(
             }
         },
         dismissButton = {
-            LinkButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
+            SecondaryButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
         },
     )
 }

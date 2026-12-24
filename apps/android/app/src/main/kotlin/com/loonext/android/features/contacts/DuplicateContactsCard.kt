@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +30,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ContactMergeResult
 import com.loonext.android.core.model.DuplicatePair
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -125,7 +126,7 @@ fun DuplicateContactsCard(
                         )
                     }
                     if (canMerge) {
-                        TextButton(onClick = { merging = pair }) {
+                        SecondaryButton(onClick = { merging = pair }, compact = true) {
                             Text(t("contactsTasks.merge"))
                         }
                     }
@@ -254,7 +255,7 @@ internal fun MergeContactsDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = !saving,
                 onClick = {
                     haptics.confirm()
@@ -281,7 +282,7 @@ internal fun MergeContactsDialog(
             }
         },
         dismissButton = {
-            TextButton(enabled = !saving, onClick = onDismiss) { Text(t("common.cancel")) }
+            SecondaryButton(enabled = !saving, onClick = onDismiss) { Text(t("common.cancel")) }
         },
     )
 }

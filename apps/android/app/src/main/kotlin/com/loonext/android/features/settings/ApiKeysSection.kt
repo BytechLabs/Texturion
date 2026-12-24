@@ -12,7 +12,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +33,7 @@ import com.loonext.android.core.model.ApiKeyList
 import com.loonext.android.core.model.CreateApiKeyBody
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
@@ -126,7 +125,7 @@ fun ApiKeysSection(scope: SettingsScope) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = { creating = true }) {
+                        SecondaryButton(onClick = { creating = true }, compact = true) {
                             Text(t("apiKeys.createAction"))
                         }
                     }
@@ -150,7 +149,7 @@ fun ApiKeysSection(scope: SettingsScope) {
                             },
                         )
                     } else {
-                        OutlinedButton(onClick = { creating = true }, enabled = !atCap) {
+                        SecondaryButton(onClick = { creating = true }, enabled = !atCap) {
                             Text(t("apiKeys.createAction"))
                         }
                         if (atCap) {
@@ -208,13 +207,13 @@ private fun TokenCard(token: String, onDone: () -> Unit) {
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
+            SecondaryButton(onClick = {
                 clipboard.setText(AnnotatedString(token))
                 copied = true
             }) {
                 Text(if (copied) t("apiKeys.tokenCopied") else t("apiKeys.tokenCopy"))
             }
-            TextButton(onClick = onDone) { Text(t("apiKeys.tokenDone")) }
+            SecondaryButton(onClick = onDone) { Text(t("apiKeys.tokenDone")) }
         }
     }
 }
@@ -272,12 +271,12 @@ private fun CreateApiKeyCard(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            SecondaryButton(
                 enabled = !saving && name.isNotBlank(),
                 onClick = {
                     if (scopes.isEmpty()) {
                         scope.showMessage(needOneScope)
-                        return@OutlinedButton
+                        return@SecondaryButton
                     }
                     saving = true
                     coroutineScope.launch {
@@ -305,7 +304,7 @@ private fun CreateApiKeyCard(
             ) {
                 Text(if (saving) t("apiKeys.savingAction") else t("apiKeys.saveAction"))
             }
-            TextButton(onClick = onCancel) { Text(t("apiKeys.cancelAction")) }
+            SecondaryButton(onClick = onCancel) { Text(t("apiKeys.cancelAction")) }
         }
     }
 }
@@ -353,7 +352,7 @@ private fun ApiKeyCard(
         }
 
         if (!revoked) {
-            TextButton(onClick = { confirming = true }) {
+            SecondaryButton(onClick = { confirming = true }, compact = true, color = MaterialTheme.colorScheme.error) {
                 Text(t("apiKeys.revokeAction"))
             }
         }

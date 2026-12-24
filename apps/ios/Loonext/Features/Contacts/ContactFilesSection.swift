@@ -77,9 +77,8 @@ struct ContactFilesSection: View {
                         ["count": String(items.count)]
                     )
                 ) { showAll = true }
-                    .font(.golos(12, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .frame(minHeight: 44)
                     .padding(.horizontal, 6)
             }

@@ -30,7 +30,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.RejectionDomain
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
@@ -142,7 +142,7 @@ internal fun RegistrationSteps(
         )
         InlineError(error)
         if (rejected != null && rejected.allowed_actions.allows("submit")) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = {
                     submitting = true
                     error = null
@@ -485,7 +485,7 @@ private fun SolePropOtpRow(scope: SettingsScope, onChanged: () -> Unit) {
             )
         }
     }
-    OutlinedButton(
+    SecondaryButton(
         onClick = {
             resending = true
             error = null

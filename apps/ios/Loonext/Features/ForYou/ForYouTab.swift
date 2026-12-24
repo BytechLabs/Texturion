@@ -744,8 +744,8 @@ struct ForYouList: View {
                 AppStrings.translate(appLocale, "inbox.forYouDoneEditing"),
                 action: onToggleEditing
             )
-            .font(.golos(14, weight: .semibold))
-            .foregroundStyle(BrandColor.olive)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             .frame(minWidth: 44, minHeight: 44)
         } else {
             PaperIconButton(
@@ -1329,9 +1329,8 @@ struct ForYouList: View {
                     AppStrings.translate(appLocale, "inbox.forYouViewAllCalls"),
                     action: onOpenCalls
                 )
-                    .font(.golos(12, weight: .bold))
-                    .foregroundStyle(BrandColor.olive)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .padding(.trailing, 6)
             }
         }
@@ -1387,9 +1386,8 @@ private struct OutstandingQuoteRow: View {
                         .fixedSize(horizontal: true, vertical: false)
                 } else {
                     Button(chaseLabel, action: onChase)
-                        .font(.golos(11.5, weight: .bold))
-                        .foregroundStyle(BrandColor.olive)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .fixedSize(horizontal: true, vertical: false)
                 }
             }
@@ -1863,15 +1861,13 @@ private struct SpamReviewRow: View {
                 Button(AppStrings.translate(appLocale, "inbox.forYouNotSpam")) {
                     onAnswer(true)
                 }
-                    .font(.golos(12, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 Button(AppStrings.translate(appLocale, "inbox.forYouStillSpam")) {
                     onAnswer(false)
                 }
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted500)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
             }
         }
         .padding(.horizontal, 14)

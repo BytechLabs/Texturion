@@ -98,8 +98,7 @@ struct NotificationPrimerSheet: View {
                     ask.decline()
                     onDone()
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.secondary)
                 Spacer()
                 Button(AppStrings.translate(appLocale, "shell.notificationsTurnOn")) {
                     Task {

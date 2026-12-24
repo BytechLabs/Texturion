@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -29,8 +28,7 @@ import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.features.inbox.bulkResultMessage
 import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.announcesChanges
 
 private val BUTTON_PADDING = PaddingValues(horizontal = 16.dp)
@@ -65,20 +63,23 @@ internal fun TaskBulkBar(
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     t("contactsTasks.selectedCount", "count" to "${picked.size}"),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.announcesChanges(),
                 )
                 if (openTasks.any { it.id !in pickedIds }) {
-                    LinkButton(onClick = onSelectAll) {
+                    SecondaryButton(onClick = onSelectAll, compact = true) {
                         Text(t("contactsTasks.selectAll", "count" to "${openTasks.size}"))
                     }
                 }
             }
-            // A text button pads its word by 12dp, so this ends the word at the margin.
-            LinkButton(onClick = onCancel, Modifier.offset(x = 12.dp)) { Text(t("common.cancel")) }
+            SecondaryButton(onClick = onCancel, compact = true) { Text(t("common.cancel")) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -87,14 +88,14 @@ internal fun TaskBulkBar(
                 contentPadding = BUTTON_PADDING,
             ) { Text(t("contactsTasks.bulkMarkDone")) }
             if (people != null) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { choosing = BulkChoice.People },
                     enabled = canAct,
                     contentPadding = BUTTON_PADDING,
                 ) { Text(t("contactsTasks.assign")) }
             }
             Box {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { menuOpen = true },
                     enabled = canAct,
                     contentPadding = BUTTON_PADDING,

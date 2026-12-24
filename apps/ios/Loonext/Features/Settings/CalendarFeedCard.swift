@@ -210,7 +210,8 @@ struct CalendarFeedCard: View {
                 Button(t("calendarFeed.revoke"), role: .destructive) {
                     confirmingRevoke = true
                 }
-                .font(.golos(13))
+                .buttonStyle(.secondary(BrandColor.destructive))
+                .controlSize(.small)
                 .disabled(working)
             }
         }

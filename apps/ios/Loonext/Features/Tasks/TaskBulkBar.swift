@@ -92,16 +92,19 @@ struct TaskBulkBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             countRow
-            WrappingRows(spacing: 16, lineSpacing: 4) {
+            WrappingRows(spacing: 8) {
                 Button(text("contactsTasks.markDone")) { onChange(.markDone) }
                     .buttonStyle(.filled)
                     .controlSize(.large)
                 if showsPeople {
                     Button(text("contactsTasks.assign"), action: onAssign)
-                        .frame(minHeight: 44)
+                        .buttonStyle(.secondary)
+                        .controlSize(.large)
                 }
                 Menu(text("contactsTasks.bulkMore")) { moreActions }
-                    .frame(minHeight: 44)
+                    .menuStyle(.button)
+                    .buttonStyle(.secondary)
+                    .controlSize(.large)
             }
             .disabled(selected.isEmpty || saving)
         }
@@ -125,10 +128,14 @@ struct TaskBulkBar: View {
                 Button(text("contactsTasks.selectAll", ["count": String(tasks.count)])) {
                     selection = Set(tasks.map(\.id))
                 }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .frame(minHeight: 44)
             }
             if !large { Spacer(minLength: 0) }
             Button(text("common.cancel")) { selection = nil }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .frame(minHeight: 44)
         }
         .disabled(saving)

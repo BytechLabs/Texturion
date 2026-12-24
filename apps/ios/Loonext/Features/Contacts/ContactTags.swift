@@ -94,14 +94,15 @@ struct ContactTagsRow: View {
                         draft = ""
                         creating = false
                     }
-                    .font(.golos(13, weight: .semibold))
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Button(AppStrings.translate(appLocale, "common.cancel")) {
                         draft = ""
                         creating = false
                     }
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted600)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                 }
             }
         }
@@ -151,9 +152,8 @@ struct MergedFromRow: View {
                 Button(AppStrings.translate(appLocale, "contactsTasks.unmergeAction")) {
                     confirming = true
                 }
-                .buttonStyle(.plain)
-                .font(.golos(12, weight: .semibold))
-                .foregroundStyle(BrandColor.muted700)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
         .padding(.horizontal, 4)

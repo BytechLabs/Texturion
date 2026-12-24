@@ -22,7 +22,7 @@ import com.loonext.android.core.model.HeldNumbers
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
 import java.util.UUID
@@ -596,7 +596,7 @@ private fun ReinstateControl(
     val alreadyBack = t("settings.heldAlreadyBack", "number" to display)
     val backNow = t("settings.heldBackNow", "number" to display)
 
-    OutlinedButton(
+    SecondaryButton(
         onClick = {
             idempotencyKey = UUID.randomUUID().toString()
             error = null

@@ -129,6 +129,8 @@ private struct EmailReachabilityCardView: View {
                                 : "settingsMore.emailRetryAction"
                         )
                     ) { retry() }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .disabled(retrying)
                         .padding(.top, 10)
                 } else {

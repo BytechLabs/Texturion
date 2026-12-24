@@ -327,10 +327,9 @@ struct ActiveFilterChips: View {
                         )
                     }
                     Button(AppStrings.translate(appLocale, "inbox.clearAll"), action: onClearAll)
-                        .font(.golos(12, weight: .semibold))
-                        .foregroundStyle(BrandColor.muted700)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .frame(minHeight: 44)
-                        .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 18)
             }

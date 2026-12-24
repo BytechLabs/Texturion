@@ -26,8 +26,8 @@ import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SegmentedSize
@@ -251,7 +251,7 @@ private fun BusinessIdentificationCard(
                 )
             }
         }
-        LinkButton(onClick = onOpenNumbers) { Text(t("settingsMore.manageRegistration")) }
+        SecondaryButton(onClick = onOpenNumbers, compact = true) { Text(t("settingsMore.manageRegistration")) }
     }
 }
 

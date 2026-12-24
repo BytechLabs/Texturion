@@ -15,7 +15,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +40,7 @@ import com.loonext.android.core.model.WebhookEndpoint
 import com.loonext.android.core.model.WebhookEndpointList
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
@@ -134,7 +133,7 @@ fun WebhooksSection(scope: SettingsScope) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = { adding = true }) {
+                        SecondaryButton(onClick = { adding = true }, compact = true) {
                             Text(t("webhooks.addAction"))
                         }
                     }
@@ -159,7 +158,7 @@ fun WebhooksSection(scope: SettingsScope) {
                             },
                         )
                     } else {
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = { adding = true },
                             enabled = !atCap,
                         ) {
@@ -249,13 +248,13 @@ private fun SigningKeyCard(secret: String, onDone: () -> Unit) {
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
+            SecondaryButton(onClick = {
                 clipboard.setText(AnnotatedString(secret))
                 copied = true
             }) {
                 Text(if (copied) t("webhooks.secretCopied") else t("webhooks.secretCopy"))
             }
-            TextButton(onClick = onDone) { Text(t("webhooks.secretDone")) }
+            SecondaryButton(onClick = onDone) { Text(t("webhooks.secretDone")) }
         }
     }
 }
@@ -319,12 +318,12 @@ private fun AddEndpointCard(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            SecondaryButton(
                 enabled = !saving && url.isNotBlank(),
                 onClick = {
                     if (events.isEmpty()) {
                         scope.showMessage(needOneEvent)
-                        return@OutlinedButton
+                        return@SecondaryButton
                     }
                     saving = true
                     coroutineScope.launch {
@@ -357,7 +356,7 @@ private fun AddEndpointCard(
             ) {
                 Text(if (saving) t("webhooks.savingAction") else t("webhooks.saveAction"))
             }
-            TextButton(onClick = onCancel) { Text(t("webhooks.cancelAction")) }
+            SecondaryButton(onClick = onCancel) { Text(t("webhooks.cancelAction")) }
         }
     }
 }
@@ -463,7 +462,7 @@ private fun EndpointCard(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            SecondaryButton(
                 enabled = !testing,
                 onClick = {
                     testing = true
@@ -496,7 +495,7 @@ private fun EndpointCard(
                 Text(if (testing) t("webhooks.testSending") else t("webhooks.testAction"))
             }
 
-            TextButton(onClick = {
+            SecondaryButton(onClick = {
                 coroutineScope.launch {
                     try {
                         scope.repo.updateWebhookEndpoint(
@@ -520,7 +519,7 @@ private fun EndpointCard(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = {
+            SecondaryButton(compact = true, onClick = {
                 showDeliveries = !showDeliveries
                 if (showDeliveries) {
                     coroutineScope.launch {
@@ -538,10 +537,10 @@ private fun EndpointCard(
             }) {
                 Text(t("webhooks.deliveriesAction"))
             }
-            TextButton(onClick = { confirmRotate = true }) {
+            SecondaryButton(compact = true, onClick = { confirmRotate = true }) {
                 Text(t("webhooks.rotateAction"))
             }
-            TextButton(onClick = { confirmDelete = true }) {
+            SecondaryButton(compact = true, onClick = { confirmDelete = true }, color = MaterialTheme.colorScheme.error) {
                 Text(t("webhooks.deleteAction"))
             }
         }

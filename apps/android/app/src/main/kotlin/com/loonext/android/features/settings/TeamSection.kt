@@ -2,12 +2,13 @@ package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import com.loonext.android.core.model.allows
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import com.loonext.android.core.roles.SelfDowngrade
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -388,21 +388,15 @@ private fun MemberRow(scope: SettingsScope, member: Member, active: List<Member>
                 }
             }
             if (member.deactivated_at == null || canRemove) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // #348: the access model was complete and entirely invisible.
-                    // Quiet and text-only, because it answers a question rather
-                    // than being an action.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (member.deactivated_at == null) {
-                        LinkButton(onClick = { showingAccess = true }) {
+                        SecondaryButton(onClick = { showingAccess = true }, compact = true) {
                             Text(t("settingsMore.numbersLink"))
                         }
                     }
                     if (canRemove) {
-                        LinkButton(onClick = { removing = true }, enabled = !busy) {
-                            Text(
-                                t("settingsMore.remove"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        SecondaryButton(onClick = { removing = true }, enabled = !busy, compact = true) {
+                            Text(t("settingsMore.remove"))
                         }
                     }
                 }
@@ -579,56 +573,51 @@ internal fun InvitesCard(
                 val expired = isExpired(invite)
                 var revoking by remember(invite.id) { mutableStateOf(false) }
                 var resending by remember(invite.id) { mutableStateOf(false) }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(invite.email, style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text(invite.email, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        t(
+                            "settingsMore.invitePending",
+                            "role" to roleLabel(invite.role),
+                            "when" to if (expired) {
+                                t("settingsMore.inviteExpired")
+                            } else {
+                                t(
+                                    "settingsMore.inviteExpires",
+                                    "date" to expiryDate(invite.expires_at),
+                                )
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // #521: what was said when this went out. Shown, never
+                    // editable: the words are already in somebody's inbox,
+                    // and a row that let an owner rewrite them would be
+                    // rewriting a letter that has been read.
+                    //
+                    // Routed through the same emptiness rule the field
+                    // writes with, so a row cannot draw a pair of quotation
+                    // marks around nothing if a blank one ever reaches it.
+                    val said = inviteNoteOrNull(invite.note)
+                    if (said != null) {
                         Text(
-                            t(
-                                "settingsMore.invitePending",
-                                "role" to roleLabel(invite.role),
-                                "when" to if (expired) {
-                                    t("settingsMore.inviteExpired")
-                                } else {
-                                    t(
-                                        "settingsMore.inviteExpires",
-                                        "date" to expiryDate(invite.expires_at),
-                                    )
-                                },
-                            ),
+                            "“$said”",
                             style = MaterialTheme.typography.bodySmall,
+                            // `outline` is for hairlines and control edges.
+                            // Against these two canvases it measures about
+                            // 2:1, under the 4.5:1 that 12sp text has to
+                            // clear. This is somebody's sentence, so it
+                            // gets the secondary TEXT role instead.
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
                         )
-                        // #521: what was said when this went out. Shown, never
-                        // editable: the words are already in somebody's inbox,
-                        // and a row that let an owner rewrite them would be
-                        // rewriting a letter that has been read.
-                        //
-                        // Routed through the same emptiness rule the field
-                        // writes with, so a row cannot draw a pair of quotation
-                        // marks around nothing if a blank one ever reaches it.
-                        val said = inviteNoteOrNull(invite.note)
-                        if (said != null) {
-                            Text(
-                                "“$said”",
-                                style = MaterialTheme.typography.bodySmall,
-                                // `outline` is for hairlines and control edges.
-                                // Against these two canvases it measures about
-                                // 2:1, under the 4.5:1 that 12sp text has to
-                                // clear. This is somebody's sentence, so it
-                                // gets the secondary TEXT role instead.
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (invite.allowed_actions?.contains("resend") == true) {
-                            LinkButton(
+                            SecondaryButton(
                                 onClick = {
                                     haptics.tap()
                                     resending = true
@@ -645,57 +634,58 @@ internal fun InvitesCard(
                                     }
                                 },
                                 enabled = !resending && !revoking,
+                                compact = true,
                             ) { Text(t("settingsMore.resendInvite")) }
                         }
-                    }
-                    if (!expired) {
-                        LinkButton(onClick = {
-                            haptics.tap()
-                            copyToClipboard(
-                                context,
-                                inviteClipLabel,
-                                inviteLink(invite.id),
-                            )
-                            scope.showMessage(
-                                AppStrings.translate(
-                                    locale,
-                                    "settingsMore.inviteLinkCopied",
-                                ),
-                            )
-                        }) { Text(t("settingsMore.copyLink")) }
-                    }
-                    // #722: no revoke where the server will not take it.
-                    if (invite.allowed_actions.allows("revoke")) LinkButton(
-                        onClick = {
-                            haptics.reject()
-                            revoking = true
-                            coroutines.launch {
-                                try {
-                                    scope.repo.revokeInvite(scope.companyId, invite.id)
-                                    scope.showMessage(
-                                        AppStrings.translate(
-                                            locale,
-                                            "settingsMore.inviteRevoked",
-                                        ),
-                                    )
-                                    onChanged()
-                                } catch (cause: Exception) {
-                                    scope.showMessage(cause.userMessage(locale))
-                                } finally {
-                                    revoking = false
+                        if (!expired) {
+                            SecondaryButton(compact = true, onClick = {
+                                haptics.tap()
+                                copyToClipboard(
+                                    context,
+                                    inviteClipLabel,
+                                    inviteLink(invite.id),
+                                )
+                                scope.showMessage(
+                                    AppStrings.translate(
+                                        locale,
+                                        "settingsMore.inviteLinkCopied",
+                                    ),
+                                )
+                            }) { Text(t("settingsMore.copyLink")) }
+                        }
+                        // #722: no revoke where the server will not take it.
+                        if (invite.allowed_actions.allows("revoke")) SecondaryButton(
+                            compact = true,
+                            onClick = {
+                                haptics.reject()
+                                revoking = true
+                                coroutines.launch {
+                                    try {
+                                        scope.repo.revokeInvite(scope.companyId, invite.id)
+                                        scope.showMessage(
+                                            AppStrings.translate(
+                                                locale,
+                                                "settingsMore.inviteRevoked",
+                                            ),
+                                        )
+                                        onChanged()
+                                    } catch (cause: Exception) {
+                                        scope.showMessage(cause.userMessage(locale))
+                                    } finally {
+                                        revoking = false
+                                    }
                                 }
-                            }
-                        },
-                        enabled = !revoking && !resending,
-                    ) {
-                        Text(
-                            if (revoking) {
-                                t("settingsMore.revoking")
-                            } else {
-                                t("settingsMore.revoke")
                             },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                            enabled = !revoking && !resending,
+                        ) {
+                            Text(
+                                if (revoking) {
+                                    t("settingsMore.revoking")
+                                } else {
+                                    t("settingsMore.revoke")
+                                },
+                            )
+                        }
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -744,7 +734,7 @@ private fun MemberAccessDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { LinkButton(onClick = onDismiss) { Text(t("settingsMore.done")) } },
+        confirmButton = { SecondaryButton(onClick = onDismiss) { Text(t("settingsMore.done")) } },
         title = { Text(t("settingsMore.memberNumbersTitle", "name" to name)) },
         text = {
             Column {

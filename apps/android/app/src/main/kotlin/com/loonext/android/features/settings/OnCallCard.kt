@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.loonext.android.ui.common.OutlinedButton
 import com.loonext.android.ui.common.PickerOption
 import com.loonext.android.ui.common.SearchablePicker
 import com.loonext.android.core.i18n.AppStrings
@@ -31,6 +29,7 @@ import com.loonext.android.core.model.OnCallShiftBody
 import com.loonext.android.core.oncall.OnCall
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import java.text.SimpleDateFormat
 import com.loonext.android.core.time.TimestampFormat
@@ -193,7 +192,7 @@ fun OnCallCard(scope: SettingsScope) {
                         modifier = Modifier.weight(1f),
                     )
                     if (canEdit) {
-                        TextButton(onClick = { end(live.id) }, enabled = !busy) {
+                        SecondaryButton(onClick = { end(live.id) }, enabled = !busy, compact = true) {
                             Text(t("settingsMore.onCallEndShift"))
                         }
                     }
@@ -230,7 +229,7 @@ fun OnCallCard(scope: SettingsScope) {
                         modifier = Modifier.weight(1f),
                     )
                     if (canEdit) {
-                        TextButton(onClick = { end(shift.id) }, enabled = !busy) {
+                        SecondaryButton(onClick = { end(shift.id) }, enabled = !busy, compact = true) {
                             Text(t("settingsMore.remove"))
                         }
                     }
@@ -265,7 +264,7 @@ fun OnCallCard(scope: SettingsScope) {
             onSelect = { chosen = it },
         )
         for (preset in OnCall.presets(locale)) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { put(preset.key) },
                 enabled = !busy && roster.isNotEmpty(),
                 shape = MaterialTheme.shapes.medium,

@@ -289,10 +289,9 @@ struct ActivityTimelineView: View {
                     if let cursor { loadMore(from: cursor) }
                     extras?()
                 }
-                    .font(.golos(12, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .frame(minHeight: 44)
-                    .buttonStyle(.plain)
             }
             Spacer()
         }

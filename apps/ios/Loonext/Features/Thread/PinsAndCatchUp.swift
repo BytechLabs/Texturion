@@ -212,22 +212,14 @@ struct CatchUpHint: View {
             Spacer(minLength: 8)
             Button(action: onRecap) {
                 Text(AppStrings.translate(appLocale, "thread.catchUpRecap"))
-                    .font(.golos(12.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                    .padding(.horizontal, 6)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
             Button(action: onNotNow) {
                 Text(AppStrings.translate(appLocale, "thread.notNow"))
-                    .font(.golos(12.5))
-                    .foregroundStyle(BrandColor.muted500)
-                    .padding(.horizontal, 6)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)

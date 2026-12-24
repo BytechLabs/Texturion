@@ -14,7 +14,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +35,7 @@ import com.loonext.android.features.settings.RecoveryCodesDialog
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
-import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SecondaryButton
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -215,7 +214,7 @@ fun MfaGate(
                 onRetry = { attempt += 1 },
                 variant = LoadErrorVariant.Card,
             )
-            TextButton(onClick = onSignOut) { Text(t("auth.signOut")) }
+            SecondaryButton(onClick = onSignOut, compact = true) { Text(t("auth.signOut")) }
             return@Column
         }
 
@@ -242,7 +241,7 @@ fun MfaGate(
 
         if (current is GateStep.Enrol) {
             Spacer(Modifier.height(16.dp))
-            OutlinedButton(
+            SecondaryButton(
                 onClick = {
                     // The mobile answer to "scan this QR with this phone": a code
                     // shown ON the device that would have to scan it is useless.
@@ -333,7 +332,7 @@ fun MfaGate(
         // at enrolment, so a person who has not enrolled has none to burn.
         if (current !is GateStep.Enrol) {
             Spacer(Modifier.height(4.dp))
-            TextButton(onClick = {
+            SecondaryButton(compact = true, onClick = {
                 step = if (current is GateStep.Recovery) GateStep.Challenge else GateStep.Recovery
                 code = ""
                 error = null
@@ -349,6 +348,6 @@ fun MfaGate(
         }
         // Sign-out stays reachable on every gate in this app (#207): a person
         // who can satisfy neither path must still be able to get out.
-        TextButton(onClick = onSignOut) { Text(t("auth.signOut")) }
+        SecondaryButton(onClick = onSignOut, compact = true) { Text(t("auth.signOut")) }
     }
 }

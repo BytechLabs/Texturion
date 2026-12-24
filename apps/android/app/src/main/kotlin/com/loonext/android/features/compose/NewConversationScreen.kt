@@ -1,7 +1,9 @@
 package com.loonext.android.features.compose
 
 import com.loonext.android.features.contacts.Nanp as ContactNanp
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
@@ -40,11 +42,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -585,17 +585,9 @@ private fun NewConversationLoaded(
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        Text(
-                            t("thread.templates"),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier
-                                .clickable { templatePickerOpen = true }
-                                .padding(vertical = 2.dp),
-                        )
+                        SecondaryButton(onClick = { templatePickerOpen = true }, compact = true) {
+                            Text(t("thread.templates"))
+                        }
                     }
                     // #393: a plain draft about to be SIGNED needs the preview
                     // too, or the one case where the sent text differs from the
@@ -695,7 +687,7 @@ private fun NewConversationLoaded(
                     .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
             )
         }
-        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+        AppSnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (templatePickerOpen) {

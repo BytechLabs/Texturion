@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import android.content.ClipData
@@ -62,7 +63,6 @@ import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -544,8 +544,8 @@ fun SettingsHome(
                 }
             }
         }
-        SnackbarHost(
-            hostState = snackbar,
+        AppSnackbarHost(
+            state = snackbar,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }

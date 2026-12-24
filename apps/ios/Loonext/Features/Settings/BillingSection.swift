@@ -507,12 +507,7 @@ private struct PlanCard: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(t("settings.planFairUse")) {
-                    openExternal(fairUseUrl)
-                }
-                .font(.subheadline)
-                .buttonStyle(.borderless)
-                .padding(.top, 6)
+                LinkButton(t("settings.planFairUse")) { openExternal(fairUseUrl) }
                 nextBillLine
                 if canManage && company.pending_plan == "starter",
                    let date = TimestampFormat.longDate(company.pending_plan_effective_at, locale: appLocale) {
@@ -1307,9 +1302,8 @@ private struct OffRampCard: View {
                             ) {
                                 Task { await save(trimmed) }
                             }
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
-                            .buttonStyle(.plain)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(busy || trimmed.isEmpty || trimmed == (saved ?? ""))
 
                             if saved != nil {
@@ -1317,9 +1311,8 @@ private struct OffRampCard: View {
                                     draft = ""
                                     Task { await save(nil) }
                                 }
-                                .font(.golos(13, weight: .semibold))
-                                .foregroundStyle(BrandColor.muted600)
-                                .buttonStyle(.plain)
+                                .buttonStyle(.secondary)
+                                .controlSize(.small)
                                 .disabled(busy)
                             }
                         }
@@ -2136,7 +2129,7 @@ private struct WinbackNote: View {
             if let offer {
                 VStack(alignment: .leading, spacing: 0) {
                     CancellationAnswerText(offer: offer)
-                    HStack(spacing: 16) {
+                    WrappingRows(spacing: 8) {
                         if let action = offer.action, let label = offer.actionLabel {
                             control(action, label: label)
                         }
@@ -2144,12 +2137,8 @@ private struct WinbackNote: View {
                             waveAway()
                         } label: {
                             Text(t("settings.winbackNoThanks"))
-                                .font(.golos(13, weight: .semibold))
-                                .foregroundStyle(BrandColor.muted600)
-                                .padding(.vertical, 8)
-                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.secondary)
                     }
                     .padding(.top, 6)
                     InlineError(error)

@@ -33,9 +33,9 @@ import com.loonext.android.features.settings.NumberPick
 import com.loonext.android.features.settings.PortabilityCheck
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.shell.RootState
-import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RefreshBox
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.contentMaxWidth
 
 /** A number at another carrier, checked and ready to bring over. */
@@ -150,7 +150,7 @@ internal fun SetupPage(
                 if (onBack != null) {
                     PaperIconButton(Icons.AutoMirrored.Outlined.ArrowBack, t("common.back"), onClick = onBack)
                 }
-                LinkButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterEnd), flush = true) {
+                SecondaryButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterEnd), compact = true) {
                     Text(t("shell.signOut"))
                 }
             }

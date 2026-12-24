@@ -414,10 +414,9 @@ private struct NewConversationLoaded: View {
                         templatePickerOpen = true
                     } label: {
                         Text(t("thread.templates"))
-                            .font(.golos(11.5, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
                     .accessibilityLabel(t("thread.savedReplies"))
                 }
                 .padding(.top, 8)

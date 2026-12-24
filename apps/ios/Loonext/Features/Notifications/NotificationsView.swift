@@ -114,10 +114,9 @@ struct NotificationsView: View {
                     model.markAllRead()
                 } label: {
                     Text(AppStrings.translate(appLocale, "inbox.notifReadAll"))
-                        .font(.golos(11.5, weight: .bold))
-                        .foregroundStyle(model.hasUnread ? BrandColor.olive : BrandColor.muted300)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .disabled(!model.hasUnread)
             }
             .padding(.horizontal, 18)
@@ -168,10 +167,9 @@ struct NotificationsView: View {
                                             : "inbox.notifShowOlder"
                                     )
                                 )
-                                    .font(.golos(12, weight: .semibold))
-                                    .foregroundStyle(BrandColor.olive)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                             .disabled(model.loadingMore)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)

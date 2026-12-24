@@ -132,7 +132,7 @@ struct ReminderRulesCard: View {
                     .buttonStyle(.filled)
                     .disabled(saving)
                 Button(t("settingsMore.discard")) { draft = saved }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.secondary)
             }
         }
     }
@@ -242,8 +242,8 @@ private struct ReminderRuleRow: View {
 
                 if canEdit {
                     Button(t("settingsMore.remove"), role: .destructive, action: onRemove)
-                        .buttonStyle(.plain)
-                        .font(.footnote)
+                        .buttonStyle(.secondary(BrandColor.destructive))
+                        .controlSize(.small)
                 }
             }
 
