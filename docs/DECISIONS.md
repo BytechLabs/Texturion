@@ -10082,8 +10082,8 @@ have no "from".
 The source conversation's one-line summary (`conversation_events` `task_*`) is
 unchanged and is still written by the same RPCs.
 
-**Comments live on the task.** `task_comments` holds a member's comment (1 to
-4,000 characters), soft-deleted, with `edited_at`. Only the author edits one; the
+**Comments live on the task.** `task_comments` holds a member's comment (up
+to 4,000 characters, or none when it is only files), soft-deleted, with `edited_at`. Only the author edits one; the
 author or an owner or admin deletes it (the rule for deleting a task). There is
 no separate delete capability to check. A message task still shows the thread
 notes it was promoted from, and its composer still posts a note in the thread:

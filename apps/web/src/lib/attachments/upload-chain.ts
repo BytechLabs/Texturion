@@ -14,7 +14,7 @@ import type { Translate } from '@/i18n/translate';
 export interface StagedUploadResult {
   uploaded: number;
   /** Files that didn't make it, each with the plain API sentence. */
-  failed: { name: string; message: string }[];
+  failed: { file: File; name: string; message: string }[];
 }
 
 /**
@@ -37,6 +37,7 @@ export async function uploadFilesSequentially(
       uploaded += 1;
     } catch (error) {
       failed.push({
+        file,
         name: file.name || "file",
         // The uploader's own sentence when it threw one — for an `ApiError`
         // that is the server's, which SPEC §7 already writes per code. Ours

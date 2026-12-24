@@ -1,6 +1,7 @@
+import type { MessageKey } from "@/i18n/translate";
 import type { Task } from "@/lib/api/types";
 
-import { dayKey } from "./day-keys";
+import { dayKey, mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
 import type { TaskWhen } from "./task-when";
 
 /** A due date on the reader's own clock. Without a time it's any time that day. */
@@ -8,6 +9,21 @@ export interface TaskDue {
   day: string;
   /** "09:30" */
   time: string | null;
+}
+
+/** The days people pick most, offered wherever a due date can change. */
+export function quickDueDays(now: Date): { label: MessageKey; day: string }[] {
+  const today = dayKey(now);
+  return [
+    { label: "tasks.today", day: today },
+    { label: "tasks.tomorrow", day: shiftDay(today, 1) },
+    { label: "tasks.nextWeek", day: shiftDay(mondayOf(today), WEEK_DAYS) },
+  ];
+}
+
+/** Keeps the time, unless it has already passed on that day. */
+export function dueOnDay(day: string, time: string | null, now: Date): TaskDue {
+  return { day, time: time && new Date(`${day}T${time}`) > now ? time : null };
 }
 
 export function sameDue(a: TaskDue | null, b: TaskDue | null): boolean {

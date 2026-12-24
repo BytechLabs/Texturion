@@ -217,7 +217,7 @@ class RecordActionsTest {
     ).visibleIds()
 
     @Test
-    fun `a task offers open, copy link, done, a due move and delete last`() {
+    fun `a task offers open, copy link, done, a due date and delete last`() {
         assertEquals(
             listOf("open", "copy-link", "done", "due", "delete"),
             task(MemberRole.OWNER, canOpen = true),
@@ -227,7 +227,16 @@ class RecordActionsTest {
     }
 
     @Test
-    fun `without access to its conversation a task offers no done and no due move`() {
+    fun `a due date can be removed only where there is one`() {
+        fun choices(hasDue: Boolean) =
+            taskActions(TaskActionsInput(false, true, true, true, true, hasDue = hasDue))
+                .single { it.id == "due" }.submenu.map { it.id }
+        assertEquals(listOf("Today", "Tomorrow", "NextWeek"), choices(hasDue = false))
+        assertEquals(listOf("Today", "Tomorrow", "NextWeek", "Remove"), choices(hasDue = true))
+    }
+
+    @Test
+    fun `without access to its conversation a task offers no done and no due date`() {
         assertEquals(listOf("copy-link", "delete"), task(MemberRole.OWNER, canOpen = false, hasAccess = false))
         assertEquals(listOf("copy-link"), task(MemberRole.MEMBER, canOpen = false, hasAccess = false))
     }
@@ -310,13 +319,12 @@ class RecordActionsTest {
             messageActions(message(), viewer(MemberRole.OWNER)) +
             messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER)) +
             callActions(CallActionsInput(true, true, "+1", true, true)) +
-            taskActions(TaskActionsInput(false, true, true, true, true, confirmed = false, following = false, canLink = true)) +
+            taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, confirmed = false, following = false, canLink = true)) +
             contactActions(ContactActionsInput(true, false, false, false, true, true, canExport = true)) +
             scheduledActions()
         val keys = everything.map { it.labelKey } +
             everything.flatMap { it.submenu }.mapNotNull { it.labelKey } +
-            MUTE_CHOICES.mapNotNull { it.labelKey } +
-            TASK_DUE_MOVES.mapNotNull { it.labelKey }
+            MUTE_CHOICES.mapNotNull { it.labelKey }
         for (locale in listOf("en", MessageLocale.FR_CA)) {
             for (key in keys.toSet()) {
                 val text = AppStrings.translate(locale, key)

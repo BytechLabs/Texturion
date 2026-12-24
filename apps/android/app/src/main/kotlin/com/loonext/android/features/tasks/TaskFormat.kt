@@ -1,9 +1,9 @@
 package com.loonext.android.features.tasks
 
+import com.loonext.android.core.time.parseServerTime
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import com.loonext.android.core.time.TimestampFormat
@@ -27,12 +27,8 @@ const val TASK_SEARCH_MAX = 200
  */
 fun parseInstant(iso: String?): Instant? {
     if (iso == null) return null
-    return runCatching { OffsetDateTime.parse(iso).toInstant() }
-        .recoverCatching { Instant.parse(iso) }
-        .recoverCatching {
-            LocalDateTime.parse(iso).atZone(ZoneId.systemDefault()).toInstant()
-        }
-        .getOrNull()
+    return parseServerTime(iso)
+        ?: runCatching { LocalDateTime.parse(iso).atZone(ZoneId.systemDefault()).toInstant() }.getOrNull()
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.loonext.android.features.thread
 
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import android.content.Context
 import androidx.compose.foundation.background
@@ -81,9 +82,6 @@ internal fun writeCatchUpAnswered(context: Context, conversationId: String, mess
         .apply()
 }
 
-private fun instantMs(iso: String): Long? =
-    runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrNull()
-
 /**
  * The newest customer-visible message somebody else sent. The hint comes back
  * when this changes: the member's own reply is not news they need a recap of.
@@ -95,7 +93,7 @@ internal fun newestNotMineId(messages: List<Message>, meUserId: String): String?
                 it.sent_by_user_id != meUserId
         }
         .maxWithOrNull(
-            compareBy<Message>({ instantMs(it.created_at) ?: Long.MIN_VALUE }, { it.id }),
+            compareBy<Message>({ parseServerTime(it.created_at)?.toEpochMilli() ?: Long.MIN_VALUE }, { it.id }),
         )
         ?.id
 

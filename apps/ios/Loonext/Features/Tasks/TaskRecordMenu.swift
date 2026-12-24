@@ -7,19 +7,11 @@ func taskLink(origin: URL, taskId: String) -> String {
     return "\(origin.absoluteString)/tasks?task=\(encoded)"
 }
 
-/// The new due instant for a relative move, keeping the time of day: the move changes
-/// the date and leaves the appointment time alone. A task with no due date moves from
-/// `now`.
-func movedDueAt(
-    _ dueAt: String?,
-    days: Int,
-    now: Date = Date(),
-    calendar: Calendar = .current,
-    timeZone: TimeZone = .current
-) -> String {
-    let from = parseWireTimestamp(dueAt) ?? now
-    let next = calendar.date(byAdding: .day, value: days, to: from) ?? from
-    return encodeDueAt(next, timeZone: timeZone)
+/// What a menu choice makes of a due date, as the API takes it.
+func dueFields(_ choice: DueChoice, for task: TaskItem, now: Date = Date()) -> [String: JSONValue] {
+    let day = quickDueDays(from: taskDateKey(now)).first { $0.choice == choice }?.day
+    let time = TaskDue(dueOn: task.due_on, dueAt: task.due_at)?.at
+    return taskDueFields(day.map { TaskDue.on($0, keeping: time, now: now) })
 }
 
 /// #712: a task row's action menu. The task list provides it in the environment; a row
@@ -110,6 +102,8 @@ final class TaskMenuController {
                 canDelete: canDelete,
                 canOpen: true,
                 canCopyLink: true,
+                movesDue: !hasVisitAhead(task, now: Date()),
+                hasDue: task.due_on != nil || task.due_at != nil,
                 allowedActions: task.allowed_actions
             )
         )
@@ -125,16 +119,16 @@ final class TaskMenuController {
         case TaskActionId.done:
             onToggleDone(task, !task.done)
         case TaskActionId.due:
-            guard let days = subId.flatMap({ Int($0) }) else { return }
+            guard let choice = subId.flatMap(DueChoice.init(rawValue:)) else { return }
             Haptics.tap()
-            let next = movedDueAt(task.due_at, days: days)
+            let fields = dueFields(choice, for: task)
             let scope = taskNeedsScope(task.repeatRule) ? "this" : nil
             Task {
                 do {
                     try await api.update(
                         companyId: companyId,
                         taskId: task.id,
-                        body: taskDueBody(next),
+                        body: .object(fields),
                         scope: scope
                     )
                     onChanged()
