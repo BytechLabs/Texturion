@@ -1936,8 +1936,6 @@ extension TaskItem {
             addr_postal_code: addr_postal_code,
             addr_country: addr_country,
             addr_provenance: addr_provenance,
-            lat: lat,
-            lng: lng,
             source: source,
             call: call,
             priority: priority,
