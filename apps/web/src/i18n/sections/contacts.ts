@@ -285,7 +285,7 @@ export const contactsEn = {
     "They disappear from your contact list. Conversations and messages stay, " +
     "and a customer comes back automatically if they text you again.",
   bulkDeleteConfirm: "Delete {count}",
-  bulkDeleted: "Deleted {count}.",
+  bulkDeleted: "{count} customers moved to Trash",
 
   // ── This customer's history, as a document ──────────────────────────────
   exportHistoryAction: "Export their messages",
@@ -772,7 +772,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
     "messages restent, et un client revient automatiquement s'il vous écrit " +
     "de nouveau.",
   bulkDeleteConfirm: "Supprimer {count}",
-  bulkDeleted: "{count} client(s) supprimé(s).",
+  bulkDeleted: "{count} clients mis à la corbeille",
 
   // ── L'historique de ce client, en document ──────────────────────────────
   exportHistoryAction: "Exporter ses messages",

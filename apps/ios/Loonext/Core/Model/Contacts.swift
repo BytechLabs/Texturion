@@ -299,6 +299,11 @@ struct DuplicatePair: Codable, Sendable, Identifiable {
     var id: String { "\(contact_a):\(contact_b)" }
 }
 
+/// The contacts a bulk change really changed.
+struct ContactBulkResult: Decodable, Sendable {
+    let applied: [BulkAppliedRow]
+}
+
 /// #246: what a merge actually did, so the confirmation can say it back.
 struct ContactMergeResult: Codable, Sendable {
     @Default<DefaultFalse> var merged: Bool

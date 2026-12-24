@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.severalContactsTitle" to "Change several contacts at once on your phone",
+        "whatsNew.severalContactsBody" to "Hold a contact, tap the others, then tag, export, merge or delete them together. Undo is there if you pick the wrong ones, and now on the website too when you delete several.",
         "whatsNew.filesOnThePhoneTitle" to "Add and delete files from your phone",
         "whatsNew.filesOnThePhoneBody" to "Add photos and files to a note you already saved, and delete a wrong one from a note or task. Task photos now open inside the app, with zoom.",
         "whatsNew.inboxOnThePhoneTitle" to "Do more from your phone's inbox",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.tasksOneListBody" to "Your tasks are in one list, soonest first. Search by customer or address, and get directions to every stop in a teammate’s day. This replaces the board, calendar, map and saved views.",
         "whatsNew.plannerOneWeekTitle" to "A simpler Planner",
         "whatsNew.plannerOneWeekBody" to "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo.",
-        "whatsNew.bookedPeopleAssignedTitle" to "Booking someone puts the task on their list",
-        "whatsNew.bookedPeopleAssignedBody" to "Book a teammate in Planner and the task shows up in their For you and My work, with the time they need to be there.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.severalContactsTitle" to "Modifiez plusieurs clients à la fois sur votre téléphone",
+        "whatsNew.severalContactsBody" to "Maintenez un client, touchez les autres, puis étiquetez, exportez, fusionnez ou supprimez-les ensemble. Vous pouvez annuler, et maintenant aussi sur le site quand vous en supprimez plusieurs.",
         "whatsNew.filesOnThePhoneTitle" to "Ajoutez et supprimez des fichiers sur votre téléphone",
         "whatsNew.filesOnThePhoneBody" to "Ajoutez des photos et des fichiers à une note déjà enregistrée, et supprimez-en un d'une note ou d'une tâche. Les photos d'une tâche s'ouvrent maintenant dans l'app, avec zoom.",
         "whatsNew.inboxOnThePhoneTitle" to "Faites-en plus dans la boîte de réception du téléphone",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.tasksOneListBody" to "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou adresse et obtenez l’itinéraire de la journée. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
         "whatsNew.plannerOneWeekTitle" to "Un planificateur plus simple",
         "whatsNew.plannerOneWeekBody" to "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler.",
-        "whatsNew.bookedPeopleAssignedTitle" to "Planifier quelqu’un ajoute la tâche à sa liste",
-        "whatsNew.bookedPeopleAssignedBody" to "Planifiez un collègue dans le Planificateur et la tâche apparaît dans Pour vous et Mon travail, avec l’heure à laquelle il doit y être.",
     )
 }

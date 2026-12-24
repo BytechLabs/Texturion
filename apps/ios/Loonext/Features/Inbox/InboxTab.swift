@@ -3066,28 +3066,6 @@ private struct BulkSelectionBar: View {
     }
 }
 
-/// One pill in the bulk bar. Extracted because three inline button styles in a
-/// stack is where swiftc's type checker starts giving up on this file.
-@MainActor
-private struct BulkActionButton: View {
-    let title: String
-    let disabled: Bool
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(BrandColor.paper, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-    }
-}
-
 // MARK: - #280 saved views
 
 /// #711: the Views menu's model and the applied-filter chips. The menu itself, and

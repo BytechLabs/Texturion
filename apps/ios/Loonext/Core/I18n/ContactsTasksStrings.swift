@@ -526,7 +526,22 @@ enum ContactsTasksStrings {
             "contactsTasks.nothingWasImported": "Nothing was imported",
             "contactsTasks.noContactsAddedOrChanged":
                 " · no contacts were added or changed",
+            "contactsTasks.contactsExported": "Contacts exported.",
             "contactsTasks.exportFailed": "The export didn't go through. Try again.",
+
+            // Several contacts at once
+            "contactsTasks.selectContact": "Select",
+            "contactsTasks.contactsSelected": "{count} selected",
+            "contactsTasks.selectAllContacts": "Select all {count}",
+            "contactsTasks.contactsTaggedOne": "{tag} added to 1 contact.",
+            "contactsTasks.contactsTaggedMany": "{tag} added to {count} contacts.",
+            "contactsTasks.contactsUntaggedOne": "{tag} removed from 1 contact.",
+            "contactsTasks.contactsUntaggedMany": "{tag} removed from {count} contacts.",
+            "contactsTasks.deleteContactsTitle": "Delete {count} contacts?",
+            "contactsTasks.deleteContactsBody":
+                "They disappear from your contact list. Conversations and messages "
+                    + "stay, and a contact comes back automatically if they text you again.",
+            "contactsTasks.contactsDeletedMany": "{count} contacts moved to Trash",
             "contactsTasks.fileUnreadable": "Couldn't read that file. Try again.",
 
             // THE CLAIM, copied from web's `consentLabelFile` through Android's
@@ -1319,7 +1334,23 @@ enum ContactsTasksStrings {
             "contactsTasks.nothingWasImported": "Rien n'a été importé",
             "contactsTasks.noContactsAddedOrChanged":
                 " · aucun client n'a été ajouté ni modifié",
+            "contactsTasks.contactsExported": "Clients exportés.",
             "contactsTasks.exportFailed": "L'exportation n'a pas abouti. Réessayez.",
+
+            // Plusieurs clients à la fois
+            "contactsTasks.selectContact": "Sélectionner",
+            "contactsTasks.contactsSelected": "Sélection : {count}",
+            "contactsTasks.selectAllContacts": "Tout sélectionner ({count})",
+            "contactsTasks.contactsTaggedOne": "Étiquette {tag} ajoutée à 1 client.",
+            "contactsTasks.contactsTaggedMany": "Étiquette {tag} ajoutée à {count} clients.",
+            "contactsTasks.contactsUntaggedOne": "Étiquette {tag} retirée de 1 client.",
+            "contactsTasks.contactsUntaggedMany": "Étiquette {tag} retirée de {count} clients.",
+            "contactsTasks.deleteContactsTitle": "Supprimer {count} clients ?",
+            "contactsTasks.deleteContactsBody":
+                "Ils disparaissent de votre liste de clients. Les conversations et les "
+                    + "textos restent, et un client revient automatiquement s'il vous texte "
+                    + "de nouveau.",
+            "contactsTasks.contactsDeletedMany": "{count} clients déplacés dans la corbeille",
             "contactsTasks.fileUnreadable": "Impossible de lire ce fichier. Réessayez.",
 
             // LA déclaration : sa formulation est ce qui autorise l'envoi.
