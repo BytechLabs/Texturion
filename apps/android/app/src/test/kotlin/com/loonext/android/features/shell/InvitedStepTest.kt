@@ -1,0 +1,74 @@
+package com.loonext.android.features.shell
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.loonext.android.core.model.Invite
+import com.loonext.android.core.model.Me
+import com.loonext.android.ui.theme.LoonextTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h640dp")
+class InvitedStepTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val invite = Invite(
+        id = "i1",
+        company_id = "c1",
+        email = "jo@example.test",
+        role = "member",
+        invited_by = "u2",
+        expires_at = "2027-01-01T00:00:00Z",
+        created_at = "2026-12-23T00:00:00Z",
+        company_name = "Harbour Painting",
+    )
+    private val joined = mutableListOf<Pair<String, String>>()
+
+    private fun show(name: String, failure: String? = null) {
+        val step = RootState.NeedsWorkspace(
+            me = Me(user_id = "u1", display_name = name, memberships = emptyList()),
+            invites = listOf(invite),
+            joinFailure = failure,
+        )
+        compose.setContent {
+            LoonextTheme {
+                InvitedStep(step, onJoin = { invite, name -> joined += invite.id to name }, onRefresh = {}, onSignOut = {})
+            }
+        }
+    }
+
+    @Test
+    fun joinsInOneTapWhenTheirNameIsKnown() {
+        show(name = "Jo Painter")
+        compose.onNodeWithText("Your name").assertDoesNotExist()
+        compose.onNodeWithText("Join Harbour Painting").performClick()
+        compose.runOnIdle { assertEquals(listOf("i1" to "Jo Painter"), joined) }
+    }
+
+    @Test
+    fun asksForAMissingNameFirst() {
+        show(name = "")
+        compose.onNodeWithText("Join Harbour Painting").assertIsNotEnabled()
+        compose.onNodeWithText("Your name").performTextInput(" Jo Painter ")
+        compose.onNodeWithText("Join Harbour Painting").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf("i1" to "Jo Painter"), joined) }
+    }
+
+    @Test
+    fun saysWhyJoiningFailed() {
+        show(name = "Jo Painter", failure = "This invite is no longer valid.")
+        compose.onNodeWithText("This invite is no longer valid.").assertIsDisplayed()
+    }
+}

@@ -13,10 +13,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -117,6 +113,7 @@ import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.settings.TrashScreen
 import com.loonext.android.ui.common.LocalOpenTrash
 import com.loonext.android.features.shell.AccountSheet
+import com.loonext.android.features.shell.InvitedStep
 import com.loonext.android.features.shell.MainShell
 import com.loonext.android.features.auth.MfaGate
 import com.loonext.android.features.shell.RootState
@@ -125,6 +122,7 @@ import com.loonext.android.features.shell.ShellContent
 import com.loonext.android.features.shell.ShellCounts
 import com.loonext.android.features.shell.readShellData
 import com.loonext.android.features.shell.selectedPhoneLine
+import com.loonext.android.features.shell.SetupStep
 import com.loonext.android.features.shell.ShellTab
 import com.loonext.android.features.shell.WorkspaceMenu
 import com.loonext.android.features.tasks.TaskNoticeHost
@@ -142,7 +140,6 @@ import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.CenteredLoading
 import com.loonext.android.ui.common.LocalWindowSizeClass
 import com.loonext.android.ui.common.MainActionButton
-import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
@@ -521,14 +518,23 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
         }
 
         is RootState.NeedsWorkspace -> PreShellHost {
-            ExternalStep(
-                headline = t("shell.setupWorkspaceTitle"),
-                body = t("shell.setupWorkspaceBody"),
-                cta = t("shell.setupWorkspaceAction"),
-                url = "$APP_ORIGIN/onboarding",
-                onRefresh = root::retry,
-                onSignOut = root::signOut,
-            )
+            if (current.invites.isEmpty()) {
+                ExternalStep(
+                    headline = t("shell.setupWorkspaceTitle"),
+                    body = t("shell.setupWorkspaceBody"),
+                    cta = t("shell.setupWorkspaceAction"),
+                    url = "$APP_ORIGIN/onboarding",
+                    onRefresh = root::retry,
+                    onSignOut = root::signOut,
+                )
+            } else {
+                InvitedStep(
+                    step = current,
+                    onJoin = root::join,
+                    onRefresh = root::retry,
+                    onSignOut = root::signOut,
+                )
+            }
         }
 
         is RootState.NeedsCheckout -> PreShellHost {
@@ -1456,40 +1462,19 @@ internal fun ExternalStep(
     onSignOut: () -> Unit,
 ) {
     val context = LocalContext.current
-    // #180: centre the interstitial when there is room, but let it scroll on a
-    // short/landscape viewport so the CTA and Sign out never fall off-screen.
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val viewportHeight = maxHeight
-        RefreshBox(
-            isRefreshing = false,
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = viewportHeight)
-                    .verticalScroll(rememberScrollState())
-                    .contentMaxWidth(460.dp)
-                    .padding(horizontal = 28.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(headline, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
-                )
-                Button(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                }) { Text(cta) }
-                TextButton(onClick = onRefresh) { Text(t("shell.externalStepDone")) }
-                TextButton(onClick = onSignOut) { Text(t("shell.signOut")) }
-            }
-        }
+    SetupStep(headline, onRefresh) {
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 20.dp),
+        )
+        Button(onClick = {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        }) { Text(cta) }
+        TextButton(onClick = onRefresh) { Text(t("shell.checkAgain")) }
+        TextButton(onClick = onSignOut) { Text(t("shell.signOut")) }
     }
 }
 

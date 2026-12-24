@@ -4,6 +4,7 @@ import com.loonext.android.core.roles.SelfDowngrade
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.auth.await
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.AcceptedInvite
 import com.loonext.android.core.model.BillingModules
 import com.loonext.android.core.model.ChangePlanResult
 import com.loonext.android.core.model.CompanyView
@@ -600,6 +601,12 @@ class SettingsRepository(
     suspend fun resendInvite(companyId: String, inviteId: String) {
         api.post<Invite>("/v1/invites/$inviteId/resend", companyId = companyId)
     }
+
+    /** The signed-in person's own open invites, from every company. */
+    suspend fun myInvites(): Page<Invite> = api.get("/v1/invites/mine", companyId = null)
+
+    suspend fun acceptInvite(inviteId: String): AcceptedInvite =
+        api.post("/v1/invites/accept", mapOf("invite_id" to inviteId), companyId = null)
 
     suspend fun revokeInvite(companyId: String, inviteId: String) {
         api.delete("/v1/invites/$inviteId", companyId = companyId)

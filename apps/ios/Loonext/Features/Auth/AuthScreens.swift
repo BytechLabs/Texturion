@@ -671,14 +671,14 @@ private struct ForgotForm: View {
 
 // MARK: - Form pieces
 
-private enum AuthFieldKind {
+enum AuthFieldKind {
     case name
     case email
     case password
     case newPassword
 }
 
-private struct AuthField: View {
+struct AuthField: View {
     let title: String
     @Binding var text: String
     let kind: AuthFieldKind

@@ -222,11 +222,13 @@ export function useRevokeInvite() {
 /**
  * GET /v1/invites/mine — company-exempt (#109): the caller's own PENDING
  * invites across all companies, matched server-side on their confirmed email.
- * Powers the in-app "you've been invited — Join" banner.
+ * Powers the in-app "you've been invited — Join" banner and the first screen of
+ * onboarding.
  */
-export function useMyInvites() {
+export function useMyInvites(enabled = true) {
   return useQuery({
     queryKey: keys.myInvites,
+    enabled,
     queryFn: () => apiFetch<{ data: MyInvite[] }>("/v1/invites/mine"),
     // The banner is ambient — a gentle refetch cadence, no realtime needed.
     staleTime: 60_000,

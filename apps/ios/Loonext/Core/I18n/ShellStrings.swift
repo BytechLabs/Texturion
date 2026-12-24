@@ -158,10 +158,10 @@ enum ShellStrings {
                 "That code didn't match. Check your app and try the next one.",
 
             // ── The two signed-in interstitials the web still owns ────────────
-            "shell.needsWorkspaceTitle": "Let's set up your workspace",
+            "shell.needsWorkspaceTitle": "Set up your business",
             "shell.needsWorkspaceBody":
-                "Workspace creation and checkout live on the web for now. "
-                + "Create yours at app.loonext.com, then come back and refresh.",
+                "Choose your number and plan on the web, then come back here.\n\n"
+                + "Joining a team? Sign in with the email your invite was sent to.",
             "shell.needsWorkspaceCta": "Open app.loonext.com",
             "shell.needsCheckoutTitle": "Finish setting up",
             "shell.regBusinessDetailsNeeded": "Enter your business details for US texting",
@@ -171,7 +171,12 @@ enum ShellStrings {
                 "Your workspace hasn't completed checkout yet. Finish on the web "
                 + "and your number, texting, and calling light up here.",
             "shell.needsCheckoutCta": "Finish checkout",
-            "shell.externalRefresh": "I've done this — refresh",
+            "shell.checkAgain": "Check again",
+            "shell.invitedTitle": "You're invited",
+            "shell.joinCompany": "Join {company}",
+            "shell.joining": "Joining…",
+            "shell.aLoonextWorkspace": "a Loonext workspace",
+            "shell.setUpOwnBusiness": "Set up my own business",
             /**
              * The bootstrap's own last resort, written where there is no view —
              * see `RootViewModel`. Every OTHER failure on that path renders the
@@ -641,11 +646,11 @@ enum ShellStrings {
             "shell.mfaCodeMismatch":
                 "Ce code ne correspond pas. Vérifiez votre application et essayez le suivant.",
 
-            "shell.needsWorkspaceTitle": "Configurons votre espace de travail",
+            "shell.needsWorkspaceTitle": "Configurez votre entreprise",
             "shell.needsWorkspaceBody":
-                "La création de l'espace de travail et le paiement se font sur le "
-                + "Web pour l'instant. Créez le vôtre sur app.loonext.com, puis "
-                + "revenez et actualisez.",
+                "Choisissez votre numéro et votre forfait sur le Web, puis revenez ici.\n\n"
+                + "Vous rejoignez une équipe ? Connectez-vous avec l'adresse courriel "
+                + "à laquelle votre invitation a été envoyée.",
             "shell.needsWorkspaceCta": "Ouvrir app.loonext.com",
             "shell.needsCheckoutTitle": "Terminer la configuration",
             "shell.regBusinessDetailsNeeded": "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
@@ -656,7 +661,12 @@ enum ShellStrings {
                 + "Terminez sur le Web et votre numéro, les textos et les appels "
                 + "s'activeront ici.",
             "shell.needsCheckoutCta": "Terminer le paiement",
-            "shell.externalRefresh": "C'est fait — actualiser",
+            "shell.checkAgain": "Vérifier de nouveau",
+            "shell.invitedTitle": "Vous êtes invité",
+            "shell.joinCompany": "Rejoindre {company}",
+            "shell.joining": "Adhésion…",
+            "shell.aLoonextWorkspace": "un espace de travail Loonext",
+            "shell.setUpOwnBusiness": "Configurer ma propre entreprise",
             "shell.bootstrapFailed": "Impossible de charger votre espace de travail.",
 
             "shell.navForYou": "Pour vous",

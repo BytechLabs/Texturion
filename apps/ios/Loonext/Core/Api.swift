@@ -47,6 +47,19 @@ struct MeApi: Sendable {
         )
     }
 
+    /// The signed-in person's own open invites, from every company.
+    func myInvites() async throws -> [Invite] {
+        let invites: Page<Invite> = try await api.get("/v1/invites/mine")
+        return invites.data
+    }
+
+    func acceptInvite(_ inviteId: String) async throws -> AcceptedInvite {
+        try await api.post(
+            "/v1/invites/accept",
+            body: JSONValue.object(["invite_id": .string(inviteId)])
+        )
+    }
+
     /// #228: the language THIS member reads the app in.
     ///
     /// `nil` is sent as a JSON null rather than omitted, and the difference is

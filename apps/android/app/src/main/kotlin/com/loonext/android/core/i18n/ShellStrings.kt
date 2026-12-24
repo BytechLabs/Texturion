@@ -204,10 +204,10 @@ object ShellStrings : AppStrings.Section {
          * either language — somebody reads it out of the button and into a
          * browser.
          */
-        "shell.setupWorkspaceTitle" to "Let's set up your workspace",
+        "shell.setupWorkspaceTitle" to "Set up your business",
         "shell.setupWorkspaceBody" to
-            "Workspace creation and checkout live on the web for now. " +
-            "Create yours at app.loonext.com, then come back and pull to refresh.",
+            "Choose your number and plan on the web, then come back here.\n\n" +
+            "Joining a team? Sign in with the email your invite was sent to.",
         "shell.setupWorkspaceAction" to "Open app.loonext.com",
         "shell.finishSetupTitle" to "Finish setting up",
         "shell.finishSetupBody" to
@@ -217,7 +217,13 @@ object ShellStrings : AppStrings.Section {
         "shell.regBusinessDetailsNeeded" to "Enter your business details for US texting",
         "shell.regTextingDetailsNeeded" to "Finish your US texting setup",
         "shell.regFinishRegistration" to "Continue setup",
-        "shell.externalStepDone" to "I've done this — refresh",
+        "shell.checkAgain" to "Check again",
+
+        "shell.invitedTitle" to "You're invited",
+        "shell.joinCompany" to "Join {company}",
+        "shell.joining" to "Joining…",
+        "shell.aLoonextWorkspace" to "a Loonext workspace",
+        "shell.setUpOwnBusiness" to "Set up my own business",
 
         /*
          * ── The update notice, and the floor (#339) ───────────────────────────
@@ -512,11 +518,11 @@ object ShellStrings : AppStrings.Section {
         "shell.newConversation" to "Nouvelle conversation",
 
         // ── The two signed-in interstitials ───────────────────────────────────
-        "shell.setupWorkspaceTitle" to "Configurons votre espace de travail",
+        "shell.setupWorkspaceTitle" to "Configurez votre entreprise",
         "shell.setupWorkspaceBody" to
-            "La création d'un espace de travail et le paiement se font sur le " +
-            "web pour l'instant. Créez le vôtre à app.loonext.com, puis revenez " +
-            "ici et tirez vers le bas pour actualiser.",
+            "Choisissez votre numéro et votre forfait sur le web, puis revenez ici.\n\n" +
+            "Vous rejoignez une équipe ? Connectez-vous avec l'adresse courriel " +
+            "à laquelle votre invitation a été envoyée.",
         "shell.setupWorkspaceAction" to "Ouvrir app.loonext.com",
         "shell.finishSetupTitle" to "Terminer la configuration",
         "shell.finishSetupBody" to
@@ -526,7 +532,13 @@ object ShellStrings : AppStrings.Section {
         "shell.regBusinessDetailsNeeded" to "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
         "shell.regTextingDetailsNeeded" to "Terminez la configuration des textos vers les États-Unis",
         "shell.regFinishRegistration" to "Continuer la configuration",
-        "shell.externalStepDone" to "C'est fait — actualiser",
+        "shell.checkAgain" to "Vérifier de nouveau",
+
+        "shell.invitedTitle" to "Vous êtes invité",
+        "shell.joinCompany" to "Rejoindre {company}",
+        "shell.joining" to "Adhésion…",
+        "shell.aLoonextWorkspace" to "un espace de travail Loonext",
+        "shell.setUpOwnBusiness" to "Configurer ma propre entreprise",
 
         // ── The update notice, and the floor (#339) ───────────────────────────
         // Copied from web's `i18n/sections/shell.ts`, except the verb: web

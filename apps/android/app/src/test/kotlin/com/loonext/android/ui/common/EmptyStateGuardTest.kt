@@ -19,7 +19,7 @@ class EmptyStateGuardTest {
         roster = listOf(
             GuardException("features/calls/CallKit.kt", "centred box of text", 1, "The caller avatar's initials inside its ring, not a message."),
             GuardException("features/calls/InCallScreen.kt", "centred column of text", 1, "The dial pad's number readout and its caption."),
-            GuardException("MainActivity.kt", "centred column of text", 1, "The external-step interstitial: a headline, a body and three actions, not an empty state."),
+            GuardException("features/shell/SetupSteps.kt", "centred column of text", 1, "The setup screens: a headline and its actions, not an empty state."),
         ),
     )
 

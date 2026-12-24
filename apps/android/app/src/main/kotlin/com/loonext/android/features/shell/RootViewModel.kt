@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.UiLocale
+import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.SubscriptionStatus
@@ -16,6 +17,7 @@ import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.net.isTransient
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.core.realtime.RealtimeLifecycle
+import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -34,8 +36,14 @@ sealed interface RootState {
     data object Loading : RootState
     data object SignedOut : RootState
 
-    /** Signed in, zero memberships — workspace creation lives on web (checkout). */
-    data class NeedsWorkspace(val me: Me) : RootState
+    /** Signed in, zero memberships: join a team that invited them, or set up a business on the web. */
+    data class NeedsWorkspace(
+        val me: Me,
+        val invites: List<Invite> = emptyList(),
+        /** The invite being accepted. */
+        val joining: String? = null,
+        val joinFailure: String? = null,
+    ) : RootState
 
     /** Owner/admin with subscription_status incomplete — finish checkout on web. */
     data class NeedsCheckout(val me: Me, val companyId: String) : RootState
@@ -208,6 +216,25 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
+    fun join(invite: Invite, name: String) {
+        val step = _state.value as? RootState.NeedsWorkspace ?: return
+        if (step.joining != null) return
+        _state.value = step.copy(joining = invite.id, joinFailure = null)
+        viewModelScope.launch {
+            try {
+                if (name != step.me.display_name) graph.meRepo.updateDisplayName(name)
+                val joined = graph.settingsRepo.acceptInvite(invite.id)
+                graph.prefs.setActiveCompany(joined.company_id)
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                _state.value = step.copy(joining = null, joinFailure = cause.userMessage(uiLocale()))
+                return@launch
+            }
+            bootstrap()
+        }
+    }
+
     fun signOut() {
         viewModelScope.launch {
             // Drop the device push token while the bearer still works —
@@ -268,6 +295,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
                             // access-change signal uses.
                             viewModelScope.launch { reconnectRealtime() }
                         }
+                        recheckSetup()
                     }
 
                     Lifecycle.Event.ON_STOP -> {
@@ -293,6 +321,14 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
                 }
             },
         )
+    }
+
+    /** Setup happens in the browser, so coming back is when it may be done. */
+    private fun recheckSetup() {
+        val current = _state.value
+        val isWaiting = current is RootState.NeedsCheckout ||
+            (current is RootState.NeedsWorkspace && current.joining == null)
+        if (isWaiting) viewModelScope.launch { bootstrap() }
     }
 
     private suspend fun reconnectRealtime(): Boolean {
@@ -348,7 +384,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
             graph.prefs.setUiLocale(me.locale)
             if (me.memberships.isEmpty()) {
                 graph.sessionStore.forgetReadyWorkspace()
-                _state.value = RootState.NeedsWorkspace(me)
+                _state.value = RootState.NeedsWorkspace(me, pendingInvites())
                 return
             }
             val stored = graph.prefs.currentCompanyId()
@@ -510,6 +546,14 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
                 AppStrings.translate(uiLocale(), "shell.bootstrapFailed"),
             )
         }
+    }
+
+    private suspend fun pendingInvites(): List<Invite> = try {
+        graph.settingsRepo.myInvites().data
+    } catch (cause: CancellationException) {
+        throw cause
+    } catch (_: Exception) {
+        emptyList()
     }
 
     /**
