@@ -940,6 +940,7 @@ struct ShellView: View {
                     activeSheet = .settings
                 },
                 onSwitchWorkspace: { root.switchWorkspace($0) },
+                onOpenClosedWorkspace: { root.showClosedWorkspaces() },
                 onSignOut: { root.signOut() }
             )
         case .notifications:

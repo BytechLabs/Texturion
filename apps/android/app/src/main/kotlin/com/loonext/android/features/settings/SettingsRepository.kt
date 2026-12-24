@@ -385,6 +385,10 @@ class SettingsRepository(
         )
     }
 
+    /** Owner only, until the workspace is erased. */
+    suspend fun reopenWorkspace(companyId: String): ReopenedWorkspace =
+        api.post("/v1/company/reopen", companyId = companyId)
+
     // -- two-factor (#314) --------------------------------------------------
     //
     // Enrolment itself is SupabaseAuth's (GoTrue directly, the D8 boundary).

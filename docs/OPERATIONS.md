@@ -58,7 +58,6 @@ reliable defence.
 
 | Script | For | Notes |
 |---|---|---|
-| `reopen-workspace.mjs` | A workspace closed by mistake, inside the 30-day window | Restores the data. **Cannot restore the number** — see below |
 | `clear-spam-flag.mjs` | A real customer marked as spam (#342) | The company id is a filter, not a check, so it cannot reach across tenants |
 | `restore-member.mjs` | An offboarding that should not have happened (#383) | Comes back as `member`, never silently as `admin` |
 | `reset-registration.mjs` | A rejected 10DLC brand or campaign (#352) | Re-opens the wizard; **submits nothing to Telnyx** |
@@ -75,18 +74,12 @@ reliable defence.
 | `attribution-report.mjs` | Which marketing page produces customers — and is a new competitor page worth writing? (#296) | Read-only. Ranks on **activations**, not signups, using D12's definition. States coverage **above** the table, reports unattributed signups as their own row rather than dropping them, and refuses to rank a page below the cohort floor |
 | `referral-report.mjs` | Is word of mouth actually a channel, and what has it cost? (#288) | Read-only. Counts the whole funnel — recorded, earned (D12 activation, not signup), and each side's month issued — plus the free months given away and the referrers who are **owed and unpaid**: the new business has not stayed 30 days yet, or their own plan is paused, cancelled or already discounted. The daily `job:referral-months` pays them. Prints counts always and rates only past the floor, and says when a list is truncated |
 
-### The one promise that needs saying out loud
+### A workspace closed by mistake needs no script
 
-Closing a workspace **releases its phone number at Telnyx immediately**, on
-purpose: holding a number costs us money for a workspace that has asked to
-leave. Once released it is in the carrier's pool and may already belong to
-another business.
-
-So `reopen-workspace.mjs` restores everything except the thing customers ask
-about first. It prints that in red-flag terms rather than quietly reopening,
-because the customer needs to hear it from us in the same breath as "you're
-back" — not when a job text bounces. The product copy on the closure screen
-says the same thing before they confirm.
+The owner signs in on the website or in either app and presses **Reopen**, up to
+30 days after closing it (D206). Their numbers are held until then. If they can't
+sign in, help them do that: nobody else can reopen it. After the 30 days it is
+being erased and nothing brings it back.
 
 ### The floor is the one script that can hurt everybody at once
 

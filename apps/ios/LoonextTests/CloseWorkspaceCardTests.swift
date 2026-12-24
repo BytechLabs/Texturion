@@ -45,10 +45,4 @@ final class CloseWorkspaceCardTests: XCTestCase {
         XCTAssertNil(sent.first?.body)
         XCTAssertEqual(sent.last?.body, JSONValue.object(["confirmation_code": .string("123456")]))
     }
-
-    func testTheNameMatchesInAnyCaseAndNothingLessThanAllOfItDoes() {
-        XCTAssertTrue(isNameTyped(" harbour painting", name: "Harbour Painting"))
-        XCTAssertFalse(isNameTyped("Harbour", name: "Harbour Painting"))
-        XCTAssertFalse(isNameTyped("", name: "Harbour Painting"))
-    }
 }

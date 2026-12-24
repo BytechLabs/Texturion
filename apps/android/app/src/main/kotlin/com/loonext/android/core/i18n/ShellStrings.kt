@@ -206,6 +206,17 @@ object ShellStrings : AppStrings.Section {
         "shell.aLoonextWorkspace" to "a Loonext workspace",
         "shell.setUpOwnBusiness" to "Set up my own business",
 
+        "shell.workspaceClosed" to "Closed",
+        "shell.closedTitle" to "{name} is closed",
+        "shell.closedForOwner" to
+            "It will be erased on {date}. Until then you can reopen it and get everything " +
+            "back, phone numbers included.",
+        "shell.closedForCrew" to "The owner can reopen it until {date}. After that it is erased.",
+        "shell.closedPlanRenews" to "Your plan picks up where it left off and renews on {date}.",
+        "shell.reopenWorkspace" to "Reopen {name}",
+        "shell.reopening" to "Reopening…",
+        "shell.startNewWorkspace" to "Start a new workspace",
+
         /*
          * ── The update notice, and the floor (#339) ───────────────────────────
          *
@@ -507,6 +518,18 @@ object ShellStrings : AppStrings.Section {
         "shell.joining" to "Adhésion…",
         "shell.aLoonextWorkspace" to "un espace de travail Loonext",
         "shell.setUpOwnBusiness" to "Configurer ma propre entreprise",
+
+        "shell.workspaceClosed" to "Fermé",
+        "shell.closedTitle" to "{name} est fermé",
+        "shell.closedForOwner" to
+            "Cet espace de travail sera effacé le {date}. D’ici là, vous pouvez le rouvrir " +
+            "et tout retrouver, y compris vos numéros de téléphone.",
+        "shell.closedForCrew" to
+            "Le propriétaire peut le rouvrir jusqu’au {date}. Ensuite, il sera effacé.",
+        "shell.closedPlanRenews" to "Votre forfait reprend là où il en était et se renouvelle le {date}.",
+        "shell.reopenWorkspace" to "Rouvrir {name}",
+        "shell.reopening" to "Réouverture…",
+        "shell.startNewWorkspace" to "Créer un nouvel espace de travail",
 
         // ── The update notice, and the floor (#339) ───────────────────────────
         // Copied from web's `i18n/sections/shell.ts`, except the verb: web

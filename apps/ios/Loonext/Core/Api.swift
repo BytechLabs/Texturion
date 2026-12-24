@@ -60,6 +60,11 @@ struct MeApi: Sendable {
         )
     }
 
+    /// Owner only, until the workspace is erased.
+    func reopenWorkspace(_ companyId: String) async throws -> ReopenedWorkspace {
+        try await api.post("/v1/company/reopen", companyId: companyId)
+    }
+
     /// #228: the language THIS member reads the app in.
     ///
     /// `nil` is sent as a JSON null rather than omitted, and the difference is

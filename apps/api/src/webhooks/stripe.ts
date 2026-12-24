@@ -261,7 +261,7 @@ function subscriptionPeriod(subscription: Stripe.Subscription): {
 }
 
 /** The plan whose licensed price is on the subscription (SPEC §9 catalog). */
-function subscriptionPlan(
+export function subscriptionPlan(
   env: Env,
   subscription: Stripe.Subscription,
 ): PlanId | null {
@@ -1144,6 +1144,8 @@ export async function syncSubscription(
   // truth of the account and must never fail because a courtesy email did.
   if (newCancellation) {
     for (const company of companies) {
+      // Closing the workspace set this, and its own email said so.
+      if (company.deleted_at) continue;
       await noticeCancellation(env, db, company, subscription);
     }
   }

@@ -240,6 +240,16 @@ export interface Membership {
   locale?: Locale | null;
 }
 
+/** A workspace its owner closed, which can be reopened until it is erased. */
+export interface ClosedWorkspace {
+  company_id: string;
+  name: string;
+  role: MemberRole;
+  erased_on: string;
+  /** When the plan bills again if it is reopened now, or null when it won't. */
+  plan_renews_on: string | null;
+}
+
 /** GET /v1/me — optionally hydrated with `company` when X-Company-Id is sent. */
 export interface Me {
   user_id: string;
@@ -253,6 +263,7 @@ export interface Me {
    */
   locale?: Locale | null;
   memberships: Membership[];
+  closed_workspaces?: ClosedWorkspace[];
   /**
    * Whether the account has a password at all. The Supabase identities array
    * cannot answer this: setting a password on a Google account creates no
@@ -2892,18 +2903,11 @@ export interface GalleryItem {
   ttl_seconds?: number;
 }
 
-/**
- * What closing a workspace actually did (#341 / D48). Specific on purpose: the
- * confirmation says what happened rather than just that something did.
- */
+/** What closing a workspace did (#341 / D48). */
 export interface WorkspaceClosure {
   already_closed: boolean;
   /** When the erasure may begin — ISO, ~30 days out. */
-  purge_after: string | null;
-  sessions_ended: number;
-  push_devices_removed: number;
-  numbers_released: number;
-  subscription_cancelled: boolean;
+  purge_after: string;
   /** #371: whether the written record reached the owner's inbox. */
   receipt_emailed: boolean;
 }

@@ -194,6 +194,25 @@ describe("CompanyProvider boot reads", () => {
     expect(nav.replace).not.toHaveBeenCalledWith("/onboarding");
   });
 
+  it("sends somebody whose only workspace is closed to where it can be reopened", async () => {
+    api.mockResolvedValue({
+      ...me,
+      memberships: [],
+      closed_workspaces: [
+        {
+          company_id: COMPANY,
+          name: "Rivera Plumbing",
+          role: "owner",
+          erased_on: "2027-01-23T18:00:00Z",
+          plan_renews_on: null,
+        },
+      ],
+    });
+    mount();
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/onboarding/closed"));
+    expect(nav.replace).not.toHaveBeenCalledWith("/onboarding");
+  });
+
   it("ignores a refusal of the hydrated read for a stale workspace", async () => {
     api.mockImplementation(async (_path, options) => {
       if (options?.companyId) {

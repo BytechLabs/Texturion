@@ -294,26 +294,23 @@ export const settingsEn = {
   /* Closing the workspace (#341 / D48). */
   closeWorkspaceTitle: "Close this workspace",
   closeWorkspaceDescription:
-    "Ends the account for everyone and gives up your phone numbers.",
-  closeWorkspaceNumberReleased:
-    "Your phone numbers go back to the phone company today. Other " +
-    "businesses can get them, and we can't get them back. To keep one, " +
-    "move it to another carrier first.",
+    "Ends the account for everyone. You can reopen it for 30 days.",
+  closeWorkspaceKept:
+    "Your phone numbers and everything else are kept for 30 days. Log in " +
+    "before then to reopen it.",
   closeWorkspaceErased:
-    "Everything else is erased in 30 days. The email we send you says how " +
-    "to undo it before then.",
+    "After that, everything is erased and other businesses can get your numbers.",
   closeWorkspaceRecordsKept:
     "We keep the list of people who replied STOP and, for three years, a " +
     "record of consent with names and messages removed.",
   closeWorkspaceAction: "Close this workspace",
   closeWorkspaceConfirmTitle: "Close {name}?",
   closeWorkspaceConfirmDescription:
-    "Everyone is signed out and billing stops today.",
+    "Everyone is signed out. Texts, calls and billing stop today.",
   closeWorkspaceKeep: "Keep it",
   closeWorkspaceClosing: "Closing…",
   closeWorkspaceConfirmAction: "Close workspace",
-  closeWorkspaceInThirtyDays: "in 30 days",
-  closeWorkspaceDone: "Workspace closed. Everything is erased on {when}.",
+  closeWorkspaceDone: "Workspace closed. Log in before {when} to reopen it.",
   closeWorkspaceReceipt: "We've emailed you the details and the date.",
   closeWorkspaceFailed: "Couldn't close the workspace. Try again in a moment.",
 
@@ -939,28 +936,24 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   closeWorkspaceTitle: "Fermer cet espace de travail",
   closeWorkspaceDescription:
-    "Met fin au compte pour toute l'équipe et libère vos numéros de " +
-    "téléphone.",
-  closeWorkspaceNumberReleased:
-    "Vos numéros retournent à l'entreprise de téléphonie aujourd'hui. " +
-    "D'autres entreprises peuvent les obtenir, et nous ne pouvons pas les " +
-    "récupérer. Pour en garder un, transférez-le d'abord à un autre " +
-    "fournisseur.",
+    "Met fin au compte pour toute l'équipe. Vous pouvez le rouvrir pendant 30 jours.",
+  closeWorkspaceKept:
+    "Vos numéros de téléphone et tout le reste sont conservés pendant 30 jours. " +
+    "Connectez-vous d'ici là pour rouvrir l'espace.",
   closeWorkspaceErased:
-    "Tout le reste est effacé dans 30 jours. Le courriel que nous vous " +
-    "envoyons explique comment annuler d'ici là.",
+    "Ensuite, tout est effacé et d'autres entreprises peuvent obtenir vos numéros.",
   closeWorkspaceRecordsKept:
     "Nous gardons la liste des personnes qui ont répondu STOP et, pendant " +
     "trois ans, une trace du consentement sans les noms ni les textos.",
   closeWorkspaceAction: "Fermer cet espace de travail",
   closeWorkspaceConfirmTitle: "Fermer {name} ?",
   closeWorkspaceConfirmDescription:
-    "Tout le monde est déconnecté et la facturation s'arrête aujourd'hui.",
+    "Tout le monde est déconnecté. Les textos, les appels et la facturation " +
+    "s'arrêtent aujourd'hui.",
   closeWorkspaceKeep: "Le garder",
   closeWorkspaceClosing: "Fermeture…",
   closeWorkspaceConfirmAction: "Fermer l'espace de travail",
-  closeWorkspaceInThirtyDays: "dans 30 jours",
-  closeWorkspaceDone: "Espace de travail fermé. Tout est effacé le {when}.",
+  closeWorkspaceDone: "Espace de travail fermé. Connectez-vous avant le {when} pour le rouvrir.",
   closeWorkspaceReceipt: "Nous vous avons envoyé les détails et la date par courriel.",
   closeWorkspaceFailed:
     "Impossible de fermer l'espace de travail. Réessayez dans un moment.",

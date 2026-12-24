@@ -15,6 +15,8 @@ import type {
 } from "@loonext/shared";
 
 import { apiFetch } from "./client";
+import { writeCompanyCookie } from "@/lib/company/cookie";
+
 import { keys } from "./keys";
 import { meCompanyQueryOptions } from "./me";
 import type {
@@ -221,10 +223,7 @@ export function useUpdateCompany() {
  * DELETE /v1/company (#341 / D48) — close the workspace.
  *
  * Owner only. Access ends immediately; the erasure runs after the window in
- * the response's `purge_after`. The result is deliberately specific — how many
- * sessions ended, whether the number was released — because "we've closed it"
- * without saying what actually happened is the kind of reassurance that turns
- * out to be wrong.
+ * the response's `purge_after`, and `useReopenWorkspace` undoes it until then.
  */
 export function useCloseWorkspace() {
   const companyId = useCompanyId();
@@ -238,6 +237,20 @@ export function useCloseWorkspace() {
         companyId,
         body: code === undefined ? undefined : { confirmation_code: code },
       }),
+  });
+}
+
+/** POST /v1/company/reopen: undo a closure and make that workspace the active one. */
+export function useReopenWorkspace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (companyId: string) =>
+      apiFetch<{ plan_running: boolean }>("/v1/company/reopen", { method: "POST", companyId }),
+    onSuccess: async (_, companyId) => {
+      writeCompanyCookie(companyId);
+      // The app sends somebody without a workspace to setup, so it must not see the old list.
+      await queryClient.invalidateQueries({ queryKey: keys.me, refetchType: "all" });
+    },
   });
 }
 

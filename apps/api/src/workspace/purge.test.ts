@@ -13,6 +13,8 @@ import { supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
+import { releaseCompanyNumbers } from "../telnyx/provisioning";
+import { deactivateCampaign } from "../telnyx/registration";
 import { purgeClosedWorkspaces } from "./purge";
 
 vi.mock(import("../observability/capture"), async () =>
@@ -209,6 +211,27 @@ describe(purgeClosedWorkspaces, () => {
       error: expect.stringContaining("workspace purge failed"),
       context: expect.not.objectContaining({ level: "warning" }),
     });
+  });
+
+  it("gives up the held numbers and the campaign before erasing their rows", async () => {
+    const { routes } = world();
+    stubFetch(...routes);
+
+    await purgeClosedWorkspaces(env);
+
+    expect(releaseCompanyNumbers).toHaveBeenCalledExactlyOnceWith(env, COMPANY_ID);
+    expect(deactivateCampaign).toHaveBeenCalledExactlyOnceWith(env, COMPANY_ID);
+  });
+
+  it("keeps the rows for tomorrow when a number can't be given up", async () => {
+    vi.mocked(releaseCompanyNumbers).mockRejectedValueOnce(new Error("Telnyx 503"));
+    const { sb, routes } = world();
+    stubFetch(...routes);
+
+    const summary = await purgeClosedWorkspaces(env);
+
+    expect(summary).toMatchObject({ workspaces: 1, completed: 0 });
+    expect(sb.find("POST", "/rest/v1/rpc/purge_workspace_step")).toHaveLength(0);
   });
 
   it("anonymises the row once the rows are gone, and deletes the Stripe customer", async () => {

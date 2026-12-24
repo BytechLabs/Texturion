@@ -113,6 +113,6 @@ describe("#252 the reply posture is stated once", () => {
       join(SRC, "workspace", "deletion-emails.ts"),
       "utf8",
     );
-    expect(deletion).toMatch(/Closed by mistake\? Reply to this email/);
+    expect(deletion).toMatch(/reply to this email/i);
   });
 });

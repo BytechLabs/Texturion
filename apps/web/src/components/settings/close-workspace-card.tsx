@@ -6,43 +6,29 @@ import { toast } from "sonner";
 
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from "@/i18n/provider";
 import { useCloseWorkspace } from "@/lib/api/companies";
 import { useActionConfirmation } from "@/lib/hooks/use-action-confirmation";
 import { HandoverConfirmDialog } from "@/components/ownership/handover-confirm-dialog";
 import { ApiError } from "@/lib/api/error";
 import type { CompanyView } from "@/lib/api/types";
-import { formatAbsoluteDateTime } from "@/lib/format/time";
+import { formatCalendarDate } from "@/lib/format/time";
 import { endSessionOnThisDevice } from "@/lib/auth/end-session";
 
 /**
  * #341 / D48: closing the workspace. The card says it in a sentence, and the
- * dialog says what happens to the number and the data before the name is typed.
- * It also says what outlives the workspace, because total erasure is not ours
- * to promise.
+ * dialog says what is kept for 30 days and what outlives the workspace, because
+ * total erasure is not ours to promise.
  */
 export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
   const t = useT();
   const router = useRouter();
   const close = useCloseWorkspace();
-  // #537 audit: this file's own copy calls the closure irreversible after 30 days,
-  // and the number release irreversible immediately. Being the owner is what a
-  // stolen session already is, so the server now asks who this actually is.
+  // #537 audit: being the owner is what a stolen session already is, so the server
+  // asks who this actually is.
   const gate = useActionConfirmation();
   const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState("");
-
-  const confirmed = typed.trim().toLowerCase() === company.name.trim().toLowerCase();
 
   async function confirm(code?: string) {
     close.mutate(code, {
@@ -54,18 +40,16 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
         // revoke, GoTrue sign-out) and the redirect waits on it, so the code
         // prompt stayed on screen with Confirm live over a workspace that had
         // ALREADY been closed. A second press fired a third `close.mutate` and a
-        // second Supabase challenge — a double-fire on the one action nobody can
-        // undo after 30 days.
+        // second Supabase challenge.
         gate.handleDismiss();
         setOpen(false);
         // The session is already dead server-side; clear this browser too so
         // nothing lingers on a shared machine.
         void endSessionOnThisDevice(company.id).then(() => {
-          const when = result.purge_after
-            ? formatAbsoluteDateTime(result.purge_after, undefined, t.locale)
-            : t("settings.closeWorkspaceInThirtyDays");
           toast.success(
-            t("settings.closeWorkspaceDone", { when }),
+            t("settings.closeWorkspaceDone", {
+              when: formatCalendarDate(result.purge_after, t.locale),
+            }),
             result.receipt_emailed
               ? { description: t("settings.closeWorkspaceReceipt") }
               : undefined,
@@ -96,67 +80,33 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
         {t("settings.closeWorkspaceAction")}
       </Button>
 
-      <Dialog
+      <ConfirmDialog
         open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) setTyped("");
-        }}
+        onOpenChange={setOpen}
+        title={t("settings.closeWorkspaceConfirmTitle", { name: company.name })}
+        description={t("settings.closeWorkspaceConfirmDescription")}
+        cancelLabel={t("settings.closeWorkspaceKeep")}
+        confirmLabel={t("settings.closeWorkspaceConfirmAction")}
+        pendingLabel={t("settings.closeWorkspaceClosing")}
+        pending={close.isPending}
+        onConfirm={() => void confirm()}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {t("settings.closeWorkspaceConfirmTitle", { name: company.name })}
-            </DialogTitle>
-            <DialogDescription>
-              {t("settings.closeWorkspaceConfirmDescription")}
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="list-disc space-y-1.5 pl-5 text-sm">
-            <li>{t("settings.closeWorkspaceNumberReleased")}</li>
-            <li>{t("settings.closeWorkspaceErased")}</li>
-            <li>{t("settings.closeWorkspaceRecordsKept")}</li>
-          </ul>
-          <a
-            href="#export-data"
-            className="text-sm font-medium underline underline-offset-2"
-            onClick={() => {
-              setOpen(false);
-              setTyped("");
-            }}
-          >
-            {t("settings.closeWorkspaceExportFirst")}
-          </a>
-          <div className="space-y-2">
-            <Label htmlFor="close-confirm">
-              {t("settings.typeToConfirm", { text: company.name })}
-            </Label>
-            <Input
-              id="close-confirm"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              {t("settings.closeWorkspaceKeep")}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={!confirmed || close.isPending}
-              onClick={() => void confirm()}
-            >
-              {close.isPending
-                ? t("settings.closeWorkspaceClosing")
-                : t("settings.closeWorkspaceConfirmAction")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <ul className="list-disc space-y-1.5 pl-5 text-sm">
+          <li>{t("settings.closeWorkspaceKept")}</li>
+          <li>{t("settings.closeWorkspaceErased")}</li>
+          <li>{t("settings.closeWorkspaceRecordsKept")}</li>
+        </ul>
+        <a
+          href="#export-data"
+          className="text-sm font-medium underline underline-offset-2"
+          onClick={() => setOpen(false)}
+        >
+          {t("settings.closeWorkspaceExportFirst")}
+        </a>
+      </ConfirmDialog>
 
       {/* #537 audit: the proof the server asks for before a business account ends.
-          A sibling of the type-to-confirm dialog, so it stacks over it. */}
+          A sibling of the confirm dialog, so it stacks over it. */}
       <HandoverConfirmDialog
         kind={gate.kind}
         pending={close.isPending || gate.requesting}

@@ -85,7 +85,7 @@ export function MobileAccountSheetBody({
   onFeedOpened: () => void;
 }) {
   const t = useT();
-  const { membership, memberships, switchCompany, displayName, companyId, role } =
+  const { membership, memberships, closedWorkspaces, switchCompany, displayName, companyId, role } =
     useActiveCompany();
   const confirmLeaving = useConfirmLeaving();
   const unread = useNotificationsUnreadCount();
@@ -97,7 +97,7 @@ export function MobileAccountSheetBody({
   const [signingOut, setSigningOut] = useState(false);
 
   const count = unread.data?.count ?? 0;
-  const multi = memberships.length > 1;
+  const multi = memberships.length + closedWorkspaces.length > 1;
   const roleLabelKey = ROLE_LABEL_KEYS[role];
 
   function toggleFeed() {
@@ -198,6 +198,30 @@ export function MobileAccountSheetBody({
                       aria-hidden
                     />
                   )}
+                </button>
+              ))}
+              {closedWorkspaces.map(({ company_id, name }) => (
+                <button
+                  key={company_id}
+                  type="button"
+                  className={rowClass}
+                  onClick={() =>
+                    confirmLeaving(t("shell.switchWorkspace"), () => {
+                      router.push("/onboarding/closed");
+                      onClose();
+                    })
+                  }
+                >
+                  <span
+                    aria-hidden
+                    className="grid size-7 shrink-0 place-items-center rounded-[8px] bg-app-tint text-[11px] font-semibold text-app-olive-deep"
+                  >
+                    {companyInitials(name)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{name}</span>
+                  <span className="text-[12px] font-normal text-app-muted">
+                    {t("shell.workspaceClosed")}
+                  </span>
                 </button>
               ))}
             </div>

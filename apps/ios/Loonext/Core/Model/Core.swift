@@ -216,11 +216,22 @@ struct Membership: Codable, Sendable {
     var locale: String? = nil
 }
 
+/// A workspace its owner closed, which can be reopened until it is erased.
+struct ClosedWorkspace: Codable, Sendable {
+    let company_id: String
+    let name: String
+    let role: String
+    let erased_on: String
+    /// When the plan bills again if it is reopened now, or nil when it won't.
+    let plan_renews_on: String?
+}
+
 /// GET /v1/me — optionally hydrated with `company` when X-Company-Id is sent.
 struct Me: Codable, Sendable {
     let user_id: String
     let display_name: String
     let memberships: [Membership]
+    @Default<DefaultEmptyList<ClosedWorkspace>> var closed_workspaces: [ClosedWorkspace] = []
     /// #386: nil when email can reach this person, which is the common case.
     /// Present when their address hard-bounced or reported us as spam — the
     /// only other symptom is that their notifications stop, which looks

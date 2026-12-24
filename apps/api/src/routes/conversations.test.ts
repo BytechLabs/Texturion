@@ -843,7 +843,7 @@ describe("PATCH /v1/conversations/:id (events per changed field)", () => {
     // otherwise, so the route's `select=id` assignee probe still falls through
     // to whatever the individual test registered.
     sb.on("GET", "/rest/v1/company_members", (call) =>
-      call.url.searchParams.get("select") === "user_id,role" ? [] : undefined,
+      call.url.searchParams.get("select")?.startsWith("user_id,role") ? [] : undefined,
     );
     sb.on("GET", "/rest/v1/notification_prefs", () => []);
     sb.on("GET", "/rest/v1/push_subscriptions", () => []);
@@ -1396,7 +1396,7 @@ describe("POST /v1/conversations/:id/notes", () => {
     /** The audience query listConversationViewers runs (select=user_id,role). */
     function viewersResponder(rows: { user_id: string; role: string }[]) {
       return (call: { url: URL }) =>
-        call.url.searchParams.get("select") === "user_id,role" ? rows : undefined;
+        call.url.searchParams.get("select")?.startsWith("user_id,role") ? rows : undefined;
     }
 
     /**

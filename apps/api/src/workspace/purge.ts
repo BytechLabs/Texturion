@@ -17,6 +17,9 @@
  * unreachable, unbilled to anyone, and undeleted. `remove()` is idempotent, so
  * repeating a partial pass is safe.
  *
+ * The phone numbers and the texting campaign go before that, for the same
+ * reason: they are held at Telnyx until this day, and their ids are in the rows.
+ *
  * The Stripe customer goes last, after the rows: it is the one step whose
  * failure should not stop the rest, and re-running the sweep retries it.
  */
@@ -29,6 +32,8 @@ import type { Env } from "../env";
 import { MMS_BUCKET } from "../messaging/media";
 import { VOICEMAILS_BUCKET } from "../messaging/inbound-ring";
 import { ATTACHMENTS_BUCKET } from "../routes/core/attachments";
+import { releaseCompanyNumbers } from "../telnyx/provisioning";
+import { deactivateCampaign } from "../telnyx/registration";
 import { removeExportObjects } from "./export";
 import { sendDeletionEmail, workspacePurgedEmail } from "./deletion-emails";
 import { captureException } from "../observability/capture";
@@ -223,6 +228,9 @@ async function purgeWorkspace(
   let objectsRemoved = 0;
   let calendarCleanupUnconfirmed = false;
   let calendarCleanupUnconfirmedCount = 0;
+
+  await releaseCompanyNumbers(env, companyId);
+  await deactivateCampaign(env, companyId);
 
   for (let step = 0; step < MAX_STEPS_PER_RUN; step += 1) {
     // Files before rows, every pass: the rows are where the paths are, and a

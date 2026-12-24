@@ -136,6 +136,7 @@ class SetupTest {
                     state = state,
                     onWorkspaceMade = { state = RootState.NeedsCheckout(me, it) },
                     onJoin = { _, _ -> },
+                    onReopen = {},
                     onRecheck = { rechecks++ },
                     onRefresh = {},
                     onSignOut = {},

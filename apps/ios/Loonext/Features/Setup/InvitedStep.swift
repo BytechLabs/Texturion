@@ -37,7 +37,7 @@ struct InvitedStep: View {
             ForEach(setup.invites, id: \.id) { invite in
                 joinButton(invite)
             }
-            InlineError(setup.joinFailure)
+            InlineError(setup.failure)
             SetupButton(title: text("shell.setUpOwnBusiness"), action: onSetUpOwn)
         }
         .refreshable { await onRefresh() }
@@ -46,7 +46,7 @@ struct InvitedStep: View {
     @ViewBuilder
     private func joinButton(_ invite: Invite) -> some View {
         let title = label(for: invite)
-        let canJoin = setup.joining == nil && !name.isBlank
+        let canJoin = setup.opening == nil && !name.isBlank
         let join: @MainActor () -> Void = {
             onJoin(invite, name.trimmingCharacters(in: .whitespacesAndNewlines))
         }
@@ -59,7 +59,7 @@ struct InvitedStep: View {
     }
 
     private func label(for invite: Invite) -> String {
-        if setup.joining == invite.id { return text("shell.joining") }
+        if setup.opening == invite.id { return text("shell.joining") }
         let company = invite.company_name ?? ""
         return AppStrings.translate(
             appLocale, "shell.joinCompany",

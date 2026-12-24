@@ -6,7 +6,7 @@ import OnboardingDispatchPage from "./page";
 
 const { replace, onboarding, invites } = vi.hoisted(() => ({
   replace: vi.fn(),
-  onboarding: { companyId: null as string | null },
+  onboarding: { companyId: null as string | null, hasClosedWorkspace: false },
   invites: vi.fn(),
 }));
 
@@ -24,6 +24,7 @@ vi.mock("./use-onboarding-state", () => ({
   useOnboardingState: () => ({
     status: "ready",
     companyId: onboarding.companyId,
+    hasClosedWorkspace: onboarding.hasClosedWorkspace,
     company: null,
     draft: {},
     snapshot: { company: null, registration: null, canManageRegistration: false, draft: {} },
@@ -33,6 +34,7 @@ vi.mock("./use-onboarding-state", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   onboarding.companyId = null;
+  onboarding.hasClosedWorkspace = false;
 });
 
 afterEach(cleanup);
@@ -66,6 +68,14 @@ describe("where onboarding starts", () => {
     invites.mockReturnValue(answer);
     render(<OnboardingDispatchPage />);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/onboarding/name"));
+  });
+
+  it("goes to the closed workspace before offering setup", async () => {
+    onboarding.hasClosedWorkspace = true;
+    invites.mockReturnValue({ isPending: true, data: undefined });
+    render(<OnboardingDispatchPage />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/onboarding/closed"));
+    expect(replace).toHaveBeenCalledOnce();
   });
 
   it("doesn't look for invites once they have a company", async () => {

@@ -41,13 +41,13 @@ sealed interface RootState {
         val me: Me
     }
 
-    /** Zero memberships: join a team that invited them, or set up a business. */
+    /** Reopen a closed workspace, join a team that invited them, or set up a business. */
     data class NeedsWorkspace(
         override val me: Me,
         val invites: List<Invite> = emptyList(),
-        /** The invite being accepted. */
-        val joining: String? = null,
-        val joinFailure: String? = null,
+        /** The invite being accepted, or the closed workspace being reopened. */
+        val opening: String? = null,
+        val failure: String? = null,
     ) : NeedsSetup
 
     /** Owner or admin of a workspace that hasn't paid yet. */
@@ -235,19 +235,35 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
-    fun join(invite: Invite, name: String) {
+    fun join(invite: Invite, name: String) = openFromSetup(invite.id) { step ->
+        if (name != step.me.display_name) graph.meRepo.updateDisplayName(name)
+        graph.settingsRepo.acceptInvite(invite.id).company_id
+    }
+
+    /** From inside the app, for somebody who has another workspace open. */
+    fun showClosedWorkspaces() {
+        val ready = _state.value as? RootState.Ready ?: return
+        _state.value = RootState.NeedsWorkspace(ready.me)
+    }
+
+    /** [onPlanEnded] runs before the workspace opens, when its plan has to be started again. */
+    fun reopen(companyId: String, onPlanEnded: () -> Unit) = openFromSetup(companyId) {
+        if (!graph.settingsRepo.reopenWorkspace(companyId).plan_running) onPlanEnded()
+        companyId
+    }
+
+    /** Makes the workspace [open] answers with the active one. [id] is what the button stood for. */
+    private fun openFromSetup(id: String, open: suspend (RootState.NeedsWorkspace) -> String) {
         val step = _state.value as? RootState.NeedsWorkspace ?: return
-        if (step.joining != null) return
-        _state.value = step.copy(joining = invite.id, joinFailure = null)
+        if (step.opening != null) return
+        _state.value = step.copy(opening = id, failure = null)
         viewModelScope.launch {
             try {
-                if (name != step.me.display_name) graph.meRepo.updateDisplayName(name)
-                val joined = graph.settingsRepo.acceptInvite(invite.id)
-                graph.prefs.setActiveCompany(joined.company_id)
+                graph.prefs.setActiveCompany(open(step))
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                _state.value = step.copy(joining = null, joinFailure = cause.userMessage(uiLocale()))
+                _state.value = step.copy(opening = null, failure = cause.userMessage(uiLocale()))
                 return@launch
             }
             bootstrap()
@@ -346,7 +362,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
     private fun recheckSetup() {
         val current = _state.value
         val isWaiting = current is RootState.NeedsCheckout ||
-            (current is RootState.NeedsWorkspace && current.joining == null)
+            (current is RootState.NeedsWorkspace && current.opening == null && current.me.memberships.isEmpty())
         if (isWaiting) viewModelScope.launch { bootstrap() }
     }
 

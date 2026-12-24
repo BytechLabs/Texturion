@@ -1,10 +1,11 @@
 /**
- * #341 / D48 — DELETE /v1/company: closing a workspace, phase 1.
+ * #341 / D48 / D206 — closing a workspace, and undoing it.
  *
  * What the customer experiences as deletion happens here and completes here:
  * the workspace closes, every member is signed out and their push
- * registrations go, the number is released and the subscription is cancelled.
- * The erasure itself (phase 2, docs/DELETION.md) runs after a 30-day window.
+ * registrations go, and nothing more is charged. The erasure itself (phase 2,
+ * docs/DELETION.md) runs after a 30-day window. Until then the phone numbers
+ * are held and the owner can sign in and reopen it.
  *
  * THE SPLIT IS FORCED, not a preference. Storage, Stripe and Telnyx are not
  * transactional, so a synchronous "delete everything now" across 38
@@ -13,36 +14,38 @@
  * customer told nothing useful. One transactional state change plus a
  * resumable job is the only shape that cannot do that.
  *
- * OWNER ONLY. An admin can remove members; ending the business's account is
- * the owner's alone.
- *
- * The external steps are best-effort AFTER the transaction, in the order that
- * costs the customer least if one fails: sessions first (access must end even
- * if Telnyx is down), then the number, then Stripe. Each is safely repeatable,
- * and the purge sweep re-attempts what did not land.
+ * OWNER ONLY, both ways. An admin can remove members; ending the business's
+ * account is the owner's alone.
  */
+import { billingCurrencyOf, formatMoney, roleHasCapability } from "@loonext/shared";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
 import { revokeSessions } from "../auth/revoke-sessions";
 import { requireActionConfirmation } from "../auth/confirm-action";
-import { idempotencyKey } from "../billing/idempotency";
+import { collectHeldInvoices, restartClosedPlan, stopClosedPlan } from "../billing/closed-plan";
+import type { HeldCharge, ReopenedPlan } from "../billing/closed-plan";
+import { billedExtraQuantity, claimNumberAllowance } from "../billing/number-allowance";
+import { PLAN_LIMITS } from "../billing/plans";
 import { getStripe } from "../billing/stripe";
-import type { AppEnv } from "../context";
+import type { Stripe } from "../billing/stripe";
+import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { errorResponse } from "../http/errors";
 import { parseOptionalJsonBody } from "./core/http";
-import { releaseCompanyNumbers } from "../telnyx/provisioning";
 import {
   lookupUserEmail,
   sendDeletionEmail,
   workspaceClosedEmail,
+  workspaceReopenedEmail,
 } from "../workspace/deletion-emails";
-import { captureException } from "../observability/capture";
+import { subscriptionPlan } from "../webhooks/stripe";
+import { captureException, reportHandledFailure } from "../observability/capture";
 
 export const workspaceClosureRoutes = new Hono<AppEnv>();
 
@@ -52,9 +55,21 @@ interface CloseResult {
   outcome: "closed" | "already" | "not_found";
   purge_after?: string;
   user_ids?: string[];
+  /** The numbers held until the erasure. */
   phone_number_ids?: string[];
   stripe_subscription_id?: string | null;
-  stripe_customer_id?: string | null;
+}
+
+interface ClosedMembership {
+  role: MemberRole;
+  companies: {
+    name: string;
+    deleted_at: string | null;
+    purge_after: string | null;
+    subscription_status: string;
+    stripe_subscription_id: string | null;
+    plan_returns_on_reopen: boolean;
+  };
 }
 
 /**
@@ -73,8 +88,7 @@ workspaceClosureRoutes.delete("/company", requireCapability("workspace.own"), as
 
   // #537 audit: being the owner is not the same as being who you say you are, and a
   // stolen session answers the first question perfectly. Everybody is about to be
-  // signed out and the number released — of the three things this file calls
-  // irreversible, only the data comes back.
+  // signed out and the business's phone line goes quiet.
   const body = await parseOptionalJsonBody(c, closeSchema);
   const refused = await requireActionConfirmation(
     c,
@@ -100,29 +114,19 @@ workspaceClosureRoutes.delete("/company", requireCapability("workspace.own"), as
     return c.json({
       already_closed: true,
       purge_after: result.purge_after ?? null,
-      sessions_ended: 0,
-      push_devices_removed: 0,
-      numbers_released: 0,
-      subscription_cancelled: false,
+      receipt_emailed: false,
     });
   }
 
   const access = await endEveryMembersAccess(db, env, result.user_ids ?? []);
-  const numbersReleased = await releaseNumbers(env, companyId);
-  const subscriptionCancelled = await cancelSubscription(
-    env,
-    companyId,
-    result.stripe_subscription_id ?? null,
-  );
+  const planStopped = await stopPlan(env, companyId, result.stripe_subscription_id ?? null);
+  const numbersHeld = (result.phone_number_ids ?? []).length;
 
   // #371: the written record, sent to the owner who did it. Last of the
   // best-effort steps because it is the only one that costs the customer
   // nothing if it fails — and it is deliberately AFTER the teardown, so it can
   // say what actually happened rather than what was about to.
-  const receiptSentTo = await mailTheOwner(env, db, c.get("userId"), companyId, {
-    numbersReleased,
-    subscriptionCancelled,
-  });
+  const receiptEmailed = await mailTheOwner(env, db, c.get("userId"), companyId, numbersHeld);
 
   // #231: the end of a business's account is the single most consequential
   // thing anyone does in this product.
@@ -138,22 +142,104 @@ workspaceClosureRoutes.delete("/company", requireCapability("workspace.own"), as
       // The softphones too — a handset still ringing for a closed workspace is
       // exactly what somebody asks about afterwards.
       voice_credentials_revoked: access.voice,
-      numbers_released: numbersReleased,
-      subscription_cancelled: subscriptionCancelled,
-      receipt_emailed: receiptSentTo,
+      numbers_held: numbersHeld,
+      plan_stopped: planStopped,
+      receipt_emailed: receiptEmailed,
     },
   });
 
   return c.json({
     already_closed: false,
     purge_after: result.purge_after ?? null,
-    sessions_ended: access.sessions,
-    push_devices_removed: access.devices,
-    voice_credentials_revoked: access.voice,
-    numbers_released: numbersReleased,
-    subscription_cancelled: subscriptionCancelled,
-    receipt_emailed: receiptSentTo,
+    receipt_emailed: receiptEmailed,
   });
+});
+
+/**
+ * The owner changes their mind before the erasure. Everybody can sign in again, the numbers
+ * are the business's own again, and a month already paid for carries on.
+ *
+ * It asks for no code and no second factor. Nothing in the workspace is shown here, and
+ * opening it asks for the second factor as it always does.
+ */
+workspaceClosureRoutes.post("/company/reopen", async (c) => {
+  const header = z.uuid().safeParse(c.req.header("X-Company-Id"));
+  if (!header.success) {
+    return errorResponse(c, "validation_failed", "X-Company-Id header must be a UUID.");
+  }
+  const companyId = header.data;
+  const env = getEnv(c.env);
+  const db = getDb(env);
+
+  const { data, error } = await db
+    .from("company_members")
+    .select(
+      "role,companies!inner(name,deleted_at,purge_after,subscription_status,stripe_subscription_id,plan_returns_on_reopen)",
+    )
+    .eq("company_id", companyId)
+    .eq("user_id", c.get("userId"))
+    .is("deactivated_at", null)
+    .maybeSingle();
+  if (error) throw new Error(`closed workspace lookup failed: ${error.message}`);
+  const membership = data as unknown as ClosedMembership | null;
+  if (!membership || !roleHasCapability(membership.role, "workspace.own")) {
+    return errorResponse(c, "forbidden", "Only the owner can reopen this workspace.", {
+      key: "apiRefusals.workspaceReopenOwnerOnly",
+    });
+  }
+  const company = membership.companies;
+  if (company.deleted_at === null) {
+    return c.json({ plan_running: company.subscription_status === "active" });
+  }
+  if (company.purge_after === null || Date.parse(company.purge_after) <= Date.now()) {
+    return tooLateToReopen(c);
+  }
+
+  // Stripe first: with the workspace open and the plan still stopped, the owner would be
+  // asked to pay again for a month they have already paid for.
+  const subscriptionId = company.stripe_subscription_id;
+  const plan: ReopenedPlan = subscriptionId
+    ? await restartClosedPlan(getStripe(env), subscriptionId, company.plan_returns_on_reopen)
+    : { running: null, endedAt: null };
+
+  const reopened = await db.rpc("reopen_workspace", {
+    p_company_id: companyId,
+    p_plan_running: plan.running !== null,
+    p_plan_ended_at: plan.endedAt,
+  });
+  const outcome = (reopened.data as { outcome?: string } | null)?.outcome;
+  if (reopened.error || outcome === "too_late") {
+    if (plan.running) await stopPlan(env, companyId, subscriptionId);
+    if (reopened.error) throw new Error(`reopen_workspace failed: ${reopened.error.message}`);
+    return tooLateToReopen(c);
+  }
+
+  if (plan.running) await bringNumbersBack(env, db, companyId, plan.running);
+  const charged = subscriptionId ? await collectInvoices(env, companyId, subscriptionId) : null;
+
+  await recordAuditFromRequest(db, c, {
+    companyId,
+    action: "workspace.reopened",
+    targetType: "company",
+    targetId: companyId,
+    before: { purge_after: company.purge_after },
+    after: { plan_running: plan.running !== null },
+  });
+  await sendDeletionEmail(
+    env,
+    await lookupUserEmail(db, c.get("userId")),
+    workspaceReopenedEmail({
+      companyName: company.name,
+      planRunning: plan.running !== null,
+      charged:
+        charged === null
+          ? null
+          : formatMoney(charged.cents, billingCurrencyOf(charged.currency), undefined, "en"),
+    }),
+    `workspace reopen ${companyId}`,
+  );
+
+  return c.json({ plan_running: plan.running !== null });
 });
 
 /**
@@ -173,7 +259,7 @@ async function mailTheOwner(
   db: Db,
   ownerUserId: string,
   companyId: string,
-  outcome: { numbersReleased: number; subscriptionCancelled: boolean },
+  numbersHeld: number,
 ): Promise<boolean> {
   const email = await lookupUserEmail(db, ownerUserId);
   if (!email) return false;
@@ -201,8 +287,8 @@ async function mailTheOwner(
     workspaceClosedEmail({
       companyName: row?.name ?? "Your workspace",
       purgeAfter: row?.purge_after ?? null,
-      numbersReleased: outcome.numbersReleased,
-      subscriptionCancelled: outcome.subscriptionCancelled,
+      numbersHeld,
+      signInUrl: `${env.APP_ORIGIN}/login`,
     }),
     `workspace close ${companyId}`,
   );
@@ -304,56 +390,62 @@ async function endEveryMembersAccess(
   return { sessions: ended, devices, voice };
 }
 
-/**
- * Release the numbers. Chargeable and worth nothing to a closed workspace, so
- * this does not wait for the purge window — but it is also the step that
- * cannot be undone, which is why the copy says the number is gone for good
- * rather than implying a reopened workspace comes back whole.
- */
-async function releaseNumbers(env: Env, companyId: string): Promise<number> {
-  try {
-    // The same release the grace-expiry path uses (SPEC §9/§11): it already
-    // handles purchased vs hosted, converges on a 404 from Telnyx, and reports
-    // per-number failures in aggregate.
-    const released = await releaseCompanyNumbers(env, companyId);
-    return released.length;
-  } catch (error) {
-    // Never fatal: a carrier blip must not leave the workspace open. The
-    // customer asked to leave, and a number we still hold is a cost to US, not
-    // a risk to them — the daily release cron re-attempts it.
-    void captureException(
-      env,
-      `workspace close: number release failed for ${companyId}: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-      { source: "api" },
-    );
-    return 0;
-  }
+function tooLateToReopen(c: Context) {
+  return errorResponse(c, "conflict", "This workspace is being erased and can't be reopened.", {
+    key: "apiRefusals.workspaceBeingErased",
+  });
 }
 
-/** Stop the billing. The customer asked to leave; they should not be charged. */
-async function cancelSubscription(
+/** Never throws: a Stripe failure must not leave open a workspace the owner has closed. */
+async function stopPlan(
   env: Env,
   companyId: string,
   subscriptionId: string | null,
 ): Promise<boolean> {
   if (!subscriptionId) return false;
   try {
-    await getStripe(env).subscriptions.cancel(subscriptionId, undefined, {
-      // Derived key: a retried close replays the cancel instead of erroring on
-      // an already-cancelled subscription.
-      idempotencyKey: idempotencyKey(companyId, "workspace_close", subscriptionId),
-    });
+    await stopClosedPlan(getStripe(env), subscriptionId);
     return true;
   } catch (error) {
     void captureException(
       env,
-      `workspace close: subscription cancel failed for ${companyId}: ${
+      `workspace close: plan not stopped for ${companyId}: ${
         error instanceof Error ? error.message : String(error)
       }`,
       { source: "api" },
     );
     return false;
+  }
+}
+
+/** The workspace is open by now, so a failure here is reported and not shown as one. */
+async function bringNumbersBack(
+  env: Env,
+  db: Db,
+  companyId: string,
+  subscription: Stripe.Subscription,
+): Promise<void> {
+  const plan = subscriptionPlan(env, subscription);
+  try {
+    await claimNumberAllowance(db, {
+      companyId,
+      included: plan ? PLAN_LIMITS[plan].numbers : null,
+      paidExtras: plan ? billedExtraQuantity(env, subscription, plan) : 0,
+    });
+  } catch (error) {
+    void reportHandledFailure(env, "workspace-reopen-numbers", error, { ids: { companyId } });
+  }
+}
+
+async function collectInvoices(
+  env: Env,
+  companyId: string,
+  subscriptionId: string,
+): Promise<HeldCharge | null> {
+  try {
+    return await collectHeldInvoices(getStripe(env), subscriptionId);
+  } catch (error) {
+    void reportHandledFailure(env, "workspace-reopen-invoices", error, { ids: { companyId } });
+    return null;
   }
 }

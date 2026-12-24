@@ -104,8 +104,8 @@ function build(
 export function workspaceClosedEmail(args: {
   companyName: string;
   purgeAfter: string | null;
-  numbersReleased: number;
-  subscriptionCancelled: boolean;
+  numbersHeld: number;
+  signInUrl: string;
 }): DeletionEmail {
   const when = args.purgeAfter ? readableDate(args.purgeAfter) : null;
   return build(
@@ -115,31 +115,53 @@ export function workspaceClosedEmail(args: {
       "Here is what that means.",
     ],
     [
-      "Access ended immediately, for everyone on the crew. Nobody can sign in.",
-      args.numbersReleased > 0
-        ? "Your phone number has been released back to the carrier. That step " +
-          "cannot be undone, and the number cannot be got back."
-        : "Any phone number on the account is being released back to the " +
-          "carrier. That step cannot be undone.",
-      args.subscriptionCancelled
-        ? "Billing is cancelled. You will not be charged again."
-        : "There is no active subscription to cancel, so there is nothing " +
-          "further to be charged.",
+      "Everyone on the crew is signed out, and nobody can use it.",
+      "You will not be charged again unless you reopen it.",
       when
         ? `Everything in the workspace is erased on ${when}: messages, ` +
           "photos, voicemails, contacts, tasks and notes."
         : "Everything in the workspace is erased after 30 days: messages, " +
           "photos, voicemails, contacts, tasks and notes.",
+      ...(args.numbersHeld > 0
+        ? [
+            args.numbersHeld === 1
+              ? "Your phone number is held for you until then. After that it goes back to " +
+                "the carrier and cannot be got back."
+              : "Your phone numbers are held for you until then. After that they go back to " +
+                "the carrier and cannot be got back.",
+          ]
+        : []),
       ...WHAT_SURVIVES,
     ],
     [
       when
-        ? `Closed by mistake? Reply to this email before ${when} and we can ` +
-          "undo it. After that date nobody can, including us."
-        : "Closed by mistake? Reply to this email within 30 days and we can " +
-          "undo it. After that nobody can, including us.",
+        ? `Changed your mind? Sign in before ${when} to reopen it: ${args.signInUrl}`
+        : `Changed your mind? Sign in within 30 days to reopen it: ${args.signInUrl}`,
       "We will email you once more, on the day the erasure finishes.",
     ],
+  );
+}
+
+/** Sent to the owner who reopened it, so a stolen password can't do it unnoticed. */
+export function workspaceReopenedEmail(args: {
+  companyName: string;
+  planRunning: boolean;
+  /** What was used before closing and charged now, as money, or null. */
+  charged: string | null;
+}): DeletionEmail {
+  return build(
+    `${args.companyName} is open again`,
+    [`You reopened ${args.companyName}. Nothing in it will be erased.`],
+    [
+      "Everyone on the crew can sign in again.",
+      args.planRunning
+        ? "Your plan carries on where it left off."
+        : "Your plan ended while it was closed. Choose one in Billing to text and call again.",
+      ...(args.charged === null
+        ? []
+        : [`We charged ${args.charged} for extra texts and calls from before it closed.`]),
+    ],
+    ["If this wasn't you, change your password and reply to this email."],
   );
 }
 

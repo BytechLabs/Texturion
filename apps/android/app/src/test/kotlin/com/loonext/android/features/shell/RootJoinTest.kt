@@ -17,7 +17,9 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +30,7 @@ import org.robolectric.annotation.Config
 
 private const val TEAM = "c1"
 
-/** Somebody who was invited joins their team from the phone. */
+/** Somebody who was invited joins their team from the phone, and an owner reopens theirs. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class RootJoinTest {
@@ -41,6 +43,12 @@ class RootJoinTest {
 
     @Volatile
     private var isMember = false
+
+    @Volatile
+    private var isClosed = false
+
+    @Volatile
+    private var reopenAnswer = MockResponse(body = "{\"plan_running\":true}")
 
     @Volatile
     private var acceptStatus = 201
@@ -71,6 +79,10 @@ class RootJoinTest {
                         )
                     } else {
                         MockResponse(code = acceptStatus, body = """{"error":{"code":"conflict","message":"This invite is no longer valid."}}""")
+                    }
+                    "/v1/company/reopen" -> reopenAnswer.also {
+                        isMember = it.code == 200
+                        isClosed = it.code != 200
                     }
                     else -> MockResponse(code = 404, body = "{}")
                 }
@@ -112,7 +124,12 @@ class RootJoinTest {
         } else {
             ""
         }
-        return """{"user_id":"u1","display_name":"","memberships":[$memberships]}"""
+        val closed = if (isClosed) {
+            """{"company_id":"$TEAM","name":"Harbour Painting","role":"owner","erased_on":"2027-01-23T18:00:00Z","plan_renews_on":null}"""
+        } else {
+            ""
+        }
+        return """{"user_id":"u1","display_name":"","memberships":[$memberships],"closed_workspaces":[$closed]}"""
     }
 
     private fun awaitState(what: String, matches: (RootState) -> Boolean) {
@@ -154,11 +171,44 @@ class RootJoinTest {
         acceptStatus = 409
         val step = invited()
         root.join(step.invites.single(), "Jo Painter")
-        awaitState("the reason") { (it as? RootState.NeedsWorkspace)?.joinFailure != null }
+        awaitState("the reason") { (it as? RootState.NeedsWorkspace)?.failure != null }
 
         val refused = root.state.value as RootState.NeedsWorkspace
-        assertEquals("This invite is no longer valid.", refused.joinFailure)
-        assertNull(refused.joining)
+        assertEquals("This invite is no longer valid.", refused.failure)
+        assertNull(refused.opening)
+    }
+
+    /** Reopens and waits for the app. Returns whether the plan had to be started again. */
+    private fun reopen(): Boolean {
+        isClosed = true
+        assertEquals("Harbour Painting", invited().me.closed_workspaces.single().name)
+        var planEnded = false
+        root.reopen(TEAM) { planEnded = true }
+        awaitState("the workspace") { (it as? RootState.Ready)?.companyId == TEAM }
+        assertEquals(listOf("POST /v1/company/reopen {}"), synchronized(changes) { changes.toList() })
+        assertEquals(TEAM, runBlocking { graph.prefs.currentCompanyId() })
+        return planEnded
+    }
+
+    @Test
+    fun `an owner reopens their workspace and is back in it`() {
+        assertFalse(reopen())
+    }
+
+    @Test
+    fun `reopening after the plan ended asks for the plan`() {
+        reopenAnswer = MockResponse(body = """{"plan_running":false}""")
+        assertTrue(reopen())
+    }
+
+    @Test
+    fun `a workspace that can't be reopened any more says so`() {
+        isClosed = true
+        reopenAnswer = MockResponse(code = 409, body = """{"error":{"code":"conflict","message":"This workspace is being erased."}}""")
+        invited()
+        root.reopen(TEAM) {}
+        awaitState("the reason") { (it as? RootState.NeedsWorkspace)?.failure != null }
+        assertEquals("This workspace is being erased.", (root.state.value as RootState.NeedsWorkspace).failure)
     }
 
     @Test

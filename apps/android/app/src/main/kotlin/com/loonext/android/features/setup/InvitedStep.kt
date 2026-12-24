@@ -44,8 +44,8 @@ internal fun InvitedStep(
         }
         step.invites.forEachIndexed { index, invite ->
             val company = invite.company_name?.ifBlank { null } ?: t("shell.aLoonextWorkspace")
-            val label = if (step.joining == invite.id) t("shell.joining") else t("shell.joinCompany", "company" to company)
-            val canJoin = step.joining == null && name.isNotBlank()
+            val label = if (step.opening == invite.id) t("shell.joining") else t("shell.joinCompany", "company" to company)
+            val canJoin = step.opening == null && name.isNotBlank()
             val join = { onJoin(invite, name.trim()) }
             if (index == 0) {
                 Button(join, Modifier.fillMaxWidth(), enabled = canJoin) { Text(label, textAlign = TextAlign.Center) }
@@ -53,7 +53,7 @@ internal fun InvitedStep(
                 SecondaryButton(join, Modifier.fillMaxWidth(), enabled = canJoin) { Text(label, textAlign = TextAlign.Center) }
             }
         }
-        InlineError(step.joinFailure)
+        InlineError(step.failure)
         SecondaryButton(onClick = onSetUpOwn, compact = true) { Text(t("shell.setUpOwnBusiness")) }
     }
 }

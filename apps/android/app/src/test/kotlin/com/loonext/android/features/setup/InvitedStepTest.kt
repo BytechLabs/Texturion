@@ -47,7 +47,7 @@ class InvitedStepTest {
         val step = RootState.NeedsWorkspace(
             me = Me(user_id = "u1", display_name = name, memberships = emptyList()),
             invites = listOf(invite),
-            joinFailure = failure,
+            failure = failure,
         )
         compose.setContent {
             LoonextTheme {

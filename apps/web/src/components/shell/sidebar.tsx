@@ -19,7 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import {
@@ -222,8 +222,9 @@ export function Sidebar({
 }) {
   const t = useT();
   const pathname = usePathname();
-  const { membership, memberships, switchCompany, displayName, role } =
+  const { membership, memberships, closedWorkspaces, switchCompany, displayName, role } =
     useActiveCompany();
+  const router = useRouter();
   const confirmLeaving = useConfirmLeaving();
   const forYouCount = useForYouNavCount();
   const inboxCount = useInboxNavCount();
@@ -234,7 +235,7 @@ export function Sidebar({
     "/tasks": taskCount,
   };
 
-  const multi = memberships.length > 1;
+  const multi = memberships.length + closedWorkspaces.length > 1;
   // #315: was `role.charAt(0).toUpperCase() + role.slice(1)`, which renders
   // "read_only" as "Read_only". A role name is a thing we chose to show
   // somebody; it should read like one.
@@ -301,6 +302,17 @@ export function Sidebar({
           {m.company_id === membership.company_id && (
             <Check className="size-4 text-primary" strokeWidth={1.75} />
           )}
+        </DropdownMenuItem>
+      ))}
+      {closedWorkspaces.map((workspace) => (
+        <DropdownMenuItem
+          key={workspace.company_id}
+          onSelect={() =>
+            confirmLeaving(t("shell.switchWorkspace"), () => router.push("/onboarding/closed"))
+          }
+        >
+          <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+          <span className="text-muted-foreground">{t("shell.workspaceClosed")}</span>
         </DropdownMenuItem>
       ))}
     </DropdownMenuContent>

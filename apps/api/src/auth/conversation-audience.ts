@@ -85,11 +85,14 @@ export async function listConversationViewers(
   const members = unwrapRows<ConversationViewer>(
     await db
       .from("company_members")
-      .select("user_id,role")
+      .select("user_id,role,companies!inner(deleted_at)")
       .eq("company_id", args.companyId)
-      .is("deactivated_at", null),
+      .is("deactivated_at", null)
+      // Customers can still text a closed workspace's number while it is held.
+      .is("companies.deleted_at", null),
     "company members lookup",
   );
+  if (members.length === 0) return [];
 
   // No number on the conversation: nothing to restrict against. Absent counts
   // as none, so a projection that simply omits the column cannot cause an
@@ -122,7 +125,7 @@ export async function listConversationViewers(
   // query into an alert delivered to no one. The resolver returns every member
   // for an unrestricted number, so an empty list with members present cannot be
   // a legitimate answer.
-  if (levels.length === 0 && members.length > 0) {
+  if (levels.length === 0) {
     throw new Error(
       `number_member_levels returned nobody for ${args.phoneNumberId} while ` +
         `the company has ${members.length} member(s)`,

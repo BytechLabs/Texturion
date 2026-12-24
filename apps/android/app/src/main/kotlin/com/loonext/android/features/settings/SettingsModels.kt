@@ -218,6 +218,13 @@ data class AccountDeletionPreview(
 @Serializable
 data class OwnedWorkspace(val id: String, val name: String)
 
+/** POST /v1/company/reopen. */
+@Serializable
+data class ReopenedWorkspace(
+    /** False when the plan ended while it was closed, so it has to be started again. */
+    val plan_running: Boolean = false,
+)
+
 /** DELETE /v1/account (#346). */
 @Serializable
 data class AccountDeletionResult(

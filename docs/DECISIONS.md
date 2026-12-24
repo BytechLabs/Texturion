@@ -382,7 +382,7 @@ This amends the site-wide country choice from owner ruling v1. Without a saved c
 
 Use Stripe’s subscription end time for the 30-day hold. A scheduled cancellation leaves the paid service running to period end. The hold starts when that service ends. For older cancellations, confirm the service end with Stripe before releasing an affected number. Move only forward. Carry the initial notice to the repaired date and send later reminders against the repaired deadline.
 
-Workspace closure ends the service and releases numbers immediately under the closure flow. Stripe cancellation events for closed workspaces mirror billing status and send no number-hold notice. Closing a workspace waives overage from the final period that has yet to be invoiced.
+Workspace closure ends the service and holds the numbers until the workspace is erased (D206). Stripe cancellation events for closed workspaces mirror billing status and send no number-hold notice. Closing a workspace waives overage from the final period that has yet to be invoiced.
 
 ## D202 - billing warnings go to members who can manage billing (#808)
 
@@ -3073,7 +3073,7 @@ leaves in October and returns in April is the normal case.
 |---|---|---|
 | Offboard a member (#276) | Re-invite | **Reversible.** Invite acceptance distinguishes an *active* membership from an offboarded one and reactivates, taking the role from THIS invite rather than the one they held before (`routes/team.ts:863-884`). Fixed in 4e91bf3 (#383). |
 | Mark a number spam | Un-mark | **Reversible.** `routes/conversations.ts:462-468`; un-marking also clears the review watermark, so the next mark starts a fresh count rather than inheriting a confirmation about different messages (#342). |
-| Close a workspace (#341) | Reopen inside grace | **Reversible in the database, not in the product.** `public.reopen_workspace(uuid)` exists with `too_late`/`not_closed` guards (`20260726000400_workspace_closure.sql:123-154`) and is asserted in `workspace_closure.test.sql` — but it has **no API route and no caller**, so the copy's promise ("contact us and we can undo it") is kept by a human running SQL against production. It also writes **no audit row**: `audit/log.ts:69` declares `workspace.reopened` with zero emitters. That is #404's thesis proven on a specific case, and it is tracked there rather than re-filed. |
+| Close a workspace (#341) | Reopen inside grace | **Reversible by the owner** for 30 days, with its numbers (D206): `POST /v1/company/reopen`, audited as `workspace.reopened`. |
 | Cancel a subscription | Resubscribe | **Reversible.** Resubscribe-within-grace un-suspends the existing number instead of provisioning a new one, and the saga then skips because a non-released number exists (`webhooks/stripe.ts:511-519`). |
 | Release a number | Re-add the same number | **Irreversible, correctly.** The number returns to the carrier's inventory and is not ours to reclaim. #413 owns telling a churning customer this plainly. |
 
@@ -3593,12 +3593,9 @@ the case that tenant isolation is a convention across hundreds of query sites;
 hand-written support SQL was the site with no review, no test and no types.
 
 **And the promise now matches the mechanism.** The closure screen said "email
-us and we can undo it" with no route, no script and no surface behind it.
-There is one now — and it restores everything except the phone number, which
-closing releases at Telnyx immediately and on purpose, because holding a number
-costs us money for a workspace that asked to leave. The script reports that in
-red-flag terms rather than quietly reopening, and the copy now names it in the
-same sentence as the undo instead of two bullets apart.
+us and we can undo it" with no route, no script and no surface behind it. The
+first answer was a script; since D206 the owner reopens the workspace from the
+app, numbers included, and the script is gone.
 
 **What stays by hand is written down** in `docs/OPERATIONS.md` rather than left
 to be rediscovered: stuck port-ins, delivery investigations, and anything
@@ -11187,3 +11184,15 @@ A referral paid both sides a free month as soon as the new business sent a text 
 - **Every month earned is paid.** One is put on a plan at a time, and the rest wait for the next bill. A daily job does this, so nobody has to do anything.
 - **Twelve months a year at most**, counted when a month is paid. A referral past that waits for the year to roll on.
 - **The person signing up never sees a refusal.** They are a customer either way. A referral that stops counting later shows on the referrer's card as "Not counted".
+
+## D206 - an owner can reopen a workspace they closed (amends D48, D194, D201)
+
+Closing a workspace gave its phone numbers back to the phone company that same minute and cancelled the plan, and the only way back was to email us within 30 days. Somebody who closed it by mistake, or changed their mind over a weekend, had lost the one thing their customers know them by. Signing in again led to setting up a business from scratch, as if the first one had never existed.
+
+- **For 30 days the owner signs in and presses Reopen**, on the website or in either app. The screen says what is closed and the day it is erased, and also offers to start a new workspace. Their crew see that the owner can reopen it.
+- **The phone numbers are held until the workspace is erased.** They get no texts or calls while it is closed. That costs us up to a month of each number, which is less than losing the customer.
+- **Nothing is charged while it is closed.** The plan is set to end with the period already paid for. Reopening before that day puts it back as it was, without paying twice. After it, reopening leads to Billing.
+- **Extra texts from before the closing are billed only if they reopen**, and the email says how much.
+- **The owner no longer types the business's name to close it.** That was there because the numbers couldn't be got back. The server still asks for a code.
+- **A closed workspace answers nobody.** Sessions already ended, but a member who signed in again could still read it through the API.
+- **It is erased after 30 full days**, on the next nightly run. From then on nobody can reopen it.

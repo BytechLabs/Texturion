@@ -599,6 +599,7 @@ describe("#347 — nothing bypasses the company context", () => {
         "GET /v1/mfa",
         "POST /v1/mfa/recovery-codes",
         "POST /v1/mfa/recover",
+        "POST /v1/company/reopen",
       ].toSorted(),
     );
   });

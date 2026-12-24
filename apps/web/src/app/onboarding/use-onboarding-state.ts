@@ -39,6 +39,8 @@ export interface OnboardingState {
   handleRetry: () => void;
   /** Active company id (memberships + persisted cookie), null pre-creation. */
   companyId: string | null;
+  /** They belong to a workspace that is closed and not erased yet. */
+  hasClosedWorkspace: boolean;
   company: CompanyView | null;
   registration: RegistrationState | null;
   /** #315: the shared union, so a new preset does not silently narrow here. */
@@ -119,6 +121,7 @@ export function useOnboardingState(): OnboardingState {
       if (registration.isError) void registration.refetch();
     },
     companyId,
+    hasClosedWorkspace: (me.data?.closed_workspaces ?? []).length > 0,
     company: company.data ?? null,
     registration: registration.data ?? null,
     role,
