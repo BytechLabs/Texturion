@@ -460,6 +460,7 @@ describe("POST /v1/billing/checkout — session composition (SPEC §9)", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       url: "https://checkout.stripe.com/c/pay/cs_1",
+      session_id: "cs_1",
     });
 
     const form = harness.callsTo("POST", /checkout\/sessions/)[0].form();
@@ -512,6 +513,25 @@ describe("POST /v1/billing/checkout — session composition (SPEC §9)", () => {
     expect(feeCartKey).toContain(env.STRIPE_US_FEE_PRICE_ID);
   });
 
+  it("leads back to the phone app that opened it, under a key of its own", async () => {
+    const checkout = async (query: string) => {
+      const harness = makeHarness([
+        companyEndpoint(companyRow()),
+        endpoint("GET", /\/rest\/v1\/messaging_registrations/, completeRegistrationRows),
+        checkoutSessionEndpoint(),
+      ]);
+      const response = await post(`/v1/billing/checkout${query}`, { plan: "starter" }, harness);
+      expect(response.status).toBe(200);
+      return harness.callsTo("POST", /checkout\/sessions/)[0];
+    };
+    const web = await checkout("");
+    const phone = await checkout("?return_to=ios");
+    expect(phone.form().get("success_url")).toBe(`${env.API_ORIGIN}/app-return/ios`);
+    expect(phone.form().get("cancel_url")).toBe(`${env.API_ORIGIN}/app-return/ios`);
+    // Stripe refuses a key it has already seen with other addresses.
+    expect(phone.headers.get("Idempotency-Key")).not.toBe(web.headers.get("Idempotency-Key"));
+  });
+
   it("replays a session created before recovery was enabled with the same key", async () => {
     const harness = makeHarness([
       companyEndpoint(companyRow()),
@@ -526,7 +546,7 @@ describe("POST /v1/billing/checkout — session composition (SPEC §9)", () => {
     const response = await post("/v1/billing/checkout", { plan: "starter" }, harness);
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ url: "https://checkout.stripe.com/c/pay/cs_original" });
+    await expect(response.json()).resolves.toMatchObject({ url: "https://checkout.stripe.com/c/pay/cs_original" });
     const [current, replay] = harness.callsTo("POST", /checkout\/sessions/);
     expect(replay.headers.get("Idempotency-Key")).toBe(current.headers.get("Idempotency-Key"));
     expect(replay.form().has("after_expiration[recovery][enabled]")).toBe(false);

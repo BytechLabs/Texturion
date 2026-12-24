@@ -242,21 +242,21 @@ export async function createConnectAccount(
  *
  * Account links expire in minutes and are single-use by design — Stripe's, not
  * ours — so this is minted per click and never stored. `refresh_url` is where
- * Stripe sends somebody whose link went stale; pointing it back at our own
- * settings page means the answer to an expired link is one more tap rather than
+ * Stripe sends somebody whose link went stale; pointing it back at the page
+ * that has the button means the answer to an expired link is one more tap rather than
  * a dead end.
  */
 export async function createOnboardingLink(
   env: Env,
   stripeAccountId: string,
-  appOrigin: string,
+  /** The page to come back to: finished, or with a link that went stale. */
+  returnTo: { done: string; stale: string },
 ): Promise<string> {
-  const settings = `${appOrigin.replace(/\/$/, "")}/settings/payments`;
   const link = await getStripe(env).accountLinks.create({
     account: stripeAccountId,
     type: "account_onboarding",
-    refresh_url: `${settings}?stripe=refresh`,
-    return_url: `${settings}?stripe=return`,
+    refresh_url: returnTo.stale,
+    return_url: returnTo.done,
     collection_options: { fields: "currently_due" },
   });
   return link.url;

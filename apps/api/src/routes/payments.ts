@@ -60,6 +60,7 @@ import {
   resolvePublicLink,
   revokePublicLink,
 } from "../public-links/tokens";
+import { returnApp, returnUrl } from "./app-return";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 import { requireIdempotencyKey } from "./messages";
@@ -303,7 +304,11 @@ paymentAccountRoutes.post(
       });
     }
 
-    const url = await createOnboardingLink(env, row.stripe_account_id, env.APP_ORIGIN);
+    const app = returnApp(c);
+    const url = await createOnboardingLink(env, row.stripe_account_id, {
+      done: returnUrl(env, app, "/settings/payments?stripe=return"),
+      stale: returnUrl(env, app, "/settings/payments?stripe=refresh"),
+    });
     // Always the operator width: this route is owner-only.
     return c.json({ url, account: accountJson(row, "operator") });
   },

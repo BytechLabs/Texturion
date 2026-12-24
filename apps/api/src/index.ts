@@ -121,6 +121,7 @@ import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { purgeClosedWorkspaces } from "./workspace/purge";
 import { accountRoutes } from "./routes/account";
 import { appReleaseRoutes } from "./routes/app-release";
+import { appReturnRoutes } from "./routes/app-return";
 import { exportsRoutes } from "./routes/exports";
 import { auditLogRoutes } from "./routes/audit-log";
 import { settingChoicesRoutes } from "./routes/setting-choices";
@@ -321,6 +322,7 @@ app.get("/health/db", async (c) => {
  * every copy of the app learns on first launch anyway.
  */
 app.route("/", appReleaseRoutes);
+app.route("/", appReturnRoutes);
 // #294 — the page a customer opens with no account. Mounted at the ROOT, not
 // under /v1, because /v1 is where the auth middleware lives: a public route
 // under it would either be refused or would need an exemption, and an
