@@ -253,10 +253,8 @@ internal fun TaskNoteComposer(
                         .semantics { contentDescription = placeholder },
                 )
                 val sendInteraction = remember { MutableInteractionSource() }
-                // Only a note in a conversation can be files with nothing written.
-                val canSendFilesAlone = conversationId != null || noteMissingFiles != null
                 IconButton(
-                    enabled = !posting && (body.isNotBlank() || (canSendFilesAlone && staged.isNotEmpty())),
+                    enabled = !posting && (body.isNotBlank() || staged.isNotEmpty()),
                     onClick = {
                         if (submission.send(companyId, taskId, conversationId, staged, noteMissingFiles)) {
                             haptics.confirm()

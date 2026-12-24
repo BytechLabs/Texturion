@@ -45,13 +45,6 @@ object TimestampFormat {
 
     private fun isFrench(tag: Locale) = tag.language == "fr"
 
-    /** The server sends Z; a due time may carry an offset ("-04:00"). */
-    private fun parse(iso: String?): Instant? = iso?.let { text ->
-        runCatching { Instant.parse(text) }.recoverCatching {
-            java.time.OffsetDateTime.parse(text).toInstant()
-        }.getOrNull()
-    }
-
     /** "3:42 PM" in English, the locale's own short time elsewhere ("15 h 42"). */
     private fun drawClock(at: ZonedDateTime, tag: Locale): String =
         if (isFrench(tag)) {
@@ -161,7 +154,7 @@ object TimestampFormat {
         iso: String?,
         locale: String? = null,
         zone: ZoneId = ZoneId.systemDefault(),
-    ): String? = parse(iso)?.atZone(zone)?.toLocalDate()?.let { longDate(it, locale) }
+    ): String? = parseServerTime(iso)?.atZone(zone)?.toLocalDate()?.let { longDate(it, locale) }
 
     /** A bad or absent timestamp is blank, never "Invalid Date". */
     fun label(
@@ -171,7 +164,7 @@ object TimestampFormat {
         now: Instant = Instant.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
-        val instant = parse(iso) ?: return ""
+        val instant = parseServerTime(iso) ?: return ""
         val tag = tagOf(locale)
         val key = locale ?: readerLocale
         val at = instant.atZone(zone)
@@ -216,7 +209,7 @@ object TimestampFormat {
         locale: String? = null,
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
-        val instant = parse(iso) ?: return ""
+        val instant = parseServerTime(iso) ?: return ""
         return draw(instant.atZone(zone), tagOf(locale), "MMM d, yyyy", "d MMM yyyy")
     }
 
@@ -226,7 +219,7 @@ object TimestampFormat {
         locale: String? = null,
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
-        val instant = parse(iso) ?: return ""
+        val instant = parseServerTime(iso) ?: return ""
         val tag = tagOf(locale)
         val at = instant.atZone(zone)
         val date = draw(at, tag, "EEE, MMM d, yyyy", "EEE d MMM yyyy")

@@ -3,14 +3,13 @@ package com.loonext.android.features.activity
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.TaskAddressInput
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.calls.callEndReason
 import com.loonext.android.features.calls.callRoutingReason
 import com.loonext.android.features.calls.formatCallDuration
 import com.loonext.android.features.tasks.addressLine
 import com.loonext.android.features.thread.messageAutomationName
-import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -451,10 +450,6 @@ fun activityActor(
     else -> say(locale, "activity.actorSystem")
 }
 
-/** The server sends Z, and a Postgres timestamp can come back with an offset. */
-private fun parseInstant(iso: String): Instant =
-    runCatching { Instant.parse(iso) }.getOrElse { OffsetDateTime.parse(iso).toInstant() }
-
 /**
  * Day groups in the order given, keyed by the LOCAL date: an evening call in
  * Vancouver falls on the next UTC day, and the crew remembers the day it was.
@@ -466,7 +461,7 @@ fun <T> groupActivityByDay(
 ): List<Pair<LocalDate, List<T>>> {
     val groups = mutableListOf<Pair<LocalDate, MutableList<T>>>()
     for (entry in entries) {
-        val day = parseInstant(occurredAt(entry)).atZone(zone).toLocalDate()
+        val day = parseServerTime(occurredAt(entry))?.atZone(zone)?.toLocalDate() ?: continue
         val last = groups.lastOrNull()
         if (last != null && last.first == day) {
             last.second.add(entry)

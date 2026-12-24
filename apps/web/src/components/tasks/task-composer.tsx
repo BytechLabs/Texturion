@@ -14,6 +14,7 @@ import { useUploadNoteFiles } from "@/lib/api/attachments";
 import { useAddTaskComment, useUploadCommentFiles } from "@/lib/api/task-activity";
 import { useCreateTaskNote } from "@/lib/api/tasks";
 import { isFilePaste } from "@/lib/attachments/clipboard";
+import type { StagedUploadResult } from "@/lib/attachments/upload-chain";
 import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS_PER_OWNER } from "@/lib/attachments/validate";
 
 import { ReferencePicker } from "./reference-picker";
@@ -23,20 +24,34 @@ const NOTE_MAX_LENGTH = 4096;
 const COMMENT_MAX_LENGTH = 4000;
 
 /** On a task made from a text, a note goes into the customer's conversation too. */
-export function TaskNoteComposer({ taskId, conversationId }: { taskId: string; conversationId: string }) {
+export function TaskNoteComposer({
+  taskId,
+  conversationId,
+  onPosted,
+}: {
+  taskId: string;
+  conversationId: string;
+  onPosted: (noteId: string) => void;
+}) {
   const create = useCreateTaskNote(conversationId);
   const upload = useUploadNoteFiles();
   return (
     <Composer
       maxLength={NOTE_MAX_LENGTH}
-      filesAlone
       onPost={(body) => create.mutateAsync({ taskId, body })}
       onUpload={(noteId, files) => upload.mutateAsync({ noteId, files })}
+      onPosted={onPosted}
     />
   );
 }
 
-export function TaskCommentComposer({ taskId }: { taskId: string }) {
+export function TaskCommentComposer({
+  taskId,
+  onPosted,
+}: {
+  taskId: string;
+  onPosted: (commentId: string) => void;
+}) {
   const add = useAddTaskComment(taskId);
   const upload = useUploadCommentFiles(taskId);
   return (
@@ -44,6 +59,7 @@ export function TaskCommentComposer({ taskId }: { taskId: string }) {
       maxLength={COMMENT_MAX_LENGTH}
       onPost={(body) => add.mutateAsync({ body })}
       onUpload={(commentId, files) => upload.mutateAsync({ commentId, files })}
+      onPosted={onPosted}
     />
   );
 }
@@ -51,36 +67,39 @@ export function TaskCommentComposer({ taskId }: { taskId: string }) {
 /** The note posts first, then its files, so a file that fails never loses the words. */
 function Composer({
   maxLength,
-  filesAlone = false,
   onPost,
   onUpload,
+  onPosted,
 }: {
   maxLength: number;
-  /** Files can be posted with nothing written. */
-  filesAlone?: boolean;
   onPost: (body: string) => Promise<{ id: string }>;
-  onUpload: (id: string, files: File[]) => Promise<{ failed: unknown[] }>;
+  onUpload: (id: string, files: File[]) => Promise<StagedUploadResult>;
+  onPosted: (id: string) => void;
 }) {
   const t = useT();
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
+  /** The note that went without these files, so posting again adds them to it. */
+  const [noteMissingFiles, setNoteMissingFiles] = useState<string | null>(null);
   const stage = useStagedFiles();
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const drop = useFileDrop((files) => stage.admit(files));
   const refs = useReferenceTrigger(() => body, setBody);
-  const empty = body.trim() === "" && !(filesAlone && stage.files.length > 0);
+  const empty = body.trim() === "" && stage.files.length === 0;
 
   const submit = async () => {
     if (posting || empty) return;
+    const words = body.trim();
     const draftFiles = stage.files;
+    const unfinished = words === "" ? noteMissingFiles : null;
     setPosting(true);
     setBody("");
     stage.clear();
 
-    let posted: { id: string };
+    let noteId: string;
     try {
-      posted = await onPost(body.trim());
+      noteId = unfinished ?? (await onPost(words)).id;
     } catch {
       setBody(body);
       stage.restore(draftFiles);
@@ -89,22 +108,29 @@ function Composer({
     } finally {
       setPosting(false);
     }
+    setNoteMissingFiles(null);
+    onPosted(noteId);
     ref.current?.focus();
 
     if (draftFiles.length === 0) return;
-    const { failed } = await onUpload(posted.id, draftFiles.map((staged) => staged.file));
+    const { failed } = await onUpload(noteId, draftFiles.map((staged) => staged.file));
     if (failed.length === 0) return;
+    stage.admit(failed.map(({ file }) => file));
+    setNoteMissingFiles(noteId);
     toast.error(
-      failed.length === draftFiles.length
-        ? t("tasks.noteFilesAllFailed")
-        : t("tasks.noteFilesSomeFailed", { failed: failed.length, total: draftFiles.length }),
+      failed.length === 1 ? t("tasks.noteFileFailed") : t("tasks.noteFilesFailed", { count: failed.length }),
     );
+  };
+
+  const removeFile = (id: string) => {
+    stage.remove(id);
+    if (stage.files.length === 1) setNoteMissingFiles(null);
   };
 
   return (
     <div className="relative shrink-0 border-t border-app-line bg-app-paper px-5 py-3" {...drop.handlers}>
       <DropOverlay active={drop.active} />
-      <StagedFileChips files={stage.files} onRemove={(id) => stage.remove(id)} className="pb-2" />
+      <StagedFileChips files={stage.files} onRemove={removeFile} className="pb-2" />
       <div className="flex items-end gap-2">
         <Button
           type="button"

@@ -37,6 +37,7 @@ import { clearPendingDowngrade, pendingDowngrade, recordPendingDowngrade } from 
 import {
   conversionPreview,
   convertPrepaidYear,
+  itemCouponIds,
   openPrepayment,
   prepaidCouponPending,
   PREPAY_METADATA_FIELD,
@@ -61,7 +62,7 @@ import {
   applyPriceToSchedulePhases,
 } from "../billing/schedule-phases";
 import { payPendingReferralRewards } from "../referrals/referrals";
-import { getStripe, Stripe } from '../billing/stripe';
+import { getStripe, retrieveSubscription, Stripe } from '../billing/stripe';
 import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
 import { callerIp } from "../public-links/guard";
@@ -922,15 +923,7 @@ billingRoutes.post("/portal", async (c) => {
 function phaseDiscounts(
   item: Stripe.SubscriptionItem,
 ): { discounts?: { coupon: string }[] } {
-  const raw = (item as unknown as { discounts?: unknown[] }).discounts ?? [];
-  const coupons = raw
-    .map((d) =>
-      typeof d === "string"
-        ? d
-        : ((d as { coupon?: string | { id?: string } })?.coupon as string | undefined) ??
-          ((d as { coupon?: { id?: string } })?.coupon?.id ?? undefined),
-    )
-    .filter((id): id is string => typeof id === "string" && id.length > 0);
+  const coupons = itemCouponIds(item);
   return coupons.length > 0
     ? { discounts: coupons.map((coupon) => ({ coupon })) }
     : {};
@@ -1009,9 +1002,7 @@ billingRoutes.post("/change-plan", async (c) => {
   }
 
   const stripe = getStripe(env);
-  const subscription = await stripe.subscriptions.retrieve(
-    company.stripe_subscription_id,
-  );
+  let subscription = await retrieveSubscription(stripe, company.stripe_subscription_id);
 
   /**
    * D107 requirement 4 — a plan change during a prepaid year is a branch, not a
@@ -1102,6 +1093,8 @@ billingRoutes.post("/change-plan", async (c) => {
       );
     }
     await convertPrepaidYear(env, db, company, target);
+    // The year's coupon is off now, and the checks and phases below read the item.
+    subscription = await retrieveSubscription(stripe, company.stripe_subscription_id);
   }
   if (prepaidCouponPending(env, subscription)) {
     return errorResponse(
@@ -1415,7 +1408,8 @@ billingRoutes.get("/prepay", async (c) => {
   // saves a Stripe round trip on the surface that polls this.
   let subscription: Stripe.Subscription | null = null;
   if (company.stripe_subscription_id) {
-    subscription = await getStripe(env).subscriptions.retrieve(
+    subscription = await retrieveSubscription(
+      getStripe(env),
       company.stripe_subscription_id,
     );
   }
@@ -1493,7 +1487,8 @@ billingRoutes.post("/prepay", async (c) => {
 
   let subscription: Stripe.Subscription | null = null;
   if (company.stripe_subscription_id) {
-    subscription = await getStripe(env).subscriptions.retrieve(
+    subscription = await retrieveSubscription(
+      getStripe(env),
       company.stripe_subscription_id,
     );
   }
@@ -1730,7 +1725,8 @@ billingRoutes.get("/pause", async (c) => {
   // a screen that renders this on every visit.
   let subscription: Stripe.Subscription | null = null;
   if (company.stripe_subscription_id) {
-    subscription = await getStripe(env).subscriptions.retrieve(
+    subscription = await retrieveSubscription(
+      getStripe(env),
       company.stripe_subscription_id,
     );
   }
@@ -1791,7 +1787,8 @@ billingRoutes.post("/pause", async (c) => {
 
   let subscription: Stripe.Subscription | null = null;
   if (company.stripe_subscription_id) {
-    subscription = await getStripe(env).subscriptions.retrieve(
+    subscription = await retrieveSubscription(
+      getStripe(env),
       company.stripe_subscription_id,
     );
   }

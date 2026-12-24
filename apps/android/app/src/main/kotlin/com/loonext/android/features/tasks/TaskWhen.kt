@@ -34,13 +34,19 @@ private val SOONEST_FIRST = compareBy<ListedTask>(
     { it.time?.at?.toInstant() },
 )
 
+/** While a visit is still to come, it is the task's date. */
+internal fun hasVisitAhead(task: Task, now: ZonedDateTime): Boolean {
+    val visit = parseInstant(task.scheduled_at)?.atZone(now.zone) ?: return false
+    return visit.toLocalDate() >= now.toLocalDate()
+}
+
 /** A booking still to come wins over the due date, which wins over a visit that has passed. */
 internal fun taskWhen(task: Task, now: ZonedDateTime): TaskWhen? {
     fun timed(iso: String?, booked: Boolean) =
         parseInstant(iso)?.atZone(now.zone)?.let { TaskWhen(it.toLocalDate(), it, booked) }
 
     val booking = timed(task.scheduled_at, booked = true)
-    if (booking != null && booking.day >= now.toLocalDate()) return booking
+    if (hasVisitAhead(task, now)) return booking
     return task.due_on?.let { TaskWhen(LocalDate.parse(it), at = null, booked = false) }
         ?: timed(task.due_at, booked = false)
         ?: booking

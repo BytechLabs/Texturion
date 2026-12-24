@@ -166,6 +166,15 @@ describe("each kind of change reaches the people following the task", () => {
     });
   });
 
+  it("a comment with nothing written says it has a file", async () => {
+    world();
+    await run({ kind: "comment", commentBody: "", mentionedUserIds: [SAM] });
+    expect(sent()[0].web("en")).toMatchObject({
+      title: "Dana Reyes commented on a task",
+      body: "Sent an attachment",
+    });
+  });
+
   it("a mention goes to the named person under the mentions volume control", async () => {
     world();
     await run({

@@ -5,6 +5,7 @@ import com.loonext.android.core.i18n.AppStrings
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.loonext.android.core.time.parseServerTime
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
@@ -378,7 +379,7 @@ class OutboxFlusher(
  * and of the two ways to be wrong that is the one that loses a delivery.
  */
 private fun agedOut(item: QueuedSend, now: Instant): Boolean {
-    val created = runCatching { Instant.parse(item.createdAt) }.getOrNull() ?: return false
+    val created = parseServerTime(item.createdAt) ?: return false
     return created.plus(OUTBOX_AGE_OUT_HOURS, ChronoUnit.HOURS).isBefore(now)
 }
 
