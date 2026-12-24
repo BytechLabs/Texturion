@@ -204,6 +204,10 @@ struct BillingSectionView: View {
                     onRefreshCompany: onRefreshCompany
                 )
             }
+            // Below the way out, like the referral card under it.
+            if company.plan != nil && company.subscriptionActive {
+                PrepaidYearCard(scope: scope, canBuy: company.billing_writes_enabled)
+            }
             // #288/#399: the referral link, on the billing screen because the
             // reward is a month off the invoice, and behind the same
             // billing.manage gate for the same reason. Only on a plan we are told

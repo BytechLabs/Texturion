@@ -504,7 +504,7 @@ export default function BillingSettingsPage() {
           {canManage &&
             company.data.plan !== null &&
             company.data.subscription_status === "active" && (
-              <PrepaidYearCard show />
+              <PrepaidYearCard />
             )}
 
           {/* Add-ons wait for the read, the same as the plan switch above. A

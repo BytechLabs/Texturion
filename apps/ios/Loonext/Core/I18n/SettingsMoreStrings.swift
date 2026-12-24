@@ -60,6 +60,7 @@ private let settingsMoreEnglish: [String: String] = settingsMoreFolded([
     settingsMoreProfileEn,
     settingsMoreNotificationsEn,
     settingsMoreOncallEn,
+    settingsMorePrepaidYearEn,
     settingsMoreReferralEn,
     settingsMoreIosOnlyEn,
     settingsMoreIosDocsEn,
@@ -92,6 +93,7 @@ private let settingsMoreFrench: [String: String] = settingsMoreFolded([
     settingsMoreProfileFr,
     settingsMoreNotificationsFr,
     settingsMoreOncallFr,
+    settingsMorePrepaidYearFr,
     settingsMoreReferralFr,
     settingsMoreIosOnlyFr,
     settingsMoreIosDocsFr,
@@ -868,6 +870,33 @@ private let settingsMoreOncallFr: [String: String] = [
     "settingsMore.onCallTitle": "De garde",
     "settingsMore.remove": "Retirer",
     "settingsMore.someone": "Quelqu'un",
+]
+
+// --------------------------------------------------------------------------
+// Settings → paying for a year
+// --------------------------------------------------------------------------
+
+private let settingsMorePrepaidYearEn: [String: String] = [
+    "settingsMore.prepaidYearOpenTitle": "Your plan is paid until {date}",
+    "settingsMore.prepaidYearTitle": "Pay for a year",
+    "settingsMore.prepaidYearOffer":
+        "Pay {price} now instead of {monthly} over {months} months. That's about "
+        + "{perDay} a day, and you save {saving}.",
+    "settingsMore.prepaidYearExtras":
+        "Extra texts, extra numbers and add-ons are still billed each month.",
+    "settingsMore.prepaidYearPayAction": "Pay {price}",
+]
+
+private let settingsMorePrepaidYearFr: [String: String] = [
+    "settingsMore.prepaidYearOpenTitle": "Votre forfait est payé jusqu'au {date}",
+    "settingsMore.prepaidYearTitle": "Payer pour un an",
+    "settingsMore.prepaidYearOffer":
+        "Payez {price} maintenant au lieu de {monthly} sur {months} mois. Cela "
+        + "revient à environ {perDay} par jour, et vous économisez {saving}.",
+    "settingsMore.prepaidYearExtras":
+        "Les textos et numéros supplémentaires et les modules complémentaires "
+        + "restent facturés chaque mois.",
+    "settingsMore.prepaidYearPayAction": "Payer {price}",
 ]
 
 // --------------------------------------------------------------------------

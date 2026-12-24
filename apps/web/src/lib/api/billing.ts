@@ -12,6 +12,9 @@ import type {
   PlanModule,
 } from "./types";
 
+const PAID_YEAR_CHECK_MS = 2000;
+const PAID_YEAR_CHECKS = 30;
+
 /** GET /v1/billing/modules row — a module + its current enabled state. */
 export interface BillingModule {
   id: PlanModule;
@@ -98,13 +101,20 @@ export interface PrepayOffer {
  * `enabled` is passed by the caller so the request never fires on a screen that
  * would not render the answer — this costs a Stripe round trip server-side to
  * check for a pending plan change.
+ *
+ * `untilPaid` is for somebody back from Stripe's page: Stripe tells our server about the
+ * payment a moment later, so this asks again until the year has started.
  */
-export function usePrepayOffer(enabled: boolean) {
+export function usePrepayOffer(enabled: boolean, { untilPaid = false } = {}) {
   const companyId = useCompanyId();
   return useQuery({
     queryKey: [...keys.modules(companyId), "prepay"],
     queryFn: () => apiFetch<PrepayOffer>("/v1/billing/prepay", { companyId }),
     enabled,
+    refetchInterval: ({ state }) =>
+      untilPaid && !state.data?.open && state.dataUpdateCount < PAID_YEAR_CHECKS
+        ? PAID_YEAR_CHECK_MS
+        : false,
   });
 }
 

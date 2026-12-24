@@ -1010,12 +1010,15 @@ struct SettingsRepository: Sendable {
         )
     }
 
-    /// #583 — is a prepaid year running, and what would ending it pay back?
-    ///
-    /// Read only where it changes a decision: the change-plan confirmation. It costs
-    /// a Stripe round trip server-side, so it is never part of loading Settings.
+    /// May this workspace pay for a year, is one already running, and what would ending
+    /// it pay back? Our server asks Stripe each time, so only the billing screen reads it.
     func prepayOffer(_ companyId: String) async throws -> PrepayOffer {
         try await api.get("/v1/billing/prepay", companyId: companyId)
+    }
+
+    /// Stripe's page for paying a year up front. EXTERNAL browser only.
+    func buyPrepaidYear(_ companyId: String) async throws -> HostedUrl {
+        try await api.post("/v1/billing/prepay?return_to=ios", companyId: companyId)
     }
 
     /// - Parameter convertPrepaid: #583 — "yes, end my prepaid year and credit me

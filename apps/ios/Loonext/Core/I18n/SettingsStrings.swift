@@ -1465,7 +1465,7 @@ private let settingsBillingFr: [String: String] = [
     "settings.prepaidMonthsUsed": "Mois utilisés : {months} sur 12",
     "settings.prepaidCredit": "Remis à votre compte : {amount}",
 
-    "settings.modulesTitle": "Options",
+    "settings.modulesTitle": "Modules complémentaires",
     "settings.modulesIntro": "Extras facultatifs facturés avec votre forfait.",
     "settings.moduleRow": "{name} · {price}/mois",
     "settings.moduleAddTitle": "Ajouter {name} ?",

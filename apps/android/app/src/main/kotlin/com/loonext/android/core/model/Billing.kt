@@ -17,12 +17,7 @@ data class CheckoutPage(val url: String, val session_id: String)
 data class CheckoutConfirmation(val confirmed: Boolean)
 
 /**
- * #583 — a prepaid year, as far as this client needs it.
- *
- * The phones do not SELL a year (that lives on web, where the up-front payment
- * belongs), so this is deliberately not the whole `GET /v1/billing/prepay` shape.
- * What a phone needs is the half that changes what a plan switch does: a year is
- * running, and this much of it comes back if you end it.
+ * What ending a prepaid year early gives back.
  *
  * EVERY FIGURE IS IN `currency`, which is what was COLLECTED — a year bought before
  * the CAD option was filed is genuinely USD even on a workspace billed in CAD today.
@@ -49,9 +44,14 @@ data class OpenPrepaidYear(
 
 @Serializable
 data class PrepayOffer(
+    val eligible: Boolean = false,
+    val price_cents: Int? = null,
+    val monthly_cents: Int? = null,
+    /** The money both prices above are in. */
+    val currency: String? = null,
+    val months: Int = 12,
     val open: OpenPrepaidYear? = null,
 )
-
 
 @Serializable
 data class UsageMonth(val month: String, val segments: Long)
