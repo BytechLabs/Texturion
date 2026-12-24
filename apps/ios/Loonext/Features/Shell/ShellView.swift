@@ -495,7 +495,7 @@ struct ShellView: View {
                     .font(.footnote)
                 if MemberRole.has(role, Capability.numbersManage) {
                     Link(AppStrings.translate(appLocale, "shell.regFinishRegistration"),
-                         destination: ExternalStepView.onboardingURL)
+                         destination: AppConfig.appOrigin.appending(path: "onboarding"))
                         .font(.subheadline)
                 }
             }

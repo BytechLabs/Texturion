@@ -498,59 +498,43 @@ private let settingsMoreHoursFr: [String: String] = [
 // --------------------------------------------------------------------------
 
 private let settingsMorePickerEn: [String: String] = [
-    "settingsMore.areaCode": "Area code",
-    "settingsMore.containsDigits": "Contains digits",
-    "settingsMore.enterAreaCode": "Enter the 3-digit area code you want above.",
-    "settingsMore.inAreaCode": " in {areaCode}",
-    "settingsMore.maskedPick":
-        "Canadian numbers are assigned when the order goes through, so your "
-        + "pick here is the area code. There are numbers available{where}.",
-    "settingsMore.noNumberContains":
-        "No available number contains \"{digits}\". Loosen the filter or "
-        + "refresh for a new batch.",
-    "settingsMore.noNumbersBack":
-        "No numbers came back. Refresh for a new batch, or try another area "
-        + "code.",
-    "settingsMore.noNumbersIn":
-        "No numbers in {areaCode} right now. Nearby area codes usually have "
-        + "plenty.",
-    "settingsMore.ordering": "Ordering…",
-    "settingsMore.refresh": "Refresh",
-    "settingsMore.refreshList": "Refresh the list",
-    "settingsMore.showNearby": "Show nearby numbers",
-    "settingsMore.showingNearby":
-        "Showing nearby numbers. The exact area code is out of stock.",
-    "settingsMore.thatAreaCode": "that area code",
-    "settingsMore.useAreaCode": "Use area code {areaCode}",
+    "numberPicker.areaCode": "City or area code",
+    "numberPicker.exampleUs": "Denver or 720",
+    "numberPicker.exampleCa": "Toronto or 416",
+    "numberPicker.noMatch": "No US or Canadian area code matches that.",
+    "numberPicker.assigned": "You'll get a ({code}) number",
+    "numberPicker.assignedNearby": "No ({code}) numbers right now, so you'll get one nearby",
+    "numberPicker.assignedNote":
+        "Canadian carriers show the exact number once it's yours. If ({code}) "
+        + "runs out, you'll get one nearby.",
+    "numberPicker.nearby": "No ({code}) numbers right now. These are nearby.",
+    "numberPicker.none": "No numbers here right now. Try another city or area code.",
+    "numberPicker.noneWithDigits": "No numbers with {digits} right now. Try fewer digits.",
+    "numberPicker.more": "Show more",
+    "numberPicker.byDigits": "Search by digits",
+    "numberPicker.digits": "Digits you'd like",
+    "numberPicker.order": "Get this number",
+    "numberPicker.ordering": "Ordering…",
 ]
 
 private let settingsMorePickerFr: [String: String] = [
-    "settingsMore.areaCode": "Indicatif régional",
-    "settingsMore.containsDigits": "Contient les chiffres",
-    "settingsMore.enterAreaCode":
-        "Entrez ci-dessus l'indicatif régional à 3 chiffres que vous voulez.",
-    "settingsMore.inAreaCode": " dans le {areaCode}",
-    "settingsMore.maskedPick":
-        "Les numéros canadiens sont attribués au moment de la commande : "
-        + "votre choix ici est l'indicatif régional. Des numéros sont "
-        + "disponibles{where}.",
-    "settingsMore.noNumberContains":
-        "Aucun numéro disponible ne contient « {digits} ». Élargissez le "
-        + "filtre ou actualisez pour une nouvelle sélection.",
-    "settingsMore.noNumbersBack":
-        "Aucun numéro n'est revenu. Actualisez pour une nouvelle sélection ou "
-        + "essayez un autre indicatif régional.",
-    "settingsMore.noNumbersIn":
-        "Aucun numéro dans le {areaCode} en ce moment. Les indicatifs voisins "
-        + "en ont presque toujours.",
-    "settingsMore.ordering": "Commande en cours…",
-    "settingsMore.refresh": "Actualiser",
-    "settingsMore.refreshList": "Actualiser la liste",
-    "settingsMore.showNearby": "Montrer les numéros voisins",
-    "settingsMore.showingNearby":
-        "Voici des numéros voisins. L'indicatif exact est en rupture.",
-    "settingsMore.thatAreaCode": "cet indicatif régional",
-    "settingsMore.useAreaCode": "Utiliser l'indicatif {areaCode}",
+    "numberPicker.areaCode": "Ville ou indicatif régional",
+    "numberPicker.exampleUs": "Denver ou 720",
+    "numberPicker.exampleCa": "Toronto ou 416",
+    "numberPicker.noMatch": "Aucun indicatif régional américain ou canadien ne correspond.",
+    "numberPicker.assigned": "Vous aurez un numéro en ({code})",
+    "numberPicker.assignedNearby": "Aucun numéro en ({code}) en ce moment, vous en aurez donc un tout près",
+    "numberPicker.assignedNote":
+        "Les opérateurs canadiens montrent le numéro exact une fois qu'il est à vous. "
+        + "S'il n'y en a plus en ({code}), vous en aurez un tout près.",
+    "numberPicker.nearby": "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
+    "numberPicker.none": "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
+    "numberPicker.noneWithDigits": "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
+    "numberPicker.more": "En voir plus",
+    "numberPicker.byDigits": "Chercher par chiffres",
+    "numberPicker.digits": "Chiffres souhaités",
+    "numberPicker.order": "Obtenir ce numéro",
+    "numberPicker.ordering": "Commande en cours…",
 ]
 
 // --------------------------------------------------------------------------

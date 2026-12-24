@@ -95,6 +95,13 @@ struct TextEnablementOrder: Codable, Sendable {
 
 // MARK: - Number picker (GET /v1/available-numbers → telnyx/inventory.ts)
 
+/// One row of GET /v1/area-codes.
+struct AreaCode: Codable, Equatable, Sendable {
+    let code: String
+    let country: String
+    let region: String
+}
+
 struct AvailableNumber: Codable, Sendable {
     let phone_number: String
     let region: String?

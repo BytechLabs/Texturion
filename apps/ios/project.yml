@@ -52,6 +52,10 @@ targets:
         PostHogProjectKey: $(POSTHOG_PROJECT_KEY)
         LoonextTelemetryEnvironment: $(LOONEXT_TELEMETRY_ENVIRONMENT)
         CFBundleLocalizations: [en, fr]
+        # Stripe's pages lead back here (apps/api/src/routes/app-return.ts).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.loonext.ios
+            CFBundleURLSchemes: [com.loonext.ios]
         UIBackgroundModes: [audio, voip, remote-notification]
         ITSAppUsesNonExemptEncryption: false
     entitlements:

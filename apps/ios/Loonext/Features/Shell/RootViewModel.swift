@@ -8,11 +8,8 @@ enum RootState {
     case loading
     case signedOut
 
-    /// Signed in, zero memberships: join a team that invited them, or set up a business on the web.
-    case needsWorkspace(WorkspaceSetup)
-
-    /// Owner/admin with subscription_status incomplete — finish checkout on web.
-    case needsCheckout(Me, companyId: String)
+    /// Signed in, but in no workspace that pays: join a team that invited them, or set up a business.
+    case needsSetup(WorkspaceSetup)
 
     /// #496/#314: this session has not satisfied two-factor.
     /// `enrolmentRequired` tells the gate which question to ask — a code from
@@ -27,7 +24,9 @@ enum RootState {
 
 struct WorkspaceSetup {
     let me: Me
-    let invites: [Invite]
+    /// The workspace they made and haven't paid for.
+    var companyId: String?
+    var invites: [Invite] = []
     /// The invite being accepted.
     var joining: String?
     var joinFailure: String?
@@ -200,11 +199,10 @@ final class RootViewModel {
         }
     }
 
-    /// Setup happens in the browser, so coming back is when it may be done.
+    /// Somebody may have paid in the browser, or been invited, while they were away.
     private var isWaitingForSetup: Bool {
         switch state {
-        case .needsWorkspace(let setup): setup.joining == nil
-        case .needsCheckout: true
+        case .needsSetup(let setup): setup.joining == nil
         default: false
         }
     }
@@ -214,21 +212,32 @@ final class RootViewModel {
         Task { await self.bootstrap() }
     }
 
+    /// Looks again without leaving the screen, even when the screen that asked goes away.
+    func recheck() async {
+        await Task { await bootstrap() }.value
+    }
+
+    /// Opens a workspace that was just made.
+    func openNewWorkspace(_ companyId: String) async {
+        graph.prefs.setActiveCompany(companyId)
+        await recheck()
+    }
+
     func switchWorkspace(_ companyId: String) {
         graph.prefs.setActiveCompany(companyId)
         Task { await self.bootstrap() }
     }
 
     func join(_ invite: Invite, name: String) {
-        guard case .needsWorkspace(let setup) = state, setup.joining == nil else { return }
-        state = .needsWorkspace(WorkspaceSetup(me: setup.me, invites: setup.invites, joining: invite.id))
+        guard case .needsSetup(let setup) = state, setup.joining == nil else { return }
+        state = .needsSetup(WorkspaceSetup(me: setup.me, invites: setup.invites, joining: invite.id))
         Task {
             do {
                 if name != setup.me.display_name { try await graph.meApi.updateDisplayName(name) }
                 let joined = try await graph.meApi.acceptInvite(invite.id)
                 graph.prefs.setActiveCompany(joined.company_id)
             } catch {
-                state = .needsWorkspace(
+                state = .needsSetup(
                     WorkspaceSetup(me: setup.me, invites: setup.invites, joinFailure: error.userMessage)
                 )
                 return
@@ -366,7 +375,7 @@ final class RootViewModel {
                 // to fall back to — the hand-off screen is a screen.
                 UiLocaleStore.shared.apply(user: me.locale, company: nil)
                 let invites = (try? await graph.meApi.myInvites()) ?? []
-                state = .needsWorkspace(WorkspaceSetup(me: me, invites: invites))
+                state = .needsSetup(WorkspaceSetup(me: me, invites: invites))
                 return
             }
             let stored = graph.prefs.activeCompanyId
@@ -388,7 +397,7 @@ final class RootViewModel {
             if incomplete, MemberRole.atLeast(membership.role, required: MemberRole.admin) {
                 graph.sessionStore.forgetReadyWorkspace()
                 usingCachedWorkspace = false
-                state = .needsCheckout(me, companyId: membership.company_id)
+                state = .needsSetup(WorkspaceSetup(me: me, companyId: membership.company_id))
                 return
             }
 
@@ -493,6 +502,8 @@ final class RootViewModel {
                 }
             }
         } catch let error as ApiError {
+            // The setup screen on show keeps what was typed in it.
+            if error.isTransient, case .needsSetup = state { return }
             if error.isTransient,
                let companyId = graph.prefs.activeCompanyId,
                let known = workspaceOnScreen(companyId)
