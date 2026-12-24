@@ -5,6 +5,7 @@ import com.loonext.android.core.model.MessageLocale
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -66,7 +67,7 @@ object TimestampFormat {
         clock(at.atZone(zone), locale)
 
     /** A wall-clock time with no date or zone, such as the hour where a number is. */
-    fun clock(at: java.time.LocalTime, locale: String? = null): String =
+    fun clock(at: LocalTime, locale: String? = null): String =
         clock(at.atDate(java.time.LocalDate.EPOCH).atZone(ZoneId.of("UTC")), locale)
 
     fun compactWallHour(hour: Int, locale: String?): String {
@@ -112,6 +113,35 @@ object TimestampFormat {
         } else {
             draw(date, tagOf(locale), "EEE MMM d", "EEE d MMM")
         }
+
+    /** "Thu", or "jeu.". */
+    fun shortWeekday(date: LocalDate, locale: String? = null): String =
+        draw(date, tagOf(locale), "EEE", "EEE")
+
+    /** "Thursday, December 24", or "jeudi 24 décembre". */
+    fun fullDay(date: LocalDate, locale: String? = null): String =
+        draw(date, tagOf(locale), "EEEE, MMMM d", "EEEE d MMMM")
+
+    /** "Dec 21 – 27", or "Dec 28 – Jan 3" across two months. */
+    fun dayRange(first: LocalDate, last: LocalDate, locale: String? = null): String = when {
+        first.month != last.month -> "${shortDate(first, locale)} – ${shortDate(last, locale)}"
+        isFrench(tagOf(locale)) -> "${first.dayOfMonth} – ${shortDate(last, locale)}"
+        else -> "${shortDate(first, locale)} – ${last.dayOfMonth}"
+    }
+
+    /** "1:30 – 3:00 PM", or "9 AM – 5 PM" on the hour. */
+    fun timeRange(start: LocalTime, end: LocalTime, locale: String? = null): String {
+        val tag = tagOf(locale)
+        val onTheHour = start.minute == 0 && end.minute == 0
+        if (isFrench(tag)) {
+            fun part(at: LocalTime) = if (onTheHour) "${at.hour} h" else clock(at, locale)
+            return "${part(start)} – ${part(end)}"
+        }
+        val time = if (onTheHour) "h" else "h:mm"
+        val sameHalf = (start.hour < 12) == (end.hour < 12) && end > start
+        val from = DateTimeFormatter.ofPattern(if (sameHalf) time else "$time a", Locale.ENGLISH)
+        return "${start.format(from)} – ${end.format(DateTimeFormatter.ofPattern("$time a", Locale.ENGLISH))}"
+    }
 
     fun longDate(date: LocalDate, locale: String? = null): String =
         draw(date, tagOf(locale), "MMMM d, yyyy", "d MMMM yyyy")

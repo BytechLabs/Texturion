@@ -14,8 +14,6 @@ const OWN_WIDTH = [
   "components/calls/call-detail.tsx",
   "components/ownership/ownership-view.tsx",
   "components/tasks/task-route-panel.tsx",
-  // A week of columns needs all the room there is.
-  "components/tasks/dispatch-planner.tsx",
 ];
 
 function walk(dir: string): string[] {

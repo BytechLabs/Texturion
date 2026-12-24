@@ -466,15 +466,13 @@ private fun TaskListScreen(
         onDismissRequest = { plannerOpen = false },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        DispatchPlanner(
-            api = graph.api,
+        Planner(
+            graph = graph,
             companyId = companyId,
-            userId = me.user_id,
+            role = me.memberships.firstOrNull { it.company_id == companyId }?.role,
             timezone = me.company?.timezone,
-            editable = MemberRole.has(me.memberships.firstOrNull { it.company_id == companyId }?.role, Capability.CONVERSATIONS_NOTE),
-            canEditShifts = MemberRole.has(me.memberships.firstOrNull { it.company_id == companyId }?.role, Capability.SETTINGS_MANAGE),
             onClose = { plannerOpen = false },
-            onTask = {
+            onOpenTask = {
                 plannerOpen = false
                 onOpenTask(it)
             },

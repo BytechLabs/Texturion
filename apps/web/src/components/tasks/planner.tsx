@@ -1,0 +1,158 @@
+"use client";
+
+import { roleHasCapability } from "@loonext/shared";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { PageFrame } from "@/components/ui/page-frame";
+import { PageHeader } from "@/components/ui/page-header";
+import { useT } from "@/i18n/provider";
+import { useCompany } from "@/lib/api/companies";
+import { useCreateTaskFromMessage } from "@/lib/api/tasks";
+import type { BusinessHours } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
+import { browserTimezone, formatScheduleDay, formatWallDays } from "@/lib/format/time";
+import { replaceSearch } from "@/lib/url/search-state";
+
+import { BookingForm } from "./booking-form";
+import type { BookingStart } from "./booking-form";
+import { dayKey, mondayOf, shiftDay, todayInZone, WEEK_DAYS } from "./day-keys";
+import { changeFor, usePlannerWeek, useSaveBookings, useSaveHours, usualTimes } from "./planner-data";
+import type { BookingChoice, PlannerBooking, PlannerPerson } from "./planner-data";
+import { DayList, ToBook, WeekGrid } from "./planner-views";
+import { NO_CONVERSATION } from "./task-format";
+import { useTaskDrawer } from "./use-task-drawer";
+import { WorkingHoursForm } from "./working-hours-form";
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function Planner() {
+  const t = useT();
+  const company = useCompany();
+  const search = useSearchParams();
+  const { role } = useActiveCompany();
+  const { openTask } = useTaskDrawer();
+  const canBook = roleHasCapability(role, "conversations.note");
+  const today = dayKey(todayInZone(new Date(), company.data?.timezone ?? browserTimezone() ?? "UTC"));
+  const asked = search.get("day");
+  const date = asked && DATE.test(asked) ? asked : today;
+  const monday = mondayOf(date);
+  const askedTask = search.get("book") ?? undefined;
+
+  const query = usePlannerWeek(monday, askedTask);
+  const { save, saving } = useSaveBookings(monday, askedTask);
+  const saveHours = useSaveHours(monday, askedTask);
+  const createTask = useCreateTaskFromMessage(NO_CONVERSATION);
+  const [form, setForm] = useState<BookingStart | null>(() => (askedTask ? { taskId: askedTask } : null));
+  const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
+  const week = query.data;
+
+  const goTo = (day: string) => replaceSearch(day === today ? "" : `?day=${day}`);
+  const nameOf = (id: string) => week?.people.find((person) => person.id === id)?.name ?? t("tasks.teammate");
+
+  function bookedMessage(people: string[], dates: string[]) {
+    return t("tasks.planBooked", {
+      who: new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(people.map(nameOf)),
+      when: dates.length === 1 ? formatScheduleDay(dates[0], t.locale) : t("tasks.planDayCount", { count: dates.length }),
+    });
+  }
+
+  async function book(choice: BookingChoice) {
+    if (!week) return;
+    let { taskId } = choice;
+    if (!week.tasks.some((task) => task.id === taskId)) {
+      try {
+        taskId = (await createTask.mutateAsync({ title: taskId })).id;
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t("tasks.updateFailed"));
+        return;
+      }
+    }
+    save(changeFor(week, { ...choice, taskId }, form?.booking), bookedMessage(choice.assigneeIds, choice.dates));
+    setForm(null);
+  }
+
+  function dropTask(taskId: string, person: PlannerPerson, day: string) {
+    if (!week) return;
+    const task = week.tasks.find((candidate) => candidate.id === taskId);
+    const times = usualTimes(week, task, person.id, [day]);
+    save(changeFor(week, { taskId, assigneeIds: [person.id], dates: [day], ...times }), bookedMessage([person.id], [day]));
+  }
+
+  function move(bookingId: string, person: PlannerPerson, day: string) {
+    const booking = week?.bookings.find((candidate) => candidate.id === bookingId);
+    if (!week || !booking || (booking.assignee_id === person.id && booking.date === day)) return;
+    const choice = { taskId: booking.task_id, assigneeIds: [person.id], dates: [day], start: booking.start, end: booking.end };
+    save(changeFor(week, choice, booking), bookedMessage([person.id], [day]));
+  }
+
+  function remove(bookings: PlannerBooking[]) {
+    save({ save: [], remove: bookings.map((booking) => booking.id) }, t("tasks.planRemoved"));
+    setForm(null);
+  }
+
+  function storeHours(hours: BusinessHours | null) {
+    if (!hoursFor) return;
+    saveHours.mutate({ assignee_id: hoursFor.id, hours }, {
+      onSuccess: () => setHoursFor(null),
+      onError: (error) => toast.error(error instanceof Error ? error.message : t("tasks.updateFailed")),
+    });
+  }
+
+  const actions = {
+    canBook,
+    onBook: (person: PlannerPerson, day: string) => setForm({ assigneeId: person.id, date: day }),
+    onOpen: (booking: PlannerBooking) => (canBook ? setForm({ booking }) : openTask(booking.task_id)),
+    onHours: roleHasCapability(role, "settings.manage") ? setHoursFor : undefined,
+  };
+
+  return (
+    <PageFrame className="space-y-5">
+      <PageHeader title={t("tasks.planner")}
+        views={
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" aria-label={t("tasks.planPrevWeek")} onClick={() => goTo(shiftDay(date, -WEEK_DAYS))}>
+              <ChevronLeft strokeWidth={1.75} aria-hidden />
+            </Button>
+            <span className="min-w-32 text-center text-sm font-medium tabular-nums">
+              {formatWallDays(monday, shiftDay(monday, WEEK_DAYS - 1), t.locale)}
+            </span>
+            <Button variant="ghost" size="icon" aria-label={t("tasks.planNextWeek")} onClick={() => goTo(shiftDay(date, WEEK_DAYS))}>
+              <ChevronRight strokeWidth={1.75} aria-hidden />
+            </Button>
+            <Button variant="ghost" size="sm" disabled={date === today} onClick={() => goTo(today)}>{t("tasks.today")}</Button>
+          </div>
+        }
+        primary={canBook && <Button size="sm" disabled={!week} onClick={() => setForm({ from: date < today ? today : date })}>
+          <Plus strokeWidth={1.75} aria-hidden />{t("tasks.planBookTask")}
+        </Button>}
+      />
+      {query.isError && !week && <LoadError message={t("tasks.planLoadFailed")} onRetry={() => void query.refetch()} />}
+      {!week && !query.isError && <ListSkeleton rows={6} />}
+      {week && (
+        <div className="grid items-start gap-6 xl:grid-cols-[14rem_minmax(0,1fr)] xl:gap-4">
+          <div className="hidden lg:block xl:order-2">
+            <WeekGrid week={week} {...actions} onDropTask={dropTask} onMove={move} />
+          </div>
+          <div className="lg:hidden"><DayList week={week} date={date} {...actions} onDate={goTo} /></div>
+          <div className="xl:order-1"><ToBook week={week} canBook={canBook}
+            onPick={(task) => (canBook ? setForm({ taskId: task.id, from: date < today ? today : date }) : openTask(task.id))} /></div>
+        </div>
+      )}
+      <Dialog open={form !== null && week !== undefined} onOpenChange={(open) => { if (!open) setForm(null); }}>
+        {form && week && <BookingForm key={form.booking?.id ?? form.taskId ?? "new"} week={week} start={form} saving={saving || createTask.isPending}
+          onBook={(choice) => void book(choice)} onRemove={remove}
+          onOpenTask={(taskId) => { setForm(null); openTask(taskId); }} />}
+      </Dialog>
+      <Dialog open={hoursFor !== null} onOpenChange={(open) => { if (!open) setHoursFor(null); }}>
+        {hoursFor && <WorkingHoursForm person={hoursFor} saving={saveHours.isPending} onSave={storeHours} />}
+      </Dialog>
+    </PageFrame>
+  );
+}

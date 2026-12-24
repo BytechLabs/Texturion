@@ -153,6 +153,34 @@ enum TimestampFormat {
         draw(date, locale, timeZone, english: "h:mm a", french: "H 'h' mm")
     }
 
+    /// Two times of day in one line: "9 – 11 AM", "9:30 AM – 1:00 PM", "9 h – 11 h".
+    static func clockRange(
+        _ start: Date, _ end: Date, locale: String? = nil, timeZone: TimeZone = .current
+    ) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let onTheHour = calendar.component(.minute, from: start) == 0 && calendar.component(.minute, from: end) == 0
+        let sameHalf = start < end
+            && calendar.component(.hour, from: start) / 12 == calendar.component(.hour, from: end) / 12
+        let hour = onTheHour ? "h" : "h:mm"
+        let french = onTheHour ? "H 'h'" : "H 'h' mm"
+        let first = draw(start, locale, timeZone, english: sameHalf ? hour : "\(hour) a", french: french)
+        let last = draw(end, locale, timeZone, english: "\(hour) a", french: french)
+        return "\(first) – \(last)"
+    }
+
+    /// Two days in one line: "Dec 21 – 27", "Dec 28 – Jan 3", "21 – 27 déc.".
+    static func dayRange(
+        _ start: Date, _ end: Date, locale: String? = nil, timeZone: TimeZone = .current
+    ) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let oneMonth = calendar.isDate(start, equalTo: end, toGranularity: .month)
+        let first = draw(start, locale, timeZone, english: "MMM d", french: oneMonth ? "d" : "d MMM")
+        let last = draw(end, locale, timeZone, english: oneMonth ? "d" : "MMM d", french: "d MMM")
+        return "\(first) – \(last)"
+    }
+
     static func compactWallHour(_ hour: Int, locale: String?) -> String {
         if locale == MessageLocale.frCA { return "\(hour) h" }
         let twelve = hour % 12 == 0 ? 12 : hour % 12
@@ -162,6 +190,15 @@ enum TimestampFormat {
 
     static func weekday(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
         draw(date, locale, timeZone, english: "EEEE", french: "EEEE")
+    }
+
+    static func shortWeekday(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
+        draw(date, locale, timeZone, english: "EEE", french: "EEE")
+    }
+
+    /// "Thursday, December 24", or "jeudi 24 décembre".
+    static func weekdayAndDay(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
+        draw(date, locale, timeZone, english: "EEEE, MMMM d", french: "EEEE d MMMM")
     }
 
     /// A bad or absent timestamp is blank, never "Invalid Date".

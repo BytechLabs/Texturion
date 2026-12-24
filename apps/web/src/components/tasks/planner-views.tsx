@@ -1,0 +1,258 @@
+"use client";
+
+import { Plus, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+
+import { MemberAvatar } from "@/components/inbox/member-avatar";
+import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/provider";
+import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallTimes } from "@/lib/format/time";
+import { cn } from "@/lib/utils";
+
+import { WEEK_DAYS } from "./day-keys";
+import { warningText } from "./planner-data";
+import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
+
+const TASK_MIME = "application/x-loonext-task";
+const BOOKING_MIME = "application/x-loonext-booking";
+
+export interface PlannerActions {
+  /** False for somebody who can look but not book. */
+  canBook: boolean;
+  onBook: (person: PlannerPerson, date: string) => void;
+  onOpen: (booking: PlannerBooking) => void;
+  /** Absent for somebody who can't change people's hours. */
+  onHours?: (person: PlannerPerson) => void;
+}
+
+function bookingsOn(week: PlannerWeek, personId: string, date: string) {
+  return week.bookings.filter((booking) => booking.assignee_id === personId && booking.date === date);
+}
+
+function PersonName({ person }: { person: PlannerPerson }) {
+  const t = useT();
+  const name = person.name ?? t("tasks.teammate");
+  return (
+    <p className="flex min-w-0 items-start gap-2 text-sm font-medium">
+      <MemberAvatar name={name} memberId={person.id} className="mt-px" />
+      <span className="min-w-0 break-words">{name}</span>
+    </p>
+  );
+}
+
+function HoursButton({ person, onHours, className, variant }: {
+  person: PlannerPerson;
+  onHours: (person: PlannerPerson) => void;
+  className: string;
+  variant: "link" | "ghost";
+}) {
+  const t = useT();
+  return (
+    <Button variant={variant} size="sm" className={cn("font-normal text-app-muted", className)} onClick={() => onHours(person)}
+      aria-label={t("tasks.planHoursTitle", { name: person.name ?? t("tasks.teammate") })}>{t("tasks.planHours")}</Button>
+  );
+}
+
+function BookingCard({ booking, task, draggable, roomy, onOpen }: {
+  booking: PlannerBooking;
+  task: PlannerTask;
+  draggable: boolean;
+  roomy?: boolean;
+  onOpen: (booking: PlannerBooking) => void;
+}) {
+  const t = useT();
+  const warning = booking.warning && warningText(booking.warning, t);
+  const time = formatWallTimes(booking.start, booking.end, t.locale);
+  return (
+    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, time, warning].filter(Boolean).join("\n")}
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(BOOKING_MIME, booking.id);
+      }}
+      onClick={() => onOpen(booking)}
+      className={cn(
+        "block w-full rounded-md bg-app-tint text-left text-app-ink transition-colors hover:bg-app-tint-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        roomy ? "px-3 py-2.5" : "px-2 py-1.5",
+      )}>
+      <span className={cn("block text-app-muted tabular-nums", roomy ? "text-[13px]" : "text-[11px] leading-4")}>{time}</span>
+      <span className={cn("block break-words font-medium", roomy ? "text-sm" : "line-clamp-3 text-xs", task.done && "line-through")}>{task.title}</span>
+      {warning && <span className={cn("mt-0.5 flex items-start gap-1", roomy ? "text-[13px]" : "text-[11px] leading-4")}>
+        <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
+        <span className={cn(!roomy && "line-clamp-2")}>{warning}</span>
+      </span>}
+    </button>
+  );
+}
+
+/** People down the side, days across. Drop a task or a booking on a day, or press an empty one. */
+export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, onMove }: PlannerActions & {
+  week: PlannerWeek;
+  onDropTask: (taskId: string, person: PlannerPerson, date: string) => void;
+  onMove: (bookingId: string, person: PlannerPerson, date: string) => void;
+}) {
+  const t = useT();
+  const [over, setOver] = useState<string | null>(null);
+  const days = week.days.slice(0, WEEK_DAYS);
+  const tasks = new Map(week.tasks.map((task) => [task.id, task]));
+  const quiet = (date: string) =>
+    week.people.every((person) => person.days[date]?.off) && !week.bookings.some((booking) => booking.date === date);
+
+  return (
+    <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
+      <table className="w-full table-fixed border-collapse text-left">
+        <colgroup>
+          <col className="w-32" />
+          {days.map((date) => <col key={date} className={cn(quiet(date) && "w-14")} />)}
+        </colgroup>
+        <thead>
+          <tr className="border-b border-app-line">
+            <th scope="col"><span className="sr-only">{t("tasks.planWho")}</span></th>
+            {days.map((date) => (
+              <th key={date} scope="col" className="px-2 py-2.5 text-[13px] font-medium">
+                <span className="sr-only">{formatWallDay(date, t.locale)}</span>
+                <span aria-hidden className={cn("inline-flex items-center gap-1.5", date !== week.today && "text-app-muted")}>
+                  {formatShortWeekday(date, t.locale)}
+                  <span className={cn("tabular-nums", date === week.today &&
+                    "grid size-6 place-items-center rounded-full bg-primary text-xs text-primary-foreground")}>
+                    {Number(date.slice(-2))}
+                  </span>
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {week.people.map((person) => (
+            <tr key={person.id} className="border-b border-app-line last:border-b-0">
+              <th scope="row" className="p-3 align-top font-normal">
+                <PersonName person={person} />
+                {onHours && <HoursButton person={person} onHours={onHours} variant="link" className="h-auto p-0 pl-[26px] text-xs" />}
+              </th>
+              {days.map((date) => {
+                const cell = `${person.id}:${date}`;
+                const label = t("tasks.planBookOn", { name: person.name ?? t("tasks.teammate"), day: formatWallDay(date, t.locale) });
+                return (
+                  <td key={date} className={cn("relative h-24 p-1 align-top", person.days[date]?.off && "bg-app-inset", over === cell && "outline-2 -outline-offset-2 outline-ring")}
+                    onDragOver={(event) => {
+                      if (!canBook || !event.dataTransfer.types.some((type) => type === TASK_MIME || type === BOOKING_MIME)) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                      setOver(cell);
+                    }}
+                    onDragLeave={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setOver(null);
+                      const taskId = event.dataTransfer.getData(TASK_MIME);
+                      const bookingId = event.dataTransfer.getData(BOOKING_MIME);
+                      if (taskId) onDropTask(taskId, person, date);
+                      else if (bookingId) onMove(bookingId, person, date);
+                    }}>
+                    {canBook && <button type="button" aria-label={label} onClick={() => onBook(person, date)}
+                      className="group absolute inset-0 flex items-end justify-center p-1.5 text-app-muted hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                      <Plus className="size-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" strokeWidth={1.75} aria-hidden />
+                    </button>}
+                    <div className="pointer-events-none relative space-y-1 pb-5 *:pointer-events-auto">
+                      {bookingsOn(week, person.id, date).map((booking) => {
+                        const task = tasks.get(booking.task_id);
+                        return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={canBook} onOpen={onOpen} />;
+                      })}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** One day at a time, for a phone. */
+export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours }: PlannerActions & {
+  week: PlannerWeek;
+  date: string;
+  onDate: (date: string) => void;
+}) {
+  const t = useT();
+  const tasks = new Map(week.tasks.map((task) => [task.id, task]));
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-7 gap-1">
+        {week.days.slice(0, WEEK_DAYS).map((day) => {
+          const booked = week.bookings.some((booking) => booking.date === day);
+          return (
+            <button key={day} type="button" aria-pressed={day === date} onClick={() => onDate(day)}
+              className={cn(
+                "flex h-14 flex-col items-center justify-center rounded-app-ctrl text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                day === date ? "bg-primary text-primary-foreground" : "text-app-ink hover:bg-app-hover",
+              )}>
+              <span className={cn("text-[11px] font-normal", day !== date && "text-app-muted")}>{formatShortWeekday(day, t.locale)}</span>
+              {` ${Number(day.slice(-2))}`}
+              <span aria-hidden className={cn("mt-0.5 size-1 rounded-full", booked && "bg-current")} />
+            </button>
+          );
+        })}
+      </div>
+      <h2 className="text-base font-semibold first-letter:uppercase">{formatWallDay(date, t.locale)}</h2>
+      <ul className="space-y-5">
+        {week.people.map((person) => {
+          const bookings = bookingsOn(week, person.id, date);
+          const name = person.name ?? t("tasks.teammate");
+          return (
+            <li key={person.id} className="space-y-2">
+              <div className="flex min-h-9 items-center gap-1">
+                <PersonName person={person} />
+                {onHours && <HoursButton person={person} onHours={onHours} variant="ghost" className="ml-auto" />}
+                {canBook && <Button variant="ghost" size="icon" className={cn(!onHours && "ml-auto")} aria-label={t("tasks.planBookOn", { name, day: formatWallDay(date, t.locale) })}
+                  onClick={() => onBook(person, date)}><Plus strokeWidth={1.75} aria-hidden /></Button>}
+              </div>
+              {bookings.length === 0 && <p className="text-sm text-app-muted">{t(person.days[date]?.off ? "tasks.planOff" : "tasks.planNothing")}</p>}
+              {bookings.map((booking) => {
+                const task = tasks.get(booking.task_id);
+                return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={false} roomy onOpen={onOpen} />;
+              })}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function ToBook({ week, canBook, onPick }: {
+  week: PlannerWeek;
+  canBook: boolean;
+  onPick: (task: PlannerTask) => void;
+}) {
+  const t = useT();
+  const waiting = week.tasks.filter((task) => !task.done && !task.booked)
+    .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  return (
+    <section aria-labelledby="planner-to-book">
+      <h2 id="planner-to-book" className="pb-2 text-sm font-semibold">{t("tasks.planToBook")}</h2>
+      {waiting.length === 0 && <p className="text-sm text-app-muted">{t("tasks.planAllBooked")}</p>}
+      <ul className="space-y-1.5 xl:max-h-[calc(100dvh-10rem)] xl:overflow-y-auto">
+        {waiting.map((task) => (
+          <li key={task.id}>
+            <button type="button" draggable={canBook} onClick={() => onPick(task)}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData(TASK_MIME, task.id);
+              }}
+              className={cn("block w-full rounded-md bg-app-paper px-3 py-2 text-left hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", canBook && "lg:cursor-grab")}>
+              <span className="block break-words text-sm font-medium">{task.title}</span>
+              {task.due && <span className={cn("block text-[13px]", task.due < week.today ? "text-warning" : "text-app-muted")}>
+                {t("tasks.planDue", { day: formatScheduleDay(task.due, t.locale) })}
+              </span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {week.more_tasks && <p className="pt-2 text-[13px] text-app-muted">{t("tasks.planMoreTasks")}</p>}
+    </section>
+  );
+}

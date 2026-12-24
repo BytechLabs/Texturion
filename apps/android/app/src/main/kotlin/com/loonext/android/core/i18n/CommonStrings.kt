@@ -28,6 +28,7 @@ object CommonStrings : AppStrings.Section {
         "common.country" to "Country",
         "common.pickerSearch" to "Search",
         "common.pickerNoMatch" to "Nothing matches that.",
+        "common.pickerUseTyped" to "Use “{value}”",
         "common.retry" to "Try again",
         "common.clearSearch" to "Clear search",
         "common.loadFailed" to
@@ -144,6 +145,7 @@ object CommonStrings : AppStrings.Section {
         "common.country" to "Pays",
         "common.pickerSearch" to "Rechercher",
         "common.pickerNoMatch" to "Aucun résultat.",
+        "common.pickerUseTyped" to "Utiliser « {value} »",
         "common.retry" to "Réessayer",
         "common.clearSearch" to "Effacer la recherche",
         "common.loadFailed" to

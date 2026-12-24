@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "plannerOneWeek",
+      "date": "2026-12-23",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "A simpler Planner",
+        "body": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked: no drafts, no publishing. Changed your mind? Press Undo."
+      },
+      "fr": {
+        "title": "Un planificateur plus simple",
+        "body": "Voyez qui fait quoi cette semaine. Choisissez une tâche, les personnes et les jours, et c’est planifié : ni brouillon, ni publication. Vous changez d’avis? Appuyez sur Annuler."
+      }
+    },
+    {
       "id": "bookedPeopleAssigned",
       "date": "2026-12-23",
       "href": "/for-you",

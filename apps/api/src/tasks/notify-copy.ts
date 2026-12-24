@@ -21,6 +21,9 @@ interface TaskNotifyCopy {
   reopenedTitle(actor: string): string;
   commentTitle(actor: string): string;
   mentionedTitle(actor: string): string;
+  /** `more` counts the bookings after the first. */
+  bookedTitle(when: string, more: number): string;
+  notBookedTitle: string;
   /** Overdue alert title when the task title is withheld. */
   overdueWithheldTitle: string;
 }
@@ -34,6 +37,8 @@ const EN: TaskNotifyCopy = {
   reopenedTitle: (actor) => `${actor} reopened a task`,
   commentTitle: (actor) => `${actor} commented on a task`,
   mentionedTitle: (actor) => `${actor} mentioned you on a task`,
+  bookedTitle: (when, more) => `You're booked ${when}${more > 0 ? ` and ${more} more ${more === 1 ? "time" : "times"}` : ""}`,
+  notBookedTitle: "You're no longer booked",
   overdueWithheldTitle: "A task is overdue",
 };
 
@@ -46,6 +51,8 @@ const FR_CA: TaskNotifyCopy = {
   reopenedTitle: (actor) => `${actor} a rouvert une tâche`,
   commentTitle: (actor) => `${actor} a commenté une tâche`,
   mentionedTitle: (actor) => `${actor} vous a mentionné sur une tâche`,
+  bookedTitle: (when, more) => `Vous êtes à l'horaire ${when}${more > 0 ? ` et ${more} autre${more === 1 ? "" : "s"} fois` : ""}`,
+  notBookedTitle: "Vous n'êtes plus à l'horaire",
   overdueWithheldTitle: "Une tâche est en retard",
 };
 

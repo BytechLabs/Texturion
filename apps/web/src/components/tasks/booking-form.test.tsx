@@ -1,0 +1,86 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { Dialog } from "@/components/ui/dialog";
+
+import { BookingForm } from "./booking-form";
+import type { BookingStart } from "./booking-form";
+import type { PlannerBooking, PlannerWeek } from "./planner-data";
+
+const DAYS = Array.from({ length: 14 }, (_, index) => `2026-12-${21 + index}`).map((date) =>
+  date > "2026-12-31" ? `2027-01-0${Number(date.slice(-2)) - 31}` : date);
+const usual = Object.fromEntries(DAYS.map((date) => [date, { off: false, start: "08:00", end: "17:00", free: "08:00" }]));
+const booked = (id: string, date: string): PlannerBooking =>
+  ({ id, task_id: "paint", assignee_id: "sam", date, start: "09:00", end: "11:00", warning: null });
+
+const week: PlannerWeek = {
+  today: "2026-12-22",
+  days: DAYS,
+  people: ["sam", "mia"].map((id) => ({ id, name: id === "sam" ? "Sam" : "Mia", hours: {}, own_hours: false, days: usual })),
+  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, minutes: null, assignee_ids: ["mia"] }],
+  bookings: [booked("b1", "2026-12-23"), booked("b2", "2026-12-24")],
+  more_tasks: false,
+};
+
+function open(start: BookingStart) {
+  const onBook = vi.fn();
+  const onRemove = vi.fn();
+  render(<Dialog open><BookingForm week={week} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={vi.fn()} /></Dialog>);
+  return { onBook, onRemove };
+}
+
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+afterEach(cleanup);
+
+describe("booking a task", () => {
+  it("is ready to book as soon as it opens", () => {
+    const { onBook } = open({ taskId: "paint" });
+    press("Book");
+    expect(onBook).toHaveBeenCalledWith({ taskId: "paint", assigneeIds: ["mia"], dates: ["2026-12-22"], start: "08:00", end: "10:00" });
+  });
+
+  it("offers what was typed when no task matches it", async () => {
+    const { onBook } = open({ assigneeId: "sam", date: "2026-12-23" });
+    fireEvent.change(await screen.findByPlaceholderText("Search or type a new task"), { target: { value: "Hang the doors" } });
+    fireEvent.click(screen.getByRole("option", { name: "Use “Hang the doors”" }));
+    press("Book");
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ taskId: "Hang the doors", assigneeIds: ["sam"], dates: ["2026-12-23"] }));
+  });
+
+  it("books a crew for several whole days", () => {
+    const { onBook } = open({ taskId: "paint" });
+    press("Sam");
+    press(/December 23/);
+    press(/December 24/);
+    press("Book");
+    expect(onBook).toHaveBeenCalledWith({
+      taskId: "paint", assigneeIds: ["mia", "sam"], dates: ["2026-12-22", "2026-12-23", "2026-12-24"], start: "08:00", end: "17:00",
+    });
+  });
+
+  it("keeps the length when the start moves", () => {
+    const { onBook } = open({ booking: week.bookings[0] });
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "13:30" } });
+    press("Save");
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ start: "13:30", end: "15:30" }));
+  });
+
+  it("can't book nobody, or a day that has passed", () => {
+    open({ taskId: "paint" });
+    expect(screen.getByRole("button", { name: /December 21/ }).hasAttribute("disabled")).toBe(true);
+    press("Mia");
+    expect(screen.getByRole("button", { name: "Book" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("removes one booking or all of them", () => {
+    const { onRemove } = open({ booking: week.bookings[0] });
+    press("Remove");
+    expect(onRemove).toHaveBeenLastCalledWith([week.bookings[0]]);
+    press("Remove all 2");
+    expect(onRemove).toHaveBeenLastCalledWith(week.bookings);
+  });
+});

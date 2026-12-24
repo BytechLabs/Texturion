@@ -797,7 +797,7 @@ function TaskDetailLoaded({
           </time>
         </p>}
         {!noAccess && <Button variant="outline" size="sm" asChild>
-          <Link href={`/tasks/planner?job=${task.id}`}>{t("tasks.dispatchAddBlock")}</Link>
+          <Link href={`/tasks/planner?book=${task.id}`}>{t("tasks.planBook")}</Link>
         </Button>}
         {!noAccess && (!task.done && (task.due_at || task.due_on) || task.confirmed_at) && (
           <Button type="button" variant="outline" size="sm" disabled={confirmation.isPending}

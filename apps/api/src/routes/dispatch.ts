@@ -16,10 +16,10 @@ import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
 
 const timestamp = z.iso.datetime({ offset: true });
 const duration = z.number().int().min(5).max(720);
-const date = z.iso.date();
+export const date = z.iso.date();
 const id = z.uuid();
-const range = z.object({ day: date, days: z.coerce.number().int().min(1).max(14).default(7), task: id.optional() });
-const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+export const range = z.object({ day: date, days: z.coerce.number().int().min(1).max(14).default(7), task: id.optional() });
+export const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const shiftWindow = z.object({ start: localTime, end: localTime });
 const shift = z.object({
   start: localTime.nullable(), end: localTime.nullable(), breaks: z.array(shiftWindow).max(6),
@@ -58,7 +58,7 @@ const preview = request.extend({
   }).optional(),
 });
 
-const PUBLISH_ISSUES = {
+export const PUBLISH_ISSUES = {
   stale: ["conflict", "The plan changed. Reload the schedule and review your changes.", "dispatchStale"],
   locked: ["conflict", "Reschedule the locked appointment explicitly before moving it.", "dispatchLocked"],
   overlap: ["conflict", "This person already has work during that time.", "dispatchOverlap"],
@@ -73,12 +73,12 @@ const PUBLISH_ISSUES = {
   not_found: ["not_found", "No such task.", "bookingNotFound"],
 } as const;
 
-function refusal(reason: keyof typeof PUBLISH_ISSUES): ApiError {
+export function refusal(reason: keyof typeof PUBLISH_ISSUES): ApiError {
   const [status, message, key] = PUBLISH_ISSUES[reason];
   return new ApiError(status, message, { key: `apiRefusals.${key}` });
 }
 
-async function readPlan(c: Context<AppEnv>, args: z.output<typeof range>): Promise<DispatchPlan> {
+export async function readPlan(c: Context<AppEnv>, args: z.output<typeof range>): Promise<DispatchPlan> {
   const db = getDb(getEnv(c.env));
   const plan = unwrap<DispatchPlan | null>(await db.rpc("api_dispatch_read", {
     p_company_id: c.get("companyId"), p_actor_id: c.get("userId"), p_day: args.day,

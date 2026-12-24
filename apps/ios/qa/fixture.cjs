@@ -27,7 +27,7 @@ const call = { id: "test-call", call_session_id: sessionID, contact_id: contactI
   caller_e164: "+14165550101", direction: "inbound", outcome: "voicemail", has_voicemail: true, voicemail_seconds: 5, started_at: now() };
 const mediaByID = new Map();
 let quote;
-const state = { mode: "online", role: "owner", locale: "en", stage: "active", fieldwork: false, multiWorkspace: false, multiLine: false, writes: [], scheduled: [],
+const state = { mode: "online", role: "owner", locale: "en", stage: "active", fieldwork: false, multiWorkspace: false, multiLine: false, writes: [], scheduled: [], bookings: [],
   invites: [], messages: [[], []], includeVoicemail: false, paymentsEnabled: false, paymentRequests: [],
   company: { id: companyID, name: "Simulator Fixtures",
   country: "CA", timezone: "America/Toronto", subscription_status: "active", created_at: now(), updated_at: now(),
@@ -118,28 +118,33 @@ function billingCompany() {
   return { ...state.company, id: billingCompanyID, name: "Fixture Books", subscription_status: "active", numbers: [] };
 }
 
-function fieldworkPlan(firstDay, edits = []) {
-  const timezone = state.company.timezone;
-  const dateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: timezone,
-    year: "numeric", month: "2-digit", day: "2-digit" });
-  const offsetFormat = new Intl.DateTimeFormat("en", { timeZone: timezone, timeZoneName: "longOffset" });
-  const today = dateFormat.format(new Date());
-  const dateAt = (index) => new Date(Date.parse(`${firstDay || today}T00:00:00Z`) + index * 86_400_000)
-    .toISOString().slice(0, 10);
-  const instant = (date, time) => {
-    const offset = offsetFormat.formatToParts(new Date(`${date}T${time}Z`))
-      .find((part) => part.type === "timeZoneName").value.replace("GMT", "");
-    return new Date(`${date}T${time}${offset || "+00:00"}`).toISOString();
+function companyToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: state.company.timezone,
+    year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+function plannerWeek(firstDay) {
+  const today = companyToday();
+  const days = Array.from({ length: 14 }, (_, index) =>
+    new Date(Date.parse(`${firstDay}T00:00:00Z`) + index * 86_400_000).toISOString().slice(0, 10));
+  const hours = { open: "08:00", close: "17:00" };
+  const working = { off: false, start: "08:00", end: "17:00", free: "08:00" };
+  return {
+    today, days, bookings: state.bookings, more_tasks: false,
+    people: [{ id: userID, name: "Test Crew", own_hours: false,
+      hours: { mon: hours, tue: hours, wed: hours, thu: hours, fri: hours, sat: hours, sun: hours },
+      days: Object.fromEntries(days.map((day) => [day, working])) }],
+    tasks: [{ id: task.id, title: task.title, due: today, done: false, booked: state.bookings.length > 0,
+      minutes: null, assignee_ids: [] }],
   };
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = dateAt(index);
-    return { date, start: instant(date, "00:00:00"), end: instant(dateAt(index + 1), "00:00:00"),
-      opens_at: instant(date, "09:00:00"), closes_at: instant(date, "17:00:00"), closed: false };
-  });
-  const blocks = edits.filter((edit) => !edit.remove).map((edit) => ({ ...edit, address_confirmed: !!edit.confirm_address }));
-  return { plan: { revision: 0, timezone, members: [{ id: userID, name: "Test Crew" }], days, blocks,
-    tasks: [{ ...task, due_on: today, dispatch_estimate: 60, scheduled_count: blocks.length, windows: [] }] },
-    workload: [], conflicts: [], notify: [userID] };
+}
+
+function saveBookings({ day, save, remove }) {
+  const changed = new Set([...remove, ...save.map(({ id }) => id)]);
+  const before = state.bookings.filter(({ id }) => changed.has(id));
+  const added = save.map(({ id }) => id).filter((id) => !before.some((booking) => booking.id === id));
+  state.bookings = [...state.bookings.filter(({ id }) => !changed.has(id)), ...save.map((booking) => ({ ...booking, warning: null }))];
+  return { week: plannerWeek(day), undo: { save: before, remove: added, assignees: [] } };
 }
 
 const emptyLists = new Set(["/v1/tags", "/v1/saved-views", "/v1/members", "/v1/port-requests", "/v1/text-enablements",
@@ -173,6 +178,7 @@ const server = createServer(async (req, res) => {
       state.locale = searchParams.get("locale") ?? state.locale;
       state.stage = searchParams.get("stage") ?? state.stage;
       state.fieldwork = searchParams.has("fieldwork");
+      state.bookings = [];
       state.multiWorkspace = searchParams.has("multi_workspace");
       state.multiLine = searchParams.has("multi_line");
       state.company.plan = "pro";
@@ -430,17 +436,15 @@ const server = createServer(async (req, res) => {
     if (path === `/v1/contacts/${contactID}`) return json(state.contacts[0]);
     if (path === "/v1/tasks") {
       if (!state.fieldwork) return json(page([task]));
-      const due = new Intl.DateTimeFormat("en-CA", { timeZone: state.company.timezone,
-        year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-      return json(page([{ ...task, due_on: due, lat: 43.6426, lng: -79.3871 }]));
+      return json(page([{ ...task, due_on: companyToday(), lat: 43.6426, lng: -79.3871 }]));
     }
-    if (path === "/v1/dispatch" && state.fieldwork) return json(fieldworkPlan(searchParams.get("day")));
-    if (path === "/v1/dispatch/preview" && state.fieldwork && req.method === "POST") {
+    if (path === "/v1/planner" && state.fieldwork) return json(plannerWeek(searchParams.get("day")));
+    if (path === "/v1/planner/bookings" && state.fieldwork && req.method === "PUT") {
       let input = "";
       for await (const chunk of req) input += chunk;
       const body = JSON.parse(input);
       state.writes.push({ path, body });
-      return json(fieldworkPlan(body.day, body.blocks));
+      return json(saveBookings(body));
     }
     if (path === "/v1/calls") return json(page([call]));
     if (path === `/v1/calls/${sessionID}`) return json(call);

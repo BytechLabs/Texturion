@@ -127,6 +127,7 @@ export function useTaskDone() {
       // The lists re-read the derived done; the affected thread + checklist +
       // its audit timeline pick up the real message write.
       void queryClient.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
       void queryClient.invalidateQueries({
         queryKey: keys.tasks.detail(companyId, input.taskId),
       });

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import {
   Command,
@@ -51,6 +51,7 @@ export function SearchablePicker({
   emptyLabel,
   disabled,
   allowCustom,
+  openAtStart = false,
   className,
 }: {
   value: string;
@@ -63,11 +64,17 @@ export function SearchablePicker({
   emptyLabel?: string;
   disabled?: boolean;
   allowCustom?: boolean;
+  /** Opens by itself, for a form whose first question this is. */
+  openAtStart?: boolean;
   className?: string;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // Open from the first render, the list would mount before the dialog around it and sit underneath.
+  useEffect(() => {
+    if (openAtStart) setOpen(true);
+  }, [openAtStart]);
   const listId = useId();
 
   const chosen = options.find((option) => option.value === value);
@@ -138,7 +145,8 @@ export function SearchablePicker({
           <CommandList id={listId}>
             <CommandEmpty>{emptyLabel ?? t("misc.pickerNoMatch")}</CommandEmpty>
             {offerTyped && (
-              <CommandGroup>
+              // A group with no matching option hides itself, and what was typed matches none.
+              <CommandGroup forceMount>
                 <CommandItem
                   value={`typed ${typed}`}
                   forceMount

@@ -83,14 +83,7 @@ func taskAssigneeSpoken(_ faces: [AssigneeFace], locale: String?) -> String? {
             ["names": named.joined(separator: ", "), "count": String(extra)]
         )
     }
-    let joiner = AppStrings.translate(locale, "contactsTasks.andJoiner")
-    let list: String
-    if named.count > 1, let last = named.last {
-        list = named.dropLast().joined(separator: ", ") + joiner + last
-    } else {
-        list = named.joined(separator: ", ")
-    }
-    return AppStrings.translate(locale, "contactsTasks.assignedTo", ["names": list])
+    return AppStrings.translate(locale, "contactsTasks.assignedTo", ["names": namesInWords(named, locale: locale)])
 }
 
 /// The Assignee row's text on the detail card: "You", a name, "You, Ana" or

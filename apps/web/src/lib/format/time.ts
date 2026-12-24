@@ -479,6 +479,27 @@ export function formatWallWeekday(date: string, locale: string): string {
   return getFormatter(locale, "UTC", { weekday: "long" }).format(new Date(`${date}T12:00:00Z`));
 }
 
+/** A `yyyy-MM-dd` day as "Thu". */
+export function formatShortWeekday(date: string, locale: string): string {
+  return getFormatter(locale, "UTC", { weekday: "short" }).format(new Date(date));
+}
+
+/** Two `yyyy-MM-dd` days as "Dec 21 – 27". */
+export function formatWallDays(first: string, last: string, locale: string): string {
+  return getFormatter(locale, "UTC", { month: "short", day: "numeric" }).formatRange(new Date(first), new Date(last));
+}
+
+/** Two `HH:mm` times as "1:30 – 3:00 PM", or "1 – 3 PM" on the hour. A range past midnight ends the next day. */
+export function formatWallTimes(start: string, end: string, locale: string): string {
+  const at = (time: string) => new Date(`2000-01-01T${time}:00Z`).getTime();
+  const until = at(end) <= at(start) ? at(end) + 86_400_000 : at(end);
+  const onTheHour = start.endsWith(":00") && end.endsWith(":00");
+  const formatter = getFormatter(locale, "UTC", { hour: "numeric", ...(!onTheHour && { minute: "2-digit" }) });
+  // A range over two days prints both dates, so an overnight one is joined by hand.
+  if (until !== at(end)) return `${formatter.format(at(start))} – ${formatter.format(until)}`;
+  return formatter.formatRange(at(start), until);
+}
+
 export function formatScheduleDay(date: string, locale: string): string {
   return getFormatter(locale, "UTC", { weekday: "short", month: "short", day: "numeric" }).format(new Date(date));
 }

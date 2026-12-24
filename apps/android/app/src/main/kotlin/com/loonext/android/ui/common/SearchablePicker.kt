@@ -47,6 +47,8 @@ data class PickerOption<T>(
  * zones, teammates. The closed field is drawn exactly like [SelectField]'s; it
  * opens a bottom sheet with a search field over the list, so the keyboard never
  * covers the rows. The web twin is `apps/web/src/components/ui/searchable-picker.tsx`.
+ * With [openAtStart] the sheet is up from the start, for a form whose first
+ * question this is. With [onTyped], what was typed can be used as it is.
  *
  * `SearchablePickerGuardTest` fails on a second sheet or dropdown with a search
  * field over a list outside this file.
@@ -63,8 +65,10 @@ fun <T> SearchablePicker(
     title: String? = null,
     searchPlaceholder: String = t("common.pickerSearch"),
     fillWidth: Boolean = false,
+    openAtStart: Boolean = false,
+    onTyped: ((String) -> Unit)? = null,
 ) {
-    var open by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(openAtStart) }
     val chosen = options.firstOrNull { it.value == selected }
     SelectTrigger(
         text = chosen?.label ?: placeholder,
@@ -84,6 +88,12 @@ fun <T> SearchablePicker(
                 if (it != selected) onSelect(it)
             },
             onDismiss = { open = false },
+            onTyped = onTyped?.let { use ->
+                {
+                    open = false
+                    use(it)
+                }
+            },
         )
     }
 }
@@ -101,6 +111,7 @@ fun <T> SearchablePickerSheet(
     title: String? = null,
     searchPlaceholder: String = t("common.pickerSearch"),
     onSearch: ((String) -> Unit)? = null,
+    onTyped: ((String) -> Unit)? = null,
     emptyState: @Composable () -> Unit = {
         Text(
             t("common.pickerNoMatch"),
@@ -139,6 +150,21 @@ fun <T> SearchablePickerSheet(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             )
             LazyColumn(Modifier.fillMaxWidth()) {
+                val offerTyped = onTyped != null && needle.isNotEmpty() &&
+                    options.none { it.label.equals(needle, ignoreCase = true) }
+                if (offerTyped) {
+                    item(key = "typed") {
+                        Text(
+                            t("common.pickerUseTyped", "value" to needle),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onTyped(needle) }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
                 items(matches, key = { it.value.toString() }) { option ->
                     Row(
                         Modifier
@@ -173,7 +199,7 @@ fun <T> SearchablePickerSheet(
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
-                if (matches.isEmpty()) {
+                if (matches.isEmpty() && !offerTyped) {
                     item(key = "empty") {
                         Box(Modifier.padding(16.dp)) { emptyState() }
                     }

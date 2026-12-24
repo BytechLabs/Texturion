@@ -144,7 +144,11 @@ func repeatWeekdayName(_ iso: Int, locale: String?) -> String? {
 
 /// "Monday", "Monday and Thursday", "Monday, Wednesday and Friday".
 func repeatWeekdayList(_ days: [Int], locale: String?) -> String {
-    let names = Array(Set(days)).sorted().compactMap { repeatWeekdayName($0, locale: locale) }
+    namesInWords(Array(Set(days)).sorted().compactMap { repeatWeekdayName($0, locale: locale) }, locale: locale)
+}
+
+/// "Ana", "Ana and Ben", "Ana, Ben and Cy".
+func namesInWords(_ names: [String], locale: String?) -> String {
     guard names.count > 1, let last = names.last else { return names.first ?? "" }
     let joiner = AppStrings.translate(locale, "contactsTasks.andJoiner")
     return names.dropLast().joined(separator: ", ") + joiner + last

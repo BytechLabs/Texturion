@@ -93,7 +93,7 @@ enum A11yFixtureData {
         case "/v1/tasks":
             if query.contains("schedule_after=") { return json(page(publishedTasks())) }
             return json(page(query.contains("has_location=true") ? mapTasks() : calendarTasks()))
-        case "/v1/dispatch": return json(dispatch())
+        case "/v1/planner": return json(planner())
         case "/v1/calls": return json(page(calls()))
         case "/v1/contacts/\(contactId)": return json(contact())
         case "/v1/contacts/\(contactId)/activity": return json(page([]))
@@ -299,27 +299,39 @@ enum A11yFixtureData {
         return [row]
     }
 
-    private static func dispatch() -> [String: Any] {
-        let calendar = workspaceCalendar(timeZoneId: zoneId)
-        let start = calendar.startOfDay(for: Date())
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-        let weekday = (calendar.component(.weekday, from: start) + 5) % 7 + 1
-        let day = taskDateKey(start, calendar: calendar)
-        let shift: [String: Any] = ["start": "08:30", "end": "16:30", "breaks": [["start": "12:00", "end": "12:45"]]]
-        let hours: [String: Any] = ["start": iso(start.addingTimeInterval(8.5 * 3600)),
-                                    "end": iso(start.addingTimeInterval(16.5 * 3600)), "breaks": []]
-        let crew: [[String: Any]] = [["id": "u1", "name": "Sam Rivera", "shifts": [String(weekday): shift],
-                                      "availability": [day: hours]],
-                                     ["id": "u2", "name": "Dana Whitcomb"]]
-        let plan: [String: Any] = [
-            "revision": 1, "timezone": zoneId, "members": crew,
-            "days": [["date": day, "start": iso(start), "end": iso(end)]],
-            "tasks": [
-                ["id": "job-kitchen", "title": "Install sink", "scheduled_count": 0,
-                 "updated_at": iso(start), "done": false, "windows": [], "dispatch_estimate": 40] as [String: Any],
-            ], "blocks": [],
+    private static func planner() -> [String: Any] {
+        let today = taskDateKey(Date(), calendar: workspaceCalendar(timeZoneId: zoneId))
+        let monday = PlannerClock.monday(of: today)
+        let days = (0 ..< 14).map { PlannerClock.shift(monday, by: $0) }
+        var hours: [String: Any] = [:]
+        for weekday in weekdayKeys { hours[weekday] = ["open": "08:30", "close": "16:30"] }
+        var working: [String: Any] = [:]
+        for day in days {
+            working[day] = ["off": false, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
+        }
+        let crew: [[String: Any]] = [
+            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working],
+            ["id": "u2", "name": "Dana Whitcomb", "hours": hours, "own_hours": false, "days": working],
         ]
-        return ["plan": plan, "workload": []]
+        let overlap = ["reason": "overlap", "title": "Replace faucet"]
+        return [
+            "today": today,
+            "days": days,
+            "people": crew,
+            "tasks": [
+                ["id": "sink", "title": "Install sink", "done": false, "booked": true, "assignee_ids": ["u1"]] as [String: Any],
+                ["id": "faucet", "title": "Replace faucet", "done": false, "booked": true, "assignee_ids": ["u1"]] as [String: Any],
+                ["id": "gate", "title": "Repair gate", "due": PlannerClock.shift(today, by: -1),
+                 "done": false, "booked": false, "assignee_ids": [String]()] as [String: Any],
+            ],
+            "bookings": [
+                ["id": "sink-today", "task_id": "sink", "assignee_id": "u1", "date": today,
+                 "start": "09:00", "end": "11:00"] as [String: Any],
+                ["id": "faucet-today", "task_id": "faucet", "assignee_id": "u1", "date": today,
+                 "start": "10:30", "end": "12:00", "warning": overlap] as [String: Any],
+            ],
+            "more_tasks": false,
+        ]
     }
 
     // MARK: Contact
@@ -422,11 +434,11 @@ struct A11yTasksSurface: View {
 }
 
 @MainActor
-struct A11yDispatchSurface: View {
+struct A11yPlannerSurface: View {
     @State private var graph = A11yFixtureGraph.make()
 
     var body: some View {
-        DispatchPlanner(graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me(), onTask: { _ in })
+        Planner(graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me(), onTask: { _ in })
     }
 }
 
