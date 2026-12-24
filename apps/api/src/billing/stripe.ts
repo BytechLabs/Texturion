@@ -55,6 +55,19 @@ export function getStripe(env: Env): Stripe {
 }
 
 /**
+ * A subscription whose items carry their discounts. Asked for plainly, Stripe returns only
+ * the discounts' ids (`di_…`), which don't say which coupon each one came from.
+ */
+export function retrieveSubscription(
+  stripe: Stripe,
+  subscriptionId: string,
+): Promise<Stripe.Subscription> {
+  return stripe.subscriptions.retrieve(subscriptionId, {
+    expand: ["items.data.discounts"],
+  });
+}
+
+/**
  * One SubtleCryptoProvider per isolate — it is stateless; sharing avoids
  * re-instantiating on every webhook delivery.
  */

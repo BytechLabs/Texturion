@@ -19,6 +19,8 @@ struct TaskDetailView: View {
     @State private var planner: PlannerOpening?
     @State private var linkingOpen = false
     @State private var linkRelation = TaskRelation.blockedBy
+    /// Set when a note is posted, until the list has it and scrolls to it.
+    @State private var isAwaitingPosted = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
@@ -119,27 +121,35 @@ struct TaskDetailView: View {
     }
 
     private func details(_ task: TaskDetail) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 4) {
-                    header(task)
-                    if task.isHidden {
-                        Text(text("contactsTasks.taskNoAccess"))
-                            .font(.golos(14))
-                            .foregroundStyle(BrandColor.muted600)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        header(task)
+                        if task.isHidden {
+                            Text(text("contactsTasks.taskNoAccess"))
+                                .font(.golos(14))
+                                .foregroundStyle(BrandColor.muted600)
+                        }
+                        fields(task)
+                        if !task.isHidden {
+                            ReferenceChipRow(text: task.description).padding(.leading, 34)
+                        }
                     }
-                    fields(task)
-                    if !task.isHidden {
-                        ReferenceChipRow(text: task.description).padding(.leading, 34)
-                    }
+                    if !task.isHidden { story(task) }
                 }
-                if !task.isHidden { story(task) }
+                .padding(.horizontal, 18)
+                .padding(.top, 4)
+                .padding(.bottom, 16)
+                .id(taskId)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 4)
-            .padding(.bottom, 16)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: model.notes.last?.id) {
+                guard isAwaitingPosted else { return }
+                isAwaitingPosted = false
+                withAnimation { proxy.scrollTo(taskId, anchor: .bottom) }
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
     }
 
     // MARK: - Title
@@ -286,7 +296,10 @@ struct TaskDetailView: View {
             companyId: companyId,
             conversationId: task.message_id == nil ? nil : task.conversation_id,
             taskId: taskId,
-            onPosted: { model.refresh() },
+            onPosted: {
+                isAwaitingPosted = true
+                model.refresh()
+            },
             referenceSearch: referenceSearchClosure(graph: graph, companyId: companyId)
         )
     }

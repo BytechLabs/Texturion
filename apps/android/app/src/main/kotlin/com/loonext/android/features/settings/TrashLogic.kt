@@ -2,6 +2,7 @@ package com.loonext.android.features.settings
 
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashKind
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.formatPhone
 import java.time.Duration
 import java.time.Instant
@@ -17,7 +18,7 @@ private val ONE_DAY: Duration = Duration.ofDays(1)
  * `daysLeft` in `lib/settings/trash-row.ts`.
  */
 internal fun trashDaysLeft(purgeAfter: String, now: Instant = Instant.now()): Int {
-    val at = runCatching { Instant.parse(purgeAfter) }.getOrNull() ?: return 0
+    val at = parseServerTime(purgeAfter) ?: return 0
     val remaining = Duration.between(now, at)
     if (remaining < ONE_DAY) return 0
     return ((remaining.toMillis() + ONE_DAY.toMillis() - 1) / ONE_DAY.toMillis()).toInt()

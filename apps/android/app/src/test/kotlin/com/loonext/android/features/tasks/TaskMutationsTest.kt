@@ -4,6 +4,9 @@ import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.net.ApiClient
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
@@ -93,11 +96,22 @@ class TaskMutationsTest {
     @Test
     fun `clearing the due date sends an explicit JSON null`() = runTest {
         server.enqueue(MockResponse(body = taskBody))
-        mutations.setDue("c1", "t1", null)
+        mutations.setDue("c1", "t1", null, ZoneId.of("America/Toronto"))
         val recorded = server.takeRequest()
         assertEquals("PATCH", recorded.method)
         assertEquals("/v1/tasks/t1", recorded.url.encodedPath)
         assertEquals("""{"due_at":null}""", recorded.body?.utf8())
+    }
+
+    @Test
+    fun `a due day goes out as a day, and gains a time only when it has one`() = runTest {
+        val toronto = ZoneId.of("America/Toronto")
+        val day = LocalDate.of(2026, 12, 24)
+        repeat(2) { server.enqueue(MockResponse(body = taskBody)) }
+        mutations.setDue("c1", "t1", TaskDue(day), toronto)
+        assertEquals("""{"due_on":"2026-12-24"}""", server.takeRequest().body?.utf8())
+        mutations.setDue("c1", "t1", TaskDue(day, LocalTime.of(9, 0)), toronto)
+        assertEquals("""{"due_at":"2026-12-24T09:00:00-05:00"}""", server.takeRequest().body?.utf8())
     }
 
     @Test

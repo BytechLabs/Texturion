@@ -2,6 +2,7 @@ package com.loonext.android.features.notifications
 
 import com.loonext.android.core.model.NotificationItem
 import com.loonext.android.core.model.NotificationType
+import com.loonext.android.core.time.parseServerTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -105,8 +106,8 @@ class NotificationsFeedLogicTest {
         // "kept" value; the instant must not move.
         val kept = advanceWatermark("2026-07-15T12:00:00+00:00", "2026-07-15T12:00:00Z")
         assertEquals(
-            parseTimestamp("2026-07-15T12:00:00Z"),
-            parseTimestamp(kept),
+            parseServerTime("2026-07-15T12:00:00Z"),
+            parseServerTime(kept),
         )
     }
 }
