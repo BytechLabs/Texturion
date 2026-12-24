@@ -38,6 +38,7 @@ function row(overrides: Record<string, unknown> = {}) {
     action: "member.deactivated",
     target_type: "member",
     target_id: "mmmmmmmm-0000-4000-8000-000000000001",
+    target_name: "Dana Lee",
     before: { role: "member", active: true },
     after: { role: "member", active: false },
     occurred_at: "2026-07-20T15:04:05+00:00",
@@ -45,8 +46,9 @@ function row(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function stub(rows: unknown[], role = "admin"): SupabaseStub {
+function stub(rows: unknown[], role = "admin", locale = "en"): SupabaseStub {
   const sb = supabaseStub(env);
+  sb.on("GET", "/rest/v1/companies", () => [{ locale, timezone: "America/Toronto" }]);
   sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, role));
   sb.on("POST", "/rest/v1/rpc/api_list_audit_log", () => rows);
   return sb;
@@ -84,6 +86,36 @@ describe("GET /v1/audit-log", () => {
       p_cursor_ts: null,
       p_cursor_id: null,
     });
+  });
+
+  it("puts every row in a sentence, in the reader's language or the workspace's", async () => {
+    const sb = stub([row()], "admin", "fr-CA");
+    stubFetch(jwksRoute(auth), sb.route);
+    const summary = async (path: string) => {
+      const res = await apiRequest(app, env, await auth.token(), path, { companyId: COMPANY_ID });
+      const body = await res.json<{ data: { summary: string }[] }>();
+      return body.data[0].summary;
+    };
+
+    await expect(summary("/v1/audit-log?lang=en")).resolves.toBe(
+      "Sam Owner removed Dana Lee from the workspace",
+    );
+    await expect(summary("/v1/audit-log")).resolves.toBe(
+      "Sam Owner a retiré Dana Lee de l'espace de travail",
+    );
+  });
+
+  it("filters by a kind of change instead of one action's name", async () => {
+    const sb = stub([]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    await apiRequest(app, env, await auth.token(), "/v1/audit-log?kind=team", {
+      companyId: COMPANY_ID,
+    });
+    const [rpc] = sb.find("POST", "/rest/v1/rpc/api_list_audit_log");
+    const { p_actions } = rpc.body as { p_actions: string[] };
+    expect(p_actions).toEqual(expect.arrayContaining(["member.invited", "ownership.offered"]));
+    expect(p_actions).not.toContain("contacts.exported");
   });
 
   it("pages on the keyset, never on an offset", async () => {
@@ -150,7 +182,7 @@ describe("GET /v1/audit-log", () => {
     const text = await res.text();
     const [header, first] = text.split("\r\n");
     expect(header).toBe(
-      "occurred_at,actor,actor_ip,action,target_type,target_id,before,after",
+      "occurred_at,actor,actor_ip,action,target_type,target_id,before,after,summary",
     );
     // The whole row, because the column ORDER is what the recipient's importer
     // and every questionnaire template are pinned to. RFC 4180 via the shared
@@ -165,7 +197,8 @@ describe("GET /v1/audit-log", () => {
         "member," +
         "mmmmmmmm-0000-4000-8000-000000000001," +
         '"{""role"":""member"",""active"":true}",' +
-        '"{""role"":""member"",""active"":false}"',
+        '"{""role"":""member"",""active"":false}",' +
+        '"Sam ""Doc"" removed Dana Lee from the workspace"',
     );
   });
 

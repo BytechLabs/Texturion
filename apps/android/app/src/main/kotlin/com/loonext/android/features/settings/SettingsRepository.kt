@@ -302,6 +302,18 @@ class SettingsRepository(
     suspend fun dataExports(companyId: String): Page<DataExport> =
         api.get("/v1/exports", companyId = companyId)
 
+    // -- audit log ----------------------------------------------------------
+
+    suspend fun auditLog(
+        companyId: String,
+        filters: Map<String, String?>,
+        cursor: String? = null,
+    ): Page<AuditEntry> =
+        api.get("/v1/audit-log", query = filters + ("cursor" to cursor), companyId = companyId)
+
+    suspend fun auditLogCsv(companyId: String, filters: Map<String, String?>): String =
+        api.raw("GET", "/v1/audit-log", query = filters + ("format" to "csv"), companyId = companyId)
+
     // -- team ---------------------------------------------------------------
 
     suspend fun members(companyId: String): Page<Member> =

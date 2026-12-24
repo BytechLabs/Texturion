@@ -380,6 +380,14 @@ enum DataExportStatus {
     static let failed = "failed"
 }
 
+/// One line of the audit log. `summary` is the server's sentence, in the language
+/// that was asked for.
+struct AuditEntry: Codable, Sendable, Identifiable {
+    let id: String
+    let summary: String
+    let occurred_at: String
+}
+
 /// One file inside a finished export, with a link minted at read time.
 ///
 /// The URL is signed for an hour and carries a download disposition, so it is

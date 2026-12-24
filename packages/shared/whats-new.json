@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "auditLogEverywhere",
+      "date": "2026-12-24",
+      "href": "/settings/audit-log",
+      "en": {
+        "title": "See who changed what, on any app",
+        "body": "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down."
+      },
+      "fr": {
+        "title": "Voyez qui a changé quoi, sur toutes les applis",
+        "body": "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois."
+      }
+    },
+    {
       "id": "leadSourcesCard",
       "date": "2026-12-24",
       "href": "/settings/numbers",

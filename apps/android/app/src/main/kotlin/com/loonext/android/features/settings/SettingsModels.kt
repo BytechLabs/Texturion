@@ -572,6 +572,14 @@ data class DataExportFile(
     val url: String,
 )
 
+/** One line of the audit log. [summary] is the server's sentence, in the language that was asked for. */
+@Serializable
+data class AuditEntry(
+    val id: String,
+    val summary: String,
+    val occurred_at: String,
+)
+
 /**
  * A row of `GET /v1/exports`.
  *

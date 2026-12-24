@@ -113,6 +113,11 @@ enum TimestampFormat {
         return "\(name.prefix(1).uppercased())\(name.dropFirst()) (\(city))"
     }
 
+    /// "December 2026", or "décembre 2026".
+    static func monthAndYear(_ date: Date, locale: String? = nil, timeZone: TimeZone = .current) -> String {
+        draw(date, locale, timeZone, english: "MMMM yyyy", french: "MMMM yyyy")
+    }
+
     static func monthAndDay(
         _ date: Date, locale: String? = nil, timeZone: TimeZone = .current, dayFirstInEnglish: Bool = false
     ) -> String {

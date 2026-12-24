@@ -29,6 +29,8 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     /// because they are one question in two halves — how you get in, and what
     /// is currently in.
     case devices
+    /// Who changed what. In Support, because it is opened to find out what happened.
+    case auditLog
     /// #382: the route to a human. Last because it is what you go looking
     /// for when something is wrong, not a screen you pass through.
     case help
@@ -85,6 +87,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .apiKeys: Capability.settingsManage
         case .numbers: Capability.numbersManage
         case .blockedNumbers: Capability.conversationsNote
+        case .auditLog: Capability.historyRead
         // #224: `billing.manage` for payments, and NOT `workspace.own` — even
         // though CONNECTING the account is owner-only on the server. The two
         // answer different questions. Setting it up binds a legal entity and a
@@ -118,6 +121,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: "settingsMore.sectionNotifications"
         case .profile: "settingsMore.sectionProfile"
         case .devices: "settingsMore.sectionDevices"
+        case .auditLog: "settingsMore.sectionAuditLog"
         case .help: "settingsMore.sectionHelp"
         case .whatsNew: "settingsMore.sectionWhatsNew"
         case .webhooks: "webhooks.navWebhooks"
@@ -142,6 +146,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: "settingsMore.sectionNotificationsBlurb"
         case .profile: "settingsMore.sectionProfileBlurb"
         case .devices: "settingsMore.sectionDevicesBlurb"
+        case .auditLog: "settingsMore.sectionAuditLogBlurb"
         case .help: "settingsMore.sectionHelpBlurb"
         case .whatsNew: "settingsMore.sectionWhatsNewBlurb"
         case .webhooks: "webhooks.navWebhooksDesc"
@@ -169,6 +174,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .team: "person.2"
         case .numbers: "number"
         case .blockedNumbers: "nosign"
+        case .auditLog: "list.bullet.rectangle"
         case .usage: "chart.bar"
         case .billing: "creditcard"
         // A card is what somebody pays US with; a dollar sign is money coming
@@ -619,6 +625,8 @@ struct SettingsHome: View {
                     BlockedNumbersSectionView(scope: scope)
                 case .devices:
                     DevicesSectionView(scope: scope)
+                case .auditLog:
+                    AuditLogSectionView(scope: scope)
                 case .help:
                     HelpSectionView(scope: scope, company: company)
                 case .whatsNew:

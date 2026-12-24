@@ -183,8 +183,8 @@ function swiftLocaleScopes(source) {
 const DECL_START = {
   android: /^(\s*)(?:@|(?:private |internal |public |companion )*(?:fun|val|var|object|class|enum)\b)/,
   // Swift's own keywords, plus `extension`, which Kotlin has no equivalent of
-  // and which ends a declaration just as firmly.
-  ios: /^(\s*)(?:@|(?:private |fileprivate |internal |public |static |final )*(?:func|var|let|struct|class|enum|extension)\b)/,
+  // and which ends a declaration just as firmly. So does `#Preview`.
+  ios: /^(\s*)(?:@|#Preview\b|(?:private |fileprivate |internal |public |static |final )*(?:func|var|let|struct|class|enum|extension)\b)/,
 };
 
 // The next declaration at the same or a shallower indentation ends this body.

@@ -11,19 +11,25 @@
  * `api_list_audit_log`, so a filter can never exist on one and not the other —
  * that is how a log stops being trustworthy.
  *
+ * Every row carries `summary`, one sentence in the reader's language (`lang`),
+ * so no client has to know what an action is called or what its details mean.
+ *
  * The table itself is append-only at the database level (update and delete
  * raise for every role, including this one), so nothing here can rewrite what
  * it reads.
  */
+import { companySettingDefault, resolveLocale } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { AUDIT_KINDS, auditActionsOfKind, auditSentence } from "../audit/sentence";
+import type { AuditSentenceRow } from "../audit/sentence";
 import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { csvResponse, csvSafeText } from "./core/csv";
-import { parseWith } from "./core/http";
+import { parseWith, unwrapOptional } from "./core/http";
 
 export const auditLogRoutes = new Hono<AppEnv>();
 
@@ -40,6 +46,8 @@ const MAX_EXPORT_ROWS = 10_000;
 const querySchema = z.object({
   actor: z.uuid().optional(),
   action: z.string().trim().min(1).max(100).optional(),
+  kind: z.enum(AUDIT_KINDS).optional(),
+  lang: z.string().optional(),
   since: z.iso.datetime({ offset: true }).optional(),
   until: z.iso.datetime({ offset: true }).optional(),
   cursor: z.string().trim().min(1).optional(),
@@ -47,16 +55,10 @@ const querySchema = z.object({
   format: z.enum(["json", "csv"]).optional(),
 });
 
-interface AuditRow {
+interface AuditRow extends AuditSentenceRow {
   id: string;
-  actor_user_id: string | null;
-  actor_name: string | null;
   actor_ip: string | null;
-  action: string;
-  target_type: string;
   target_id: string | null;
-  before: Record<string, unknown>;
-  after: Record<string, unknown>;
   occurred_at: string;
 }
 
@@ -113,6 +115,18 @@ auditLogRoutes.get("/audit-log", requireCapability("history.read"), async (c) =>
   const csv = query.format === "csv";
   const limit = csv ? MAX_EXPORT_ROWS : query.limit ?? DEFAULT_LIMIT;
   let cursor = decodeCursor(query.cursor);
+  const company = unwrapOptional<{ locale: string | null; timezone: string | null }>(
+    await db
+      .from("companies")
+      .select("locale,timezone")
+      .eq("id", c.get("companyId"))
+      .maybeSingle(),
+    "company language",
+  );
+  const reader = {
+    locale: resolveLocale(query.lang, company?.locale),
+    timeZone: company?.timezone ?? companySettingDefault("timezone"),
+  };
   const rows: AuditRow[] = [];
   for (;;) {
     const batchSize = csv ? Math.min(EXPORT_PAGE_SIZE, limit - rows.length + 1) : limit + 1;
@@ -121,6 +135,7 @@ auditLogRoutes.get("/audit-log", requireCapability("history.read"), async (c) =>
       p_limit: batchSize,
       p_actor: query.actor ?? null,
       p_action: query.action ?? null,
+      p_actions: query.kind ? auditActionsOfKind(query.kind) : null,
       p_since: query.since ?? null,
       p_until: query.until ?? null,
       p_cursor_ts: cursor.ts,
@@ -144,6 +159,8 @@ auditLogRoutes.get("/audit-log", requireCapability("history.read"), async (c) =>
       "target_id",
       "before",
       "after",
+      // Last, so a file already being read by column position still is.
+      "summary",
     ];
     // The header rides through the same serializer as the body: the column names
     // are our own literals, and a second join here is a second CSV writer.
@@ -159,6 +176,7 @@ auditLogRoutes.get("/audit-log", requireCapability("history.read"), async (c) =>
           row.target_id,
           row.before,
           row.after,
+          auditSentence(row, reader),
         ].map(csvCell),
       ),
     ];
@@ -175,7 +193,7 @@ auditLogRoutes.get("/audit-log", requireCapability("history.read"), async (c) =>
 
   const page = rows.slice(0, limit);
   return c.json({
-    data: page,
+    data: page.map((row) => ({ ...row, summary: auditSentence(row, reader) })),
     next_cursor:
       rows.length > limit && page.length > 0
         ? encodeCursor(page[page.length - 1])
