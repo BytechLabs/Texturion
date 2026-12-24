@@ -23,7 +23,7 @@ import { GettingStartedCard } from "./getting-started-card";
 
 let role: MemberRole = "owner";
 
-type Result = { data: unknown };
+type Result = { data: unknown; isLoading?: boolean };
 const none = (): Result => ({ data: undefined });
 
 const useCompany = vi.fn<() => Result>(none);
@@ -187,6 +187,39 @@ describe("GettingStartedCard reads only what it still needs", () => {
     expect(
       window.localStorage.getItem("loonext:getting-started-replied:c-1"),
     ).toBeNull();
+  });
+});
+
+describe("GettingStartedCard while it loads", () => {
+  it("holds its room, so the rows under it stay put", () => {
+    for (const query of queries) query.mockReturnValue({ data: undefined, isLoading: true });
+
+    expect(render("owner")).not.toBe("");
+    cleanup();
+    expect(render("member")).not.toBe("");
+  });
+
+  it("gives the room back when a read fails", () => {
+    for (const query of queries) query.mockReturnValue({ data: undefined, isLoading: false });
+
+    expect(render("owner")).toBe("");
+    cleanup();
+    expect(render("member")).toBe("");
+  });
+
+  it("remembers a finished owner list, so later visits hold no room", () => {
+    setUpOwnerData(3);
+    useMembers.mockReturnValue({ data: { data: [{ deactivated_at: null }, { deactivated_at: null }] } });
+
+    expect(render("owner")).toBe("");
+    expect(window.localStorage.getItem("loonext:getting-started-dismissed:c-1")).toBe("1");
+  });
+
+  it("remembers a finished member list", () => {
+    useMemberFirsts.mockReturnValue({ data: { replied: true, noted: true, marked_done: true } });
+
+    expect(render("member")).toBe("");
+    expect(window.localStorage.getItem("loonext:member-started-dismissed:c-1")).toBe("1");
   });
 });
 
