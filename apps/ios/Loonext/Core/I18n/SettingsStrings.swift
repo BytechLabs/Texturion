@@ -1188,18 +1188,15 @@ private let settingsHeldFr: [String: String] = [
 /// Not here either, and named in the extraction report: `pausedStateLines`,
 /// `prepaidConversionCopy`, `cancellationOffer`, `planFacts`,
 /// `pauseOfferBody`, `pauseConfirmMessage`, `pausedConfirmationMessage`,
-/// `pauseResumeLabel`, `planUnconfirmedLine`, `changePlanMessage` and
+/// `pauseResumeLabel`, `changePlanMessage` and
 /// `cancellationReasons` all live in SettingsLogic.swift, which is another
 /// agent's file.
 private let settingsBillingEn: [String: String] = [
     "settings.billingTitle": "Billing",
     "settings.billingReadOnly": "Only owners and admins can change billing.",
     "settings.billingOpening": "Opening…",
-    "settings.billingPortalTitle": "Payment & invoices",
-    "settings.billingPortalIntro":
-        "Cards, receipts, and billing details live in the secure Stripe portal. It "
-        + "opens in your browser.",
-    "settings.billingPortalAction": "Manage payment & invoices",
+    "settings.billingPortalTitle": "Payment and invoices",
+    "settings.billingPortalAction": "Change card or see invoices",
 
     "settings.noticePastDue":
         "Your last payment didn't go through. Update your payment method to keep "
@@ -1234,20 +1231,17 @@ private let settingsBillingEn: [String: String] = [
     "settings.keepPro": "Keep Pro",
     "settings.keepingPro": "Your Pro plan will continue.",
     "settings.planNone": "No plan yet.",
-    "settings.planNameAndPrice": "{name} · {price}",
+    "settings.planNameAndPrice": "{name} {price}",
     "settings.planNamePausedLine": "{name} · paused",
-    "settings.planPillActive": "Active",
     "settings.planPillPaused": "Paused",
-    "settings.planAllowanceLine": "· {line}",
-    "settings.planLineTexting": "Texting for your crew, bound by fair use",
-    "settings.planLineCalling": "Calling included on every plan — it's never an add-on",
-    "settings.planLineExtraTexts":
-        "Extra texts bill under fair use, up to a cap you control",
-    "settings.planLineSeats": "{seats} team members",
-    "settings.planLineNumberOne": "1 phone number",
-    "settings.planLineNumbers": "{numbers} phone numbers",
-    "settings.planFairUse": "Allowances reflect fair use. See the policy",
-    "settings.planPeriodEnds": "Current period ends {date}.",
+    "settings.planTermsMany":
+        "Texts and calls for {seats} team members and {numbers} phone numbers. "
+            + "Extra texts and calls are billed, up to the limit you set.",
+    "settings.planTermsOne":
+        "Texts and calls for {seats} team members and 1 phone number. "
+            + "Extra texts and calls are billed, up to the limit you set.",
+    "settings.planFairUse": "Fair use policy",
+    "settings.planNextBill": "Next bill {date}.",
     "settings.planSwitchToStarter": "Switch to Starter",
     "settings.planUpgradeToPro": "Upgrade to Pro",
     "settings.planManageInBrowser": "Manage your plan in the browser",
@@ -1363,10 +1357,7 @@ private let settingsBillingFr: [String: String] = [
         "Seuls les propriétaires et les administrateurs peuvent modifier la facturation.",
     "settings.billingOpening": "Ouverture…",
     "settings.billingPortalTitle": "Paiement et factures",
-    "settings.billingPortalIntro":
-        "Les cartes, les reçus et les coordonnées de facturation se trouvent dans le "
-        + "portail sécurisé de Stripe. Il s'ouvre dans votre navigateur.",
-    "settings.billingPortalAction": "Gérer le paiement et les factures",
+    "settings.billingPortalAction": "Changer de carte ou voir les factures",
 
     "settings.noticePastDue":
         "Votre dernier paiement n'a pas été accepté. Mettez votre mode de paiement à "
@@ -1402,24 +1393,19 @@ private let settingsBillingFr: [String: String] = [
     "settings.keepPro": "Garder Pro",
     "settings.keepingPro": "Votre forfait Pro reste en vigueur.",
     "settings.planNone": "Aucun forfait pour l'instant.",
-    "settings.planNameAndPrice": "{name} · {price}",
+    "settings.planNameAndPrice": "{name} {price}",
     "settings.planNamePausedLine": "{name} · en pause",
-    "settings.planPillActive": "Actif",
     "settings.planPillPaused": "En pause",
-    "settings.planAllowanceLine": "· {line}",
-    "settings.planLineTexting":
-        "Les textos pour votre équipe, dans les limites de l'usage raisonnable",
-    "settings.planLineCalling":
-        "Les appels inclus dans chaque forfait — jamais une option",
-    "settings.planLineExtraTexts":
-        "Les textos supplémentaires sont facturés selon l'usage raisonnable, jusqu'à "
-        + "un plafond que vous fixez",
-    "settings.planLineSeats": "{seats} membres de l'équipe",
-    "settings.planLineNumberOne": "1 numéro de téléphone",
-    "settings.planLineNumbers": "{numbers} numéros de téléphone",
-    "settings.planFairUse":
-        "Les allocations respectent l'usage raisonnable. Voir la politique",
-    "settings.planPeriodEnds": "La période en cours se termine le {date}.",
+    "settings.planTermsMany":
+        "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros "
+            + "de téléphone. Les textos et appels supplémentaires sont facturés, "
+            + "jusqu'à la limite que vous fixez.",
+    "settings.planTermsOne":
+        "Textos et appels pour {seats} membres de l'équipe et 1 numéro de "
+            + "téléphone. Les textos et appels supplémentaires sont facturés, "
+            + "jusqu'à la limite que vous fixez.",
+    "settings.planFairUse": "Politique d'utilisation équitable",
+    "settings.planNextBill": "Prochaine facture le {date}.",
     "settings.planSwitchToStarter": "Passer à Starter",
     "settings.planUpgradeToPro": "Passer à Pro",
     "settings.planManageInBrowser": "Gérer votre forfait dans le navigateur",
@@ -1798,12 +1784,8 @@ private let settingsCoreEn: [String: String] = [
             + "they are, with no deadline on them.",
     "settings.pausedLineOff": "Texting and calling are off.",
     "settings.pausedLinePrice": "You're billed {price} a month while this is paused.",
-    "settings.planCheckFailed":
-        "We couldn't check whether this plan is paused, so anything that "
-            + "depends on the answer — the price, the status and the plan switch "
-            + "— is left out rather than guessed. Nothing about your plan has "
-            + "changed.",
-    "settings.planChecking": "Checking whether this plan is paused…",
+    "settings.planStateUnknownNote":
+        "We couldn't check your plan just now. Nothing about it has changed.",
     "settings.portedHoldLead": "The transfer finished — it's the number that's on hold.",
     "settings.prepaidConsentCredited": "End my prepaid year and credit me {credit}",
     "settings.prepaidConsentPlain": "End my prepaid year",
@@ -2285,12 +2267,8 @@ private let settingsCoreFr: [String: String] = [
             + "exactement où ils sont, sans aucune échéance.",
     "settings.pausedLineOff": "Les textos et les appels sont désactivés.",
     "settings.pausedLinePrice": "Vous êtes facturé {price} par mois pendant la pause.",
-    "settings.planCheckFailed":
-        "Nous n'avons pas pu vérifier si ce forfait est en pause : tout ce "
-            + "qui dépend de la réponse — le prix, l'état et le changement de "
-            + "forfait — est donc omis plutôt que deviné. Rien n'a changé dans "
-            + "votre forfait.",
-    "settings.planChecking": "Vérification : ce forfait est-il en pause…",
+    "settings.planStateUnknownNote":
+        "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",
     "settings.portedHoldLead":
         "Le transfert est terminé — c'est la ligne qui est en attente.",
     "settings.prepaidConsentCredited":

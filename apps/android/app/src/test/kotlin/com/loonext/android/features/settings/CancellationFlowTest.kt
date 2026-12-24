@@ -200,7 +200,7 @@ class CancellationFlowTest {
      * half begins, nothing may stand between the card rendering and the button
      * that leaves: no second early return, no conditional statement, no flag
      * that has to be flipped first. The number that has to hold is one action
-     * from landing on the billing screen, which is what the "Manage payment &
+     * from landing on the billing screen, which is what the "Change card or
      * invoices" button beside it costs.
      */
     @Test

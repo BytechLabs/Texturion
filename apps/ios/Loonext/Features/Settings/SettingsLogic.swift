@@ -2314,19 +2314,6 @@ func planCardShape(_ read: PauseRead) -> PlanCardShape {
     }
 }
 
-/// What the card says while it cannot vouch for itself.
-///
-/// It names what is MISSING rather than apologising in the abstract, because the
-/// reader's question on seeing a thinner card is "where did my price go". And it
-/// says the plan has not changed, because the second question is "did something
-/// happen to my subscription".
-func planUnconfirmedLine(checking: Bool, locale: String? = nil) -> String {
-    AppStrings.translate(
-        locale,
-        checking ? "settings.planChecking" : "settings.planCheckFailed"
-    )
-}
-
 /// May a control that CHARGES be offered?
 ///
 /// Only on an answer that came back and said "not paused". Enabling a module

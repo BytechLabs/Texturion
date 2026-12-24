@@ -203,7 +203,7 @@ final class CustomerJourneys: XCTestCase {
         try waitFor(button(text("More", "Plus"))).tap()
         shot("Technician workspace with both memberships \(suffix)")
         try reveal(label("Fixture Books")).tap()
-        try waitFor(label(text("Payment & invoices", "Paiement et factures")), timeout: 30)
+        try waitFor(label(text("Payment and invoices", "Paiement et factures")), timeout: 30)
         XCTAssertFalse(label("Ada Fixture").exists)
         XCTAssertFalse(button(text("Inbox", "Boîte de réception")).exists)
         shot("Bookkeeper workspace \(suffix)")
@@ -377,12 +377,12 @@ final class CustomerJourneys: XCTestCase {
         try await profile(language, role: "bookkeeper", stage: "active")
         launch(language, theme, signIn: true)
         dismissNotificationPrimer(language)
-        try waitFor(label(text("Payment & invoices", "Paiement et factures")), timeout: 30)
+        try waitFor(label(text("Payment and invoices", "Paiement et factures")), timeout: 30)
         XCTAssertFalse(button(text("Inbox", "Boîte de réception")).exists)
         XCTAssertFalse(button(text("Tasks", "Tâches")).exists)
         XCTAssertFalse(label("Ada Fixture").exists)
         shot("Bookkeeper billing \(language.rawValue)-\(theme)")
-        let portal = try reveal(button(text("Manage payment & invoices", "Gérer le paiement et les factures")))
+        let portal = try reveal(button(text("Change card or see invoices", "Changer de carte ou voir les factures")))
         try await followHandoff(portal, path: "/fixture-billing")
     }
 

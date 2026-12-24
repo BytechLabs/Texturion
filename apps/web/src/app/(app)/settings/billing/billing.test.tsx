@@ -28,37 +28,14 @@ describe("billing plan facts trace to PLAN_PRICING (findings 6 + 9)", () => {
     expect(PLAN_FACTS.pro.price).toBe(`$${PLAN_PRICING.pro.monthlyDollars}/mo`);
   });
 
-  it("frames texting as fair use, not a hard message count (#85)", () => {
-    // The plan card no longer quotes 500/2,500 — the exact figure lives in the
-    // fair-use policy the billing page links to, and the usage screen shows
-    // real usage. The included line carries no hard count.
-    for (const plan of ["starter", "pro"] as const) {
-      expect(PLAN_FACTS[plan].included.toLowerCase()).toContain("fair use");
-      expect(PLAN_FACTS[plan].included).not.toMatch(/\d/);
-    }
-  });
-
-  it("derives seats, numbers (pluralized), and overage from the constant", () => {
-    expect(PLAN_FACTS.starter.seats).toBe(
-      `${PLAN_PRICING.starter.seats} team members`,
+  it("says the plan's terms with its own seats and numbers, and no text count (#85, #121)", () => {
+    expect(PLAN_FACTS.starter.terms).toBe(
+      `Texts and calls for ${PLAN_PRICING.starter.seats} team members and 1 phone number. ` +
+        "Extra texts and calls are billed, up to the limit you set.",
     );
-    expect(PLAN_FACTS.pro.seats).toBe(`${PLAN_PRICING.pro.seats} team members`);
-
-    // Starter's single number is singular; Pro's pair is plural.
-    expect(PLAN_FACTS.starter.numbers).toBe(
-      `${PLAN_PRICING.starter.numbers} phone number`,
-    );
-    expect(PLAN_FACTS.pro.numbers).toBe(
-      `${PLAN_PRICING.pro.numbers} phone numbers`,
-    );
-
-    // #121: no per-text rate on the card; the figure lives in the fair-use
-    // policy the billing page links to.
-    expect(PLAN_FACTS.starter.overage).toBe(
-      "Extra texts bill under fair use, up to a cap you control",
-    );
-    expect(PLAN_FACTS.pro.overage).toBe(
-      "Extra texts bill under fair use, up to a cap you control",
+    expect(PLAN_FACTS.pro.terms).toBe(
+      `Texts and calls for ${PLAN_PRICING.pro.seats} team members and ${PLAN_PRICING.pro.numbers} phone numbers. ` +
+        "Extra texts and calls are billed, up to the limit you set.",
     );
   });
 });
@@ -597,7 +574,7 @@ describe("#277 saying why, on the way out", () => {
 
   it("CR-2a: the card arrives OPEN, so the exit costs one action", () => {
     // THE STEP COUNT. Before this card existed, the cancel path was a sentence
-    // pointing at "Manage payment & invoices", one press from this screen to
+    // pointing at "Change card or see invoices", one press from this screen to
     // Stripe. A card that has to be expanded before the leave button exists
     // makes that two, which is the thing regulators act on and the reason this
     // card may not borrow the collapse that guards account deletion.
@@ -2225,7 +2202,7 @@ describe("#315 the billing screen is gated by capability, not by rank", () => {
 
   /** Every control on this screen sits behind `billing.manage`. */
   function billingControlsVisible(): boolean {
-    return screen.queryByRole("button", { name: /Manage payment/ }) !== null;
+    return screen.queryByRole("button", { name: /Change card/ }) !== null;
   }
 
   it("BILL-1: a bookkeeper sees the billing controls the API already allows", () => {
@@ -2454,50 +2431,35 @@ describe("#277 the billing screen while paused", () => {
     ["running", () => { pause.data = running(); }],
   ];
 
-  it("PAGE-PAUSE-1: the screen claims a plan state only when it has READ one", () => {
-    // The subscription really IS active in Stripe — that is the point of a price
-    // swap — so this badge is the only thing on the screen that can contradict
-    // the paused card above it, and it is the half a reader acts on.
-    //
-    // THIS TEST USED TO PIN THE DEFECT. It had two halves: a paused workspace
-    // shows no Active badge, and then "the badge is not simply gone: an unpaused
-    // workspace still gets it" — asserted with `pause.data = undefined`, which
-    // is not an unpaused workspace at all. It is a read that has not landed. So
-    // the second half REQUIRED the screen to call a workspace it had heard
-    // nothing about Active, and the honest fix (gate the badge on the read
-    // having answered) failed here rather than passing. The property that was
-    // meant is below: the badge is not simply gone, it follows the ANSWER.
+  it("PAGE-PAUSE-1: only a plan we were told is paused gets a badge", () => {
     for (const [name, apply] of READ_STATES) {
       renderBilling(apply);
-      expect(screen.queryByText("Active") instanceof Element, name).toBe(name === "running");
+      expect(screen.queryByText("Paused") instanceof Element, name).toBe(name === "paused");
+      expect(screen.queryByText("Active"), name).toBeNull();
       cleanup();
     }
+  });
 
-    // And each of the other three is itself rather than merely not-green: the
-    // paused card and an amber badge on a workspace we were told is paused, a
-    // neutral pill while we are still asking, and nothing at all after a read
-    // that failed — because there is nothing to claim, in either direction.
-    renderBilling(() => { pause.data = pausedNow(); });
-    expect(screen.getByText("Your plan is paused")).toBeInstanceOf(Element);
-    expect(screen.getByText("Paused")).toBeInstanceOf(Element);
-    expect(screen.queryByText("Checking…")).toBeNull();
+  it("gives the date of the next bill only while there will be one", () => {
+    const next = { current_period_end: "2026-01-20T12:00:00Z" };
+    renderBilling(() => { pause.data = running(); }, next);
+    expect(screen.getByText("Next bill January 20, 2026.")).toBeInstanceOf(Element);
     cleanup();
 
-    renderBilling(() => {});
-    expect(screen.getByText("Checking…")).toBeInstanceOf(Element);
-    cleanup();
-
-    renderBilling(() => {
-      pause.error = new ApiError("internal_error", "Couldn't reach Stripe.", 502);
-    });
-    expect(screen.queryByText("Checking…")).toBeNull();
-    expect(screen.queryByText("Paused")).toBeNull();
+    for (const ending of [
+      { cancel_at_period_end: true },
+      { subscription_status: "past_due" },
+      { pending_plan: "starter", pending_plan_effective_at: next.current_period_end },
+    ] as const) {
+      renderBilling(() => { pause.data = running(); }, { ...next, ...ending });
+      expect(screen.queryByText(/Next bill/), JSON.stringify(ending)).toBeNull();
+      cleanup();
+    }
   });
 
   it("PAGE-PAUSE-1a: nothing that is only true of a RUNNING plan survives an unread pause", () => {
-    // The badge is the loudest claim on this card but it is not the only one.
-    // The allowance lines describe what a plan gives you, which is not what a
-    // paused plan is giving anybody; and "Switch to Starter" is a control
+    // The terms describe what a plan gives you, which is not what a paused plan
+    // is giving anybody; and "Switch to Starter" is a control
     // `POST /v1/billing/change-plan` answers 409 to while `paused_at` is set
     // ("Your plan is paused. Resume it first, then switch plans"). Both were
     // rendered off "we have no pause in hand", which is true of a paused
@@ -2507,7 +2469,7 @@ describe("#277 the billing screen while paused", () => {
       const isRunning = name === "running";
       const copy = document.body.textContent ?? "";
 
-      expect(copy.includes(PLAN_FACTS.pro.seats), `${name}: allowances`).toBe(
+      expect(copy.includes(PLAN_FACTS.pro.terms), `${name}: terms`).toBe(
         isRunning,
       );
       expect(
@@ -2555,8 +2517,8 @@ describe("#277 the billing screen while paused", () => {
     });
 
     const copy = document.body.textContent ?? "";
-    expect(copy).toContain("couldn't check this plan's status");
-    expect(copy).toContain("untouched");
+    expect(copy).toContain("couldn't check your plan");
+    expect(copy).toContain("Nothing about it has changed");
     // Never the transport's words. The thrown message is our plumbing, and
     // reading it back at somebody looking at their own plan explains nothing
     // they can act on.

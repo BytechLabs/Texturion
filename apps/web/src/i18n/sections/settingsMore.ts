@@ -1187,8 +1187,7 @@ export const settingsMoreEn = {
 
   /* When the plan's own state could not be read (#277) */
   planStateUnknown:
-    "We couldn't check this plan's status just now, so nothing here is " +
-    "claimed either way. Your plan and your number are untouched.",
+    "We couldn't check your plan just now. Nothing about it has changed.",
 } as const;
 
 export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
@@ -2409,7 +2408,5 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   greetingKeepIt: "Le garder",
 
   planStateUnknown:
-    "Nous n'avons pas pu vérifier l'état de ce forfait pour l'instant, alors " +
-    "rien ici n'est affirmé dans un sens ou dans l'autre. Votre forfait et " +
-    "votre numéro sont intacts.",
+    "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",
 };

@@ -259,8 +259,8 @@ Left-nav settings layout (mobile: stacked list → detail pages). Sections:
   overage in dollars, cap control (owner: slider/preset 2×/3×/5×/no cap + confirmation),
   6-month history bars, plain explainer of segments.
 - **Billing:** plan card, change-plan dialog (upgrade instant w/ proration note; downgrade
-  explains what must be released first, blocked state lists exactly what to do), "Manage
-  payment & invoices" → Stripe portal, cancel flow (portal) with honest copy about the
+  explains what must be released first, blocked state lists exactly what to do), "Change
+  card or see invoices" → Stripe portal, cancel flow (portal) with honest copy about the
   30-day number grace.
 - **Notifications:** per-user email/push toggles with sentence descriptions; push permission
   requested only from here or the first-visit prompt card (never a browser-permission ambush).

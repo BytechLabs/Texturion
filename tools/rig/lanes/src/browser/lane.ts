@@ -70,7 +70,7 @@ export const SELECTORS = {
   continueToCheckout: { role: "button", name: "Continue to checkout" },
   openInbox: { role: "link", name: "Open your inbox" },
   /** Billing's portal button (app/(app)/settings/billing/page.tsx, appShell.billingManagePortal). */
-  billingPortal: { role: "button", name: "Manage payment & invoices" },
+  billingPortal: { role: "button", name: "Change card or see invoices" },
   /** Stripe's hosted Checkout fields, by their element names. */
   checkout: {
     email: 'input[name="email"]',

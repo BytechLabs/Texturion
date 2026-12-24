@@ -666,36 +666,19 @@ private fun planPrice(plan: String, billingCurrency: String?, country: String?, 
         if (locale == "fr-CA") "/mois" else "/mo"
 }
 
-/**
- * What the plan card lists under the plan name — the terms of a plan that is
- * RUNNING.
- *
- * #524: out of the composable, because these five sentences are a claim about
- * what this workspace may do today and the branch that decides whether to print
- * them is one of the things that regressed. Inside a `forEach` in a card body
- * they could only be guarded by reading the file as text; here a test can render
- * the screen and ask whether these exact lines are on it, and the answer is the
- * same strings the screen paints rather than a phrase retyped into an assertion.
- *
- * Every line is either a fact about the plan or a limit on it — none of them is
- * true of a paused or a lapsed workspace, which is why the render site gates
- * them on the pause read rather than on "we have no pause in hand".
- */
-fun planAllowanceLines(facts: PlanFacts, locale: String? = null): List<String> = listOf(
-    AppStrings.translate(locale, "settings.planLineTexting"),
-    AppStrings.translate(locale, "settings.planLineCalling"),
-    AppStrings.translate(locale, "settings.planLineExtraTexts"),
-    AppStrings.translate(locale, "settings.planLineSeats", mapOf("seats" to facts.seats.toString())),
-    // #228: the plural is TWO KEYS rather than an English "s" appended to a
-    // translated stem. French forms this one the same way, which is exactly why
-    // the append looks safe and is not — the next language to arrive would get
-    // an English suffix welded onto its own noun, and nothing would fail.
-    if (facts.numbers == 1) {
-        AppStrings.translate(locale, "settings.planLineNumberOne")
+/** What a running plan covers. How much of it, and what extra costs, is in the fair use policy. */
+fun planTerms(facts: PlanFacts, locale: String? = null): String {
+    val seats = facts.seats.toString()
+    return if (facts.numbers == 1) {
+        AppStrings.translate(locale, "settings.planTermsOne", mapOf("seats" to seats))
     } else {
-        AppStrings.translate(locale, "settings.planLineNumbers", mapOf("numbers" to facts.numbers.toString()))
-    },
-)
+        AppStrings.translate(
+            locale,
+            "settings.planTermsMany",
+            mapOf("seats" to seats, "numbers" to facts.numbers.toString()),
+        )
+    }
+}
 
 /** Included outbound segments (SPEC §2) — for downgrade checklists only;
  *  live figures always come from GET /v1/usage. */
@@ -1756,56 +1739,15 @@ val PauseRead.isPaused: Boolean get() = answer?.paused_at != null
  * NOT `!isPaused`. That is the whole defect in one expression: it is true of a
  * read that has not landed and of one that failed, and it is what let a paused
  * workspace be told it was active. Everything that claims the plan is running —
- * the pill, the allowances, the plan switch, the add-ons — hangs off this.
+ * its terms, the plan switch, the add-ons — hangs off this.
  */
 val PauseRead.isRunning: Boolean get() = this is PauseRead.Answered && state.paused_at == null
-
-/** What the plan card may say about this plan's state, if anything. */
-enum class PlanBadge {
-    /** The API says so. Amber: the plan named beside it is not what is charged. */
-    Paused,
-
-    /** The API says so, and Stripe says the subscription is live and staying. */
-    Active,
-
-    /** We asked and are waiting. Says only that we are asking. */
-    Checking,
-}
-
-/**
- * The pill on the plan card, or none.
- *
- * PURE, AND THAT IS DELIBERATE. This is the one rule on this screen that cannot
- * bend — no "Active" over a workspace nobody has asked about — and a rule that
- * lives inside a composable can only be guarded by reading source text. Here it
- * can be broken in a test.
- *
- * `cancelAtPeriodEnd` and an inactive subscription both answer NOTHING rather
- * than a third pill: the amber banner at the top of the screen already says
- * cancelling is scheduled or that payment failed, and a second badge saying it
- * again next to the plan name is noise on a screen somebody is reading in a
- * hurry.
- */
-fun planBadge(
-    pause: PauseRead,
-    subscriptionActive: Boolean,
-    cancelAtPeriodEnd: Boolean,
-): PlanBadge? = when {
-    pause.isPaused -> PlanBadge.Paused
-    pause.isRunning && subscriptionActive && !cancelAtPeriodEnd -> PlanBadge.Active
-    // Answered, and there is nothing to badge: past due, unpaid, or on its way
-    // out. The banner above has already said which.
-    pause is PauseRead.Answered -> null
-    pause is PauseRead.Loading -> PlanBadge.Checking
-    // Unasked or Failed. Nothing was read, so nothing is claimed.
-    else -> null
-}
 
 /**
  * What the plan card says when it could not find out, or null when it did.
  *
- * ONLY THE FAILURE SPEAKS. [PauseRead.Loading] is covered by the Checking pill
- * and adding a sentence to it would be narrating a network request at somebody
+ * ONLY THE FAILURE SPEAKS. [PauseRead.Loading] draws a skeleton where the terms
+ * go, and adding a sentence to it would be narrating a network request at somebody
  * reading their plan. [PauseRead.Unasked] says nothing because there is nothing
  * to report — nobody asked, and for a member nobody can.
  *

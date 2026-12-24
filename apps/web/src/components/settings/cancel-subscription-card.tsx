@@ -179,7 +179,7 @@ export const CANCEL_ADMIN_NOTE = EN("settings.cancelAdminNote");
  *
  * THE WAY OUT IS NEVER COLLAPSED, AND THIS IS THE POINT. A control that reveals
  * the cancel button is a step, and it makes leaving cost two actions where the
- * neighbouring "Manage payment & invoices" button costs one. Only the optional
+ * neighbouring "Change card or see invoices" button costs one. Only the optional
  * question folds, which brings the exit closer. Deliberate friction belongs on
  * deleting an account, which cannot be undone; a subscription can be restarted
  * in a minute, and the friction there is a regulatory problem rather than a

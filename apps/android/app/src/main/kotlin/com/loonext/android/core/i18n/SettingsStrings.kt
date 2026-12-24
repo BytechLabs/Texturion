@@ -1183,7 +1183,7 @@ private val HELD_FR = mapOf(
  *
  * Not here, and named in the extraction report: `pausedStateCopy`,
  * `prepaidConversionCopy`, `cancellationOffer`, `planFacts`,
- * `planAllowanceLines`, `CANCELLATION_REASONS`, `planStateUnknownNote` and
+ * `planTerms`, `CANCELLATION_REASONS`, `planStateUnknownNote` and
  * `pausedCancelNote` all live in `SettingsLogic.kt`, which is another agent's
  * file, and `heldNumbersPlanNote`/`changePlanMessage` are pure functions with no
  * locale in reach.
@@ -1192,11 +1192,8 @@ private val BILLING_EN = mapOf(
     "settings.billingTitle" to "Billing",
     "settings.billingReadOnly" to "Only owners and admins can change billing.",
     "settings.billingOpening" to "Opening…",
-    "settings.billingPortalTitle" to "Payment & invoices",
-    "settings.billingPortalIntro" to
-        "Cards, receipts, and billing details live in the secure Stripe portal. It " +
-        "opens in your browser.",
-    "settings.billingPortalAction" to "Manage payment & invoices",
+    "settings.billingPortalTitle" to "Payment and invoices",
+    "settings.billingPortalAction" to "Change card or see invoices",
 
     "settings.cancelTitle" to "Cancel",
 
@@ -1272,13 +1269,12 @@ private val BILLING_EN = mapOf(
         "after that until you resume. You can resume whenever you want.",
     "settings.pauseOfferConfirmLabel" to "Pause for {price}/mo",
 
-    "settings.planLineTexting" to "Texting for your crew, bound by fair use",
-    "settings.planLineCalling" to "Calling included on every plan, never an add-on",
-    "settings.planLineExtraTexts" to
-        "Extra texts bill under fair use, up to a cap you control",
-    "settings.planLineSeats" to "{seats} team members",
-    "settings.planLineNumberOne" to "1 phone number",
-    "settings.planLineNumbers" to "{numbers} phone numbers",
+    "settings.planTermsOne" to
+        "Texts and calls for {seats} team members and 1 phone number. Extra texts and " +
+        "calls are billed, up to the limit you set.",
+    "settings.planTermsMany" to
+        "Texts and calls for {seats} team members and {numbers} phone numbers. Extra " +
+        "texts and calls are billed, up to the limit you set.",
 
     "settings.cancelReasonTooExpensive" to "Too expensive",
     "settings.cancelReasonSeasonal" to "Quiet season, I'll be back",
@@ -1419,14 +1415,11 @@ private val BILLING_EN = mapOf(
     "settings.keepPro" to "Keep Pro",
     "settings.keepingPro" to "Your Pro plan will continue.",
     "settings.planNone" to "No plan yet.",
-    "settings.planNameAndPrice" to "{name} · {price}",
+    "settings.planNameAndPrice" to "{name} {price}",
     "settings.planPillPaused" to "Paused",
-    "settings.planPillActive" to "Active",
-    "settings.planPillChecking" to "Checking…",
-    "settings.planAllowanceLine" to "· {line}",
-    "settings.planFairUse" to "Allowances reflect fair use. See the policy",
+    "settings.planFairUse" to "Fair use policy",
     "settings.planOpenNumbers" to "Open your numbers",
-    "settings.planPeriodEnds" to "Current period ends {date}.",
+    "settings.planNextBill" to "Next bill {date}.",
     "settings.dayToday" to "today",
     "settings.dayYesterday" to "yesterday",
     "settings.dayOn" to "on {date}",
@@ -1506,8 +1499,7 @@ private val BILLING_EN = mapOf(
     "settings.offerStarterTailPaused" to "Your plan is paused, so this takes two steps in this order: resume first, then switch plans. The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from — a second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
 
     "settings.planStateUnknownNote" to
-        "We couldn't check this plan's status just now, so nothing here is claimed " +
-        "either way. Your plan and your number are untouched.",
+        "We couldn't check your plan just now. Nothing about it has changed.",
     "settings.pausedCancelNote" to
         "Your plan is paused, so texting is already off — what cancelling ends is the plan itself. It also starts the clock on your number: {days} days after the plan ends. That is the clock a pause keeps off it.",
 
@@ -1575,10 +1567,7 @@ private val BILLING_FR = mapOf(
         "Seuls les propriétaires et les administrateurs peuvent modifier la facturation.",
     "settings.billingOpening" to "Ouverture…",
     "settings.billingPortalTitle" to "Paiement et factures",
-    "settings.billingPortalIntro" to
-        "Les cartes, les reçus et les coordonnées de facturation se trouvent dans le " +
-        "portail sécurisé de Stripe. Il s'ouvre dans votre navigateur.",
-    "settings.billingPortalAction" to "Gérer le paiement et les factures",
+    "settings.billingPortalAction" to "Changer de carte ou voir les factures",
 
     "settings.cancelTitle" to "Annuler",
 
@@ -1634,16 +1623,14 @@ private val BILLING_FR = mapOf(
         "reprendre quand vous voulez.",
     "settings.pauseOfferConfirmLabel" to "Mettre en pause pour {price}/mois",
 
-    "settings.planLineTexting" to
-        "Messagerie pour votre équipe, encadrée par l'usage raisonnable",
-    "settings.planLineCalling" to
-        "Les appels sont inclus dans tous les forfaits, jamais en supplément",
-    "settings.planLineExtraTexts" to
-        "Les textos supplémentaires sont facturés selon l'usage raisonnable, " +
-        "jusqu'à un plafond que vous contrôlez",
-    "settings.planLineSeats" to "{seats} membres de l'équipe",
-    "settings.planLineNumberOne" to "1 numéro de téléphone",
-    "settings.planLineNumbers" to "{numbers} numéros de téléphone",
+    "settings.planTermsOne" to
+        "Textos et appels pour {seats} membres de l'équipe et 1 numéro de téléphone. " +
+        "Les textos et appels supplémentaires sont facturés, jusqu'à la limite que " +
+        "vous fixez.",
+    "settings.planTermsMany" to
+        "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros de " +
+        "téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à la " +
+        "limite que vous fixez.",
 
     "settings.cancelReasonTooExpensive" to "Trop cher",
     "settings.cancelReasonSeasonal" to "Saison tranquille, je reviens",
@@ -1787,15 +1774,11 @@ private val BILLING_FR = mapOf(
     "settings.keepPro" to "Garder Pro",
     "settings.keepingPro" to "Votre forfait Pro reste en vigueur.",
     "settings.planNone" to "Aucun forfait pour l'instant.",
-    "settings.planNameAndPrice" to "{name} · {price}",
+    "settings.planNameAndPrice" to "{name} {price}",
     "settings.planPillPaused" to "En pause",
-    "settings.planPillActive" to "Actif",
-    "settings.planPillChecking" to "Vérification…",
-    "settings.planAllowanceLine" to "· {line}",
-    "settings.planFairUse" to
-        "Les allocations respectent l'usage raisonnable. Voir la politique",
+    "settings.planFairUse" to "Politique d'utilisation équitable",
     "settings.planOpenNumbers" to "Ouvrir vos numéros",
-    "settings.planPeriodEnds" to "La période en cours se termine le {date}.",
+    "settings.planNextBill" to "Prochaine facture le {date}.",
     "settings.dayToday" to "aujourd'hui",
     "settings.dayYesterday" to "hier",
     "settings.dayOn" to "le {date}",
@@ -1855,9 +1838,7 @@ private val BILLING_FR = mapOf(
     "settings.offerStarterTailPaused" to "Votre forfait est en pause : cela se fait donc en deux étapes, dans cet ordre — reprenez d'abord, puis changez de forfait. Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi — un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
 
     "settings.planStateUnknownNote" to
-        "Nous n'avons pas pu vérifier l'état de ce forfait pour l'instant; rien ici " +
-        "n'est donc affirmé dans un sens ou dans l'autre. Votre forfait et votre " +
-        "numéro n'ont pas été modifiés.",
+        "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",
     "settings.pausedCancelNote" to
         "Votre forfait est en pause, donc les textos sont déjà désactivés — l'annulation met fin au forfait lui-même. Elle démarre aussi le compte à rebours pour votre numéro : {days} jours après la fin du forfait. C'est le compte à rebours qu'une pause empêche de démarrer.",
 

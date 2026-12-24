@@ -33,7 +33,7 @@ import type { PauseOffer } from "@/lib/api/billing";
  *
  * # Why it looks like the Kotlin
  *
- * Android settled this first, in `SettingsLogic.kt` (`PauseRead`, `planBadge`,
+ * Android settled this first, in `SettingsLogic.kt` (`PauseRead`,
  * `planStateUnknownNote`), because the defect was identical on all three
  * clients. The shapes and the failure sentence are kept in step on purpose: one
  * screen, one story, whichever device it is read on.
@@ -109,61 +109,16 @@ export function readSaysPaused(read: PauseRead): boolean {
  * NOT `!readSaysPaused(read)`. That expression is the whole defect in one line:
  * it is true of a read that has not landed and of one that failed, which is how
  * a paused workspace came to be told its plan was active. Every claim that the
- * plan is running — the badge, the allowance lines, the plan switch — hangs off
- * this one instead.
+ * plan is running — its terms, the plan switch — hangs off this one instead.
  */
 export function readSaysRunning(read: PauseRead): boolean {
   return read.state === "answered" && read.answer.paused_at === null;
 }
 
-/** What the plan card may say about this plan's state, if anything. */
-export type PlanBadge = "paused" | "active" | "checking";
-
-/**
- * The badge on the plan card, or none.
- *
- * PURE, AND THAT IS THE POINT. This is the rule on this screen that cannot bend
- * — no "Active" over a workspace nobody has heard back about — and it is one
- * `if` away from being wrong in the direction that costs a customer a 409 and
- * us the credibility of the screen.
- *
- * `cancelAtPeriodEnd` and a subscription that is not active both answer NOTHING
- * rather than a fourth badge: the notice at the top of this screen already says
- * cancelling is scheduled or that a payment failed, and saying it again beside
- * the plan name is noise on a screen somebody is reading in a hurry.
- *
- * `unasked` says nothing either, and that is the one case worth spelling out.
- * For a member nobody CAN ask — `paused_at` is a `billing.manage` fact and is
- * deliberately not on `company_view`, because putting it there would load a
- * Stripe-backed billing fact on every app boot for every role. So the badge is
- * withheld rather than guessed. The plan's own terms stay (see the page): the
- * badge is the only thing here that CLAIMS a state, and blanking the rest would
- * punish the one reader who has no control on this card to be misled about.
- */
-export function planBadge(
-  read: PauseRead,
-  subscription: { subscriptionActive: boolean; cancelAtPeriodEnd: boolean },
-): PlanBadge | null {
-  if (readSaysPaused(read)) return "paused";
-  if (
-    readSaysRunning(read) &&
-    subscription.subscriptionActive &&
-    !subscription.cancelAtPeriodEnd
-  ) {
-    return "active";
-  }
-  // Answered, and there is nothing to badge: past due, unpaid, or on its way
-  // out. The notice above has already said which.
-  if (read.state === "answered") return null;
-  if (read.state === "loading") return "checking";
-  // Unasked or failed. Nothing was read, so nothing is claimed.
-  return null;
-}
-
 /**
  * What the plan card says when it could not find out, or null when it did.
  *
- * ONLY THE FAILURE SPEAKS. `loading` is covered by the Checking badge, and a
+ * ONLY THE FAILURE SPEAKS. `loading` draws a skeleton where the terms go, and a
  * sentence there would be narrating a network request at somebody who came to
  * look at their plan. `unasked` says nothing because there is nothing to report.
  *

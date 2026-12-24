@@ -899,11 +899,10 @@ final class CancelOneActionTests: XCTestCase {
     /// and by dropping the paused branch (fired "the paused branch").
     ///
     /// ORDER, because order IS the property. The ordinary plan card — the plan's
-    /// own price and the green `Active` pill — is the LAST branch, reachable only
-    /// once the read has come back and said "not paused". Before that it is the
-    /// wrong card in three ways at once: the plan price over a workspace paying a
-    /// holding fee, a pill that reads as "everything is on" over one that cannot
-    /// send, and five allowance lines describing a plan that is not running.
+    /// own price and terms — is the LAST branch, reachable only once the read has
+    /// come back and said "not paused". Before that it is wrong twice: the plan
+    /// price over a workspace paying a holding fee, and the terms of a plan that
+    /// is not running.
     func testTheOrdinaryPlanCardIsTheLastBranchOfTheRead() throws {
         let source = try billingSource()
         guard let cards = blockBody(source, startingWith: "private var cards: some View {")
@@ -918,10 +917,7 @@ final class CancelOneActionTests: XCTestCase {
         let consults = at("planCardShape(read)")
         let paused = at("shape == .paused")
         let unread = at("case .unconfirmed(let checking) = shape")
-        // #228: the pill's label is a key. What this locates is the ORDINARY
-        // plan branch — that it comes last, after the paused and unread ones —
-        // and which words the pill says was never this test's subject.
-        let pill = at("StatusPill(label: t(\"settings.planPillActive\")")
+        let terms = at("planTerms(facts)")
         let price = at("facts.price")
 
         var missing: [String] = []
@@ -930,7 +926,7 @@ final class CancelOneActionTests: XCTestCase {
         if unread == nil {
             missing.append("the unread branch, `case .unconfirmed(let checking) = shape`")
         }
-        if pill == nil { missing.append("the Active pill") }
+        if terms == nil { missing.append("the plan's terms") }
         if price == nil { missing.append("the plan price") }
         guard missing.isEmpty else {
             XCTFail(
@@ -938,19 +934,18 @@ final class CancelOneActionTests: XCTestCase {
                     + missing.joined(separator: "; ")
                     + "\n\nExpected, in this order: `planCardShape(read)`, a paused branch, "
                     + "a branch for a read that has not landed, and only then the ordinary "
-                    + "card with its price and its Active pill.\n"
+                    + "card with its price and its terms.\n"
             )
             return
         }
-        guard let consults, let paused, let unread, let pill, let price else { return }
+        guard let consults, let paused, let unread, let terms, let price else { return }
 
         XCTAssertLessThan(consults, paused, "the read must be consulted before its branches")
         XCTAssertLessThan(paused, unread, "paused is answered before unread")
         XCTAssertLessThan(
-            unread, pill,
-            "the green Active pill must sit AFTER the branch for a read that has not "
-                + "landed — a paused workspace told it is Active is the defect this exists "
-                + "to end"
+            unread, terms,
+            "the plan's terms must sit AFTER the branch for a read that has not landed: "
+                + "a paused plan covers none of them"
         )
         XCTAssertLessThan(
             unread, price,

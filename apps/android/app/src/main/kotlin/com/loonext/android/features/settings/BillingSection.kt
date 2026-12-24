@@ -12,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +68,7 @@ import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.OutlinedButton
+import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberCsvSave
@@ -148,10 +150,12 @@ fun BillingSection(
     // that is not running, and a plan-switch button that 409s by design. See
     // [PauseRead]: only an answer licenses a claim in either direction.
     var pauseReads by remember { mutableIntStateOf(0) }
-    var pause by remember(scope.companyId) { mutableStateOf<PauseRead>(PauseRead.Unasked) }
     val asksAboutPause = canManage &&
         company.plan != null &&
         company.subscription_status != SubscriptionStatus.CANCELED
+    var pause by remember(scope.companyId) {
+        mutableStateOf(if (asksAboutPause) PauseRead.Loading else PauseRead.Unasked)
+    }
     LaunchedEffect(asksAboutPause, pauseReads, scope.companyId) {
         if (!asksAboutPause) return@LaunchedEffect
         // "Asked, nothing back yet" only while there is genuinely nothing. A
@@ -229,7 +233,6 @@ fun BillingSection(
     if (canManage) {
         SettingsCard(
             title = t("settings.billingPortalTitle"),
-            description = t("settings.billingPortalIntro"),
         ) {
             PortalButton(scope, label = t("settings.billingPortalAction"))
         }
@@ -338,7 +341,7 @@ private fun PortalButton(
  *
  * THE WAY OUT IS NEVER COLLAPSED, AND THAT IS THE POINT. A control that reveals
  * the cancel button IS a step, and it makes leaving cost two taps where the
- * "Manage payment & invoices" button directly above costs one. Only the optional
+ * "Change card or see invoices" button directly above costs one. Only the optional
  * question folds ([ReasonQuestion]), which brings the exit closer. Do not copy the
  * collapse out of DeleteAccountCard into this file. The two are opposite cases.
  * Deleting an account cannot be undone, so a deliberate pause is a kindness
@@ -1366,11 +1369,9 @@ private fun CanceledSubscriptionCard(
  * screen and the button that leaves, which is the one thing the layout rule on
  * [CancelCard] forbids. The exit stays exactly where it was.
  *
- * AND IT SAYS NOTHING IT HAS NOT READ. Three of this card's claims — the pill,
- * the allowance lines, and the plan switch — are true only of a plan that is
- * actually running, so all three hang off [PauseRead.isRunning] rather than off
- * "we have no pause in hand". Before the read lands, and after one that failed,
- * the card is quiet about the state instead of green about it.
+ * AND IT SAYS NOTHING IT HAS NOT READ. The plan's terms and the plan switch are
+ * true only of a plan that is actually running, so both hang off
+ * [PauseRead.isRunning] rather than off "we have no pause in hand".
  */
 @Composable
 private fun PlanCard(
@@ -1402,7 +1403,7 @@ private fun PlanCard(
     // were on screen at once.
     val facts = planFacts(company.plan, company.billing_currency, company.country, locale)
     if (facts == null) {
-        SettingsCard(title = t("settings.planTitle"), anchor = "plan") {
+        SettingsCard(title = t("settings.planTitle")) {
             Text(
                 t("settings.planNone"),
                 style = MaterialTheme.typography.bodyMedium,
@@ -1425,30 +1426,28 @@ private fun PlanCard(
     // read that has not landed and for one that failed, where `paused == null`
     // was true of both.
     val running = pause.isRunning
-    val badge = planBadge(pause, company.subscriptionActive, company.cancel_at_period_end)
+    // The notices already give the date of a plan that is ending or changing.
+    val nextBill = fullDate(company.current_period_end).takeIf {
+        company.subscriptionActive && !company.cancel_at_period_end && company.pending_plan == null
+    }
     var keepingPro by remember(company.id) { mutableStateOf(false) }
 
-    SettingsCard(title = t("settings.planTitle")) {
+    SettingsCard(title = t("settings.planTitle"), anchor = "plan") {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(
                 t("settings.planNameAndPrice", "name" to facts.name, "price" to facts.price),
                 style = MaterialTheme.typography.titleLarge,
             )
-            Spacer(Modifier.width(10.dp))
-            when (badge) {
+            if (pause.isPaused) {
+                Spacer(Modifier.width(10.dp))
                 // Amber, not the positive green: the plan above is not what is
                 // being charged today, and the line under says what is.
-                PlanBadge.Paused -> StatusPill(t("settings.planPillPaused"), PillTone.Warn)
-                PlanBadge.Active -> StatusPill(t("settings.planPillActive"), PillTone.Positive)
-                // Says only that we are asking, which is all that is true yet.
-                PlanBadge.Checking ->
-                    StatusPill(t("settings.planPillChecking"), PillTone.Neutral)
-                null -> Unit
+                StatusPill(t("settings.planPillPaused"), PillTone.Warn)
             }
         }
         Spacer(Modifier.height(8.dp))
         if (paused != null) {
-            // The allowances below describe a plan that is not running. Saying
+            // The terms below describe a plan that is not running. Saying
             // "texting for your crew" over "you cannot send texts" would be the
             // card contradicting itself, so while paused this IS the plan copy.
             PausedPlanNote(
@@ -1459,22 +1458,17 @@ private fun PlanCard(
             // asked because nobody could: GET /v1/billing/pause is behind
             // `billing.manage`, so for a member this client cannot learn about a
             // pause at all. Blanking the plan's own terms would punish the one
-            // reader who has no control on this card to be misled about, and the
-            // pill — the only thing that CLAIMS a state — is already withheld.
-            planAllowanceLines(facts, locale).forEach { line ->
-                Text(
-                    // The bullet only; `line` itself is `planAllowanceLines`', in
-                    // SettingsLogic.kt, and still English — see the report.
-                    t("settings.planAllowanceLine", "line" to line),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 1.dp),
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }) {
+            // reader who has no control on this card to be misled about.
+            Text(
+                planTerms(facts, locale),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }, flush = true) {
                 Text(t("settings.planFairUse"))
             }
+        } else if (pause is PauseRead.Loading) {
+            SkeletonList(rows = 1, avatar = false, rowPadding = PaddingValues(vertical = 4.dp))
         }
         // #523: WHICH LINE IS DOWN, AND WHY — directly under the allowance it is
         // the consequence of.
@@ -1523,16 +1517,14 @@ private fun PlanCard(
             }
         }
         // Asked and not answered. One sentence for the failure and a way to ask
-        // again; nothing at all while it is still in flight, because the pill
-        // above already says so and narrating a request is not information.
+        // again.
         planStateUnknownNote(pause, locale)?.let { note ->
             LoadError(note, onRetry = onRetryPause, variant = LoadErrorVariant.Inline)
         }
-        fullDate(company.current_period_end)?.let { date ->
+        nextBill?.let { date ->
             Text(
-                t("settings.planPeriodEnds", "date" to date),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                t("settings.planNextBill", "date" to date),
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
         val starterDate = fullDate(company.pending_plan_effective_at)

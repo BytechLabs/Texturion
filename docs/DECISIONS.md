@@ -11150,3 +11150,11 @@ Both phones drew every button but the main one with the platform's defaults. On 
 - **Android keeps its outline and iPhone keeps its soft fill**, because that is what each platform's buttons look like. Both now show on a card, a sheet and the page.
 - **One component each:** `OutlinedButton` in `ui/common` on Android, `.buttonStyle(.secondary)` on iPhone. The platform's own versions fail a test.
 - **Text links keep their colour.** They have no outline or fill, and in ink they read as plain text (#462).
+
+## D198 - the plan card says what the plan covers in one sentence (amends D34, D36)
+
+The plan card said the same plan in four lines, showed a green "Active" badge that was true for everyone who could see it, and gave the end of the billing period without saying that a bill comes that day. The two phones and the website each had their own version of those lines.
+
+- **One sentence covers the plan:** team members, phone numbers, and that extra texts and calls are billed up to the limit the owner set. The amounts stay on the fair use policy page, which the card links to.
+- **"Next bill" names the date.** It is left out when the plan is ending or changing, because the notice above it already gives that date.
+- **The badge shows only while the plan is paused.** While we are still checking, a skeleton stands where the sentence goes.

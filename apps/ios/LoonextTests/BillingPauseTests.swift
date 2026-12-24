@@ -344,20 +344,6 @@ final class BillingPauseTests: XCTestCase {
         )
     }
 
-    func testTheUnreadCardSaysWhichPartsAreMissing() {
-        // The reader's question on seeing a thinner card is "where did my price
-        // go", and the second is "did something happen to my subscription".
-        let failed = planUnconfirmedLine(checking: false)
-        XCTAssertTrue(failed.contains("price"))
-        XCTAssertTrue(failed.contains("Nothing about your plan has changed"))
-        // No price may appear in either sentence — that is the whole point.
-        XCTAssertFalse(failed.contains("$"))
-        XCTAssertFalse(planUnconfirmedLine(checking: true).contains("$"))
-        // And the two states do not read alike: one resolves itself, one wants
-        // the retry the card offers.
-        XCTAssertNotEqual(planUnconfirmedLine(checking: true), failed)
-    }
-
     func testOnlyAnAnswerMayOfferAControlThatCharges() {
         // Enabling a module invoices immediately, and POST /v1/billing/modules
         // refuses a paused workspace. Every direction other than "the read came

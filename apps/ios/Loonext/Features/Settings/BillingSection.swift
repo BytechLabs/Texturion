@@ -169,8 +169,7 @@ struct BillingSectionView: View {
         }
         if canManage {
             SettingsCard(
-                title: AppStrings.translate(appLocale, "settings.billingPortalTitle"),
-                description: AppStrings.translate(appLocale, "settings.billingPortalIntro")
+                title: AppStrings.translate(appLocale, "settings.billingPortalTitle")
             ) {
                 PortalButton(
                     scope: scope,
@@ -489,46 +488,27 @@ private struct PlanCard: View {
             unconfirmedPlan(facts: facts, checking: checking)
         } else if let facts = planFacts(company.plan, company.billedIn, locale: appLocale) {
             SettingsCard(title: t("settings.planTitle"), anchor: "plan") {
-                HStack(spacing: 10) {
-                    // #328: priced in what this workspace's card is actually
-                    // charged, not a hardcoded dollar sign. A Canadian owner
-                    // read "Pro · $79/mo" here and "Starter is $39 a month
-                    // instead of $109" in the cancel answer an inch below —
-                    // two prices for the same plan, on one screen, one of them
-                    // provably wrong, at the moment they are deciding whether
-                    // to leave.
-                    Text(
-                        t(
-                            "settings.planNameAndPrice",
-                            ["name": facts.name, "price": facts.price]
-                        )
+                // #328: priced in what this workspace's card is actually
+                // charged, the same currency the cancel answer below uses.
+                Text(
+                    t(
+                        "settings.planNameAndPrice",
+                        ["name": facts.name, "price": facts.price]
                     )
-                    .font(.title3.weight(.semibold))
-                    if company.subscriptionActive && !company.cancel_at_period_end {
-                        StatusPill(label: t("settings.planPillActive"), tone: .positive)
-                    }
-                }
+                )
+                .font(.title3.weight(.semibold))
                 Spacer().frame(height: 8)
-                // The bullet is its own key so the marker can differ; the lines
-                // are keys rather than sentences so the seat and number counts
-                // land inside a translated phrase instead of in front of one.
-                ForEach(allowanceLines(facts), id: \.self) { line in
-                    Text(t("settings.planAllowanceLine", ["line": line]))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 1)
-                }
-                Spacer().frame(height: 6)
+                Text(planTerms(facts))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button(t("settings.planFairUse")) {
                     openExternal(fairUseUrl)
                 }
                 .font(.subheadline)
                 .buttonStyle(.borderless)
-                if let date = TimestampFormat.longDate(company.current_period_end, locale: appLocale) {
-                    Text(t("settings.planPeriodEnds", ["date": date]))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                .padding(.top, 6)
+                nextBillLine
                 if canManage && company.pending_plan == "starter",
                    let date = TimestampFormat.longDate(company.pending_plan_effective_at, locale: appLocale) {
                     Text(t("settings.starterStarts", ["date": date]))
@@ -578,22 +558,25 @@ private struct PlanCard: View {
         }
     }
 
-    /// The five allowance lines, translated, with the two counted ones counted.
-    ///
-    /// The singular number line is a SEPARATE KEY rather than an "s" appended
-    /// when the count is not one: French pluralises the noun AND its article,
-    /// and there is no suffix that does that. Android's twin splits the same
-    /// pair.
-    private func allowanceLines(_ facts: PlanFacts) -> [String] {
-        [
-            t("settings.planLineTexting"),
-            t("settings.planLineCalling"),
-            t("settings.planLineExtraTexts"),
-            t("settings.planLineSeats", ["seats": "\(facts.seats)"]),
-            facts.numbers == 1
-                ? t("settings.planLineNumberOne")
-                : t("settings.planLineNumbers", ["numbers": "\(facts.numbers)"]),
-        ]
+    /// Two keys because French changes the whole phrase for one number.
+    private func planTerms(_ facts: PlanFacts) -> String {
+        facts.numbers == 1
+            ? t("settings.planTermsOne", ["seats": "\(facts.seats)"])
+            : t(
+                "settings.planTermsMany",
+                ["seats": "\(facts.seats)", "numbers": "\(facts.numbers)"]
+            )
+    }
+
+    /// The notices already give the date of a plan that is ending or changing.
+    @ViewBuilder
+    private var nextBillLine: some View {
+        if company.subscriptionActive, !company.cancel_at_period_end, company.pending_plan == nil,
+           let date = TimestampFormat.longDate(company.current_period_end, locale: appLocale) {
+            Text(t("settings.planNextBill", ["date": date]))
+                .font(.callout)
+                .padding(.top, 6)
+        }
     }
 
     /// #277 — the plan, with every part that depends on an unread fact left out.
@@ -602,11 +585,10 @@ private struct PlanCard: View {
     ///
     /// A paused subscription is still `active` in Stripe, so the ordinary plan
     /// card renders straight through a pause and is confidently wrong about
-    /// three things at once: the PRICE (the licensed line during a pause IS the
+    /// two things at once: the PRICE (the licensed line during a pause IS the
     /// holding fee, so the plan's own price overstates the charge many times
-    /// over), the green `Active` PILL, and the five allowance lines describing a
-    /// plan that is not running. Before `pauseIsActive` can answer, and again if
-    /// the read fails, none of those has been read — so none of them is printed.
+    /// over), and the terms of a plan that is not running. Before `pauseIsActive`
+    /// can answer, and again if the read fails, neither is printed.
     ///
     /// The plan NAME stays. It comes from `GET /v1/company`, which this screen
     /// did read, and it is true on either footing.
@@ -629,19 +611,16 @@ private struct PlanCard: View {
             Text(facts.name)
                 .font(.title3.weight(.semibold))
             Spacer().frame(height: 8)
-            Text(planUnconfirmedLine(checking: checking, locale: appLocale))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            // Read from the company and true either way, so it stays: it is the
-            // one fact that keeps this from looking like a card that lost its
-            // contents.
-            if let date = TimestampFormat.longDate(company.current_period_end, locale: appLocale) {
-                Text(t("settings.planPeriodEnds", ["date": date]))
-                    .font(.footnote)
+            if checking {
+                ListSkeleton(rows: 1, lines: 2, inset: 0)
+            } else {
+                Text(t("settings.planStateUnknownNote"))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                    .padding(.top, 6)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            // Read from the company and true either way, so it stays.
+            nextBillLine
             // Only once it has actually failed. A retry offered against a request
             // still in flight is a button that races itself.
             if !checking && canManage {
@@ -708,7 +687,7 @@ private struct PlanCard: View {
                 pausedStateLines(price: pausedMonthlyPrice(paused, locale: appLocale), locale: appLocale),
                 id: \.self
             ) { line in
-                Text(t("settings.planAllowanceLine", ["line": line]))
+                Text(line)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1402,7 +1381,7 @@ private struct OffRampCard: View {
 /// WHY IT IS NOT A TRIGGER. Only the optional question folds
 /// (`CancellationReasonQuestion`), which brings the exit closer. A control that
 /// reveals the cancel button would itself be a step, and it makes leaving cost
-/// two taps where "Manage payment & invoices" directly above costs one.
+/// two taps where "Change card or see invoices" directly above costs one.
 /// Deliberate friction belongs on deleting an account, which cannot be undone; a
 /// subscription can be restarted in a minute, and friction there is a regulatory
 /// problem in several of the markets this sells into rather than a kindness. Do
