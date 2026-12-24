@@ -9,21 +9,25 @@ struct TaskRow<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // An empty text field has no first line to line the icon up with, so both start at the
+        // top and the icon is centred on a first line of text.
+        HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon ?? "circle")
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.muted600)
                 .opacity(icon == nil ? 0 : 1)
-                .frame(width: TypeScale.scaledValue(for: 22))
+                .frame(
+                    width: TypeScale.scaledValue(for: 22),
+                    height: max(44, 24 + TypeScale.scaledValue(for: 18))
+                )
                 .accessibilityHidden(true)
             content()
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
         .font(.golos(15))
         .foregroundStyle(BrandColor.ink)
         .multilineTextAlignment(.leading)
-        .padding(.vertical, verticalPadding)
-        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 }
