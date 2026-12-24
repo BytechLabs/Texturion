@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "emailCodes",
+      "date": "2026-12-24",
+      "href": "/for-you",
+      "en": {
+        "title": "Reset your password without leaving the app",
+        "body": "We email you a six-digit code instead of a link. Type it where you asked for it, on the website or in either app. New accounts are confirmed the same way."
+      },
+      "fr": {
+        "title": "Réinitialisez votre mot de passe sans quitter l'application",
+        "body": "Nous vous envoyons un code à six chiffres au lieu d'un lien. Entrez-le là où vous l'avez demandé, sur le site ou dans l'application. Les nouveaux comptes se confirment de la même façon."
+      }
+    },
+    {
       "id": "closeWorkspaceOnPhones",
       "date": "2026-12-24",
       "href": "/settings/workspace",
