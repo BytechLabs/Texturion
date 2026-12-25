@@ -84,6 +84,8 @@ object BrandColor {
      */
     val DarkMuted500 = Color(0xFF979797)
     val DarkOutline = Color(0xFF4B4B4B)
+    /** The `secondary` role in dark. A grey: lime is a fill, never a label or an icon (D100). */
+    val DarkOlive = Color(0xFFCACACA)
     val DarkLime = Color(0xFFA3E635)
     val DarkLimeChipBg = Color(0xFF3E3E3E)
     val DarkOnLimeChip = Color(0xFFBDEE6B)

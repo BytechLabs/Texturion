@@ -999,6 +999,7 @@ private struct ChangePlanSheet: View {
                     .font(.golos(13))
                     .foregroundStyle(.secondary)
                 Toggle(copy.acknowledgement, isOn: $endPrepaid)
+                    .tint(BrandColor.accentMark)
                     .font(.golos(13))
             }
         }

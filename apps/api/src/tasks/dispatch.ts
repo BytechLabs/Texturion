@@ -24,6 +24,8 @@ export interface DispatchTask {
   updated_at: string;
   done: boolean;
   scheduled_count: number;
+  /** When its last booking ends, on any day. */
+  last_visit_ends?: string | null;
   /** Null when there is no customer to text. */
   customer_text?: { customer: string | null; on: boolean } | null;
 }

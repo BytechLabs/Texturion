@@ -38,6 +38,8 @@ struct TaskFieldValues {
 /// What pressing each row does. A nil one leaves its row, or that part of it, out.
 struct TaskFieldActions {
     var openPlanner: (@MainActor () -> Void)?
+    /// Set once the visit is over and the task is still open.
+    var bookAgain: (@MainActor () -> Void)?
     let setDue: @MainActor (TaskDue?) -> Void
     let setPeople: @MainActor ([String]) -> Void
     /// Nil when the text or call a task came from decides its customer.
@@ -142,7 +144,13 @@ struct TaskFields: View {
                     action: openPlanner
                 )
             } actions: {
-                if isBooked { dateMarks }
+                if let bookAgain = actions.bookAgain {
+                    Button(text("contactsTasks.bookAgain"), action: bookAgain)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
+                } else if isBooked {
+                    dateMarks
+                }
             }
         }
         if values.due != nil || !isBooked {
@@ -221,6 +229,7 @@ struct TaskFields: View {
                     }
                 }
             }
+            .tint(BrandColor.accentMark)
         }
     }
 

@@ -39,8 +39,13 @@ private struct PhoneNumberCopyGesture: ViewModifier {
     }
 
     private func copy() {
-        UIPasteboard.general.string = number
-        UISelectionFeedbackGenerator().selectionChanged()
-        UIAccessibility.post(notification: .announcement, argument: AppStrings.translate(appLocale, "thread.numberCopied"))
+        copyPhoneNumber(number, locale: appLocale)
     }
+}
+
+@MainActor
+func copyPhoneNumber(_ number: String, locale: String) {
+    UIPasteboard.general.string = number
+    UISelectionFeedbackGenerator().selectionChanged()
+    UIAccessibility.post(notification: .announcement, argument: AppStrings.translate(locale, "thread.numberCopied"))
 }

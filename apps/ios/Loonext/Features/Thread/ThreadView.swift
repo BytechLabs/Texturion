@@ -1389,7 +1389,7 @@ private struct ThreadBody: View {
         if let line = presenceLabel(viewers, locale: appLocale) {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(viewers.contains(where: { $0.typing }) ? BrandColor.olive : BrandColor.muted500)
+                    .fill(viewers.contains(where: { $0.typing }) ? BrandColor.accentMark : BrandColor.muted500)
                     .frame(width: 6, height: 6)
                 Text(line)
                     .font(.golos(11.5))

@@ -30,7 +30,7 @@ function plan(tasks: DispatchTask[], blocks: DispatchBlock[] = [], members: Disp
 describe("the Planner week", () => {
   it("gives every date and time on the workspace's clock", () => {
     const week = plannerWeek(plan(
-      [task("faucet", { due_at: "2026-12-23T04:00:00Z", scheduled_count: 1 })],
+      [task("faucet", { due_at: "2026-12-23T04:00:00Z", last_visit_ends: "2026-12-21T23:00:00Z" })],
       [block("b", "faucet", "2026-12-21T21:00:00Z", "2026-12-21T23:00:00Z")],
     ), MORNING);
     expect(week).toMatchObject({
@@ -38,6 +38,15 @@ describe("the Planner week", () => {
       tasks: [{ id: "faucet", due: "2026-12-22", booked: true }],
       bookings: [{ id: "b", date: "2026-12-21", start: "13:00", end: "15:00", warning: null }],
     });
+  });
+
+  it("puts a task back on the list the day after its last visit", () => {
+    const booked = (last_visit_ends: string | null) => plannerWeek(plan([task("a", { last_visit_ends })]), MORNING).tasks[0].booked;
+    // The workspace's day starts at 08:00 UTC.
+    expect(booked("2026-12-21T08:30:00Z")).toBe(true);
+    expect(booked("2026-12-21T08:00:00Z")).toBe(false);
+    expect(booked("2027-02-01T18:00:00Z")).toBe(true);
+    expect(booked(null)).toBe(false);
   });
 
   it("says when a visit has to start for its customer to get a text first", () => {
@@ -100,7 +109,7 @@ describe("the Planner week", () => {
 describe("a visit nobody is going to yet", () => {
   const visit = block("open", "a", "2026-12-22T16:00:00Z", "2026-12-22T18:00:00Z");
   const stored: StoredPlan = {
-    ...plan([task("a", { scheduled_count: 1 })]),
+    ...plan([task("a", { scheduled_count: 1, last_visit_ends: visit.ends_at })]),
     blocks: [{ ...visit, assignee_id: null }],
   };
 

@@ -83,19 +83,19 @@ class PlannerDataTest {
 
     @Test
     fun `moving a booking keeps it, and moving it onto another of the same task leaves one`() {
-        val moved = week.changeFor(BookingChoice("faucet", listOf("dana"), listOf(FRI), "13:00", "14:00"), booked)
+        val moved = week.changeFor(BookingChoice("faucet", listOf("dana"), listOf(FRI), "13:00", "14:00"), listOf(booked))
         assertEquals(listOf("b1"), moved.save.map { it.id })
         assertEquals(emptyList<String>(), moved.remove)
 
         val two = week.copy(bookings = listOf(booked, booked.copy(id = "b2", date = FRI)))
-        val merged = two.changeFor(BookingChoice("faucet", listOf("sam"), listOf(FRI), "13:00", "14:00"), booked)
+        val merged = two.changeFor(BookingChoice("faucet", listOf("sam"), listOf(FRI), "13:00", "14:00"), listOf(booked))
         assertEquals(listOf("b2"), merged.save.map { it.id })
         assertEquals(listOf("b1"), merged.remove)
     }
 
     @Test
     fun `adding a day to a booking keeps the first and makes the second`() {
-        val change = week.changeFor(BookingChoice("faucet", listOf("sam"), listOf(THU, FRI), "13:00", "14:00"), booked)
+        val change = week.changeFor(BookingChoice("faucet", listOf("sam"), listOf(THU, FRI), "13:00", "14:00"), listOf(booked))
         assertEquals("b1", change.save[0].id)
         assertNotEquals("b1", change.save[1].id)
     }
@@ -112,7 +112,7 @@ class PlannerDataTest {
 
     @Test
     fun `taking everybody off a booking keeps the visit`() {
-        val change = week.changeFor(BookingChoice("faucet", emptyList(), listOf(THU), "13:00", "14:00"), booked)
+        val change = week.changeFor(BookingChoice("faucet", emptyList(), listOf(THU), "13:00", "14:00"), listOf(booked))
         assertEquals(listOf(booked.copy(assignee_id = null)), change.save)
         assertEquals(emptyList<String>(), change.remove)
     }
