@@ -57,7 +57,23 @@ struct Planner: View {
     private var canBook: Bool { MemberRole.has(role, Capability.conversationsNote) }
     private var canSetHours: Bool { MemberRole.has(role, Capability.settingsManage) }
 
+    // In two parts, with a function for each sheet: in one, the compiler gives up on it.
     var body: some View {
+        page
+            .sheet(item: $form) { bookingSheet($0) }
+            .sheet(item: $moving) { moveDaySheet($0) }
+            .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
+                BookingCorrectionSheet(
+                    repository: MessagingRepository(api: graph.api), companyId: companyId, notice: notice
+                )
+            }
+            .sheet(item: $offFor, onDismiss: showWaitingHours) { timeOffSheet($0) }
+            .sheet(item: $hoursFor) { person in
+                WorkingHoursSheet(person: person) { hours in await saveHours(hours, for: person) }
+            }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
@@ -109,48 +125,52 @@ struct Planner: View {
             }
         }
         .resyncOnForeground { refreshKey += 1 }
-        .sheet(item: $form) { start in
-            if let week {
-                BookingSheet(
-                    week: week,
-                    start: start,
-                    loadWeek: loadWeek,
-                    onBook: { choice, days in await book(choice, in: days, editing: start.booking) },
-                    onRemove: remove,
-                    onOpenTask: openTask
-                )
-            }
-        }
-        .sheet(item: $moving) { day in
-            if let week {
-                MoveDaySheet(week: week, date: day.id, loadWeek: loadWeek, loadMove: loadMove) { change, message in
-                    moving = nil
-                    save(change, in: week.days[0], message: message)
-                }
-            }
-        }
-        .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
-            BookingCorrectionSheet(
-                repository: MessagingRepository(api: graph.api), companyId: companyId, notice: notice
+    }
+
+    @ViewBuilder
+    private func bookingSheet(_ start: BookingStart) -> some View {
+        if let week {
+            BookingSheet(
+                week: week,
+                start: start,
+                loadWeek: loadWeek,
+                onBook: { choice, days in await book(choice, in: days, editing: start.booking) },
+                onRemove: remove,
+                onOpenTask: openTask
             )
         }
-        .sheet(item: $offFor, onDismiss: showWaitingHours) { person in
-            if let week {
-                TimeOffSheet(
-                    opened: week,
-                    person: person,
-                    loadWeek: loadWeek,
-                    onSave: { from, to in await saveTimeOff(from, to, for: person) },
-                    onRemove: { off in await removeTimeOff(off, for: person) },
-                    onHours: canSetHours ? {
-                        waitingHours = person
-                        offFor = nil
-                    } : nil
-                )
+    }
+
+    @ViewBuilder
+    private func moveDaySheet(_ day: MovingDay) -> some View {
+        if let week {
+            MoveDaySheet(week: week, date: day.id, loadWeek: loadWeek, loadMove: loadMove) { change, message in
+                moving = nil
+                save(change, in: week.days[0], message: message)
             }
         }
-        .sheet(item: $hoursFor) { person in
-            WorkingHoursSheet(person: person) { hours in await saveHours(hours, for: person) }
+    }
+
+    @ViewBuilder
+    private func timeOffSheet(_ person: PlannerPerson) -> some View {
+        if let week {
+            TimeOffSheet(
+                opened: week,
+                person: person,
+                loadWeek: loadWeek,
+                onSave: { from, to in await saveTimeOff(from, to, for: person) },
+                onRemove: { off in await removeTimeOff(off, for: person) },
+                onHours: openingHours(of: person)
+            )
+        }
+    }
+
+    /// Nil for somebody who can't change people's hours.
+    private func openingHours(of person: PlannerPerson) -> (@MainActor () -> Void)? {
+        guard canSetHours else { return nil }
+        return {
+            waitingHours = person
+            offFor = nil
         }
     }
 
