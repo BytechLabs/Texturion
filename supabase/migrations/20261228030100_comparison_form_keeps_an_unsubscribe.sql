@@ -2,8 +2,8 @@
 -- or of an address email no longer reaches. Whoever fills it in has not shown
 -- that the address is theirs.
 --
--- Its daily limit counts requests. Counting new rows left a repeated address
--- outside the limit. One connection may use only part of the day.
+-- Its daily limit counts requests, and one connection may use only part of the
+-- day.
 
 create table public.marketing_claim_days (
   day     date not null,

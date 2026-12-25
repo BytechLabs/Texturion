@@ -204,9 +204,8 @@ const envSchema = z.object({
    */
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   /**
-   * A Turnstile widget used only by the website "Text us" button, so its
-   * tokens are worth nothing on the sign-in forms. Both or neither: with one
-   * missing the button shares the sign-in captcha.
+   * A Turnstile widget used only by the website "Text us" button. Both or
+   * neither: with one missing the button shares the sign-in captcha.
    */
   TURNSTILE_WIDGET_SITE_KEY: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
   TURNSTILE_WIDGET_SECRET_KEY: z.string().min(1).optional(),

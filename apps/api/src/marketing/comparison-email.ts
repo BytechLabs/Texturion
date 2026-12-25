@@ -98,6 +98,11 @@ export const MARKETING_DAILY_CAP = 50;
 /** One connection's share of that ceiling. */
 export const MARKETING_DAILY_CAP_PER_NETWORK = 5;
 
+/** Whether the comparison goes out at all: the email needs our postal address. */
+export function comparisonEmailIsOn(): boolean {
+  return Boolean(MAILING_ADDRESS?.trim());
+}
+
 /** Why a send did not happen. Every one of these is a normal outcome. */
 export type MarketingSendRefusal =
   | "not_configured"

@@ -202,7 +202,7 @@ function startWorld(env: Env, claim: Record<string, unknown> = { allowed: true, 
   sb.on("POST", "/rest/v1/rpc/api_company_for_widget_key", () => Response.json(COMPANY));
   sb.on("POST", "/rest/v1/rpc/api_claim_widget_verification", () => claim);
   sb.on("PATCH", "/rest/v1/widget_verifications", () => []);
-  sb.on("GET", "/rest/v1/companies", () => [{ name: "Acme Plumbing", locale: "en" }]);
+  sb.on("GET", "/rest/v1/companies", () => ({ name: "Acme Plumbing", locale: "en" }));
   sb.on("GET", "/rest/v1/company_members", () => [{ user_id: OWNER }]);
   sb.on("GET", `/auth/v1/admin/users/${OWNER}`, () => ({ id: OWNER, email: "owner@example.com" }));
   const emails: Record<string, unknown>[] = [];
@@ -258,6 +258,14 @@ describe("POST /widget/start", () => {
       expect(res.status, code).toBe(403);
       await expect(res.json(), code).resolves.toEqual(expected);
     }
+  });
+
+  it("answers a French button in French", async () => {
+    const env = completeEnv();
+    startWorld(env, { allowed: false, reason: "ip_cap" });
+    const res = await start(env, { lang: "fr-CA" });
+    expect(res.status).toBe(403);
+    expect((await res.json<{ error: { message: string } }>()).error.message).toContain("texter ce numéro");
   });
 
   it("counts the visitor's whole network against its share of the day", async () => {

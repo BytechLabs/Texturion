@@ -326,8 +326,13 @@ describe("POST /marketing/comparison", () => {
     expect(world.resend.calls).toHaveLength(0);
   });
 
-  it.each(["suppressed", "unsubscribed"])("answers a %s address like one with nothing to send", async (reason) => {
-    // Saying which applies would confirm it to anybody who typed the address in.
+  it.each([
+    ["suppressed", ADDRESS],
+    ["unsubscribed", ADDRESS],
+    ["suppressed", null],
+    ["unsubscribed", null],
+  ])("answers a %s address like any other (postal address: %s)", async (reason, postal) => {
+    addressForTest = postal;
     const env = completeEnv();
     const world = buildWorld(env, { claim: { ok: false, reason } });
     const res = await post(buildApp(), env, "/marketing/comparison", {
@@ -336,7 +341,7 @@ describe("POST /marketing/comparison", () => {
     });
 
     expect(res.status).toBe(201);
-    await expect(res.json()).resolves.toEqual({ ok: true, sent: false });
+    await expect(res.json()).resolves.toEqual({ ok: true, sent: postal !== null });
     expect(world.resend.calls).toHaveLength(0);
   });
 

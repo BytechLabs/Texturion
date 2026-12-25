@@ -54,8 +54,7 @@ export function callerIp(c: Context<AppEnv>): string {
 /**
  * The caller for a limit: an IPv4 address, or the /64 of an IPv6 address.
  *
- * One household or phone is given a whole /64, so a limit on the full IPv6
- * address would never count the same caller twice.
+ * One household or phone is given a whole /64, so that is one caller.
  */
 export function callerNetwork(c: Context<AppEnv>): string {
   return networkOf(callerIp(c));

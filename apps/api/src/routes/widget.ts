@@ -106,6 +106,8 @@ const startSchema = z.object({
   /** Honeypot — rendered invisibly by the widget; humans never fill it. */
   website: z.string().max(400).optional(),
   turnstileToken: z.string().min(1).max(4096).optional(),
+  /** The button's language. A copy loaded before it sent one reads English. */
+  lang: z.string().max(20).optional(),
 });
 
 export type WidgetStartBody = z.infer<typeof startSchema>;
@@ -157,7 +159,15 @@ export async function hashWidgetCode(id: string, code: string): Promise<string> 
 }
 
 /** What the visitor is told, whatever went wrong. */
-function widgetUnavailable(c: Context<AppEnv>) {
+function widgetUnavailable(c: Context<AppEnv>, lang?: string) {
+  if (lang === "fr-CA") {
+    return errorResponse(
+      c,
+      "forbidden",
+      "Nous n'avons pas pu texter ce numéro. Si vous avez déjà envoyé STOP à cette entreprise, " +
+        "textez-lui d'abord START. Sinon, réessayez plus tard ou appelez.",
+    );
+  }
   return errorResponse(
     c,
     "forbidden",
@@ -262,14 +272,14 @@ widgetRoutes.post("/widget/start", async (c) => {
     throw new Error(`widget key lookup failed: ${resolveError.message}`);
   }
   const companyId = resolved as string | null;
-  if (companyId === null) return widgetUnavailable(c);
+  if (companyId === null) return widgetUnavailable(c, body.lang);
 
   // The number the code is sent FROM. Chosen server-side from the workspace's
   // own numbers — a client-supplied `from` would let anybody send from any
   // number we own. #232 phase 3: the SAME resolver the verify path uses, so
   // the code and the conversation can never arrive on two different lines.
   const line = await resolveWidgetNumber(db, companyId);
-  if (line === null) return widgetUnavailable(c);
+  if (line === null) return widgetUnavailable(c, body.lang);
   const from = line.number_e164;
 
   // 4. THE SEND GATES, including opt-out. Every refusal reads the same, so a
@@ -278,7 +288,7 @@ widgetRoutes.post("/widget/start", async (c) => {
   try {
     clearance = await runPreSendGates(env, companyId, phone);
   } catch {
-    return widgetUnavailable(c);
+    return widgetUnavailable(c, body.lang);
   }
 
   // 5. THE BUDGETS. Nothing above this line has cost anything.
@@ -307,7 +317,7 @@ widgetRoutes.post("/widget/start", async (c) => {
   };
   if (claimed.allowed !== true || claimed.id === undefined) {
     // Every reason, one answer. See the header.
-    return widgetUnavailable(c);
+    return widgetUnavailable(c, body.lang);
   }
 
   if (claimed.spent_unverified === true) {
@@ -343,7 +353,7 @@ widgetRoutes.post("/widget/start", async (c) => {
     console.error(
       `widget code send failed for ${claimed.id}: ${sent.errorCode ?? "unknown"}`,
     );
-    return widgetUnavailable(c);
+    return widgetUnavailable(c, body.lang);
   }
 
   const { error: carrierIdError } = await db.from("widget_verifications")

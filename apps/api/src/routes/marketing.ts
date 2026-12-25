@@ -43,6 +43,7 @@ import { reportHandledFailure } from "../observability/capture";
 import { errorResponse } from "../http/errors";
 import { verifyTurnstile } from "../http/turnstile";
 import {
+  comparisonEmailIsOn,
   MARKETING_DAILY_CAP,
   MARKETING_DAILY_CAP_PER_NETWORK,
   marketingConsentText,
@@ -167,10 +168,10 @@ marketingRoutes.post("/marketing/comparison", async (c) => {
     if (claim.reason === "daily_cap") {
       return errorResponse(c, "rate_limited", "Too many requests today. Try tomorrow.");
     }
-    // An address that unsubscribed, bounced or complained gets the answer of a
-    // request with nothing to send. The form cannot reverse any of the three,
-    // and saying which one applies would tell a stranger about that address.
-    return c.json({ ok: true, sent: false }, 201);
+    // An address that unsubscribed, bounced or complained gets the answer any
+    // other address gets. The form cannot reverse any of the three, and a
+    // different answer would tell a stranger about that address.
+    return c.json({ ok: true, sent: comparisonEmailIsOn() }, 201);
   }
 
   // The send is separate from the claim, and its failure is not the claim's.
