@@ -49,7 +49,6 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
     // #224: text-to-pay setup and the Stripe dashboard where refunds happen.
     "payments",
     "notifications",
-    "profile",
     "account",
     "devices",
     // #243: connections to the workspace's own systems. settings.manage on
@@ -83,7 +82,6 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
     // #224: text-to-pay setup and the Stripe dashboard where refunds happen.
     "payments",
     "notifications",
-    "profile",
     "account",
     "devices",
     // #243: connections to the workspace's own systems. settings.manage on
@@ -110,7 +108,6 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
     // #696: a member can mark a thread spam, so a member can see the blocks.
     "blockedNumbers",
     "notifications",
-    "profile",
     "account",
     "devices",
     "help",
@@ -121,7 +118,6 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
   read_only: [
     "team",
     "notifications",
-    "profile",
     "account",
     "devices",
     "help",
@@ -136,7 +132,6 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
     // #224: text-to-pay setup and the Stripe dashboard where refunds happen.
     "payments",
     "notifications",
-    "profile",
     "account",
     "devices",
     "help",

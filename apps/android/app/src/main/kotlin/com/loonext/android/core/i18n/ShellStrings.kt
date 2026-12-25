@@ -158,18 +158,6 @@ object ShellStrings : AppStrings.Section {
             "We can notify you about new texts, missed calls and tasks assigned to " +
             "you. You can change this in Settings.",
 
-        // ── Settings › Profile: the language THIS person reads (#228) ─────────
-        "shell.languageTitle" to "Your language",
-        "shell.languageDescription" to
-            "The language this app is drawn in for you. Everyone on the crew " +
-            "picks their own, so changing it here changes nothing for anybody else.",
-        "shell.languageSameAsPhone" to "Same as my phone",
-        "shell.languageFollowingDevice" to "Right now that is {language}.",
-        "shell.languageNotCustomers" to
-            "This is not the language your customers are texted in. That one " +
-            "belongs to the workspace, under Workspace.",
-        "shell.languageSaved" to "Language updated.",
-
         // ── The FAB and the one route header that is ours ─────────────────────
         "shell.newConversation" to "New conversation",
 
@@ -463,18 +451,6 @@ object ShellStrings : AppStrings.Section {
             "Nous pouvons vous aviser des nouveaux textos, des appels manqués et des " +
             "tâches qui vous sont assignées. Vous pouvez changer cela dans les " +
             "paramètres.",
-
-        "shell.languageTitle" to "Votre langue",
-        "shell.languageDescription" to
-            "La langue dans laquelle cette application vous est présentée. Chaque " +
-            "membre de l'équipe choisit la sienne, alors la changer ici ne change " +
-            "rien pour les autres.",
-        "shell.languageSameAsPhone" to "Comme mon téléphone",
-        "shell.languageFollowingDevice" to "En ce moment, c'est {language}.",
-        "shell.languageNotCustomers" to
-            "Ce n'est pas la langue des textos envoyés à vos clients. Celle-là " +
-            "appartient à l'espace de travail, sous Espace de travail.",
-        "shell.languageSaved" to "Langue mise à jour.",
 
         "shell.newConversation" to "Nouvelle conversation",
 
