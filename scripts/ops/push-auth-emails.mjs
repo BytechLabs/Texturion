@@ -1,5 +1,5 @@
 /**
- * Publish the sign-in emails to the hosted Supabase project.
+ * Publish the sign-in emails and sign-in rules to the hosted Supabase project.
  *
  *   node scripts/ops/push-auth-emails.mjs            # say what differs
  *   node scripts/ops/push-auth-emails.mjs --apply    # write it, then read it back
@@ -8,6 +8,9 @@
  * supabase/config.toml, which only the local stack reads. The website and both
  * apps ask for the code these emails carry, so an email left behind by a
  * release leaves people at a screen asking for a code they were never sent.
+ * How long a code lasts, when a password change asks for one, how long an unused
+ * session stays signed in and how many second steps an account holds are
+ * published with them.
  *
  * Needs SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF.
  */
@@ -25,14 +28,31 @@ const TEMPLATE = /^\[auth\.email\.template\.(\w+)\]\nsubject = (.+)\ncontent_pat
 const tomlString = (quoted) =>
   quoted.startsWith("'") ? quoted.slice(1, -1) : JSON.parse(quoted);
 
-const tomlNumber = (config, name) => Number(new RegExp(String.raw`^${name} = (\d+)$`, "m").exec(config)?.[1]);
+/** The first uncommented `name = value`, parsed. */
+function tomlValue(config, name) {
+  const written = new RegExp(String.raw`^${name} = (\S+)$`, "m").exec(config)?.[1];
+  if (written === undefined) throw new Error(`supabase/config.toml has no ${name}.`);
+  return JSON.parse(written);
+}
+
+/** "720h" as 720, the unit Supabase's API takes. */
+function tomlHours(config, name) {
+  const hours = /^(\d+)h$/.exec(tomlValue(config, name))?.[1];
+  if (hours === undefined) throw new Error(`${name} must be whole hours, like "720h".`);
+  return Number(hours);
+}
 
 /** The project settings this repository decides, by the names Supabase's API gives them. */
 export function authEmailSettings(read = (path) => readFileSync(join(REPO, path), "utf8")) {
   const config = read("supabase/config.toml").replaceAll("\r\n", "\n");
   const settings = {
-    mailer_otp_length: tomlNumber(config, "otp_length"),
-    mailer_otp_exp: tomlNumber(config, "otp_expiry"),
+    mailer_otp_length: tomlValue(config, "otp_length"),
+    mailer_otp_exp: tomlValue(config, "otp_expiry"),
+    security_update_password_require_reauthentication: tomlValue(config, "secure_password_change"),
+    sessions_inactivity_timeout: tomlHours(config, "inactivity_timeout"),
+    mfa_max_enrolled_factors: tomlValue(config, "max_enrolled_factors"),
+    // Refuses passwords known from leaks. config.toml has no name for this one.
+    password_hibp_enabled: true,
   };
   for (const [, name, subject, path] of config.matchAll(TEMPLATE)) {
     settings[`mailer_subjects_${name}`] = tomlString(subject);
@@ -60,7 +80,7 @@ async function main() {
   const wanted = authEmailSettings();
   const stale = settingsThatDiffer(wanted, await call());
   if (stale.length === 0) {
-    console.log("The hosted emails already match the repository.");
+    console.log("The hosted emails and sign-in rules already match the repository.");
     return;
   }
   console.log(`Different on the hosted project:\n  ${stale.join("\n  ")}`);

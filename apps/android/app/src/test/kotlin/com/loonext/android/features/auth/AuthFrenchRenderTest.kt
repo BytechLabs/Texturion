@@ -106,7 +106,7 @@ class AuthFrenchRenderTest {
         render(MessageLocale.FR_CA, AuthScreen.ResetCode, "auth-code-fr")
 
         compose.onNodeWithText(
-            "Si un compte existe pour sam@harbourpainting.test, nous lui avons envoyé un code à six chiffres.",
+            "Si un compte existe pour sam@harbourpainting.test, nous lui avons envoyé un code.",
         ).assertIsDisplayed()
         compose.onNodeWithText("Envoyer un nouveau code dans 42 s").assertIsDisplayed()
     }

@@ -82,7 +82,7 @@ export const quotesEn = {
   chasing: "Chasing",
   /* The note the reminder carries. It names the figure and the work because
      "Chase this" three days later is a chore and this is a job. */
-  chaseNote: "Chase the {amount} quote — {description}",
+  chaseNote: "Chase the {amount} quote: {description}",
   /* #287 — accepted, then paid, without retyping the figure. */
   askForPayment: "Ask for payment",
   newQuote: "New quote",
@@ -145,7 +145,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   outstandingTitle: "En attente d'une réponse",
   chase: "Relancer",
   chasing: "Relance prévue",
-  chaseNote: "Relancer le devis de {amount} — {description}",
+  chaseNote: "Relancer le devis de {amount} : {description}",
   askForPayment: "Demander le paiement",
   newQuote: "Faire un devis",
   sendFor: "Envoyer pour {amount}",

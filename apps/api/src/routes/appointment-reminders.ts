@@ -107,7 +107,7 @@ appointmentReminderRoutes.put(
     if (offsets.size !== rules.length) {
       throw new ApiError(
         "validation_failed",
-        "Two reminders cannot go out the same length of time before an appointment — the customer would get the same text twice.",
+        "Two reminders cannot go out the same length of time before an appointment. The customer would get the same text twice.",
       );
     }
 
