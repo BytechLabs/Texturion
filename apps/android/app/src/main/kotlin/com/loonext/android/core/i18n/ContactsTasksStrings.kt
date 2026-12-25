@@ -1145,7 +1145,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.labelAddFailed" to "Impossible d'ajouter cette étiquette. Réessayez.",
         "contactsTasks.taskDeleted" to "Tâche supprimée.",
         "contactsTasks.newTaskTitleLabel" to "Que faut-il faire ?",
-        "contactsTasks.newTaskTitlePlaceholder" to "Réparer l'évier de Maria",
+        "contactsTasks.newTaskTitlePlaceholder" to "Réparer l'évier de Maria demain à 9h",
         "contactsTasks.newTaskTitleRequired" to "Donnez un titre à la tâche.",
         "contactsTasks.newTaskCreate" to "Créer la tâche",
         "contactsTasks.newTaskCreating" to "Création…",
