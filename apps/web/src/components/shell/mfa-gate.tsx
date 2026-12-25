@@ -4,7 +4,8 @@ import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 
 import { MfaChallenge } from "@/components/auth/mfa-challenge";
-import { TwoFactorCard } from "@/components/settings/two-factor-card";
+import { SettingsCard } from "@/components/settings/section";
+import { TwoFactorRow } from "@/components/settings/two-factor-row";
 import { GateSignOut } from "@/components/shell/gate-escape";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
@@ -106,7 +107,9 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
         </p>
       </div>
       <div className="w-full max-w-md">
-        <TwoFactorCard onCodesOpenChange={setSavingCodes} />
+        <SettingsCard>
+          <TwoFactorRow isOnlyTask onCodesOpenChange={setSavingCodes} />
+        </SettingsCard>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button variant="ghost" size="sm" onClick={onSatisfied}>

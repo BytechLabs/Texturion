@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Bell, Building2, ChevronRight, Clock, CreditCard, Gauge, HandCoins, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, PhoneMissed, Plug, ScrollText, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { Ban, Bell, Building2, ChevronRight, Clock, CreditCard, Gauge, HandCoins, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, PhoneMissed, Plug, ScrollText, UserRound, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -184,19 +184,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     icon: Bell,
   },
   {
-    id: "profile",
-    slug: "profile",
-    label: "settingsMore.navProfile",
-    description: "settingsMore.navProfileDesc",
-    icon: UserRound,
-  },
-  {
-    // D18 / APP-FEATURES-V2 §1.8 — email, password, and linked sign-in methods.
+    // Everything that belongs to the person and not to the workspace.
     id: "account",
     slug: "account",
-    label: "settingsMore.navAccount",
-    description: "settingsMore.navAccountDesc",
-    icon: ShieldCheck,
+    label: "account.title",
+    description: "account.blurb",
+    icon: UserRound,
   },
   {
     // #236 — what is signed in right now, and how to kill it. Directly after

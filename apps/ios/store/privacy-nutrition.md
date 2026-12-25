@@ -48,7 +48,7 @@ collected.**
 
 ## Guideline 5.1.1(v) — account deletion
 
-**In-app account deletion exists**: Settings → Account → Delete your account,
+**In-app account deletion exists**: Settings → Account → Delete account,
 in the iOS app itself (not a hand-off to a website). It signs the person out
 everywhere, removes their identity and personal data, and hands whatever they
 were working on back to their crew.
@@ -62,7 +62,7 @@ Apple permits legally-required retention where it is disclosed; ours is
 disclosed in the app, in the privacy policy, and at
 `https://loonext.com/legal/delete-my-data`.
 
-Implementation: `apps/ios/Loonext/Features/Settings/DeleteAccountCard.swift`.
+Implementation: `apps/ios/Loonext/Features/Settings/DeleteAccountRow.swift`.
 
 ---
 
