@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, ChevronDown, Plus, Sparkles, Undo2, X } from "lucide-react";
+import { Ban, ChevronDown, Plus, Tag, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -614,7 +614,7 @@ function ConversationTags({
                       setOpen(false);
                     }}
                   >
-                    <Sparkles className="size-3.5" strokeWidth={1.75} />
+                    <Tag className="size-3.5" strokeWidth={1.75} />
                     {t("contacts.didYouMean", { name: suggested.tag.name })}
                   </CommandItem>
                 )}

@@ -79,7 +79,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
@@ -204,6 +203,7 @@ import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordViewer
 import com.loonext.android.ui.common.conversationActions
 import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
@@ -2765,7 +2765,7 @@ private fun ConversationSheetRow(
             },
         )
         ConversationActionId.CATCH_UP -> SheetActionRow(
-            icon = Icons.Outlined.AutoAwesome,
+            icon = LouIcon,
             label = label,
             onClick = { onCatchUp?.invoke() },
         )
