@@ -34,7 +34,7 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
-import { hasVerifiedFactor } from "./step-up";
+import { hasVerifiedFactor, requireStepUpForEnrolled, secondFactorTiming } from "./step-up";
 
 /**
  * The actions a code can be minted for, and which it is then locked to.
@@ -66,6 +66,13 @@ export type ConfirmableAction = (typeof CONFIRMABLE_ACTIONS)[number];
  */
 const REPROVE_WINDOW_SECONDS = 5 * 60;
 
+/** Long enough to sign in and find the delete button again. */
+const RECENT_SIGN_IN_SECONDS = 10 * 60;
+
+function within(at: number | null, seconds: number): boolean {
+  return at !== null && Date.now() / 1000 - at <= seconds;
+}
+
 /**
  * Ask for proof, or return null when there is nothing left to ask.
  *
@@ -80,7 +87,12 @@ export async function requireActionConfirmation(
   before: string,
   code: string | undefined,
 ): Promise<Response | null> {
-  if (await hasVerifiedFactor(c)) {
+  // An authenticator added during this sign-in proves nothing about who started it,
+  // so it does not stand in for the emailed code. Somebody who also holds an older
+  // one can use that, or the new one and the emailed code: adding a second must not
+  // swap the first for an email alone.
+  const timing = (await hasVerifiedFactor(c)) ? await secondFactorTiming(c) : "none";
+  if (timing === "before" || timing === "both") {
     /**
      * #581/#7 — this used to hand off to `requireStepUpForEnrolled`, and that was
      * a PROVABLE NO-OP for exactly the callers it was meant to challenge.
@@ -104,11 +116,8 @@ export async function requireActionConfirmation(
      * that a session stolen this morning cannot hand the business away this
      * afternoon.
      */
-    const provedAt = c.get("factorProvedAt");
-    const freshEnough =
-      provedAt !== null &&
-      Date.now() / 1000 - provedAt <= REPROVE_WINDOW_SECONDS;
-    if (freshEnough) return null;
+    const freshEnough = within(c.get("factorProvedAt"), REPROVE_WINDOW_SECONDS);
+    if (freshEnough && timing === "before") return null;
 
     /**
      * A stale factor REFUSES, and does not fall back to the emailed code.
@@ -133,11 +142,13 @@ export async function requireActionConfirmation(
      * an escape hatch that weakens the property above for everybody, all the
      * time, to cover a platform state that GoTrue does not currently produce.
      */
-    return errorResponse(
-      c,
-      "mfa_reprove_required",
-      `Confirm with your authenticator app before ${before}.`,
-    );
+    if (!freshEnough) {
+      return errorResponse(
+        c,
+        "mfa_reprove_required",
+        `Confirm with your authenticator app before ${before}.`,
+      );
+    }
   }
 
   if (!code) {
@@ -165,4 +176,30 @@ export async function requireActionConfirmation(
     );
   }
   return null;
+}
+
+/**
+ * The same question before deleting an account, which belongs to no workspace and so
+ * has no emailed code to ask for.
+ *
+ * A recent sign-in answers it for everybody, and it is the one proof every installed
+ * app can already give. An authenticator set up before this sign-in answers it too.
+ */
+export async function requireRecentProof(c: Context<AppEnv>): Promise<Response | null> {
+  const stepUp = await requireStepUpForEnrolled(c);
+  if (stepUp) return stepUp;
+
+  if (within(c.get("signedInAt"), RECENT_SIGN_IN_SECONDS)) return null;
+  if (
+    within(c.get("factorProvedAt"), REPROVE_WINDOW_SECONDS) &&
+    (await secondFactorTiming(c)) === "before"
+  ) {
+    return null;
+  }
+  return errorResponse(
+    c,
+    "forbidden",
+    "To delete your account, sign out, sign in again, and delete it within 10 minutes.",
+    { key: "apiRefusals.accountDeleteSignInAgain" },
+  );
 }

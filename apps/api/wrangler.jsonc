@@ -322,6 +322,31 @@
         "type": "ratelimit",
         "namespace_id": "1202",
         "simple": { "limit": 60, "period": 60 }
+      },
+      {
+        // Text enablement, keyed on workspace + action (order, documents,
+        // send, check). VERIFY_RATE_LIMITER bounds one target number; this
+        // bounds a workspace across all of them.
+        "name": "TEXT_ENABLEMENT_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1401",
+        "simple": { "limit": 5, "period": 60 }
+      },
+      {
+        // POST /v1/calls/browser, keyed on workspace. Every accepted request
+        // dials, and each number carries one call at a time, so 15 a minute is
+        // past what a crew can start by hand.
+        "name": "CALL_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1402",
+        "simple": { "limit": 15, "period": 60 }
+      },
+      {
+        // POST /v1/voicemail-greetings, keyed on workspace: up to 2 MB each.
+        "name": "GREETING_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1403",
+        "simple": { "limit": 5, "period": 60 }
       }
     ]
   },

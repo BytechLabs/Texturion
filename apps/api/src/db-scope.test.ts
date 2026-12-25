@@ -198,6 +198,23 @@ const NULLABLE_SCOPE = new Set([
  * still fails CI, because the number changes.
  */
 const ALLOWED: Record<string, { count: number; why: string }> = {
+  // ---- One number is in service for one workspace, so these ask everybody.
+  "routes/porting.ts::phone_numbers": {
+    count: 1,
+    why: "refuseNumberInService: is this number live anywhere? Only yes or no leaves the function.",
+  },
+  "routes/text-enablement.ts::phone_numbers": {
+    count: 1,
+    why: "resubmit asks whether the number is live anywhere. Only yes or no is used.",
+  },
+  "calls/unauthorized-leg.ts::member_telephony_credentials": {
+    count: 1,
+    why: "resolves the workspace FROM the carrier's SIP username on a webhook. Two matches count as none.",
+  },
+  "telnyx/port-credentials.ts::port_requests": {
+    count: 1,
+    why: "daily sweep that encrypts what open transfers hold, across every workspace",
+  },
   /**
    * #224: the webhook's direction of travel, and the one lookup in this feature
    * that CANNOT carry a company scope — because resolving the company is what

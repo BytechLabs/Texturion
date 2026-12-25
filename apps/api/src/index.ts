@@ -7,6 +7,8 @@ import { securityHeaders } from "./http/security-headers";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { companyContext } from "./auth/company";
 import { jwtAuth } from "./auth/jwt";
+import { sendSecondFactorNotices } from "./auth/account-notices";
+import { closeEndedSessions } from "./auth/revoke-sessions";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { runGraceJob } from "./billing/grace";
 import { sweepUncreditedConversions } from "./billing/prepay";
@@ -45,6 +47,7 @@ import {
   runMarketingContactRetentionJob,
 } from "./marketing/contact-retention";
 import { runCarrierCeilingJob } from "./billing/carrier-ceiling";
+import { runDailyCallSpendJob } from "./calls/daily-budget";
 import { retryInterruptedSends } from "./messaging/retry-interrupted";
 import { runAupSignalsJob } from "./messaging/aup-watch";
 import { runRetentionEnforceJob } from "./workspace/retention-enforce";
@@ -686,6 +689,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:calendar-sync", runCalendarSyncJob),
     job("job:customer-erasure", processCustomerErasures),
     job("job:webhook-disable-emails", runWebhookDisableEmails),
+    job("job:second-factor-notices", sendSecondFactorNotices),
+    job("job:close-ended-sessions", closeEndedSessions),
     job("job:deliver-state-transitions", deliverStateTransitions),
     // #243: a slow receiver chosen by a customer must not delay recovery jobs.
     job("job:deliver-outbound-webhooks", deliverOutboundWebhooks),
@@ -788,7 +793,10 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   // tomorrow") expires the moment the ceiling is hit, and a nightly sweep
   // would always arrive after that. The usage_alerts ledger, keyed on the UTC
   // day, keeps it to one warning per crew per day.
-  "25 * * * *": [job("job:carrier-ceiling", runCarrierCeilingJob)],
+  "25 * * * *": [
+    job("job:carrier-ceiling", runCarrierCeilingJob),
+    job("job:daily-call-spend", runDailyCallSpendJob),
+  ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
     // #581: the widget's proof-of-number rows. Beside the others because it is

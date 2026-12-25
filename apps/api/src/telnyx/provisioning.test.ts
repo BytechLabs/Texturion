@@ -980,6 +980,35 @@ describe("double-order fail-safes (§4.3)", () => {
     expect(deleted).toBe("pn-orphan"); // the extra number was reclaimed
   });
 
+  it("leaves a number alone while a hosted order is waiting for it", async () => {
+    const { env, rest, telnyx } = setup();
+    rest.insert("phone_numbers", {
+      company_id: COMPANY_ID,
+      status: "active",
+      provisioning_key: "cs_live",
+      country: "US",
+      number_e164: "+12125550001",
+      telnyx_phone_number_id: "pn-live",
+    });
+    rest.insert("phone_numbers", {
+      company_id: COMPANY_ID,
+      status: "provisioning",
+      source: "hosted",
+      provisioning_key: "te-1",
+      country: "US",
+      requested_number_e164: "+12125550999",
+    });
+    telnyx.on("GET", /^\/v2\/phone_numbers$/, () => ({
+      data: [{ id: "pn-hosted", phone_number: "+12125550999", customer_reference: COMPANY_ID }],
+      meta: { total_pages: 1 },
+    }));
+
+    const summary = await reconcileNumbers(env);
+    expect(summary.orphansReleased).toBe(0);
+    expect(summary.orphansFlagged).toBe(0);
+    expect(telnyx.callsTo("DELETE", /phone_numbers/)).toHaveLength(0);
+  });
+
   it("NEVER deletes an orphan while the company still has a row provisioning", async () => {
     const { env, rest, telnyx } = setup();
     // The company is BOTH settled (a live number) AND mid-provisioning a second

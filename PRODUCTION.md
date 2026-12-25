@@ -170,8 +170,9 @@ Source of truth: `apps/web/src/env.ts`.
 
 ## 5. GitHub Actions secrets (CI / deploy)
 
-Set under repo → Settings → Secrets and variables → Actions. Consumed by
-`.github/workflows/ship.yml`.
+Set in the repository's `production` environment (Settings → Environments), or as
+a repository secret, which the environment's own value overrides. Consumed by
+`.github/workflows/ship.yml`, whose jobs that ship all run in that environment.
 
 | Secret | Purpose |
 |---|---|

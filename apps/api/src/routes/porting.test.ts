@@ -895,6 +895,65 @@ describe("POST /v1/port-requests/:id/resubmit", () => {
   });
 });
 
+describe("a number already in service, and what is stored", () => {
+  function live(harness: ReturnType<typeof buildHarness>, status: string) {
+    harness.rest.insert("phone_numbers", {
+      company_id: "99999999-9999-4999-8999-999999999999",
+      status,
+      number_e164: PORT_E164,
+    });
+  }
+
+  it.each(["active", "suspended"])(
+    "refuses a transfer of a number that is %s in another workspace",
+    async (status) => {
+      const harness = buildHarness();
+      live(harness, status);
+      const res = await harness.request("/v1/port-requests", jsonInit("POST", CREATE_BODY, KEY));
+      expect(res.status).toBe(409);
+      await expect(res.text()).resolves.toContain("already in service");
+      expect(harness.telnyx.calls).toHaveLength(0);
+      expect(harness.rest.rows("port_requests")).toHaveLength(0);
+    },
+  );
+
+  it("shares the check route's limiter before asking the carrier", async () => {
+    const harness = buildHarness();
+    const limit = vi.fn(async (_options: { key: string }) => ({ success: false }));
+    harness.env.VERIFY_RATE_LIMITER = { limit };
+    const res = await harness.request("/v1/port-requests", jsonInit("POST", CREATE_BODY, KEY));
+    expect(res.status).toBe(429);
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: `port-check:${COMPANY_ID}` });
+    expect(harness.telnyx.calls).toHaveLength(0);
+  });
+
+  it("stores the account number and PIN encrypted and sends the carrier the real ones", async () => {
+    const harness = buildHarness();
+    harness.env.CALENDAR_TOKEN_ENCRYPTION_KEYS = JSON.stringify({ a: "A".repeat(43) });
+    harness.env.CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY = "a";
+    harness.telnyx.on("POST", /^\/v2\/porting_orders$/, () => ({
+      data: [{ id: "po-1", status: { value: "draft" } }],
+    }));
+    harness.telnyx.on("PATCH", /^\/v2\/porting_orders\/po-1$/, () => ({ data: { id: "po-1" } }));
+
+    const res = await harness.request("/v1/port-requests", jsonInit("POST", CREATE_BODY, KEY));
+    expect(res.status).toBe(201);
+    const { id } = await res.json<{ id: string }>();
+    const [row] = harness.rest.rows("port_requests");
+    expect(row.account_number).toMatch(/^enc:v1:a:/);
+    expect(row.pin_passcode).toMatch(/^enc:v1:a:/);
+    expect(harness.telnyx.callsTo("PATCH", /porting_orders/)[0].body).toMatchObject({
+      end_user: { admin: { account_number: "ACC-12345", pin_passcode: "4321" } },
+    });
+
+    const first = String(row.pin_passcode);
+    await harness.request(`/v1/port-requests/${id}`, jsonInit("PUT", { pin_passcode: "9999" }));
+    const edited = String(harness.rest.rows("port_requests")[0].pin_passcode);
+    expect(edited).toMatch(/^enc:v1:a:/);
+    expect(edited).not.toBe(first);
+  });
+});
+
 describe("PUT /v1/port-requests/:id (edit window)", () => {
   it("validation_failed once the port is past the editable window", async () => {
     const harness = buildHarness();

@@ -65,8 +65,10 @@ concurrency:
   group: ship-production
   cancel-in-progress: false
 
+# Nothing here writes to the repository: main.yml tags the release. `handoff`
+# asks for the one scope it needs.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -79,9 +81,12 @@ jobs:
     # Deployable from main only. An environment secret overrides the repo-level
     # one of the same name, so the deploy secrets can move in one at a time.
     environment: production
+    outputs:
+      api_maps: ${{ steps.api_maps.outcome == 'success' }}
+      web_maps: ${{ steps.web_maps.outcome == 'success' }}
+    # The Cloudflare token is not here: only the steps that deploy, purge or read
+    # Cloudflare name it, so installing and building never see it.
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       STRIPE_OWNER_PORTAL_CONFIG_ID: ${{ vars.STRIPE_OWNER_PORTAL_CONFIG_ID }}
       STRIPE_PAYMENT_INVOICES_PORTAL_CONFIG_ID: ${{ vars.STRIPE_PAYMENT_INVOICES_PORTAL_CONFIG_ID }}
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -118,7 +123,14 @@ jobs:
       NEXT_PUBLIC_GTM_ID: ${{ secrets.NEXT_PUBLIC_GTM_ID }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          persist-credentials: false
+
+      # By checksum, like every program this job runs that pnpm-lock.yaml does
+      # not lock. pnpm/action-setup asks the registry for the version by name.
+      - name: Install pnpm
+        run: bash .github/scripts/install-tool.sh pnpm
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -127,20 +139,11 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # Pinned, not "latest": resolving "latest" costs an unauthenticated
-      # GitHub API call, and when that rate-limits the whole job dies before it
-      # runs anything (it took a deploy down on 2026-07-24).
-      #
-      # `supabase/setup-cli@v1` was not a tag at all — it is a BRANCH, and a
-      # branch head moves on every push rather than every release. The action
-      # carrying the outage comment was the least pinned thing in the file. The
-      # SHA below is where that branch stood, which is tag v1.7.1.
-      #
-      # Two different versions, both deliberate: the SHA is the ACTION that
-      # installs the CLI, `version:` is the CLI it installs.
-      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
-        with:
-          version: 2.109.1
+      # One version for the gate and the deploy, from its release file, so nothing
+      # asks GitHub's API what "latest" is (a rate limit there took a deploy down
+      # on 2026-07-24).
+      - name: Install the Supabase CLI
+        run: bash .github/scripts/install-tool.sh supabase
 
       - name: Check Stripe portal configuration IDs
         shell: bash
@@ -161,29 +164,32 @@ jobs:
           supabase db push
 
       # D146: deployed as built (--no-bundle below), so the bundle Cloudflare
-      # runs carries the chunk ids whose maps the next step uploads.
+      # runs carries the chunk ids whose maps the `symbols` job uploads.
       - name: Build api Worker
         run: pnpm --filter @loonext/api exec wrangler deploy --dry-run --outdir=dist
 
-      - name: Upload api source maps to PostHog
-        # A symbol upload must not hold back a release whose migrations have
-        # already run, and the bundle deploys the same either way.
+      # The ids are written by this repository's own script, and the maps go to a
+      # copy PostHog's CLI reads in a job of its own after the deploy. Neither
+      # step may hold back a release whose migrations have already run: a bundle
+      # that could not be stamped is left as it was built.
+      - name: Stamp the api Worker and set its source maps aside
+        id: api_stamp
         continue-on-error: true
-        env:
-          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_TOKEN }}
-          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
-          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
-          POSTHOG_CLI_ENV_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
         run: |
-          if [ -z "$POSTHOG_CLI_API_KEY" ] || [ -z "$POSTHOG_CLI_PROJECT_ID" ]; then
-            echo "::warning title=API source maps not uploaded::POSTHOG_CLI_TOKEN or POSTHOG_PROJECT_ID is not set, so API errors in PostHog will show bundled stacks."
-            exit 0
-          fi
-          dist=apps/api/dist
-          npx --yes @posthog/cli@0.18.10 sourcemap inject --directory "$dist" \
-            --release-name loonext-api --release-version "${{ github.sha }}"
-          npx --yes @posthog/cli@0.18.10 sourcemap upload --directory "$dist" \
-            --release-name loonext-api --release-version "${{ github.sha }}" --delete-after
+          node scripts/ci/chunk-ids.mjs --dir apps/api/dist \
+            --symbols "$RUNNER_TEMP/symbols/api" --release "$GITHUB_SHA"
+          tar -cf "$RUNNER_TEMP/symbols-api.tar" -C "$RUNNER_TEMP/symbols/api" .
+
+      - name: Keep the api source maps for the symbols job
+        id: api_maps
+        if: steps.api_stamp.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: symbols-api
+          path: ${{ runner.temp }}/symbols-api.tar
+          if-no-files-found: error
+          retention-days: 1
 
       # GIT_SHA is the release on every exception: it maps a production error
       # back to the exact commit that shipped it.
@@ -193,6 +199,9 @@ jobs:
       # that keep a stub Telnyx host or the rig's database out of production.
       # Unset, the Worker runs as `local`.
       - name: Deploy api Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           pnpm --filter @loonext/api exec wrangler deploy dist/index.js --no-bundle \
             --var GIT_SHA:"${{ github.sha }}" \
@@ -225,33 +234,37 @@ jobs:
           echo "WEB_BUILD_ID=$id" >> "$GITHUB_ENV"
           echo "Web build id: $id"
 
-      # D146: source maps let PostHog show a browser error's real stack. They
-      # are injected with chunk ids and uploaded between the build and the
-      # deploy, then deleted, so the Worker serves the injected chunks and no map.
+      # D146: source maps let PostHog show a browser error's real stack. The step
+      # after this one stamps the chunks and moves the maps out of what is
+      # deployed, so the Worker serves the stamped chunks and no map.
       # UPLOAD_SOURCE_MAPS comes from the step above, which hashes it into the build id.
       - name: Build web Worker (OpenNext)
         run: pnpm --filter @loonext/web exec opennextjs-cloudflare build
 
-      - name: Upload web source maps to PostHog
-        env:
-          # D146: symbols for PostHog error tracking. Unset, the step warns
-          # rather than skipping quietly.
-          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_TOKEN }}
-          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
-          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
-          POSTHOG_CLI_ENV_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+      # Not continue-on-error: a failure here could leave maps in the deployed files.
+      - name: Stamp the web chunks and set their source maps aside
+        id: web_stamp
+        if: env.UPLOAD_SOURCE_MAPS == '1'
         run: |
-          if [ -z "$POSTHOG_CLI_API_KEY" ] || [ -z "$POSTHOG_CLI_PROJECT_ID" ]; then
-            echo "::warning title=Web source maps not uploaded::POSTHOG_CLI_TOKEN or POSTHOG_PROJECT_ID is not set, so browser errors in PostHog will show minified stacks."
-            exit 0
-          fi
-          assets=apps/web/.open-next/assets/_next/static
-          npx --yes @posthog/cli@0.18.10 sourcemap inject --directory "$assets" \
-            --release-name loonext-web --release-version "${{ github.sha }}"
-          npx --yes @posthog/cli@0.18.10 sourcemap upload --directory "$assets" \
-            --release-name loonext-web --release-version "${{ github.sha }}" --delete-after
+          node scripts/ci/chunk-ids.mjs --dir apps/web/.open-next/assets/_next/static \
+            --symbols "$RUNNER_TEMP/symbols/web" --release "$GITHUB_SHA"
+          tar -cf "$RUNNER_TEMP/symbols-web.tar" -C "$RUNNER_TEMP/symbols/web" .
+
+      - name: Keep the web source maps for the symbols job
+        id: web_maps
+        if: steps.web_stamp.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: symbols-web
+          path: ${{ runner.temp }}/symbols-web.tar
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Deploy web Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @loonext/web exec opennextjs-cloudflare deploy
 
       # After the website: the emails' links open pages of the release above.
@@ -269,6 +282,7 @@ jobs:
       # so they re-cache under new URLs.
       - name: Purge Cloudflare cache
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
         run: |
           resp=$(curl -fsS -X POST \
@@ -343,7 +357,76 @@ jobs:
       # OFFER 1.0, so a runner cannot knock on that door at all. Weaker
       # evidence, and it still catches the regression this is here for.
       - name: Verify the TLS floor has not been lowered
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node scripts/ops/verify-tls-floor.mjs --assert
+
+  # ---------------------------------------------------------------------------
+  # D146: the source maps, uploaded after the deploy from copies of what it
+  # served. A job of its own because PostHog's CLI runs here: it gets PostHog's
+  # key and nothing else, and what it reads is not what customers get. Errors in
+  # the minutes before it finishes show bundled stacks.
+  # ---------------------------------------------------------------------------
+  symbols:
+    name: source maps to PostHog
+    needs: backend
+    # Also after a backend failure: an api Worker that went out needs its maps.
+    if: >-
+      !cancelled() &&
+      (needs.backend.outputs.api_maps == 'true' || needs.backend.outputs.web_maps == 'true')
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Is the upload set up?
+        id: posthog
+        env:
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+        run: |
+          if [ -z "$POSTHOG_CLI_API_KEY" ] || [ -z "$POSTHOG_CLI_PROJECT_ID" ]; then
+            echo "::warning title=Source maps not uploaded::POSTHOG_CLI_TOKEN or POSTHOG_PROJECT_ID is not set, so browser and API errors in PostHog will show bundled stacks."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.posthog.outputs.ready == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install posthog-cli
+        if: steps.posthog.outputs.ready == 'true'
+        run: bash .github/scripts/install-tool.sh posthog-cli
+
+      - name: Download the maps
+        if: steps.posthog.outputs.ready == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: symbols-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/symbols
+
+      # symbol-set: chunk-ids.mjs stamps no release into the chunk, so the
+      # release is bound to the maps here.
+      - name: Upload
+        if: steps.posthog.outputs.ready == 'true'
+        env:
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          POSTHOG_CLI_ENV_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+        run: |
+          failed=0
+          for app in api web; do
+            tar="$RUNNER_TEMP/symbols/symbols-$app.tar"
+            [ -f "$tar" ] || continue
+            mkdir -p "$RUNNER_TEMP/maps/$app"
+            tar -xf "$tar" -C "$RUNNER_TEMP/maps/$app"
+            posthog-cli sourcemap upload --directory "$RUNNER_TEMP/maps/$app" \
+              --release-mode symbol-set \
+              --release-name "loonext-$app" --release-version "$GITHUB_SHA" || failed=1
+          done
+          exit "$failed"
 
   # ---------------------------------------------------------------------------
   # The phone apps. Runs alongside the backend rather than after it — a store
@@ -362,6 +445,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # versionCode is the commit count
+          persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
@@ -381,6 +465,7 @@ jobs:
       # mapping. The SDK reads it from the bundle's assets. Each build gets a
       # fresh ID, so an upload conflict is an error.
       - name: Build release bundle
+        id: build
         env:
           POSTHOG_PROJECT_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -393,23 +478,6 @@ jobs:
           mkdir -p app/src/release/assets
           printf 'io.posthog.proguard.mapid=%s\n' "$map_id" > app/src/release/assets/posthog-meta.properties
           VERSION_CODE="$(git rev-list --count HEAD)" bash ../../.github/scripts/android-ship.sh build
-
-      - name: Upload the R8 mapping to PostHog
-        env:
-          # D146: symbols for PostHog error tracking. Unset, the step warns
-          # rather than skipping quietly.
-          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_TOKEN }}
-          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
-          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
-          POSTHOG_CLI_ENV_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
-        run: |
-          if [ -z "$POSTHOG_CLI_API_KEY" ] || [ -z "$POSTHOG_CLI_PROJECT_ID" ]; then
-            echo "::warning title=R8 mapping not uploaded::POSTHOG_CLI_TOKEN or POSTHOG_PROJECT_ID is not set, so Android crashes in PostHog will show obfuscated stacks."
-            exit 0
-          fi
-          npx --yes @posthog/cli@0.18.10 proguard upload \
-            --path app/build/outputs/mapping/release/mapping.txt \
-            --map-id "$MAP_ID" --release-name com.loonext.android
 
       - name: Attach the bundle to the release
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -428,6 +496,30 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bash ../../.github/scripts/android-ship.sh upload
 
+      # Last, so PostHog's CLI never runs before a step that holds a signing key.
+      - name: Install posthog-cli
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        id: posthog
+        run: bash ../../.github/scripts/install-tool.sh posthog-cli
+
+      - name: Upload the R8 mapping to PostHog
+        if: ${{ !cancelled() && steps.posthog.outcome == 'success' }}
+        env:
+          # D146: symbols for PostHog error tracking. Unset, the step warns
+          # rather than skipping quietly.
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          POSTHOG_CLI_ENV_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+        run: |
+          if [ -z "$POSTHOG_CLI_API_KEY" ] || [ -z "$POSTHOG_CLI_PROJECT_ID" ]; then
+            echo "::warning title=R8 mapping not uploaded::POSTHOG_CLI_TOKEN or POSTHOG_PROJECT_ID is not set, so Android crashes in PostHog will show obfuscated stacks."
+            exit 0
+          fi
+          posthog-cli proguard upload \
+            --path app/build/outputs/mapping/release/mapping.txt \
+            --map-id "$MAP_ID" --release-name com.loonext.android
+
   ios:
     name: ios
     runs-on: macos-latest
@@ -441,6 +533,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # CURRENT_PROJECT_VERSION is the commit count
+          persist-credentials: false
 
       - name: Select Xcode 26
         run: |
@@ -453,7 +546,7 @@ jobs:
           sudo xcode-select -s "$XCODE/Contents/Developer"
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: bash ../../.github/scripts/install-tool.sh xcodegen
 
       - name: Generate project
         run: xcodegen generate
@@ -473,6 +566,22 @@ jobs:
           export VERSION_CODE="$(git rev-list --count HEAD)"
           bash ../../.github/scripts/ios-ship.sh
 
+      # Without the debug symbols: this repository's run artifacts are public, and
+      # PostHog gets the symbols below.
+      - name: Attach the archive to the release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: loonext-ios-archive
+          path: |
+            apps/ios/build/Loonext.xcarchive
+            !apps/ios/build/Loonext.xcarchive/dSYMs/**
+          retention-days: 90
+
+      # After the archive is attached, so PostHog's CLI runs on nothing that is
+      # still to be kept.
+      - name: Install posthog-cli
+        run: bash ../../.github/scripts/install-tool.sh posthog-cli
+
       # D146: dSYMs let PostHog symbolicate an iOS crash.
       - name: Upload dSYMs to PostHog
         env:
@@ -488,15 +597,8 @@ jobs:
             exit 0
           fi
           # An unchanged binary can reuse a dSYM UUID across releases.
-          npx --yes @posthog/cli@0.18.10 dsym upload --directory build/Loonext.xcarchive/dSYMs \
+          posthog-cli dsym upload --directory build/Loonext.xcarchive/dSYMs \
             --skip-on-conflict
-
-      - name: Attach the archive to the release
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: loonext-ios-archive
-          path: apps/ios/build/Loonext.xcarchive
-          retention-days: 90
 
       - name: What is left to do by hand
         if: steps.archive.outputs.uploaded != 'true'
@@ -541,6 +643,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # tags: release-please has already tagged this commit
+          persist-credentials: false
 
       - name: File or update the release-day to-do
         env:

@@ -67,7 +67,7 @@ class TrashLogicTest {
         assertEquals("No text", trashDetailLabel(item("message") { it.copy(message = TrashMessageDetail(snippet = null)) }, en))
         assertEquals("Missed", trashDetailLabel(item("call") { it.copy(call = TrashCallDetail(outcome = "missed")) }, en))
         assertEquals(
-            "Answered · Includes a voicemail",
+            "Answered. Includes a voicemail",
             trashDetailLabel(item("call") { it.copy(call = TrashCallDetail(outcome = "answered", has_voicemail = true)) }, en),
         )
         assertEquals(

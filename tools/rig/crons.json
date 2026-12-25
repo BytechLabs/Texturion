@@ -35,10 +35,12 @@
         "job:calendar-sync",
         "job:customer-erasure",
         "job:webhook-disable-emails",
+        "job:second-factor-notices",
+        "job:close-ended-sessions",
         "job:deliver-state-transitions",
         "job:deliver-outbound-webhooks"
       ],
-      "note": "Webhook replay, send recovery and outbound webhooks, which rig mode delivers to the robot sink or nowhere. Pause notices use the Resend path through the guard. Calendar sync has no connection to work on (X22). The edge relays no 10DLC or porting event, so the replay never reaches a refused endpoint."
+      "note": "Webhook replay, send recovery and outbound webhooks, which rig mode delivers to the robot sink or nowhere. Pause notices and new authenticator emails use the Resend path through the guard. Closing an ended sign-in deletes its own telephony credential through the guard. Calendar sync has no connection to work on (X22). The edge relays no 10DLC or porting event, so the replay never reaches a refused endpoint."
     },
     {
       "config": "apps/api/wrangler.jsonc",
@@ -147,8 +149,8 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "25 * * * *",
       "class": "run",
-      "jobs": ["job:carrier-ceiling"],
-      "note": "Database read plus one warning email per crew per day; S26 judges its 80% alert."
+      "jobs": ["job:carrier-ceiling", "job:daily-call-spend"],
+      "note": "Database read plus one warning email per crew per day; S26 judges its 80% alert. daily-call-spend sums the day's outbound calls and notifies the team; it makes no carrier request."
     },
     {
       "config": "apps/api/wrangler.jsonc",

@@ -28,6 +28,10 @@ begin;
 insert into auth.users (id, email) values
   ('bd000000-0000-4000-8000-00000000000a'::uuid, 'ver-a@test.local'),
   ('bd000000-0000-4000-8000-00000000000b'::uuid, 'ver-b@test.local');
+insert into auth.sessions (id, user_id, created_at, updated_at) values
+  ('bd000000-0000-4000-8000-0000000000c1', 'bd000000-0000-4000-8000-00000000000a', now(), now()),
+  ('bd000000-0000-4000-8000-0000000000e1', 'bd000000-0000-4000-8000-00000000000a', now(), now()),
+  ('bd000000-0000-4000-8000-0000000000c2', 'bd000000-0000-4000-8000-00000000000b', now(), now());
 
 -- ---------------------------------------------------------------------------
 -- version_key: the comparison every other assertion rests on.
@@ -192,7 +196,7 @@ begin
       )
     ) as k;
 
-  if v_keys is distinct from 'member,mfa,session_new,session_revoked' then
+  if v_keys is distinct from 'member,mfa,session_new,session_revoked,signed_out_of' then
     raise exception
       'the authorization answer lost a key it used to carry: %', v_keys;
   end if;

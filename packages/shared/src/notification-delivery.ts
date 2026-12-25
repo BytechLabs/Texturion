@@ -232,7 +232,7 @@ export function digestLine(
     other -= count;
   }
   if (other > 0) parts.push(`${other} ${copy.events.other[other === 1 ? 0 : 1]}`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 /**
@@ -308,7 +308,7 @@ export function summaryLine(
   if (parts.length === 0) return copy.nothingWaiting;
   // The separator and the closing period are STRUCTURE, which is why neither
   // language's clauses carry terminal punctuation of their own.
-  return `${parts.join(" · ")}.`;
+  return `${parts.join(", ")}.`;
 }
 
 /**

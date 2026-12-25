@@ -263,7 +263,13 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                _state.value = step.copy(opening = null, failure = cause.userMessage(uiLocale()))
+                // Reopening waits for the second sign-in step. The gate asks for it and
+                // comes back here.
+                _state.value = if ((cause as? ApiException)?.code == ApiErrorCode.MFA_CHALLENGE_REQUIRED) {
+                    RootState.NeedsMfa(enrolmentRequired = false)
+                } else {
+                    step.copy(opening = null, failure = cause.userMessage(uiLocale()))
+                }
                 return@launch
             }
             bootstrap()

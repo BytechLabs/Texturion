@@ -45,7 +45,8 @@ export function authErrorMessage(
       case "same_password": {
         return t("onboarding.authSamePassword");
       }
-      case "otp_expired": {
+      case "otp_expired":
+      case "reauthentication_not_valid": {
         return t("onboarding.authCodeRefused");
       }
       case "over_request_rate_limit":
