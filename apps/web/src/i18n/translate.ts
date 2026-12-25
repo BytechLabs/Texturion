@@ -61,7 +61,11 @@ export function makeTranslate(locale: Locale): Translate {
   const catalog = CATALOGS[resolved];
   const fallback = CATALOGS[DEFAULT_LOCALE];
   const translate = (key: MessageKey, vars?: Record<string, string | number>) => {
-    const [section, name] = key.split(".") as [keyof Catalog, string];
+    // Only the first dot separates: "webhooks.event.messageReceived" is the
+    // name "event.messageReceived" in the section "webhooks".
+    const dot = key.indexOf(".");
+    const section = key.slice(0, dot) as keyof Catalog;
+    const name = key.slice(dot + 1);
     const table = catalog[section] as Record<string, string> | undefined;
     /*
      * English is the fallback for a MISSING string, and only for a missing one.
