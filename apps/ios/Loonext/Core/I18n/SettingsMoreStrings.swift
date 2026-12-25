@@ -2339,7 +2339,7 @@ private let settingsMoreIosPortFr: [String: String] = [
         + "cette boîte de réception plutôt que dans l'ancienne.",
     "settingsMore.cutoverTextsTrail": "Les textos peuvent suivre les appels avec du retard.",
     "settingsMore.cutoverTextsTrailDetail":
-        "La voix et les textos peuvent se terminer à des moments différents: "
+        "La voix et les textos peuvent se terminer à des moments différents : "
         + "les textos peuvent prendre une journée de plus. Nous vous dirons "
         + "quand les deux seront actifs.",
     "settingsMore.submitTransfer": "Soumettre le transfert",

@@ -1352,7 +1352,7 @@ private let settingsCoreEn: [String: String] = [
     "misc.ownershipDetailCompleteClaim":
         "The waiting period is over and nobody stopped it. Completing this "
             + "makes you the owner, with billing, the spending cap and your numbers, "
-            + " and puts the previous owner on the team as an admin.",
+            + "and puts the previous owner on the team as an admin.",
     "settings.awayEmergencyNotMentioned":
         "This message doesn't tell customers they can text {word} in an emergency.",
     "settings.awayEmergencyOff":
