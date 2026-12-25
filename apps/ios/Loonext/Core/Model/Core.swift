@@ -856,6 +856,11 @@ struct WidgetKey: Codable, Sendable {
     let widget_key: String
 }
 
+/// The address our reply to a message goes to.
+struct SupportReceipt: Codable, Sendable {
+    let reply_to: String
+}
+
 struct LeadSourceReport: Codable, Sendable {
     /// The window this covers. A plain Int with a default in the initialiser's
     /// place is not available on a Codable struct, so it reuses the zero

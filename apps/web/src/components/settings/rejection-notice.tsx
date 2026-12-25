@@ -2,11 +2,12 @@
 
 import { useCallback } from "react";
 
-import { explainRejection, needsHumanHelp, RESUBMISSION_WAIT_KEY, supportMailto } from '@loonext/shared';
+import { explainRejection, needsHumanHelp, RESUBMISSION_WAIT_KEY } from '@loonext/shared';
 import type { RejectionDomain } from '@loonext/shared';
 
+import { ReportProblemButton } from "@/components/support/report-problem-button";
 import { Button } from "@/components/ui/button";
-import { sayEnglish, sayWith, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
 
 /**
@@ -50,21 +51,14 @@ export function RejectionNotice({
   reason,
   submissionCount,
   formRef,
-  company,
 }: {
   domain: RejectionDomain;
   reason: string | null;
   submissionCount: number | null;
   /** The fix form, so a field can be focused without a global query. */
   formRef: React.RefObject<HTMLDivElement | null>;
-  /** Carried into the support mailto so a stuck customer does not retype it. */
-  company: { id: string; name: string; plan: string | null };
 }) {
   const t = useT();
-  // #228: the shared support module takes the lookup. `say` is this reader's
-  // language; `sayEnglish` is the mail SUBJECT, which stays one heading so the
-  // support inbox stays searchable.
-  const say = sayWith(t);
   const guidance = explainRejection(domain, reason);
   const stuck = needsHumanHelp(submissionCount);
 
@@ -123,22 +117,10 @@ export function RejectionNotice({
             // Second rejection. Offered alongside the form rather than instead
             // of it — somebody who now knows what to change should not have to
             // wait for us to reply before changing it.
-            <Button size="sm" variant="outline" asChild>
-              <a
-                href={supportMailto({
-                  companyId: company.id,
-                  companyName: company.name,
-                  plan: company.plan,
-                  platform: "web",
-                  subject:
-                    domain === "port"
-                      ? t("settingsMore.rejectionMailSubjectPort")
-                      : t("settingsMore.rejectionMailSubjectRegistration"),
-                }, say, sayEnglish)}
-              >
-                {t("settingsMore.rejectionGetHelp")}
-              </a>
-            </Button>
+            <ReportProblemButton
+              about={`${domain}_rejected`}
+              label={t("settingsMore.rejectionGetHelp")}
+            />
           ) : null}
         </div>
       )}

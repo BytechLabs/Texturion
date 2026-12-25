@@ -27,7 +27,7 @@ describe(ReplySuggestionChips, () => {
   it("offers to tell Lou what the business does when it has not been told", () => {
     const html = render({ businessUnknown: true });
     expect(html).toContain("know what you do yet");
-    expect(html).toContain('href="/settings/ai"');
+    expect(html).toContain('href="/settings/ai#ai-business"');
   });
 
   it("says nothing about it once the description is set", () => {

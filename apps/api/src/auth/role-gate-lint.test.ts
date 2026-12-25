@@ -204,6 +204,7 @@ const UNGATED_WRITES: Record<string, string> = {
 
   // YOUR OWN — keyed to the caller, verified rather than assumed.
   "DELETE /account": "your own account",
+  "POST /support": "a message to us in your own name, which every role may send",
   "PATCH /me": "your own profile",
   "POST /me/email/retry":
     "#386: your own bounced address. Company-exempt on purpose — an address " +

@@ -126,7 +126,7 @@ import type { BillingCurrency } from './billing-currency';
 import type { Locale } from './locale';
 import { PLAN_NUMBERS, PLAN_SEATS } from './seats';
 import type { SeatPlan } from './seats';
-import { SUPPORT_FIX_PROMISE_KEY, SUPPORT_RESPONSE_TIME_KEY } from './support';
+import { SUPPORT_FIX_PROMISE_KEY } from './support';
 import type { SayKey } from './support';
 
 /**
@@ -586,7 +586,6 @@ function missingFeatureOffer(say: SayKey): CancellationOffer {
     reason: "missing_feature",
     heading: say("settings.offerMissingHeading"),
     body: say("settings.offerMissingBody")
-      .replace("{when}", say(SUPPORT_RESPONSE_TIME_KEY))
       .replace("{promise}", say(SUPPORT_FIX_PROMISE_KEY)),
     action: "open_help",
     actionLabel: say("settings.offerGetHelp"),

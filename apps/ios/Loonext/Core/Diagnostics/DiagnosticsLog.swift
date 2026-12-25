@@ -1,11 +1,11 @@
 import Foundation
 
-/// #337, #253: the last few things that went wrong on this device, for the
-/// support email.
+/// #337, #253: the last few things that went wrong on this device, for a
+/// message to us.
 ///
 /// In memory only (D147), matching Android's `RecentErrors` and the web ring:
-/// it empties with the process, and its one reader is the support mailto a
-/// person chooses to send.
+/// it empties with the process, and its one reader is the message a person
+/// chooses to send.
 ///
 /// THE PRIVACY RULE IS STRUCTURAL, NOT ADVISORY. SPEC §10 says message bodies,
 /// names, addresses and phone numbers never reach telemetry, and these lines
@@ -34,7 +34,7 @@ enum DiagnosticsLog {
     /// Headroom over `reportedLines`; more would never be sent.
     static let capacity = 12
 
-    /// Mirror of SUPPORT_ERROR_LINES in packages/shared.
+    /// As many as the server puts in a message to us.
     static let reportedLines = 6
 
     /// Hard ceiling per field. A caller that passes something long is passing
@@ -73,12 +73,7 @@ enum DiagnosticsLog {
         return ring.reversed()
     }
 
-    /// The last few failures, formatted for a support email.
-    ///
-    /// Capped at `reportedLines` because some mail clients truncate a mailto
-    /// body around 2000 characters, and a truncated body carries NO diagnostics
-    /// rather than fewer. Six is what a person needed anyway: the failure that
-    /// made them write in is always at the top.
+    /// The last few failures, newest first: the one that made somebody write in is at the top.
     static func recentLines(limit: Int = reportedLines) -> [String] {
         entries().prefix(limit).map { entry in
             let clock = clockFormatter.string(from: entry.at)
