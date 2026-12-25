@@ -93,120 +93,42 @@ class BulkSelectionTest {
 
     @Test
     fun `the result message counts what the server applied`() {
-        assertEquals(
-            "Closed 2 conversations",
-            bulkResultMessage("Closed", applied = 2, failed = 0, matched = 2, capped = false),
-        )
-        assertEquals(
-            "Closed 1 conversation",
-            bulkResultMessage("Closed", applied = 1, failed = 0, matched = 1, capped = false),
-        )
+        assertEquals("Closed 2 conversations", closed(applied = 2, matched = 2))
+        assertEquals("Closed 1 conversation", closed(applied = 1, matched = 1))
     }
 
     @Test
-    fun `the result message localizes French grammar and plural verbs`() {
-        assertEquals(
-            "Terminée 1 tâche",
-            bulkResultMessage(
-                verb = "Terminée",
-                verbMany = "Terminées",
-                applied = 1,
-                failed = 0,
-                matched = 1,
-                capped = false,
-                nounOne = "tâche",
-                nounMany = "tâches",
-                locale = "fr-CA",
-            ),
-        )
-        assertEquals(
-            "Terminées 2 tâches",
-            bulkResultMessage(
-                verb = "Terminée",
-                verbMany = "Terminées",
-                applied = 2,
-                failed = 0,
-                matched = 2,
-                capped = false,
-                nounOne = "tâche",
-                nounMany = "tâches",
-                locale = "fr-CA",
-            ),
-        )
-    }
-
-    @Test
-    fun `inbox French verbs agree with one or many conversations`() {
-        val one = AppStrings.translate("fr-CA", "inbox.bulkVerbClosedOne")
-        val many = AppStrings.translate("fr-CA", "inbox.bulkVerbClosedMany")
-
-        assertEquals(
-            "Fermée 1 conversation",
-            bulkResultMessage(
-                verb = one,
-                verbMany = many,
-                applied = 1,
-                failed = 0,
-                matched = 1,
-                capped = false,
-                locale = "fr-CA",
-            ),
-        )
-        assertEquals(
-            "Fermées 2 conversations",
-            bulkResultMessage(
-                verb = one,
-                verbMany = many,
-                applied = 2,
-                failed = 0,
-                matched = 2,
-                capped = false,
-                locale = "fr-CA",
-            ),
-        )
+    fun `the result agrees with one or many in French`() {
+        assertEquals("1 conversation fermée", closed(applied = 1, matched = 1, locale = "fr-CA"))
+        assertEquals("2 conversations fermées", closed(applied = 2, matched = 2, locale = "fr-CA"))
     }
 
     @Test
     fun `the result message names the remainder when the cap was hit`() {
-        val message =
-            bulkResultMessage("Closed", applied = 500, failed = 0, matched = 640, capped = true)
-        assertTrue(message.contains("Closed 500 conversations"))
-        assertTrue(message.contains("140 more matched"))
-        assertTrue(message.contains("run it again"))
+        assertEquals(
+            "Closed 500 conversations. 140 more matched than one go can handle, so run it again",
+            closed(applied = 500, matched = 640, capped = true),
+        )
     }
 
     @Test
     fun `the result message names rows it could not reach`() {
         // The #275 acceptance criterion: never a toast that lies.
-        val one =
-            bulkResultMessage("Marked read", applied = 3, failed = 1, matched = 4, capped = false)
-        assertTrue(one.contains("1 couldn't be reached"))
-        assertTrue(one.contains("was left alone"))
-        val many =
-            bulkResultMessage("Closed", applied = 1, failed = 2, matched = 3, capped = false)
-        assertTrue(many.contains("2 couldn't be reached"))
-        assertTrue(many.contains("were left alone"))
+        assertEquals(
+            "Closed 3 conversations. 1 couldn't be reached and was left alone",
+            closed(applied = 3, failed = 1, matched = 4),
+        )
+        assertEquals(
+            "Closed 1 conversation. 2 couldn't be reached and were left alone",
+            closed(applied = 1, failed = 2, matched = 3),
+        )
     }
 
     @Test
     fun `zero applied reads honestly rather than as a win`() {
-        val message =
-            bulkResultMessage("Closed", applied = 0, failed = 1, matched = 1, capped = false)
-        assertTrue(message.contains("Closed 0 conversations"))
-        assertTrue(message.contains("couldn't be reached"))
-    }
-
-    @Test
-    fun `the copy matches the web twin verbatim`() {
-        // Two implementations of one rule. If the wording drifts, the same action
-        // reads differently depending on which device the crew member picked up.
         assertEquals(
-            "Closed 500 conversations. 140 more matched than one go can handle, so run it again",
-            bulkResultMessage("Closed", applied = 500, failed = 0, matched = 640, capped = true),
-        )
-        assertEquals(
-            "Marked read 3 conversations. 1 couldn't be reached and was left alone",
-            bulkResultMessage("Marked read", applied = 3, failed = 1, matched = 4, capped = false),
+            "Closed 0 conversations. 1 couldn't be reached and was left alone",
+            closed(applied = 0, failed = 1, matched = 1),
         )
     }
 
@@ -333,4 +255,7 @@ class BulkSelectionTest {
         )
         assertEquals(null, plan)
     }
+
+    private fun closed(applied: Int, matched: Int, failed: Int = 0, capped: Boolean = false, locale: String = "en") =
+        bulkResultMessage("inbox.bulkClosedOne", "inbox.bulkClosedMany", applied, failed, matched, capped, locale)
 }

@@ -1139,12 +1139,12 @@ final class InboxController {
     /// whenever a row was on a denied number, already gone, or past the cap, and
     /// #275 requires that difference be named rather than swallowed. The reversible
     /// actions carry one Undo for the whole operation.
-    /// `verb` and `verbMany` are catalogue keys for what happened, to one conversation
-    /// and to several.
+    /// `one` and `many` are catalogue keys for what happened, to one conversation and
+    /// to any other number of them.
     func runBulk(
         action: String,
-        verb: String,
-        verbMany: String,
+        one: String,
+        many: String,
         targetStatus: String? = nil,
         targetSpam: Bool? = nil,
         targetUserId: String? = nil,
@@ -1170,8 +1170,8 @@ final class InboxController {
                 clearBulkSelection()
                 await refreshFirstPage()
                 let message = bulkResultMessage(
-                    verb: AppStrings.translate(locale, verb),
-                    verbMany: AppStrings.translate(locale, verbMany),
+                    one: one,
+                    many: many,
                     applied: result.applied.count,
                     failed: result.failed.count,
                     matched: result.matched,
@@ -1197,8 +1197,8 @@ final class InboxController {
         let unassign = choiceId == Self.unassignedChoice
         runBulk(
             action: "assign",
-            verb: unassign ? "inbox.bulkVerbUnassignedOne" : "inbox.bulkVerbAssignedOne",
-            verbMany: unassign ? "inbox.bulkVerbUnassignedMany" : "inbox.bulkVerbAssignedMany",
+            one: unassign ? "inbox.bulkUnassignedOne" : "inbox.bulkAssignedOne",
+            many: unassign ? "inbox.bulkUnassignedMany" : "inbox.bulkAssignedMany",
             targetUserId: unassign ? nil : choiceId,
             unassign: unassign
         )
@@ -1215,8 +1215,8 @@ final class InboxController {
                 clearBulkSelection()
                 await refreshFirstPage()
                 let message = bulkResultMessage(
-                    verb: AppStrings.translate(locale, "inbox.bulkVerbDeletedOne"),
-                    verbMany: AppStrings.translate(locale, "inbox.bulkVerbDeletedMany"),
+                    one: "inbox.bulkDeletedOne",
+                    many: "inbox.bulkDeletedMany",
                     applied: deleted.count,
                     failed: ids.count - deleted.count,
                     matched: ids.count,
@@ -2958,8 +2958,8 @@ private struct BulkSelectionBar: View {
                 ) {
                     controller.runBulk(
                         action: "mark_read",
-                        verb: "inbox.bulkVerbMarkedReadOne",
-                        verbMany: "inbox.bulkVerbMarkedReadMany"
+                        one: "inbox.bulkMarkedReadOne",
+                        many: "inbox.bulkMarkedReadMany"
                     )
                 }
                 BulkActionButton(
@@ -2968,8 +2968,8 @@ private struct BulkSelectionBar: View {
                 ) {
                     controller.runBulk(
                         action: "set_status",
-                        verb: "inbox.bulkVerbClosedOne",
-                        verbMany: "inbox.bulkVerbClosedMany",
+                        one: "inbox.bulkClosedOne",
+                        many: "inbox.bulkClosedMany",
                         targetStatus: ConversationStatus.closed
                     )
                 }
@@ -2979,8 +2979,8 @@ private struct BulkSelectionBar: View {
                 ) {
                     controller.runBulk(
                         action: "set_spam",
-                        verb: "inbox.bulkVerbMarkedSpamOne",
-                        verbMany: "inbox.bulkVerbMarkedSpamMany",
+                        one: "inbox.bulkMarkedSpamOne",
+                        many: "inbox.bulkMarkedSpamMany",
                         targetSpam: true
                     )
                 }
@@ -3053,8 +3053,8 @@ private struct BulkSelectionBar: View {
             ) { tag, isAdding in
                 controller.runBulk(
                     action: isAdding ? "add_tag" : "remove_tag",
-                    verb: isAdding ? "inbox.bulkVerbTaggedOne" : "inbox.bulkVerbUntaggedOne",
-                    verbMany: isAdding ? "inbox.bulkVerbTaggedMany" : "inbox.bulkVerbUntaggedMany",
+                    one: isAdding ? "inbox.bulkTaggedOne" : "inbox.bulkUntaggedOne",
+                    many: isAdding ? "inbox.bulkTaggedMany" : "inbox.bulkUntaggedMany",
                     targetTagId: tag.id
                 )
             }

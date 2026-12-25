@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { makeTranslate } from "@/i18n/translate";
+
+import type { BulkConversationsBody } from "./bulk-selection";
 import {
+  bulkConversationsDone,
   bulkResultMessage,
   canEscalate,
   EMPTY_SELECTION,
@@ -24,6 +28,9 @@ import {
  */
 
 const LOADED = ["a", "b", "c"];
+
+const en = makeTranslate("en");
+const fr = makeTranslate("fr-CA");
 
 describe("selection modes are not interchangeable", () => {
   it("starts empty, and empty hides the bar", () => {
@@ -110,59 +117,54 @@ describe("the escalation is offered only when it means something", () => {
 });
 
 describe("the result message describes what the SERVER did", () => {
+  const CLOSED = { one: "inbox.bulkClosedOne", many: "inbox.bulkClosedMany" } as const;
+  const rows = (count: number) => Array.from({ length: count }).fill(1);
+
   it("counts applied, not selected", () => {
-    expect(bulkResultMessage("Closed", { applied: [1, 2], matched: 2 })).toBe(
-      "Closed 2 conversations",
-    );
-    expect(bulkResultMessage("Closed", { applied: [1], matched: 1 })).toBe(
-      "Closed 1 conversation",
-    );
+    expect(bulkResultMessage(CLOSED, { applied: rows(2), matched: 2 }, en)).toBe("Closed 2 conversations");
+    expect(bulkResultMessage(CLOSED, { applied: rows(1), matched: 1 }, en)).toBe("Closed 1 conversation");
+  });
+
+  it("agrees with one or many in French", () => {
+    expect(bulkResultMessage(CLOSED, { applied: rows(1) }, fr)).toBe("1 conversation fermée");
+    expect(bulkResultMessage(CLOSED, { applied: rows(2) }, fr)).toBe("2 conversations fermées");
   });
 
   it("names the remainder when the cap was hit", () => {
     // "It worked" and "it finished" are different answers here, and the user has
     // to be told which one they got.
-    const message = bulkResultMessage("Closed", {
-      applied: Array.from({length: 500}).fill(1),
-      matched: 640,
-      capped: true,
-    });
-    expect(message).toContain("Closed 500 conversations");
-    expect(message).toContain("140 more matched");
-    expect(message).toContain("run it again");
+    expect(bulkResultMessage(CLOSED, { applied: rows(500), matched: 640, capped: true }, en)).toBe(
+      "Closed 500 conversations. 140 more matched than one go can handle, so run it again",
+    );
   });
 
   it("names rows it could not reach instead of swallowing them", () => {
     // The #275 acceptance criterion: never a green toast that lies.
-    const message = bulkResultMessage("Marked read", {
-      applied: [1, 2, 3],
-      failed: [{ id: "x", reason: "not_found" }],
-      matched: 4,
-    });
-    expect(message).toContain("Marked read 3 conversations");
-    expect(message).toContain("1 couldn't be reached");
-    expect(message).toContain("was left alone");
-  });
-
-  it("pluralizes the failures too", () => {
-    const message = bulkResultMessage("Closed", {
-      applied: [1],
-      failed: [{ id: "x" }, { id: "y" }],
-      matched: 3,
-    });
-    expect(message).toContain("2 couldn't be reached");
-    expect(message).toContain("were left alone");
+    expect(bulkResultMessage(CLOSED, { applied: rows(3), failed: rows(1), matched: 4 }, en)).toBe(
+      "Closed 3 conversations. 1 couldn't be reached and was left alone",
+    );
+    expect(bulkResultMessage(CLOSED, { applied: rows(1), failed: rows(2), matched: 3 }, en)).toBe(
+      "Closed 1 conversation. 2 couldn't be reached and were left alone",
+    );
   });
 
   it("reports zero honestly rather than claiming success", () => {
     // Everything matched was unreachable: the toast must not read as a win.
-    const message = bulkResultMessage("Closed", {
-      applied: [],
-      failed: [{ id: "x" }],
-      matched: 1,
-    });
-    expect(message).toContain("Closed 0 conversations");
-    expect(message).toContain("couldn't be reached");
+    expect(bulkResultMessage(CLOSED, { applied: [], failed: rows(1), matched: 1 }, en)).toBe(
+      "Closed 0 conversations. 1 couldn't be reached and was left alone",
+    );
+  });
+
+  it.each([
+    [{ action: "mark_read" }, "2 conversations marquées comme lues"],
+    [{ action: "set_status", target_status: "closed" }, "2 conversations fermées"],
+    [{ action: "set_spam", target_spam: true }, "2 conversations marquées comme indésirables"],
+    [{ action: "assign", target_user_id: "u-1" }, "2 conversations assignées"],
+    [{ action: "assign", target_user_id: null }, "2 conversations désassignées"],
+    [{ action: "add_tag", target_tag_id: "t-1" }, "2 conversations étiquetées"],
+    [{ action: "remove_tag", target_tag_id: "t-1" }, "Étiquette retirée de 2 conversations"],
+  ] satisfies [BulkConversationsBody, string][])("says what %j did", (body, sentence) => {
+    expect(bulkResultMessage(bulkConversationsDone(body), { applied: rows(2) }, fr)).toBe(sentence);
   });
 });
 
