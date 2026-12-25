@@ -66,6 +66,17 @@ const PRESETS: { value: Mode; label: MessageKey; hint: MessageKey }[] = [
   },
 ];
 
+function modeOf(access: NumberAccess): Mode {
+  if (access.access === "everyone") return "everyone";
+  if (access.access === "users") return "users";
+  return access.role === "admin" ? "admins" : "members_view";
+}
+
+function sameAccess(a: NumberAccess, b: NumberAccess): boolean {
+  if (a.access !== "users" || b.access !== "users") return modeOf(a) === modeOf(b);
+  return a.level === b.level && a.user_ids.toSorted().join(",") === b.user_ids.toSorted().join(",");
+}
+
 export function NumberAccessDialog({
   numberId,
   number,
@@ -86,15 +97,22 @@ export function NumberAccessDialog({
   const [level, setLevel] = useState<"text" | "note">("text");
   const [userIds, setUserIds] = useState<Set<string>>(new Set());
 
+  const savedMode = data && modeOf(data);
+  /** Whoever was given a level of their own from the Team page. */
+  const differs = data?.access === "users"
+    ? ""
+    : (data?.people ?? [])
+      .flatMap(({ user_id }) => {
+        const person = members.data?.data.find((member) => member.user_id === user_id && member.deactivated_at === null);
+        return person ? [person.display_name || t("settingsMore.teammate")] : [];
+      })
+      .join(", ");
+
   // Seed the form from the server shape whenever the dialog (re)opens.
   useEffect(() => {
     if (!open || !data) return;
-    if (data.access === "everyone") {
-      setMode("everyone");
-    } else if (data.access === "role") {
-      setMode(data.role === "admin" ? "admins" : "members_view");
-    } else {
-      setMode("users");
+    setMode(modeOf(data));
+    if (data.access === "users") {
       setLevel(data.level);
       setUserIds(new Set(data.user_ids));
     }
@@ -127,6 +145,11 @@ export function NumberAccessDialog({
         return;
       }
       body = { access: "users", user_ids: picked, level };
+    }
+    // Saving who it already was would undo what was chosen for somebody on their own.
+    if (data && sameAccess(body, data)) {
+      onOpenChange(false);
+      return;
     }
     save.mutate(body, {
       onSuccess: () => {
@@ -162,7 +185,9 @@ export function NumberAccessDialog({
           options={PRESETS.map(({ value, label, hint }) => ({
             value,
             label: t(label),
-            description: t(hint),
+            description: value === savedMode && differs
+              ? `${t(hint)} ${t("settingsMore.numberAccessDiffers", { names: differs })}`
+              : t(hint),
           }))}
         />
 

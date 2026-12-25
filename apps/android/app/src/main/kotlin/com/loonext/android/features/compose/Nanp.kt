@@ -1,6 +1,7 @@
 package com.loonext.android.features.compose
 
 import com.loonext.android.features.contacts.Nanp as ContactNanp
+import com.loonext.android.core.model.DestinationClock
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -174,6 +175,16 @@ object Nanp {
         // atZone().toLocalTime() rather than LocalTime.ofInstant: the latter is
         // a Java 9 addition Android maps to API 31, above this app's minSdk.
         return runCatching { at.atZone(ZoneId.of(zone)).toLocalTime() }.getOrNull()
+    }
+
+    /**
+     * Whose clock a text sent later is set by: the customer's own time zone when
+     * we have it, then their area code, as the server decides it.
+     */
+    fun sendLaterClock(e164: String, contactTimezone: String?): DestinationClock? {
+        val zone = contactTimezone ?: lookupAreaCode(e164)?.timezone ?: return null
+        val source = if (contactTimezone == null) "area_code" else "contact"
+        return DestinationClock(timezone = zone, source = source)
     }
 
     /**

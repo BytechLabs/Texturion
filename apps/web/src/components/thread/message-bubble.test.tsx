@@ -28,10 +28,12 @@ const message: Message = {
 };
 
 vi.mock("@/lib/api/messages", () => ({
+  useEditNote: () => ({ mutate: vi.fn(), isPending: false }),
   useRetryMessage: () => ({ mutate: vi.fn(), isPending: false }),
   useSetMessageDone: () => ({ mutate: vi.fn() }),
   useSetMessagePinned: () => ({ mutate: vi.fn() }),
 }));
+vi.mock("@/lib/api/me", () => ({ useMe: () => ({ data: { user_id: "u1" } }) }));
 vi.mock("@/lib/api/trash", () => ({
   useDeleteMessage: () => ({ mutate: vi.fn(), isPending: false }),
 }));

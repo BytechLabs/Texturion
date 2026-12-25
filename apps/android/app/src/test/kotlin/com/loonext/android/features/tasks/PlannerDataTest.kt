@@ -162,6 +162,15 @@ class PlannerDataTest {
         assertEquals(listOf("late", "paint"), week.copy(tasks = listOf(paint, faucet, done, late)).toBook().map { it.id })
     }
 
+    @Test
+    fun `days off run from the first pressed to the last`() {
+        assertEquals(listOf(THU), daysPicked(emptyList(), THU))
+        assertEquals(listOf(WED, THU, FRI), daysPicked(listOf(WED), FRI))
+        assertEquals(listOf(THU), daysPicked(listOf(WED, THU, FRI), THU))
+        assertEquals(listOf(WED), daysPicked(listOf(THU), WED))
+        assertEquals(emptyList<String>(), daysPicked(listOf(THU), THU))
+    }
+
     private companion object {
         const val WED = "2026-12-23"
         const val THU = "2026-12-24"

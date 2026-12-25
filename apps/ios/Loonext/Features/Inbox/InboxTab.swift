@@ -1520,7 +1520,7 @@ private struct InboxList: View {
     private func listBody(_ controller: InboxController) -> some View {
         @Bindable var controller = controller
         let queue = graph.outbox.store.all().filter { row in
-            row.companyId == companyId && (row.ownerUserId == nil || row.ownerUserId == me.user_id)
+            row.companyId == companyId && row.what != .done && (row.ownerUserId == nil || row.ownerUserId == me.user_id)
         }
         let outboxStatuses = Dictionary(grouping: queue, by: \.conversationId)
             .mapValues { rows in rows.contains(where: \.blocked) }
@@ -1999,7 +1999,10 @@ private struct ConversationRow: View {
     }
 
     private var snippet: String {
-        messagePreview(row.last_message, locale: appLocale)
+        if row.last_message == nil, let at = row.first_text_at.flatMap(parseSnoozeInstant) {
+            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(at, in: .current)])
+        }
+        return messagePreview(row.last_message, locale: appLocale)
     }
 
     var body: some View {

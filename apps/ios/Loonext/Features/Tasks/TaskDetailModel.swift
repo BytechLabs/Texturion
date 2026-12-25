@@ -13,6 +13,8 @@ final class TaskDetailModel {
         case failed(String)
     }
 
+    enum PhotosWait { case sending, linking, stopping }
+
     /// Asked before a task with notes or files is deleted.
     struct Deletion {
         let summary: String
@@ -45,6 +47,10 @@ final class TaskDetailModel {
     /// Goes up when an edit is given up, so the fields go back to what is saved.
     private(set) var resets = 0
     private(set) var isDeleting = false
+    /// What the customer's photos are waiting on.
+    private(set) var photosWait: PhotosWait?
+    /// A fresh link to the photos, for the share sheet.
+    var photoLink: String?
     private(set) var isDeleted = false
     var correction: BookingCorrectionNotice?
     var asksScope = false
@@ -56,6 +62,7 @@ final class TaskDetailModel {
     @ObservationIgnored var isShown = false
     @ObservationIgnored private var waitingForScope: [Edit] = []
     @ObservationIgnored private var hasReadNotes = false
+    @ObservationIgnored private var checklistChanges = 0
 
     init(graph: AppGraph, companyId: String, taskId: String) {
         self.graph = graph
@@ -69,6 +76,43 @@ final class TaskDetailModel {
     }
 
     var mutations: TaskMutations { TaskMutations(api: graph.api) }
+
+    func changeWords(of item: TaskFeedItem, to words: String) async throws {
+        guard item.kind == "note" else {
+            _ = try await mutations.editComment(
+                companyId: companyId, taskId: taskId, commentId: item.id, body: words
+            )
+            return
+        }
+        _ = try await MessagingRepository(api: graph.api).editNote(
+            companyId: companyId, messageId: item.id, body: words
+        )
+    }
+
+    func deleteWords(_ item: TaskFeedItem, locale: String?) async throws {
+        guard item.kind == "note" else {
+            try await mutations.deleteComment(companyId: companyId, taskId: taskId, commentId: item.id)
+            refresh()
+            return
+        }
+        let deletion = RecordDeletionRepository(api: graph.api)
+        try await deletion.deleteMessage(companyId: companyId, messageId: item.id)
+        refresh()
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(locale, "thread.noteDeleted"),
+            locale: locale
+        ) { [companyId] in
+            Task {
+                do {
+                    try await deletion.restore(companyId: companyId, kind: .message, id: item.id)
+                    self.refresh()
+                } catch {
+                    AppRouter.shared.say(error.userMessage)
+                }
+            }
+        }
+    }
 
     func name(of userId: String?) -> String? {
         guard let name = members.first(where: { $0.user_id == userId })?.display_name, !name.isBlank else {
@@ -310,10 +354,43 @@ final class TaskDetailModel {
         let isDone = !task.done
         if isDone { Haptics.confirm() } else { Haptics.tap() }
         showAndSave({ $0.done = isDone }, { [self] in
-            try await mutations.setTaskDone(
+            try await graph.outbox.setTaskDone(
                 companyId: companyId, taskId: taskId, messageId: task.message_id, done: isDone
             )
         })
+    }
+
+    /// D234: shows at once and doesn't wait for the change before it, so a list can be ticked
+    /// off as fast as somebody presses. The phone keeps the order.
+    func changeChecklist(_ change: ChecklistChange) {
+        guard var task, !isDeleted else { return }
+        // A line removed while its words were being typed is not reworded as well.
+        if let id = change.id, !task.checklistLines.contains(where: { $0.id == id }) { return }
+        task.checklist = change.applied(to: task.checklistLines)
+        phase = .ready(task)
+        checklistChanges += 1
+        Task {
+            do {
+                try await graph.outbox.changeChecklist(companyId: companyId, taskId: taskId, change: change)
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+            // Reading it between two of them would take the second one off the screen.
+            checklistChanges -= 1
+            if checklistChanges == 0 { refresh() }
+        }
+    }
+
+    func removeLine(_ line: ChecklistLine) {
+        guard let at = task?.checklistLines.firstIndex(where: { $0.id == line.id }) else { return }
+        changeChecklist(ChecklistChange(remove: line.id))
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: text("contactsTasks.checklistRemoved"),
+            locale: UiLocaleStore.shared.resolved
+        ) {
+            self.changeChecklist(ChecklistChange(add: [line], at: at))
+        }
     }
 
     func toggleConfirmed() {
@@ -330,6 +407,65 @@ final class TaskDetailModel {
         showAndSave({ $0.subscribed = isFollowing }, { [self] in
             try await mutations.follow(companyId: companyId, taskId: taskId, follow: isFollowing)
         })
+    }
+
+    // MARK: - The customer's photos
+
+    /// D222: says whether one visit's photos are before or after. Nil takes the label off.
+    func labelPhotos(noteId: String, phase: String?) {
+        Haptics.tap()
+        showAndSave({ task in
+            for index in task.attachments.indices where task.attachments[index].note_id == noteId {
+                task.attachments[index].work_phase = phase
+            }
+        }, { [self] in
+            try await mutations.labelJobPhotos(companyId: companyId, taskId: taskId, noteId: noteId, phase: phase)
+        })
+    }
+
+    func sendPhotos() {
+        withPhotos(.sending) { [self] in
+            showPhotoShare(try await mutations.sendJobPhotos(companyId: companyId, taskId: taskId))
+            AppRouter.shared.say(text("contactsTasks.jobPhotosSent"))
+        }
+    }
+
+    func linkPhotos() {
+        withPhotos(.linking) { [self] in
+            let link = try await mutations.shareJobPhotos(companyId: companyId, taskId: taskId)
+            showPhotoShare(JobPhotoShare(expires_at: link.expires_at))
+            if isShown { photoLink = link.url }
+        }
+    }
+
+    func stopSharingPhotos() {
+        withPhotos(.stopping) { [self] in
+            try await mutations.revokeJobPhotos(companyId: companyId, taskId: taskId)
+            showPhotoShare(nil)
+            AppRouter.shared.say(text("contactsTasks.jobPhotosOff"))
+        }
+    }
+
+    private func showPhotoShare(_ share: JobPhotoShare?) {
+        guard var task else { return }
+        task.photo_share = share
+        phase = .ready(task)
+    }
+
+    private func withPhotos(_ step: PhotosWait, _ work: @escaping @MainActor () async throws -> Void) {
+        guard photosWait == nil else { return }
+        photosWait = step
+        Haptics.tap()
+        Task {
+            do {
+                try await work()
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+                // A text the carrier turned away keeps its link, for the retry in the conversation.
+                refresh()
+            }
+            photosWait = nil
+        }
     }
 
     func link(_ relation: String, to otherTaskId: String) {

@@ -44,7 +44,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   saving: boolean;
   /** `taskId` is what was typed when it's a new task. `week` has every day that was looked at. */
   onBook: (choice: BookingChoice, week: PlannerWeek) => void;
-  onRemove: (bookings: PlannerBooking[]) => void;
+  onRemove: (bookings: PlannerBooking[], later: boolean) => void;
   onOpenTask: (taskId: string) => void;
 }) {
   const t = useT();
@@ -59,6 +59,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
     [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from ?? week.today)]);
   const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
   const [text, setText] = useState<boolean>();
+  const [later, setLater] = useState(false);
   const several = adding || likelyPeople(week, start).length > 1;
 
   const task = week.tasks.find((candidate) => candidate.id === taskId);
@@ -79,7 +80,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined }, week);
+        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined, ...(later && { later }) }, week);
       }}>
         {!start.taskId && !editing && (
           <div className="space-y-1.5">
@@ -150,14 +151,20 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               : t("tasks.planTextCustomer")}
           </label>
         )}
+        {editing && task?.repeats && (
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <Checkbox checked={later} onCheckedChange={(checked) => setLater(checked === true)} />
+            {t("tasks.planLaterToo")}
+          </label>
+        )}
         <DialogFooter className="gap-2 sm:justify-between">
           <div className="flex flex-wrap gap-1">
             {task && <Button type="button" variant="ghost" size="sm" onClick={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</Button>}
-            {editing && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => onRemove(visit)}>
+            {editing && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => onRemove(visit, later)}>
               {t("tasks.planRemove")}
             </Button>}
             {editing && everyBooking.length > visit.length && <Button type="button" variant="ghost" size="sm" disabled={saving}
-              onClick={() => onRemove(everyBooking)}>{t("tasks.planRemoveAll", { count: everyBooking.length })}</Button>}
+              onClick={() => onRemove(everyBooking, later)}>{t("tasks.planRemoveAll", { count: everyBooking.length })}</Button>}
           </div>
           <Button type="submit" size="sm" disabled={!ready || saving}>{editing ? t("common.save") : t("tasks.planBook")}</Button>
         </DialogFooter>

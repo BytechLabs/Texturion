@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { attachmentDownloadUrl, attachmentFileName } from "@/lib/attachments/download";
 import { useT } from "@/i18n/provider";
 import { useAttachmentGallery } from "@/lib/api/gallery";
+import type { GalleryScope } from "@/lib/api/gallery";
 import { flattenPages } from "@/lib/api/pagination";
 import type { GalleryItem } from "@/lib/api/types";
 import { Timestamp } from "@/components/ui/timestamp";
@@ -31,24 +32,24 @@ import { AttachmentViewer } from "./attachment-viewer";
  * The attachments gallery (§5.2 — Telegram "Shared Media" trimmed to a
  * tradesperson's reality). One surface, one entry point (the thread-header
  * overflow); the context panel only links here. Consumes the two-arm union
- * GET /v1/conversations/:id/attachments — message + note + task media, each
- * item arriving pre-signed — with Images | Files category tabs, calm date
+ * the attachments route (message + note + task media, each item arriving
+ * pre-signed) of one conversation, or of a customer, with Images | Files category tabs, calm date
  * grouping, blur-up thumbnails, and the signed-URL lightbox / download.
  */
 export function AttachmentsGallery({
-  conversationId,
+  scope,
   open,
   onOpenChange,
   contactName,
 }: {
-  conversationId: string;
+  scope: GalleryScope;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contactName: string;
 }) {
   const t = useT();
   // Only fetch once the gallery is opened (one page of freshly-signed URLs).
-  const gallery = useAttachmentGallery(conversationId, open);
+  const gallery = useAttachmentGallery(scope, open);
   const items = useMemo(() => flattenPages(gallery.data), [gallery.data]);
 
   const [tab, setTab] = useState<GalleryTab>("images");
@@ -176,21 +177,36 @@ export function AttachmentsGallery({
       </Dialog>
 
       {lightbox && (
-        <AttachmentViewer
-          id={lightbox.id}
-          kind={lightbox.kind === "image" ? "image" : "video"}
-          label={fileLabel(lightbox)}
-          fileName={attachmentFileName(lightbox)}
-          preview={lightbox.kind === "image" ? lightbox.url : undefined}
-          onClose={() => setLightbox(null)}
-        />
+        <GalleryItemViewer item={lightbox} onClose={() => setLightbox(null)} />
       )}
     </>
   );
 }
 
+/** A photo or video from a gallery, opened large. */
+export function GalleryItemViewer({
+  item,
+  onClose,
+}: {
+  item: GalleryItem;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const image = item.kind === "image";
+  return (
+    <AttachmentViewer
+      id={item.id}
+      kind={image ? "image" : "video"}
+      label={fileLabel(item, t)}
+      fileName={attachmentFileName(item)}
+      preview={image ? item.url : undefined}
+      onClose={onClose}
+    />
+  );
+}
+
 /** A blur-up image thumbnail with its origin tag; click → lightbox. */
-function GalleryThumb({
+export function GalleryThumb({
   item,
   onOpen,
 }: {
@@ -200,7 +216,7 @@ function GalleryThumb({
   const t = useT();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const label = fileLabel(item);
+  const label = fileLabel(item, t);
   const captured = formatTimestamp(item.created_at, { style: "long", t });
 
   if (failed) {
@@ -216,10 +232,7 @@ function GalleryThumb({
       type="button"
       onClick={onOpen}
       disabled={!loaded}
-      aria-label={t("thread.openGalleryPhotoAria", {
-        source: sourceLabel(item.source).toLowerCase(),
-        when: captured,
-      })}
+      aria-label={t("thread.openGalleryPhotoAria", { when: captured })}
       className="group relative block aspect-square overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {!loaded && (
@@ -240,18 +253,18 @@ function GalleryThumb({
         )}
       />
       <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-        {sourceLabel(item.source)}
+        {sourceLabel(item.source, t)}
       </span>
     </button>
   );
 }
 
 /** A file row (name, origin, size, date) with a signed-URL download. */
-function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: () => void }) {
+export function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: () => void }) {
   const t = useT();
   const size = formatBytes(item.size_bytes);
   const video = mmsMediaKind(item.content_type) === "video";
-  const label = item.file_name ?? (video ? t("thread.mediaVideo") : fileLabel(item));
+  const label = fileLabel(item, t);
   const className = "flex w-full items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover";
   const inner = (
     <>
@@ -261,7 +274,7 @@ function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: () => voi
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-foreground">{label}</span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">
-          {sourceLabel(item.source)}
+          {sourceLabel(item.source, t)}
           {size ? `, ${size}` : ""},{" "}
           <Timestamp at={item.created_at} style="short" />
         </span>
@@ -382,7 +395,7 @@ export function AttachmentsClump({
   enabled?: boolean;
 }) {
   const t = useT();
-  const gallery = useAttachmentGallery(conversationId, enabled);
+  const gallery = useAttachmentGallery({ conversationId }, enabled);
   const items = useMemo(() => flattenPages(gallery.data), [gallery.data]);
   const hasMore = gallery.hasNextPage ?? false;
 

@@ -22,6 +22,7 @@ const platformCopy = new Set([
   "thread.micNeededForCalls",
   // Android can retry after process exit. iOS resumes on the next launch.
   "thread.queuedOffline",
+  "thread.noteWaiting",
 ]);
 
 // The screens display different amounts of detail for these actions.

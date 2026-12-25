@@ -15,6 +15,7 @@ export const LAYOUT_PANEL_IDS = [
   "unassigned",
   "waiting",
   "tasks",
+  "money_owed",
   "outstanding_quotes",
   "recent_calls",
   "response_time",
@@ -63,7 +64,7 @@ const MEASURES: readonly LayoutPanelId[] = [
 /**
  * The page nobody has arranged: "Chase these" (only there because the member
  * asked to be reminded), then the queues in the order the urgency rule gives
- * with the first one wide, then quotes and recent calls. The measures come
+ * with the first one wide, then money owed, quotes and recent calls. The measures come
  * last, so the first waiting customer is not pushed below the fold.
  */
 export function defaultDashboardLayout(
@@ -77,6 +78,7 @@ export function defaultDashboardLayout(
     panels: [
       { id: "follow_ups", size: "two_thirds" },
       ...queues,
+      { id: "money_owed", size: "two_thirds" },
       { id: "outstanding_quotes", size: "two_thirds" },
       { id: "recent_calls", size: "third" },
       ...MEASURES.map((id): LayoutEntry => ({ id, size: "third" })),

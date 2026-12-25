@@ -38,10 +38,6 @@ class NoticeGuardTest {
                 "the action is 'Load' on a data-saver prompt: neither an Undo nor an Open",
             ),
             GuardException(
-                "features/thread/AttachmentsGalleryScreen.kt", toastRule, 1,
-                "a plain failure report from a full-screen viewer that has no snackbar host",
-            ),
-            GuardException(
                 "ui/common/VoicemailTranscript.kt", toastRule, 1,
                 "'copied' feedback from a long press inside a row, no host in reach",
             ),
@@ -60,12 +56,13 @@ class NoticeGuardTest {
     }
 
     private fun deleteExceptions() = listOf(
+        undoable("features/calls/CallDetailScreen.kt", 2),
         undoable("features/calls/CallsScreen.kt", 2),
-        undoable("features/tasks/Planner.kt", 1),
+        undoable("features/tasks/Planner.kt", 2),
         undoable("features/thread/ThreadController.kt", 3),
         GuardException(
-            "features/tasks/TaskEditor.kt", deleteRule, 1,
-            "TaskDetailScreen asks before it calls this when the task has notes or files, and a plain one goes at once",
+            "features/tasks/TaskEditor.kt", deleteRule, 2,
+            "TaskDetailScreen asks before a task with notes or files goes, and a line taken off a checklist carries Undo",
         ),
         GuardException(
             "features/foryou/ForYouTab.kt", deleteRule, 1,

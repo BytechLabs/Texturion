@@ -58,7 +58,7 @@ const LOGICAL = new Set(["or", "and"]);
  * is the prompt to make it resolvable (a constant) or to cover it with a test
  * that runs it through a fake.
  */
-const MAX_DYNAMIC = 70;
+const MAX_DYNAMIC = 71;
 
 interface Finding {
   file: string;

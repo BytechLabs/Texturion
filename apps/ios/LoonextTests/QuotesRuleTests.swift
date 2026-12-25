@@ -128,4 +128,51 @@ final class QuotesRuleTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - D221: following a quote through
+
+    private func quote(_ json: String) throws -> Quote {
+        try JSONDecoder().decode(Quote.self, from: Data(json.utf8))
+    }
+
+    func testAYesStaysInSightUntilItsWorkHasADay() throws {
+        let row = #"{"id":"q1","status":"accepted","expires_at":"\#(future)","task":{"id":"t1","booked":%@}}"#
+        XCTAssertTrue(quoteIsWorthShowing(try quote(String(format: row, "false")), now: now))
+        XCTAssertFalse(quoteIsWorthShowing(try quote(String(format: row, "true")), now: now))
+    }
+
+    func testAQuoteSaysWhoItIsFor() throws {
+        let read = try quote(#"{"id":"q1","contact":{"name":"Maria Alvarez","phone_e164":"+14155550123"}}"#)
+        XCTAssertEqual(read.contact?.name, "Maria Alvarez")
+        XCTAssertNil(read.task)
+    }
+
+    func testAnAmountGoesBackIntoTheFieldTheWaySomebodyTypesIt() {
+        XCTAssertEqual(typedAmount(45_000), "450")
+        XCTAssertEqual(typedAmount(45_005), "450.05")
+    }
+
+    func testTheTimelineSaysWhatHappenedToAQuote() {
+        func line(_ type: String, by actor: String? = nil, figure: Bool = true) -> String {
+            var payload: [String: JSONValue] = ["quote_id": .string("q1")]
+            if figure {
+                payload["amount_cents"] = .number(48_000)
+                payload["currency"] = .string("usd")
+                payload["description"] = .string("Replace the water heater")
+            }
+            return eventLine(
+                ConversationEvent(
+                    id: "e1", conversation_id: "c1", actor_user_id: actor, type: type, payload: .object(payload),
+                    created_at: "2026-12-24T12:00:00Z"
+                ),
+                memberNames: ["u1": "Dana"],
+                contactName: "Maria"
+            )
+        }
+        let agreed = "\(formatMoneyIn(48_000, .usd, audience: .usd)), Replace the water heater"
+        XCTAssertEqual(line("quote_sent", by: "u1"), "Dana sent a quote: \(agreed)")
+        XCTAssertEqual(line("quote_declined"), "They said no to the quote: \(agreed)")
+        XCTAssertEqual(line("quote_declined", by: "u1"), "Dana marked the quote declined: \(agreed)")
+        XCTAssertEqual(line("quote_acceptance_reverted", by: "u1", figure: false), "Dana reopened the quote")
+    }
 }

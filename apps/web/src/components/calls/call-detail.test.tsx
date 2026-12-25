@@ -21,7 +21,13 @@ vi.mock("@/lib/api/tasks", () => ({ useSourceTasks: () => ({ data: { data: [] } 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
-vi.mock("@/components/calls/call-actions", () => ({ CallActions: () => null }));
+vi.mock("@/components/calls/call-actions", () => ({
+  CallActionsMenu: ({ actions }: { actions: { id: string }[] }) => <p>menu:{actions.map((action) => action.id).join(",")}</p>,
+  useCallActions: () => ({
+    actions: ["call-back", "text", "contact", "block"].map((id) => ({ id, label: `do-${id}`, group: "primary", allowed: true })),
+    dialogs: null,
+  }),
+}));
 vi.mock("@/components/calls/voicemail-player", () => ({
   VoicemailPlayer: () => <p>voicemail-player</p>,
 }));
@@ -97,6 +103,12 @@ describe(CallDetail, () => {
     expect(html).toContain(t("shell.endedLabel"));
     expect(html).toContain(`${t("recordMenu.copyNumber")}: (613) 555-1000`);
     expect(html).toContain("select-all");
+  });
+
+  it("puts reaching the caller on the page and the rest in the menu", () => {
+    const html = shown({ data: detail() });
+    for (const id of ["call-back", "text", "contact"]) expect(html).toContain(`do-${id}</button>`);
+    expect(html).toContain("menu:block</p>");
   });
 
   it("CD-3: keeps the page when a background refresh fails", () => {

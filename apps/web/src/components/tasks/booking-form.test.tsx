@@ -24,16 +24,16 @@ const booked = (id: string, date: string): PlannerBooking =>
 const week: PlannerWeek = {
   today: "2026-12-22",
   days: DAYS,
-  people: ["sam", "mia"].map((id) => ({ id, name: id === "sam" ? "Sam" : "Mia", hours: {}, own_hours: false, days: usual })),
-  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, minutes: null, assignee_ids: ["mia"], customer_text: null }],
+  people: ["sam", "mia"].map((id) => ({ id, name: id === "sam" ? "Sam" : "Mia", hours: {}, own_hours: false, time_off: [], days: usual })),
+  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, repeats: false, minutes: null, assignee_ids: ["mia"], customer_text: null }],
   bookings: [booked("b1", "2026-12-23"), booked("b2", "2026-12-24")],
   more_tasks: false,
 };
 
-function open(start: BookingStart, customer_text: PlannerTask["customer_text"] = null) {
+function open(start: BookingStart, customer_text: PlannerTask["customer_text"] = null, repeats = false) {
   const onBook = vi.fn();
   const onRemove = vi.fn();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text }] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={vi.fn()} /></Dialog></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text, repeats }] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={vi.fn()} /></Dialog></QueryClientProvider>);
   return { onBook, onRemove };
 }
 
@@ -158,8 +158,22 @@ describe("booking a task", () => {
   it("removes one booking or all of them", () => {
     const { onRemove } = open({ booking: week.bookings[0] });
     press("Remove");
-    expect(onRemove).toHaveBeenLastCalledWith([week.bookings[0]]);
+    expect(onRemove).toHaveBeenLastCalledWith([week.bookings[0]], false);
     press("Remove all 2");
-    expect(onRemove).toHaveBeenLastCalledWith(week.bookings);
+    expect(onRemove).toHaveBeenLastCalledWith(week.bookings, false);
+  });
+
+  it("changes the visits after this one only when asked, and only for a task that repeats", () => {
+    open({ booking: week.bookings[0] });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    cleanup();
+    const { onBook, onRemove } = open({ booking: week.bookings[0] }, null, true);
+    press("Save");
+    expect(onBook.mock.lastCall?.[0]).not.toHaveProperty("later");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Change the later visits too" }));
+    press("Save");
+    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ later: true }), expect.anything());
+    press("Remove");
+    expect(onRemove).toHaveBeenLastCalledWith([week.bookings[0]], true);
   });
 });

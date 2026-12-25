@@ -199,7 +199,13 @@ describe("customer texts are never read for references (#690)", () => {
         }
       },
     );
-    expect(users.toSorted()).toEqual(["conversations.ts", "task-activity.ts", "tasks.ts"]);
+    expect(users.toSorted()).toEqual(["conversations.ts", "messages.ts", "task-activity.ts", "tasks.ts"]);
+  });
+
+  it("in messages.ts the call sits where a note is changed", () => {
+    const calls = src("messages.ts").split("syncReferences(c");
+    expect(calls).toHaveLength(2);
+    expect(calls[0].lastIndexOf("async function changeNote(")).toBe(calls[0].lastIndexOf("async function "));
   });
 
   it("in conversations.ts the call sits in the note handler and nowhere near a send", () => {

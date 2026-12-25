@@ -130,9 +130,9 @@ export const keys = {
       [companyId, "conversations", "pinned-messages", conversationId] as const,
     events: (companyId: string, conversationId: string) =>
       [companyId, "conversations", "events", conversationId] as const,
-    /** The attachments gallery — union of message + note + task media (§5.2). */
-    attachments: (companyId: string, conversationId: string) =>
-      [companyId, "conversations", "attachments", conversationId] as const,
+    /** The attachments gallery of a conversation or a customer, by that id (§5.2). */
+    attachments: (companyId: string, scopeId: string) =>
+      [companyId, "conversations", "attachments", scopeId] as const,
   },
 
   /** Root for every message thread in the company. */
@@ -260,12 +260,14 @@ export const keys = {
   // the outstanding queue, so the two lists are keyed separately - sending a
   // draft has to invalidate both.
   quotes: {
+    all: (companyId: string) => [companyId, "quotes"] as const,
     forConversation: (companyId: string, conversationId: string) =>
       [companyId, "quotes", "conversation", conversationId] as const,
     outstanding: (companyId: string) => [companyId, "quotes", "outstanding"] as const,
   },
 
   payments: {
+    owed: (companyId: string) => [companyId, "payments", "owed"] as const,
     requests: (companyId: string, conversationId: string) =>
       [companyId, "payments", "requests", conversationId] as const,
     account: (companyId: string) => ["payments", "account", companyId] as const,

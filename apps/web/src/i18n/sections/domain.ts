@@ -234,6 +234,7 @@ export const domainEn = {
    */
   and: "and",
   numberAccessAdmins: "Admins reach every number",
+  numberAccessCanRead: "Can read",
   numberAccessCanText: "Can text",
   numberAccessHidden: "Hidden",
   numberAccessNoMatchThem: "This number has rules, and none of them include them",
@@ -533,6 +534,7 @@ export const domainFr: Translated<typeof domainEn> = {
 
   and: "et",
   numberAccessAdmins: "Les administrateurs peuvent utiliser tous les numéros",
+  numberAccessCanRead: "Peut lire",
   numberAccessCanText: "Peut texter",
   numberAccessHidden: "Masqué",
   numberAccessNoMatchThem: "Ce numéro a des règles, et aucune n'inclut cette personne",

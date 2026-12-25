@@ -23,12 +23,14 @@ final class TeamSectionTests: XCTestCase {
         """
     }
 
-    private func invite(_ id: String, _ email: String, _ role: String, expires: String, note: String? = nil) -> String {
+    private func invite(
+        _ id: String, _ email: String, _ role: String, expires: String, note: String? = nil, kind: String = "email"
+    ) -> String {
         let said = note.map { "\"\($0)\"" } ?? "null"
         return """
         {"id":"\(id)","company_id":"c1","invited_by":"u1","email":"\(email)","role":"\(role)",\
         "expires_at":"\(expires)","created_at":"\(ago(100))","note":\(said),\
-        "allowed_actions":["revoke","resend"]}
+        "allowed_actions":["revoke","resend"],"kind":"\(kind)"}
         """
     }
 
@@ -65,8 +67,10 @@ final class TeamSectionTests: XCTestCase {
                     "i1", "casey@example.com", "member", expires: ago(-120),
                     note: "You'll be on the Birch Lane job with Sam."
                 ),
+                invite("i3", "", "member", expires: ago(-160), kind: "link"),
                 invite("i2", "books@example.com", "bookkeeper", expires: ago(30)),
             ]),
+            "GET /v1/numbers/access/newcomer": numbers([("n1", "Main office", "text"), ("n2", "Emergency", "text")]),
             "GET /v1/company/ownership": #"{"owner_member_id":"m1","i_am_owner":true,"can_offer":true}"#,
             "GET /v1/sessions": page(
                 [device("s1", "ios", "Loonext/1", home, 0, current: true)]
@@ -99,6 +103,54 @@ final class TeamSectionTests: XCTestCase {
         "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}
         """
         return try JSONDecoder().decode(CompanyView.self, from: Data(json.utf8))
+    }
+
+    func testALinkInviteAsksForNoEmailAndANewOneBringsItsLink() async throws {
+        let link = "https://app.example.test/invite/" + String(repeating: "A", count: 43)
+        let made = String(invite("i3", "", "member", expires: ago(-160), kind: "link").dropLast())
+            + ",\"email_sent\":false,\"link\":\"\(link)\"}"
+        let server = AnsweringServer(["POST /v1/invites": made, "POST /v1/invites/i3/resend": made])
+        let repo = scope(server, role: MemberRole.owner).repo
+
+        let invite = try await repo.createInvite("c1", email: nil, role: MemberRole.member)
+        XCTAssertTrue(invite.isLink)
+        XCTAssertEqual(invite.link, link)
+        let resent = try await repo.resendInvite("c1", inviteId: "i3")
+        XCTAssertEqual(resent.link, link)
+    }
+
+    private func numbers(_ levels: [(id: String, label: String, level: String)]) -> String {
+        let rows = levels.enumerated().map { index, number in
+            """
+            {"phone_number_id":"\(number.id)","number_e164":"+1415556010\(index)","label":"\(number.label)",\
+            "level":"\(number.level)","decided_by":"unruled","principal":null}
+            """
+        }
+        return "{\"user_id\":\"u3\",\"numbers\":[\(rows.joined(separator: ","))]}"
+    }
+
+    func testOnePersonsNumbersAndAnInvitesAreSaved() async throws {
+        let server = AnsweringServer([
+            "GET /v1/numbers/access/newcomer": numbers([("n1", "Main office", "text"), ("n2", "Emergency", "text")]),
+            "PUT /v1/numbers/n1/access/people/u3": #"{"phone_number_id":"n1","user_id":"u3","level":"none"}"#,
+            "PATCH /v1/invites/i1": invite("i1", "casey@example.com", "member", expires: ago(-120)),
+        ])
+        let repo = scope(server, role: MemberRole.owner).repo
+
+        let rows = try await repo.newcomerNumbers("c1", role: MemberRole.member).with(["n2": "none"])
+        XCTAssertEqual(rows.map(\.level), ["text", "none"])
+        XCTAssertEqual(rows.first?.label, "Main office")
+        try await repo.setMemberNumber("c1", userId: "u3", numberId: "n1", level: "none")
+        try await repo.changeInviteNumbers("c1", inviteId: "i1", numbers: ["n2": "none"])
+    }
+
+    func testAPersonsNumbersInBothThemes() async throws {
+        let member = try JSONDecoder().decode(Member.self, from: Data(person("3", "Jo Painter", "member").utf8))
+        let path = "GET /v1/numbers/access/explain/u3"
+        let answer = numbers([("n1", "Main office", "text"), ("n2", "Emergency", "none")])
+        try await keepPictures("person numbers", height: 420, answers: [path: answer], until: path) { server in
+            MemberNumbersSheet(scope: scope(server, role: MemberRole.owner), member: member, name: "Jo Painter")
+        }
     }
 
     func testTheTeamPageInBothThemes() async throws {

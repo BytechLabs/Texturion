@@ -1247,6 +1247,31 @@ describe("POST /v1/conversations/:id/notes", () => {
     expect(bump.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
 
+  it("answers with the first note when a phone sends the same one again (D224)", async () => {
+    const sb = memberStub();
+    sb.on("GET", "/rest/v1/conversations", () => [conversationRow()]);
+    sb.on("POST", "/rest/v1/messages", () =>
+      Response.json({ code: "23505", message: "duplicate key" }, { status: 409 }),
+    );
+    sb.on("GET", "/rest/v1/messages", () => [noteRow()]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/notes`, {
+      method: "POST",
+      companyId: COMPANY_ID,
+      headers: { "Idempotency-Key": "note-1" },
+      body: { body: "Customer prefers mornings" },
+    });
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ id: NOTE_ID });
+    expect(sb.find("POST", "/rest/v1/messages")[0].body).toMatchObject({ idempotency_key: "note-1" });
+    const [lookup] = sb.find("GET", "/rest/v1/messages");
+    expect(lookup.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(lookup.url.searchParams.get("sent_by_user_id")).toBe(`eq.${auth.subject}`);
+    expect(sb.find("PATCH", "/rest/v1/conversations")).toHaveLength(0);
+  });
+
   it("reads the references out of a note that has a hash, after it is saved (#690)", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/conversations", () => [conversationRow()]);

@@ -80,8 +80,10 @@ function crew(options: { role?: string; line?: NumberAccessLevel } = {}): Supaba
 function visitor(options: {
   resolved?: Record<string, unknown>;
   taskTrashed?: boolean;
+  conversationTrashed?: boolean;
   customerLocale?: string;
   notes?: Record<string, unknown>[];
+  comments?: Record<string, unknown>[];
   files?: Record<string, unknown>[];
   /** #581/9: bytes already spent this period, to drive the download cap. */
   egressUsedBytes?: number;
@@ -108,15 +110,15 @@ function visitor(options: {
   ]);
   sb.on("GET", "/rest/v1/tasks", (call) => {
     const query = call.url.searchParams;
-    const checksTrash = query.get("deleted_at") === "is.null" &&
-      query.get("conversations.deleted_at") === "is.null" &&
-      query.get("select")?.includes("conversations!inner(");
-    return options.taskTrashed && checksTrash ? [] : [{
+    return options.taskTrashed && query.get("deleted_at") === "is.null" ? [] : [{
       id: TASK_ID,
       contact: options.customerLocale ? { locale: options.customerLocale } : null,
-      conversations: null,
+      conversations: options.conversationTrashed
+        ? { deleted_at: "2026-08-09T00:00:00Z", purged_at: null, contact: null }
+        : null,
     }];
   });
+  sb.on("GET", "/rest/v1/task_comments", () => options.comments ?? []);
   sb.on("GET", "/rest/v1/messages", () =>
     options.notes ?? [
       { id: NOTE_ID, work_phase: "after", created_at: "2026-08-08T15:00:00Z" },
@@ -201,8 +203,7 @@ describe("minting a link (#294)", () => {
     ).toBe("job_photos.shared");
   });
 
-  it("replaces the previous link rather than leaving two alive", async () => {
-    // Two live links to the same photos is two things to remember to revoke.
+  it("leaves an earlier link working, since the customer may hold it", async () => {
     const sb = crew();
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -213,7 +214,7 @@ describe("minting a link (#294)", () => {
 
     expect(
       sb.find("POST", "/rest/v1/rpc/api_revoke_public_links_for_subject"),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
   });
 
   it("refuses a job that is not this workspace's, before minting anything", async () => {
@@ -404,8 +405,23 @@ describe("who may share a job's photos (#294)", () => {
 });
 
 describe("what the customer's page contains (#294)", () => {
-  it("does not read or sign photos for a trashed job", async () => {
-    const sb = visitor({ taskTrashed: true });
+  it("shows the photos on a task nobody texted about, which are on its comments", async () => {
+    const sb = visitor({
+      notes: [],
+      comments: [{ id: NOTE_ID, work_phase: "before", created_at: "2026-08-08T09:00:00Z" }],
+    });
+    stubFetch(sb.route);
+
+    const res = await publicApp.request(`/photos/${TOKEN}`, {}, env);
+
+    const body = await res.json<{ photos: { work_phase: string | null }[] }>();
+    expect(body.photos.map((photo) => photo.work_phase)).toEqual(["before"]);
+    const files = sb.find("GET", "/rest/v1/attachments")[0].url.searchParams;
+    expect(files.get("owner_type")).toBe("in.(note,task_comment)");
+  });
+
+  it.each(["taskTrashed", "conversationTrashed"] as const)("does not read or sign photos: %s", async (trashed) => {
+    const sb = visitor({ [trashed]: true });
     stubFetch(sb.route);
 
     const res = await publicApp.request(`/photos/${TOKEN}`, {}, env);

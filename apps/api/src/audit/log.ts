@@ -44,6 +44,10 @@ export type AuditAction =
   | "member.invited"
   | "member.invite_revoked"
   | "member.invite_resent"
+  | "member.invite_link_made"
+  | "member.invite_role_changed"
+  | "member.invite_numbers_changed"
+  | "member.number_changed"
   | "member.joined"
   | "member.role_changed"
   // #538: the member took powers off THEMSELVES. Distinct from
@@ -183,6 +187,10 @@ export type AuditAction =
   | "payments.account_connected"
   | "payments.request_sent"
   | "payments.request_cancelled"
+  // D228: money taken by hand, and taking that back.
+  | "payments.paid_by_hand"
+  | "payments.marked_unpaid"
+  | "payments.amount_owed"
   // #404: actions taken by a PLATFORM operator rather than by anyone in the
   // workspace — the support fixes that used to be hand-written SQL leaving no
   // trace at all. They carry a null actor (the schema's system-actor slot) and

@@ -98,6 +98,7 @@ enum DomainStrings {
             "domain.spamWhyCount": "{count} messages since it was marked",
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Can text",
+            "domain.numberAccessCanRead": "Can read",
             "domain.numberAccessNoteOnly": "Read and notes only",
             "domain.numberAccessHidden": "Hidden",
             "domain.numberAccessRuleNamingYou": "A rule naming you",
@@ -570,6 +571,7 @@ enum DomainStrings {
             "domain.spamWhyCount": "{count} messages depuis le marquage",
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Peut texter",
+            "domain.numberAccessCanRead": "Peut lire",
             "domain.numberAccessNoteOnly": "Consultation et notes seulement",
             "domain.numberAccessHidden": "Masqué",
             "domain.numberAccessRuleNamingYou": "Une règle qui vous nomme",

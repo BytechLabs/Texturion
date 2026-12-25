@@ -31,16 +31,15 @@ import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ConnectionWatch
 import com.loonext.android.core.realtime.RealtimeClient
 import com.loonext.android.core.update.UpdateRepository
-import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.contacts.MultipartClient
 import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.features.tasks.TaskMutations
-import com.loonext.android.features.tasks.TaskNoteUploads
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.Outbox
 import com.loonext.android.features.thread.OutboxCoordinator
 import com.loonext.android.features.thread.OutboxWork
+import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.QueuedSend
 import com.loonext.android.push.APP_ORIGIN
 import com.loonext.android.push.ChannelIds
@@ -128,13 +127,14 @@ class AppGraph(
         supabaseUrl = supabaseUrl,
         publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
     )
-    val api = ApiClient(
+    val api: ApiClient = ApiClient(
         http = http,
         baseUrl = apiUrl,
         sessionStore = sessionStore,
         supabaseAuth = supabaseAuth,
         offlineReads = offlineReads,
         isOffline = { connectionWatch.offline.value },
+        savedTicks = { outbox.savedTicks() },
     )
     /**
      * #339: the public update policy. Its own client-free repository on
@@ -190,15 +190,14 @@ class AppGraph(
     val forYouRepo = ForYouRepository(api)
     val inboxRepo = InboxRepository(api)
     val tasksRepo = TasksRepository(api)
-    internal val taskNoteUploads = TaskNoteUploads(
-        appScope, app, ComposerDrafts(app), TaskMutations(api), MultipartClient(api, apiUrl),
-    )
     val contactsRepo = ContactsRepository(api)
     val notificationsRepo = NotificationsRepository(api)
     val searchRepo = SearchRepository(api)
-    val outbox = OutboxCoordinator(
+    val outbox: OutboxCoordinator = OutboxCoordinator(
         store = Outbox(app),
         repository = MessagingRepository(api),
+        tasks = TaskMutations(api),
+        files = MultipartClient(api, apiUrl),
         activeUserId = { sessionStore.current()?.userId },
         locale = ::outboxLocale,
         notice = ::showOutboxNotice,
@@ -252,7 +251,6 @@ class AppGraph(
         SessionEnded.onEnded {
             storeCache.clear()
             notificationsReadState.clear()
-            appScope.launch(Dispatchers.Main.immediate) { taskNoteUploads.clear() }
             // #183 part 3: tear down the Connected-Apps account so the
             // "Call/Text with Loonext" rows leave with the session.
             runCatching {
@@ -265,7 +263,7 @@ class AppGraph(
                 outbox.store.clear()
                 val manager = NotificationManagerCompat.from(app)
                 rows.forEach { row ->
-                    manager.cancel(outboxNoticeTag(row.conversationId), PUSH_NOTIFICATION_ID)
+                    manager.cancel(noticeTag(row), PUSH_NOTIFICATION_ID)
                 }
             }
         }
@@ -335,17 +333,28 @@ class AppGraph(
     private suspend fun outboxLocale(): String =
         UiLocale.resolve(prefs.uiLocale.first(), UiLocale.deviceTag(), prefs.workspaceLocale.first())
 
+    private fun noticeTag(row: QueuedSend): String = outboxNoticeTag(row.conversationId.ifEmpty { row.taskId.orEmpty() })
+
     private suspend fun showOutboxNotice(row: QueuedSend) {
-        if (PushHooks.foregroundConversationId == row.conversationId) return
+        val inThread = row.conversationId.isNotEmpty() && row.taskId == null
+        if (inThread && PushHooks.foregroundConversationId == row.conversationId) return
         val locale = outboxLocale()
-        val link = Uri.parse("$APP_ORIGIN/inbox").buildUpon().appendPath(row.conversationId).build()
+        val link = Uri.parse(APP_ORIGIN).buildUpon()
+            .appendPath(if (inThread) "inbox" else "tasks")
+            .apply { (if (inThread) row.conversationId else row.taskId)?.let(::appendPath) }
+            .build()
+        val (title, body) = when (row.kind) {
+            QueuedKind.TEXT -> "thread.outboxNotSent" to "thread.outboxNoticeBody"
+            QueuedKind.NOTE -> "thread.outboxNoteNotSaved" to "thread.outboxNoteNoticeBody"
+            QueuedKind.DONE, QueuedKind.CHECKLIST -> "thread.outboxTickNotSaved" to "thread.outboxTickNoticeBody"
+        }
         runCatching {
             postPushNotification(app, PushContent(
                 kind = null,
-                title = AppStrings.translate(locale, "thread.outboxNotSent"),
-                body = AppStrings.translate(locale, "thread.outboxNoticeBody"),
+                title = AppStrings.translate(locale, title),
+                body = AppStrings.translate(locale, body),
                 url = link.toString(),
-                tag = outboxNoticeTag(row.conversationId),
+                tag = noticeTag(row),
                 channelId = ChannelIds.MESSAGES,
             ), onlyAlertOnce = true)
         }

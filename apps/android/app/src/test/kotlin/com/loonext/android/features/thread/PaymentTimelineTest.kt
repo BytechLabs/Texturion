@@ -4,6 +4,7 @@ import com.loonext.android.core.model.ConversationEvent
 import java.io.File
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -142,19 +143,33 @@ class PaymentTimelineTest {
 
     @Test
     fun `each payment line is the shared wording, with the amount in it`() {
-        assertEquals("Dana asked for \$250: Deposit", line("payment_requested"))
-        assertEquals("They paid \$250: Deposit", line("payment_paid"))
-        assertEquals("Dana called off the \$250 request: Deposit", line("payment_cancelled"))
-        assertEquals("\$250 went back to them: Deposit", line("payment_refunded"))
-        assertEquals("Their bank pulled back \$250: Deposit", line("payment_disputed"))
+        assertEquals("Dana asked for \$250, Deposit", line("payment_requested"))
+        assertEquals("They paid \$250, Deposit", line("payment_paid"))
+        assertEquals("Dana called off the \$250 request, Deposit", line("payment_cancelled"))
+        assertEquals("\$250 went back to them, Deposit", line("payment_refunded"))
+        assertEquals("Their bank pulled back \$250, Deposit", line("payment_disputed"))
     }
 
     @Test
-    fun `a description nobody typed leaves no dangling dash`() {
+    fun `money written down by hand names who did it, and how it was paid`() {
+        fun said(type: String, vararg extra: Pair<String, JsonPrimitive>, locale: String = "en"): String {
+            val event = paymentEvent(type, 45_000, "usd", null)
+            return eventLine(event.copy(actor_user_id = "u1", payload = JsonObject(event.payload + extra)), NAMES, CONTACT, locale = locale)
+        }
+        val cash = "paid_by" to JsonPrimitive("cash")
+        assertEquals("Dana recorded a \$450 payment, cash", said("payment_paid", cash))
+        assertTrue(said("payment_paid", cash, locale = "fr-CA").endsWith("comptant"))
+        assertEquals("They paid \$450", said("payment_paid", "paid_by" to JsonPrimitive("card")))
+        assertEquals("Dana noted that \$450 is owed", said("payment_requested", "written_down" to JsonPrimitive(true)))
+        assertEquals("Dana marked \$450 as not paid", said("payment_requested", "reopened" to JsonPrimitive(true)))
+    }
+
+    @Test
+    fun `a description nobody typed leaves no dangling comma`() {
         // `payment_cancelled` carries no description at all today, and the ask
         // sheet does not require one — so the empty string is the ordinary
         // case, not an edge case. An unconditional suffix renders "They paid
-        // $250 — " with the sentence trailing off.
+        // $250, " with the sentence trailing off.
         assertEquals("They paid \$250", line("payment_paid", description = ""))
         assertEquals("They paid \$250", line("payment_paid", description = "   "))
         assertEquals("Dana called off the \$250 request", line("payment_cancelled", description = null))

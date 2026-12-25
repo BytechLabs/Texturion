@@ -47,6 +47,8 @@ struct TaskFieldActions {
     var openCustomer: (@MainActor () -> Void)?
     var openConversation: (@MainActor () -> Void)?
     var setReminder: (@MainActor (Bool) -> Void)?
+    /// Left out once there is a checklist, and before the task exists.
+    var addChecklist: (@MainActor () -> Void)?
     let setAddress: @MainActor (String) -> Void
     let setNotes: @MainActor (String) -> Void
     let setPriority: @MainActor (TaskPriority) -> Void
@@ -325,6 +327,11 @@ struct TaskFields: View {
 
     private var offers: some View {
         WrappingRows(spacing: 8) {
+            if let addChecklist = actions.addChecklist {
+                Button(action: addChecklist) {
+                    TaskAddLabel(title: text("contactsTasks.checklist"), icon: "checklist")
+                }
+            }
             if values.due == nil, isBooked {
                 Button { sheet = .due } label: {
                     TaskAddLabel(title: text("contactsTasks.dueDate"), icon: "calendar")

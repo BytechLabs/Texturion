@@ -1,5 +1,7 @@
 import { lookupAreaCode } from "@loonext/shared";
 
+import type { DestinationClock } from "@/lib/api/types";
+
 export { normalizeNanpInput } from "@loonext/shared";
 
 /** Format a partial NANP entry, preserving input that needs correction. */
@@ -73,6 +75,25 @@ export function destinationLocalClock(
   } catch {
     return null;
   }
+}
+
+/**
+ * Whose clock a text sent later is set by: the customer's own time zone when we
+ * have it, then their area code, as the server decides it.
+ */
+export function composeDestinationClock(
+  e164: string,
+  contactTimezone: string | null | undefined,
+): DestinationClock | null {
+  const local = destinationLocalClock(e164);
+  const timezone = contactTimezone ?? lookupAreaCode(e164)?.timezone;
+  if (!timezone || (!contactTimezone && !local)) return null;
+  return {
+    timezone,
+    source: contactTimezone ? "contact" : "area_code",
+    local_hour: local?.hour ?? 0,
+    quiet: local?.quiet ?? false,
+  };
 }
 
 /**

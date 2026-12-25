@@ -1,12 +1,18 @@
 import Foundation
 import Observation
 
+/// D224: what a row in the outbox is.
+enum QueuedKind: String, Codable, CaseIterable, Sendable {
+    case text, note, done, checklist
+}
+
 /// An outgoing message is saved before contacting the server. A refusal blocks
 /// the row. A lost response leaves it queued with the original idempotency key.
 struct QueuedSend: Codable, Equatable, Identifiable, Sendable {
     /// Also the idempotency key: one identity for the life of this message.
     let localId: String
     let companyId: String
+    /// Empty for a task that has no conversation.
     let conversationId: String
     let body: String
     /// ISO-8601, when the person actually pressed send.
@@ -40,7 +46,21 @@ struct QueuedSend: Codable, Equatable, Identifiable, Sendable {
     /// Saved-reply attribution for delayed sends.
     var templateId: String? = nil
     var templateEdited: Bool? = nil
+    /// Nil for a text, which is what every row was before notes and ticks were kept too.
+    var kind: QueuedKind? = nil
+    /// The task a note is about, or the one that was ticked.
+    var taskId: String? = nil
+    /// The message a task was made from. Its tick is kept on the message.
+    var messageId: String? = nil
+    var done: Bool? = nil
+    /// What changed on the task's checklist.
+    var checklist: ChecklistChange? = nil
+    var mentionUserIds: [String]? = nil
+    var workPhase: String? = nil
+    /// The note is on the server. `media` is the files it still waits for.
+    var savedNoteId: String? = nil
 
+    var what: QueuedKind { kind ?? .text }
     var id: String { localId }
 }
 
@@ -48,12 +68,17 @@ struct QueuedSend: Codable, Equatable, Identifiable, Sendable {
 struct QueuedMedia: Codable, Equatable, Sendable {
     let fileName: String
     let contentType: String
+    /// What the person's own file is called. Only a note's files show it.
+    var name: String? = nil
 }
 
-/// Bytes on their way to disk — the composer's StagedPhoto, minus its identity.
+/// A file on its way to our own storage: a small photo in hand, or one already on disk.
 struct OutboxMediaBytes: Sendable {
     let contentType: String
-    let bytes: Data
+    var bytes = Data()
+    /// Copied as it is, so ten big files never sit in memory together.
+    var file: URL? = nil
+    var name: String? = nil
 }
 
 /// How long a queued message keeps sending itself before it stops and asks.
@@ -140,6 +165,20 @@ final class Outbox {
         return write(rows)
     }
 
+    /// Lets a row that was turned down be tried again, because somebody asked for it.
+    func release(_ localId: String) -> QueuedSend? {
+        guard var row = all().first(where: { $0.localId == localId }) else { return nil }
+        row.blocked = false
+        row.lastError = nil
+        // Photos whose files are gone are dropped HERE rather than at flush, because the row
+        // said so and this is the person taking it up. Leaving them on would make the next
+        // flush refuse for the same reason and the button do nothing.
+        row.media = row.media.filter { readMedia(localId, $0) != nil }
+        // They have been told it is old and chose to send it, so it must not stop again for that.
+        row.staleAcknowledged = true
+        return put(row) ? row : nil
+    }
+
     /// Drops the row AND the photos it owned — nothing outlives its message.
     func remove(_ localId: String) {
         if write(all().filter { $0.localId != localId }) {
@@ -164,6 +203,19 @@ final class Outbox {
         revision += 1
     }
 
+    /// The ticks the server has not heard about, for what the app reads meanwhile.
+    func savedTicks(of userId: String?) -> [SavedTick] {
+        guard let userId else { return [] }
+        return all()
+            .filter { ($0.what == .done || $0.what == .checklist) && !$0.blocked && $0.ownerUserId == userId }
+            .map {
+                SavedTick(
+                    taskId: $0.taskId, messageId: $0.messageId, done: $0.done == true,
+                    at: $0.createdAt, checklist: $0.checklist
+                )
+            }
+    }
+
     /// Everything queued for one thread, oldest first (the timeline order).
     func forConversation(_ conversationId: String) -> [QueuedSend] {
         all()
@@ -180,7 +232,8 @@ final class Outbox {
     /// would leave a row pointing at photos that do not exist — a message that
     /// can never be sent as written, which is the worse of the two.
     ///
-    /// Composer limits keep this synchronous write to three files of 1 MB each.
+    /// Composer limits keep this synchronous write to three files of 1 MB each, and copying a
+    /// file inside the app's own container moves no bytes.
     func saveMedia(_ localId: String, _ items: [OutboxMediaBytes]) -> [QueuedMedia] {
         let dir = directory(for: localId)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -189,8 +242,13 @@ final class Outbox {
             // input (it can carry path separators) and is never shown here.
             let name = "\(index).bin"
             do {
-                try item.bytes.write(to: dir.appendingPathComponent(name))
-                return QueuedMedia(fileName: name, contentType: item.contentType)
+                let target = dir.appendingPathComponent(name)
+                if let file = item.file {
+                    try FileManager.default.copyItem(at: file, to: target)
+                } else {
+                    try item.bytes.write(to: target)
+                }
+                return QueuedMedia(fileName: name, contentType: item.contentType, name: item.name)
             } catch {
                 return nil
             }
@@ -255,10 +313,10 @@ private func agedOut(_ item: QueuedSend, _ now: Date) -> Bool {
 /// The three answers a flush can get, which is the distinction #234 turns on.
 enum SendOutcome: Equatable, Sendable {
     case sent
-    /// The server answered no. Not retried automatically.
-    case refused(String)
+    /// The server answered no. Not retried automatically. `progress` is the row as the send left it.
+    case refused(String, progress: QueuedSend? = nil)
     /// We never got an answer. Stays queued.
-    case unreachable(String)
+    case unreachable(String, progress: QueuedSend? = nil)
 }
 
 /// What one flush attempt did, so the caller can refresh exactly what changed.
@@ -290,6 +348,8 @@ final class OutboxFlusher {
     /// #228: the reader's language, for the one sentence this class writes.
     private let currentLocale: () -> String?
     private let onBlocked: (QueuedSend) -> Void
+    /// A text goes stale. What somebody did on a task stays true.
+    private let agesOut: Bool
     private var isFlushing = false
 
     init(
@@ -298,12 +358,14 @@ final class OutboxFlusher {
         locale: String? = nil,
         currentLocale: (() -> String?)? = nil,
         onBlocked: @escaping (QueuedSend) -> Void = { _ in },
+        agesOut: Bool = true,
         send: @escaping (QueuedSend) async -> SendOutcome
     ) {
         self.outbox = outbox
         self.now = now
         self.currentLocale = currentLocale ?? { locale }
         self.onBlocked = onBlocked
+        self.agesOut = agesOut
         self.send = send
     }
 
@@ -322,7 +384,7 @@ final class OutboxFlusher {
                 continue
             }
             // Old enough that sending it is a decision rather than a delivery.
-            if !item.staleAcknowledged, agedOut(item, now()) {
+            if agesOut, !item.staleAcknowledged, agedOut(item, now()) {
                 var stale = item
                 stale.blocked = true
                 stale.lastError = AppStrings.translate(currentLocale(), "thread.outboxStale")
@@ -338,21 +400,23 @@ final class OutboxFlusher {
             case .sent:
                 outbox.remove(item.localId)
                 result.sent.append(item.localId)
-            case .refused(let message):
+            case .refused(let message, let progress):
                 // An answer. Stop retrying and let the row explain itself.
-                var updated = item
+                let now = progress ?? item
+                var updated = now
                 updated.attempts += 1
                 updated.lastError = message
                 updated.blocked = true
-                if outbox.replaceIfUnchanged(item, with: updated) {
+                if outbox.replaceIfUnchanged(now, with: updated) {
                     result.blocked.append(item.localId)
                     onBlocked(updated)
                 }
-            case .unreachable(let message):
-                var updated = item
+            case .unreachable(let message, let progress):
+                let now = progress ?? item
+                var updated = now
                 updated.attempts += 1
                 updated.lastError = message
-                if outbox.replaceIfUnchanged(item, with: updated) {
+                if outbox.replaceIfUnchanged(now, with: updated) {
                     result.stillQueued.append(item.localId)
                 }
                 // Stop the pass: the network is down for this one, so it is

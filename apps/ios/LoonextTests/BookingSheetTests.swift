@@ -20,7 +20,8 @@ final class BookingSheetTests: XCTestCase {
                 PlannerTask(
                     id: "t1", title: "Swap the water heater", due: nil, done: false, booked: false, minutes: nil,
                     assignee_ids: ["Sam"],
-                    customer_text: CustomerText(customer: "Maria Alvarez", on: true, from: "2026-12-24T12:00")
+                    customer_text: CustomerText(customer: "Maria Alvarez", on: true, from: "2026-12-24T12:00"),
+                    repeats: true
                 ),
             ],
             bookings: ["Dana", "Sam"].map {
@@ -34,7 +35,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(taskId: "t1", date: "2026-12-29"),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _ in },
+                onRemove: { _, _ in },
                 onOpenTask: { _ in }
             )
         }
@@ -44,7 +45,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(booking: week.bookings[0]),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _ in },
+                onRemove: { _, _ in },
                 onOpenTask: { _ in }
             )
         }

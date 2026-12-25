@@ -21,6 +21,8 @@ import com.loonext.android.core.model.ReinstateResult
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberHoldings
 import com.loonext.android.core.model.MemberNumberAccess
+import com.loonext.android.core.model.NewcomerNumbers
+import com.loonext.android.core.model.NumberAccessExplanation
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.Usage
@@ -343,6 +345,16 @@ class SettingsRepository(
     suspend fun memberNumberAccess(companyId: String, userId: String): MemberNumberAccess =
         api.get("/v1/numbers/access/explain/$userId", companyId = companyId)
 
+    /** D235: what somebody joining in [role] would reach, before anything is chosen for them. */
+    suspend fun newcomerNumbers(companyId: String, role: String): List<NumberAccessExplanation> =
+        api.get<NewcomerNumbers>("/v1/numbers/access/newcomer", query = mapOf("role" to role), companyId = companyId).numbers
+
+    suspend fun setMemberNumber(companyId: String, userId: String, numberId: String, level: String) {
+        api.put<JsonObject, Map<String, String>>(
+            "/v1/numbers/$numberId/access/people/$userId", mapOf("level" to level), companyId = companyId,
+        )
+    }
+
     /**
      * #286: what I reach, and why — INCLUDING the numbers I do not.
      *
@@ -624,23 +636,32 @@ class SettingsRepository(
      */
     suspend fun createInvite(
         companyId: String,
-        email: String,
+        /** Null makes a link to pass on instead of an email. */
+        email: String?,
         role: String,
         note: String? = null,
+        numbers: Map<String, String> = emptyMap(),
     ): Invite =
         api.post(
             "/v1/invites",
             buildJsonObject {
-                put("email", email)
+                email?.let { put("email", it) }
                 put("role", role)
                 note?.trim()?.takeIf { it.isNotEmpty() }?.let { put("note", it) }
+                if (numbers.isNotEmpty()) put("numbers", JsonObject(numbers.mapValues { JsonPrimitive(it.value) }))
             },
             companyId = companyId,
         )
 
-    suspend fun resendInvite(companyId: String, inviteId: String) {
-        api.post<Invite>("/v1/invites/$inviteId/resend", companyId = companyId)
-    }
+    suspend fun resendInvite(companyId: String, inviteId: String): Invite =
+        api.post("/v1/invites/$inviteId/resend", companyId = companyId)
+
+    /** The role somebody will join with. */
+    suspend fun changeInviteRole(companyId: String, inviteId: String, role: String): Invite =
+        api.patch("/v1/invites/$inviteId", mapOf("role" to role), companyId = companyId)
+
+    suspend fun changeInviteNumbers(companyId: String, inviteId: String, numbers: Map<String, String>): Invite =
+        api.patch("/v1/invites/$inviteId", mapOf("numbers" to numbers), companyId = companyId)
 
     /** The signed-in person's own open invites, from every company. */
     suspend fun myInvites(): Page<Invite> = api.get("/v1/invites/mine", companyId = null)

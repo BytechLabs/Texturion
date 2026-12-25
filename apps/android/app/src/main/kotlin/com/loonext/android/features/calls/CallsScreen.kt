@@ -18,10 +18,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import com.loonext.android.ui.common.CallActionId
-import com.loonext.android.ui.common.CallActionsInput
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
-import com.loonext.android.ui.common.callActions
 import com.loonext.android.ui.common.rememberExactTime
 import com.loonext.android.ui.common.visible
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -96,7 +94,6 @@ import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Me
-import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
@@ -110,11 +107,7 @@ import com.loonext.android.features.contacts.device.DialerCandidate
 import com.loonext.android.features.contacts.device.MatchSource
 import com.loonext.android.features.contacts.device.rankDialerCandidates
 import com.loonext.android.features.contacts.device.deviceDialerCandidates
-import com.loonext.android.features.settings.TrashSource
-import com.loonext.android.features.settings.TrashSourceDialog
 import com.loonext.android.BuildConfig
-import com.loonext.android.features.tasks.NewTaskSheet
-import com.loonext.android.features.tasks.newTaskFromCall
 import com.loonext.android.telephony.CallPhase
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.telephony.SoftphoneStatus
@@ -173,6 +166,21 @@ internal data class CallsLog(
     val calls: List<Call>,
     val nextCursor: String?,
 )
+
+private fun callsLogKey(companyId: String, filter: CallsFilter, phoneLineId: String?, reason: String? = null): String =
+    CacheKeys.calls(
+        companyId,
+        filter.filterKey + reason?.let { ":$it" }.orEmpty() + phoneLineId?.let { "/line/$it" }.orEmpty(),
+    )
+
+/** Changes the call logs already read, so a call deleted on its own page is gone from them too. */
+internal fun editCallLogs(cache: StoreCache, companyId: String, phoneLineId: String? = null, edit: (List<Call>) -> List<Call>) {
+    CallsFilter.entries.forEach { filter ->
+        val key = callsLogKey(companyId, filter, phoneLineId)
+        val cached = cache.flowOf<CallsLog>(key).value ?: return@forEach
+        cache.put(key, cached.copy(calls = edit(cached.calls)))
+    }
+}
 
 /**
  * First-page fetch that MERGES with already-cached deeper pages: the fresh
@@ -261,8 +269,6 @@ fun CallsScreen(
     var dialerOpen by rememberSaveable { mutableStateOf(false) }
     var dialerPrefill by rememberSaveable { mutableStateOf("") }
     var addContactPrefill by rememberSaveable { mutableStateOf<String?>(null) }
-    // #734: the call whose "Make a task" sheet is open (from the row's menu).
-    var taskCall by remember { mutableStateOf<Call?>(null) }
     val contactsRepo = remember(graph) { com.loonext.android.core.data.ContactsRepository(graph.api) }
     val scope = rememberCoroutineScope()
 
@@ -302,10 +308,7 @@ fun CallsScreen(
     // to a previously-used filter) paints instantly from StoreCache while the
     // first page revalidates silently; only a never-fetched filter may show
     // the loading state.
-    fun logKey(filter: CallsFilter, reason: String? = null): String = CacheKeys.calls(
-        companyId,
-        filter.filterKey + reason?.let { ":$it" }.orEmpty() + phoneLineId?.let { "/line/$it" }.orEmpty(),
-    )
+    fun logKey(filter: CallsFilter, reason: String? = null) = callsLogKey(companyId, filter, phoneLineId, reason)
     val cacheKey = logKey(filter, reason)
     val state = rememberCacheFirst(
         cache = graph.storeCache,
@@ -378,18 +381,8 @@ fun CallsScreen(
     }.collectAsStateWithLifecycle()
     val textBackOn = (settingsCompany ?: me.company)?.mctb_enabled == true
 
-    val canDelete = canDeleteRecords(
-        me.memberships.firstOrNull { it.company_id == companyId }?.role,
-    )
     val snackbar = remember { SnackbarHostState() }
-    var deletingCall by remember(companyId) { mutableStateOf<Call?>(null) }
-    fun editLogs(edit: (List<Call>) -> List<Call>) {
-        CallsFilter.entries.forEach { f ->
-            val key = logKey(f)
-            val cached = graph.storeCache.flowOf<CallsLog>(key).value ?: return@forEach
-            graph.storeCache.put(key, cached.copy(calls = edit(cached.calls)))
-        }
-    }
+    fun editLogs(edit: (List<Call>) -> List<Call>) = editCallLogs(graph.storeCache, companyId, phoneLineId, edit)
     fun say(
         text: String,
         undoLabel: String? = null,
@@ -446,22 +439,18 @@ fun CallsScreen(
         }
     }
 
-    // #734: Message opens the conversation, or starts a new text to the number.
-    fun messageCall(call: Call) {
-        val conversationId = call.conversation_id
-        val number = call.caller_e164?.takeIf { it.isNotBlank() }
-        when {
-            conversationId != null -> openConversation(conversationId)
-            number != null -> onComposeTo(number)
-        }
-    }
-    // Call back goes through the dialer prefilled with the number.
-    fun callBack(call: Call) {
-        call.caller_e164?.takeIf { it.isNotBlank() }?.let { number ->
-            dialerPrefill = number.filter { it.isDigit() }
-            dialerOpen = true
-        }
-    }
+    val callRecord = rememberCallRecordActions(
+        graph, companyId, me,
+        CallRecordRoutes(
+            openConversation = openConversation,
+            composeTo = onComposeTo,
+            openContact = onOpenContact,
+            openCall = onOpenCall,
+            delete = ::delete,
+            say = { say(it) },
+            onContactAdded = { refreshKey++ },
+        ),
+    )
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -604,41 +593,18 @@ fun CallsScreen(
                                                     // opens the call's details, never the conversation.
                                                     onOpen = { onOpenCall(call.call_session_id) },
                                                     onRowAction = { rowAction ->
-                                                        when (rowAction) {
-                                                            CallRowAction.MESSAGE -> messageCall(call)
-                                                            CallRowAction.CALL_BACK -> callBack(call)
-                                                        }
+                                                        callRecord.perform(
+                                                            when (rowAction) {
+                                                                CallRowAction.MESSAGE -> CallActionId.TEXT
+                                                                CallRowAction.CALL_BACK -> CallActionId.CALL_BACK
+                                                            },
+                                                            call,
+                                                        )
                                                     },
                                                     // #712: the call's one action list. The row's more button
                                                     // and its long-press both draw it.
-                                                    actions = callActions(
-                                                        CallActionsInput(
-                                                            hasConversation = call.conversation_id != null,
-                                                            hasContact = call.contact_id != null,
-                                                            callerE164 = call.caller_e164,
-                                                            hasVoicemail = call.outcome == CallOutcome.VOICEMAIL &&
-                                                                (call.voicemail_seconds ?: 0) > 0,
-                                                            canDelete = canDelete,
-                                                            canMakeTask = call.outcome == CallOutcome.ANSWERED &&
-                                                                call.conversation_id != null,
-                                                            canOpenDetails = true,
-                                                            allowedActions = call.allowed_actions,
-                                                        ),
-                                                    ),
-                                                    onAction = { actionId ->
-                                                        when (actionId) {
-                                                            CallActionId.CONTACT ->
-                                                                call.contact_id?.let(onOpenContact)
-                                                            CallActionId.ADD_CONTACT ->
-                                                                addContactPrefill = call.caller_e164
-                                                            CallActionId.TASK -> taskCall = call
-                                                            CallActionId.DETAILS -> onOpenCall(call.call_session_id)
-                                                            CallActionId.CALL_BACK -> callBack(call)
-                                                            CallActionId.TEXT -> messageCall(call)
-                                                            CallActionId.DELETE_VOICEMAIL -> delete(call, voicemail = true)
-                                                            CallActionId.DELETE_CALL -> deletingCall = call
-                                                        }
-                                                    },
+                                                    actions = callRecord.of(call),
+                                                    onAction = { actionId -> callRecord.perform(actionId, call) },
                                                 )
                                                 if (index < calls.lastIndex) RowDivider()
                                             }
@@ -759,19 +725,7 @@ fun CallsScreen(
         )
     }
 
-    deletingCall?.let { call ->
-        TrashSourceDialog(
-            repository = repo.deletion,
-            companyId = companyId,
-            id = call.id,
-            source = TrashSource.CALL,
-            onDismiss = { deletingCall = null },
-            onConfirm = { includeTasks ->
-                deletingCall = null
-                delete(call, voicemail = false, includeTasks = includeTasks)
-            },
-        )
-    }
+    CallRecordDialogs(graph, companyId, callRecord)
     if (dialerOpen) {
         DialerSheet(
             manager = manager,
@@ -817,25 +771,6 @@ fun CallsScreen(
         )
     }
 
-    taskCall?.let { picked ->
-        picked.conversation_id?.let { conversationId ->
-            NewTaskSheet(
-                graph = graph,
-                companyId = companyId,
-                start = remember(picked) {
-                    newTaskFromCall(
-                        callerName = callerDisplayName(picked, logLocale),
-                        conversationId = conversationId,
-                        callId = picked.id,
-                        sessionId = null,
-                        voicemail = null,
-                        locale = logLocale,
-                    )
-                },
-                onDismiss = { taskCall = null },
-            )
-        }
-    }
     addContactPrefill?.let { prefill ->
         CreateContactSheet(
             mutations = remember(graph) { ContactMutations(graph.api, BuildConfig.API_URL) },

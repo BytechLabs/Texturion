@@ -692,7 +692,7 @@ function ThreadLoaded({
       {/* The attachments gallery (§5.2) — one surface, opened from the
           thread-header overflow or the panel's "View all attachments" row. */}
       <AttachmentsGallery
-        conversationId={conversationId}
+        scope={{ conversationId }}
         open={galleryOpen}
         onOpenChange={setGalleryOpen}
         contactName={contactDisplayName(conversation.contact)}

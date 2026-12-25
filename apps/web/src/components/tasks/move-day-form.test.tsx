@@ -20,20 +20,20 @@ const booked = (id: string, task_id: string, assignee_id: string) =>
   ({ id, task_id, assignee_id, date: "2026-12-08", start: "09:00", end: "11:00", warning: null });
 const week: PlannerWeek = {
   today: "2026-12-07", days: DAYS, more_tasks: false,
-  people: ["Mia", "Sam"].map((name) => ({ id: name.toLowerCase(), name, hours: {}, own_hours: false, days: usual })),
+  people: ["Mia", "Sam"].map((name) => ({ id: name.toLowerCase(), name, hours: {}, own_hours: false, time_off: [], days: usual })),
   tasks: ["paint", "sink"].map((id) => ({
-    id, title: id, due: null, done: false, booked: true, minutes: null, assignee_ids: [], customer_text: null,
+    id, title: id, due: null, done: false, booked: true, repeats: false, minutes: null, assignee_ids: [], customer_text: null,
   })),
   bookings: [booked("b1", "paint", "sam"), booked("b2", "sink", "mia")],
 };
 const save = [{ id: "b1", task_id: "paint", assignee_id: "sam", date: "2026-12-09", start: "09:00", end: "11:00" }];
 const visit = { task_id: "paint", title: "Paint the hall", date: "2026-12-09", start: "09:00", end: "11:00", assignee_ids: ["sam"], warning: null };
 
-function open() {
+function open(shown = week) {
   const onMove = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Dialog open><MoveDayForm week={week} date="2026-12-08" saving={false} onMove={onMove} /></Dialog>
+      <Dialog open><MoveDayForm week={shown} date="2026-12-08" saving={false} onMove={onMove} /></Dialog>
     </QueryClientProvider>,
   );
   return onMove;
@@ -55,6 +55,12 @@ describe("moving a day", () => {
     expect(button(/December 9/).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(button("Move"));
     expect(onMove).toHaveBeenCalledWith({ save, remove: [], texts: ["paint"] }, "Moved to Wed, Dec 9.");
+  });
+
+  it("starts with the one person who is off that day", async () => {
+    const away = { ...usual, "2026-12-08": { ...usual["2026-12-08"], off: true } };
+    open({ ...week, people: week.people.map((person) => (person.id === "sam" ? { ...person, days: away } : person)) });
+    await waitFor(() => expect(asked()).toMatchObject({ from: "2026-12-08", person: "sam" }));
   });
 
   it("asks again for another day, and can leave the customers alone", async () => {

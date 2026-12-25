@@ -933,3 +933,38 @@ describe("#237 a reminder for a job that is no longer booked", () => {
     );
   });
 });
+
+it("sends the photos a scheduled text was written with", async () => {
+  const media = [{ storage_path: `${COMPANY_ID}/files/0`, content_type: "image/jpeg", size_bytes: 9, sha256: "a" }];
+  const { sb, fires } = harness({ due: [scheduledRow({ media })] });
+  const sent: { media_urls?: string[] }[] = [];
+  stubFetch(async (url, request) => {
+    if (url.pathname.startsWith("/storage/v1/object/sign/mms-media/")) {
+      return Response.json({ signedURL: `${url.pathname.replace("/storage/v1", "")}?token=t` });
+    }
+    if (url.href === "https://api.telnyx.com/v2/messages") {
+      sent.push(await request.json());
+      return Response.json({ data: { id: "telnyx-scheduled-photo" } });
+    }
+    return undefined;
+  }, sb.route);
+
+  const summary = await runScheduledSendJob(env, NOW);
+
+  expect(summary.sent).toBe(1);
+  expect(fires[0]).toMatchObject({ p_segments_estimate: 3 });
+  expect(sent[0].media_urls).toEqual([expect.stringContaining(`${COMPANY_ID}/files/0`)]);
+});
+
+it("leaves a text waiting when its photos cannot be reached", async () => {
+  const media = [{ storage_path: `${COMPANY_ID}/files/0`, content_type: "image/jpeg", size_bytes: 9, sha256: "a" }];
+  const { sb, fires } = harness({ due: [scheduledRow({ media })] });
+  stubFetch(
+    async (url) =>
+      url.pathname.startsWith("/storage/") ? Response.json({ message: "down" }, { status: 500 }) : undefined,
+    sb.route,
+  );
+
+  await expect(runScheduledSendJob(env, NOW)).rejects.toThrow(/1 of 1 failed/);
+  expect(fires).toHaveLength(0);
+});

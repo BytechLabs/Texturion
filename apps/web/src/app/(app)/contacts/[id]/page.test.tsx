@@ -443,7 +443,7 @@ describe("/contacts/[id] sections (#740)", () => {
     conversations: "conversation-row",
     calls: "No calls yet",
     tasks: "No tasks yet",
-    files: "Photos and files shared",
+    files: "Photos and files from",
   };
 
   it("offers every section as a tab, on a phone and on a desktop", () => {

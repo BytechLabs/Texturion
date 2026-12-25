@@ -16,6 +16,7 @@ import type { Translate } from '@/i18n/provider';
 import { ApiError } from "@/lib/api/error";
 import {
   scheduledActionAllowed,
+  scheduledMediaLabel,
   scheduledQuietHour,
   useCancelScheduledMessage,
   useScheduledMessages,
@@ -94,6 +95,7 @@ function ScheduledRow({
   const held = row.status === "held";
   const holdText = scheduledHoldText(row.held_reason_key, row.held_reason, t);
   const canEdit = scheduledActionAllowed(row, "edit");
+  const mediaLabel = scheduledMediaLabel(row);
 
   async function save(patch: { body?: string; send_at?: string; quiet_hours_confirmed?: boolean }) {
     try {
@@ -141,8 +143,9 @@ function ScheduledRow({
             {held ? t("tasks.scheduledWaiting") : sendAtLabel(row, t)}
           </span>
           {". "}
-          {row.body}
+          {row.body || mediaLabel}
         </button>
+        {row.body && mediaLabel && <p className="mt-0.5">{mediaLabel}</p>}
         {/* The reason, in ONE sentence chosen by the shared module. Not
             paraphrased here: three clients paraphrasing one sentence is how one
             of them ends up saying nothing at all.
@@ -210,8 +213,8 @@ function ScheduledRow({
         confirmLabel={t("common.save")}
         tone="default"
         pending={update.isPending}
-        confirmDisabled={!draft?.trim()}
-        onConfirm={() => { if (draft) void save({ body: draft }); }}
+        confirmDisabled={!draft?.trim() && mediaLabel === null}
+        onConfirm={() => { if (draft !== null) void save({ body: draft }); }}
       >
         <Textarea
           aria-label={t("thread.scheduledEditText")}

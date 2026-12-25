@@ -148,7 +148,12 @@ data class NumberAccess(
     val role: String? = null,
     val level: String? = null,
     val user_ids: List<String> = emptyList(),
+    /** D235: whoever was given a level of their own on top of that. */
+    val people: List<NumberAccessPerson> = emptyList(),
 )
+
+@Serializable
+data class NumberAccessPerson(val user_id: String, val level: String)
 
 // ---------------------------------------------------------------------------
 // 10DLC registration (GET /v1/registration — O/A additionally receive `data`)
@@ -160,6 +165,8 @@ object RegistrationStatus {
     const val PENDING = "pending"
     const val APPROVED = "approved"
     const val REJECTED = "rejected"
+    /** The carriers stopped a registration they had approved. */
+    const val SUSPENDED = "suspended"
 }
 
 @Serializable

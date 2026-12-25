@@ -33,6 +33,12 @@ describe("email link confirmation", () => {
     });
   });
 
+  it("takes somebody who signed up from an invite link back to it", async () => {
+    const link = `/invite/${"A".repeat(43)}`;
+    const result = await confirm("signup", `${ORIGIN}${link}`);
+    expect(result.headers.get("location")).toBe(`${ORIGIN}${link}`);
+  });
+
   it("confirms an invite and redirects to its acceptance page", async () => {
     const result = await confirm("invite", INVITE_PATH);
     expect(result.headers.get("location")).toBe(`${ORIGIN}${INVITE_PATH}?setup=password`);

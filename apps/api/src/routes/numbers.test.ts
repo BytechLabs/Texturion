@@ -1912,6 +1912,86 @@ describe("GET /v1/numbers/access/explain/:userId (#348)", () => {
   });
 });
 
+describe("one person's numbers (D235)", () => {
+  const NUMBER_ID = "aaaaaaaa-0000-4000-8000-0000000000d7";
+  const SAM = "bbbbbbbb-0000-4000-8000-0000000000d1";
+  const MIA = "bbbbbbbb-0000-4000-8000-0000000000d2";
+  const url = `/v1/numbers/${NUMBER_ID}/access`;
+
+  function withNumber(rules: [kind: string, principal: string | null, level: string][] = []) {
+    const harness = buildHarness();
+    harness.rest.table("audit_log");
+    harness.rest.insert("phone_numbers", {
+      id: NUMBER_ID, company_id: COMPANY_ID, status: "active", country: "US", number_e164: "+12125559107",
+    });
+    for (const [principal_kind, principal, level] of rules) {
+      harness.rest.insert("number_access", {
+        company_id: COMPANY_ID, phone_number_id: NUMBER_ID, principal_kind, principal, level,
+      });
+    }
+    return harness;
+  }
+
+  const puts = (level: string) => ({
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level }),
+  });
+
+  it("changes one person and says which number in the history", async () => {
+    const harness = withNumber();
+    const asked = vi.fn((_args: unknown) => "ok");
+    harness.rest.rpc("api_set_member_number", asked);
+    const res = await harness.request(`${url}/people/${SAM}`, puts("none"));
+    await expect(res.json()).resolves.toEqual({ phone_number_id: NUMBER_ID, user_id: SAM, level: "none" });
+    expect(asked.mock.calls[0][0]).toEqual({
+      p_company_id: COMPANY_ID, p_user_id: SAM, p_phone_number_id: NUMBER_ID, p_level: "none",
+    });
+    expect(harness.rest.rows("audit_log")).toMatchObject([
+      { action: "member.number_changed", after: { number: "+12125559107", level: "none" } },
+    ]);
+  });
+
+  it.each([
+    ["number_not_found", 404], ["person_not_found", 404], ["has_every_number", 409],
+  ])("says no to %s", async (outcome, status) => {
+    const harness = withNumber();
+    harness.rest.rpc("api_set_member_number", () => outcome);
+    const res = await harness.request(`${url}/people/${SAM}`, puts("note"));
+    expect(res.status).toBe(status);
+    expect(harness.rest.rows("audit_log")).toEqual([]);
+  });
+
+  it("is for whoever manages numbers", async () => {
+    const harness = withNumber();
+    harness.state.role = "member";
+    const res = await harness.request(`${url}/people/${SAM}`, puts("none"));
+    expect(res.status).toBe(403);
+  });
+
+  it.each([
+    ["everybody but Sam", [["all", null, "text"], ["user", SAM, "none"]],
+      { access: "everyone", people: [{ user_id: SAM, level: "none" }] }],
+    ["members with notes, Mia in full", [["role", "member", "note"], ["user", MIA, "text"]],
+      { access: "role", role: "member", level: "note", people: [{ user_id: MIA, level: "text" }] }],
+    ["two people at different levels", [["user", SAM, "note"], ["user", MIA, "text"]],
+      { access: "users", user_ids: [SAM, MIA], level: "note",
+        people: [{ user_id: SAM, level: "note" }, { user_id: MIA, level: "text" }] }],
+    ["nobody left", [["user", SAM, "none"]], { access: "role", role: "admin", level: "text" }],
+  ] as [string, [string, string | null, string][], unknown][])("tells the number's screen about %s", async (_, rules, shape) => {
+    const res = await withNumber(rules).request(url);
+    await expect(res.json()).resolves.toEqual(shape);
+  });
+
+  it("says what somebody new would start with", async () => {
+    const harness = withNumber();
+    harness.rest.rpc("number_access_for", (args) => {
+      expect(args).toEqual({ p_company_id: COMPANY_ID, p_role: "read_only" });
+      return [{ phone_number_id: NUMBER_ID, level: "text", decided_by: "unruled", principal: null }];
+    });
+    const res = await harness.request("/v1/numbers/access/newcomer?role=read_only");
+    await expect(res.json()).resolves.toMatchObject({ numbers: [{ number_e164: "+12125559107", level: "text" }] });
+  });
+});
+
 /**
  * #307 — a line's own identity, and what it inherits.
  *

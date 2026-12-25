@@ -446,6 +446,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approved",
         "settingsMore.regRejected" to "Rejected",
         "settingsMore.regInReview" to "In review",
+        "settingsMore.regSuspended" to "Stopped by the carriers",
+        "settingsMore.regSuspendedDetail" to "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+        "settingsMore.regSuspendedReason" to "What they told us: {reason}",
         "settingsMore.regApprovedOn" to "Approved {date}. You can text US customers.",
         "settingsMore.regLive" to "US texting is live.",
         "settingsMore.regDeactivated" to
@@ -762,6 +765,11 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviteEmailFailed" to
             "We couldn't email {email}. The invite link is copied, so you can send it " +
             "yourself.",
+        "settingsMore.emailOrLink" to "Leave it empty for a link you can text them.",
+        "settingsMore.adminNeedsEmail" to "Enter their email to invite an admin.",
+        "settingsMore.shareInviteLink" to "Share a link",
+        "settingsMore.newInviteLink" to "New link",
+        "settingsMore.inviteShareText" to "Join {company} on Loonext: {link}",
         "settingsMore.inviteSentTo" to "Invite sent to {email}.",
         "settingsMore.inviting" to "Inviting…",
         "settingsMore.invite" to "Invite",
@@ -778,10 +786,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviteResent" to "Invite resent.",
         "settingsMore.revoke" to "Cancel invite",
         "settingsMore.done" to "Done",
-        "settingsMore.memberNumbersTitle" to "Numbers {name} can reach",
-        "settingsMore.memberNumbersDesc" to
-            "What they can do on each number, and the rule that decided it.",
-        "settingsMore.memberAccessFailed" to "Couldn't load their access. Try again.",
+        "settingsMore.chooseNumbers" to "Choose numbers",
+        "settingsMore.memberNumbersTitle" to "Numbers {name} can use",
+        "settingsMore.memberNumbersDesc" to "Changes are saved as you make them.",
+        "settingsMore.numberAccessDiffers" to "Different for {names}.",
         "settingsMore.noNumbersInWorkspace" to "This workspace has no numbers yet.",
 
         // -- Saved replies ---------------------------------------------------
@@ -1702,6 +1710,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approuvé",
         "settingsMore.regRejected" to "Refusé",
         "settingsMore.regInReview" to "En révision",
+        "settingsMore.regSuspended" to "Arrêtée par les fournisseurs",
+        "settingsMore.regSuspendedDetail" to "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+        "settingsMore.regSuspendedReason" to "Leur explication : {reason}",
         "settingsMore.regApprovedOn" to
             "Approuvée le {date}. Vous pouvez texter vos clients américains.",
         "settingsMore.regLive" to "Les textos américains sont en service.",
@@ -2036,6 +2047,11 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviteEmailFailed" to
             "Nous n'avons pas pu écrire à {email}. Le lien d'invitation est copié, vous " +
             "pouvez l'envoyer vous-même.",
+        "settingsMore.emailOrLink" to "Laissez vide pour un lien à envoyer par texto.",
+        "settingsMore.adminNeedsEmail" to "Entrez son courriel pour inviter un administrateur.",
+        "settingsMore.shareInviteLink" to "Partager un lien",
+        "settingsMore.newInviteLink" to "Nouveau lien",
+        "settingsMore.inviteShareText" to "Rejoignez {company} sur Loonext : {link}",
         "settingsMore.inviteSentTo" to "Invitation envoyée à {email}.",
         "settingsMore.inviting" to "Invitation…",
         "settingsMore.invite" to "Inviter",
@@ -2053,12 +2069,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviteResent" to "Invitation renvoyée.",
         "settingsMore.revoke" to "Annuler l'invitation",
         "settingsMore.done" to "Terminé",
-        "settingsMore.memberNumbersTitle" to "Numéros que {name} peut joindre",
-        "settingsMore.memberNumbersDesc" to
-            "Ce que cette personne peut faire sur chaque numéro, et la règle qui " +
-            "l'a décidé.",
-        "settingsMore.memberAccessFailed" to
-            "Impossible de charger son accès. Réessayez.",
+        "settingsMore.chooseNumbers" to "Choisir les numéros",
+        "settingsMore.memberNumbersTitle" to "Numéros que {name} peut utiliser",
+        "settingsMore.memberNumbersDesc" to "Les changements sont enregistrés au fur et à mesure.",
+        "settingsMore.numberAccessDiffers" to "Différent pour {names}.",
         "settingsMore.noNumbersInWorkspace" to
             "Cet espace de travail n'a encore aucun numéro.",
 

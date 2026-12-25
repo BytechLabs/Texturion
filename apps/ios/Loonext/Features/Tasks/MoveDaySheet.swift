@@ -43,7 +43,10 @@ struct MoveDaySheet: View {
         self.bookings = bookings
         self.onIt = onIt
         self.isOnePerson = isOnePerson
-        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : nil))
+        // Somebody who is off that day is why the day is being moved.
+        let away = onIt.filter { $0.days[date]?.off == true }
+        let person = isOnePerson || (onIt.count > 1 && away.count == 1) ? (away.first ?? onIt[0]).id : nil
+        _ask = State(initialValue: DayMoveAsk(from: date, person: person))
     }
 
     private var going: String? { ask.giveTo ?? ask.person }

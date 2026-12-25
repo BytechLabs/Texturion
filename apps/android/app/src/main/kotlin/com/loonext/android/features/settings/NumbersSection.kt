@@ -646,6 +646,12 @@ private fun ReleaseNumberDialog(
 
 private enum class AccessMode { Everyone, MembersView, Admins, Users }
 
+private fun accessModeOf(access: NumberAccess): AccessMode = when (access.access) {
+    NumberAccessKind.EVERYONE -> AccessMode.Everyone
+    NumberAccessKind.ROLE -> if (access.role == MemberRole.ADMIN) AccessMode.Admins else AccessMode.MembersView
+    else -> AccessMode.Users
+}
+
 @Composable
 private fun NumberAccessDialog(
     scope: SettingsScope,
@@ -657,6 +663,7 @@ private fun NumberAccessDialog(
     var mode by remember { mutableStateOf(AccessMode.Everyone) }
     var level by remember { mutableStateOf(NumberAccessLevel.TEXT) }
     var pickedUserIds by remember { mutableStateOf(setOf<String>()) }
+    var differs by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
@@ -667,16 +674,12 @@ private fun NumberAccessDialog(
         loaded = LoadState.Loading
         loaded = try {
             val access = scope.repo.numberAccess(scope.companyId, number.id)
-            val members = scope.repo.members(scope.companyId)
-                .data.filter { it.deactivated_at == null && it.role == MemberRole.MEMBER }
-            mode = when {
-                access.access == NumberAccessKind.EVERYONE -> AccessMode.Everyone
-                access.access == NumberAccessKind.ROLE && access.role == MemberRole.ADMIN ->
-                    AccessMode.Admins
-
-                access.access == NumberAccessKind.ROLE -> AccessMode.MembersView
-                else -> AccessMode.Users
-            }
+            val active = scope.repo.members(scope.companyId).data.filter { it.deactivated_at == null }
+            // Whoever was given a level of their own from the Team page.
+            differs = active.filter { person -> access.people.any { it.user_id == person.user_id } }
+                .joinToString(", ") { it.display_name.ifBlank { AppStrings.translate(locale, "settingsMore.teammate") } }
+            val members = active.filter { it.role == MemberRole.MEMBER }
+            mode = accessModeOf(access)
             level = access.level ?: NumberAccessLevel.TEXT
             pickedUserIds = access.user_ids.toSet()
             LoadState.Ready(access to members)
@@ -712,6 +715,8 @@ private fun NumberAccessDialog(
                         val members = current.value.second
                         AccessModeOptions(
                             mode = mode,
+                            saved = accessModeOf(current.value.first),
+                            differs = differs,
                             onMode = { mode = it },
                             enabled = !pending,
                         )
@@ -779,6 +784,14 @@ private fun NumberAccessDialog(
                     val picked = pickedUserIds.intersect(activeMemberIds).toList()
                     if (mode == AccessMode.Users && picked.isEmpty()) {
                         error = AppStrings.translate(locale, "settingsMore.pickAtLeastOne")
+                        return@Button
+                    }
+                    // Saving who it already was would undo what was chosen for somebody on their own.
+                    val saved = ready.value.first
+                    val isSame = mode == accessModeOf(saved) &&
+                        (mode != AccessMode.Users || (level == saved.level && picked.toSet() == saved.user_ids.toSet()))
+                    if (isSame) {
+                        onDismiss()
                         return@Button
                     }
                     pending = true
@@ -855,25 +868,30 @@ private fun buildAccessBody(
 @Composable
 private fun AccessModeOptions(
     mode: AccessMode,
+    /** The one in force, which is where [differs] is said. */
+    saved: AccessMode,
+    differs: String,
     onMode: (AccessMode) -> Unit,
     enabled: Boolean,
 ) {
+    val but = if (differs.isEmpty() || saved == AccessMode.Users) "" else " " + t("settingsMore.numberAccessDiffers", "names" to differs)
+    fun detail(of: AccessMode, hint: String) = if (of == saved) hint + but else hint
     ChoiceCards(
         choices = listOf(
             Choice(
                 AccessMode.Everyone,
                 t("settingsMore.accessEveryone"),
-                t("settingsMore.accessEveryoneDetail"),
+                detail(AccessMode.Everyone, t("settingsMore.accessEveryoneDetail")),
             ),
             Choice(
                 AccessMode.MembersView,
                 t("settingsMore.accessMembersView"),
-                t("settingsMore.accessMembersViewDetail"),
+                detail(AccessMode.MembersView, t("settingsMore.accessMembersViewDetail")),
             ),
             Choice(
                 AccessMode.Admins,
                 t("settingsMore.accessAdmins"),
-                t("settingsMore.accessAdminsDetail"),
+                detail(AccessMode.Admins, t("settingsMore.accessAdminsDetail")),
             ),
             Choice(
                 AccessMode.Users,

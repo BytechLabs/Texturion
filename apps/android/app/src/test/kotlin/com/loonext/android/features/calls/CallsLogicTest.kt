@@ -318,10 +318,10 @@ class CallsLogicTest {
             CallRowAction.MESSAGE,
             callPrimaryAction(call(outcome = "missed", direction = "outbound", callerE164 = number)),
         )
-        // A caller we cannot reach gets none; a thread alone can still be messaged.
+        // A caller we cannot reach gets none; a thread alone can still be rung.
         assertNull(callPrimaryAction(call(outcome = "missed")))
         assertEquals(
-            CallRowAction.MESSAGE,
+            CallRowAction.CALL_BACK,
             callPrimaryAction(call(outcome = "missed").copy(conversation_id = "conv-1")),
         )
         // The spoken name is the same key on both, and carries whose it is.

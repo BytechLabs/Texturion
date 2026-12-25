@@ -21,6 +21,8 @@ struct TaskDetailView: View {
     @State private var linkRelation = TaskRelation.blockedBy
     /// Set when a note is posted, until the list has it and scrolls to it.
     @State private var isAwaitingPosted = false
+    /// The first line of a checklist is being written.
+    @State private var startsChecklist = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
@@ -74,6 +76,9 @@ struct TaskDetailView: View {
                 for await _ in await graph.realtime.reconnected() { model.refresh() }
             }
             .resyncOnForeground { model.refresh() }
+            .onChange(of: stillWaiting) { before, now in
+                if now < before { model.refresh() }
+            }
     }
 
     private func text(_ key: String) -> String {
@@ -136,6 +141,7 @@ struct TaskDetailView: View {
                             ReferenceChipRow(text: task.description).padding(.leading, 34)
                         }
                     }
+                    checklist(task)
                     if !task.isHidden { story(task) }
                 }
                 .padding(.horizontal, 18)
@@ -148,6 +154,9 @@ struct TaskDetailView: View {
                 guard isAwaitingPosted else { return }
                 isAwaitingPosted = false
                 withAnimation { proxy.scrollTo(taskId, anchor: .bottom) }
+            }
+            .onChange(of: waitingNotes.count) { before, now in
+                if now > before { withAnimation { proxy.scrollTo(taskId, anchor: .bottom) } }
             }
         }
     }
@@ -233,6 +242,7 @@ struct TaskDetailView: View {
             actions.openCustomer = { AppRouter.shared.openContactId = contactId }
         }
         guard !task.isHidden else { return actions }
+        if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         let booking = task.booking
         if booking != nil || !task.done {
@@ -252,6 +262,24 @@ struct TaskDetailView: View {
         return actions
     }
 
+    // MARK: - Checklist
+
+    private func hasChecklist(_ task: TaskDetail) -> Bool {
+        startsChecklist || !task.checklistLines.isEmpty
+    }
+
+    @ViewBuilder
+    private func checklist(_ task: TaskDetail) -> some View {
+        if hasChecklist(task) {
+            TaskChecklist(
+                lines: task.checklistLines,
+                isReadOnly: task.isHidden,
+                onChange: { model.changeChecklist($0) },
+                onRemove: { model.removeLine($0) }
+            )
+        }
+    }
+
     // MARK: - Where it came from and what happened
 
     @ViewBuilder
@@ -262,23 +290,40 @@ struct TaskDetailView: View {
         if !task.attachments.isEmpty {
             TaskFilesSection(
                 task: task,
-                mutations: model.mutations,
-                companyId: companyId,
+                model: model,
                 nameOf: { model.name(of: $0) },
-                onDelete: fileDeleter,
-                onError: { AppRouter.shared.say($0) }
+                canWrite: canWriteNotes
             )
         }
         if !model.links.isEmpty {
             TaskLinksSection(links: model.links, onRemove: { model.unlink($0) })
         }
         TaskActivitySection(model: model, me: me, onOpenConversation: onOpenConversation)
+        ForEach(waitingNotes) { row in
+            WaitingNoteText(
+                note: WaitingNote(row),
+                onRetry: { graph.outbox.retry(row.localId) },
+                onDelete: { graph.outbox.store.remove(row.localId) }
+            )
+            .padding(.leading, 34)
+        }
     }
 
-    private var fileDeleter: (@MainActor (TaskAttachmentItem) -> Void)? {
+    /// Notes on this task that this phone has kept and the server does not have yet.
+    private var waitingNotes: [QueuedSend] {
+        graph.outbox.store.all().filter {
+            $0.what == .note && $0.taskId == taskId && $0.ownerUserId == me.user_id
+        }
+    }
+
+    /// Goes down as a note, or a file of one, reaches the server.
+    private var stillWaiting: Int {
+        waitingNotes.reduce(0) { $0 + $1.media.count + ($1.savedNoteId == nil ? 1 : 0) }
+    }
+
+    private var canWriteNotes: Bool {
         let role = me.memberships.first { $0.company_id == companyId }?.role
-        guard MemberRole.has(role, Capability.conversationsNote) else { return nil }
-        return { file in Task { await model.deleteFile(file.id) } }
+        return MemberRole.has(role, Capability.conversationsNote)
     }
 
     private var sourceOpener: (@MainActor (TaskSourceLink) -> Void)? {
@@ -294,15 +339,12 @@ struct TaskDetailView: View {
 
     private func composer(_ task: TaskDetail) -> some View {
         TaskNoteComposer(
-            mutations: model.mutations,
-            multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore),
+            outbox: graph.outbox,
+            meUserId: me.user_id,
             companyId: companyId,
             conversationId: task.message_id == nil ? nil : task.conversation_id,
             taskId: taskId,
-            onPosted: {
-                isAwaitingPosted = true
-                model.refresh()
-            },
+            onKept: { isAwaitingPosted = true },
             referenceSearch: referenceSearchClosure(graph: graph, companyId: companyId)
         )
     }

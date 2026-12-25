@@ -239,10 +239,14 @@ final class AccessibilityAuditUITests: XCTestCase {
     private func evidencePlanner(_ theme: String) {
         let app = launchEvidence("planner", theme)
         defer { app.terminate() }
-        let hours = app.buttons["Hours for Sam Rivera"].firstMatch
+        let hours = app.buttons["Time off for Sam Rivera"].firstMatch
         XCTAssertTrue(hours.waitForExistence(timeout: 30))
         attach(app, "planner day", theme)
         hours.tap()
+        let weekly = app.buttons["Weekly hours"].firstMatch
+        XCTAssertTrue(weekly.waitForExistence(timeout: 10))
+        attach(app, "planner time off", theme)
+        weekly.tap()
         XCTAssertTrue(app.buttons["Use company hours"].firstMatch.waitForExistence(timeout: 10))
         attach(app, "planner hours", theme)
     }

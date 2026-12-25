@@ -23,6 +23,7 @@ data class MemberHoldings(
 data class Invite(
     val id: String,
     val company_id: String,
+    /** Empty while the invite is a link nobody has used. */
     val email: String,
     val role: String,
     val invited_by: String,
@@ -37,13 +38,21 @@ data class Invite(
      * edit path for them here or on the server.
      */
     val note: String? = null,
+    /** `link` for one the inviter passes on themselves; null from an older API. */
+    val kind: String? = null,
+    /** The link itself, only in the answer that made it: nothing can read it back later. */
+    val link: String? = null,
     /** POST /v1/invites only: false = send failed, fall back to Copy link. */
     val email_sent: Boolean? = null,
+    /** D235: what they can do on the numbers somebody chose for them, by number id. */
+    val numbers: Map<String, String> = emptyMap(),
     /** GET /v1/invites/mine only: inviting company's name for the banner. */
     val company_name: String? = null,
     /** #722: what this member may do to the invite now (revoke); null from an older API. */
     val allowed_actions: List<String>? = null,
-)
+) {
+    val isLink: Boolean get() = kind == "link"
+}
 
 /** POST /v1/invites/accept response (member row + company_id). */
 @Serializable

@@ -48,11 +48,6 @@ struct ThreadView: View {
                 let created = ThreadController(
                     repo: repo,
                     meApi: graph.meApi,
-                    uploader: NoteFileUploader(
-                        sessionStore: graph.sessionStore,
-                        meApi: graph.meApi,
-                        locale: appLocale
-                    ),
                     contacts: ContactMutations(
                         api: graph.api,
                         multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore)
@@ -60,6 +55,15 @@ struct ThreadView: View {
                     companyId: companyId,
                     conversationId: conversationId,
                     meUserId: me.user_id,
+                    tickTask: { taskId, messageId, done in
+                        try await graph.outbox.setTaskDone(
+                            companyId: companyId,
+                            taskId: taskId,
+                            messageId: messageId,
+                            done: done,
+                            conversationId: conversationId
+                        )
+                    },
                     outbox: graph.outbox.store,
                     requestOutboxFlush: graph.outbox.requestFlush
                 )
@@ -167,6 +171,14 @@ private struct ThreadBody: View {
     @State private var hasJobToday = false
     @State private var newTask: NewTaskContext?
     @State private var quoteDraftOpen = false
+    // D221: an accepted quote leads to its booking and to being paid.
+    @State private var bookingTask: BookingTask?
+    @State private var paymentPrefill: PaymentPrefill?
+    @State private var canCharge: Bool?
+
+    private struct BookingTask: Identifiable {
+        let id: String
+    }
     @State private var detailSheet: ThreadDetailSheet?
     @State private var confirmOptOut = false
     @State private var confirmRevoke = false
@@ -175,6 +187,7 @@ private struct ThreadBody: View {
     @State private var confirmBlock = false
     @State private var confirmDiscardQueued: PendingSend?
     @State private var deletingMessage: PendingMessageDeletion?
+    @State private var editingNote: NoteBeingEdited?
     @State private var noteFileSource: NoteFileSource?
     /// The note the next picked files go on.
     @State private var addingFilesTo: String?
@@ -402,7 +415,15 @@ private struct ThreadBody: View {
         return RecordDeletion.canDelete(role: role)
     }
 
+    private func isOwnNote(_ message: Message) -> Bool {
+        message.direction == MessageDirection.note && message.sent_by_user_id == me.user_id
+    }
+
     private func deleteMessageAction(for message: Message) -> (@MainActor () -> Void)? {
+        // Your own note goes at once, with Undo.
+        if isOwnNote(message), canWriteConversations {
+            return { controller.deleteMessage(message, offerTrash: canDeleteRecords) }
+        }
         guard canDeleteRecords else { return nil }
         return { deletingMessage = PendingMessageDeletion(message: message) }
     }
@@ -617,6 +638,7 @@ private struct ThreadBody: View {
                             company: controller.company?.locale
                         ),
                         businessName: controller.company?.name,
+                        country: controller.company?.country,
                         // #607: the strip's live wire. The controller is the thread's
                         // only realtime listener, so a `payment.updated` naming this
                         // conversation arrives there and is handed down as a tick —
@@ -626,7 +648,9 @@ private struct ThreadBody: View {
                         // message it has not seen. The same catch-up the socket
                         // re-JOIN runs, rather than a second refetch path that could
                         // disagree with it.
-                        onSent: { controller.refreshAfterReconnect() }
+                        onSent: { controller.refreshAfterReconnect() },
+                        prefill: $paymentPrefill,
+                        onCanCharge: { canCharge = $0 }
                     )
                     // #287: beside the payment strip because they are the same kind
                     // of thing — state that changes without anybody here doing
@@ -636,13 +660,24 @@ private struct ThreadBody: View {
                         api: graph.api,
                         companyId: detail.company_id,
                         conversationId: detail.id,
-                        quoteChangedTick: controller.quoteChangedTick,
+                        // A booked task ends the offer to book it.
+                        quoteChangedTick: controller.quoteChangedTick + controller.taskChangedTick,
                         role: viewerRole,
                         viewerLevel: detail.viewer_level,
                         draftOpen: Binding(
                             get: { quoteDraftOpen && composer.mode == .text },
                             set: { quoteDraftOpen = $0 }
                         ),
+                        currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
+                        onBook: { bookingTask = BookingTask(id: $0) },
+                        onAskForPayment: canCharge != nil
+                            ? {
+                                paymentPrefill = PaymentPrefill(
+                                    amountCents: $0.amount_cents, description: $0.description
+                                )
+                            }
+                            : nil,
+                        canCharge: canCharge == true,
                         onSent: { controller.refreshAfterReconnect() }
                     )
                 }
@@ -806,11 +841,16 @@ private struct ThreadBody: View {
                     )
                 }
             }
+            .fullScreenCover(item: $bookingTask) { booking in
+                Planner(graph: graph, companyId: companyId, me: me, initialTask: booking.id) { taskId in
+                    AppRouter.shared.openTaskId = taskId
+                }
+            }
             .fullScreenCover(isPresented: $galleryOpen) {
                 AttachmentsGalleryView(
                     repo: controller.repo,
                     companyId: detail.company_id,
-                    conversationId: controller.conversationId,
+                    galleryScope: .conversation(controller.conversationId),
                     contactName: contactName,
                     onBack: { galleryOpen = false }
                 )
@@ -871,6 +911,7 @@ private struct ThreadBody: View {
                     conversation: $confirmDeleteConversation
                 )
             )
+            .editNoteSheet($editingNote, controller: controller)
             .noteFilePicker(
                 $noteFileSource,
                 room: maxNoteFiles - filesOnNote(addingFilesTo),
@@ -1150,7 +1191,8 @@ private struct ThreadBody: View {
             PendingBubble(
                 pending: pending,
                 onSendNow: { controller.retryQueued(pending.localId) },
-                onDelete: { confirmDiscardQueued = pending }
+                onDelete: { confirmDiscardQueued = pending },
+                onDeleteNote: { controller.discardQueued(pending.localId) }
             )
         case .event(let event):
             // #465: an event that names a task or a message goes there. A done
@@ -1248,6 +1290,9 @@ private struct ThreadBody: View {
             onDelete: deleteMessageAction(for: message)
         )
         if canWriteConversations {
+            if isOwnNote(message) {
+                actions.onEdit = { editingNote = NoteBeingEdited(note: message) }
+            }
             actions.onAddFiles = { addFiles(to: message, from: $0) }
             actions.onDeleteFile = { file in Task { await controller.deleteFile(file.id) } }
         }
@@ -1544,14 +1589,15 @@ private struct ThreadBody: View {
         // An `if` and a local, not a ternary: a @MainActor function type is
         // implicitly @Sendable, and a ternary does not carry that contextual
         // type into the literal.
-        var onScheduleSend: (@MainActor (String, String, Bool) async -> ScheduleOutcome)?
+        var onScheduleSend: (@MainActor (String, [OutboundMedia], String, Bool) async -> ScheduleOutcome)?
         if detail.viewer_level == "text", !viewerReadOnly {
             let scheduleController = controller
-            onScheduleSend = { body, sendAtISO, confirmed in
+            onScheduleSend = { body, media, sendAtISO, confirmed in
                 await scheduleController.scheduleSend(
                     body: body,
                     sendAtISO: sendAtISO,
-                    quietHoursConfirmed: confirmed
+                    quietHoursConfirmed: confirmed,
+                    media: media
                 )
             }
         }

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Ban,
   Info,
   ListPlus,
   MessageSquareText,
@@ -14,8 +15,11 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { BlockNumberDialog, useBlockedNumber } from "@/components/blocked/block-number";
 import { usePlaceCall } from "@/components/calls/call-button";
+import { NewContactDialog } from "@/components/contacts/new-contact-dialog";
 import { TrashSourceDialog } from "@/components/settings/trash-source-dialog";
+import { openNewTask } from "@/components/tasks/new-task";
 import { RecordOverflowMenu } from "@/components/ui/record-menu";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
@@ -25,6 +29,8 @@ import {
   useCanDeleteRecords,
   useDeletedToast,
 } from "@/lib/hooks/use-records-delete";
+import { callerName } from "@/lib/format/call";
+import type { Call } from "@/lib/api/types";
 import type { RecordAction } from "@/lib/record-actions/types";
 import { useNavigate } from "@/lib/use-navigate";
 import { cn } from "@/lib/utils";
@@ -33,10 +39,9 @@ import { cn } from "@/lib/utils";
  * #712 — the call's ONE action list. The row's ⋯ and the row's right-click /
  * long-press menu both render it.
  *
- * Call back and Text need somewhere to reach the caller: a thread for Text, a
- * thread or a contact for Call back, a number to copy. A call from a withheld
- * number offers none of them, and a member without `records.delete` is left
- * with only what they can do, or no menu at all.
+ * Call back and Text need somewhere to reach the caller: a thread, a contact or
+ * a number. A call from a withheld number offers neither, and a member without
+ * `records.delete` is left with only what they can do, or no menu at all.
  */
 /**
  * #734: the ONE action a call row draws inline. A missed inbound call or a
@@ -59,6 +64,18 @@ export function callMessageHref(call: {
   return null;
 }
 
+/** Who Call back rings: the thread, the contact, or a number nobody has saved. */
+export function callBackTarget(call: {
+  conversation_id: string | null;
+  contact_id: string | null;
+  caller_e164: string | null;
+}): { conversationId?: string; contactId?: string; to?: string } | null {
+  if (call.conversation_id) return { conversationId: call.conversation_id };
+  if (call.contact_id) return { contactId: call.contact_id };
+  if (call.caller_e164) return { to: call.caller_e164 };
+  return null;
+}
+
 export function callPrimaryAction(call: {
   direction: string;
   outcome: string | null;
@@ -68,7 +85,7 @@ export function callPrimaryAction(call: {
   allowed_actions?: readonly string[];
 }): CallPrimaryAction | null {
   const canCallBack =
-    (call.conversation_id !== null || call.contact_id !== null) &&
+    callBackTarget(call) !== null &&
     // #722: the server's list, when the row carries one.
     (call.allowed_actions?.includes("call_back") ?? true);
   const canMessage = callMessageHref(call) !== null;
@@ -86,15 +103,17 @@ export interface CallActionsInput {
   messageHref?: string | null;
   contactHref?: string | null;
   canMakeTask?: boolean;
-  callerName: string;
   hasVoicemail: boolean;
-  conversationId: string | null;
+  canCallBack: boolean;
   contactId: string | null;
   callerE164: string | null;
   /** #722: the server's actions for this call; absent where the surface holds none. */
   allowedActions?: readonly string[];
   canDelete: boolean;
+  canBlock: boolean;
+  blocked: boolean;
   calling: boolean;
+  unblocking: boolean;
   deletingCall: boolean;
   deletingVoicemail: boolean;
   run: {
@@ -104,6 +123,8 @@ export interface CallActionsInput {
     addContact?: () => void;
     makeTask?: () => void;
     openDetails?: () => void;
+    block: () => void;
+    unblock: () => void;
     deleteVoicemail: () => void;
     deleteCall: () => void;
   };
@@ -117,9 +138,7 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
       label: t("recordMenu.callBack"),
       icon: Phone,
       group: "primary",
-      allowed:
-        (input.conversationId !== null || input.contactId !== null) &&
-        (input.allowedActions?.includes("call_back") ?? true),
+      allowed: input.canCallBack && (input.allowedActions?.includes("call_back") ?? true),
       disabled: input.calling,
       onSelect: run.callBack,
     },
@@ -166,6 +185,22 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
       allowed: (input.detailsHref ?? null) !== null,
       onSelect: run.openDetails,
     },
+    input.blocked ? {
+      id: "unblock",
+      label: t("blockedNumbers.unblockAction"),
+      icon: Ban,
+      group: "danger",
+      allowed: input.canBlock && input.callerE164 !== null,
+      disabled: input.unblocking,
+      onSelect: run.unblock,
+    } : {
+      id: "block",
+      label: t("blockedNumbers.blockAction"),
+      icon: Ban,
+      group: "danger",
+      allowed: input.canBlock && input.callerE164 !== null,
+      onSelect: run.block,
+    },
     {
       id: "delete-voicemail",
       label: t("trash.deleteVoicemail"),
@@ -189,130 +224,108 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
   ];
 }
 
-export interface CallActionsProps {
-  /** The call-log row's `id`, not its `call_session_id`. */
-  callId: string;
-  callerName: string;
-  hasVoicemail: boolean;
-  /** Where Text and Call back go. Absent for a caller we cannot reach. */
-  conversationId?: string | null;
-  contactId?: string | null;
-  callerE164?: string | null;
-  /** #722: the call's `allowed_actions`, when its surface carries them. */
-  allowedActions?: readonly string[];
-  /** #734: the call row wires these; the call's own page leaves them out. */
-  callSessionId?: string | null;
-  /** D64: only an answered call in a conversation can become a task. */
-  canMakeTask?: boolean;
-  onMakeTask?: () => void;
-  onAddContact?: () => void;
+/** What can be done about a call, and the dialogs those actions open. */
+export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
+  /** The call's own page offers no way to itself. */
+  isOwnPage?: boolean;
   /** After a whole-call delete, e.g. leaving the call's own page. */
   onDeleted?: () => void;
-  className?: string;
-}
-
-/**
- * #691 — delete a call, or just its voicemail, from the call log; #712 adds the
- * ways to reach the caller. Both deletes are moves to the Trash, so both answer
- * with an undo toast rather than a confirmation. Deleting the voicemail alone
- * leaves the call in the log, which is the point of offering it separately: a
- * spam recording does not need its missed-call line erased with it.
- */
-export function useCallActions({
-  callId,
-  callerName,
-  hasVoicemail,
-  conversationId = null,
-  contactId = null,
-  callerE164 = null,
-  allowedActions,
-  callSessionId = null,
-  canMakeTask = false,
-  onMakeTask,
-  onAddContact,
-  onDeleted,
-}: CallActionsProps) {
+} = {}) {
   const t = useT();
   const navigate = useNavigate();
   const canDelete = useCanDeleteRecords();
   const deleteCall = useDeleteCall();
   const deleteVoicemail = useDeleteVoicemail();
   const announceDeleted = useDeletedToast();
+  const blockedNumber = useBlockedNumber(call.caller_e164);
   const { place, busy } = usePlaceCall();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
   const failure = (error: unknown, fallback: string) =>
     toast.error(error instanceof ApiError ? error.message : fallback);
 
-  const messageHref = callMessageHref({
-    conversation_id: conversationId,
-    contact_id: contactId,
-    caller_e164: callerE164,
-  });
-  const detailsHref = callSessionId ? `/calls/${callSessionId}` : null;
-  const contactHref = contactId ? `/contacts/${contactId}` : null;
+  const name = callerName(call, t);
+  const target = callBackTarget(call);
+  const messageHref = callMessageHref(call);
+  const detailsHref = isOwnPage ? null : `/calls/${call.call_session_id}`;
+  const contactHref = call.contact_id ? `/contacts/${call.contact_id}` : null;
+  // Radix closes the menu and gives focus back first; opening in the same tick loses it.
+  const afterMenu = (open: () => void) => () => setTimeout(open, 0);
 
   const actions = buildCallActions({
     t,
     detailsHref,
     messageHref,
     contactHref,
-    canMakeTask,
-    callerName,
-    hasVoicemail,
-    conversationId,
-    contactId,
-    callerE164,
-    allowedActions,
+    // D64: only an answered call in a conversation can become a task.
+    canMakeTask: call.outcome === "answered" && call.conversation_id !== null,
+    hasVoicemail: (call.voicemail_seconds ?? 0) > 0,
+    canCallBack: target !== null,
+    contactId: call.contact_id,
+    callerE164: call.caller_e164,
+    allowedActions: call.allowed_actions,
     canDelete,
+    canBlock: blockedNumber.canManage,
+    blocked: blockedNumber.blocked !== undefined,
     calling: busy,
+    unblocking: blockedNumber.unblocking,
     deletingCall: deleteCall.isPending,
     deletingVoicemail: deleteVoicemail.isPending,
     run: {
-      callBack: () =>
-        place({
-          conversationId: conversationId ?? undefined,
-          contactId: conversationId ? undefined : (contactId ?? undefined),
-          contactName: callerName,
-        }),
+      callBack: () => target && place({ ...target, contactName: name }),
       text: () => messageHref && navigate(messageHref),
       openContact: () => contactHref && navigate(contactHref),
-      addContact: onAddContact,
-      makeTask: onMakeTask,
+      addContact: afterMenu(() => setAdding(true)),
+      makeTask: afterMenu(() => openNewTask({
+        conversationId: call.conversation_id ?? undefined,
+        contactId: call.contact_id ?? undefined,
+        contactName: name,
+        title: t("thread.callTaskTitle", { name }),
+        call: { id: call.id },
+      })),
       openDetails: () => detailsHref && navigate(detailsHref),
+      block: afterMenu(() => setConfirmBlock(true)),
+      unblock: blockedNumber.unblock,
       deleteVoicemail: () =>
-        deleteVoicemail.mutate(callId, {
-          onSuccess: () =>
-            announceDeleted(t("trash.voicemailDeleted"), [
-              { kind: "voicemail", id: callId },
-            ]),
+        deleteVoicemail.mutate(call.id, {
+          onSuccess: () => announceDeleted(t("trash.voicemailDeleted"), [{ kind: "voicemail", id: call.id }]),
           onError: (error) => failure(error, t("trash.voicemailDeleteFailed")),
         }),
-      deleteCall: () => setTimeout(() => setDeleteOpen(true), 0),
+      deleteCall: afterMenu(() => setDeleteOpen(true)),
     },
   });
-  const deleteDialog = deleteOpen ? (
-    <TrashSourceDialog
-      id={callId}
-      source="call"
-      pending={deleteCall.isPending}
-      onClose={() => setDeleteOpen(false)}
-      onConfirm={(includeTasks) => deleteCall.mutate({ id: callId, includeTasks }, {
-        onSuccess: () => {
-          setDeleteOpen(false);
-          announceDeleted(t("trash.callDeleted"), [{ kind: "call", id: callId }]);
-          onDeleted?.();
-        },
-        onError: (error) => failure(error, t("trash.callDeleteFailed")),
-      })}
-    />
-  ) : null;
-  return { actions, deleteDialog };
+  const dialogs = (
+    <>
+      {adding && <NewContactDialog open onOpenChange={setAdding} prefillPhone={call.caller_e164 ?? ""} />}
+      {confirmBlock && call.caller_e164 && (
+        <BlockNumberDialog phone={call.caller_e164} open onOpenChange={setConfirmBlock} />
+      )}
+      {deleteOpen && (
+        <TrashSourceDialog
+          id={call.id}
+          source="call"
+          pending={deleteCall.isPending}
+          onClose={() => setDeleteOpen(false)}
+          onConfirm={(includeTasks) => deleteCall.mutate({ id: call.id, includeTasks }, {
+            onSuccess: () => {
+              setDeleteOpen(false);
+              announceDeleted(t("trash.callDeleted"), [{ kind: "call", id: call.id }]);
+              onDeleted?.();
+            },
+            onError: (error) => failure(error, t("trash.callDeleteFailed")),
+          })}
+        />
+      )}
+    </>
+  );
+  return { actions, dialogs };
 }
 
 /** The ⋯ button for a call's action list; absent when nothing is allowed. */
 export function CallActionsMenu({
   actions,
-  callerName,
+  callerName: who,
   className,
 }: {
   actions: readonly RecordAction[];
@@ -323,11 +336,11 @@ export function CallActionsMenu({
   return (
     <RecordOverflowMenu
       actions={actions}
-      label={t("trash.callActionsAria", { name: callerName })}
+      label={t("trash.callActionsAria", { name: who })}
       trigger={
         <button
           type="button"
-          aria-label={t("trash.callActionsAria", { name: callerName })}
+          aria-label={t("trash.callActionsAria", { name: who })}
           className={cn(
             "tap-target relative z-[1] grid size-8 shrink-0 place-items-center rounded-full text-app-muted-2 transition-colors duration-150",
             "hover:bg-app-hover hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -338,15 +351,5 @@ export function CallActionsMenu({
         </button>
       }
     />
-  );
-}
-
-export function CallActions(props: CallActionsProps) {
-  const { actions, deleteDialog } = useCallActions(props);
-  return (
-    <>
-      <CallActionsMenu actions={actions} callerName={props.callerName} className={props.className} />
-      {deleteDialog}
-    </>
   );
 }

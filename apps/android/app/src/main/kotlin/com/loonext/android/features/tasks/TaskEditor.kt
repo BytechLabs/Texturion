@@ -9,7 +9,10 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.BookingCorrection
+import com.loonext.android.core.model.ChecklistChange
+import com.loonext.android.core.model.ChecklistLine
 import com.loonext.android.core.model.Contact
+import com.loonext.android.core.model.JobPhotoShare
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskContact
 import com.loonext.android.core.model.TaskDetail
@@ -25,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+internal enum class PhotosWait { Sending, Linking, Stopping }
 
 /**
  * Every change a task's own screen makes. Leaving the screen is one of the ways text
@@ -68,6 +73,11 @@ internal class TaskEditor(
     var correction by mutableStateOf<BookingCorrection?>(null)
         private set
     private var deleting = false
+    private var checklistChanges = 0
+
+    /** What the customer's photos are waiting on. */
+    var photosWait by mutableStateOf<PhotosWait?>(null)
+        private set
 
     fun refresh() {
         reads++
@@ -144,13 +154,44 @@ internal class TaskEditor(
 
     fun toggleDone() = change(shown = { it.copy(done = !it.done) }) { before, _ ->
         // A task made from a text is done when its message is.
-        val messageId = before.message_id
-        if (messageId == null) {
-            mutations.setCallTaskDone(companyId, taskId, !before.done)
-        } else {
-            mutations.setDone(companyId, messageId, !before.done)
-        }
+        graph.outbox.setTaskDone(companyId, taskId, before.message_id, !before.done)
         refresh()
+    }
+
+    /**
+     * D234: shows at once and doesn't wait for the change before it, so a list can be ticked
+     * off as fast as somebody presses. The phone keeps the order.
+     */
+    fun changeChecklist(change: ChecklistChange) {
+        if (deleted) return
+        val shown = task.value ?: return
+        // A line removed while its words were being typed is not reworded as well.
+        if (change.id != null && shown.checklist.none { it.id == change.id }) return
+        error = null
+        task.value = shown.copy(checklist = change.applyTo(shown.checklist))
+        checklistChanges++
+        graph.appScope.launch(Dispatchers.Main.immediate) {
+            try {
+                graph.outbox.changeChecklist(companyId, taskId, change)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                failed(cause.userMessage(locale))
+            }
+            // Reading it between two of them would take the second one off the screen.
+            checklistChanges--
+            if (checklistChanges == 0) refresh()
+        }
+    }
+
+    fun removeLine(line: ChecklistLine) {
+        val at = task.value?.checklist?.indexOf(line)?.takeIf { it >= 0 } ?: return
+        changeChecklist(ChecklistChange(remove = line.id))
+        graph.taskNotices.tryEmit(
+            TaskNotice(AppStrings.translate(locale, "contactsTasks.checklistRemoved")) {
+                changeChecklist(ChecklistChange(add = listOf(line), at = at))
+            },
+        )
     }
 
     fun toggleConfirmed() = change(
@@ -167,6 +208,52 @@ internal class TaskEditor(
     fun setReminders(on: Boolean) = change(shown = { it.copy(reminders_off = !on) }) { _, _ ->
         mutations.setReminders(companyId, taskId, off = !on)
         refresh()
+    }
+
+    /** D222: says whether one visit's photos are before or after. Null takes the label off. */
+    fun labelPhotos(noteId: String, phase: String?) = change(
+        shown = {
+            it.copy(
+                attachments = it.attachments.map { file ->
+                    if (file.note_id == noteId) file.copy(work_phase = phase) else file
+                },
+            )
+        },
+    ) { _, _ -> mutations.labelJobPhotos(companyId, taskId, noteId, phase) }
+
+    fun sendPhotos() = withPhotos(PhotosWait.Sending) {
+        val share = mutations.sendJobPhotos(companyId, taskId)
+        task.value = task.value?.copy(photo_share = share)
+        notice(AppStrings.translate(locale, "contactsTasks.jobPhotosSent"))
+    }
+
+    /** [share] opens the phone's own share sheet, unless the screen has closed. */
+    fun linkPhotos(share: (String) -> Unit) = withPhotos(PhotosWait.Linking) {
+        val link = mutations.shareJobPhotos(companyId, taskId)
+        task.value = task.value?.copy(photo_share = JobPhotoShare(link.expires_at))
+        if (open) share(link.url)
+    }
+
+    fun stopSharingPhotos() = withPhotos(PhotosWait.Stopping) {
+        mutations.revokeJobPhotos(companyId, taskId)
+        task.value = task.value?.copy(photo_share = null)
+        notice(AppStrings.translate(locale, "contactsTasks.jobPhotosOff"))
+    }
+
+    private fun withPhotos(step: PhotosWait, work: suspend () -> Unit) {
+        if (photosWait != null) return
+        photosWait = step
+        change { _, _ ->
+            try {
+                work()
+            } catch (cause: ApiException) {
+                // A text the carrier turned away keeps its link, for the retry in the conversation.
+                refresh()
+                throw cause
+            } finally {
+                photosWait = null
+            }
+        }
     }
 
     fun delete(scope: TaskScope?) {

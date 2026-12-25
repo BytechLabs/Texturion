@@ -99,6 +99,7 @@ import { spamReviewRoutes } from "./routes/spam-review";
 import { meRoutes } from "./routes/me";
 import { mfaRoutes } from "./routes/mfa";
 import { messageRoutes } from "./routes/messages";
+import { moneyOwedRoutes } from "./routes/money-owed";
 import { notificationsRoutes } from "./routes/notifications";
 import { referralRoutes } from "./routes/referrals";
 import { savedViewsRoutes } from "./routes/saved-views";
@@ -144,6 +145,7 @@ import { dispatchRoutes } from "./routes/dispatch";
 import { plannerRoutes } from "./routes/planner";
 import { recordActivityRoutes } from "./routes/record-activity";
 import { taskActivityRoutes } from "./routes/task-activity";
+import { taskChecklistRoutes } from "./routes/task-checklist";
 import { taskReferenceRoutes } from "./routes/task-references";
 import {
   jobPhotoShareRoutes,
@@ -154,7 +156,7 @@ import {
   paymentRequestRoutes,
   publicPaymentRoutes,
 } from "./routes/payments";
-import { teamRoutes } from "./routes/team";
+import { publicInviteRoutes, teamRoutes } from "./routes/team";
 import { templatesRoutes } from "./routes/templates";
 import { textEnablementRoutes } from "./routes/text-enablement";
 import { reportsRoutes } from "./routes/reports";
@@ -337,6 +339,8 @@ app.route("/", publicJobPhotoRoutes);
 // the photo page above: mounted at the ROOT so it never passes through the /v1
 // auth middleware, rather than living under it behind an exemption.
 app.route("/", publicPaymentRoutes);
+// The page somebody opens from an invite link, before they have an account (D223).
+app.route("/", publicInviteRoutes);
 app.route("/", exportDownloadRoutes);
 app.route("/", customerDocumentPageRoutes);
 
@@ -384,6 +388,7 @@ app.route("/v1", tasksRoutes); // D17 tasks + GET /v1/conversations/:id/tasks
 app.route("/v1", dispatchRoutes);
 app.route("/v1", plannerRoutes);
 app.route("/v1", taskActivityRoutes); // #689 E task history + comments
+app.route("/v1", taskChecklistRoutes); // D234 the task's checklist
 app.route("/v1", recordActivityRoutes); // #714 one activity timeline for every record
 app.route("/v1", taskReferenceRoutes); // #690 task links, linked tasks, reference chips
 app.route("/v1", jobPhotoShareRoutes); // #294 mint/revoke a job photo link
@@ -392,6 +397,7 @@ app.route("/v1", jobPhotoShareRoutes); // #294 mint/revoke a job photo link
 // a customer for money is `conversations.send` like any other outbound text.
 app.route("/v1", paymentAccountRoutes);
 app.route("/v1", paymentRequestRoutes);
+app.route("/v1", moneyOwedRoutes);
 app.route("/v1", messageRoutes);
 app.route("/v1", attachmentsRoutes);
 // #309: recording lives here; SELECTING a greeting stays on the identity

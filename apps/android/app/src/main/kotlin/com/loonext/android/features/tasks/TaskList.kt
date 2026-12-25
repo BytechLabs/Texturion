@@ -313,6 +313,7 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (!task.done && task.checklist.isNotEmpty()) ChecklistProgress(task.checklist)
         TaskMarks(task)
     }
 }

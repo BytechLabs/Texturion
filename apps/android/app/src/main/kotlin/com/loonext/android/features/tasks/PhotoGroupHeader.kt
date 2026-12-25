@@ -3,6 +3,7 @@ package com.loonext.android.features.tasks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.jobs.WorkPhase
+import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.Timestamp
 
 /**
@@ -47,6 +49,8 @@ fun PhotoGroupHeader(
     addedByUserId: String?,
     fromCustomer: Boolean,
     nameOf: (String?) -> String?,
+    /** Null when these can't be labelled: no photos among them, or a member who only reads. */
+    onLabel: ((String?) -> Unit)?,
 ) {
     val who = when {
         fromCustomer -> t("contactsTasks.photosFromCustomer")
@@ -57,7 +61,7 @@ fun PhotoGroupHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        if (phase != null) {
+        if (onLabel == null && phase != null) {
             Text(
                 WorkPhase.label(phase, LocalAppLocale.current),
                 fontSize = 11.5.sp,
@@ -72,5 +76,16 @@ fun PhotoGroupHeader(
         }
         Text(who, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurface)
         Timestamp(at, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onLabel != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WorkPhase.ALL.forEach { option ->
+                    ChoiceChip(
+                        label = WorkPhase.label(option, LocalAppLocale.current),
+                        chosen = phase == option,
+                        onClick = { onLabel(option.takeIf { it != phase }) },
+                    )
+                }
+            }
+        }
     }
 }

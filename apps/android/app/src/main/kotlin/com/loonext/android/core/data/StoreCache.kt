@@ -34,6 +34,9 @@ class StoreCache {
 object CacheKeys {
     fun forYou(companyId: String, lineId: String? = null) =
         if (lineId == null) "forYou/$companyId" else "forYou/$companyId/$lineId"
+    /** One person's invites to other workspaces, whichever one is open. */
+    const val MY_INVITES = "myInvites"
+
     fun scheduleDecisions(companyId: String) = "scheduleDecisions/$companyId"
     /** #342: spam marks that do not look like spam. */
     fun spamReview(companyId: String) = "spamReview/$companyId"
@@ -62,7 +65,8 @@ object CacheKeys {
     fun call(companyId: String, sessionId: String) = "call/$companyId/$sessionId"
     fun voicemail(companyId: String) = "voicemail/$companyId"
     fun thread(companyId: String, conversationId: String) = "thread/$companyId/$conversationId"
-    fun gallery(companyId: String, conversationId: String) = "gallery/$companyId/$conversationId"
+    /** By conversation, or by contact for all of a customer's. */
+    fun gallery(companyId: String, scopeId: String) = "gallery/$companyId/$scopeId"
     fun notifications(companyId: String) = "notifications/$companyId"
     fun task(companyId: String, taskId: String) = "task/$companyId/$taskId"
     fun settingsHome(companyId: String) = "settingsHome/$companyId"
@@ -127,6 +131,9 @@ object CacheKeys {
      */
     fun paymentRequests(companyId: String, conversationId: String) =
         "paymentRequests/$companyId/$conversationId"
+
+    /** D228: what customers still owe, across the workspace. */
+    fun moneyOwed(companyId: String) = "payments/owed/$companyId"
 
     /** #287 — money asked for and not yet answered, across the workspace. */
     fun outstandingQuotes(companyId: String) = "quotes/outstanding-page/$companyId"
