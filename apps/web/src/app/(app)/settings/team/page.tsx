@@ -119,7 +119,7 @@ function MemberRow({
       </Avatar>
       <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">
+          <p className="text-sm font-medium break-words">
             {name}
             {isSelf && (
               <span className="text-muted-foreground">
@@ -290,7 +290,7 @@ function InviteRow({ invite }: { invite: Invite }) {
     <div className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="min-w-0 truncate text-sm font-medium">{invite.email}</p>
+          <p className="min-w-0 text-sm font-medium break-words">{invite.email}</p>
           {expired && <Badge variant="secondary">{t("appShell.teamInviteExpired")}</Badge>}
         </div>
         <p className="text-sm text-muted-foreground">{roleLabels(t)[invite.role]}</p>

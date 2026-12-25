@@ -311,7 +311,7 @@ function TeamDevices() {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{row.name}</p>
+                <p className="text-sm font-medium break-words">{row.name}</p>
                 <p className="text-sm text-muted-foreground">
                   {t(row.count === 1 ? "appShell.devicesCrewCountOne" : "appShell.devicesCrewCount", {
                     count: row.count,
