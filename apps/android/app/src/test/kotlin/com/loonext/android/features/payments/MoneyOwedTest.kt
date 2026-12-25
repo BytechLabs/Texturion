@@ -11,7 +11,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -22,7 +25,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -32,7 +34,8 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.foryou.MoneyOwedPanel
 import com.loonext.android.features.tasks.TaskTestServer
-import com.loonext.android.features.thread.ThreadPayments
+import com.loonext.android.features.thread.MoneyStrip
+import com.loonext.android.features.thread.threadPayments
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
@@ -100,6 +103,7 @@ class MoneyOwedTest {
         ready: Boolean,
         rows: String = "",
         canAct: Boolean = true,
+        formOpen: Boolean = false,
         dark: Boolean = false,
         locale: String = "en",
         fontScale: Float = 1f,
@@ -110,7 +114,8 @@ class MoneyOwedTest {
         )
         server.answer("GET /v1/conversations/c1/payment-requests", """{"payment_requests":[$rows]}""")
         host(dark, locale, fontScale) { actions ->
-            ThreadPayments(
+            var open by remember { mutableStateOf(formOpen) }
+            val part = threadPayments(
                 graph = server.graph,
                 companyId = "co_1",
                 conversationId = "c1",
@@ -121,7 +126,11 @@ class MoneyOwedTest {
                 onNotice = actions.notice,
                 onUndoable = actions.undoable,
                 onSent = {},
+                formOpen = open,
+                onFormOpen = { open = it },
             )
+            if (!part.formOpen) MoneyStrip(part.lines)
+            part.panel()
         }
     }
 
@@ -156,9 +165,8 @@ class MoneyOwedTest {
 
     @Test
     fun `cash is written down where the job was agreed, and nothing is texted`() {
-        thread(ready = true)
+        thread(ready = true, formOpen = true)
         waitUntil { shows("Ask for payment") }
-        press("Ask for payment")
         type("Amount in CAD", "450")
         press("Already paid")
         press("Cash")
@@ -166,14 +174,13 @@ class MoneyOwedTest {
         val sent = server.sent.single()
         assertTrue(sent, sent.startsWith("POST /v1/conversations/c1/payments {"))
         assertTrue(sent, """"amount_cents":45000,"description":"Deposit","paid_by":"cash"""" in sent)
-        waitUntil { shows("Ask for payment") }
+        waitUntil { !shows("Ask for") }
     }
 
     @Test
     fun `a business without cards can note what somebody still owes`() {
-        thread(ready = false)
-        waitUntil { shows("Record a payment") }
-        press("Record a payment")
+        thread(ready = false, formOpen = true)
+        waitUntil { shows("They still owe it") }
         type("Amount in CAD", "80")
         assertFalse(shows("They will receive"))
         press("They still owe it")
@@ -186,8 +193,8 @@ class MoneyOwedTest {
     @Test
     fun `marking something paid can be taken back`() {
         thread(ready = true, rows = wire())
-        waitUntil { shows("Waiting") }
-        compose.onNodeWithContentDescription("Mark", substring = true).performClick()
+        waitUntil { shows("owed") }
+        press("Mark paid")
         press("Cheque")
         waitUntil { shows("Undo") }
         press("Undo")
@@ -202,14 +209,15 @@ class MoneyOwedTest {
     fun `an old debt stays, and somebody who only watches is offered nothing`() {
         thread(ready = true, rows = wire(status = "expired", actions = """"mark_paid""""), canAct = false)
         waitUntil { shows("Water heater") }
-        assertFalse(shows("Paid"))
+        assertFalse(shows("Mark paid"))
     }
 
     @Test
-    fun `the list adds it up and reminds in one press`() {
+    fun `the list adds it up and reminds from the row`() {
         panel()
-        assertTrue(shows("900 in total"))
+        assertTrue(shows("$900"))
         assertTrue(shows("Reminded"))
+        press("Maria Alvarez")
         press("Send a reminder")
         waitUntil { server.sent.isNotEmpty() }
         assertEquals("POST /v1/payment-requests/r1/remind {}", server.sent.single().trim())
@@ -231,18 +239,32 @@ class MoneyOwedTest {
     @Test
     fun `picture of the thread`() {
         thread(ready = true, rows = wire() + "," + wire("r2", "paid", """"mark_unpaid"""", ""","paid_at":"${java.time.Instant.now()}","paid_by":"cash""""))
-        waitUntil { shows("Not paid") }
-        press("Ask for payment")
-        type("Amount in CAD", "450")
+        waitUntil { shows("1 more") }
+        press("1 more")
         shoot("owed-thread")
+    }
+
+    @Test
+    fun `picture of asking for a payment`() {
+        thread(ready = true, formOpen = true)
+        waitUntil { shows("Ask for payment") }
+        type("Amount in CAD", "450")
+        shoot("owed-ask")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `picture of the thread in French, dark and small`() {
+        thread(ready = true, rows = wire(), dark = true, locale = "fr-CA")
+        waitUntil { shows("payer") }
+        shoot("owed-thread-fr")
     }
 
     @Test
     @Config(qualifiers = "w320dp-h700dp-xhdpi")
     fun `picture of writing a payment down, in French and dark`() {
-        thread(ready = false, rows = wire(), dark = true, locale = "fr-CA")
-        waitUntil { shows("Noter un paiement") }
-        press("Noter un paiement")
+        thread(ready = false, dark = true, locale = "fr-CA", formOpen = true)
+        waitUntil { shows("Montant en CAD") }
         type("Montant en CAD", "450")
         shoot("owed-record-fr")
     }

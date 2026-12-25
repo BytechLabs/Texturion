@@ -4,6 +4,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   ChevronDown,
   FileText,
+  HandCoins,
   Paperclip,
   Plus,
   ReceiptText,
@@ -34,8 +35,7 @@ import {
 } from "@/components/thread/send-later-menu";
 import { AskForPayment } from "@/components/thread/ask-for-payment";
 import { OnMyWay } from "@/components/thread/on-my-way";
-import { PaymentStrip } from "@/components/thread/payment-strip";
-import { QuoteStrip } from "@/components/thread/quote-strip";
+import { MoneyStrip } from "@/components/thread/money-strip";
 import { scheduledQuietHour, useScheduleMessage } from "@/lib/api/scheduled-messages";
 import type { QuietHoursConfirmation } from "@/lib/api/scheduled-messages";
 import { StagedFileChips } from "@/components/attachments/staged-file-chips";
@@ -105,6 +105,7 @@ import type { FailedAttempt } from '@/lib/api/idempotency';
 import { useMessages, useSendMessage } from '@/lib/api/messages';
 import type { OutboundMedia } from '@/lib/api/messages';
 import { useMe } from "@/lib/api/me";
+import { usePayoutAccount } from "@/lib/api/payments";
 import { useMembers } from "@/lib/api/team";
 import { isFilePaste } from "@/lib/attachments/clipboard";
 import { MMS_ACCEPT, MMS_MAX_MEDIA_ITEMS, partitionMmsFiles } from '@/lib/attachments/mms';
@@ -664,8 +665,8 @@ export function Composer({
   );
   const isNote = noteOnly || mode === "note";
   const [quoteDraftOpen, setQuoteDraftOpen] = useState(false);
+  const [paymentFormOpen, setPaymentFormOpen] = useState(false);
   const addToMessageRef = useRef<HTMLButtonElement>(null);
-  const quoteActionTrigger = useRef<HTMLButtonElement | null>(null);
   // Restored from the last visit to THIS conversation. Both phone apps have
   // always kept a per-conversation draft; on web a half-typed reply died the
   // moment you opened another thread to check something.
@@ -919,10 +920,7 @@ export function Composer({
     (membership) => membership.company_id === companyId,
   )?.role;
   const canQuote = quoteRole !== undefined && roleHasCapability(quoteRole, "conversations.send");
-  const openQuoteDraft = (trigger: HTMLButtonElement | null) => {
-    quoteActionTrigger.current = trigger;
-    setQuoteDraftOpen(true);
-  };
+  const payouts = usePayoutAccount(canQuote);
   const pickedSuggestion = useRef<string | null>(null);
   /** #431: suggestions were shown and none was taken — a send now means discarded. */
   const suggestionsWereShown = useRef(false);
@@ -1497,20 +1495,22 @@ export function Composer({
           )}
           {!noteOnly && (
             <>
-              <PaymentStrip conversationId={conversationId} />
-              <QuoteStrip
+              <MoneyStrip
                 conversationId={conversationId}
-                canSend={canQuote}
-                draftOpen={!isNote && quoteDraftOpen}
-                onCloseDraft={() => {
+                canQuote={canQuote}
+                quoteOpen={!isNote && quoteDraftOpen}
+                onCloseQuote={() => {
                   setQuoteDraftOpen(false);
-                  quoteActionTrigger.current?.focus();
+                  addToMessageRef.current?.focus();
                 }}
+                paymentOpen={!isNote && paymentFormOpen}
                 onAskForPayment={setPaymentPrefill}
               />
               <AskForPayment
                 conversationId={conversationId}
                 contactLocale={contactLocale}
+                open={!isNote && paymentFormOpen}
+                onOpenChange={setPaymentFormOpen}
                 prefill={paymentPrefill}
                 onPrefillUsed={() => setPaymentPrefill(null)}
               />
@@ -1752,9 +1752,25 @@ export function Composer({
                     {t("thread.modeNote")}
                   </DropdownMenuItem>
                   {canQuote && (
-                    <DropdownMenuItem onSelect={() => openQuoteDraft(addToMessageRef.current)}>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setPaymentFormOpen(false);
+                        setQuoteDraftOpen(true);
+                      }}
+                    >
                       <ReceiptText className="size-4" strokeWidth={1.75} aria-hidden />
                       {t("quotes.newQuote")}
+                    </DropdownMenuItem>
+                  )}
+                  {canQuote && payouts.data && (
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setQuoteDraftOpen(false);
+                        setPaymentFormOpen(true);
+                      }}
+                    >
+                      <HandCoins className="size-4" strokeWidth={1.75} aria-hidden />
+                      {t(payouts.data.readiness === "ready" ? "payments.askAction" : "payments.recordAction")}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>

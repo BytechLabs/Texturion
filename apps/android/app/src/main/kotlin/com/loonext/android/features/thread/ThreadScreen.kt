@@ -778,6 +778,7 @@ private fun ThreadLoaded(
         },
     )
     var quoteDraftOpen by remember(controller.conversationId) { mutableStateOf(false) }
+    var paymentFormOpen by remember(controller.conversationId) { mutableStateOf(false) }
     // D221: an accepted quote leads to its booking and to being paid.
     var bookingTask by remember(controller.conversationId) { mutableStateOf<String?>(null) }
     var paymentPrefill by remember(controller.conversationId) { mutableStateOf<PaymentPrefill?>(null) }
@@ -1338,21 +1339,11 @@ private fun ThreadLoaded(
                 modifier = Modifier.padding(bottom = 4.dp),
             )
 
-            // #224: what this thread is owed, and the control that asks for more.
-            // Above the composer for the same reason the scheduled strip is — it is
-            // STATE, not history, and it changes without anybody here doing
-            // anything.
-            //
-            // Never for a notes-only member: a note goes to the crew, a payment
-            // request goes to the customer, and #106 says that member gets no
-            // control the API would refuse. Web draws the same line.
-            //
-            // A VIEW-ONLY OBSERVER STILL SEES THE STRIP and is offered nothing on
-            // it. #315 says read_only differs from a member in what it can DO, not
-            // in what it sees, and what this thread is owed is a fact about the
-            // conversation they are here to read.
+            // D239: the payments and quotes that still need somebody, in one line.
+            // Never for a notes-only member, who can't ask a customer for money
+            // (#106). A view-only observer sees it and is offered nothing (#315).
             if (detail.viewer_level != "note") {
-                ThreadPayments(
+                val payments = threadPayments(
                     graph = graph,
                     companyId = companyId,
                     conversationId = controller.conversationId,
@@ -1368,14 +1359,13 @@ private fun ThreadLoaded(
                     // The ask went out as an ordinary text, so the transcript has a
                     // message the timeline does not know about yet.
                     onSent = { controller.refreshAfterReconnect() },
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    formOpen = paymentFormOpen && composer.mode == ComposerMode.Text,
+                    onFormOpen = { paymentFormOpen = it },
                     prefill = paymentPrefill,
                     onPrefillUsed = { paymentPrefill = null },
                     onCanCharge = { canCharge = it },
                 )
-                // #287: beside the payment strip because they are the same kind of
-                // thing — state that changes without anybody here doing anything.
-                ThreadQuotes(
+                val quotes = threadQuotes(
                     graph = graph,
                     companyId = companyId,
                     conversationId = controller.conversationId,
@@ -1392,8 +1382,10 @@ private fun ThreadLoaded(
                     canCharge = canCharge == true,
                     onNotice = onNotice,
                     onSent = { controller.refreshAfterReconnect() },
-                    modifier = Modifier.padding(bottom = 4.dp),
                 )
+                if (!payments.formOpen && !quotes.formOpen) MoneyStrip(payments.lines + quotes.lines)
+                payments.panel()
+                quotes.panel()
             }
         }
 
@@ -1490,10 +1482,23 @@ private fun ThreadLoaded(
             noteOnly = detail.viewer_level == "note",
             readOnly = viewerReadOnly,
             onNewQuote = if (detail.viewer_level == "text" && !viewerReadOnly) {
-                { quoteDraftOpen = true }
+                {
+                    paymentFormOpen = false
+                    quoteDraftOpen = true
+                }
             } else {
                 null
             },
+            // The form draws once the workspace's own answer is in, so the menu waits for it too.
+            onAskForPayment = if (detail.viewer_level == "text" && !viewerReadOnly && canCharge != null) {
+                {
+                    quoteDraftOpen = false
+                    paymentFormOpen = true
+                }
+            } else {
+                null
+            },
+            canCharge = canCharge == true,
             hasJobToday = hasJobToday,
             onSendOnMyWay = { minutes ->
                 scope.launch {

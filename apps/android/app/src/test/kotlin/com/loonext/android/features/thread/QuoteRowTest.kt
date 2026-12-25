@@ -1,5 +1,7 @@
 package com.loonext.android.features.thread
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -52,7 +54,7 @@ class QuoteRowTest {
 
     private fun show(quote: Quote, canAct: Boolean = true, canCharge: Boolean = false) = compose.setContent {
         LoonextTheme {
-            QuoteRow(
+            MoneyStrip(listOf(quoteLine(
                 quote = quote,
                 now = now,
                 canAct = canAct,
@@ -65,17 +67,43 @@ class QuoteRowTest {
                 onDecision = { pressed += it.name },
                 onEdit = {},
                 onDelete = {},
-            )
+            )))
         }
+    }
+
+    private fun more() = compose.onNodeWithContentDescription("More for Quote for $480").performClick()
+
+    @Test
+    fun `one line shows, and the others open from it`() {
+        compose.setContent {
+            LoonextTheme {
+                MoneyStrip(
+                    listOf("Second" to 4, "First" to 1).map { (title, rank) ->
+                        MoneyLine(
+                            title, rank, Icons.Outlined.Description, title = title, detail = "",
+                            main = NextStep("Go", listOf(LineAction("Go with $title") { pressed += title })),
+                        )
+                    },
+                )
+            }
+        }
+        compose.onNodeWithText("First").assertExists()
+        compose.onNodeWithText("Second").assertDoesNotExist()
+        compose.onNodeWithText("1 more").performClick()
+        compose.onNodeWithContentDescription("More for Second").performClick()
+        compose.onNodeWithText("Go with Second").performClick()
+        compose.onNodeWithText("Go").performClick()
+        assertEquals(listOf("Second", "First"), pressed)
     }
 
     @Test
     fun `an open quote can be followed up and changed, and the rest is behind one button`() {
         show(quote(QuoteStatus.SENT, listOf("remind", "revise", "withdraw", "decline")))
         compose.onNodeWithText("Send a reminder").performClick()
+        compose.onNodeWithText("Change").assertDoesNotExist()
+        more()
         compose.onNodeWithText("Change").performClick()
-        compose.onNodeWithText("Withdraw").assertDoesNotExist()
-        compose.onNodeWithContentDescription("More for this quote").performClick()
+        more()
         compose.onNodeWithText("Withdraw").performClick()
         assertEquals(listOf("remind", "revise", "Withdraw"), pressed)
     }
@@ -84,6 +112,7 @@ class QuoteRowTest {
     fun `a yes leads to the booking and the payment`() {
         show(quote(QuoteStatus.ACCEPTED, task = QuoteTask("t1")), canCharge = true)
         compose.onNodeWithText("Book the work").performClick()
+        more()
         compose.onNodeWithText("Ask for payment").performClick()
         assertEquals(listOf("book t1", "pay"), pressed)
     }
@@ -104,7 +133,7 @@ class QuoteRowTest {
     }
 
     @Test
-    fun `the list says who it is for, and one press reminds them`() {
+    fun `the list says who it is for, and the row reminds them`() {
         compose.setContent {
             LoonextTheme {
                 OutstandingQuoteRow(
@@ -115,7 +144,7 @@ class QuoteRowTest {
                 )
             }
         }
-        compose.onNodeWithText("Maria Alvarez").assertExists()
+        compose.onNodeWithText("Maria Alvarez").performClick()
         compose.onNodeWithText("Send a reminder").performClick()
         assertEquals(listOf("remind"), pressed)
     }
@@ -127,7 +156,7 @@ class QuoteRowTest {
                 OutstandingQuoteRow(quote(QuoteStatus.SENT, remindedAt = Instant.now().toString()), false, {}, {})
             }
         }
-        compose.onNodeWithText("Reminded").assertExists()
+        compose.onNodeWithText("Reminded").performClick()
         compose.onNodeWithText("Send a reminder").assertDoesNotExist()
     }
 

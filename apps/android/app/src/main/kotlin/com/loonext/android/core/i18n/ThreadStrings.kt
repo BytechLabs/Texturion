@@ -26,7 +26,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusDraft" to
             "Draft",
         "quotes.statusSent" to
-            "Waiting",
+            "Not opened yet",
         "quotes.statusViewed" to
             "Opened, no answer",
         "quotes.statusAccepted" to
@@ -48,7 +48,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusExpired" to
             "Expired",
         "quotes.outstandingTitle" to
-            "Waiting on an answer",
+            "Quotes with no answer",
         "quotes.showAll" to "Show all {count}",
         "quotes.remind" to "Send a reminder",
         "quotes.reminded" to "Reminded",
@@ -56,7 +56,8 @@ object ThreadStrings : AppStrings.Section {
         "quotes.quoteAgain" to "Quote again",
         "quotes.replaces" to "Sending this withdraws the quote they have now.",
         "quotes.bookWork" to "Book the work",
-        "quotes.moreActions" to "More for this quote",
+        "quotes.lineFor" to "Quote for {amount}",
+        "quotes.booked" to "Accepted and booked",
         "quotes.sendQuote" to "Send quote",
         "quotes.askForPayment" to "Ask for payment",
         "quotes.newQuote" to
@@ -352,9 +353,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.askAmountLabel" to "Amount in {currency}",
         "thread.askDefaultDescription" to "Deposit",
         "thread.yourBusiness" to "Your business",
-        "thread.askFootnote" to
-            "Goes out as a text with a secure payment link. The money lands in " +
-            "your bank account. We take nothing on top.",
 
         // --- Photos & files (#165 / #317) ------------------------------------------
         "thread.photosAndFiles" to "Photos & files",
@@ -849,7 +847,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusDraft" to
             "Brouillon",
         "quotes.statusSent" to
-            "En attente",
+            "Pas encore ouvert",
         "quotes.statusViewed" to
             "Ouvert, sans réponse",
         "quotes.statusAccepted" to
@@ -871,7 +869,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusExpired" to
             "Expiré",
         "quotes.outstandingTitle" to
-            "En attente d'une réponse",
+            "Devis sans réponse",
         "quotes.showAll" to "Tout afficher ({count})",
         "quotes.remind" to "Envoyer un rappel",
         "quotes.reminded" to "Rappel envoyé",
@@ -879,7 +877,8 @@ object ThreadStrings : AppStrings.Section {
         "quotes.quoteAgain" to "Refaire le devis",
         "quotes.replaces" to "L'envoi de ce devis retire celui que le client a déjà.",
         "quotes.bookWork" to "Planifier le travail",
-        "quotes.moreActions" to "Autres actions pour ce devis",
+        "quotes.lineFor" to "Devis de {amount}",
+        "quotes.booked" to "Accepté et planifié",
         "quotes.sendQuote" to "Envoyer le devis",
         "quotes.askForPayment" to "Demander le paiement",
         "quotes.newQuote" to
@@ -1176,10 +1175,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.askAmountLabel" to "Montant en {currency}",
         "thread.askDefaultDescription" to "Acompte",
         "thread.yourBusiness" to "Votre entreprise",
-        "thread.askFootnote" to
-            "Part sous forme de texto avec un lien de paiement sécurisé. " +
-            "L'argent arrive dans votre compte bancaire. Nous ne prenons rien " +
-            "de plus.",
 
         // --- Photos & files (#165 / #317) ------------------------------------------
         "thread.photosAndFiles" to "Photos et fichiers",

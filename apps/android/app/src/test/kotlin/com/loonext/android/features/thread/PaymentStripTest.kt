@@ -104,16 +104,16 @@ class PaymentStripTest {
         // A `when` with an `else` would silently give a new state the quiet
         // tone, which is the tone that says "nothing to do here" — the wrong
         // default for anything a payments feature invents next.
-        assertEquals(PaymentTone.ATTENTION, toneFor(PaymentState.DISPUTED))
-        assertEquals(PaymentTone.ATTENTION, toneFor(PaymentState.REFUNDED))
-        assertEquals(PaymentTone.SETTLED, toneFor(PaymentState.PAID))
-        assertEquals(PaymentTone.QUIET, toneFor(PaymentState.REQUESTED))
-        assertEquals(PaymentTone.QUIET, toneFor(PaymentState.CANCELLED))
-        assertEquals(PaymentTone.QUIET, toneFor(PaymentState.EXPIRED))
+        assertEquals(LineTone.ALERT, toneFor(PaymentState.DISPUTED))
+        assertEquals(LineTone.ALERT, toneFor(PaymentState.REFUNDED))
+        assertEquals(LineTone.GOOD, toneFor(PaymentState.PAID))
+        assertEquals(LineTone.PLAIN, toneFor(PaymentState.REQUESTED))
+        assertEquals(LineTone.PLAIN, toneFor(PaymentState.CANCELLED))
+        assertEquals(LineTone.PLAIN, toneFor(PaymentState.EXPIRED))
         // And no tone is unreachable — a colour nothing can ever paint is a
         // colour somebody later reuses for something it does not mean.
         assertEquals(
-            PaymentTone.entries.toSet(),
+            LineTone.entries.toSet(),
             PaymentState.entries.map { toneFor(it) }.toSet(),
         )
     }

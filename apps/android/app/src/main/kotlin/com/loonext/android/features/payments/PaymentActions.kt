@@ -1,11 +1,10 @@
 package com.loonext.android.features.payments
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,12 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.size
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.net.ApiDecodeException
+import com.loonext.android.features.thread.ActionMenu
+import com.loonext.android.features.thread.LineAction
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
@@ -38,6 +37,22 @@ fun paidByKey(way: String?): String? = when (way) {
     "transfer" -> "payments.byTransfer"
     "other" -> "payments.byOther"
     else -> null
+}
+
+/** "Paid in cash" and the other ways, as things to press. */
+@Composable
+fun paidWays(onPick: (String) -> Unit): List<LineAction> = PAID_BY_HAND.map { way ->
+    LineAction(
+        label = t(
+            when (way) {
+                "cash" -> "payments.paidCash"
+                "cheque" -> "payments.paidCheque"
+                "transfer" -> "payments.paidTransfer"
+                else -> "payments.paidOther"
+            },
+        ),
+        short = t(paidByKey(way) ?: "payments.byOther"),
+    ) { onPick(way) }
 }
 
 /** What can be done about money a customer owes, the same in a thread and on For you (D228). */
@@ -99,43 +114,26 @@ class PaymentChanger(
     }
 }
 
-/** "Paid", and the ways somebody hands over money. */
+/** The ways somebody hands over money, behind one button. */
 @Composable
 fun MarkPaidButton(
+    label: String,
     onPick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    label: String = t("payments.markPaid"),
-    /** Said by TalkBack instead of [label], where several rows have the button. */
-    spoken: String? = null,
+    enabled: Boolean,
     /** The one main button of its form. */
-    main: Boolean = false,
-    compact: Boolean = false,
+    main: Boolean,
 ) {
     var open by remember { mutableStateOf(false) }
-    val content: @Composable () -> Unit = {
-        Text(
-            label,
-            modifier = if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier,
-        )
+    val content: @Composable RowScope.() -> Unit = {
+        Text(label)
         Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(IconSize.Small))
     }
-    Box(modifier) {
+    Box {
         if (main) {
-            Button(onClick = { open = true }, enabled = enabled) { content() }
+            Button(onClick = { open = true }, enabled = enabled, content = content)
         } else {
-            SecondaryButton(onClick = { open = true }, enabled = enabled, compact = compact) { content() }
+            SecondaryButton(onClick = { open = true }, enabled = enabled, content = content)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            PAID_BY_HAND.forEach { way ->
-                DropdownMenuItem(
-                    text = { Text(t(paidByKey(way) ?: return@DropdownMenuItem)) },
-                    onClick = {
-                        open = false
-                        onPick(way)
-                    },
-                )
-            }
-        }
+        ActionMenu(open, { open = false }, paidWays(onPick)) { it.short }
     }
 }

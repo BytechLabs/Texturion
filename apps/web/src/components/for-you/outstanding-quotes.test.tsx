@@ -19,6 +19,7 @@ import { OutstandingQuotesSection } from "./outstanding-quotes-section";
 
 let rows: Quote[] = [];
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api/quotes", () => ({
   useOutstandingQuotes: () => ({ data: { data: rows } }),
   useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
@@ -64,12 +65,11 @@ describe("#287 outstanding quotes", () => {
     );
   });
 
-  it("carries the amount and links into the thread it was quoted in", () => {
-    // A row that names a price and cannot be acted on is a notification. The
-    // whole value is being one tap from the conversation.
+  it("carries the amount and can be pressed", () => {
+    // A row that names a price and cannot be acted on is a notification.
     rows = [quote({ conversation_id: "conv-42", amount_cents: 12_500 })];
     const html = render();
-    expect(html).toContain("/inbox/conv-42");
+    expect(html).toContain("<button");
     expect(html).toContain("125");
   });
 

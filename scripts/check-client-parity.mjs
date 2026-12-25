@@ -243,14 +243,14 @@ const SURFACES = [
     // card a title or a back button) and because HostHeaderLintTest only walks
     // features/settings. Web has no package at all: the same two halves are
     // settings/payments-card.tsx and thread/ask-for-payment.tsx +
-    // thread/payment-strip.tsx, inside the surfaces that own their context.
+    // thread/payment-lines.tsx, inside the surfaces that own their context.
     //
     // The CUSTOMER's payment page is deliberately not here. It belongs to
     // `public` above, for exactly the reason recorded there: a homeowner who
     // tapped a link in a text installs nothing.
     web: null,
     webReason:
-      "the two halves are settings/payments-card.tsx and thread/ask-for-payment.tsx + thread/payment-strip.tsx; the customer's page is under `public`",
+      "the two halves are settings/payments-card.tsx and thread/ask-for-payment.tsx + thread/payment-lines.tsx; the customer's page is under `public`",
     android: "payments",
     ios: "Payments",
   },
@@ -268,7 +268,7 @@ const SURFACES = [
     // reasons. Android keeps the wire shapes and the ported status rule in
     // features/quotes and puts the strip beside its siblings in
     // thread/ThreadQuotes.kt, because it is not a full screen. Web has no
-    // package: thread/quote-strip.tsx sits inside the surface that owns its
+    // package: thread/quote-lines.tsx sits inside the surface that owns its
     // context.
     //
     // The CUSTOMER's quote page is deliberately not here. It belongs to
@@ -276,7 +276,7 @@ const SURFACES = [
     // link in a text installs nothing.
     web: null,
     webReason:
-      "the crew half is thread/quote-strip.tsx; the customer's page is under `public`",
+      "the crew half is thread/quote-lines.tsx; the customer's page is under `public`",
     android: "quotes",
     ios: "Quotes",
   },

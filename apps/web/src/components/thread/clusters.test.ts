@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ConversationEvent, Message } from "@/lib/api/types";
 import { makeTranslate } from "@/i18n/translate";
 
-import { buildThreadItems, dayDividerLabel } from "./clusters";
+import { buildThreadItems, dayDividerLabel, foldMoney } from "./clusters";
 
 const NOW = new Date("2026-07-01T18:00:00Z");
 
@@ -186,5 +186,29 @@ describe("#725 an automated text is not the owner's", () => {
     expect(items).toHaveLength(3);
     expect(items.map((item) => item.kind === "cluster" && item.automated)).toEqual([false, true, false]);
     expect(items[1].kind === "cluster" && items[1].automation).toBe("away_reply");
+  });
+});
+
+describe("foldMoney", () => {
+  const about = (type: ConversationEvent["type"], at: string, payload: Record<string, unknown>) => ({ ...evt(at, type), payload });
+  const asked = about("payment_requested", "2026-07-01T10:00:00Z", { payment_request_id: "p1" });
+  const paid = about("payment_paid", "2026-07-01T11:00:00Z", { payment_request_id: "p1" });
+
+  it("keeps one line per payment and per quote, the latest", () => {
+    const sent = about("quote_sent", "2026-07-01T09:00:00Z", { quote_id: "q1" });
+    const accepted = about("quote_accepted", "2026-07-01T09:30:00Z", { quote_id: "q1" });
+    const other = about("payment_requested", "2026-07-01T10:30:00Z", { payment_request_id: "p2" });
+    const assigned = evt("2026-07-01T08:00:00Z");
+    expect(foldMoney([paid, other, asked, accepted, sent, assigned])).toEqual([paid, other, accepted, assigned]);
+  });
+
+  it("leaves nothing behind when a payment is taken back", () => {
+    const back = about("payment_requested", "2026-07-01T12:00:00Z", { payment_request_id: "p1", reopened: true });
+    expect(foldMoney([asked, paid, back])).toEqual([asked]);
+  });
+
+  it("keeps a line that names nothing", () => {
+    const old = about("payment_paid", "2026-07-01T12:00:00Z", {});
+    expect(foldMoney([old, old])).toHaveLength(2);
   });
 });

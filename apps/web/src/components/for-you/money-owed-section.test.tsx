@@ -11,6 +11,7 @@ import { MoneyOwedSection } from "./money-owed-section";
 const world = vi.hoisted(() => ({
   rows: [] as OwedPayment[],
   changes: [] as PaymentChange[],
+  went: [] as string[],
   undo: null as (() => void) | null,
 }));
 
@@ -30,6 +31,7 @@ vi.mock("@/lib/api/payments", () => ({
     },
   }),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: (path: string) => world.went.push(path) }) }));
 vi.mock("sonner", () => ({
   toast: (_text: string, { action }: { action: { onClick: () => void } }) => {
     world.undo = action.onClick;
@@ -63,8 +65,14 @@ beforeEach(() => {
   world.rows = [owed()];
   world.changes = [];
   world.undo = null;
+  world.went = [];
 });
 afterEach(cleanup);
+
+function pick(row: RegExp, item: string) {
+  fireEvent.keyDown(screen.getAllByRole("button", { name: row })[0], { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
 
 it("is not there when everybody has paid", () => {
   world.rows = [];
@@ -75,13 +83,12 @@ it("is not there when everybody has paid", () => {
 it("adds up what is owed", () => {
   world.rows = [owed(), owed({ id: "p2", amount_cents: 5000 })];
   render(<MoneyOwedSection />);
-  expect(screen.getByText(/500.* in total/)).toBeInstanceOf(Element);
+  expect(screen.getByText("$500")).toBeInstanceOf(Element);
 });
 
 it("marks one as paid in cash, and takes it back", () => {
   render(<MoneyOwedSection />);
-  fireEvent.keyDown(screen.getByRole("button", { name: /Water heater as paid/ }), { key: "Enter" });
-  fireEvent.click(screen.getByRole("menuitem", { name: "Cash" }));
+  pick(/Maria/, "Paid in cash");
   expect(world.changes).toEqual([{ id: "p1", conversationId: "conv-42", action: "paid", paidBy: "cash" }]);
   world.undo?.();
   expect(world.changes[1]).toEqual({ id: "p1", conversationId: "conv-42", action: "unpaid" });
@@ -90,7 +97,13 @@ it("marks one as paid in cash, and takes it back", () => {
 it("reminds a customer, and says when that has been done", () => {
   world.rows = [owed(), owed({ id: "p2", allowed_actions: ["mark_paid"], reminded_at: "2026-08-10T09:00:00Z" })];
   render(<MoneyOwedSection />);
-  fireEvent.click(screen.getByRole("button", { name: "Send a reminder" }));
+  pick(/Maria/, "Send a reminder");
   expect(world.changes).toEqual([{ id: "p1", conversationId: "conv-42", action: "remind" }]);
   expect(screen.getByText("Reminded")).toBeInstanceOf(Element);
+});
+
+it("opens the conversation from the row", () => {
+  render(<MoneyOwedSection />);
+  pick(/Maria/, "Open the conversation");
+  expect(world.went).toEqual(["/inbox/conv-42"]);
 });

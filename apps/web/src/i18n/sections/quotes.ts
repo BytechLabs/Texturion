@@ -25,7 +25,7 @@ import type { Translated } from "../translated";
 
 export const quotesEn = {
   statusDraft: "Draft",
-  statusSent: "Waiting",
+  statusSent: "Not opened yet",
   statusViewed: "Opened, no answer",
   statusAccepted: "Accepted",
   statusDeclined: "Declined",
@@ -74,7 +74,7 @@ export const quotesEn = {
   /* #287 — the queue an owner opens every morning. "Waiting on an answer",
      not "outstanding": the second is an accountant's word for the same thing
      and says nothing about what to do next. */
-  outstandingTitle: "Waiting on an answer",
+  outstandingTitle: "Quotes with no answer",
   showAll: "Show all {count}",
   /* D221 — the customer gets a text, so the button says so. */
   remind: "Send a reminder",
@@ -83,7 +83,8 @@ export const quotesEn = {
   quoteAgain: "Quote again",
   replaces: "Sending this withdraws the quote they have now.",
   bookWork: "Book the work",
-  moreActions: "More for this quote",
+  lineFor: "Quote for {amount}",
+  booked: "Accepted and booked",
   sendQuote: "Send quote",
   replacedTitle: "There's a newer quote",
   replacedDetail: "Open the link in the latest text from the business.",
@@ -108,7 +109,7 @@ export const quotesEn = {
 
 export const quotesFr: Translated<typeof quotesEn> = {
   statusDraft: "Brouillon",
-  statusSent: "En attente",
+  statusSent: "Pas encore ouvert",
   statusViewed: "Ouvert, sans réponse",
   statusAccepted: "Accepté",
   statusDeclined: "Refusé",
@@ -147,7 +148,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   priceHolds: "Ce prix tient jusqu'au {date}.",
   acceptFailed: "Cela n'a pas fonctionné. Le devis vient peut-être d'expirer ou d'être retiré. Écrivez à {business} et ils pourront arranger cela.",
   noLongerOpen: "Ce devis n'est plus ouvert. Écrivez à {business} si vous souhaitez toujours faire réaliser les travaux.",
-  outstandingTitle: "En attente d'une réponse",
+  outstandingTitle: "Devis sans réponse",
   showAll: "Tout afficher ({count})",
   remind: "Envoyer un rappel",
   reminded: "Rappel envoyé",
@@ -155,7 +156,8 @@ export const quotesFr: Translated<typeof quotesEn> = {
   quoteAgain: "Refaire le devis",
   replaces: "L'envoi de ce devis retire celui que le client a déjà.",
   bookWork: "Planifier le travail",
-  moreActions: "Autres actions pour ce devis",
+  lineFor: "Devis de {amount}",
+  booked: "Accepté et planifié",
   sendQuote: "Envoyer le devis",
   replacedTitle: "Il y a un devis plus récent",
   replacedDetail: "Ouvrez le lien dans le dernier texto de l'entreprise.",

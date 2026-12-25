@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.RequestQuote
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.filled.Add
@@ -367,6 +368,10 @@ fun ThreadComposer(
     /** #315: view-only — no text box and no note box, just the reason. */
     readOnly: Boolean = false,
     onNewQuote: (() -> Unit)? = null,
+    /** Opens the payment form. Null where nobody here can ask. */
+    onAskForPayment: (() -> Unit)? = null,
+    /** Whether a card can pay it, or it can only be written down. */
+    canCharge: Boolean = false,
     /**
      * #302: called on each keystroke of a REPLY so teammates on this thread can
      * see somebody is answering. Throttled by the caller — the keystroke rate is
@@ -1235,6 +1240,18 @@ fun ThreadComposer(
                                 onClick = {
                                     attachMenuOpen = false
                                     onNewQuote()
+                                },
+                            )
+                        }
+                        if (onAskForPayment != null) {
+                            DropdownMenuItem(
+                                text = { Text(t(if (canCharge) "payments.askAction" else "payments.recordAction")) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.RequestQuote, contentDescription = null)
+                                },
+                                onClick = {
+                                    attachMenuOpen = false
+                                    onAskForPayment()
                                 },
                             )
                         }

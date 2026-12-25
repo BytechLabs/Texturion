@@ -1,6 +1,6 @@
 "use client";
 
-import { HandCoins } from "lucide-react";
+import { X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -51,11 +51,16 @@ import {
 export function AskForPayment({
   conversationId,
   contactLocale,
+  open,
+  onOpenChange,
   prefill,
   onPrefillUsed,
 }: {
   conversationId: string;
   contactLocale?: string | null;
+  /** Opened from the menu beside the message box, or from an accepted quote (D239). */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /**
    * #287 — an accepted quote, opening this form with its own numbers in it.
    *
@@ -73,7 +78,6 @@ export function AskForPayment({
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null);
 
@@ -81,9 +85,9 @@ export function AskForPayment({
     if (!prefill) return;
     setAmount(String(prefill.amountCents / 100));
     setDescriptionDraft(prefill.description);
-    setOpen(true);
+    onOpenChange(true);
     onPrefillUsed?.();
-  }, [prefill, onPrefillUsed]);
+  }, [prefill, onPrefillUsed, onOpenChange]);
   // The space above the composer is short on a phone, so the form opens at its
   // first question and scrolls to its buttons.
   const focusAmount = useCallback((input: HTMLInputElement | null) => {
@@ -131,13 +135,13 @@ export function AskForPayment({
         })
       : null;
 
-  if (!canAsk || !account.data) return null;
+  if (!open || !canAsk || !account.data) return null;
 
   const ready = cents !== null && problem === null && description.trim().length > 0;
   const busy = create.isPending || record.isPending;
 
   function clear() {
-    setOpen(false);
+    onOpenChange(false);
     setAmount("");
     setDescriptionDraft(null);
     // A new key for the next one: reusing it would let the server dedupe a
@@ -183,25 +187,10 @@ export function AskForPayment({
     }
   }
 
-  if (!open) {
-    return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => setOpen(true)}
-        className="gap-1.5"
-      >
-        <HandCoins className="size-3.5" strokeWidth={1.75} aria-hidden />
-        {t(canCharge ? "payments.askAction" : "payments.recordAction")}
-      </Button>
-    );
-  }
-
   return (
-    <div data-payment-form className="mx-auto mb-2 max-w-[42rem] rounded-app-ctrl border border-app-tint-line bg-app-tint/40 px-3 py-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[8rem] flex-1">
+    <div data-payment-form className="mx-auto max-w-[42rem] px-1 pb-3">
+      <div className="flex items-end gap-2">
+        <div className="w-32 shrink-0">
           <Label htmlFor="payment-amount" className="text-[12px] text-app-muted">
             {t("payments.amountLabel")}
           </Label>
@@ -224,11 +213,11 @@ export function AskForPayment({
               inputMode="decimal"
               ref={focusAmount}
               placeholder="250.00"
-              className={currency === "cad" ? "pl-11" : "pl-11"}
+              className="pl-11"
             />
           </div>
         </div>
-        <div className="min-w-[10rem] flex-[2]">
+        <div className="min-w-0 flex-1">
           <Label
             htmlFor="payment-description"
             className="text-[12px] text-app-muted"
@@ -245,6 +234,9 @@ export function AskForPayment({
             }}
           />
         </div>
+        <Button type="button" size="icon-sm" variant="ghost" className="mb-1" aria-label={t("common.cancel")} onClick={() => onOpenChange(false)}>
+          <X strokeWidth={1.75} aria-hidden />
+        </Button>
       </div>
 
       {problem !== null && (
@@ -265,11 +257,6 @@ export function AskForPayment({
         </div>
       )}
 
-      {canCharge && (
-        <p className="mt-2 text-[12px] text-app-muted-2">
-          {t("payments.footnote")}
-        </p>
-      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {canCharge && (
           <Button type="button" size="sm" disabled={!ready || busy} onClick={() => void submit()}>
@@ -280,23 +267,15 @@ export function AskForPayment({
         )}
         <MarkPaidMenu
           label={t(canCharge ? "payments.alreadyPaid" : "payments.markPaid")}
-          variant={canCharge ? "outline" : "default"}
+          variant={canCharge ? "ghost" : "default"}
           disabled={!ready || busy}
           onPick={writeDown}
         />
         {!canCharge && (
-          <Button type="button" size="sm" variant="outline" disabled={!ready || busy} onClick={() => writeDown(null)}>
+          <Button type="button" size="sm" variant="ghost" disabled={!ready || busy} onClick={() => writeDown(null)}>
             {t("payments.stillOwed")}
           </Button>
         )}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => setOpen(false)}
-        >
-          {t("common.cancel")}
-        </Button>
       </div>
     </div>
   );

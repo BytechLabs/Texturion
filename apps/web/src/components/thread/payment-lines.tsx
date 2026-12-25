@@ -1,0 +1,103 @@
+import { BadgeCheck, Ban, HandCoins, TriangleAlert } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
+import { formatMoney, PAID_BY_HAND, paymentRequestCancellable, paymentRequestLabel, roleHasCapability } from "@loonext/shared";
+import type { PaidByHand, PaymentRequestState } from "@loonext/shared";
+
+import type { LineAction, MoneyLine } from "@/components/thread/money-strip";
+import { PAID_BY_KEYS, PAID_WAY_KEYS } from "@/components/thread/payment-line";
+import { usePaymentActions } from "@/components/thread/use-payment-actions";
+import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
+import { usePaymentRequests } from "@/lib/api/payments";
+import type { PaymentRequest } from "@/lib/api/payments";
+import { useActiveCompany } from "@/lib/company/provider";
+
+/** "Paid in cash" and the other ways somebody hands over money. */
+export function paidWays(t: Translate, onPick: (way: PaidByHand) => void): LineAction[] {
+  return PAID_BY_HAND.map((way) => ({
+    id: way,
+    label: t(PAID_WAY_KEYS[way]),
+    short: t(PAID_BY_KEYS[way]),
+    onSelect: () => onPick(way),
+  }));
+}
+
+/**
+ * Live, or settled within the last week: after that somebody has stopped
+ * talking about it. What is still owed stays, however old it is (D228).
+ */
+export function isWorthShowing(
+  row: Pick<PaymentRequest, "state" | "created_at" | "paid_at" | "allowed_actions">,
+  now: number = Date.now(),
+): boolean {
+  if (row.state === "requested" || row.allowed_actions?.includes("mark_paid")) return true;
+  const age = now - new Date(row.paid_at ?? row.created_at).getTime();
+  return age < 7 * 24 * 60 * 60 * 1000;
+}
+
+const ICONS: Record<PaymentRequestState, LucideIcon> = {
+  requested: HandCoins,
+  expired: HandCoins,
+  paid: BadgeCheck,
+  cancelled: Ban,
+  refunded: TriangleAlert,
+  disputed: TriangleAlert,
+};
+
+/** What this customer owes, and what they have just paid. */
+export function usePaymentLines(conversationId: string): MoneyLine[] {
+  const t = useT();
+  const { role } = useActiveCompany();
+  // Somebody who can only read sees the money and can't act on it (#315).
+  const canAct = roleHasCapability(role, "conversations.send");
+  const requests = usePaymentRequests(conversationId);
+  const actions = usePaymentActions();
+
+  return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row): MoneyLine => {
+    const can = (action: string) => row.allowed_actions?.includes(action) ?? false;
+    const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);
+    const owed = can("mark_paid");
+    const more: LineAction[] = [];
+    if (can("remind")) more.push({ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) });
+    if (can("mark_unpaid")) more.push({ id: "unpaid", label: t("payments.notPaid"), onSelect: () => actions.markUnpaid(row) });
+    if (row.allowed_actions?.includes("cancel") ?? (canAct && paymentRequestCancellable(row))) {
+      more.push({ id: "cancel", label: t("payments.cancelRequest"), destructive: true, onSelect: () => actions.cancel(row) });
+    }
+    return {
+      id: row.id,
+      rank: rankOf(row.state, owed),
+      icon: ICONS[row.state],
+      tone: toneOf(row.state),
+      title: owed || row.state === "requested"
+        ? t("payments.owes", { amount })
+        : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount }),
+      detail: `${stateNote(row, can("remind"), t)}${row.description}`,
+      main: owed
+        ? { label: t("payments.markPaid"), busy: actions.busyId === row.id, actions: paidWays(t, (way) => actions.markPaid(row, way)) }
+        : undefined,
+      more,
+    };
+  });
+}
+
+function rankOf(state: PaymentRequestState, owed: boolean): number {
+  if (state === "disputed") return 0;
+  return owed || state === "requested" ? 2 : 6;
+}
+
+function toneOf(state: PaymentRequestState): MoneyLine["tone"] {
+  if (state === "disputed" || state === "refunded") return "alert";
+  return state === "paid" ? "good" : undefined;
+}
+
+/** What the title leaves out: how it was paid, what went back, that they were reminded. */
+function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): string {
+  if (row.state === "paid" && row.paid_by) return `${t(PAID_BY_KEYS[row.paid_by])}, `;
+  if (row.state === "refunded" && row.amount_refunded_cents !== null) {
+    return `${t("payments.refundedBack", { amount: formatMoney(row.amount_refunded_cents, row.currency, row.currency, t.locale) })} `;
+  }
+  if (row.state === "disputed") return `${t("payments.disputedNote")} `;
+  if (row.reminded_at && !canRemind) return `${t("quotes.reminded")}, `;
+  return "";
+}

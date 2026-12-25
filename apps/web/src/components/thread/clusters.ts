@@ -17,6 +17,34 @@ const english = makeTranslate("en");
 // The note itself shows its files, so a line per file would only repeat it.
 const SHOWN_ON_THE_NOTE = "note_attachment_added";
 
+/** What a line is about, when several lines can be about one thing. */
+function moneyKey({ type, payload }: ConversationEvent): string | null {
+  const id = type.startsWith("payment_") ? payload.payment_request_id : (type.startsWith("quote_") ? payload.quote_id : null);
+  return typeof id === "string" ? id : null;
+}
+
+/**
+ * One line per payment and per quote, with the latest thing that happened to
+ * it (D239). Marking something paid and taking that back leaves the line it
+ * had before. `Timeline.kt` and `Timeline.swift` fold the same way.
+ */
+export function foldMoney(events: readonly ConversationEvent[]): ConversationEvent[] {
+  const latest = new Map<string, ConversationEvent[]>();
+  for (const event of events.toSorted((a, b) => a.created_at.localeCompare(b.created_at))) {
+    const key = moneyKey(event);
+    if (key === null) continue;
+    const history = latest.get(key) ?? [];
+    const undone = event.payload.reopened === true || event.type === "quote_acceptance_reverted";
+    if (undone && history.length > 1) history.pop();
+    else history.push(event);
+    latest.set(key, history);
+  }
+  return events.filter((event) => {
+    const key = moneyKey(event);
+    return key === null || latest.get(key)?.at(-1) === event;
+  });
+}
+
 export interface DividerItem {
   kind: "divider";
   key: string;
@@ -87,7 +115,7 @@ export function buildThreadItems(
       id: message.id,
       message,
     })),
-    ...events.filter((event) => event.type !== SHOWN_ON_THE_NOTE).map((event) => ({
+    ...foldMoney(events).filter((event) => event.type !== SHOWN_ON_THE_NOTE).map((event) => ({
       at: Date.parse(event.created_at),
       id: event.id,
       event,

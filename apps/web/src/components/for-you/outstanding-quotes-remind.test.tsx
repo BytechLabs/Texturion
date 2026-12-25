@@ -12,9 +12,11 @@ import { OutstandingQuotesSection } from "./outstanding-quotes-section";
 const world = vi.hoisted(() => ({
   rows: [] as Quote[],
   reminded: [] as string[],
+  went: [] as string[],
   error: null as Error | null,
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: (path: string) => world.went.push(path) }) }));
 vi.mock("@/lib/api/quotes", () => ({
   useOutstandingQuotes: () => ({ data: { data: world.rows } }),
   useRemindAboutQuote: () => ({
@@ -48,35 +50,44 @@ const quote = (over: Partial<Quote> = {}): Quote => ({
 beforeEach(() => {
   world.rows = [quote()];
   world.reminded = [];
+  world.went = [];
   world.error = null;
 });
 afterEach(cleanup);
 
-it("says who each quote is for, and reminds that customer in one press", () => {
+const openRow = () => fireEvent.keyDown(screen.getByRole("button", { name: /Maria/ }), { key: "Enter" });
+const items = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+it("says who each quote is for, and reminds that customer from the row", () => {
   render(<OutstandingQuotesSection />);
   expect(screen.getByText("Maria Alvarez")).toBeInstanceOf(Element);
-  fireEvent.click(screen.getByRole("button", { name: "Send a reminder" }));
+  openRow();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Send a reminder" }));
   expect(world.reminded).toEqual(["q1"]);
 });
 
 it("says a reminder went out instead of offering another", () => {
   world.rows = [quote({ allowed_actions: ["revise"], reminded_at: "2026-08-10T09:00:00Z" })];
   render(<OutstandingQuotesSection />);
-  expect(screen.queryByRole("button")).toBeNull();
   expect(screen.getByText("Reminded")).toBeInstanceOf(Element);
+  openRow();
+  expect(items()).toEqual(["Open the conversation"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Open the conversation" }));
+  expect(world.went).toEqual(["/inbox/conv-42"]);
 });
 
-it("says why a reminder didn't go out and keeps the button", () => {
+it("says why a reminder didn't go out and keeps the choice", () => {
   world.error = new ApiError("conflict", "This customer has opted out.", 409);
   render(<OutstandingQuotesSection />);
   expect(screen.getByRole("alert").textContent).toBe("This customer has opted out.");
-  expect(screen.getByRole("button", { name: "Send a reminder" })).toBeInstanceOf(Element);
+  openRow();
+  expect(items()).toEqual(["Open the conversation", "Send a reminder"]);
 });
 
 it("shows the rest when asked", () => {
-  world.rows = Array.from({ length: 9 }, (_, index) => quote({ id: `q${index}`, description: `Job ${index}` }));
+  world.rows = Array.from({ length: 9 }, (_, index) => quote({ id: `q${index}`, description: `Work ${index}` }));
   render(<OutstandingQuotesSection />);
-  expect(screen.queryByText("Job 8")).toBeNull();
+  expect(screen.queryByText("Work 8")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
-  expect(screen.getByText("Job 8")).toBeInstanceOf(Element);
+  expect(screen.getByText("Work 8")).toBeInstanceOf(Element);
 });

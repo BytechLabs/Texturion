@@ -1,7 +1,6 @@
 package com.loonext.android.features.thread
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,16 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,12 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.loonext.android.core.model.allows
 import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
@@ -63,15 +55,6 @@ import kotlinx.coroutines.launch
 /**
  * #287 — what this thread has been quoted, and the way to quote it.
  *
- * ## Why a strip beside the composer rather than a bubble
- *
- * The same reasoning #224's payment strip settled, and it applies harder here.
- * The message carrying the quote link is already in the transcript exactly as
- * the customer received it. What is NOT in the transcript is the STATE — sent,
- * opened, accepted, lapsed — and three of those four change with nobody in the
- * workspace doing anything. A bubble would have to mutate after the fact, which
- * is the one thing a transcript must never do.
- *
  * ## The status it renders
  *
  * [Quote.shownStatus], never the stored column and never the wire's
@@ -91,7 +74,7 @@ import kotlinx.coroutines.launch
  * rather than saying "Send" — you cannot press it without the figure in your
  * eye.
  *
- * Mirrors apps/web/src/components/thread/quote-strip.tsx.
+ * Mirrors apps/web/src/components/thread/quote-lines.tsx.
  */
 
 /** Rows worth keeping above the composer: live, or decided in the last week. */
@@ -124,7 +107,7 @@ internal fun isWorthShowing(quote: Quote, now: Long): Boolean {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ThreadQuotes(
+fun threadQuotes(
     graph: AppGraph,
     companyId: String,
     conversationId: String,
@@ -148,8 +131,7 @@ fun ThreadQuotes(
     onAskForPayment: ((Quote) -> Unit)?,
     /** Whether a card can pay it, or it can only be written down. */
     canCharge: Boolean = true,
-    modifier: Modifier = Modifier,
-) {
+): MoneyPart {
     val repo = remember(graph) { QuotesRepository(graph.api) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val state = rememberCacheFirst(
@@ -179,8 +161,6 @@ fun ThreadQuotes(
     val now = System.currentTimeMillis()
     val shown = rows.filter { isWorthShowing(it, now) }
     val showForm = canAct && (draftOpen || editId != null || revising != null)
-
-    if (shown.isEmpty() && !showForm) return
 
     fun closeForm() {
         editId = null
@@ -259,98 +239,97 @@ fun ThreadQuotes(
         }
     }
 
-    decision?.let { pending ->
-        val action = pending.action
-        ConfirmDialog(
-            title = t(if (action == QuoteDecision.Withdraw) "quotes.withdrawTitle" else action.label),
-            body = t(action.detail),
-            confirmLabel = t(action.label),
-            onConfirm = { decide(pending) },
-            onDismiss = { if (!deciding) decision = null },
-            destructive = true,
-            pending = deciding,
-            error = decisionError,
-            confirmEnabled = action != QuoteDecision.Decline || reason.isNotBlank(),
-            extraContent = if (action == QuoteDecision.Decline) {
-                {
-                    OutlinedTextField(
-                        value = reason,
-                        onValueChange = { reason = it.take(500) },
-                        label = { Text(t("quotes.declineReason")) },
-                        enabled = !deciding,
-                    )
-                }
-            } else null,
-        )
-    }
-
-    deleteId?.let { id ->
-        ConfirmDialog(
-            title = t("quotes.deleteDraft"),
-            body = t("quotes.deleteDraftDetail"),
-            confirmLabel = t("quotes.deleteDraft"),
-            onConfirm = {
-                busy = true
-                deleteError = null
-                coroutines.launch {
-                    try {
-                        repo.deleteDraft(companyId, id)
-                        if (editId == id) closeForm()
-                        deleteId = null
-                        refreshKey++
-                    } catch (cause: Exception) {
-                        deleteError = cause.userMessage(locale)
-                    } finally {
-                        busy = false
-                    }
-                }
+    val lines = shown.map { quote ->
+        quoteLine(
+            quote = quote,
+            now = now,
+            canAct = canAct,
+            sending = sendingId == quote.id,
+            onSend = { send(quote.id) },
+            onRemind = { textCustomer(quote.id) { repo.remind(companyId, quote.id) } },
+            onRevise = {
+                revising = Revising(quote.id, Quotes.isOutstanding(quote.status, quote.expires_at, now))
+                amount = typedAmount(quote.amount_cents)
+                description = quote.description
             },
-            onDismiss = { if (!busy) deleteId = null },
-            destructive = true,
-            pending = busy,
-            error = deleteError,
+            onBook = onBook,
+            onAskForPayment = onAskForPayment?.let { ask -> { ask(quote) } },
+            canCharge = canCharge,
+            onDecision = { action ->
+                reason = ""
+                decisionError = null
+                decision = PendingQuoteDecision(quote.id, action)
+            },
+            onEdit = {
+                editId = quote.id
+                amount = typedAmount(quote.amount_cents)
+                description = quote.description
+            },
+            onDelete = {
+                deleteError = null
+                deleteId = quote.id
+            },
         )
     }
 
-    Column(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        // The form a row opened takes the rows' place, so it stays above the keyboard.
-        if (editId == null && revising == null) shown.forEach { quote ->
-            QuoteRow(
-                quote = quote,
-                now = now,
-                canAct = canAct,
-                sending = sendingId == quote.id,
-                onSend = { send(quote.id) },
-                onRemind = { textCustomer(quote.id) { repo.remind(companyId, quote.id) } },
-                onRevise = {
-                    revising = Revising(quote.id, Quotes.isOutstanding(quote.status, quote.expires_at, now))
-                    amount = typedAmount(quote.amount_cents)
-                    description = quote.description
-                },
-                onBook = onBook,
-                onAskForPayment = onAskForPayment?.let { ask -> { ask(quote) } },
-                canCharge = canCharge,
-                onDecision = { action ->
-                    reason = ""
-                    decisionError = null
-                    decision = PendingQuoteDecision(quote.id, action)
-                },
-                onEdit = {
-                    editId = quote.id
-                    amount = typedAmount(quote.amount_cents)
-                    description = quote.description
-                },
-                onDelete = {
-                    deleteError = null
-                    deleteId = quote.id
-                },
+    return MoneyPart(lines, formOpen = showForm) {
+        decision?.let { pending ->
+            val action = pending.action
+            ConfirmDialog(
+                title = t(if (action == QuoteDecision.Withdraw) "quotes.withdrawTitle" else action.label),
+                body = t(action.detail),
+                confirmLabel = t(action.label),
+                onConfirm = { decide(pending) },
+                onDismiss = { if (!deciding) decision = null },
+                destructive = true,
+                pending = deciding,
+                error = decisionError,
+                confirmEnabled = action != QuoteDecision.Decline || reason.isNotBlank(),
+                extraContent = if (action == QuoteDecision.Decline) {
+                    {
+                        OutlinedTextField(
+                            value = reason,
+                            onValueChange = { reason = it.take(500) },
+                            label = { Text(t("quotes.declineReason")) },
+                            enabled = !deciding,
+                        )
+                    }
+                } else null,
             )
         }
 
-        if (showForm) {
+        deleteId?.let { id ->
+            ConfirmDialog(
+                title = t("quotes.deleteDraft"),
+                body = t("quotes.deleteDraftDetail"),
+                confirmLabel = t("quotes.deleteDraft"),
+                onConfirm = {
+                    busy = true
+                    deleteError = null
+                    coroutines.launch {
+                        try {
+                            repo.deleteDraft(companyId, id)
+                            if (editId == id) closeForm()
+                            deleteId = null
+                            refreshKey++
+                        } catch (cause: Exception) {
+                            deleteError = cause.userMessage(locale)
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                onDismiss = { if (!busy) deleteId = null },
+                destructive = true,
+                pending = busy,
+                error = deleteError,
+            )
+        }
+
+        if (showForm) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 8.dp)) {
             Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
                     value = amount,
@@ -367,6 +346,8 @@ fun ThreadQuotes(
                     singleLine = true,
                     modifier = Modifier.weight(0.6f),
                 )
+                // A new quote keeps what was typed, in case the press was a slip.
+                CloseForm({ if (editId != null || revising != null) closeForm() else onCloseDraft() }, enabled = !busy)
             }
             // The default, said out loud rather than hidden in a field nobody
             // filled in. A price with no expiry binds the business forever.
@@ -394,19 +375,14 @@ fun ThreadQuotes(
                 SecondaryButton(onClick = { save(sendNow = false) }, enabled = !busy) {
                     Text(if (busy) t("quotes.saving") else t("quotes.saveDraft"))
                 }
-                SecondaryButton(
-                    // A new quote keeps what was typed, in case the press was a slip.
-                    onClick = { if (editId != null || revising != null) closeForm() else onCloseDraft() },
-                    enabled = !busy,
-                ) { Text(t("common.cancel")) }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** One quote and what to do next with it, from the day it goes out to the day it is paid (D221). */
 @Composable
-internal fun QuoteRow(
+internal fun quoteLine(
     quote: Quote,
     now: Long,
     canAct: Boolean,
@@ -420,122 +396,62 @@ internal fun QuoteRow(
     onDecision: (QuoteDecision) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-) {
+): MoneyLine {
     val status = quote.shownStatus(now)
     val open = status == QuoteStatus.SENT || status == QuoteStatus.VIEWED
     fun allowed(action: String) = canAct && quote.allowed_actions?.contains(action) == true
-    val decisions = listOfNotNull(
-        QuoteDecision.Withdraw.takeIf { allowed("withdraw") },
-        QuoteDecision.Decline.takeIf { allowed("decline") },
-        QuoteDecision.Undo.takeIf { canUndoAcceptance(quote, now) },
-    )
-    var menuOpen by remember { mutableStateOf(false) }
-    // The row carries its own currency, the way a payment request does: a quote
-    // is denominated when it is written, and a workspace that later changes
-    // billing currency must not restate old prices.
+    val toBook = quote.task?.takeIf { canAct && !it.booked }
+    val booked = status == QuoteStatus.ACCEPTED && quote.task?.booked == true
+    // A quote keeps the currency it was written in.
     val money = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current)
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                Icons.Outlined.Description,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(money, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(
-                quote.description,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                t(QUOTE_STATUS_KEYS[status] ?: "quotes.statusDraft"),
-                fontSize = 13.sp,
-                color = when (status) {
-                    QuoteStatus.ACCEPTED -> MaterialTheme.colorScheme.primary
-                    QuoteStatus.EXPIRED, QuoteStatus.DECLINED, QuoteStatus.WITHDRAWN ->
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-            )
+    val next = buildList {
+        toBook?.let { task -> add(LineAction(t("quotes.bookWork")) { onBook(task.id) }) }
+        if (allowed("send")) add(LineAction(t("quotes.sendFor", "amount" to money), onSelect = onSend))
+        if (allowed("remind")) add(LineAction(t("quotes.remind"), onSelect = onRemind))
+        if (status == QuoteStatus.ACCEPTED && canAct && onAskForPayment != null) {
+            add(LineAction(t(if (canCharge) "quotes.askForPayment" else "payments.recordAction"), onSelect = onAskForPayment))
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            quote.task?.takeIf { canAct && !it.booked }?.let { task ->
-                RowAction(t("quotes.bookWork")) { onBook(task.id) }
-            }
-            if (status == QuoteStatus.ACCEPTED && canAct && onAskForPayment != null) {
-                RowAction(t(if (canCharge) "quotes.askForPayment" else "payments.recordAction"), onClick = onAskForPayment)
-            }
-            if (status == QuoteStatus.DRAFT && canAct && quote.allowed_actions.allows("send")) {
-                // The amount rides on the button: this is the act the customer
-                // sees, and it binds a price.
-                SecondaryButton(onClick = onSend, enabled = !sending, compact = true) {
-                    Icon(
-                        Icons.Outlined.Send,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 4.dp),
-                    )
-                    Text(
-                        if (sending) t("quotes.sending") else t("quotes.sendFor", "amount" to money),
-                        fontSize = 13.sp,
-                    )
-                }
-            }
-            if (allowed("remind")) {
-                RowAction(t(if (sending) "quotes.sending" else "quotes.remind"), !sending, onRemind)
-            } else if (open && quote.reminded_at != null) {
-                Text(
-                    t("quotes.reminded"),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (allowed("revise")) {
-                RowAction(t(if (open) "quotes.change" else "quotes.quoteAgain"), !sending, onRevise)
-            }
-            if (allowed("edit")) {
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Outlined.Edit, contentDescription = t("quotes.editDraft"))
-                }
-            }
-            if (allowed("delete")) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = t("quotes.deleteDraft"))
-                }
-            }
-            if (decisions.isNotEmpty()) {
-                Box {
-                    IconButton(onClick = { menuOpen = true }, enabled = !sending) {
-                        Icon(Icons.Outlined.MoreHoriz, contentDescription = t("quotes.moreActions"))
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        decisions.forEach { action ->
-                            DropdownMenuItem(
-                                text = { Text(t(action.label)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onDecision(action)
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // Nobody presses "Change" next: only quoting again is a step of its own.
+        if (allowed("revise") && !open) add(LineAction(t("quotes.quoteAgain"), onSelect = onRevise))
     }
-}
-
-@Composable
-private fun RowAction(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    SecondaryButton(onClick = onClick, enabled = enabled, compact = true) { Text(label, fontSize = 13.sp) }
+    val rest = buildList {
+        if (allowed("revise") && open) add(LineAction(t("quotes.change"), onSelect = onRevise))
+        if (allowed("edit")) add(LineAction(t("quotes.editDraft"), onSelect = onEdit))
+        listOfNotNull(
+            QuoteDecision.Withdraw.takeIf { allowed("withdraw") },
+            QuoteDecision.Decline.takeIf { allowed("decline") },
+            QuoteDecision.Undo.takeIf { canUndoAcceptance(quote, now) },
+        ).forEach { action -> add(LineAction(t(action.label)) { onDecision(action) }) }
+        if (allowed("delete")) add(LineAction(t("quotes.deleteDraft"), destructive = true, onSelect = onDelete))
+    }
+    val state = when {
+        booked -> "quotes.booked"
+        open && quote.reminded_at != null && !allowed("remind") -> "quotes.reminded"
+        else -> QUOTE_STATUS_KEYS[status] ?: "quotes.statusDraft"
+    }
+    return MoneyLine(
+        id = quote.id,
+        rank = when {
+            toBook != null -> 1
+            status == QuoteStatus.DRAFT -> 3
+            open -> 4
+            else -> 5
+        },
+        icon = when {
+            booked -> Icons.Outlined.EventAvailable
+            status == QuoteStatus.SENT -> Icons.Outlined.Schedule
+            status == QuoteStatus.VIEWED -> Icons.Outlined.Visibility
+            status == QuoteStatus.ACCEPTED -> Icons.Outlined.CheckCircle
+            status == QuoteStatus.DRAFT -> Icons.Outlined.Description
+            else -> Icons.Outlined.Cancel
+        },
+        tone = if (status == QuoteStatus.ACCEPTED) LineTone.GOOD else LineTone.PLAIN,
+        title = t("quotes.lineFor", "amount" to money),
+        detail = "${t(state)}, ${quote.description}",
+        main = next.firstOrNull()?.let {
+            NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
+        },
+        more = next.drop(1) + rest,
+    )
 }

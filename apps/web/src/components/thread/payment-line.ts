@@ -1,5 +1,5 @@
 import { BILLING_CURRENCIES, DEFAULT_BILLING_CURRENCY, formatMoney, PAID_BY_HAND } from '@loonext/shared';
-import type { BillingCurrency, Locale, PaidBy } from '@loonext/shared';
+import type { BillingCurrency, Locale, PaidBy, PaidByHand } from '@loonext/shared';
 
 import type { MessageKey, Translate } from "@/i18n/translate";
 import type { ConversationEvent, ConversationEventType } from "@/lib/api/types";
@@ -36,6 +36,14 @@ export const PAID_BY_KEYS: Record<PaidBy, MessageKey> = {
   cheque: "payments.byCheque",
   transfer: "payments.byTransfer",
   other: "payments.byOther",
+};
+
+/** The same ways, as a whole thing to press. */
+export const PAID_WAY_KEYS: Record<PaidByHand, MessageKey> = {
+  cash: "payments.paidCash",
+  cheque: "payments.paidCheque",
+  transfer: "payments.paidTransfer",
+  other: "payments.paidOther",
 };
 
 const AMOUNT_KEY = "amount_cents";

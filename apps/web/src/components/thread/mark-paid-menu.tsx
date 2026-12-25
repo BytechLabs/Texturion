@@ -10,19 +10,15 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
 
-/** "Paid", and the ways somebody hands over money. */
+/** The ways somebody hands over money, behind one button. */
 export function MarkPaidMenu({
-  about,
   label,
-  variant = "outline",
+  variant,
   disabled,
   onPick,
 }: {
-  /** What the button is about, said to a screen reader. Not needed with a `label`. */
-  about?: { amount: string; description: string };
-  /** What the button says when it isn't "Paid". */
-  label?: string;
-  variant?: "default" | "outline";
+  label: string;
+  variant: "default" | "ghost";
   disabled?: boolean;
   onPick: (paidBy: PaidByHand) => void;
 }) {
@@ -30,14 +26,8 @@ export function MarkPaidMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant={variant}
-          size="sm"
-          disabled={disabled}
-          aria-label={about && t("payments.markPaidAria", about)}
-        >
-          {label ?? t("payments.markPaid")}
+        <Button type="button" variant={variant} size="sm" disabled={disabled}>
+          {label}
           <ChevronDown strokeWidth={1.75} aria-hidden />
         </Button>
       </DropdownMenuTrigger>

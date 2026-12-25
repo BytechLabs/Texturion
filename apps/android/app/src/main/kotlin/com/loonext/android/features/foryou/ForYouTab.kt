@@ -63,7 +63,11 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.settings.formatMoney
-import com.loonext.android.features.payments.MarkPaidButton
+import com.loonext.android.features.payments.paidWays
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.outlined.MoreHoriz
+import com.loonext.android.features.thread.ActionMenu
+import com.loonext.android.features.thread.LineAction
 import com.loonext.android.features.payments.MoneyOwed
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
@@ -1011,7 +1015,7 @@ internal fun ForYouList(
          * days ago is the one going cold.
          */
         val everyQuote = outstandingQuotes.sortedWith(compareBy(nullsLast()) { it.sent_at })
-        val waitingQuotes = if (allQuotes) everyQuote else everyQuote.take(OUTSTANDING_QUOTES_LIMIT)
+        val waitingQuotes = if (allQuotes) everyQuote else everyQuote.take(MONEY_ROWS_SHOWN)
 
         shown.forEach { entry ->
             when (entry.id) {
@@ -1111,10 +1115,7 @@ internal fun ForYouList(
                 }
 
                 "outstanding_quotes" -> panelItem(entry, waitingQuotes.isNotEmpty()) {
-                    QueueSection(
-                        t("quotes.outstandingTitle"),
-                        count = outstandingQuoteTotal ?: outstandingQuotes.size,
-                    ) {
+                    QueueSection(t("quotes.outstandingTitle")) {
                         waitingQuotes.forEachIndexed { index, quote ->
                             if (index > 0) RowDivider()
                             OutstandingQuoteRow(
@@ -1124,14 +1125,7 @@ internal fun ForYouList(
                                 onRemind = { onRemindQuote(quote) },
                             )
                         }
-                        if (everyQuote.size > waitingQuotes.size) {
-                            RowDivider()
-                            SecondaryButton(
-                                onClick = { allQuotes = true },
-                                compact = true,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            ) { Text(t("quotes.showAll", "count" to everyQuote.size.toString())) }
-                        }
+                        if (everyQuote.size > waitingQuotes.size) ShowAllRow(everyQuote.size) { allQuotes = true }
                     }
                 }
 
@@ -1226,22 +1220,75 @@ internal fun QueueSection(
     label: String,
     count: Int? = null,
     modifier: Modifier = Modifier,
+    /** What the rows add up to, where that says more than how many there are. */
+    note: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.padding(top = 14.dp)) {
-        SectionHeader(label, count = count)
+        SectionHeader(label, count = count, note = note)
         PaperCard(Modifier.fillMaxWidth()) { content() }
     }
 }
 
-/** #287: a morning's worth. The rest is the thread list's job. */
-private const val OUTSTANDING_QUOTES_LIMIT = 6
+/** A morning's worth, until somebody asks for the rest. */
+private const val MONEY_ROWS_SHOWN = 3
 
-/**
- * One unanswered quote: who it is for, the work, what it is worth and when it went
- * out. "Send a reminder" texts the customer (D221).
- */
-@OptIn(ExperimentalLayoutApi::class)
+/** Who, what for and how much. Pressing it says what can be done about it (D239). */
+@Composable
+private fun MoneyRow(
+    name: String?,
+    detail: String,
+    amount: String,
+    /** When it was asked for, or what has happened since. */
+    since: String?,
+    note: String?,
+    busy: Boolean,
+    actions: List<LineAction>,
+) {
+    val small = MaterialTheme.typography.bodySmall
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !busy, role = Role.Button) { open = true }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                name?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(detail, style = small, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(amount, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                if (note != null) Text(note, style = small, color = quiet) else since?.let { Timestamp(it, textStyle = small, color = quiet) }
+            }
+            Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small))
+        }
+        // The menu belongs under the amount, where the row's own sign for it is.
+        Box(Modifier.align(Alignment.BottomEnd)) { ActionMenu(open, { open = false }, actions) }
+    }
+}
+
+@Composable
+private fun ShowAllRow(count: Int, onClick: () -> Unit) {
+    RowDivider()
+    SecondaryButton(onClick = onClick, compact = true, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Text(t("quotes.showAll", "count" to count.toString()))
+    }
+}
+
+/** One unanswered quote. "Send a reminder" texts the customer (D221). */
 @Composable
 internal fun OutstandingQuoteRow(
     quote: Quote,
@@ -1249,45 +1296,24 @@ internal fun OutstandingQuoteRow(
     onOpen: () -> Unit,
     onRemind: () -> Unit,
 ) {
-    val small = MaterialTheme.typography.bodySmall
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                quote.contact?.let { contact ->
-                    Text(
-                        contact.name?.ifBlank { null } ?: formatPhone(contact.phone_e164),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(quote.description, style = small, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-                // The age, not the deadline: it decides whether to chase.
-                quote.sent_at?.let { Timestamp(it, textStyle = small, color = quiet) }
-            }
-        }
-        if (quote.allowed_actions?.contains("remind") == true) {
-            SecondaryButton(onClick = onRemind, enabled = !sending, compact = true) {
-                Text(t(if (sending) "quotes.sending" else "quotes.remind"))
-            }
-        } else if (quote.reminded_at != null) {
-            Text(t("quotes.reminded"), style = small, color = quiet, modifier = Modifier.padding(top = 4.dp))
-        }
-    }
+    val canRemind = quote.allowed_actions?.contains("remind") == true
+    MoneyRow(
+        name = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) },
+        detail = quote.description,
+        amount = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
+        // The age, not the deadline: it decides whether to chase.
+        since = quote.sent_at,
+        note = when {
+            sending -> t("quotes.sending")
+            quote.reminded_at != null && !canRemind -> t("quotes.reminded")
+            else -> null
+        },
+        busy = sending,
+        actions = listOfNotNull(
+            LineAction(t("payments.openConversation"), onSelect = onOpen),
+            if (canRemind) LineAction(t("quotes.remind"), onSelect = onRemind) else null,
+        ),
+    )
 }
 
 /** Who still owes money, oldest first: they paid, or they need a reminder (D228). */
@@ -1298,88 +1324,42 @@ internal fun MoneyOwedPanel(
     onOpenConversation: (String) -> Unit,
 ) {
     var all by rememberSaveable { mutableStateOf(false) }
-    val rows = if (all) owed.data else owed.data.take(OUTSTANDING_QUOTES_LIMIT)
+    val rows = if (all) owed.data else owed.data.take(MONEY_ROWS_SHOWN)
     val locale = LocalAppLocale.current
-    QueueSection(t("payments.owedTitle"), count = owed.total) {
-        Text(
-            t(
-                "payments.owedTotal",
-                "amount" to owed.totals.joinToString(" + ") {
-                    formatMoney(it.amount_cents.toInt(), billingCurrencyOrNull(it.currency) ?: BillingCurrency.USD, locale = locale)
-                },
-            ),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-        )
-        rows.forEach { row ->
-            RowDivider()
+    QueueSection(
+        t("payments.owedTitle"),
+        note = owed.totals.joinToString(" + ") {
+            formatMoney(it.amount_cents.toInt(), billingCurrencyOrNull(it.currency) ?: BillingCurrency.USD, locale = locale)
+        },
+    ) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) RowDivider()
             MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
         }
-        if (owed.data.size > rows.size) {
-            RowDivider()
-            SecondaryButton(
-                onClick = { all = true },
-                compact = true,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            ) { Text(t("quotes.showAll", "count" to owed.data.size.toString())) }
-        }
+        if (owed.data.size > rows.size) ShowAllRow(owed.data.size) { all = true }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: () -> Unit) {
-    val small = MaterialTheme.typography.bodySmall
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current)
-    val sending = changer?.remindingId == row.id
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                row.contact?.let { contact ->
-                    Text(
-                        contact.name?.ifBlank { null } ?: formatPhone(contact.phone_e164),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(row.description, style = small, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(amount, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                row.created_at?.let { Timestamp(it, textStyle = small, color = quiet) }
-            }
-        }
-        if (changer != null) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (row.can("remind") || sending) {
-                    SecondaryButton(onClick = { changer.remind(row) }, enabled = changer.busyId == null, compact = true) {
-                        Text(t(if (sending) "quotes.sending" else "quotes.remind"))
-                    }
-                } else if (row.reminded_at != null) {
-                    Text(t("quotes.reminded"), style = small, color = quiet)
-                }
-                if (row.can("mark_paid")) {
-                    MarkPaidButton(
-                        onPick = { changer.markPaid(row, it) },
-                        enabled = changer.busyId != row.id,
-                        spoken = t("payments.markPaidAria", "amount" to amount, "description" to row.description),
-                        compact = true,
-                    )
-                }
-            }
-        }
-    }
+    val canRemind = changer != null && row.can("remind")
+    MoneyRow(
+        name = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) },
+        detail = row.description,
+        amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
+        since = row.created_at,
+        note = when {
+            changer?.remindingId == row.id -> t("quotes.sending")
+            row.reminded_at != null && !row.can("remind") -> t("quotes.reminded")
+            else -> null
+        },
+        busy = changer?.busyId == row.id,
+        actions = buildList {
+            add(LineAction(t("payments.openConversation"), onSelect = onOpen))
+            if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
+            if (changer != null && canRemind) add(LineAction(t("quotes.remind")) { changer.remind(row) })
+        },
+    )
 }
 
 @Composable

@@ -23,6 +23,29 @@ import com.loonext.android.features.calls.formatCallDuration
 // The note itself shows its files, so a line per file would only repeat it.
 private const val SHOWN_ON_THE_NOTE = "note_attachment_added"
 
+/** What a line is about, when several lines can be about one thing. */
+private fun moneyKey(event: ConversationEvent): String? = when {
+    event.type.startsWith("payment_") -> event.payloadString("payment_request_id")
+    event.type.startsWith("quote_") -> event.payloadString("quote_id")
+    else -> null
+}
+
+/**
+ * One line per payment and per quote, with the latest thing that happened to it
+ * (D239). Marking something paid and taking that back leaves the line it had
+ * before. `clusters.ts` and `Timeline.swift` fold the same way.
+ */
+internal fun foldMoney(events: List<ConversationEvent>): List<ConversationEvent> {
+    val histories = mutableMapOf<String, MutableList<ConversationEvent>>()
+    for (event in events.sortedBy { it.created_at }) {
+        val history = histories.getOrPut(moneyKey(event) ?: continue) { mutableListOf() }
+        val undone = event.payloadBoolean("reopened") || event.type == "quote_acceptance_reverted"
+        if (undone && history.size > 1) history.removeAt(history.lastIndex) else history += event
+    }
+    val shown = histories.values.mapTo(mutableSetOf()) { it.last().id }
+    return events.filter { moneyKey(it) == null || it.id in shown }
+}
+
 internal fun foldTapbacks(messages: List<Message>): Pair<List<Message>, Map<String, String>> {
     val loaded = messages.mapTo(mutableSetOf()) { it.id }
     val reactions = mutableMapOf<String, String>()
@@ -150,7 +173,7 @@ fun visibleEvents(
      */
     newestLoadedMessageAt: String? = null,
 ): List<ConversationEvent> {
-    val lines = events.filter { it.type != SHOWN_ON_THE_NOTE }
+    val lines = foldMoney(events).filter { it.type != SHOWN_ON_THE_NOTE }
     val inWindow = when {
         allMessagesLoaded -> lines
         oldestLoadedMessageAt == null -> emptyList()

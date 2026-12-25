@@ -101,6 +101,7 @@ class TaskChecklistTest {
     @Test
     fun `a list is written line after line, and a pasted one becomes one line each`() {
         show()
+        compose.onNode(hasText("More") and hasClickAction()).performClick()
         compose.onNode(hasText("Checklist") and hasClickAction()).performClick()
         newLine().performTextInput("Shut off the water")
         newLine().performImeAction()

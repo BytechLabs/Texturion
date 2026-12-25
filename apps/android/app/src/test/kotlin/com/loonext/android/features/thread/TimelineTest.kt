@@ -12,6 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Test
 
 /** Timeline assembly: interleave, filters, pending rows, day dividers. */
@@ -462,5 +464,20 @@ class TimelineTest {
                 eventTargetOf(payloadEvent(type, "task_id", "t1")),
             )
         }
+    }
+
+    @Test
+    fun `money says the latest once, and taking it back leaves nothing`() {
+        fun about(id: String, type: String, at: String, vararg payload: Pair<String, JsonPrimitive>) = ConversationEvent(
+            id = id, conversation_id = "c1", type = type, payload = JsonObject(payload.toMap()), created_at = at,
+        )
+        val request = "payment_request_id" to JsonPrimitive("p1")
+        val asked = about("e1", "payment_requested", "2026-07-01T10:00:00Z", request)
+        val paid = about("e2", "payment_paid", "2026-07-01T11:00:00Z", request)
+        val back = about("e3", "payment_requested", "2026-07-01T12:00:00Z", request, "reopened" to JsonPrimitive(true))
+        val sent = about("e4", "quote_sent", "2026-07-01T09:00:00Z", "quote_id" to JsonPrimitive("q1"))
+        val old = about("e5", "payment_paid", "2026-07-01T08:00:00Z")
+        assertEquals(listOf(paid, sent, old), foldMoney(listOf(paid, asked, sent, old)))
+        assertEquals(listOf(asked), foldMoney(listOf(back, paid, asked)))
     }
 }

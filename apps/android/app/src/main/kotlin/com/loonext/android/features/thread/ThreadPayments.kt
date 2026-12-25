@@ -1,6 +1,5 @@
 package com.loonext.android.features.thread
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,7 +7,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
@@ -27,11 +25,8 @@ import kotlinx.coroutines.CancellationException
  * #224 — both halves of text-to-pay as the thread sees them, and the one place
  * that talks to the API about either.
  *
- * The strip and the ask are separate composables because they are separate
- * ideas — one reports, one acts — but they share a fetch and a refresh, and
- * splitting that would mean two clients of the same two endpoints disagreeing
- * about when to re-read them. This is the seam: reads, mutations and refresh
- * live here; the two composables below it are layout.
+ * The lines and the ask share a fetch and a refresh, so reads, mutations and
+ * refresh live here and what it returns is layout for [MoneyStrip] (D239).
  *
  * ## Two reads, two lifetimes
  *
@@ -54,7 +49,7 @@ import kotlinx.coroutines.CancellationException
  * already knows how to do.
  */
 @Composable
-fun ThreadPayments(
+fun threadPayments(
     graph: AppGraph,
     companyId: String,
     conversationId: String,
@@ -80,13 +75,15 @@ fun ThreadPayments(
      * the timeline does not know about yet.
      */
     onSent: () -> Unit,
-    modifier: Modifier = Modifier,
+    /** The form, opened from the menu beside the message box or by [prefill]. */
+    formOpen: Boolean,
+    onFormOpen: (Boolean) -> Unit,
     /** An accepted quote being asked for. See [AskForPayment]. */
     prefill: PaymentPrefill? = null,
     onPrefillUsed: () -> Unit = {},
     /** Whether the workspace can take cards, or null before that is known. */
     onCanCharge: (Boolean?) -> Unit = {},
-) {
+): MoneyPart {
     val repo = remember(graph) { PaymentsRepository(graph.api) }
     val coroutines = rememberCoroutineScope()
     // #228: read in composition and held. Every use below is inside a coroutine
@@ -140,6 +137,8 @@ fun ThreadPayments(
     val canCharge = canAct && account?.canCharge == true
     LaunchedEffect(canCharge, account == null) { onCanCharge(if (account == null) null else canCharge) }
 
+    LaunchedEffect(prefill) { if (prefill != null) onFormOpen(true) }
+
     val requestsState = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.paymentRequests(companyId, conversationId),
@@ -168,15 +167,15 @@ fun ThreadPayments(
     // A failed read draws NOTHING rather than an error. This sits above a
     // composer somebody opened to answer a customer, and a red bar about a
     // feature they are not using would be the loudest thing on the screen.
-    Column(modifier) {
-        PaymentStrip(
-            rows = rows,
-            changer = changer.takeIf { canAct },
-        )
-
-        if (canAct) {
+    val open = formOpen && canAct && account != null
+    return MoneyPart(
+        lines = rows.map { paymentLine(it, changer.takeIf { canAct }) },
+        formOpen = open,
+    ) {
+        if (open) {
             AskForPayment(
                 account = account,
+                onClose = { onFormOpen(false) },
                 businessName = businessName,
                 messageLocale = messageLocale,
                 country = country,

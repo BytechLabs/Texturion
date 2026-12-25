@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,12 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.RequestQuote
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -114,7 +116,8 @@ internal fun typedAmount(cents: Int): String =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AskForPayment(
-    account: PayoutAccount?,
+    account: PayoutAccount,
+    onClose: () -> Unit,
     businessName: String?,
     messageLocale: String,
     /** Where the workspace is, for its currency when it has no Stripe account. */
@@ -133,8 +136,6 @@ fun AskForPayment(
     prefill: PaymentPrefill? = null,
     onPrefillUsed: () -> Unit = {},
 ) {
-    if (account == null) return
-
     val canCharge = account.canCharge
     val currency = if (account.connected) account.billingCurrency else currencyForCountry(country)
     val haptics = rememberHaptics()
@@ -147,7 +148,6 @@ fun AskForPayment(
         if (canCharge) "thread.askDefaultDescription" else "payments.workDone",
     )
 
-    var open by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     // Smart Defaults: the ask this feature was built for, editable in one tap.
     var description by remember(messageLocale, canCharge) { mutableStateOf(defaultDescription) }
@@ -163,28 +163,7 @@ fun AskForPayment(
         val agreed = prefill ?: return@LaunchedEffect
         amount = typedAmount(agreed.amountCents)
         description = agreed.description.take(Payments.DESCRIPTION_MAX)
-        open = true
         onPrefillUsed()
-    }
-
-    if (!open) {
-        SecondaryButton(
-            onClick = {
-                haptics.tap()
-                open = true
-            },
-            modifier = modifier.padding(start = 16.dp, top = 2.dp),
-            compact = true,
-        ) {
-            Icon(
-                Icons.Outlined.RequestQuote,
-                contentDescription = null,
-                modifier = Modifier.size(IconSize.Default),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(t(if (canCharge) "payments.askAction" else "payments.recordAction"))
-        }
-        return
     }
 
     val cents = Payments.parseAmountToCents(amount, LocalAppLocale.current)
@@ -221,7 +200,7 @@ fun AskForPayment(
             )
             sending = false
             if (sent) {
-                open = false
+                onClose()
                 amount = ""
                 description = defaultDescription
                 // A new key for the next ask: reusing it would let the server
@@ -234,25 +213,16 @@ fun AskForPayment(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .background(
-                MaterialTheme.colorScheme.surfaceVariant,
-                RoundedCornerShape(12.dp),
-            )
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant,
-                RoundedCornerShape(12.dp),
-            )
-            .padding(12.dp),
+            .padding(start = 16.dp, end = 4.dp, bottom = 8.dp),
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = amount,
             onValueChange = {
                 amount = it
                 idempotencyKey = UUID.randomUUID().toString()
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
             singleLine = true,
             // Named rather than symbolised. The account settles in ONE currency
             // and it is not always the one this workspace's plan is billed in;
@@ -272,6 +242,8 @@ fun AskForPayment(
                 null
             },
         )
+        CloseForm(onClose, enabled = !sending)
+        }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = description,
@@ -283,7 +255,7 @@ fun AskForPayment(
                 description = it.take(Payments.DESCRIPTION_MAX)
                 idempotencyKey = UUID.randomUUID().toString()
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(end = 48.dp),
             singleLine = true,
             label = { Text(t("payments.descriptionLabel")) },
         )
@@ -343,17 +315,14 @@ fun AskForPayment(
                     Text(t("payments.stillOwed"))
                 }
             }
-            SecondaryButton(onClick = { open = false }, enabled = !sending) {
-                Text(t("common.cancel"))
-            }
         }
-        if (canCharge) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                t("thread.askFootnote"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    }
+}
+
+/** Puts a form above the message box away. */
+@Composable
+internal fun CloseForm(onClose: () -> Unit, enabled: Boolean) {
+    IconButton(onClick = onClose, enabled = enabled) {
+        Icon(Icons.Outlined.Close, contentDescription = t("common.cancel"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

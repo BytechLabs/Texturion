@@ -29,7 +29,8 @@ import com.loonext.android.features.thread.EditNoteSheet
 import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
 import com.loonext.android.features.thread.PendingSend
-import com.loonext.android.features.thread.ThreadQuotes
+import com.loonext.android.features.thread.MoneyStrip
+import com.loonext.android.features.thread.threadQuotes
 import com.loonext.android.features.thread.WaitingNote
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.core.model.DayHours
@@ -424,7 +425,7 @@ class IssueEvidenceScreenshotTest {
                 LocalAppLocale provides locale,
                 LocalDensity provides Density(LocalDensity.current.density, fontScale),
             ) {
-                ThreadQuotes(
+                val part = threadQuotes(
                     graph = graph,
                     companyId = "co_1",
                     conversationId = "c1",
@@ -438,6 +439,10 @@ class IssueEvidenceScreenshotTest {
                     onBook = {},
                     onAskForPayment = {},
                 )
+                Column {
+                    if (!part.formOpen) MoneyStrip(part.lines)
+                    part.panel()
+                }
             }
         }
     }
