@@ -161,6 +161,6 @@ it("goes back to the invitation instead of setting up a business", async () => {
   await signUp();
   expect(auth.signUp.mock.calls[0][0].options.emailRedirectTo).toBe(`${window.location.origin}${link}`);
   auth.verifyOtp.mockResolvedValueOnce({ data: { session: { user: {} } }, error: null });
-  await type("123456");
+  await type("12345678");
   expect(router.replace).toHaveBeenLastCalledWith(link);
 });
