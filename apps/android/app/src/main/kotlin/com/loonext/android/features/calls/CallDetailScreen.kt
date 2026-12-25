@@ -213,7 +213,7 @@ private fun CallDetailBody(
                 },
                 meta = {
                     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-                    val missed = isActionableMiss(call)
+                    val missed = isActionableMiss(call) && !actions.isBlocked(call)
                     Text(
                         callOutcomeLabel(call, locale),
                         fontSize = 14.sp,
@@ -270,7 +270,7 @@ private fun CallDetailBody(
                 actions = {
                     offered.filter { it.id in ON_PAGE }.forEach { action ->
                         val press = { actions.perform(action.id, call) }
-                        if (action.id == CallActionId.CALL_BACK) {
+                        if (action.id == CallActionId.CALL_BACK && !actions.isBlocked(call)) {
                             Button(onClick = press) { Text(t(action.labelKey)) }
                         } else {
                             SecondaryButton(onClick = press) { Text(t(action.labelKey)) }
@@ -283,11 +283,6 @@ private fun CallDetailBody(
         if (transcript != null) item {
             PaperCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        t("shell.voicemail"),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
                     VoicemailIntakeSummary(call.voicemail_intake)
                     if (transcript.muted) {
                         Text(

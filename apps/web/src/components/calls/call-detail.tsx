@@ -73,12 +73,12 @@ function AllCallsLink() {
 /** Calling back is what this page leads to, then a text. The name opens the contact, and the rest is the menu. */
 const ON_PAGE = new Set(["call-back", "text"]);
 
-function OnPageActions({ actions }: { actions: readonly RecordAction[] }) {
+function OnPageActions({ actions, blocked }: { actions: readonly RecordAction[]; blocked: boolean }) {
   return actions.filter((action) => action.allowed && ON_PAGE.has(action.id)).map(({ id, label, icon: Icon, disabled, onSelect }) => (
     <Button
       key={id}
       type="button"
-      variant={id === "call-back" ? "default" : "outline"}
+      variant={id === "call-back" && !blocked ? "default" : "outline"}
       size="sm"
       disabled={disabled}
       onClick={() => void onSelect?.()}
@@ -148,7 +148,7 @@ function CallPage({ row, fromList }: { row: CallDetailRow; fromList: boolean }) 
         title={<CallerTitle row={row} blocked={blocked} />}
         meta={
           <div className="text-sm text-muted-foreground">
-            <p className={cn(row.outcome === "missed" && row.direction !== "outbound" && "font-medium text-amber-800 dark:text-warning")}>{row.outcome === null ? t("shell.outcomeInProgress") : callOutcomeLabel(row, t)}</p>
+            <p className={cn(row.outcome === "missed" && row.direction !== "outbound" && !blocked && "font-medium text-amber-800 dark:text-warning")}>{row.outcome === null ? t("shell.outcomeInProgress") : callOutcomeLabel(row, t)}</p>
             <p className="flex flex-wrap gap-x-2">
               <Timestamp at={row.started_at} style="long" />
               {row.caller_e164 && who !== formatPhone(row.caller_e164) && (
@@ -162,15 +162,14 @@ function CallPage({ row, fromList }: { row: CallDetailRow; fromList: boolean }) 
           </div>
         }
         trailing={<CallActionsMenu actions={actions.filter(({ id }) => !ON_PAGE.has(id) && id !== "contact")} callerName={who} />}
-        actions={<OnPageActions actions={actions} />}
+        actions={<OnPageActions actions={actions} blocked={blocked} />}
       />
 
       {/* The words first. Somebody following a link from a search result or a
           colleague is here to read them, and making them scroll past metadata
           to reach the one thing they came for is the wrong order.
           *Applying: Prioritize Intent.* */}
-      {transcript && <section className="rounded-lg border bg-card p-4">
-        <h2 className="mb-2 text-[13px] font-bold">{t("shell.voicemail")}</h2>
+      {transcript && <section aria-label={t("shell.voicemail")} className="rounded-lg border bg-card p-4">
         <VoicemailIntakeSummary intake={row.voicemail_intake} className="mb-2" />
         {/* #566: only REAL words get a copy control. `muted` means this is one
             of the four honest not-transcribed sentences (call-detail-copy.ts) —

@@ -11570,5 +11570,5 @@ Blocking a number changed only the menu, so nobody could see who was blocked, an
 - "Call back" leads and "Message" is quieter. The name opens the contact.
 - The page's activity shows once more has happened than the call itself, such as a task made from it.
 - **A row in the calls list is who, when and what happened.** Only a missed call or a voicemail draws a button, Call back, and a blocked one doesn't. Pressing the row opens the page, which has the rest; pressing and holding still opens the menu.
-- Voicemails and calls nobody answered each have their own icon in the lists.
+- Voicemails and missed calls each have their own icon in the lists. A call the crew placed keeps its arrow. A missed call from a blocked number isn't marked as waiting, because nobody calls it back.
 - **A short activity list has no filters, date box or day headings**, on every record. They come back once it runs past twelve lines.

@@ -1000,6 +1000,8 @@ internal fun CallRow(
     blocked: Boolean = false,
 ) {
     val offersCallBack = callWantsCallBack(call) && !blocked
+    // Nobody calls a blocked number back, so it isn't marked as waiting.
+    val waits = isActionableMiss(call) && !blocked
     val onMessage = if (callCanMessage(call)) {
         { onAction(CallActionId.TEXT) }
     } else {
@@ -1142,7 +1144,7 @@ internal fun CallRow(
                         Icon(
                             directionIcon(call),
                             contentDescription = null,
-                            tint = if (isActionableMiss(call)) {
+                            tint = if (waits) {
                                 coral
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -1185,12 +1187,12 @@ internal fun CallRow(
                             fontSize = 11.5.sp,
                             // Coral for the actionable inbound miss — the row's one
                             // tinted element; everything else stays quiet.
-                            fontWeight = if (isActionableMiss(call)) {
+                            fontWeight = if (waits) {
                                 FontWeight.SemiBold
                             } else {
                                 FontWeight.Normal
                             },
-                            color = if (isActionableMiss(call)) {
+                            color = if (waits) {
                                 coral
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -1204,7 +1206,7 @@ internal fun CallRow(
                             // and a reason cut to "Nobody answe…" is no reason. The date
                             // moved up to the name line, so the line has the full width
                             // and two lines is rarely needed; the row stays compact.
-                            maxLines = 2,
+                            maxLines = if (blocked) 1 else 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
@@ -1355,8 +1357,8 @@ internal fun VoicemailIntakeSummary(intake: VoicemailIntake?) {
 internal fun missedInk(): Color = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
 
 internal fun directionIcon(call: Call): ImageVector = when {
-    call.outcome == CallOutcome.MISSED -> Icons.Outlined.PhoneMissed
     call.direction == "outbound" -> Icons.Outlined.PhoneForwarded
+    call.outcome == CallOutcome.MISSED -> Icons.Outlined.PhoneMissed
     call.outcome == CallOutcome.VOICEMAIL -> Icons.Outlined.Voicemail
     else -> Icons.Outlined.PhoneCallback
 }

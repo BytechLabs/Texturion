@@ -135,7 +135,7 @@ struct CallDetailView: View {
                     Haptics.tap()
                     perform(action.id, call)
                 }
-                .buttonStyle(action.id == CallActionId.callBack ? .filled : .secondary)
+                .buttonStyle(action.id == CallActionId.callBack && !isBlocked(call) ? .filled : .secondary)
             }
         }
     }
@@ -164,7 +164,7 @@ struct CallDetailView: View {
                 ScreenTitle(text: callerDisplayName(call, locale: appLocale))
                     .phoneNumberCopyOnHold(isUnnamed(call) ? call.caller_e164 : nil)
             }
-            if blocked.contains(where: { $0.phone_e164 == call.caller_e164 }) { BlockedBadge() }
+            if isBlocked(call) { BlockedBadge() }
         }
     }
 
@@ -173,11 +173,16 @@ struct CallDetailView: View {
         call.caller_e164.map { formatPhone($0) } == callerDisplayName(call, locale: appLocale)
     }
 
+    private func isBlocked(_ call: Call) -> Bool {
+        blocked.contains { $0.phone_e164 == call.caller_e164 }
+    }
+
     private func meta(_ call: Call) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let waits = isActionableMiss(call) && !isBlocked(call)
+        return VStack(alignment: .leading, spacing: 2) {
             Text(callOutcomeLabel(call, locale: appLocale))
-                .fontWeight(isActionableMiss(call) ? .semibold : .regular)
-                .foregroundStyle(isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500)
+                .fontWeight(waits ? .semibold : .regular)
+                .foregroundStyle(waits ? BrandColor.overdueAmber : BrandColor.muted500)
             Text(TimestampFormat.exact(call.started_at, locale: appLocale))
             if let number = call.caller_e164, !number.isBlank, !isUnnamed(call) {
                 CopyablePhoneNumber(number: number)
@@ -348,9 +353,6 @@ struct CallDetailView: View {
     private func wordsCard(_ call: Call, _ transcript: CallTranscriptState) -> some View {
         PaperCard {
             VStack(alignment: .leading, spacing: 10) {
-                Text(t("shell.voicemail"))
-                    .font(.golos(13, weight: .bold))
-                    .foregroundStyle(BrandColor.ink)
                 let intake = call.voicemail_intake?.localisedLines(appLocale) ?? []
                 if !intake.isEmpty { VoicemailIntakeSummary(lines: intake) }
                 if transcript.muted, let key = transcript.key {

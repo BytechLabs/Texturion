@@ -220,8 +220,8 @@ func callTranscriptState(_ call: Call) -> CallTranscriptState? {
 
 /// Which way the call went, and a voicemail's own sign.
 func callDirectionSymbol(_ call: Call) -> String {
-    if call.outcome == CallOutcome.missed { return "phone.down" }
     if call.direction == "outbound" { return "phone.arrow.up.right" }
+    if call.outcome == CallOutcome.missed { return "phone.down" }
     return call.outcome == CallOutcome.voicemail ? "recordingtape" : "phone.arrow.down.left"
 }
 

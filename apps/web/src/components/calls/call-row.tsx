@@ -40,7 +40,6 @@ import { useAiSettings } from "@/lib/api/ai-settings";
 import { useActiveCompany } from "@/lib/company/provider";
 import { callerName, callOutcomeLabel, knownCaller } from "@/lib/format/call";
 import { RecordContextMenu } from "@/components/ui/record-menu";
-import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
 
@@ -49,9 +48,9 @@ import { cn } from "@/lib/utils";
  *  call PhoneIncoming, outbound calls PhoneOutgoing. Muted always; the
  *  warning tint stays the OutcomePill's alone (accent budget #64). */
 function DirectionIcon({ call }: { call: Call }) {
-  const received = call.outcome === "voicemail" ? Voicemail : PhoneIncoming;
-  const connected = call.direction === "outbound" ? PhoneOutgoing : received;
-  const Icon = call.outcome === "missed" ? PhoneMissed : connected;
+  const incoming = call.outcome === "voicemail" ? Voicemail : PhoneIncoming;
+  const received = call.outcome === "missed" ? PhoneMissed : incoming;
+  const Icon = call.direction === "outbound" ? PhoneOutgoing : received;
   return (
     <Icon
       aria-hidden
@@ -62,11 +61,12 @@ function DirectionIcon({ call }: { call: Call }) {
 }
 
 /** The one tinted element per row (accent budget): INBOUND misses only —
- *  an outbound no-answer is not crew-actionable urgency. */
-function OutcomePill({ call }: { call: Call }) {
+ *  an outbound no-answer is not crew-actionable urgency, and nobody calls a
+ *  blocked number back. */
+function OutcomePill({ call, blocked }: { call: Call; blocked: boolean }) {
   const t = useT();
   const label = callOutcomeLabel(call, t);
-  if (call.outcome === "missed" && call.direction !== "outbound") {
+  if (call.outcome === "missed" && call.direction !== "outbound" && !blocked) {
     // "Missed" / "No answer" — fixed and short, so it never yields. `shrink-0`
     // matters even here: a pill that shrinks breaks its text at the space and
     // becomes a two-line rounded rect, which is worse than anything it saves.
@@ -115,20 +115,13 @@ export function CallRow({ call }: { call: Call }) {
           {/* #734: the name is the row's one link, stretched over the row, so
               a tap anywhere opens the call's details and the keyboard has one
               stop for it. The controls below sit above it (z-[1]). */}
-          <span className="group/phone flex min-w-0 items-center gap-1">
+          <span className="flex min-w-0 items-center gap-1">
             <Link
               href={`/calls/${call.call_session_id}`}
               className="truncate text-[14px] font-medium text-app-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {name}
             </Link>
-            {!call.contact_name && !call.caller_name && call.caller_e164 && (
-              <CopyablePhoneNumber
-                number={call.caller_e164}
-                iconOnly
-                className={cn("relative z-[1] size-6 shrink-0 justify-center text-app-muted max-[360px]:hidden", phoneCopyOnHover)}
-              />
-            )}
           </span>
           <span className="shrink-0 text-[11.5px] tabular-nums text-app-muted-2">
             <Timestamp at={call.started_at} style="short" />
@@ -157,7 +150,7 @@ export function CallRow({ call }: { call: Call }) {
               {screening}
             </span>
           )}
-          <OutcomePill call={call} />
+          <OutcomePill call={call} blocked={blocked} />
         </span>
         {/* D43: the message itself, playable in place. */}
         {call.outcome === "voicemail" && call.voicemail_seconds ? (

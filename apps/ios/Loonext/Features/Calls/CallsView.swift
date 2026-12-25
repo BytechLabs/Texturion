@@ -922,7 +922,7 @@ private struct CallRow: View {
     private var directionIcon: String { callDirectionSymbol(call) }
 
     private var metaColor: Color {
-        isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500
+        isActionableMiss(call) && !isBlocked ? BrandColor.overdueAmber : BrandColor.muted500
     }
 
     private var showsVoicemail: Bool {
@@ -1104,10 +1104,10 @@ private struct CallRowSummary: View {
                         Text(callOutcomeLabel(call, locale: appLocale))
                             .font(.golos(
                                 11.5,
-                                weight: isActionableMiss(call) ? .semibold : .regular
+                                weight: isActionableMiss(call) && !isBlocked ? .semibold : .regular
                             ))
                             .foregroundStyle(metaColor)
-                            .lineLimit(largeText ? nil : 2)
+                            .lineLimit(largeText ? nil : (isBlocked ? 1 : 2))
                             .fixedSize(horizontal: false, vertical: true)
                             .truncationMode(.tail)
                     }
