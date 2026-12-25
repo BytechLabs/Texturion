@@ -183,7 +183,7 @@ private struct LeadSourceRow: View {
                         Capsule()
                             .fill(Color.secondary.opacity(0.18))
                         Capsule()
-                            .fill(muted ? Color.secondary.opacity(0.4) : BrandColor.olive.opacity(0.7))
+                            .fill(muted ? Color.secondary.opacity(0.4) : BrandColor.accentMark.opacity(0.7))
                             .frame(
                                 width: geo.size.width * CGFloat(total) / CGFloat(Swift.max(max, 1))
                             )

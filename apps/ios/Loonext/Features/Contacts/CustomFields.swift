@@ -68,6 +68,7 @@ struct CustomFields: View {
                         .foregroundStyle(BrandColor.muted600)
                     }
                 }
+                .tint(BrandColor.accentMark)
                 .accessibilityLabel(def.label)
 
             case "select":

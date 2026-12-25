@@ -402,7 +402,7 @@ struct AuthColumn<Content: View>: View {
 
 /// The brand wordmark (#206, brand/README.md): 'Loonext' in Golos SemiBold
 /// with the SECOND o in the accent — olive on light, lime on dark (that's
-/// BrandColor.olive's adaptive pair). Always exactly the second o, always
+/// BrandColor.accentMark's adaptive pair). Always exactly the second o, always
 /// text spans, never an image.
 private struct Wordmark: View {
     /// #228: the product's own name, which is the same word in every language.
@@ -417,7 +417,7 @@ private struct Wordmark: View {
     var body: some View {
         (
             Text("Lo").foregroundStyle(BrandColor.ink)
-                + Text("o").foregroundStyle(BrandColor.olive)
+                + Text("o").foregroundStyle(BrandColor.accentMark)
                 + Text("next").foregroundStyle(BrandColor.ink)
         )
         .font(.golos(32, weight: .semibold))
