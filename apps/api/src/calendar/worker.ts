@@ -2328,7 +2328,7 @@ export function calendarOwnerDisclosurePayload(
       body: french
         ? "Loonext a déconnecté ce calendrier, mais n'a pas pu confirmer la suppression des anciennes données Loonext chez le fournisseur. Vérifiez ce calendrier et ses accès."
         : "Loonext disconnected this calendar but could not confirm removal of old Loonext data at the provider. Review that calendar and its access.",
-      url: `${appOrigin}/settings/profile`,
+      url: `${appOrigin}/settings/account`,
     };
   }
   return {
@@ -2342,7 +2342,7 @@ export function calendarOwnerDisclosurePayload(
       : (french
         ? "La synchronisation du calendrier n'a pas été vérifiée récemment. Les rappels restent en attente jusqu'à une nouvelle vérification."
         : "Calendar sync has not been verified recently. Reminders stay held until it is verified again."),
-    url: `${appOrigin}/settings/profile`,
+    url: `${appOrigin}/settings/account`,
   };
 }
 

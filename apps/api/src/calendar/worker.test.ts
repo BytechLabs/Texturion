@@ -284,7 +284,7 @@ describe("calendar sync worker", () => {
     );
     expect(english.body).toMatch(/disconnected.*could not confirm removal/i);
     expect(french.body).toMatch(/déconnecté.*pas pu confirmer/i);
-    expect(english.url).toBe("https://app.example/settings/profile");
+    expect(english.url).toBe("https://app.example/settings/account");
     expect(JSON.stringify([english, french])).not.toMatch(
       /task|customer|address|provider_event/i,
     );

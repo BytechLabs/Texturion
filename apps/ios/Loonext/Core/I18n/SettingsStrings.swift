@@ -261,11 +261,6 @@ private let settingsContactFieldsFr: [String: String] = [
 // ---------------------------------------------------------------------------
 
 private let settingsLeaveEn: [String: String] = [
-    "settings.leaveTitle": "Leave this workspace",
-    "settings.leaveIntro":
-        "End your own access to {workspace}. Your open work goes back to the "
-        + "team.",
-    "settings.leaveAction": "Leave workspace",
     "settings.leavePending": "Leaving…",
     "settings.leaveConfirmTitle": "Leave {workspace}?",
     "settings.leaveConfirmBody":
@@ -295,11 +290,6 @@ private let settingsLeaveEn: [String: String] = [
 ]
 
 private let settingsLeaveFr: [String: String] = [
-    "settings.leaveTitle": "Quitter cet espace de travail",
-    "settings.leaveIntro":
-        "Mettez fin à votre accès à {workspace}. Votre travail en cours "
-        + "retourne à l'équipe.",
-    "settings.leaveAction": "Quitter l'espace de travail",
     "settings.leavePending": "Départ en cours…",
     "settings.leaveConfirmTitle": "Quitter {workspace} ?",
     "settings.leaveConfirmBody":
@@ -334,95 +324,12 @@ private let settingsLeaveFr: [String: String] = [
 // Settings → deleting your own account (#346, #371)
 // ---------------------------------------------------------------------------
 
-/// `{word}` is the word that has to be typed, and it is NOT translated: the
-/// comparison in `DeleteAccountCard` is against the literal `delete`, so a French
-/// label naming a French word would ask for a word the check refuses.
 private let settingsDeleteAccountEn: [String: String] = [
-    "settings.deleteTitle": "Delete your account",
-    "settings.deleteIntro":
-        "Removes you from Loonext entirely. This cannot be undone.",
-    "settings.deleteAction": "Delete my account",
-    "settings.deleteChecking": "Checking your account…",
-    "settings.deletePreviewFailed":
-        "Couldn't check your account. Try again in a moment.",
-    "settings.deleteFailed": "Couldn't delete your account. Try again in a moment.",
-    "settings.deleteOwnedFallback": "a workspace",
-    "settings.deleteBlockedByOwnership":
-        "You own {workspaces}. A workspace cannot be left without an owner, so hand "
-        + "it to someone else or close it first. Then you can delete your account.",
-    "settings.deleteClosingIsElsewhere":
-        "Closing a workspace is on the workspace settings screen.",
-    "settings.deleteSignedOut":
-        "You are signed out everywhere and cannot sign back in. Your name comes off "
-        + "the app, and notifications stop.",
-    "settings.deleteLeaveOne": "You leave your workspace.",
-    "settings.deleteLeaveOneOpenWork":
-        "You leave your workspace, and anything you are still working on goes back "
-        + "to the crew so nothing is lost.",
-    "settings.deleteLeaveMany": "You leave all {count} of your workspaces.",
-    "settings.deleteLeaveManyOpenWork":
-        "You leave all {count} of your workspaces, and anything you are still "
-        + "working on goes back to the crew so nothing is lost.",
-    "settings.deleteRecordStays":
-        "Texts you sent to customers, tasks you logged and notes you wrote stay with "
-        + "the business. They have to. That record is theirs, and some of it we are "
-        + "required by law to keep. They will no longer carry your name.",
-    "settings.deleteConfirmationEmail":
-        "We email you a confirmation before your address is removed. It is the last "
-        + "thing you will get from us, and it is worth keeping.",
-    "settings.deleteConfirmTitle": "Delete your account?",
-    "settings.deleteConfirmBody":
-        "You will be signed out everywhere and will not be able to sign back in. "
-        + "Your work stays with the business, without your name on it. Nobody can "
-        + "undo this.",
     "settings.deleteTypeToConfirm": "Type {word} to confirm",
-    "settings.deleteKeep": "Keep my account",
 ]
 
 private let settingsDeleteAccountFr: [String: String] = [
-    "settings.deleteTitle": "Supprimer votre compte",
-    "settings.deleteIntro":
-        "Vous retire entièrement de Loonext. Cette action est irréversible.",
-    "settings.deleteAction": "Supprimer mon compte",
-    "settings.deleteChecking": "Vérification de votre compte…",
-    "settings.deletePreviewFailed":
-        "Impossible de vérifier votre compte. Réessayez dans un moment.",
-    "settings.deleteFailed":
-        "Impossible de supprimer votre compte. Réessayez dans un moment.",
-    "settings.deleteOwnedFallback": "un espace de travail",
-    "settings.deleteBlockedByOwnership":
-        "Vous êtes propriétaire de {workspaces}. Un espace de travail ne peut pas "
-        + "rester sans propriétaire : confiez-le à quelqu'un d'autre ou fermez-le "
-        + "d'abord. Vous pourrez ensuite supprimer votre compte.",
-    "settings.deleteClosingIsElsewhere":
-        "La fermeture d'un espace de travail se fait dans les paramètres de "
-        + "l'espace de travail.",
-    "settings.deleteSignedOut":
-        "Vous êtes déconnecté partout et ne pourrez plus vous reconnecter. Votre nom "
-        + "est retiré de l'application et les notifications cessent.",
-    "settings.deleteLeaveOne": "Vous quittez votre espace de travail.",
-    "settings.deleteLeaveOneOpenWork":
-        "Vous quittez votre espace de travail, et tout ce sur quoi vous travaillez "
-        + "encore retourne à l'équipe pour que rien ne se perde.",
-    "settings.deleteLeaveMany": "Vous quittez vos {count} espaces de travail.",
-    "settings.deleteLeaveManyOpenWork":
-        "Vous quittez vos {count} espaces de travail, et tout ce sur quoi vous "
-        + "travaillez encore retourne à l'équipe pour que rien ne se perde.",
-    "settings.deleteRecordStays":
-        "Les textos envoyés aux clients, les tâches consignées et les notes que vous "
-        + "avez écrites restent à l'entreprise. C'est obligatoire : ce dossier lui "
-        + "appartient, et la loi nous oblige à en conserver une partie. Votre nom n'y "
-        + "figurera plus.",
-    "settings.deleteConfirmationEmail":
-        "Nous vous envoyons une confirmation par courriel avant de retirer votre "
-        + "adresse. C'est la dernière chose que vous recevrez de nous, et elle vaut la "
-        + "peine d'être conservée.",
-    "settings.deleteConfirmTitle": "Supprimer votre compte ?",
-    "settings.deleteConfirmBody":
-        "Vous serez déconnecté partout et ne pourrez plus vous reconnecter. Votre "
-        + "travail reste à l'entreprise, sans votre nom. Personne ne peut annuler ceci.",
     "settings.deleteTypeToConfirm": "Tapez {word} pour confirmer",
-    "settings.deleteKeep": "Garder mon compte",
 ]
 
 // ---------------------------------------------------------------------------
@@ -2266,21 +2173,14 @@ private let settingsLeadSourcesFr: [String: String] = [
 
 private let settingsSignInEn: [String: String] = [
     "settings.emailRelayNote": "Apple made this address and forwards it to your own email.",
-    "settings.passwordSetAction": "Set a password",
-    "settings.passwordChangeAction": "Change password",
+    "settings.passwordReauthSent": "For your security, enter the code we just emailed you.",
     "settings.passwordSet": "Password set.",
-    "settings.passwordOnlyAccounts": "You sign in with {accounts}. A password gives you another way in.",
-    "settings.passwordAlsoAccounts": "You can also sign in with {accounts}.",
     "settings.signInGoogleOrApple": "Google or Apple",
 ]
 
 private let settingsSignInFr: [String: String] = [
     "settings.emailRelayNote": "Apple a créé cette adresse et la transfère à votre propre courriel.",
-    "settings.passwordSetAction": "Définir un mot de passe",
-    "settings.passwordChangeAction": "Changer le mot de passe",
+    "settings.passwordReauthSent": "Par sécurité, entrez le code que nous venons de vous envoyer.",
     "settings.passwordSet": "Mot de passe défini.",
-    "settings.passwordOnlyAccounts":
-        "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
-    "settings.passwordAlsoAccounts": "Vous pouvez aussi vous connecter avec {accounts}.",
     "settings.signInGoogleOrApple": "Google ou Apple",
 ]

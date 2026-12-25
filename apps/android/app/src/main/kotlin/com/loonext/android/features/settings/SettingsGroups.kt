@@ -16,7 +16,7 @@ internal enum class SettingsGroup(
     Messages("messages", "settingsMore.groupMessages", listOf("hours", "templates")),
     Phone("phone", "settingsMore.groupPhone", listOf("numbers", "calling", "blockedNumbers")),
     Billing("billing", "settingsMore.groupBilling", listOf("usage", "billing", "payments")),
-    You("you", "settingsMore.groupYou", listOf("notifications", "profile", "account", "devices")),
+    You("you", "settingsMore.groupYou", listOf("notifications", "account", "devices")),
     Developers("developers", "settingsMore.groupDevelopers", listOf("webhooks", "apiKeys")),
     Support("support", "settingsMore.groupSupport", listOf("history", "help", "whatsNew")),
 }
@@ -36,7 +36,7 @@ internal val SettingsSection.sharedId: String
         SettingsSection.Payments -> "payments"
         SettingsSection.Notifications -> "notifications"
         SettingsSection.Ai -> "ai"
-        SettingsSection.Profile -> "profile"
+        SettingsSection.Account -> "account"
         SettingsSection.Devices -> "devices"
         SettingsSection.AuditLog -> "history"
         SettingsSection.Help -> "help"
