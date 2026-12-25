@@ -261,6 +261,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.onToday" to "today",
         "contactsTasks.onTomorrow" to "tomorrow",
         "contactsTasks.bookTime" to "Book a time",
+        "contactsTasks.addMore" to "More",
         "contactsTasks.bookedWhen" to "Booked {when}",
         "contactsTasks.bookAgain" to "Book again",
         "contactsTasks.dueDate" to "Due date",
@@ -278,6 +279,10 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.linkTask" to "Link to another task",
         "contactsTasks.remindCustomer" to "Remind this customer",
         "contactsTasks.attachments" to "Photos and files",
+        "contactsTasks.addedPhoto" to "Added a photo",
+        "contactsTasks.addedPhotos" to "Added {count} photos",
+        "contactsTasks.addedFile" to "Added a file",
+        "contactsTasks.addedFiles" to "Added {count} files",
         "contactsTasks.labelAddFailed" to "Couldn't add that tag. Try again.",
         "contactsTasks.taskDeleted" to "Task deleted.",
         "contactsTasks.newTaskTitleLabel" to "What needs doing?",
@@ -347,6 +352,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.jobPhotosShare" to "Share link",
         "contactsTasks.jobPhotosExpiry" to "The photo link works until {when}.",
         "contactsTasks.jobPhotosTurnOff" to "Stop sharing",
+        "contactsTasks.jobPhotosMore" to "More ways to share",
         "contactsTasks.jobPhotosOff" to "The photo link no longer opens.",
 
         // ── Contacts: the list, the record and the merge ─────────────────
@@ -1137,6 +1143,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.onToday" to "aujourd'hui",
         "contactsTasks.onTomorrow" to "demain",
         "contactsTasks.bookTime" to "Planifier une visite",
+        "contactsTasks.addMore" to "Plus",
         "contactsTasks.bookedWhen" to "Planifiée : {when}",
         "contactsTasks.bookAgain" to "Planifier de nouveau",
         "contactsTasks.dueDate" to "Échéance",
@@ -1154,6 +1161,10 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.linkTask" to "Lier à une autre tâche",
         "contactsTasks.remindCustomer" to "Rappeler au client",
         "contactsTasks.attachments" to "Photos et fichiers",
+        "contactsTasks.addedPhoto" to "A ajouté une photo",
+        "contactsTasks.addedPhotos" to "A ajouté {count} photos",
+        "contactsTasks.addedFile" to "A ajouté un fichier",
+        "contactsTasks.addedFiles" to "A ajouté {count} fichiers",
         "contactsTasks.labelAddFailed" to "Impossible d'ajouter cette étiquette. Réessayez.",
         "contactsTasks.taskDeleted" to "Tâche supprimée.",
         "contactsTasks.newTaskTitleLabel" to "Que faut-il faire ?",
@@ -1222,6 +1233,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.jobPhotosShare" to "Partager le lien",
         "contactsTasks.jobPhotosExpiry" to "Le lien vers les photos fonctionne jusqu'au {when}.",
         "contactsTasks.jobPhotosTurnOff" to "Arrêter le partage",
+        "contactsTasks.jobPhotosMore" to "Autres façons de partager",
         "contactsTasks.jobPhotosOff" to "Le lien vers les photos ne s'ouvre plus.",
 
         // ── Clients : la liste, la fiche et la fusion ────────────────────

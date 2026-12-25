@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { ActivityTimeline } from '@/components/activity/activity-timeline';
 import type { ActivityExtraItem } from '@/components/activity/activity-timeline';
-import { AttachmentItem } from "@/components/attachments/attachment-item";
+import { AttachmentItem, isImageAttachment } from "@/components/attachments/attachment-item";
 import { MemberAvatar } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,7 @@ import { useDeleteTaskComment, useEditTaskComment, useTaskActivity } from "@/lib
 import type { TaskCommentFile, TaskFeedItem } from "@/lib/api/types";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
 import { Timestamp } from "@/components/ui/timestamp";
+import { cn } from "@/lib/utils";
 
 import { ReferenceText } from "./reference-text";
 
@@ -40,7 +41,7 @@ export function TaskFeed({
   userId,
   canModerate,
   postedId,
-  taskFileCount,
+  taskFileIds,
 }: {
   taskId: string;
   userId: string | undefined;
@@ -48,8 +49,8 @@ export function TaskFeed({
   canModerate: boolean;
   /** What this person just posted, which is scrolled to once it is in the list. */
   postedId: string | null;
-  /** The files listed above the activity, which push it down when one is added. */
-  taskFileCount: number;
+  /** The files shown above the activity. They push it down when one is added, and aren't shown twice. */
+  taskFileIds: readonly string[];
 }) {
   const activity = useTaskActivity(taskId);
 
@@ -70,7 +71,7 @@ export function TaskFeed({
                   canEdit={item.author?.user_id === userId}
                   canDelete={canModerate || item.author?.user_id === userId}
                   isJustPosted={item.id === postedId}
-                  taskFileCount={taskFileCount}
+                  taskFileIds={taskFileIds}
                 />
               ),
             },
@@ -81,13 +82,13 @@ export function TaskFeed({
             {
               id: item.id,
               occurred_at: item.created_at,
-              node: <Note item={item} isJustPosted={item.id === postedId} taskFileCount={taskFileCount} />,
+              node: <Note item={item} isJustPosted={item.id === postedId} taskFileIds={taskFileIds} />,
             },
           ];
         }
         return [];
       }),
-    [activity.items, taskId, userId, canModerate, postedId, taskFileCount],
+    [activity.items, taskId, userId, canModerate, postedId, taskFileIds],
   );
 
   return (
@@ -117,28 +118,43 @@ function useScrollToPosted(isJustPosted: boolean, fileCount: number, taskFileCou
   return ref;
 }
 
-function Files({ files }: { files: TaskCommentFile[] }) {
-  if (files.length === 0) return null;
+/** What was added, in words. The task shows the files themselves above. */
+function Files({ files, taskFileIds, className }: { files: TaskCommentFile[]; taskFileIds: readonly string[]; className?: string }) {
+  const t = useT();
+  const listed = files.filter((file) => taskFileIds.includes(file.id));
+  const others = files.filter((file) => !taskFileIds.includes(file.id));
+  const arePhotos = listed.every(isImageAttachment);
+  const one = arePhotos ? "tasks.addedPhoto" : "tasks.addedFile";
+  const many = arePhotos ? "tasks.addedPhotos" : "tasks.addedFiles";
   return (
-    <div className="mt-2 space-y-2">
-      {files.map((file) => (
-        <AttachmentItem key={file.id} attachment={file} />
-      ))}
-    </div>
+    <>
+      {listed.length > 0 && (
+        <p className={cn("mt-0.5 text-[13px] text-app-muted", className)}>
+          {listed.length === 1 ? t(one) : t(many, { count: listed.length })}
+        </p>
+      )}
+      {others.length > 0 && (
+        <div className="mt-2 space-y-2">
+          {others.map((file) => (
+            <AttachmentItem key={file.id} attachment={file} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
 function Note({
   item,
   isJustPosted,
-  taskFileCount,
+  taskFileIds,
 }: {
   item: NoteItem;
   isJustPosted: boolean;
-  taskFileCount: number;
+  taskFileIds: readonly string[];
 }) {
   const t = useT();
-  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileCount);
+  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileIds.length);
   const name = item.author?.display_name ?? t("tasks.aTeammate");
   return (
     <div ref={ref} className="flex scroll-mb-5 gap-2.5">
@@ -157,7 +173,7 @@ function Note({
             <ReferenceText text={item.body} />
           </p>
         )}
-        <Files files={item.attachments} />
+        <Files files={item.attachments} taskFileIds={taskFileIds} className="text-app-amber-ink" />
       </div>
     </div>
   );
@@ -169,21 +185,21 @@ function Comment({
   canEdit,
   canDelete,
   isJustPosted,
-  taskFileCount,
+  taskFileIds,
 }: {
   taskId: string;
   item: CommentItem;
   canEdit: boolean;
   canDelete: boolean;
   isJustPosted: boolean;
-  taskFileCount: number;
+  taskFileIds: readonly string[];
 }) {
   const t = useT();
   const edit = useEditTaskComment(taskId);
   const remove = useDeleteTaskComment(taskId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.body);
-  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileCount);
+  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileIds.length);
   const name = item.author?.display_name ?? t("tasks.aTeammate");
   const isEmpty = draft.trim() === "" && item.attachments.length === 0;
 
@@ -291,7 +307,7 @@ function Comment({
             </p>
           )
         )}
-        <Files files={item.attachments} />
+        <Files files={item.attachments} taskFileIds={taskFileIds} />
       </div>
     </div>
   );
