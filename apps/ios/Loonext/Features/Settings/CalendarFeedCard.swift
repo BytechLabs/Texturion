@@ -1,65 +1,24 @@
 import SwiftUI
 
-/// #245 — your scheduled work, in the calendar you already use.
-///
-/// The twin of the web's `calendar-feed-card.tsx`. Same three decisions, made
-/// with this platform's controls rather than transliterated from that one's.
-///
-/// # Evaluation
-///
-/// A per-member subscription URL: created, rotated, revoked. The whole card is
-/// one decision ("do I want this?") and one irreversible moment ("here is the
-/// URL, it will not be shown again"). *Applying: Prioritize Intent* — somebody
-/// arriving here either has no feed and wants one, or has one and wants it
-/// gone, and nothing else is offered.
-///
-/// # The three that matter, and what each is made of here
-///
-/// **The URL is shown ONCE, then it is gone.** An amber panel inside the card
-/// rather than a sheet or a toast, which is the argument `ApiKeysSection` next
-/// door already made and is more true here: this is the only moment the string
-/// exists, and a toast on a phone is four seconds long — usually spent
-/// switching to the calendar app the person meant to paste it into. Dismissing
-/// it clears `url`, and nothing anywhere holds it afterwards. The server keeps
-/// a hash, so no screen could show it again even if one wanted to.
-/// *Applying: Zen of Clarity* — a live credential parked in a settings screen
-/// is a hazard with no upside.
-///
-/// **Revoking takes a second press, and the second press says WHAT BREAKS.**
-/// A `confirmationDialog` is this platform's second press, and it is used with
-/// its title HIDDEN: the web deliberately does not ask "are you sure", and a
-/// dialog that put a question above the button would smuggle one back in. The
-/// destructive button carries the consequence instead — "my calendar stops
-/// updating" — because from the member's side this fails silently: their
-/// calendar simply stops. *Applying: Ethical Friction.*
-///
-/// **"Your calendar last checked 6m" is on screen whenever a feed is live.**
-/// A feed nothing has ever polled looks identical to a working one without it,
-/// and the commonest way this fails is somebody copying the URL and never
-/// finishing in their calendar app. *Applying: Meaningful Highlights.*
-///
-/// # The one thing this client decides that web did not have to
-///
-/// It is gated on `conversations.read`, the capability the API's routes ask
-/// for. Web reaches this card from a settings page a bookkeeper does not open;
-/// on a phone the bookkeeper's ENTIRE app is `SettingsHome` (see `ShellView`),
-/// so Profile is a screen they land on. Ungated, the one role that has no
-/// scheduled work would be offered a feed of it, and every button would answer
-/// 403. Visibility, not authorization — the server's gates are what protect
-/// anything.
+/// Your tasks as a calendar that other apps can follow. The API asks for the same
+/// permission as reading conversations, so a bookkeeper never sees this card.
 @MainActor
 struct CalendarFeedCard: View {
     let scope: SettingsScope
 
+    private enum Question: String, Identifiable {
+        case rotate
+        case revoke
+
+        var id: String { rawValue }
+    }
+
     @State private var state: LoadState<CalendarFeedStatus> = .loading
-    /// Shown once, then gone. Never persisted, never re-fetchable.
+    /// The server keeps only a hash, so this is the one time the link can be shown.
     @State private var url: String?
-    @State private var copied = false
-    @State private var confirmingRevoke = false
-    /// One flag for both writes: they are mutually exclusive and each disables
-    /// the other's button, so a double tap cannot mint a second URL over the
-    /// one still being read off the screen.
+    @State private var asking: Question?
     @State private var working = false
+    @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -78,237 +37,204 @@ struct CalendarFeedCard: View {
             title: t("calendarFeed.sectionTitle"), anchor: "calendar",
             description: t("calendarFeed.sectionDescription")
         ) {
-            VStack(alignment: .leading, spacing: 12) {
-                options
+            VStack(alignment: .leading, spacing: 8) {
                 if let url {
-                    shownOnce(url)
+                    NewCalendarLink(url: url)
                 } else {
                     switch state {
                     case .loading:
                         ProgressView().controlSize(.small)
                     case .failed(let message):
-                        loadFailed(message)
+                        LoadError(message: message, variant: .inline) { Task { await load() } }
                     case .ready(let status):
                         if status.active {
                             live(status)
                         } else {
-                            setUpButton
+                            Button(t("calendarFeed.create")) { Task { await createLink() } }
+                                .buttonStyle(.secondary)
+                                .disabled(working)
+                            ErrorLine(error: error)
                         }
                     }
                 }
             }
         }
         .task { await load() }
+        .sheet(item: $asking) { question in confirmation(question) }
     }
-
-    // MARK: - The two ways (#744)
-
-    /// The choice, stated up front. The phones have no Google/Microsoft
-    /// connection screen (it is set up on the web), so the two-way option says
-    /// where it lives and the read-only link below is what this card does.
-    private var options: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(t("calendarFeed.twoWayOptionTitle"))
-                .font(.golos(13.5, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-            Text(t("calendarFeed.twoWayOptionPitch"))
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(t("calendarFeed.twoWayOnPhone"))
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(t("calendarFeed.subscribeOptionTitle"))
-                .font(.golos(13.5, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .padding(.top, 8)
-            Text(t("calendarFeed.subscribeOptionPitch"))
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    // MARK: - The irreversible moment
-
-    /// Amber rather than red: nothing has gone wrong. But this is the only time
-    /// the URL exists, and dismissing without copying means rotating to get
-    /// another — which breaks the calendar they may have just set up.
-    private func shownOnce(_ link: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle")
-                    .foregroundStyle(BrandColor.overdueAmber)
-                    // Decorative: the sentence beside it says everything the
-                    // glyph does, and VoiceOver reading "triangle" adds nothing.
-                    .accessibilityHidden(true)
-                Text(t("calendarFeed.shownOnceTitle"))
-                    .font(.golos(13.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-            }
-            Text(t("calendarFeed.shownOnceDetail"))
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
-            // Selectable, so a refused or emptied pasteboard still leaves a way
-            // through — this string cannot be asked for a second time.
-            Text(link)
-                .font(.caption.monospaced())
-                .foregroundStyle(BrandColor.ink)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(
-                    BrandColor.paper,
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                )
-            HStack(spacing: 12) {
-                Button(copied ? t("calendarFeed.copied") : t("calendarFeed.copy")) {
-                    copyToClipboard(link)
-                    copied = true
-                    Haptics.confirm()
-                }
-                .buttonStyle(.secondary)
-                Button(t("calendarFeed.done")) {
-                    url = nil
-                    copied = false
-                }
-                .buttonStyle(.filled)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(
-            BrandColor.amberBg,
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
-    }
-
-    // MARK: - A feed that is on
 
     private func live(_ status: CalendarFeedStatus) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "calendar.badge.clock")
-                    .foregroundStyle(BrandColor.muted600)
-                    .accessibilityHidden(true)
-                let checked = lastChecked(status)
-                Text(checked.visible)
-                    .spokenAs(checked)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack(spacing: 16) {
-                Button(t("calendarFeed.rotate")) { Task { await mint() } }
+        let checked = lastChecked(status)
+        return VStack(alignment: .leading, spacing: 8) {
+            ReadOnlyLine(checked.visible)
+                .spokenAs(checked)
+            WrappingRows(spacing: 8, lineSpacing: 8) {
+                Button(t("calendarFeed.rotate")) { ask(.rotate) }
                     .buttonStyle(.secondary)
-                    .disabled(working)
-                // Plain rather than bordered: turning it off is the quiet
-                // option on a card whose subject is having one.
-                Button(t("calendarFeed.revoke"), role: .destructive) {
-                    confirmingRevoke = true
-                }
-                .buttonStyle(.secondary(BrandColor.destructive))
-                .controlSize(.small)
-                .disabled(working)
+                Button(t("calendarFeed.revoke")) { ask(.revoke) }
+                    .buttonStyle(.secondary(BrandColor.destructive))
             }
-        }
-        // Ethical Friction, with the title hidden on purpose. The second press
-        // states the consequence; a visible "Turn it off?" above it would be
-        // the "are you sure" the web card deliberately refuses to ask.
-        .confirmationDialog(
-            t("calendarFeed.revoke"),
-            isPresented: $confirmingRevoke,
-            titleVisibility: .hidden
-        ) {
-            Button(t("calendarFeed.revokeConfirm"), role: .destructive) {
-                // The feel carries the meaning: this is not undoable from the
-                // member's side, and their calendar will go quiet without
-                // telling them.
-                Haptics.reject()
-                Task { await revoke() }
-            }
-            Button(t("common.cancel"), role: .cancel) {}
+            .controlSize(.small)
         }
     }
 
-    /// The fact that answers "did this work?".
     private func lastChecked(_ status: CalendarFeedStatus) -> TimedText {
         timedText(locale: appLocale) { time in
             guard let when = status.last_read_at, !when.isEmpty else {
                 return t("calendarFeed.neverRead")
             }
-            // `time` renders "" for a stamp it cannot parse, which would
-            // leave the sentence trailing off mid-air. `absoluteTime` hands back the
-            // raw value in that case — ugly, but it never claims a feed that HAS
-            // been polled was not, which is the one thing this line must not do.
+            // A time this app can't read is shown as it came, so the sentence never ends early.
             let stamp = time(when)
-            return t(
-                "calendarFeed.lastRead",
-                ["when": stamp.isEmpty ? absoluteTime(when) : stamp]
-            )
+            return t("calendarFeed.lastRead", ["when": stamp.isEmpty ? absoluteTime(when) : stamp])
         }
     }
 
-    // MARK: - A feed that is off, and a status that would not load
-
-    private var setUpButton: some View {
-        Button { Task { await mint() } } label: {
-            Label(t("calendarFeed.create"), systemImage: "calendar.badge.plus")
-        }
-        .buttonStyle(.filled)
-        .disabled(working)
+    private func confirmation(_ question: Question) -> some View {
+        let isRotating = question == .rotate
+        return ConfirmSheet(
+            title: t(isRotating ? "calendarFeed.rotateTitle" : "calendarFeed.revokeTitle"),
+            message: t(isRotating ? "calendarFeed.rotateBody" : "calendarFeed.revokeBody"),
+            confirmLabel: t(isRotating ? "calendarFeed.rotate" : "calendarFeed.revoke"),
+            destructive: !isRotating,
+            pending: working,
+            error: error,
+            onConfirm: {
+                Task {
+                    if isRotating {
+                        await createLink()
+                    } else {
+                        await revoke()
+                    }
+                }
+            },
+            onDismiss: { asking = nil }
+        )
     }
 
-    /// The status call failed — so whether a feed exists is unknown, and the
-    /// card offers a retry rather than a Set up button. Minting from here would
-    /// silently REPLACE a live feed on somebody whose network dropped for a
-    /// second, and they would never learn why their calendar went quiet.
-    private func loadFailed(_ message: String) -> some View {
-        LoadError(message: message, variant: .inline) { Task { await load() } }
+    private func ask(_ question: Question) {
+        error = nil
+        asking = question
     }
-
-    // MARK: - Calls
 
     private func load() async {
         do {
             let status = try await scope.repo.calendarFeed(scope.companyId)
             state = .ready(status)
+        } catch is CancellationError {
+            return
         } catch {
             state = .failed(error.userMessage(appLocale))
         }
     }
 
-    /// Mint, replacing whatever was there.
-    private func mint() async {
+    /// Makes a link, replacing the one before it.
+    private func createLink() async {
         working = true
-        defer { working = false }
+        error = nil
         do {
             let minted = try await scope.repo.createCalendarFeed(scope.companyId)
-            copied = false
             url = minted.url
-            // Re-read behind the panel, so the "last checked" line is already
-            // right — and already reset — the moment the panel is dismissed.
-            await load()
+            asking = nil
         } catch {
-            scope.showMessage(t("calendarFeed.failed"))
+            self.error = t("calendarFeed.failed")
         }
+        working = false
     }
 
     private func revoke() async {
         working = true
-        defer { working = false }
+        error = nil
         do {
             _ = try await scope.repo.revokeCalendarFeed(scope.companyId)
-            // The route answers `revoked: false` only when there was nothing
-            // live to switch off, which is the same place the caller wanted to
-            // end up. Either way the truth comes from re-reading, never from
-            // assuming the local state.
             await load()
+            asking = nil
         } catch {
-            scope.showMessage(t("calendarFeed.failed"))
+            self.error = t("calendarFeed.failed")
         }
+        working = false
+    }
+}
+
+// MARK: - The new link
+
+/// Apple Calendar opens on this address and offers to add the calendar.
+func appleCalendarAddress(_ link: String) -> String {
+    link.replacingOccurrences(of: "https://", with: "webcal://", options: .anchored)
+}
+
+enum CalendarLinkAnswer: Equatable {
+    case working
+    /// It answered, but not with a calendar.
+    case broken(status: Int)
+    case unreachable
+}
+
+/// Asks a new link itself, so a link that doesn't work is noticed here and not in a
+/// calendar that stays empty.
+func checkCalendarLink(_ link: String, transport: HTTPClient) async -> CalendarLinkAnswer {
+    guard let address = URL(string: link) else { return .unreachable }
+    let request = URLRequest(url: address, cachePolicy: .reloadIgnoringLocalCacheData)
+    do {
+        let (body, response) = try await transport.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let isCalendar = String(decoding: body, as: UTF8.self).hasPrefix("BEGIN:VCALENDAR")
+        return status == 200 && isCalendar ? .working : .broken(status: status)
+    } catch {
+        return .unreachable
+    }
+}
+
+private struct NewCalendarLink: View {
+    let url: String
+
+    @State private var copied = false
+    @State private var answer = CalendarLinkAnswer.working
+    @State private var checks = 0
+    @State private var checking = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    private var trouble: String? {
+        switch answer {
+        case .working: nil
+        case .broken(let status): t("calendarFeed.linkBroken", ["status": String(status)])
+        case .unreachable: t("calendarFeed.linkUnreachable")
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            WrappingRows(spacing: 8, lineSpacing: 8) {
+                Button(t("calendarFeed.addToApple")) { openExternal(appleCalendarAddress(url)) }
+                    .buttonStyle(.filled)
+                Button(t(copied ? "calendarFeed.copied" : "calendarFeed.copy")) {
+                    copyToClipboard(url)
+                    copied = true
+                    Haptics.confirm()
+                }
+                .buttonStyle(.secondary)
+            }
+            ReadOnlyLine(t("calendarFeed.linkPrivate"))
+                // The button that made the link is gone, so this says that it worked.
+                .onAppear {
+                    AccessibilityNotification.Announcement(t("calendarFeed.linkPrivate")).post()
+                }
+            if let trouble {
+                ErrorLine(error: trouble)
+                Button(t("calendarFeed.linkCheckAgain")) { checks += 1 }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .disabled(checking)
+            }
+        }
+        .task(id: checks) {
+            checking = true
+            answer = await checkCalendarLink(url, transport: URLSessionHTTPClient())
+            checking = false
+        }
+    }
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
     }
 }

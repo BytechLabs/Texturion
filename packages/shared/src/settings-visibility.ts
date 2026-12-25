@@ -53,7 +53,6 @@ export type SettingsSectionId =
   | "payments"
   | "history"
   | "notifications"
-  | "profile"
   | "account"
   | "devices"
   | "help"
@@ -81,7 +80,6 @@ export type SettingsSectionId =
  */
 const SECTION_CAPABILITY: Record<SettingsSectionId, Capability> = {
   // Yours: you have these by being in the workspace at all.
-  profile: "workspace.access",
   account: "workspace.access",
   notifications: "workspace.access",
   devices: "workspace.access",
