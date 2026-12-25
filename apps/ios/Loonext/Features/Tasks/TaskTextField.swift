@@ -12,6 +12,8 @@ struct TaskTextField: View {
     let allowsEmpty: Bool
     /// A form reads each letter, so its button never misses the field being typed in.
     let savesWhileTyping: Bool
+    /// It was just asked for, so the keyboard comes up with it.
+    let startsFocused: Bool
     /// `#` offers tasks and customers to refer to.
     let references: (@MainActor (String) async -> [ReferencePick])?
     let onSave: @MainActor (String) -> Void
@@ -29,6 +31,7 @@ struct TaskTextField: View {
         isMultiline: Bool = false,
         allowsEmpty: Bool = true,
         savesWhileTyping: Bool = false,
+        startsFocused: Bool = false,
         references: (@MainActor (String) async -> [ReferencePick])? = nil,
         onSave: @escaping @MainActor (String) -> Void
     ) {
@@ -39,6 +42,7 @@ struct TaskTextField: View {
         self.isMultiline = isMultiline
         self.allowsEmpty = allowsEmpty
         self.savesWhileTyping = savesWhileTyping
+        self.startsFocused = startsFocused
         self.references = references
         self.onSave = onSave
         _text = State(initialValue: value)
@@ -50,6 +54,7 @@ struct TaskTextField: View {
             .lineLimit(1 ... 12)
             .submitLabel(isMultiline ? .return : .done)
             .focused($focused)
+            .onAppear { if startsFocused { focused = true } }
             .accessibilityLabel(text.isEmpty ? offer : name)
             .padding(.vertical, 12)
             .frame(minHeight: 44)

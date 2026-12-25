@@ -54,6 +54,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function choose(name: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: "More ways to share" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name }));
+}
+
 describe("giving a customer their photos", () => {
   it("texts them in one press, then says until when the link works", async () => {
     show();
@@ -75,7 +80,7 @@ describe("giving a customer their photos", () => {
 
   it("turns off a link somebody made on an earlier visit", async () => {
     show({ photo_share: { expires_at: UNTIL } });
-    fireEvent.click(screen.getByRole("button", { name: "Stop sharing" }));
+    choose("Stop sharing");
     await waitFor(() => expect(screen.queryByText(/The photo link works/)).toBeNull());
     expect(apiFetch).toHaveBeenCalledWith("/v1/tasks/t-1/photos/share", { method: "DELETE", companyId: "c-1" });
   });
@@ -83,7 +88,7 @@ describe("giving a customer their photos", () => {
   it("shows the link to copy by hand when the browser refuses", async () => {
     vi.stubGlobal("ClipboardItem", undefined);
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    choose("Copy link");
     await screen.findByText("https://x.test/photos/abc");
     expect(toast.success).not.toHaveBeenCalled();
   });

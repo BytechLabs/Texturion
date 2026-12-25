@@ -154,11 +154,27 @@ private struct TaskNoteRow: View {
         }
     }
 
+    /// "Added 2 photos". The task shows them above.
+    private func addedWords(_ files: [TaskFeedFile]) -> String {
+        let photos = files.allSatisfy { ($0.content_type ?? "").hasPrefix("image/") }
+        if files.count == 1 { return text(photos ? "contactsTasks.addedPhoto" : "contactsTasks.addedFile") }
+        let key = photos ? "contactsTasks.addedPhotos" : "contactsTasks.addedFiles"
+        return AppStrings.translate(appLocale, key, ["count": String(files.count)])
+    }
+
     @ViewBuilder
     private var files: some View {
-        if let files = note.attachments, !files.isEmpty {
+        let shown = Set((model.task?.attachments ?? []).map(\.id))
+        let listed = (note.attachments ?? []).filter { shown.contains($0.id) }
+        let others = (note.attachments ?? []).filter { !shown.contains($0.id) }
+        if !listed.isEmpty {
+            Text(addedWords(listed))
+                .font(.golos(14))
+                .foregroundStyle(BrandColor.muted600)
+        }
+        if !others.isEmpty {
             TaskFileRow(
-                files: files.map { file in
+                files: others.map { file in
                     TaskAttachmentItem(
                         id: file.id,
                         source: "task_comment",
