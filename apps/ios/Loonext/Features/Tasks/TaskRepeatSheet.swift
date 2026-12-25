@@ -67,6 +67,7 @@ struct TaskRepeatSheet: View {
                     if isSchedule, let textingCustomer { textToggle(textingCustomer) }
                     if canPause {
                         Toggle(text("contactsTasks.repeatPause"), isOn: $draft.paused)
+                            .tint(BrandColor.accentMark)
                             .frame(minHeight: 44)
                     }
                 }
@@ -258,6 +259,7 @@ struct TaskRepeatSheet: View {
                 set: { draft.remindCustomer = $0 }
             )
         )
+        .tint(BrandColor.accentMark)
         .frame(minHeight: 44)
     }
 }
