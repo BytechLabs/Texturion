@@ -166,7 +166,8 @@ final class PasskeyEnrolmentTests: XCTestCase {
             "settingsMore.tfaAddPasskey",
             "settingsMore.tfaAddAuthenticator",
             "settingsMore.tfaUsePasskey",
-            "settingsMore.tfaPasskeyPitch",
+            "account.twoFactorHint",
+            "account.passkeyHint",
             "settingsMore.tfaPasskeyFactorName",
             "settingsMore.tfaPasskeyFailed",
         ]

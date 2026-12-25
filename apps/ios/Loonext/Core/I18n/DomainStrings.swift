@@ -120,7 +120,7 @@ enum DomainStrings {
             "domain.numberAccessSelfReadOnlyOne": "{count} is read-only",
             "domain.numberAccessSelfReadOnlyMany": "{count} are read-only",
             "domain.numberAccessSelfNote":
-                "{parts}. That is deliberate — somebody set it up that way, and it is "
+                "{parts}. That is deliberate. Somebody set it up that way, and it is "
                 + "not the app failing. Ask an owner or admin if you need more.",
             // ── How far the texting registration has got (#352) — Model/RegistrationProgress.swift ───
             "domain.regStageNeedsDetailsTitle": "We need a few business details",
@@ -149,7 +149,7 @@ enum DomainStrings {
                 + "registration.",
             "domain.rejectRegNameFix":
                 "Use the exact legal name from your registration paperwork, including "
-                + "any Ltd, Inc or LLC — the name customers see is set separately.",
+                + "any Ltd, Inc or LLC; the name customers see is set separately.",
             "domain.rejectRegAddressWhat":
                 "The business address does not match the one on your government "
                 + "registration.",
@@ -184,12 +184,12 @@ enum DomainStrings {
                 + "by a provider you used before.",
             "domain.rejectRegDuplicateFix":
                 "Reply to us and we will get the existing registration released or "
-                + "transferred — this is not something the form can fix.",
+                + "transferred; this is not something the form can fix.",
             "domain.rejectRegEntityWhat":
                 "The business type you chose does not match how your business is "
                 + "registered.",
             "domain.rejectRegEntityFix":
-                "Choose the type that matches your paperwork — a sole trader and a "
+                "Choose the type that matches your paperwork; a sole trader and a "
                 + "limited company are registered differently.",
             "domain.rejectRegContactWhat":
                 "The carrier could not reach the contact details on the registration.",
@@ -200,11 +200,11 @@ enum DomainStrings {
                 "The account number does not match the one your current provider has "
                 + "on file.",
             "domain.rejectPortAccountFix":
-                "Copy it from a recent bill from that provider — it is usually not "
+                "Copy it from a recent bill from that provider; it is usually not "
                 + "the phone number itself.",
             "domain.rejectPortPinWhat": "The transfer PIN was missing or wrong.",
             "domain.rejectPortPinFix":
-                "Ask your current provider for a port-out PIN — most will only give "
+                "Ask your current provider for a port-out PIN; most will only give "
                 + "it to the account holder, and it often expires within a few days.",
             "domain.rejectPortAuthWhat":
                 "The person named on the request is not authorised on the account.",
@@ -231,8 +231,8 @@ enum DomainStrings {
                 "Your current provider says this number is not active on the account "
                 + "we asked about.",
             "domain.rejectPortInactiveFix":
-                "Check the number is still in service and on the account you gave us "
-                + "— a number already cancelled cannot be moved.",
+                "Check the number is still in service and on the account you gave us; "
+                + "a number already cancelled cannot be moved.",
             "domain.resubmitWaitRegistration":
                 "Most resubmissions are decided within a business day or two.",
             "domain.resubmitWaitPort":
@@ -376,7 +376,7 @@ enum DomainStrings {
             "domain.onCallSilenceChannelEmail": "Emails",
             "domain.onCallSilenceWarning":
                 "You're on call right now. {what} are how a new customer nobody has "
-                + "answered reaches you, and with this off those pages go nowhere — no "
+                + "answered reaches you, and with this off those pages go nowhere. No "
                 + "one else is told. Hand the shift over first if you need to be "
                 + "unreachable.",
             // ── Send later, and why one did not go (#233) — ScheduledSend.swift ─────
@@ -420,12 +420,12 @@ enum DomainStrings {
                 "You can send it anyway, or pick a time in their morning.",
             "domain.scheduledQuietHoursUnknown":
                 "That time is inside this customer's quiet hours.",
-            "domain.scheduledCancelled": "Cancelled — that text will not go out.",
+            "domain.scheduledCancelled": "Cancelled. That text will not go out.",
             "domain.scheduledNothingWaiting":
                 "Nothing is waiting to send. Anything you schedule shows up here.",
             "domain.clockTheirTimeContact": "their time, set on their contact",
             "domain.clockTheirTimeAreaCode": "their time, from their area code",
-            "domain.clockWorkspaceTime": "your workspace's time — we don't know theirs",
+            "domain.clockWorkspaceTime": "your workspace's time, because we don't know theirs",
             "domain.scheduledPresetTomorrow": "Tomorrow, 8:00am",
             // #228 — the relationship line and its months.
             "domain.monthJanuary": "January",
@@ -541,7 +541,7 @@ enum DomainStrings {
             "domain.selfDowngradeSomeOfWhat": "some of what you can do now",
             "domain.selfDowngradeListPair": "{first} and {last}",
             "domain.selfDowngradeMore": "{list}, and {count} more",
-            "domain.selfDowngradeUndo": " You won't be able to change it back yourself — only an owner can.",
+            "domain.selfDowngradeUndo": " You won't be able to change it back yourself. Only an owner can.",
             "domain.selfDowngradeWarning": "You'll lose access to {scope}.{undo}",
             "domain.and": "and",
         ],
@@ -593,7 +593,7 @@ enum DomainStrings {
             "domain.numberAccessSelfReadOnlyOne": "{count} est en consultation seulement",
             "domain.numberAccessSelfReadOnlyMany": "{count} sont en consultation seulement",
             "domain.numberAccessSelfNote":
-                "{parts}. C'est voulu — quelqu'un l'a configuré ainsi, et ce n'est "
+                "{parts}. C'est voulu. Quelqu'un l'a configuré ainsi, et ce n'est "
                 + "pas l'application qui fait défaut. Demandez à un propriétaire ou à "
                 + "un administrateur s'il vous en faut davantage.",
             // ── How far the texting registration has got (#352) — Model/RegistrationProgress.swift ───
@@ -628,7 +628,7 @@ enum DomainStrings {
                 + "celle de votre inscription gouvernementale.",
             "domain.rejectRegNameFix":
                 "Utilisez la dénomination sociale exacte figurant sur vos documents "
-                + "d'inscription, y compris tout Ltd, Inc ou LLC — le nom que vos "
+                + "d'inscription, y compris tout Ltd, Inc ou LLC ; le nom que vos "
                 + "clients voient se règle séparément.",
             "domain.rejectRegAddressWhat":
                 "L'adresse de l'entreprise ne correspond pas à celle de votre "
@@ -665,12 +665,12 @@ enum DomainStrings {
                 + "probablement par un service que vous utilisiez auparavant.",
             "domain.rejectRegDuplicateFix":
                 "Répondez-nous et nous ferons libérer ou transférer l'inscription "
-                + "existante — le formulaire ne peut rien y changer.",
+                + "existante ; le formulaire ne peut rien y changer.",
             "domain.rejectRegEntityWhat":
                 "Le type d'entreprise que vous avez choisi ne correspond pas à la "
                 + "façon dont votre entreprise est inscrite.",
             "domain.rejectRegEntityFix":
-                "Choisissez le type qui correspond à vos documents — une entreprise "
+                "Choisissez le type qui correspond à vos documents ; une entreprise "
                 + "individuelle et une société par actions ne s'inscrivent pas de la "
                 + "même façon.",
             "domain.rejectRegContactWhat":
@@ -683,11 +683,11 @@ enum DomainStrings {
                 "Le numéro de compte ne correspond pas à celui que votre fournisseur "
                 + "actuel a au dossier.",
             "domain.rejectPortAccountFix":
-                "Copiez-le sur une facture récente de ce fournisseur — ce n'est "
+                "Copiez-le sur une facture récente de ce fournisseur ; ce n'est "
                 + "habituellement pas le numéro de téléphone lui-même.",
             "domain.rejectPortPinWhat": "Le NIP de transfert était absent ou erroné.",
             "domain.rejectPortPinFix":
-                "Demandez un NIP de transfert à votre fournisseur actuel — la plupart "
+                "Demandez un NIP de transfert à votre fournisseur actuel ; la plupart "
                 + "ne le donnent qu'au titulaire du compte, et il expire souvent en "
                 + "quelques jours.",
             "domain.rejectPortAuthWhat":
@@ -718,7 +718,7 @@ enum DomainStrings {
                 + "le compte que nous avons cité.",
             "domain.rejectPortInactiveFix":
                 "Vérifiez que le numéro est encore en service et rattaché au compte "
-                + "que vous nous avez donné — un numéro déjà résilié ne peut pas être "
+                + "que vous nous avez donné ; un numéro déjà résilié ne peut pas être "
                 + "transféré.",
             "domain.resubmitWaitRegistration":
                 "La plupart des renvois sont tranchés en un ou deux jours ouvrables.",
@@ -927,14 +927,14 @@ enum DomainStrings {
                 + "eux.",
             "domain.scheduledQuietHoursUnknown":
                 "Cette heure tombe dans les heures de silence de ce client.",
-            "domain.scheduledCancelled": "Annulé — ce texto ne partira pas.",
+            "domain.scheduledCancelled": "Annulé. Ce texto ne partira pas.",
             "domain.scheduledNothingWaiting":
                 "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît "
                 + "ici.",
             "domain.clockTheirTimeContact": "son heure locale, définie sur sa fiche",
             "domain.clockTheirTimeAreaCode": "son heure locale, d'après son indicatif régional",
             "domain.clockWorkspaceTime":
-                "l'heure de votre espace de travail — nous ne connaissons pas la "
+                "l'heure de votre espace de travail, car nous ne connaissons pas la "
                 + "sienne",
             "domain.scheduledPresetTomorrow": "Demain, 8 h",
             "domain.monthJanuary": "janvier",
@@ -1061,7 +1061,7 @@ enum DomainStrings {
                 "une partie de ce que vous pouvez faire actuellement",
             "domain.selfDowngradeListPair": "{first} et {last}",
             "domain.selfDowngradeMore": "{list}, et {count} de plus",
-            "domain.selfDowngradeUndo": " Vous ne pourrez pas revenir en arrière vous-même — seul un propriétaire le peut.",
+            "domain.selfDowngradeUndo": " Vous ne pourrez pas revenir en arrière vous-même. Seul un propriétaire le peut.",
             "domain.selfDowngradeWarning": "Vous perdrez l'accès à {scope}.{undo}",
             "domain.and": "et",
         ]

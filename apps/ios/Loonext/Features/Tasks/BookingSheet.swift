@@ -2,10 +2,12 @@ import SwiftUI
 
 /// Puts a task on people's days, or changes a booking that's already there.
 struct BookingSheet: View {
-    let week: PlannerWeek
+    /// The two weeks it was opened from.
+    private let opened: PlannerWeek
     let start: BookingStart
-    /// Returns what went wrong, if anything.
-    let onBook: @MainActor (BookingChoice) async -> String?
+    let loadWeek: @MainActor (String) async throws -> PlannerWeek
+    /// Gets every day that was looked at too. Returns what went wrong, if anything.
+    let onBook: @MainActor (BookingChoice, PlannerWeek) async -> String?
     let onRemove: @MainActor ([PlannerBooking]) -> Void
     let onOpenTask: @MainActor (String) -> Void
 
@@ -13,6 +15,10 @@ struct BookingSheet: View {
     @State private var taskId: String?
     @State private var people: [String]
     @State private var dates: [String]
+    /// A visit already booked is moved: another day or person takes the place of the one chosen.
+    @State private var adding: Bool
+    private let hadCrew: Bool
+    @State private var more: [PlannerWeek] = []
     /// Nil until someone sets a time, so the usual times follow the day and the person.
     @State private var typedTimes: BookingTimes?
     /// Nil until someone turns it on or off.
@@ -27,12 +33,14 @@ struct BookingSheet: View {
     init(
         week: PlannerWeek,
         start: BookingStart,
-        onBook: @escaping @MainActor (BookingChoice) async -> String?,
+        loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
+        onBook: @escaping @MainActor (BookingChoice, PlannerWeek) async -> String?,
         onRemove: @escaping @MainActor ([PlannerBooking]) -> Void,
         onOpenTask: @escaping @MainActor (String) -> Void
     ) {
-        self.week = week
+        opened = week
         self.start = start
+        self.loadWeek = loadWeek
         self.onBook = onBook
         self.onRemove = onRemove
         self.onOpenTask = onOpenTask
@@ -41,10 +49,15 @@ struct BookingSheet: View {
             ?? week.nextWorkingDay(likely.first, from: start.from ?? week.today)
         _taskId = State(initialValue: start.booking?.task_id ?? start.taskId)
         _people = State(initialValue: likely)
+        hadCrew = start.booking.map { week.visit(of: $0).count > 1 } ?? false
+        _adding = State(initialValue: start.booking == nil)
         _dates = State(initialValue: [date])
         _typedTimes = State(initialValue: start.booking.map { BookingTimes(start: $0.start, end: $0.end) })
     }
 
+    /// Every day loaded so far.
+    private var week: PlannerWeek { opened.withDays(of: more) }
+    private var visit: [PlannerBooking] { start.booking.map(week.visit) ?? [] }
     private var choosesTask: Bool { start.taskId == nil && start.booking == nil }
     private var task: PlannerTask? { taskId.flatMap { week.task($0) } }
     private var times: BookingTimes {
@@ -54,7 +67,8 @@ struct BookingSheet: View {
         task?.customerToText(on: dates, start: times.start, editing: start.booking)
     }
     private var ready: Bool {
-        taskId != nil && !dates.isEmpty && times.start != times.end
+        let loaded = week.days
+        return taskId != nil && !dates.isEmpty && dates.allSatisfy(loaded.contains) && times.start != times.end
     }
 
     var body: some View {
@@ -182,7 +196,7 @@ struct BookingSheet: View {
                     TaskChoiceChip(
                         title: person.shownName(locale: appLocale),
                         selected: people.contains(person.id)
-                    ) { people = toggled(people, person.id) }
+                    ) { people = adding || hadCrew ? toggled(people, person.id) : [person.id] }
                 }
                 TaskChoiceChip(title: text("contactsTasks.planNobody"), selected: people.isEmpty) { people = [] }
             }
@@ -196,54 +210,20 @@ struct BookingSheet: View {
     // MARK: - Days
 
     private var daysSection: some View {
-        section("contactsTasks.planDays") {
-            HStack(spacing: 4) {
-                ForEach(week.days.prefix(plannerWeekDays), id: \.self) { date in
-                    Text(TimestampFormat.shortWeekday(PlannerClock.day(date), locale: appLocale, timeZone: .gmt))
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted600)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityHidden(true)
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: plannerWeekDays),
-                spacing: 4
-            ) {
-                ForEach(week.days, id: \.self) { date in dayToggle(date) }
+        VStack(alignment: .leading, spacing: 8) {
+            BookingDays(
+                opened: opened,
+                more: $more,
+                loadWeek: loadWeek,
+                people: people,
+                dates: dates,
+                isOpen: { $0 >= week.today || dates.contains($0) || $0 == start.date }
+            ) { date in dates = adding ? toggled(dates, date) : [date] }
+            if !adding {
+                linkButton(text(week.people.count > 1
+                        ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay")) { adding = true }
             }
         }
-    }
-
-    private func dayToggle(_ date: String) -> some View {
-        let chosen = dates.contains(date)
-        let past = date < week.today && !chosen && date != start.date
-        let counted = people.isEmpty ? week.people.map(\.id) : people
-        let everyoneOff = counted.allSatisfy { week.person($0)?.days[date]?.off ?? false }
-        let ink = everyoneOff ? BrandColor.muted600 : BrandColor.ink
-        return Button { dates = toggled(dates, date) } label: {
-            Text(PlannerClock.dayNumber(date))
-                .font(.golos(15, weight: .medium))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(chosen ? BrandColor.paper : ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(
-                    chosen ? BrandColor.ink : BrandColor.paper,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(past)
-        .opacity(past ? 0.35 : 1)
-        .accessibilityLabel(
-            TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
-        )
-        .accessibilityAddTraits(chosen ? [.isSelected] : [])
     }
 
     // MARK: - Times
@@ -304,8 +284,8 @@ struct BookingSheet: View {
             }
             if let booking = start.booking {
                 let all = week.bookings.filter { $0.task_id == booking.task_id }
-                linkButton(text("contactsTasks.planRemove")) { onRemove([booking]) }
-                if all.count > 1 {
+                linkButton(text("contactsTasks.planRemove")) { onRemove(visit) }
+                if all.count > visit.count {
                     linkButton(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { onRemove(all) }
                 }
             }
@@ -327,7 +307,7 @@ struct BookingSheet: View {
         )
         saving = true
         Task {
-            failure = await onBook(choice)
+            failure = await onBook(choice, week)
             saving = false
         }
     }

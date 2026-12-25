@@ -207,7 +207,7 @@ enum ApiErrorStrings {
             "apiRefusals.workspaceReopenOwnerOnly":
                 "Only the owner can reopen this workspace.",
             "apiRefusals.billingAccountRequired":
-                "No billing account yet — complete checkout first.",
+                "No billing account yet. Complete checkout first.",
             "apiRefusals.billingDowngradeReleaseNumber":
                 "Release your extra phone number before downgrading to Starter.",
             "apiRefusals.billingNoSubscriptionToResume":
@@ -217,11 +217,11 @@ enum ApiErrorStrings {
             "apiRefusals.billingPlanNotPaused":
                 "Your plan isn't paused.",
             "apiRefusals.billingResubscribeToChange":
-                "Your subscription is canceled — resubscribe to change plans.",
+                "Your subscription is canceled. Resubscribe to change plans.",
             "apiRefusals.billingStartBeforeRestoringNumber":
-                "Start your subscription again first — then you can bring this number back.",
+                "Start your subscription again first. Then you can bring this number back.",
             "apiRefusals.billingSubscriptionRequired":
-                "No subscription to change — complete checkout first.",
+                "No subscription to change. Complete checkout first.",
             "apiRefusals.extraNumberUnavailable":
                 "Extra numbers aren't available yet. Contact support.",
             "apiRefusals.idempotencyKeyRequired":
@@ -237,7 +237,7 @@ enum ApiErrorStrings {
             "apiRefusals.portResubmitNeedsFix":
                 "Only a port that needs a fix can be resubmitted.",
             "apiRefusals.portWirelessPinRequired":
-                "This is a wireless number — the port-out PIN / passcode from your current carrier is required to transfer it.",
+                "This is a wireless number. The port-out PIN / passcode from your current carrier is required to transfer it.",
             "apiRefusals.scheduledPlanNumberLimit":
                 "Your scheduled plan has no room for another phone number.",
             "apiRefusals.soleProprietorNumberLimit":
@@ -257,11 +257,11 @@ enum ApiErrorStrings {
             "apiRefusals.teamOwnerRoleFixed":
                 "The owner role cannot be changed.",
             "apiRefusals.textEnablementResubmitLimit":
-                "This order has been resubmitted too many times — cancel it and start again, or contact support.",
+                "This order has been resubmitted too many times. Cancel it and start again, or contact support.",
             "apiRefusals.textEnablementUnsupportedNumber":
                 "This number isn't a US or Canadian local number we can text-enable.",
             "apiRefusals.textEnablementVerificationLimit":
-                "Too many verification attempts for this order — cancel it and start again, or contact support.",
+                "Too many verification attempts for this order. Cancel it and start again, or contact support.",
             "apiRefusals.textEnablementVerificationUnavailable":
                 "The hosted-messaging order hasn't been created yet; verification isn't available until it exists.",
             "apiRefusals.areaCodeCountryMismatch":

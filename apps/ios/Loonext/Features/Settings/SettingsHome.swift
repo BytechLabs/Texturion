@@ -24,10 +24,8 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     /// account" and make neither of them readable.
     case payments
     case notifications
-    case profile
-    /// #236: what is signed in right now. Directly after Profile & account
-    /// because they are one question in two halves — how you get in, and what
-    /// is currently in.
+    case account
+    /// What is signed in right now. Right after Account, which is how you get in.
     case devices
     /// Who changed what. In Support, because it is opened to find out what happened.
     case auditLog
@@ -65,7 +63,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     var needs: String {
         switch self {
         // Yours by being in the workspace at all.
-        case .profile, .notifications, .devices, .help, .whatsNew:
+        case .account, .notifications, .devices, .help, .whatsNew:
             Capability.workspaceAccess
         // #286: reading who is in the crew, and changing who is in it, are
         // different rights. A new member could do neither — "identify the owner
@@ -119,7 +117,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .billing: "settingsMore.sectionBilling"
         case .payments: "settingsMore.sectionPayments"
         case .notifications: "settingsMore.sectionNotifications"
-        case .profile: "settingsMore.sectionProfile"
+        case .account: "account.title"
         case .devices: "settingsMore.sectionDevices"
         case .auditLog: "settingsMore.sectionAuditLog"
         case .help: "settingsMore.sectionHelp"
@@ -144,7 +142,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .billing: "settingsMore.sectionBillingBlurb"
         case .payments: "settingsMore.sectionPaymentsBlurb"
         case .notifications: "settingsMore.sectionNotificationsBlurb"
-        case .profile: "settingsMore.sectionProfileBlurb"
+        case .account: "account.blurb"
         case .devices: "settingsMore.sectionDevicesBlurb"
         case .auditLog: "settingsMore.sectionAuditLogBlurb"
         case .help: "settingsMore.sectionHelpBlurb"
@@ -182,7 +180,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         // the whole reason they are neighbours.
         case .payments: "dollarsign.circle"
         case .notifications: "bell"
-        case .profile: "person.crop.circle"
+        case .account: "person.crop.circle"
         case .devices: "laptopcomputer.and.iphone"
         case .help: "lifepreserver"
         case .whatsNew: "megaphone"
@@ -567,6 +565,14 @@ struct SettingsHome: View {
             settingAnchor = "business-hours"
             path.append(SettingsSection.hours)
         }
+        let openOwnership: @MainActor () -> Void = {
+            settingAnchor = "ownership"
+            path.append(SettingsSection.team)
+        }
+        let openClosing: @MainActor () -> Void = {
+            settingAnchor = "close-workspace"
+            path.append(SettingsSection.workspace)
+        }
 
         ScrollViewReader { proxy in
         ScrollView {
@@ -634,8 +640,14 @@ struct SettingsHome: View {
                     NotificationsSectionView(
                         scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
                     )
-                case .profile:
-                    ProfileSectionView(scope: scope, workspaceName: company.name, onSignOut: onSignOut)
+                case .account:
+                    AccountSectionView(
+                        scope: scope,
+                        workspaceName: company.name,
+                        onSignOut: onSignOut,
+                        onChangeOwner: openOwnership,
+                        onCloseWorkspace: openClosing
+                    )
                 case .blockedNumbers:
                     BlockedNumbersSectionView(scope: scope)
                 case .devices:
@@ -697,6 +709,7 @@ struct SettingsHome: View {
     private func showToast(_ message: String) {
         toastTask?.cancel()
         withAnimation { toast = message }
+        AccessibilityNotification.Announcement(message).post()
         toastTask = Task {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled {

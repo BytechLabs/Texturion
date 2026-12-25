@@ -436,7 +436,7 @@ export function WinbackAnswer({ company }: { company: CompanyView }) {
   return (
     <CancellationAnswer offer={offer} company={company}>
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
         onClick={() => {
           // Hidden first, sent second — the same order the cancel card uses for

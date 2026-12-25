@@ -78,7 +78,7 @@ private struct ScheduledStripRow: View {
                 Button {
                     expanded.toggle()
                 } label: {
-                    Text("\(lead) — \(row.body)")
+                    Text("\(lead). \(row.body)")
                         .font(.golos(12))
                         .lineLimit(expanded ? nil : 2)
                         .multilineTextAlignment(.leading)

@@ -177,7 +177,7 @@ private fun PaymentRow(row: PaymentRequest, onCancel: (() -> Unit)?, cancelling:
         val stateLabel = t(Payments.label(state))
         Column(Modifier.weight(1f)) {
             Text(
-                // "Paid · $250 — Deposit". The state and the amount lead
+                // "Paid · $250, Deposit". The state and the amount lead
                 // because they are what somebody scanning the thread is
                 // checking; the description is what it was for, and it is the
                 // part that can be truncated without losing the answer.
@@ -186,7 +186,7 @@ private fun PaymentRow(row: PaymentRequest, onCancel: (() -> Unit)?, cancelling:
                     append(", ")
                     append(amount)
                     if (row.description.isNotBlank()) {
-                        append(" — ")
+                        append(", ")
                         append(row.description)
                     }
                 },

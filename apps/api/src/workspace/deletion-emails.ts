@@ -232,8 +232,8 @@ export function accountDeletedEmail(args: {
       "You can no longer sign in, and your name, email and phone number are " +
         "gone from our systems.",
       args.workspacesLeft > 0
-        ? `You have been removed from ${crews}. Anything you had open — ` +
-          "conversations and tasks — went back to them rather than being " +
+        ? `You have been removed from ${crews}. Anything you had open ` +
+          "(conversations and tasks) went back to them rather than being " +
           "deleted, because it is the business's work rather than yours."
         : "You were not on any crew, so there was nothing to hand back.",
       "The texts you sent to customers stay with the business that sent " +

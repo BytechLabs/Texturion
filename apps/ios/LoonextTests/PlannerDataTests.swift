@@ -134,21 +134,57 @@ final class PlannerDataTests: XCTestCase {
 
     func testMovingABookingKeepsItAndAddingADayMakesAnother() {
         let week = makeWeek()
-        let moved = week.change(for: choice("roof", ["ben"], ["2026-12-28"]), editing: week.bookings[0])
+        let moved = week.change(for: choice("roof", ["ben"], ["2026-12-28"]), editing: [week.bookings[0]])
         XCTAssertEqual(moved.save.map(\.id), ["b1"])
         XCTAssertEqual(moved.remove, [])
 
-        let longer = week.change(for: choice("roof", ["ana"], ["2026-12-24", "2026-12-28"]), editing: week.bookings[0])
+        let longer = week.change(for: choice("roof", ["ana"], ["2026-12-24", "2026-12-28"]), editing: [week.bookings[0]])
         XCTAssertEqual(longer.save.count, 2)
         XCTAssertEqual(longer.save[0].id, "b1")
         XCTAssertNotEqual(longer.save[1].id, "b1")
         XCTAssertEqual(longer.remove, [])
     }
 
+    func testACrewMovesTogether() {
+        var week = makeWeek()
+        week.bookings.append(booking("b2", "roof", "ben", "2026-12-24"))
+        week.bookings.append(booking("b3", "roof", nil, "2026-12-24"))
+        let visit = week.visit(of: week.bookings[0])
+        XCTAssertEqual(visit.map(\.id), ["b1", "b2"])
+        XCTAssertEqual(week.likelyPeople(BookingStart(booking: week.bookings[1])), ["ana", "ben"])
+
+        let moved = week.change(for: choice("roof", ["ben", "ana"], ["2026-12-28"]), editing: visit)
+        XCTAssertEqual(moved.save.map(\.id), ["b2", "b1"])
+        XCTAssertEqual(moved.save.map(\.assignee_id), ["ben", "ana"])
+        XCTAssertEqual(moved.remove, [])
+
+        let alone = week.change(for: choice("roof", ["ben"], ["2026-12-28"]), editing: visit)
+        XCTAssertEqual(alone.save.map(\.id), ["b2"])
+        XCTAssertEqual(alone.remove, ["b1"])
+    }
+
+    func testDaysLookedAtLaterCanBeBookedToo() {
+        let week = makeWeek()
+        let later = PlannerWeek(
+            today: week.today, days: ["2027-01-03", "2027-01-04"],
+            people: [PlannerPerson(
+                id: "ana", name: nil, hours: [:], own_hours: false,
+                days: ["2027-01-04": PlannerDay(off: false, start: "07:00", end: "15:00", free: "10:00")]
+            )],
+            tasks: [], bookings: [week.bookings[0], booking("b9", "roof", "ana", "2027-01-04")], more_tasks: false
+        )
+        let all = week.withDays(of: [later])
+        XCTAssertEqual(all.days.count, 15)
+        XCTAssertEqual(all.bookings.map(\.id), ["b1", "b9"])
+        XCTAssertEqual(all.usualTimes(task: nil, assigneeId: "ana", dates: ["2027-01-04"]).start, "10:00")
+        XCTAssertEqual(all.usualTimes(task: nil, assigneeId: "ana", dates: ["2026-12-24"]).start, "13:00")
+        XCTAssertEqual(all.change(for: choice("roof", ["ana"], ["2027-01-04"])).save.map(\.id), ["b9"])
+    }
+
     func testMovingOntoADayAlreadyBookedLeavesOneBooking() {
         var week = makeWeek()
         week.bookings.append(booking("b2", "roof", "ana", "2026-12-28"))
-        let change = week.change(for: choice("roof", ["ana"], ["2026-12-28"]), editing: week.bookings[0])
+        let change = week.change(for: choice("roof", ["ana"], ["2026-12-28"]), editing: [week.bookings[0]])
         XCTAssertEqual(change.save.map(\.id), ["b2"])
         XCTAssertEqual(change.remove, ["b1"])
     }
@@ -164,7 +200,7 @@ final class PlannerDataTests: XCTestCase {
 
     func testTakingEverybodyOffABookingKeepsTheVisit() {
         let week = makeWeek()
-        let change = week.change(for: choice("roof", [], ["2026-12-24"]), editing: week.bookings[0])
+        let change = week.change(for: choice("roof", [], ["2026-12-24"]), editing: [week.bookings[0]])
         XCTAssertEqual(change.save.map(\.id), ["b1"])
         XCTAssertNil(change.save[0].assignee_id)
         XCTAssertEqual(change.remove, [])
@@ -268,5 +304,18 @@ final class PlannerDataTests: XCTestCase {
             day: "2026-12-21", task: nil, assigneeId: "ana", hours: [monday, sunday]
         ) else { return XCTFail("The hours are not an object") }
         XCTAssertEqual(own["hours"], .object(["mon": .object(["open": .string("07:00"), "close": .string("15:00")])]))
+    }
+
+    func testMovingADayTellsItsCustomersOrTurnsTheirTextsOff() {
+        let move = DayMove(to: "2026-12-29", visits: [], save: [], remove: ["b1"], texts: ["t1"])
+        XCTAssertEqual(move.change(textsCustomers: true), BookingChange(remove: ["b1"], texts: ["t1"]))
+        XCTAssertEqual(
+            move.change(textsCustomers: false),
+            BookingChange(remove: ["b1"], reminders: [ReminderChoice(task_id: "t1", on: false)])
+        )
+        XCTAssertEqual(
+            DayMoveAsk(from: "2026-12-28", person: "sam", giveTo: "mia").query.compactMapValues { $0 },
+            ["from": "2026-12-28", "person": "sam", "give_to": "mia"]
+        )
     }
 }
