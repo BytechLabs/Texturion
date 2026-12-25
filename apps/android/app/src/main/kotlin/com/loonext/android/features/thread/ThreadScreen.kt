@@ -1945,21 +1945,21 @@ private fun ThreadHeader(
                             // caller's header is what it always was.
                             if (repeatBadge != null) {
                                 append(repeatBadge)
-                                append(" · ")
+                                append(", ")
                             }
                             append(statusLabel(detail.status, locale))
-                            append(" · ")
+                            append(", ")
                             append(assigneeName ?: phoneLabel)
                             if (controller.threadOptedOut == true) {
-                                append(" · ")
+                                append(", ")
                                 append(optedOutWord)
                             }
                             if (controller.blockedSender != null) {
-                                append(" · ")
+                                append(", ")
                                 append(blockedWord)
                             }
                             if (detail.muted) {
-                                append(" · ")
+                                append(", ")
                                 append(mutedWord)
                             }
                         }
