@@ -19,31 +19,35 @@ export function useAiSettings(enabled = true) {
   });
 }
 
-/** PATCH /v1/company/ai-settings — admin-only; optimistic toggle flip. */
+/**
+ * PATCH /v1/company/ai-settings: admin-only. Takes what changed; the request
+ * carries every setting as it stands on screen, so two quick changes cannot
+ * undo each other.
+ */
 export function useUpdateAiSettings() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
+  const key = keys.aiSettings(companyId);
   return useMutation({
-    mutationFn: (settings: CompanyAiSettings) =>
+    mutationFn: (changes: Partial<CompanyAiSettings>) =>
       apiFetch<CompanyAiSettings>("/v1/company/ai-settings", {
         method: "PATCH",
         companyId,
-        body: settings,
+        body: { ...queryClient.getQueryData<CompanyAiSettings>(key), ...changes },
       }),
-    onMutate: async (settings) => {
-      const key = keys.aiSettings(companyId);
+    onMutate: async (changes) => {
       await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<CompanyAiSettings>(key);
-      queryClient.setQueryData(key, settings);
-      return { previous };
+      const before = queryClient.getQueryData<CompanyAiSettings>(key);
+      queryClient.setQueryData(key, { ...before, ...changes });
+      return { before };
     },
-    onError: (_error, _settings, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(keys.aiSettings(companyId), context.previous);
-      }
-    },
-    onSuccess: (settings) => {
-      queryClient.setQueryData(keys.aiSettings(companyId), settings);
+    onError: (_error, changes, context) => {
+      const { before } = context ?? {};
+      if (!before) return;
+      const undone = Object.fromEntries(
+        Object.keys(changes).map((name) => [name, before[name as keyof CompanyAiSettings]]),
+      );
+      queryClient.setQueryData<CompanyAiSettings>(key, (now) => ({ ...before, ...now, ...undone }));
     },
   });
 }
