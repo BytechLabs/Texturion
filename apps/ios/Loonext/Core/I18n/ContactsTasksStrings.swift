@@ -50,6 +50,17 @@ enum ContactsTasksStrings {
             "contactsTasks.planLater": "Later days",
             "contactsTasks.planAddDay": "Add a day",
             "contactsTasks.planAddDayOrPerson": "Add a day or person",
+            "contactsTasks.planMove": "Move",
+            "contactsTasks.planMoveDay": "Move day",
+            "contactsTasks.planMoveDayTitle": "Move {day}",
+            "contactsTasks.planWhose": "Whose visits",
+            "contactsTasks.planEverybody": "Everybody",
+            "contactsTasks.planWhoGoes": "Who goes",
+            "contactsTasks.planGiveTo": "Give to {name}",
+            "contactsTasks.planMoveNone": "Nothing left to move on this day.",
+            "contactsTasks.planTextCustomers": "Text the customers about the change",
+            "contactsTasks.planMoved": "Moved to {when}.",
+            "contactsTasks.planGiven": "{name} has these visits now.",
             "contactsTasks.planFrom": "From",
             "contactsTasks.planTo": "To",
             "contactsTasks.planOpenTask": "Open task",
@@ -62,12 +73,23 @@ enum ContactsTasksStrings {
             "contactsTasks.planTheCustomer": "The customer",
             "contactsTasks.planTextToday": "{name} gets a text at {time}.",
             "contactsTasks.planTextTomorrow": "{name} gets a text tomorrow at {time}.",
+            "contactsTasks.planLaterToo": "Change the later visits too",
+            "contactsTasks.planEveryTime": "Same every time it repeats.",
             "contactsTasks.planNobody": "Nobody yet",
             "contactsTasks.planDayCount": "{count} days",
             "contactsTasks.planRemoved": "Booking removed.",
             "contactsTasks.planOff": "Day off",
             "contactsTasks.planNothing": "Nothing booked",
-            "contactsTasks.planHours": "Hours",
+            "contactsTasks.planTimeOff": "Time off",
+            "contactsTasks.planTimeOffTitle": "Time off for {name}",
+            "contactsTasks.planTimeOffHint": "Pick a day, or the first and last day.",
+            "contactsTasks.planTimeOffSave": "Take {days} off",
+            "contactsTasks.planTimeOffSaved": "Time off saved.",
+            "contactsTasks.planTimeOffRemoved": "Time off removed.",
+            "contactsTasks.planTimeOffRemove": "Remove {days}",
+            "contactsTasks.planStillBookedOne": "1 visit is still booked.",
+            "contactsTasks.planStillBookedMany": "{count} visits are still booked.",
+            "contactsTasks.planWeeklyHours": "Weekly hours",
             "contactsTasks.planHoursTitle": "Hours for {name}",
             "contactsTasks.planCompanyHours": "Use company hours",
             "contactsTasks.planPrevWeek": "Previous week",
@@ -271,12 +293,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentActions": "Comment actions",
             "contactsTasks.removeNamed": "Remove {name}",
             "contactsTasks.noteFileTooBig": "Files must be 25 MB or less.",
-            "contactsTasks.noteUploadFailedOne":
-                "Your note is posted, but a file didn't upload. "
-                + "Send it again.",
-            "contactsTasks.noteUploadFailedMany":
-                "Your note is posted, but {count} files didn't upload. "
-                + "Send them again.",
 
             // The visit a strip of photos arrived on (#294)
             "contactsTasks.photosFromCustomer": "From the customer",
@@ -286,12 +302,14 @@ enum ContactsTasksStrings {
             "contactsTasks.address": "Address",
 
             // Job photos (#294)
-            "contactsTasks.jobPhotosShare": "Share these photos",
-            "contactsTasks.jobPhotosMakingLink": "Making a link…",
-            "contactsTasks.jobPhotosExpiry":
-                "Anyone with this link can see the photos until {when}.",
-            "contactsTasks.jobPhotosTurnOff": "Turn this link off",
-            "contactsTasks.copy": "Copy",
+            "contactsTasks.jobPhotosSendTo": "Text the photos to {name}",
+            "contactsTasks.jobPhotosSendToCustomer": "Text the photos to the customer",
+            "contactsTasks.jobPhotosSending": "Sending…",
+            "contactsTasks.jobPhotosSent": "Photos sent.",
+            "contactsTasks.jobPhotosShare": "Share link",
+            "contactsTasks.jobPhotosExpiry": "The photo link works until {when}.",
+            "contactsTasks.jobPhotosTurnOff": "Stop sharing",
+            "contactsTasks.jobPhotosOff": "The photo link no longer opens.",
 
             // ── Contacts: the list, the record and the merge ─────────────────
             "contactsTasks.contactsTitle": "Contacts",
@@ -872,6 +890,17 @@ enum ContactsTasksStrings {
             "contactsTasks.planLater": "Jours suivants",
             "contactsTasks.planAddDay": "Ajouter un jour",
             "contactsTasks.planAddDayOrPerson": "Autre jour ou personne",
+            "contactsTasks.planMove": "Déplacer",
+            "contactsTasks.planMoveDay": "Déplacer",
+            "contactsTasks.planMoveDayTitle": "Déplacer le {day}",
+            "contactsTasks.planWhose": "Visites de qui",
+            "contactsTasks.planEverybody": "Tout le monde",
+            "contactsTasks.planWhoGoes": "Qui y va",
+            "contactsTasks.planGiveTo": "Donner à {name}",
+            "contactsTasks.planMoveNone": "Il ne reste rien à déplacer ce jour-là.",
+            "contactsTasks.planTextCustomers": "Aviser les clients du changement par texto",
+            "contactsTasks.planMoved": "Déplacé : {when}.",
+            "contactsTasks.planGiven": "{name} a maintenant ces visites.",
             "contactsTasks.planFrom": "De",
             "contactsTasks.planTo": "À",
             "contactsTasks.planOpenTask": "Ouvrir la tâche",
@@ -884,12 +913,23 @@ enum ContactsTasksStrings {
             "contactsTasks.planTheCustomer": "Le client",
             "contactsTasks.planTextToday": "{name} recevra un texto à {time}.",
             "contactsTasks.planTextTomorrow": "{name} recevra un texto demain à {time}.",
+            "contactsTasks.planLaterToo": "Modifier aussi les visites suivantes",
+            "contactsTasks.planEveryTime": "Pareil à chaque répétition.",
             "contactsTasks.planNobody": "Personne pour le moment",
             "contactsTasks.planDayCount": "{count} jours",
             "contactsTasks.planRemoved": "Réservation retirée.",
             "contactsTasks.planOff": "Jour de congé",
             "contactsTasks.planNothing": "Rien de planifié",
-            "contactsTasks.planHours": "Heures",
+            "contactsTasks.planTimeOff": "Congés",
+            "contactsTasks.planTimeOffTitle": "Congés de {name}",
+            "contactsTasks.planTimeOffHint": "Choisissez un jour, ou le premier et le dernier.",
+            "contactsTasks.planTimeOffSave": "Congé {days}",
+            "contactsTasks.planTimeOffSaved": "Congé enregistré.",
+            "contactsTasks.planTimeOffRemoved": "Congé retiré.",
+            "contactsTasks.planTimeOffRemove": "Retirer {days}",
+            "contactsTasks.planStillBookedOne": "1 visite est encore prévue.",
+            "contactsTasks.planStillBookedMany": "{count} visites sont encore prévues.",
+            "contactsTasks.planWeeklyHours": "Heures de la semaine",
             "contactsTasks.planHoursTitle": "Heures de {name}",
             "contactsTasks.planCompanyHours": "Utiliser les heures de l'entreprise",
             "contactsTasks.planPrevWeek": "Semaine précédente",
@@ -1092,12 +1132,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentActions": "Actions du commentaire",
             "contactsTasks.removeNamed": "Retirer {name}",
             "contactsTasks.noteFileTooBig": "Les fichiers doivent faire 25 Mo ou moins.",
-            "contactsTasks.noteUploadFailedOne":
-                "Votre note est publiée, mais un fichier n'a pas été téléversé. "
-                + "Envoyez-le de nouveau.",
-            "contactsTasks.noteUploadFailedMany":
-                "Votre note est publiée, mais {count} fichiers n'ont pas été téléversés. "
-                + "Envoyez-les de nouveau.",
 
             // La visite dont provient une bande de photos (#294)
             "contactsTasks.photosFromCustomer": "Du client",
@@ -1107,12 +1141,14 @@ enum ContactsTasksStrings {
             "contactsTasks.address": "Adresse",
 
             // Photos du travail (#294)
-            "contactsTasks.jobPhotosShare": "Partager ces photos",
-            "contactsTasks.jobPhotosMakingLink": "Création du lien…",
-            "contactsTasks.jobPhotosExpiry":
-                "Toute personne ayant ce lien peut voir les photos jusqu'au {when}.",
-            "contactsTasks.jobPhotosTurnOff": "Désactiver ce lien",
-            "contactsTasks.copy": "Copier",
+            "contactsTasks.jobPhotosSendTo": "Envoyer les photos à {name}",
+            "contactsTasks.jobPhotosSendToCustomer": "Envoyer les photos au client",
+            "contactsTasks.jobPhotosSending": "Envoi…",
+            "contactsTasks.jobPhotosSent": "Photos envoyées.",
+            "contactsTasks.jobPhotosShare": "Partager le lien",
+            "contactsTasks.jobPhotosExpiry": "Le lien vers les photos fonctionne jusqu'au {when}.",
+            "contactsTasks.jobPhotosTurnOff": "Arrêter le partage",
+            "contactsTasks.jobPhotosOff": "Le lien vers les photos ne s'ouvre plus.",
 
             // ── Clients : la liste, la fiche et la fusion ────────────────────
             "contactsTasks.contactsTitle": "Clients",

@@ -75,14 +75,18 @@ export const quotesEn = {
      not "outstanding": the second is an accountant's word for the same thing
      and says nothing about what to do next. */
   outstandingTitle: "Waiting on an answer",
-  /* #287 — the follow-up half of "a queue with follow-up". A VERB, because
-     every other word in the row is a fact and this is the only thing on it
-     anybody can do. */
-  chase: "Chase",
-  chasing: "Chasing",
-  /* The note the reminder carries. It names the figure and the work because
-     "Chase this" three days later is a chore and this is a job. */
-  chaseNote: "Chase the {amount} quote: {description}",
+  showAll: "Show all {count}",
+  /* D221 — the customer gets a text, so the button says so. */
+  remind: "Send a reminder",
+  reminded: "Reminded",
+  change: "Change",
+  quoteAgain: "Quote again",
+  replaces: "Sending this withdraws the quote they have now.",
+  bookWork: "Book the work",
+  moreActions: "More for this quote",
+  sendQuote: "Send quote",
+  replacedTitle: "There's a newer quote",
+  replacedDetail: "Open the link in the latest text from the business.",
   /* #287 — accepted, then paid, without retyping the figure. */
   askForPayment: "Ask for payment",
   newQuote: "New quote",
@@ -94,9 +98,9 @@ export const quotesEn = {
   amountPlaceholder: "450",
   descriptionLabel: "What the work is",
   descriptionPlaceholder: "Replace the water heater",
-  expiresInDays: "The price holds for {days} days. You can send it as soon as it is saved.",
+  expiresInDays: "The price holds for {days} days.",
   needAmount: "Put a number in, and make it more than zero.",
-  needDescription: "Say what the work is. The customer sees this number.",
+  needDescription: "Say what the work is. The customer sees this.",
   needContact: "This conversation has no contact yet, so there is nobody to quote.",
   createFailed: "That did not save. Try again.",
 } as const;
@@ -143,9 +147,17 @@ export const quotesFr: Translated<typeof quotesEn> = {
   acceptFailed: "Cela n'a pas fonctionné. Le devis vient peut-être d'expirer ou d'être retiré. Écrivez à {business} et ils pourront arranger cela.",
   noLongerOpen: "Ce devis n'est plus ouvert. Écrivez à {business} si vous souhaitez toujours faire réaliser les travaux.",
   outstandingTitle: "En attente d'une réponse",
-  chase: "Relancer",
-  chasing: "Relance prévue",
-  chaseNote: "Relancer le devis de {amount} : {description}",
+  showAll: "Tout afficher ({count})",
+  remind: "Envoyer un rappel",
+  reminded: "Rappel envoyé",
+  change: "Modifier",
+  quoteAgain: "Refaire le devis",
+  replaces: "L'envoi de ce devis retire celui que le client a déjà.",
+  bookWork: "Planifier le travail",
+  moreActions: "Autres actions pour ce devis",
+  sendQuote: "Envoyer le devis",
+  replacedTitle: "Il y a un devis plus récent",
+  replacedDetail: "Ouvrez le lien dans le dernier texto de l'entreprise.",
   askForPayment: "Demander le paiement",
   newQuote: "Faire un devis",
   sendFor: "Envoyer pour {amount}",
@@ -156,7 +168,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   amountPlaceholder: "450",
   descriptionLabel: "En quoi consistent les travaux",
   descriptionPlaceholder: "Remplacer le chauffe-eau",
-  expiresInDays: "Le prix tient pendant {days} jours. Vous pouvez l'envoyer dès qu'il est enregistré.",
+  expiresInDays: "Le prix tient pendant {days} jours.",
   needAmount: "Inscrivez un montant supérieur à zéro.",
   needDescription: "Précisez les travaux. Le client voit cette ligne.",
   needContact: "Cette conversation n'a pas encore de contact, il n'y a donc personne à qui envoyer un devis.",

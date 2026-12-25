@@ -311,13 +311,13 @@ export const threadEn = {
   noteFilesSomeFailed:
     "Your note was saved, but {failed} of {total} files didn't upload. Add " +
     "them again from the note's menu.",
+  editNote: "Edit note",
   changeNoteFiles: "Add or remove files",
   noteFilesTitle: "Files on this note",
   fileReadFailed: "Couldn't read that file. Try attaching it again.",
   sendFailedConnection: "That didn't send. Check your connection and try again.",
   scheduledFor: "Scheduled for {when}. You can cancel it any time before it goes.",
   scheduleFailed: "That could not be scheduled. Try again.",
-  scheduledNoPhotos: "A scheduled text can't carry photos yet.",
   scheduledActions: "Scheduled text actions",
   scheduledEditText: "Edit text",
   scheduledChangeTime: "Change time",
@@ -654,6 +654,9 @@ export const threadEn = {
   sysPaymentRequestedGeneric: "{by} asked for a payment",
   sysPaymentPaid: "They paid {amount}",
   sysPaymentPaidGeneric: "They paid",
+  sysPaymentByHand: "{by} recorded a {amount} payment, {how}",
+  sysPaymentOwed: "{by} noted that {amount} is owed",
+  sysPaymentReopened: "{by} marked {amount} as not paid",
   sysPaymentCancelled: "{by} called off the {amount} request",
   sysPaymentCancelledGeneric: "{by} called off the request",
   sysPaymentRefunded: "{amount} went back to them",
@@ -667,7 +670,14 @@ export const threadEn = {
    * is one rule for the call lines. Kept as its own key so a language that
    * punctuates an apposition differently can say so.
    */
-  sysPaymentWithDescription: "{line}: {description}",
+  sysPaymentWithDescription: "{line}, {description}",
+  sysQuoteSent: "{by} sent a quote",
+  sysQuoteAccepted: "They accepted the quote",
+  sysQuoteDeclined: "They said no to the quote",
+  sysQuoteDeclinedBy: "{by} marked the quote declined",
+  sysQuoteWithdrawn: "{by} withdrew the quote",
+  sysQuoteReopened: "{by} reopened the quote",
+  sysQuoteDetail: "{line}: {amount}, {description}",
   // #317: a file we would not store. Every arm ends in what to DO about it,
   // because that is the only part the crew can act on between jobs.
   /*
@@ -1123,6 +1133,7 @@ export const threadFr: Translated<typeof threadEn> = {
   noteFilesSomeFailed:
     "Votre note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
     "pas été téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
+  editNote: "Modifier la note",
   changeNoteFiles: "Ajouter ou retirer des fichiers",
   noteFilesTitle: "Fichiers de cette note",
   fileReadFailed: "Impossible de lire ce fichier. Joignez-le de nouveau.",
@@ -1131,7 +1142,6 @@ export const threadFr: Translated<typeof threadEn> = {
   scheduledFor:
     "Programmé pour {when}. Vous pouvez l'annuler à tout moment avant l'envoi.",
   scheduleFailed: "Impossible de programmer cet envoi. Réessayez.",
-  scheduledNoPhotos: "Un texto programmé ne peut pas encore contenir de photos.",
   scheduledActions: "Actions du texto programmé",
   scheduledEditText: "Modifier le texte",
   scheduledChangeTime: "Changer l’heure",
@@ -1437,13 +1447,23 @@ export const threadFr: Translated<typeof threadEn> = {
   sysPaymentRequestedGeneric: "{by} a demandé un paiement",
   sysPaymentPaid: "Le client a payé {amount}",
   sysPaymentPaidGeneric: "Le client a payé",
+  sysPaymentByHand: "{by} a noté un paiement de {amount}, {how}",
+  sysPaymentOwed: "{by} a noté que {amount} reste à payer",
+  sysPaymentReopened: "{by} a indiqué que {amount} n'est pas payé",
   sysPaymentCancelled: "{by} a annulé la demande de {amount}",
   sysPaymentCancelledGeneric: "{by} a annulé la demande",
   sysPaymentRefunded: "{amount} lui a été remboursé",
   sysPaymentRefundedGeneric: "L'argent lui a été remboursé",
   sysPaymentDisputed: "Sa banque a repris {amount}",
   sysPaymentDisputedGeneric: "Sa banque a repris ce paiement",
-  sysPaymentWithDescription: "{line} : {description}",
+  sysPaymentWithDescription: "{line}, {description}",
+  sysQuoteSent: "{by} a envoyé un devis",
+  sysQuoteAccepted: "Le client a accepté le devis",
+  sysQuoteDeclined: "Le client a refusé le devis",
+  sysQuoteDeclinedBy: "{by} a marqué le devis comme refusé",
+  sysQuoteWithdrawn: "{by} a retiré le devis",
+  sysQuoteReopened: "{by} a rouvert le devis",
+  sysQuoteDetail: "{line} : {amount}, {description}",
   sysMediaDownloadFailed: "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
   sysMediaTooLarge:
     "Un fichier envoyé par ce client était trop gros pour être conservé. " +

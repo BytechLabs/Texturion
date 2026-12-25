@@ -20,6 +20,7 @@ import { ApiError, errorResponse } from "../http/errors";
 import { FakeRest } from "../telnyx/test-support";
 import { completeEnv, requireString, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
+import { moneyOwedRoutes } from "./money-owed";
 import { paymentAccountRoutes, paymentRequestRoutes, publicPaymentRoutes } from "./payments";
 
 const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
@@ -170,7 +171,7 @@ function buildHarness(options: {
   rest.rpc("api_evaluate_flags", () => ({}));
   rest.rpc("api_mint_public_link", () => "link-0001");
   rest.rpc("api_revoke_public_link", () => null);
-  rest.rpc("api_gate_public_link_send", (args) => {
+  const queueText = (args: Record<string, unknown>) => {
     if (options.optedOut) {
       return { outcome: "opted_out" };
     }
@@ -186,7 +187,9 @@ function buildHarness(options: {
       segments: 1,
     });
     return { outcome: "queued", message };
-  });
+  };
+  rest.rpc("api_gate_public_link_send", queueText);
+  rest.rpc("gate_outbound_send", queueText);
 
   const app = new Hono<AppEnv>();
   app.use("/v1/*", async (c, next) => {
@@ -198,6 +201,7 @@ function buildHarness(options: {
   });
   app.route("/v1", paymentAccountRoutes);
   app.route("/v1", paymentRequestRoutes);
+  app.route("/v1", moneyOwedRoutes);
   app.route("/", publicPaymentRoutes);
   app.onError((error, c) => {
     if (error instanceof ApiError) return errorResponse(c, error.code, error.message);
@@ -847,5 +851,172 @@ describe("#224 the customer's page", () => {
     const serialized = JSON.stringify(body);
     expect(serialized).not.toContain("Maria");
     expect(serialized).not.toContain("4155550199");
+  });
+});
+
+describe("what customers owe (D228)", () => {
+  const REQUEST_ID = "55555555-0000-4000-8000-000000000228";
+  const owed = (fields: Record<string, unknown> = {}) => ({
+    id: REQUEST_ID,
+    company_id: COMPANY_ID,
+    conversation_id: CONVERSATION_ID,
+    contact_id: CONTACT_ID,
+    message_id: MESSAGE_ID,
+    amount_cents: 45_000,
+    currency: "usd",
+    description: "Deck stain",
+    stripe_account_id: ACCOUNT_ID,
+    stripe_payment_link_id: "plink_0001",
+    status: "requested",
+    paid_at: null,
+    paid_by: null,
+    reminded_at: null,
+    created_at: "2026-07-01T00:00:00Z",
+    expires_at: "2026-07-15T00:00:00Z",
+    conversations: { phone_number_id: NUMBER_ID, deleted_at: null, purged_at: null },
+    contact: { name: "Maria", phone_e164: "+14155550199" },
+    ...fields,
+  });
+  const stored = (harness: ReturnType<typeof buildHarness>) => harness.rest.rows("payment_requests")[0];
+  const told = (harness: ReturnType<typeof buildHarness>) => harness.rest.rows("conversation_events");
+  const linkUpdates = (harness: ReturnType<typeof buildHarness>) =>
+    harness.stripeCalls
+      .filter((call) => call.url.pathname === "/v1/payment_links/plink_0001" && call.method === "POST")
+      .map((call) => call.form.get("active"));
+
+  it("lists what isn't settled with who owes it and the total, a link that ran out included", async () => {
+    const harness = buildHarness({
+      requests: [
+        owed({ status: "expired" }),
+        owed({ id: "55555555-0000-4000-8000-000000000229", amount_cents: 5000, created_at: "2026-07-02T00:00:00Z" }),
+        owed({ id: "55555555-0000-4000-8000-000000000230", status: "paid", paid_at: "2026-07-02T00:00:00Z" }),
+        owed({ id: "55555555-0000-4000-8000-000000000231", status: "cancelled" }),
+      ],
+    });
+    const response = await harness.request("/v1/payment-requests");
+    expect(response.status).toBe(200);
+    const body = await response.json<{ data: Record<string, unknown>[]; totals: unknown }>();
+    expect(body.data.map((row) => row.amount_cents)).toEqual([45_000, 5000]);
+    expect(body.data[0]).toMatchObject({
+      contact: { name: "Maria" },
+      allowed_actions: ["mark_paid", "remind", "cancel"],
+    });
+    expect(body.data[0]).not.toHaveProperty("conversations");
+    expect(body.totals).toEqual([{ currency: "usd", amount_cents: 50_000 }]);
+  });
+
+  it("marks one paid by hand, stops the link and says how in the thread", async () => {
+    const harness = buildHarness({ requests: [owed()], role: "member" });
+    harness.rest.rpc("member_number_levels", () => []);
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/paid`, post({ paid_by: "cash" }));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ state: "paid", paid_by: "cash", allowed_actions: ["mark_unpaid"] });
+    expect(stored(harness)).toMatchObject({ status: "paid", amount_received_cents: 45_000 });
+    expect(linkUpdates(harness)).toEqual(["false"]);
+    expect(told(harness)).toEqual([
+      expect.objectContaining({ type: "payment_paid", actor_user_id: OWNER_ID, payload: expect.objectContaining({ paid_by: "cash" }) }),
+    ]);
+
+    // A second press changes nothing and tells nobody again.
+    const again = await harness.request(`/v1/payment-requests/${REQUEST_ID}/paid`, post({ paid_by: "cheque" }));
+    await expect(again.json()).resolves.toMatchObject({ paid_by: "cash" });
+    expect(told(harness)).toHaveLength(1);
+  });
+
+  it("takes that back, and the link works again", async () => {
+    const harness = buildHarness({ requests: [owed({ status: "paid", paid_at: "2026-07-02T00:00:00Z", paid_by: "cash" })] });
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/unpaid`, post({}));
+    await expect(response.json()).resolves.toMatchObject({ state: "requested", paid_by: null, paid_at: null });
+    expect(linkUpdates(harness)).toEqual(["true"]);
+  });
+
+  it("never reopens a card payment", async () => {
+    for (const paidBy of ["card", null]) {
+      const harness = buildHarness({ requests: [owed({ status: "paid", paid_at: "2026-07-02T00:00:00Z", paid_by: paidBy })] });
+      const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/unpaid`, post({}));
+      expect(response.status).toBe(409);
+      expect(stored(harness).status).toBe("paid");
+    }
+  });
+
+  it("refuses to call a cancelled one paid", async () => {
+    const harness = buildHarness({ requests: [owed({ status: "cancelled" })] });
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/paid`, post({ paid_by: "cash" }));
+    expect(response.status).toBe(409);
+  });
+
+  it("writes down money already taken, without Stripe and without a text", async () => {
+    const harness = buildHarness({ account: null });
+    const record = { id: REQUEST_ID, amount_cents: 20_000, description: "Gutter repair", paid_by: "transfer" };
+    const response = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payments`, post(record));
+    expect(response.status).toBe(201);
+    await expect(response.json()).resolves.toMatchObject({ state: "paid", currency: "usd", paid_by: "transfer" });
+    expect(harness.rest.rows("messages")).toEqual([]);
+    expect(harness.stripeCalls).toEqual([]);
+
+    const twice = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payments`, post(record));
+    expect(twice.status).toBe(200);
+    expect(harness.rest.rows("payment_requests")).toHaveLength(1);
+    expect(told(harness)).toHaveLength(1);
+  });
+
+  it("writes down an amount still owed", async () => {
+    const harness = buildHarness({ account: null });
+    const response = await harness.request(
+      `/v1/conversations/${CONVERSATION_ID}/payments`,
+      post({ id: REQUEST_ID, amount_cents: 20_000, description: "Gutter repair", paid_by: null }),
+    );
+    await expect(response.json()).resolves.toMatchObject({ state: "requested", allowed_actions: ["mark_paid", "remind", "cancel"] });
+    expect(told(harness)[0]).toMatchObject({ type: "payment_requested", payload: { written_down: true } });
+  });
+
+  it("refuses an amount of nothing", async () => {
+    const harness = buildHarness();
+    const response = await harness.request(
+      `/v1/conversations/${CONVERSATION_ID}/payments`,
+      post({ id: REQUEST_ID, amount_cents: 0, description: "Gutter repair", paid_by: "cash" }),
+    );
+    expect(response.status).toBe(422);
+  });
+
+  it("reminds the customer with a link that works, and not twice in a day", async () => {
+    const harness = buildHarness({ requests: [owed({ status: "expired" })] });
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/remind`, post({}));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ state: "requested", allowed_actions: ["mark_paid", "cancel"] });
+    const [text] = harness.rest.rows("messages");
+    expect(text.body).toContain("a reminder that $450 for Deck stain is still unpaid");
+    expect(text.body).toContain("/pay/");
+
+    const again = await harness.request(`/v1/payment-requests/${REQUEST_ID}/remind`, post({}));
+    expect(again.status).toBe(409);
+    expect(harness.rest.rows("messages")).toHaveLength(1);
+  });
+
+  it("reminds without a link when the business can't take cards", async () => {
+    const harness = buildHarness({ account: null, requests: [owed({ stripe_account_id: null, stripe_payment_link_id: null })] });
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/remind`, post({}));
+    expect(response.status).toBe(200);
+    expect(harness.rest.rows("messages")[0].body).not.toContain("http");
+  });
+
+  it("puts a card link on money written down by hand when it reminds", async () => {
+    const harness = buildHarness({ requests: [owed({ message_id: null, stripe_account_id: null, stripe_payment_link_id: null })] });
+    await harness.request(`/v1/payment-requests/${REQUEST_ID}/remind`, post({}));
+    expect(stored(harness)).toMatchObject({ stripe_account_id: ACCOUNT_ID, stripe_payment_link_id: "plink_0001" });
+    expect(harness.rest.rows("messages")[0].body).toContain("/pay/");
+  });
+
+  it("doesn't remind an opted-out customer, and leaves the reminder to be sent later", async () => {
+    const harness = buildHarness({ optedOut: true, requests: [owed()] });
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/remind`, post({}));
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(stored(harness).reminded_at).toBeNull();
+  });
+
+  it("calls off one whose link ran out", async () => {
+    const harness = buildHarness({ requests: [owed({ status: "expired" })] });
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/cancel`, post({}));
+    await expect(response.json()).resolves.toMatchObject({ state: "cancelled" });
   });
 });

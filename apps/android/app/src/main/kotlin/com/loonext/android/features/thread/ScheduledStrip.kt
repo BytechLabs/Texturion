@@ -50,7 +50,10 @@ import com.loonext.android.features.compose.QuietHoursScheduleDialog
 import com.loonext.android.features.compose.ScheduleOutcome
 import com.loonext.android.features.compose.ScheduleQuietHoursConfirmation
 import com.loonext.android.features.compose.SendLaterPicker
+import com.loonext.android.features.compose.attachmentLabel
+import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.compose.sendAtLabel
+import com.loonext.android.features.compose.sharedMmsKind
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.RecordAction
@@ -130,6 +133,7 @@ private fun ScheduledRow(
     val locale = LocalAppLocale.current
     val held = row.status == "held"
     val canEdit = row.allowed_actions.allows("edit")
+    val mediaLabel = scheduledMediaLabel(row)
     val accent = if (held) NoteAmber.ink() else MaterialTheme.colorScheme.onSurfaceVariant
     var menu by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -192,12 +196,19 @@ private fun ScheduledRow(
                     buildString {
                         append(if (held) t("thread.scheduledWaiting") else sendAtOf(row, locale))
                         append(". ")
-                        append(row.body)
+                        append(row.body.ifBlank { mediaLabel.orEmpty() })
                     },
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = if (expanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (mediaLabel != null && row.body.isNotBlank()) {
+                Text(
+                    mediaLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             // The reason, in the API's own words. Not paraphrased here: three
@@ -268,7 +279,7 @@ private fun ScheduledRow(
             title = t("thread.scheduledEditText"),
             body = "",
             confirmLabel = t("common.save"),
-            confirmEnabled = text.isNotBlank(),
+            confirmEnabled = text.isNotBlank() || mediaLabel != null,
             pending = saving,
             onConfirm = { save(body = text) },
             onDismiss = { draft = null },
@@ -301,6 +312,12 @@ private fun ScheduledRow(
         )
     }
 }
+
+/** "2 photos", or null when the text is only words. */
+internal fun scheduledMediaLabel(row: ScheduledMessage): String? =
+    row.media.takeIf { it.isNotEmpty() }?.let { files ->
+        attachmentLabel(sharedMmsKind(files.map { mmsKindOf(it.content_type) }), files.size)
+    }
 
 /**
  * "Tue, 8:00 AM" in the DESTINATION's zone — and this device's, when they differ.

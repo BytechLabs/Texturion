@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -80,27 +81,13 @@ internal fun BookingSheet(
     onDismiss: () -> Unit,
     /** Also gets every day that was looked at. */
     onBook: (BookingChoice, PlannerWeek) -> Unit,
-    onRemove: (List<PlannerBooking>) -> Unit,
+    /** With true, the visits after it go too. */
+    onRemove: (List<PlannerBooking>, Boolean) -> Unit,
     onOpenTask: (String) -> Unit,
 ) {
     val editing = start.booking
     val more = remember { mutableStateMapOf<String, PlannerWeek>() }
-    var shownFrom by remember { mutableStateOf(LocalDate.parse(opened.days.first())) }
-    var daysError by remember { mutableStateOf<String?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
     val week = remember(opened, more.toMap()) { opened.withDaysOf(more.values) }
-    val locale = LocalAppLocale.current
-    LaunchedEffect(shownFrom, attempt) {
-        daysError = null
-        if (shownFrom.toString() in week.days) return@LaunchedEffect
-        try {
-            more[shownFrom.toString()] = loadWeek(shownFrom)
-        } catch (cause: CancellationException) {
-            throw cause
-        } catch (cause: Exception) {
-            daysError = cause.userMessage(locale)
-        }
-    }
 
     // A visit already booked is moved: another day or person takes the place of the one chosen.
     var adding by remember { mutableStateOf(editing == null) }
@@ -112,6 +99,7 @@ internal fun BookingSheet(
     val hadCrew = remember { people.size > 1 }
     var typedTimes by remember { mutableStateOf(editing?.let { it.start to it.end }) }
     var text by remember { mutableStateOf<Boolean?>(null) }
+    var later by remember { mutableStateOf(false) }
 
     val task = week.task(taskId)
     val (begins, ends) = typedTimes
@@ -158,10 +146,10 @@ internal fun BookingSheet(
                 }
             }
         }
-        BookingDays(week, shownFrom, people, dates, pressed = start.date, onShow = { shownFrom = it }) {
-            dates = if (adding) dates.toggled(it) else listOf(it)
-        }
-        if (daysError != null) LoadError(daysError, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
+        BookingDays(
+            opened, more, loadWeek, people, dates,
+            isOpen = { it >= week.today || it in dates || it == start.date },
+        ) { dates = if (adding) dates.toggled(it) else listOf(it) }
         if (!adding) {
             SecondaryButton(onClick = { adding = true }, compact = true) {
                 Text(t(if (week.people.size > 1) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddDay"))
@@ -182,11 +170,14 @@ internal fun BookingSheet(
                 onChange = { text = it },
             )
         }
+        if (editing != null && task?.repeats == true) {
+            SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
+        }
         Column {
             InlineError(error)
             Button(
                 onClick = {
-                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }), week)
+                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later), week)
                 },
                 enabled = ready && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -194,11 +185,11 @@ internal fun BookingSheet(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (task != null) SecondaryButton(onClick = { onOpenTask(task.id) }, compact = true) { Text(t("contactsTasks.planOpenTask")) }
                 if (editing != null) {
-                    SecondaryButton(compact = true, onClick = { onRemove(visit) }, enabled = !busy) {
+                    SecondaryButton(compact = true, onClick = { onRemove(visit, later) }, enabled = !busy) {
                         Text(t("contactsTasks.planRemove"))
                     }
                     if (everyBooking.size > visit.size) {
-                        SecondaryButton(compact = true, onClick = { onRemove(everyBooking) }, enabled = !busy) {
+                        SecondaryButton(compact = true, onClick = { onRemove(everyBooking, later) }, enabled = !busy) {
                             Text(t("contactsTasks.planRemoveAll", "count" to everyBooking.size.toString()))
                         }
                     }
@@ -208,28 +199,48 @@ internal fun BookingSheet(
     }
 }
 
-/** Two weeks of days to turn on and off. A day everybody going has off is muted, and can still be picked. */
+/**
+ * Two weeks of days to turn on and off, with the ones before and after an arrow
+ * away. Those are loaded into [more] by their first day. A day everybody going
+ * has off is muted, and can still be picked.
+ */
 @Composable
-private fun BookingDays(
-    week: PlannerWeek,
-    from: LocalDate,
+internal fun BookingDays(
+    opened: PlannerWeek,
+    more: SnapshotStateMap<String, PlannerWeek>,
+    loadWeek: suspend (LocalDate) -> PlannerWeek,
+    /** Empty counts everybody. */
     people: List<String>,
     dates: List<String>,
-    pressed: String?,
-    onShow: (LocalDate) -> Unit,
+    isOpen: (String) -> Boolean,
     onToggle: (String) -> Unit,
 ) {
     val locale = LocalAppLocale.current
+    var from by remember { mutableStateOf(LocalDate.parse(opened.days.first())) }
+    var daysError by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    val week = remember(opened, more.toMap()) { opened.withDaysOf(more.values) }
+    LaunchedEffect(from, attempt) {
+        daysError = null
+        if (from.toString() in week.days) return@LaunchedEffect
+        try {
+            more[from.toString()] = loadWeek(from)
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            daysError = cause.userMessage(locale)
+        }
+    }
     val counted = week.people.filter { people.isEmpty() || it.id in people }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val days = (0L until LOADED_DAYS).map { from.plusDays(it).toString() }
         Row(verticalAlignment = Alignment.CenterVertically) {
             FieldLabel(TimestampFormat.dayRange(from, from.plusDays(LOADED_DAYS - 1L), locale), Modifier.weight(1f))
             IconButton(
-                onClick = { onShow(from.minusDays(LOADED_DAYS.toLong())) },
+                onClick = { from = from.minusDays(LOADED_DAYS.toLong()) },
                 enabled = from > mondayOf(LocalDate.parse(week.today)),
             ) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = t("contactsTasks.planEarlier")) }
-            IconButton(onClick = { onShow(from.plusDays(LOADED_DAYS.toLong())) }) {
+            IconButton(onClick = { from = from.plusDays(LOADED_DAYS.toLong()) }) {
                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = t("contactsTasks.planLater"))
             }
         }
@@ -250,7 +261,7 @@ private fun BookingDays(
                 for (day in row) {
                     val on = day in dates
                     val everyoneOff = counted.all { it.days[day]?.off == true }
-                    val open = day >= week.today || on || day == pressed
+                    val open = isOpen(day)
                     val date = LocalDate.parse(day)
                     val spoken = TimestampFormat.fullDay(date, locale)
                     val ink = when {
@@ -276,6 +287,7 @@ private fun BookingDays(
                 }
             }
         }
+        if (daysError != null) LoadError(daysError, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
     }
 }
 
@@ -322,7 +334,7 @@ internal fun PersonHoursSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlannerSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PlannerSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     AppSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier

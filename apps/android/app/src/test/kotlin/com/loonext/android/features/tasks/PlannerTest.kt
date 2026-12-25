@@ -1,14 +1,20 @@
 package com.loonext.android.features.tasks
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -21,6 +27,7 @@ import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.theme.LoonextTheme
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -33,6 +40,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -45,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private const val NEW_TASK =
     """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
@@ -86,7 +95,15 @@ class PlannerTest {
     )
     @Volatile private var laterWeek: PlannerWeek? = null
     private val asked = CopyOnWriteArrayList<String>()
+    private val moveAsks = CopyOnWriteArrayList<Map<String, String?>>()
+    private val move = DayMove(
+        to = days.last(),
+        visits = listOf(MovedVisit("sink", "Inspect sink leak", days.last(), "13:00", "15:00", listOf("sam"))),
+        save = listOf(booked.copy(date = days.last())),
+        texts = listOf("sink"),
+    )
     @Volatile private var saveFails = false
+    @Volatile private var repeated = false
     @Volatile private var correction: BookingCorrection? = null
     private val undo = BookingChange(
         remove = listOf("undo-this"),
@@ -94,6 +111,7 @@ class PlannerTest {
         reminders = listOf(TaskReminder("paint", on = true)),
     )
     private val sent = CopyOnWriteArrayList<Pair<String, String>>()
+    private val undone = CopyOnWriteArrayList<String>()
     private val opened = mutableListOf<String>()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -109,12 +127,27 @@ class PlannerTest {
                 val day = request.url.queryParameter("day").orEmpty().also { asked += it }
                 MockResponse(body = json.encodeToString(laterWeek?.takeIf { it.days.first() == day } ?: week))
             }
+            "GET /v1/planner/move" -> {
+                moveAsks += listOf("to", "person", "give_to").associateWith { request.url.queryParameter(it) }
+                MockResponse(body = json.encodeToString(move))
+            }
+            "POST /v1/planner/time-off" -> {
+                val ask = json.parseToJsonElement(body).jsonObject
+                val off = TimeOff("off-1", ask.getValue("from").jsonPrimitive.content, ask.getValue("to").jsonPrimitive.content)
+                week = week.copy(people = week.people.map { if (it.id == "sam") it.copy(time_off = listOf(off)) else it })
+                MockResponse(body = json.encodeToString(SavedTimeOff(week, off.id, visits = 1, first_visit = today)))
+            }
+            "DELETE /v1/planner/time-off/off-1" -> {
+                undone += request.url.queryParameter("undo").orEmpty()
+                week = week.copy(people = week.people.map { it.copy(time_off = emptyList()) })
+                MockResponse(body = """{"week":${json.encodeToString(week)}}""")
+            }
             "PUT /v1/planner/hours" -> MockResponse(body = json.encodeToString(week))
             "PUT /v1/planner/bookings" -> {
                 if (saveFails) return MockResponse(code = 500, body = """{"error":"internal"}""")
                 val change = json.decodeFromString<BookingChange>(body)
                 week = week.applying(change)
-                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction)))
+                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction, repeated = repeated)))
             }
             "POST /v1/tasks" -> {
                 week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
@@ -148,10 +181,10 @@ class PlannerTest {
         server.close()
     }
 
-    private fun show(role: String = MemberRole.OWNER, bookTask: String? = null) {
+    private fun show(role: String = MemberRole.OWNER, me: String = "dana", bookTask: String? = null) {
         compose.setContent {
             LoonextTheme {
-                Planner(graph, "co_1", role, "UTC", onClose = {}, onOpenTask = { opened += it }, bookTask = bookTask)
+                Planner(graph, "co_1", role, me, "UTC", onClose = {}, onOpenTask = { opened += it }, bookTask = bookTask)
             }
         }
         waitFor("Paint the porch")
@@ -164,6 +197,14 @@ class PlannerTest {
     private fun waitForSent(count: Int) = compose.waitUntil(10_000) { sent.size >= count }
 
     private fun change(index: Int) = json.decodeFromString<BookingChange>(sent[index].second)
+
+    private fun shoot(name: String) {
+        compose.waitForIdle()
+        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+        file.outputStream().use {
+            compose.onNodeWithTag("planner-sheet").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
 
     @Test
     fun `a task to book opens with its person and books in one press, and Undo sends back what the server gave`() {
@@ -210,6 +251,30 @@ class PlannerTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a repeating task says so once booked, and its later visits change only when asked`() {
+        week = week.copy(tasks = week.tasks.map { if (it.id == "sink") it.copy(repeats = true) else it })
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Add a day or person")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(null, change(0).later)
+
+        repeated = true
+        waitFor("Booked Sam for")
+        compose.onAllNodes(hasText("Inspect sink leak"))[0].performClick()
+        waitFor("Add a day or person")
+        compose.onNodeWithText("Change the later visits too").performScrollTo().performClick()
+        shoot("planner-later-visits")
+        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        waitForSent(2)
+        assertEquals(true, change(1).later)
+        waitFor("Same every time it repeats.")
+    }
+
+    @Test
     fun `a crew moves together`() {
         week = week.copy(bookings = listOf(booked, booked.copy(id = "b2", assignee_id = "dana")))
         show()
@@ -220,6 +285,34 @@ class PlannerTest {
         compose.onNodeWithText("Save").performScrollTo().performClick()
         waitForSent(1)
         assertEquals(setOf("b1" to other, "b2" to other), change(0).save.map { it.id to it.date }.toSet())
+    }
+
+    @Test
+    fun `a day moves in two presses, showing where its visits go`() {
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor(TimestampFormat.weekdayDate(LocalDate.parse(days.last()), false, "en"))
+        compose.onNodeWithText("Move").performScrollTo().performClick()
+        waitFor("Moved to")
+        assertEquals(move.save, change(0).save)
+        assertEquals(listOf("sink"), change(0).texts)
+        assertEquals(null, change(0).reminders)
+    }
+
+    @Test
+    fun `somebody's day can be given to somebody else, without texting the customers`() {
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor("Who goes")
+        compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
+        waitFor("Give to Dana")
+        compose.waitUntil(10_000) { moveAsks.any { it["give_to"] == "dana" && it["person"] == "sam" } }
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Give to Dana").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithText("Text the customers about the change").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithText("Give to Dana").performScrollTo().performClick()
+        waitFor("Dana has these visits now.")
+        assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
+        assertEquals(null, change(0).texts)
     }
 
     @Test
@@ -321,13 +414,42 @@ class PlannerTest {
     @Test
     fun `company hours are asked for with an empty value, not a missing one`() {
         show()
-        compose.onNodeWithContentDescription("Hours for Sam").performClick()
+        compose.onNodeWithContentDescription("Time off for Sam").performClick()
+        waitFor("Weekly hours")
+        compose.onNodeWithText("Weekly hours").performScrollTo().performClick()
         waitFor("Use company hours")
         compose.onNodeWithText("Use company hours").performScrollTo().performClick()
         waitForSent(1)
         val body = json.parseToJsonElement(sent[0].second).jsonObject
         assertEquals("PUT /v1/planner/hours", sent[0].first)
         assertEquals(JsonNull, body["hours"])
+    }
+
+    @Test
+    fun `days off are the first and last day pressed, say what is still booked, and can be undone`() {
+        show()
+        compose.onNodeWithContentDescription("Time off for Sam").performClick()
+        waitFor("Pick a day")
+        for (day in listOf(today, days.last())) {
+            compose.onAllNodes(hasContentDescription(TimestampFormat.fullDay(LocalDate.parse(day), "en"))).onLast()
+                .performScrollTo().performClick()
+        }
+        compose.onNode(hasText("Take ", substring = true)).performScrollTo().performClick()
+        waitFor("Time off saved. 1 visit is still booked.")
+        val body = json.parseToJsonElement(sent[0].second).jsonObject
+        assertEquals(listOf("sam", today, days.last()), listOf("assignee_id", "from", "to").map { body.getValue(it).jsonPrimitive.content })
+
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(10_000) { undone.toList() == listOf("true") }
+    }
+
+    @Test
+    fun `a crew member sets only their own days off, and nobody's hours`() {
+        show(role = MemberRole.MEMBER, me = "sam")
+        compose.onNodeWithContentDescription("Time off for Dana").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Time off for Sam").performClick()
+        waitFor("Pick a day")
+        compose.onNodeWithText("Weekly hours").assertDoesNotExist()
     }
 
     @Test

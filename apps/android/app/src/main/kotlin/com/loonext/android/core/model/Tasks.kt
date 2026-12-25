@@ -248,6 +248,10 @@ data class JobPhotoLink(
     val expires_at: String,
 )
 
+/** D222: that a customer can open the task's photos, and until when. */
+@Serializable
+data class JobPhotoShare(val expires_at: String)
+
 /** One item of the D28 derived attachments union (no URL — mint per item). */
 @Serializable
 data class TaskAttachmentItem(
@@ -333,6 +337,8 @@ data class TaskDetail(
     val created_by: TaskProfile? = null,
     val source_message: TaskSourceMessage? = null,
     val attachments: List<TaskAttachmentItem> = emptyList(),
+    /** Null when no link is live, or for a member who can't share. */
+    val photo_share: JobPhotoShare? = null,
     val activity: List<TaskActivityItem> = emptyList(),
     val viewer_level: String = "text",
     /**

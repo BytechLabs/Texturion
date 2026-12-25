@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeTranslate } from "@/i18n/translate";
 import type { ConversationEvent } from "@/lib/api/types";
 import { NARRATED_PAYMENT_EVENT_TYPES } from "./payment-line";
+import { NARRATED_QUOTE_EVENT_TYPES } from "./quote-line";
 import { eventSentence } from "./system-line";
 
 // D43: SystemLine renders the voicemail player, whose data hook chains to the
@@ -221,14 +222,23 @@ describe("eventSentence — #607 payment lines", () => {
     }
   });
 
+  it("names whoever wrote down money that didn't come by card", () => {
+    const said = (type: string, extra: Record<string, unknown>) =>
+      eventSentence(payment(type, { ...CHARGE, ...extra }, SAM), crew);
+    expect(said("payment_paid", { paid_by: "cash" })).toBe("Sam Ortiz recorded a $250 payment, cash");
+    expect(said("payment_paid", { paid_by: "card" })).toBe("They paid $250");
+    expect(said("payment_requested", { written_down: true })).toBe("Sam Ortiz noted that $250 is owed");
+    expect(said("payment_requested", { reopened: true })).toBe("Sam Ortiz marked $250 as not paid");
+  });
+
   it("appends what the money was for, when the crew typed one", () => {
     expect(
       eventSentence(
         payment("payment_paid", { ...CHARGE, description: "Deposit" }),
         noMember,
       ),
-    ).toBe("They paid $250: Deposit");
-    // Blank is not a description. Trailing " — " with nothing after it is the
+    ).toBe("They paid $250, Deposit");
+    // Blank is not a description. A trailing comma with nothing after it is the
     // sentence-with-a-hole this rule exists to avoid.
     expect(
       eventSentence(
@@ -325,5 +335,26 @@ describe("eventSentence — #607 payment lines", () => {
         noMember,
       ),
     ).toBe("They paid $42.50");
+  });
+});
+
+describe("eventSentence, quotes (D221)", () => {
+  const crew = (userId: string | null) => (userId === "sam" ? "Sam Ortiz" : null);
+  const HALL = { amount_cents: 45_000, currency: "cad", description: "Paint the hall" };
+  const said = (type: string, actor: string | null, payload: Record<string, unknown> = HALL) => eventSentence({ ...event(type, payload), actor_user_id: actor }, crew);
+
+  it("says what happened to a quote, and what it was", () => {
+    expect(NARRATED_QUOTE_EVENT_TYPES.map((type) => said(type, "sam"))).toEqual([
+      "Sam Ortiz sent a quote: $450, Paint the hall",
+      "They accepted the quote: $450, Paint the hall",
+      "Sam Ortiz marked the quote declined: $450, Paint the hall",
+      "Sam Ortiz withdrew the quote: $450, Paint the hall",
+      "Sam Ortiz reopened the quote: $450, Paint the hall",
+    ]);
+    expect(said("quote_declined", null)).toBe("They said no to the quote: $450, Paint the hall");
+  });
+
+  it("stands alone when the row has no figure", () => {
+    expect(said("quote_withdrawn", "sam", { quote_id: "q1" })).toBe("Sam Ortiz withdrew the quote");
   });
 });

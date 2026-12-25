@@ -70,6 +70,7 @@ export const PUBLISH_ISSUES = {
   duration: ["validation_failed", "Use a duration between 5 minutes and 12 hours.", "dispatchDuration"],
   assignee: ["validation_failed", "Choose an active teammate who can open this task.", "dispatchAssignee"],
   crew: ["validation_failed", "A task can have up to 10 people. Split it into two tasks to book more.", "dispatchCrew"],
+  time_off: ["not_found", "That time off was already removed.", "timeOffNotFound"],
   not_found: ["not_found", "No such task.", "bookingNotFound"],
 } as const;
 

@@ -89,6 +89,7 @@ internal fun Planner(
     graph: AppGraph,
     companyId: String,
     role: String?,
+    meUserId: String,
     timezone: String?,
     onClose: () -> Unit,
     onOpenTask: (String) -> Unit,
@@ -108,6 +109,9 @@ internal fun Planner(
     var loadError by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var booking by remember { mutableStateOf(bookTask?.let { BookingStart(taskId = it) }) }
+    /** The day being moved. */
+    var moving by remember { mutableStateOf<String?>(null) }
+    var offFor by remember { mutableStateOf<String?>(null) }
     var hoursFor by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sheetError by remember { mutableStateOf<String?>(null) }
@@ -185,7 +189,12 @@ internal fun Planner(
         // The sheet about the customer's text would cover Undo until its time ran out.
         snapshotFlow { correction }.first { it == null }
         snackbar.currentSnackbarData?.dismiss()
-        val news = listOfNotNull(message, saved.warning?.let { "${warningText(it, locale)}." }, saved.text?.let { textNews(it, locale) })
+        val news = listOfNotNull(
+            message,
+            AppStrings.translate(locale, "contactsTasks.planEveryTime").takeIf { saved.repeated },
+            saved.warning?.let { "${warningText(it, locale)}." },
+            saved.text?.let { textNews(it, locale) },
+        )
         snackbar.showUndo(
             news.joinToString(" "),
             AppStrings.translate(locale, "thread.undo"),
@@ -216,24 +225,24 @@ internal fun Planner(
         }
     }
 
-    fun remove(bookings: List<PlannerBooking>) {
+    fun remove(bookings: List<PlannerBooking>, later: Boolean) {
         booking = null
         scope.launch {
             save(
-                BookingChange(remove = bookings.map { it.id }),
+                BookingChange(remove = bookings.map { it.id }, later = later.takeIf { it }),
                 AppStrings.translate(locale, "contactsTasks.planRemoved"),
             )
         }
     }
 
-    fun saveHours(personId: String, hours: Map<String, DayHours>?) {
+    /** Sends one change from an open sheet, which stays open and says so when it fails. */
+    fun sendFromSheet(work: suspend (LocalDate) -> Unit) {
         val at = monday
         busy = true
         sheetError = null
         scope.launch {
             try {
-                show(at, planner.saveHours(at, personId, hours))
-                hoursFor = null
+                work(at)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
@@ -241,6 +250,56 @@ internal fun Planner(
             } finally {
                 busy = false
             }
+        }
+    }
+
+    fun undoable(message: String, undo: suspend () -> PlannerWeek) {
+        val at = monday
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showUndo(message, AppStrings.translate(locale, "thread.undo")) {
+                try {
+                    show(at, undo())
+                    refresh++
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    scope.launch { snackbar.showSnackbar(cause.userMessage(locale)) }
+                }
+            }
+        }
+    }
+
+    fun saveTimeOff(personId: String, from: String, to: String) = sendFromSheet { at ->
+        val saved = planner.addTimeOff(at, personId, from, to)
+        show(at, saved.week)
+        offFor = null
+        undoable(
+            listOfNotNull(
+                AppStrings.translate(locale, "contactsTasks.planTimeOffSaved"),
+                when (saved.visits) {
+                    0 -> null
+                    1 -> AppStrings.translate(locale, "contactsTasks.planStillBookedOne")
+                    else -> AppStrings.translate(locale, "contactsTasks.planStillBookedMany", mapOf("count" to saved.visits.toString()))
+                },
+            ).joinToString(" "),
+        ) { planner.removeTimeOff(at, saved.id, undo = true) }
+        // The visits left behind say so, beside the button that moves them.
+        saved.first_visit?.let { date = LocalDate.parse(it) }
+    }
+
+    fun removeTimeOff(personId: String, off: TimeOff) = sendFromSheet { at ->
+        show(at, planner.removeTimeOff(at, off.id))
+        offFor = null
+        undoable(AppStrings.translate(locale, "contactsTasks.planTimeOffRemoved")) {
+            planner.addTimeOff(at, personId, off.from, off.to, undo = true).week
+        }
+    }
+
+    fun saveHours(personId: String, hours: Map<String, DayHours>?) {
+        sendFromSheet { at ->
+            show(at, planner.saveHours(at, personId, hours))
+            hoursFor = null
         }
     }
 
@@ -276,11 +335,19 @@ internal fun Planner(
                 }
             } else {
                 item(key = "day") {
-                    Text(
-                        TimestampFormat.fullDay(date, locale).replaceFirstChar(Char::titlecase),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 10.dp).asHeading(),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            TimestampFormat.fullDay(date, locale).replaceFirstChar(Char::titlecase),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f).asHeading(),
+                        )
+                        if (canBook && week.movableOn(date.toString()).isNotEmpty()) {
+                            SecondaryButton(onClick = { moving = date.toString() }, compact = true) { Text(t("contactsTasks.planMoveDay")) }
+                        }
+                    }
                 }
                 val nobodyYet = week.bookingsOn(null, date.toString())
                 if (nobodyYet.isNotEmpty()) {
@@ -294,10 +361,10 @@ internal fun Planner(
                         person = person,
                         date = date,
                         onBook = { open(BookingStart(assigneeId = person.id, date = date.toString())) }.takeIf { canBook },
-                        onHours = {
+                        onTimeOff = {
                             sheetError = null
-                            hoursFor = person.id
-                        }.takeIf { canSetHours },
+                            offFor = person.id
+                        }.takeIf { canSetHours || person.id == meUserId },
                         onOpen = { open(BookingStart(taskId = it.task_id, booking = it)) },
                     )
                 }
@@ -343,7 +410,39 @@ internal fun Planner(
             },
         )
     }
+    moving?.let { day ->
+        if (week != null) {
+            MoveDaySheet(
+                opened = week,
+                date = day,
+                busy = busy,
+                loadWeek = planner::week,
+                loadMove = planner::dayMove,
+                onDismiss = { moving = null },
+                onMove = { change, message ->
+                    moving = null
+                    scope.launch { save(change, message) }
+                },
+            )
+        }
+    }
     correction?.let { BookingCorrectionSheet(it, graph.api, companyId, onClose = { correction = null }) }
+    week?.people?.firstOrNull { it.id == offFor }?.let { person ->
+        TimeOffSheet(
+            opened = week,
+            person = person,
+            busy = busy,
+            error = sheetError,
+            loadWeek = planner::week,
+            onDismiss = { offFor = null },
+            onSave = { from, to -> saveTimeOff(person.id, from, to) },
+            onRemove = { removeTimeOff(person.id, it) },
+            onHours = {
+                offFor = null
+                hoursFor = person.id
+            }.takeIf { canSetHours },
+        )
+    }
     week?.people?.firstOrNull { it.id == hoursFor }?.let { person ->
         PersonHoursSheet(
             person = person,
@@ -429,7 +528,7 @@ private fun PersonDay(
     person: PlannerPerson,
     date: LocalDate,
     onBook: (() -> Unit)?,
-    onHours: (() -> Unit)?,
+    onTimeOff: (() -> Unit)?,
     onOpen: (PlannerBooking) -> Unit,
 ) {
     val locale = LocalAppLocale.current
@@ -443,10 +542,10 @@ private fun PersonDay(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f).padding(start = 10.dp).asHeading(),
             )
-            if (onHours != null) {
-                val label = t("contactsTasks.planHoursTitle", "name" to name)
-                SecondaryButton(onClick = onHours, modifier = Modifier.semantics { contentDescription = label }, compact = true) {
-                    Text(t("contactsTasks.planHours"), Modifier.clearAndSetSemantics {})
+            if (onTimeOff != null) {
+                val label = t("contactsTasks.planTimeOffTitle", "name" to name)
+                SecondaryButton(onClick = onTimeOff, modifier = Modifier.semantics { contentDescription = label }, compact = true) {
+                    Text(t("contactsTasks.planTimeOff"), Modifier.clearAndSetSemantics {})
                 }
             }
             if (onBook != null) {
@@ -484,15 +583,7 @@ private fun BookingCard(booking: PlannerBooking, task: PlannerTask, onOpen: () -
             fontWeight = FontWeight.Medium,
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
-        booking.warning?.let {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
-                Text(warningText(it, locale), style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        booking.warning?.let { WarningRow(it) }
     }
 }
 
@@ -537,6 +628,14 @@ private fun Muted(text: String) = Text(
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
+
+@Composable
+internal fun WarningRow(warning: PlannerWarning) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
+        Text(warningText(warning, LocalAppLocale.current), style = MaterialTheme.typography.bodySmall)
+    }
+}
 
 internal fun warningText(warning: PlannerWarning, locale: String): String = when (warning.reason) {
     "overlap" -> AppStrings.translate(locale, "contactsTasks.planWarnOverlap", mapOf("title" to warning.title.orEmpty()))

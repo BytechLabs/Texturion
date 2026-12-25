@@ -45,6 +45,7 @@ import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.features.compose.NoteAmber
+import com.loonext.android.features.thread.scheduledMediaLabel
 import com.loonext.android.features.thread.sendAtOf
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.CenteredLoading
@@ -221,7 +222,7 @@ private fun ScheduledSheetRow(
                 )
             }
             Text(
-                row.body,
+                listOfNotNull(row.body.ifBlank { null }, scheduledMediaLabel(row)).joinToString(", "),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

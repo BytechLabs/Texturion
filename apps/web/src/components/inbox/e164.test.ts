@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  composeDestinationClock,
   destinationLocalClock,
   destinationLocalTimeLabel,
   formatNanpAsYouType,
@@ -130,5 +131,19 @@ describe(destinationLocalClock, () => {
     expect(quiet(19)).toBe(false);
     expect(quiet(20)).toBe(true);
     expect(quiet(0)).toBe(true);
+  });
+});
+
+describe(composeDestinationClock, () => {
+  it("goes by the contact's own time zone, then the area code", () => {
+    expect(composeDestinationClock("+16045550142", "America/Toronto")).toMatchObject({
+      timezone: "America/Toronto",
+      source: "contact",
+    });
+    expect(composeDestinationClock("+16045550142", null)).toMatchObject({
+      timezone: "America/Vancouver",
+      source: "area_code",
+    });
+    expect(composeDestinationClock("+18005550100", null)).toBeNull();
   });
 });

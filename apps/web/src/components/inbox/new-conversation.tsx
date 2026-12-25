@@ -3,7 +3,7 @@
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { pendingIdentificationSuffix } from "@loonext/shared";
-import { ArrowLeft, FileText, Paperclip, Send, X } from "lucide-react";
+import { ArrowLeft, Clock, FileText, Paperclip, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,9 +12,11 @@ import { toast } from "sonner";
 import { DropOverlay, useFileDrop } from "@/components/attachments/use-file-drop";
 import { AttachmentChips, fileToBase64, MediaErrors, MergeFieldPreview, SegmentMeterLabel, useAutoGrow, useMmsAdmission } from '@/components/thread/composer';
 import type { DraftAttachment } from '@/components/thread/composer';
+import { QuietHoursConfirm, SendLaterDialog, SendLaterMenuItems } from "@/components/thread/send-later-menu";
 import { TemplatePicker } from "@/components/thread/template-picker";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,12 +38,15 @@ import type { FailedAttempt } from '@/lib/api/idempotency';
 import { useContact, useContacts } from "@/lib/api/contacts";
 import { ApiError } from "@/lib/api/error";
 import type { OutboundMedia } from "@/lib/api/messages";
+import { scheduledQuietHour } from "@/lib/api/scheduled-messages";
+import type { QuietHoursConfirmation } from "@/lib/api/scheduled-messages";
 import { flattenPages } from "@/lib/api/pagination";
 import type { Contact, ContactDetail } from "@/lib/api/types";
 import { useUsage } from "@/lib/api/usage";
 import { isFilePaste } from "@/lib/attachments/clipboard";
 import { MMS_ACCEPT, MMS_MAX_MEDIA_ITEMS } from "@/lib/attachments/mms";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
+import { formatTimestamp } from "@/lib/format/time";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +59,7 @@ import {
 } from "@/components/thread/composer-banner";
 import { ComposerBannerCard } from "@/components/thread/composer-banners";
 import {
+  composeDestinationClock,
   destinationLocalClock,
   destinationLocalTimeLabel,
   formatNanpAsYouType,
@@ -168,6 +174,8 @@ export function NewConversation() {
   const [quietHours, setQuietHours] = useState<{
     localTime: string | null;
   } | null>(null);
+  const [pickTimeOpen, setPickTimeOpen] = useState(false);
+  const [quietSchedule, setQuietSchedule] = useState<QuietHoursConfirmation | null>(null);
   const textareaRef = useAutoGrow(body);
 
   // --- Attachments (§7 outbound MMS, #189: ≤3 deliverable files ≤1 MB each) --
@@ -272,6 +280,9 @@ export function NewConversation() {
     () => (destinationE164 ? destinationLocalClock(destinationE164) : null),
     [destinationE164],
   );
+  const sendLaterClock = destinationE164
+    ? composeDestinationClock(destinationE164, recipient?.kind === "contact" ? recipient.contact.timezone : null)
+    : null;
   const pendingSignature = pendingIdentificationSuffix(
     company.data?.first_message_identification_suffix,
     recipient?.kind === "contact"
@@ -323,7 +334,7 @@ export function NewConversation() {
     numberId !== null &&
     banner === null;
 
-  const submit = async (quietConfirmed: boolean) => {
+  const submit = async (quietConfirmed: boolean, sendAt?: string) => {
     if (!destinationE164 || numberId === null || mediaAdmission.pending) return;
     if (submittingRef.current) return; // one send in flight at a time
     submittingRef.current = true;
@@ -353,6 +364,7 @@ export function NewConversation() {
       numberId,
       body,
       attachmentSignature(attachments),
+      sendAt ?? "",
     ].join(" ");
     const idempotencyKey = idempotencyKeyFor(
       lastFailedComposeRef.current,
@@ -367,6 +379,7 @@ export function NewConversation() {
       body,
       ...(quietConfirmed ? { quiet_hours_confirmed: true } : {}),
       ...(media ? { media } : {}),
+      ...(sendAt ? { send_at: sendAt } : {}),
       // #475/#274: compared once at send rather than watched per keystroke —
       // the question is whether this went out different from the template.
       ...(templateUse.current === null
@@ -383,6 +396,9 @@ export function NewConversation() {
         bodyRef.current = "";
         setBody("");
         clearDraft(NEW_CONVERSATION_DRAFT);
+        if (sendAt) {
+          toast.success(t("thread.scheduledFor", { when: formatTimestamp(sendAt, { style: "long", t }) }));
+        }
         router.push(inboxHref({ conversationId: conversation.id, listQuery }));
       },
       onError: (error) => {
@@ -394,6 +410,10 @@ export function NewConversation() {
           error instanceof ApiError &&
           error.code === "quiet_hours_confirmation_required"
         ) {
+          if (sendAt) {
+            setQuietSchedule({ sendAt, localHour: scheduledQuietHour(error) });
+            return;
+          }
           setQuietHours({
             localTime: destinationLocalTimeLabel(destinationE164, undefined, t.locale),
           });
@@ -402,7 +422,7 @@ export function NewConversation() {
         toast.error(
           error instanceof ApiError
             ? error.message
-            : t("inbox.composeSendFailed"),
+            : t(sendAt ? "thread.scheduleFailed" : "inbox.composeSendFailed"),
         );
       },
     });
@@ -821,6 +841,21 @@ export function NewConversation() {
         {banner && <ComposerBannerCard banner={banner} />}
 
         <div className="flex items-center justify-end gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" disabled={!canSend}>
+                <Clock className="size-4" strokeWidth={1.75} />
+                {t("inbox.composeSendLater")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <SendLaterMenuItems
+                clock={sendLaterClock}
+                onSchedule={(sendAt) => void submit(false, sendAt)}
+                onPickCustom={() => setPickTimeOpen(true)}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             onClick={() => void submit(false)}
             disabled={!canSend}
@@ -834,6 +869,23 @@ export function NewConversation() {
         </div>
       </div>
 
+      {pickTimeOpen && (
+        <SendLaterDialog
+          open
+          clock={sendLaterClock}
+          onOpenChange={setPickTimeOpen}
+          onConfirm={(sendAt) => void submit(false, sendAt)}
+        />
+      )}
+      <QuietHoursConfirm
+        open={quietSchedule !== null}
+        localHour={quietSchedule?.localHour ?? null}
+        onOpenChange={(open) => { if (!open) setQuietSchedule(null); }}
+        onConfirm={() => {
+          if (quietSchedule) void submit(true, quietSchedule.sendAt);
+          setQuietSchedule(null);
+        }}
+      />
       {/* Quiet-hours confirm (G5 / SPEC §5, driven by the API's 409). */}
       <ConfirmDialog
         open={quietHours !== null}

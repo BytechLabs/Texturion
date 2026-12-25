@@ -9,8 +9,8 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const QUARTER_HOUR = 15 * MINUTE;
 /** When a day starts if nobody has set any hours. */
-const USUAL_START = "08:00";
-const USUAL_END = "17:00";
+export const USUAL_START = "08:00";
+export const USUAL_END = "17:00";
 const FROM_MONDAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /** A gap between two bookings shorter than this isn't offered. */
 const SHORTEST_GAP = 60 * MINUTE;
@@ -47,6 +47,8 @@ export interface PlannerWeek {
     /** The week they normally work, which is the workspace's unless they have their own. */
     hours: BusinessHours;
     own_hours: boolean;
+    /** Days they are away, from today on. */
+    time_off: { id: string; from: string; to: string }[];
     /** By date: whether they're off, their working day, and when they're next free. */
     days: Record<string, { off: boolean; start: string; end: string; free: string }>;
   }[];
@@ -57,6 +59,8 @@ export interface PlannerWeek {
     done: boolean;
     /** It has a visit today or later. One that is over puts the task back on the list to book. */
     booked: boolean;
+    /** It is booked again by itself each time it comes round. */
+    repeats: boolean;
     minutes: number | null;
     assignee_ids: string[];
     /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
@@ -76,7 +80,7 @@ const ms = Date.parse;
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
-function wallClock(instant: number, timeZone: string) {
+export function wallClock(instant: number, timeZone: string) {
   const at = new Date(instant);
   const wall = wallClockInZone(at, timeZone);
   if (!wall) return { date: at.toISOString().slice(0, 10), time: at.toISOString().slice(11, 16) };
@@ -86,7 +90,7 @@ function wallClock(instant: number, timeZone: string) {
   };
 }
 
-function instantAt(date: string, time: string, timeZone: string): number | null {
+export function instantAt(date: string, time: string, timeZone: string): number | null {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
   return instantForWallClock({ year, month, day, hour, minute }, timeZone)?.getTime() ?? null;
@@ -117,7 +121,7 @@ export function ownShifts(
   }));
 }
 
-function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) {
+export function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) {
   const own = plan.members.find((member) => member.id === assigneeId)?.availability?.[day.date];
   return own
     ? { off: own.start === null, opens: own.start, closes: own.end }
@@ -185,8 +189,8 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   return {
     today,
     days: plan.days.map((day) => day.date),
-    people: plan.members.map(({ id, name, shifts = {} }) => ({
-      id, name,
+    people: plan.members.map(({ id, name, shifts = {}, time_off = [] }) => ({
+      id, name, time_off,
       hours: weekOf(shifts, plan.business_hours ?? companySettingDefault("business_hours")),
       own_hours: Object.keys(shifts).length > 0,
       days: Object.fromEntries(plan.days.map((day) => {
@@ -200,7 +204,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       })),
     })),
     tasks: plan.tasks.map((task) => ({
-      id: task.id, title: task.title, done: task.done,
+      id: task.id, title: task.title, done: task.done, repeats: task.repeats ?? false,
       booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
       minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
@@ -247,7 +251,7 @@ export function savedWarning(saved: ReadonlySet<string>, weeks: PlannerWeek[]): 
 }
 
 /** The request that puts every changed booking back. */
-export function undoBookings(plan: StoredPlan, changes: BookingChange[]) {
+export function undoBookings(plan: Pick<StoredPlan, "blocks" | "timezone">, changes: Pick<BookingChange, "id">[]) {
   const before = new Map(plan.blocks.map((block) => [block.id, block]));
   return {
     save: changes.flatMap(({ id }) => {

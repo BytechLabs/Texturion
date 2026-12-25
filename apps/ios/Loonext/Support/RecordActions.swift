@@ -289,6 +289,7 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
 enum MessageActionId {
     static let copyText = "copy-text"
     static let selectText = "select-text"
+    static let edit = "edit"
     static let retry = "retry"
     static let done = "done"
     static let makeTask = "make-task"
@@ -300,6 +301,8 @@ enum MessageActionId {
 func messageActions(
     _ message: Message,
     viewer: RecordViewer,
+    /// Whoever wrote a note can change it.
+    canEdit: Bool = false,
     /// A simulator has no camera.
     fileSources: [NoteFileSource] = NoteFileSource.allCases
 ) -> [RecordAction] {
@@ -308,6 +311,10 @@ func messageActions(
         RecordAction(
             id: MessageActionId.copyText, labelKey: "recordMenu.copyText",
             group: .primary, allowed: !message.body.isBlank
+        ),
+        RecordAction(
+            id: MessageActionId.edit, labelKey: "recordMenu.editNote",
+            group: .primary, allowed: canEdit
         ),
         RecordAction(
             id: MessageActionId.retry, labelKey: "recordMenu.retry",
@@ -353,6 +360,8 @@ enum CallActionId {
     static let addContact = "add-contact"
     static let task = "task"
     static let details = "details"
+    static let block = "block"
+    static let unblock = "unblock"
     static let deleteVoicemail = "delete-voicemail"
     static let deleteCall = "delete-call"
 }
@@ -368,6 +377,8 @@ struct CallActionsInput: Sendable {
     var canMakeTask: Bool = false
     /// The call's own page; false where that page is already open.
     var canOpenDetails: Bool = false
+    var canBlock: Bool = false
+    var blocked: Bool = false
     /// #722: the server's call_back for this member; nil keeps the checks above alone.
     var allowedActions: [String]? = nil
 }
@@ -400,6 +411,11 @@ func callActions(_ input: CallActionsInput) -> [RecordAction] {
         RecordAction(
             id: CallActionId.details, labelKey: "shell.callActionDetails",
             group: .primary, allowed: input.canOpenDetails
+        ),
+        RecordAction(
+            id: input.blocked ? CallActionId.unblock : CallActionId.block,
+            labelKey: input.blocked ? "recordMenu.unblock" : "recordMenu.block",
+            group: .danger, allowed: input.canBlock && hasNumber
         ),
         RecordAction(
             id: CallActionId.deleteVoicemail, labelKey: "recordMenu.deleteVoicemail",

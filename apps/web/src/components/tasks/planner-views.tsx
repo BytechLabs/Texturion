@@ -10,7 +10,7 @@ import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallTimes }
 import { cn } from "@/lib/utils";
 
 import { WEEK_DAYS } from "./day-keys";
-import { warningText } from "./planner-data";
+import { bookedOn, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
@@ -22,8 +22,11 @@ export interface PlannerActions {
   /** Null books a day nobody is going to yet. */
   onBook: (personId: string | null, date: string) => void;
   onOpen: (booking: PlannerBooking) => void;
-  /** Absent for somebody who can't change people's hours. */
-  onHours?: (person: PlannerPerson) => void;
+  /** Moves everything on a day. */
+  onMoveDay: (date: string) => void;
+  /** Whether this person's days off are theirs to change. */
+  canSetOff: (person: PlannerPerson) => boolean;
+  onTimeOff: (person: PlannerPerson) => void;
 }
 
 function bookingsOn(week: PlannerWeek, personId: string | null, date: string) {
@@ -41,16 +44,16 @@ function PersonName({ person }: { person: PlannerPerson }) {
   );
 }
 
-function HoursButton({ person, onHours, className, variant }: {
+function TimeOffButton({ person, onTimeOff, className, variant }: {
   person: PlannerPerson;
-  onHours: (person: PlannerPerson) => void;
+  onTimeOff: (person: PlannerPerson) => void;
   className: string;
-  variant: "link" | "ghost";
+  variant: "link" | "secondary";
 }) {
   const t = useT();
   return (
-    <Button variant={variant} size="sm" className={cn("font-normal text-app-muted", className)} onClick={() => onHours(person)}
-      aria-label={t("tasks.planHoursTitle", { name: person.name ?? t("tasks.teammate") })}>{t("tasks.planHours")}</Button>
+    <Button variant={variant} size="sm" className={cn("font-normal", variant === "link" && "text-app-muted", className)} onClick={() => onTimeOff(person)}
+      aria-label={t("tasks.planTimeOffTitle", { name: person.name ?? t("tasks.teammate") })}>{t("tasks.planTimeOff")}</Button>
   );
 }
 
@@ -86,7 +89,7 @@ function BookingCard({ booking, task, draggable, roomy, onOpen }: {
 }
 
 /** People down the side, days across. The first row is for visits nobody is going to yet. Drop a task or a booking on a day, or press an empty one. */
-export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, onMove }: PlannerActions & {
+export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, onMoveDay, onDropTask, onMove }: PlannerActions & {
   week: PlannerWeek;
   onDropTask: (taskId: string, personId: string | null, date: string) => void;
   onMove: (bookingId: string, personId: string | null, date: string) => void;
@@ -110,7 +113,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, o
           <tr className="border-b border-app-line">
             <th scope="col"><span className="sr-only">{t("tasks.planWho")}</span></th>
             {days.map((date) => (
-              <th key={date} scope="col" className="px-2 py-2.5 text-[13px] font-medium">
+              <th key={date} scope="col" className="px-2 py-2.5 align-top text-[13px] font-medium">
                 <span className="sr-only">{formatWallDay(date, t.locale)}</span>
                 <span aria-hidden className={cn("inline-flex items-center gap-1.5", date !== week.today && "text-app-muted")}>
                   {formatShortWeekday(date, t.locale)}
@@ -119,6 +122,10 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, o
                     {Number(date.slice(-2))}
                   </span>
                 </span>
+                {canBook && bookedOn(week, date).length > 0 && (
+                  <Button variant="link" size="sm" className="block h-6 p-0 text-xs font-normal text-app-muted" onClick={() => onMoveDay(date)}
+                    aria-label={t("tasks.planMoveDayTitle", { day: formatWallDay(date, t.locale) })}>{t("tasks.planMove")}</Button>
+                )}
               </th>
             ))}
           </tr>
@@ -128,7 +135,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, o
             <tr key={person?.id ?? "nobody"} className="border-b border-app-line last:border-b-0">
               <th scope="row" className="p-3 align-top font-normal">
                 {person ? <PersonName person={person} /> : <p className="text-sm font-medium">{t("tasks.planNobody")}</p>}
-                {person && onHours && <HoursButton person={person} onHours={onHours} variant="link" className="h-auto p-0 pl-[26px] text-xs" />}
+                {person && canSetOff(person) && <TimeOffButton person={person} onTimeOff={onTimeOff} variant="link" className="h-auto p-0 pl-[26px] text-xs" />}
               </th>
               {days.map((date) => {
                 const personId = person?.id ?? null;
@@ -178,7 +185,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onDropTask, o
 }
 
 /** One day at a time, for a phone. */
-export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours }: PlannerActions & {
+export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff, onTimeOff, onMoveDay }: PlannerActions & {
   week: PlannerWeek;
   date: string;
   onDate: (date: string) => void;
@@ -208,7 +215,12 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours }
           );
         })}
       </div>
-      <h2 className="text-base font-semibold first-letter:uppercase">{formatWallDay(date, t.locale)}</h2>
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <h2 className="text-base font-semibold first-letter:uppercase">{formatWallDay(date, t.locale)}</h2>
+        {canBook && bookedOn(week, date).length > 0 && (
+          <Button variant="outline" size="sm" onClick={() => onMoveDay(date)}>{t("tasks.planMoveDay")}</Button>
+        )}
+      </div>
       <ul className="space-y-5">
         {nobodyYet.length > 0 && (
           <li className="space-y-2">
@@ -223,8 +235,8 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours }
             <li key={person.id} className="space-y-2">
               <div className="flex min-h-9 items-center gap-1">
                 <PersonName person={person} />
-                {onHours && <HoursButton person={person} onHours={onHours} variant="ghost" className="ml-auto" />}
-                {canBook && <Button variant="ghost" size="icon" className={cn(!onHours && "ml-auto")} aria-label={t("tasks.planBookOn", { name, day: formatWallDay(date, t.locale) })}
+                {canSetOff(person) && <TimeOffButton person={person} onTimeOff={onTimeOff} variant="secondary" className="ml-auto" />}
+                {canBook && <Button variant="ghost" size="icon" className={cn(!canSetOff(person) && "ml-auto")} aria-label={t("tasks.planBookOn", { name, day: formatWallDay(date, t.locale) })}
                   onClick={() => onBook(person.id, date)}><Plus strokeWidth={1.75} aria-hidden /></Button>}
               </div>
               {bookings.length === 0 && <p className="text-sm text-app-muted">{t(person.days[date]?.off ? "tasks.planOff" : "tasks.planNothing")}</p>}

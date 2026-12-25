@@ -27,6 +27,8 @@ struct ComposeBody: Codable, Sendable {
     var template_edited: Bool?
 
     var contact_phone_e164: String? = nil
+    /// Send it then rather than now.
+    var send_at: String? = nil
 
     /// The quiet-hours 409 resend: the SAME body with the confirmation set.
     func confirmed() -> ComposeBody {
@@ -42,7 +44,8 @@ struct ComposeBody: Codable, Sendable {
             // quiet-hours confirmation happened to touch.
             template_id: template_id,
             template_edited: template_edited,
-            contact_phone_e164: contact_phone_e164
+            contact_phone_e164: contact_phone_e164,
+            send_at: send_at
         )
     }
 }
@@ -485,7 +488,8 @@ struct MessagingRepository: Sendable {
         body: String,
         sendAtISO: String,
         quietHoursConfirmed: Bool = false,
-        idempotencyKey: String? = nil
+        idempotencyKey: String? = nil,
+        media: [OutboundMedia] = []
     ) async throws -> ScheduledMessage {
         var payload: [String: JSONValue] = [
             "conversation_id": .string(conversationId),
@@ -493,6 +497,11 @@ struct MessagingRepository: Sendable {
             "send_at": .string(sendAtISO),
         ]
         if quietHoursConfirmed { payload["quiet_hours_confirmed"] = .bool(true) }
+        if !media.isEmpty {
+            payload["media"] = .array(media.map { file in
+                .object(["content_type": .string(file.content_type), "base64": .string(file.base64)])
+            })
+        }
         let envelope: ScheduledMessageEnvelope = try await api.post(
             "/v1/scheduled-messages",
             body: JSONValue.object(payload),
@@ -663,7 +672,9 @@ struct MessagingRepository: Sendable {
         body: String,
         taskId: String? = nil,
         mentionUserIds: [String] = [],
-        workPhase: String? = nil
+        workPhase: String? = nil,
+        idempotencyKey: String? = nil,
+        expectedUserId: String? = nil
     ) async throws -> Message {
         try await api.post(
             "/v1/conversations/\(conversationId)/notes",
@@ -673,7 +684,9 @@ struct MessagingRepository: Sendable {
                 mention_user_ids: mentionUserIds.isEmpty ? nil : mentionUserIds,
                 work_phase: workPhase
             ),
-            companyId: companyId
+            companyId: companyId,
+            idempotencyKey: idempotencyKey,
+            expectedUserId: expectedUserId
         )
     }
 
@@ -691,21 +704,6 @@ struct MessagingRepository: Sendable {
 
     // MARK: - Per-message facets
 
-    func setDone(companyId: String, messageId: String, done: Bool) async throws -> Message {
-        try await api.patch(
-            "/v1/messages/\(messageId)",
-            body: JSONValue.object(["done": .bool(done)]),
-            companyId: companyId
-        )
-    }
-
-    /// D64: done for a task of either source (see `taskDoneRoute`).
-    func setTaskDone(companyId: String, taskId: String, messageId: String?, done: Bool) async throws {
-        try await writeTaskDone(
-            api: api, companyId: companyId, taskId: taskId, messageId: messageId, done: done
-        )
-    }
-
     func setMessagePinned(
         companyId: String,
         messageId: String,
@@ -714,6 +712,14 @@ struct MessagingRepository: Sendable {
         try await api.patch(
             "/v1/messages/\(messageId)",
             body: JSONValue.object(["pinned": .bool(pinned)]),
+            companyId: companyId
+        )
+    }
+
+    func editNote(companyId: String, messageId: String, body: String) async throws -> Message {
+        try await api.patch(
+            "/v1/messages/\(messageId)",
+            body: JSONValue.object(["body": .string(body)]),
             companyId: companyId
         )
     }

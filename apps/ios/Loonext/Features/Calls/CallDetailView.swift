@@ -10,6 +10,7 @@ import SwiftUI
 struct CallDetailView: View {
     let graph: AppGraph
     let companyId: String
+    let me: Me
     let sessionId: String
     var onOpenConversation: (String) -> Void = { _ in }
     var onOpenContact: (String) -> Void = { _ in }
@@ -17,7 +18,25 @@ struct CallDetailView: View {
     @State private var state: LoadState<Call> = .loading
     @State private var refreshKey = 0
     @State private var linked: [LinkedSourceTask] = []
+    @State private var blocked: [BlockedSender] = []
+    @State private var blockAsked: Call?
+    @State private var newTask: NewTaskContext?
+    @State private var sheet: CallSheet?
 
+    /// The two sheets the call's actions open besides the new task.
+    private enum CallSheet: Identifiable {
+        case addContact(String)
+        case trash(Call)
+
+        var id: String {
+            switch self {
+            case .addContact(let number): "add:\(number)"
+            case .trash(let call): "trash:\(call.id)"
+            }
+        }
+    }
+
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
@@ -29,6 +48,14 @@ struct CallDetailView: View {
             .navigationTitle(t("shell.callActionDetails"))
             .navigationBarTitleDisplayMode(.inline)
             .task(id: "\(companyId)|\(sessionId)|\(refreshKey)") { await load() }
+            .modifier(
+                CallBlocking(
+                    graph: graph, companyId: companyId, blocked: $blocked, asked: $blockAsked,
+                    notify: { AppRouter.shared.say($0) }
+                )
+            )
+            .newTaskSheet($newTask, graph: graph, companyId: companyId)
+            .sheet(item: $sheet) { sheetBody($0) }
     }
 
     @ViewBuilder
@@ -102,9 +129,9 @@ struct CallDetailView: View {
 
     private func header(_ call: Call) -> some View {
         let when = TimestampFormat.exact(call.started_at, locale: appLocale)
-        return RecordHeader(
-            showsActions: call.conversation_id != nil || call.contact_id != nil
-        ) {
+        let offered = CallRecord(call: call, role: role).actions(blocked: blocked, canOpenDetails: false).visible
+        let buttons = offered.filter { Self.onPage.contains($0.id) }
+        return RecordHeader(showsActions: !buttons.isEmpty) {
             EmptyView()
         } content: {
             ScreenTitle(text: callerDisplayName(call, locale: appLocale))
@@ -112,19 +139,143 @@ struct CallDetailView: View {
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted500)
         } trailing: {
-            EmptyView()
+            menu(offered.filter { !Self.onPage.contains($0.id) }, call)
         } actions: {
-            onward(call)
+            ForEach(buttons) { action in
+                onwardButton(t(action.labelKey)) { perform(action.id, call) }
+            }
+        }
+    }
+
+    /// Reaching the caller is what this page leads to, so these are buttons and
+    /// the rest is the menu.
+    private static let onPage = [
+        CallActionId.callBack, CallActionId.text, CallActionId.contact, CallActionId.addContact,
+    ]
+
+    private var role: String? {
+        me.memberships.first { $0.company_id == companyId }?.role
+    }
+
+    @ViewBuilder
+    private func menu(_ actions: [RecordAction], _ call: Call) -> some View {
+        if !actions.isEmpty {
+            Menu {
+                RecordMenuContent(actions: actions) { actionId, _ in perform(actionId, call) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                    .frame(width: 44, height: 44)
+                    .background(BrandColor.paper, in: Circle())
+            }
+            .accessibilityLabel(
+                AppStrings.translate(
+                    appLocale, "recordMenu.moreActionsFor",
+                    ["name": callerDisplayName(call, locale: appLocale)]
+                )
+            )
+        }
+    }
+
+    private func perform(_ actionId: String, _ call: Call) {
+        switch actionId {
+        case CallActionId.callBack:
+            CallRecord(call: call, role: role)
+                .callBack(CallsManager.get(graph: graph), locale: appLocale) { AppRouter.shared.say($0) }
+        case CallActionId.text:
+            CallRecord(call: call, role: role).message(openConversation: onOpenConversation)
+        case CallActionId.contact:
+            if let id = call.contact_id { onOpenContact(id) }
+        case CallActionId.addContact:
+            if let number = call.caller_e164 { sheet = .addContact(number) }
+        case CallActionId.task:
+            let caller = callerDisplayName(call, locale: appLocale)
+            newTask = NewTaskContext(
+                conversationId: call.conversation_id,
+                contactName: caller,
+                title: AppStrings.translate(appLocale, "thread.callTaskTitle", ["name": caller]),
+                callId: call.id
+            )
+        case CallActionId.block, CallActionId.unblock:
+            blockAsked = call
+        case CallActionId.deleteVoicemail:
+            Haptics.tap()
+            delete(call, kind: .voicemail)
+        case CallActionId.deleteCall:
+            Haptics.tap()
+            sheet = .trash(call)
+        default:
+            break
         }
     }
 
     @ViewBuilder
-    private func onward(_ call: Call) -> some View {
-        if let id = call.conversation_id {
-            onwardButton(t("shell.openConversation")) { onOpenConversation(id) }
+    private func sheetBody(_ shown: CallSheet) -> some View {
+        switch shown {
+        case .addContact(let number):
+            CreateContactSheet(
+                mutations: ContactMutations(
+                    api: graph.api,
+                    multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore)
+                ),
+                companyId: companyId,
+                prefillPhone: number
+            ) { _ in
+                sheet = nil
+                refreshKey += 1
+            }
+        case .trash(let call):
+            TrashSourceSheet(
+                source: .call,
+                loadTasks: {
+                    try await RecordDeletionRepository(api: graph.api)
+                        .sourceTasks(companyId: companyId, kind: .call, id: call.id)
+                },
+                onDismiss: { sheet = nil },
+                onConfirm: { includeTasks in
+                    sheet = nil
+                    delete(call, kind: .call, includeTasks: includeTasks)
+                }
+            )
         }
-        if let id = call.contact_id {
-            onwardButton(t("shell.viewContact")) { onOpenContact(id) }
+    }
+
+    private func delete(_ call: Call, kind: TrashKind, includeTasks: Bool = false) {
+        let deletion = RecordDeletionRepository(api: graph.api)
+        Task { @MainActor in
+            do {
+                if kind == .voicemail {
+                    try await deletion.deleteVoicemail(companyId: companyId, callId: call.id)
+                    refreshKey += 1
+                } else {
+                    try await deletion.deleteCall(companyId: companyId, callId: call.id, includeTasks: includeTasks)
+                    dismiss()
+                }
+                AppRouter.shared.notice = Toast.undoable(
+                    id: AppRouter.newNoticeId(),
+                    text: t(kind == .voicemail ? "thread.voicemailDeleted" : "thread.callDeleted"),
+                    locale: appLocale,
+                    trashLabel: t("trash.viewTrash"),
+                    undo: { restore(call, kind: kind, deletion) }
+                )
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+        }
+    }
+
+    private func restore(_ call: Call, kind: TrashKind, _ deletion: RecordDeletionRepository) {
+        Task { @MainActor in
+            do {
+                try await deletion.restore(companyId: companyId, kind: kind, id: call.id)
+                refreshKey += 1
+                AppRouter.shared.say(t(RecordDeletion.restoredKey(kind)))
+            } catch {
+                let status = (error as? ApiError)?.httpStatus ?? 0
+                let key = RecordDeletion.restoreFailureKey(httpStatus: status)
+                AppRouter.shared.say(key.map { t($0) } ?? error.userMessage)
+            }
         }
     }
 

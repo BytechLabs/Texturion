@@ -8,7 +8,7 @@
  * submit, or adds a step is not optional, and none of that is visible on the
  * screen: the invite still looks sent.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/i18n/provider";
 import { chooseOption, selectedValue } from "@/test/simple-select-driver";
@@ -17,10 +17,11 @@ import TeamSettingsPage from "./page";
 // `vi.mock` is hoisted above every `const` in this file, so the spies have to
 // be created inside `vi.hoisted` — a plain `const` above the mock is still a
 // temporal-dead-zone reference by the time the factory runs.
-const { createInvite, resendInvite, updateRole, invites, company, members, session } = vi.hoisted(
+const { createInvite, resendInvite, updateInviteRole, updateRole, invites, company, members, session } = vi.hoisted(
   () => ({
     createInvite: vi.fn(),
     resendInvite: vi.fn(),
+    updateInviteRole: vi.fn(),
     updateRole: vi.fn(),
     // Mutable so a test can put a pending invite in the list; the default is
     // the empty workspace every other assertion here wants.
@@ -55,6 +56,7 @@ vi.mock("@/lib/api/team", () => ({
   }),
   useCreateInvite: () => ({ isPending: false, mutate: createInvite }),
   useResendInvite: () => ({ isPending: false, mutate: resendInvite }),
+  useUpdateInviteRole: () => ({ isPending: false, mutate: updateInviteRole }),
   useRevokeInvite: () => ({ isPending: false, mutate: vi.fn() }),
   useUpdateMemberRole: () => ({ isPending: false, mutate: updateRole }),
   useDeactivateMember: () => ({ isPending: false, mutate: vi.fn() }),
@@ -96,6 +98,7 @@ vi.mock("@/components/settings/member-access-dialog", () => ({
 beforeEach(() => {
   createInvite.mockReset();
   resendInvite.mockReset();
+  updateInviteRole.mockReset();
   updateRole.mockReset();
   invites.rows = [];
   company.plan = "pro";
@@ -330,6 +333,47 @@ describe("the invite note (#521)", () => {
     expect(menuOf("tech@example.com")).toEqual(["Cancel invite"]);
     fireEvent.click(screen.getByRole("button", { name: /Resend invite for tech@example.com/i }));
     expect(resendInvite.mock.calls[0][0]).toBe(invite.id);
+  });
+});
+
+describe("an invite with no email (D223)", () => {
+  const LINK = `https://app.example.test/invite/${"A".repeat(43)}`;
+  const linkInvite = {
+    ...pendingInvite(null), email: "", kind: "link", allowed_actions: ["revoke", "resend"],
+  };
+
+  it("makes a link and shows it, because nothing can read it back later", async () => {
+    invites.rows = [linkInvite];
+    render(<TeamSettingsPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Make a link" }));
+
+    await waitFor(() => expect(createInvite).toHaveBeenCalled());
+    const [[input, options]] = createInvite.mock.calls;
+    expect(input).toEqual({ email: null, role: "member", note: null });
+    act(() => { options.onSuccess({ ...linkInvite, email_sent: false, link: LINK }); });
+    expect(screen.getByLabelText<HTMLInputElement>("Invite link").value).toBe(LINK);
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInstanceOf(Element);
+  });
+
+  it("asks for an email before inviting an admin", async () => {
+    render(<TeamSettingsPage />);
+    chooseOption(screen.getByLabelText("Role"), "admin");
+    fireEvent.click(screen.getByRole("button", { name: "Make a link" }));
+
+    await expect(screen.findByText("Enter their email to invite an admin.")).resolves.toBeInstanceOf(Element);
+    expect(createInvite).not.toHaveBeenCalled();
+  });
+
+  it("changes the role before they join, and makes a new link when the first is lost", () => {
+    invites.rows = [linkInvite];
+    render(<TeamSettingsPage />);
+    chooseOption(screen.getByLabelText("Role for Invite link"), "bookkeeper");
+    expect(updateInviteRole.mock.calls[0][0]).toEqual({ inviteId: linkInvite.id, role: "bookkeeper" });
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions for Invite link" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "New link" }));
+    act(() => { resendInvite.mock.calls[0][1].onSuccess({ ...linkInvite, link: LINK }); });
+    expect(screen.getByLabelText<HTMLInputElement>("Invite link").value).toBe(LINK);
   });
 });
 

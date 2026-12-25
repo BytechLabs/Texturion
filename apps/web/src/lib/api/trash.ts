@@ -94,7 +94,7 @@ export interface TrashTarget {
  * contact's history and the Trash itself. Invalidating each root is cheaper to
  * get right than patching them, and a delete is rare.
  */
-export function invalidateAfterDeletion(
+export function refreshAfterRecordChange(
   queryClient: QueryClient,
   companyId: string,
 ): void {
@@ -114,7 +114,7 @@ function useDeletion<TInput, TResult>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: TInput) => call(input, companyId),
-    onSuccess: () => invalidateAfterDeletion(queryClient, companyId),
+    onSuccess: () => refreshAfterRecordChange(queryClient, companyId),
   });
 }
 

@@ -48,46 +48,43 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun TaskFiles(
     task: TaskDetail,
+    editor: TaskEditor,
     mutations: TaskMutations,
     companyId: String,
     nameOf: (String?) -> String?,
-    onDeleted: (() -> Unit)?,
-    onError: (String) -> Unit,
+    /** Whether this member may label and delete files. */
+    canWrite: Boolean,
+    onDeleted: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (task.attachments.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
         TaskSectionHeading(t("contactsTasks.attachments"), Modifier.padding(horizontal = TASK_SIDE))
         groupJobPhotos(task.attachments).forEach { group ->
+            val noteId = group.noteId
+            val canLabel = canWrite && noteId != null && group.items.any { it.kind == "image" }
             Box(Modifier.padding(horizontal = TASK_SIDE)) {
                 PhotoGroupHeader(
                     phase = group.workPhase,
                     at = group.at,
                     addedByUserId = group.addedByUserId,
-                    fromCustomer = group.noteId == null,
+                    fromCustomer = noteId == null,
                     nameOf = nameOf,
+                    onLabel = if (canLabel) ({ editor.labelPhotos(checkNotNull(noteId), it) }) else null,
                 )
             }
             AttachmentRow(
                 group.items,
                 mutations,
                 companyId,
-                onDeleted,
-                onError,
+                if (canWrite) onDeleted else null,
+                editor::report,
                 contentPadding = PaddingValues(horizontal = TASK_SIDE),
                 modifier = Modifier.padding(bottom = 10.dp),
             )
         }
         if (task.allowed_actions?.contains("share_photos") == true) {
-            Box(Modifier.padding(horizontal = TASK_SIDE)) {
-                ShareJobPhotos(
-                    taskId = task.id,
-                    photoCount = task.attachments.count { it.kind == "image" },
-                    mutations = mutations,
-                    companyId = companyId,
-                    onError = onError,
-                )
-            }
+            ShareJobPhotos(task, editor, Modifier.padding(horizontal = TASK_SIDE))
         }
     }
 }

@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import { emptyThread, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, snippetFromMessage, threadApplyStatus, threadInversePatch, threadPatchMessage, threadUpsertMessages } from './cache';
+import { emptyThread, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, snippetFromMessage, threadApplyStatus, threadInversePatch, threadMergePage, threadPatchMessage, threadUpsertMessages } from './cache';
 import type { ConversationListData, ThreadData } from './cache';
 import { keys } from "./keys";
 import type {
@@ -112,6 +112,14 @@ const T4 = "2026-06-01T13:00:00.000Z";
 // ---------------------------------------------------------------------------
 // Thread reducers (message.created / message.status / send results)
 // ---------------------------------------------------------------------------
+
+describe(threadMergePage, () => {
+  it("drops what somebody deleted and keeps older pages", () => {
+    const existing = thread([[message("m4", T4), message("m3", T3), message("m2", T2)], [message("m1", T1)]]);
+    const next = threadMergePage(existing, [message("m4", T4), message("m2", T2)]);
+    expect(next.pages.map((page) => page.data.map((m) => m.id))).toEqual([["m4", "m2"], ["m1"]]);
+  });
+});
 
 describe(threadUpsertMessages, () => {
   it("prepends an unseen message into page 1, newest first", () => {

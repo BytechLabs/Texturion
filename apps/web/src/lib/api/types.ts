@@ -190,7 +190,12 @@ export type ConversationEventType =
   | "payment_paid"
   | "payment_cancelled"
   | "payment_refunded"
-  | "payment_disputed";
+  | "payment_disputed"
+  | "quote_sent"
+  | "quote_accepted"
+  | "quote_declined"
+  | "quote_withdrawn"
+  | "quote_acceptance_reverted";
 
 /** SPEC §7 list envelope — cursor-based only, opaque cursor. */
 export interface Page<T> {
@@ -619,6 +624,21 @@ export interface CompanyView {
     campaign: RegistrationSummary | null;
     completion_step?: "texting" | "business" | null;
   };
+  /** What their texting waits on, for somebody who can do it. Absent from an older API. */
+  needs_you?: NeedsYou | null;
+}
+
+export interface NeedsYou {
+  kind:
+    | "registration_rejected"
+    | "registration_suspended"
+    | "registration_code"
+    | "transfer_rejected"
+    | "transfer_documents"
+    | "transfer_campaign"
+    | "texting_failed";
+  /** The number it is about, or null when it is about all of them. */
+  number: string | null;
 }
 
 /** A weekday open/close window in 24h "HH:MM" company-local time. */
@@ -809,6 +829,8 @@ export interface ConversationListItem
   tags: Tag[];
   unread: boolean;
   last_message: ConversationSnippet | null;
+  /** When the first text goes, on a conversation that has none yet. */
+  first_text_at?: string | null;
 }
 
 export interface AttachmentSummary {
@@ -829,6 +851,8 @@ export interface Message {
   allowed_actions?: readonly string[];
   segments: number | null;
   encoding: string | null;
+  /** When its author last changed a note. Optional for older servers. */
+  edited_at?: string | null;
   sent_by_user_id: string | null;
   error_code: string | null;
   /**
@@ -978,7 +1002,8 @@ export interface ReadReceipt {
 /** POST /v1/conversations (compose) response. */
 export interface ComposeResult {
   conversation: Conversation;
-  message: Message;
+  /** Absent when the text was scheduled rather than sent. */
+  message?: Message;
 }
 
 // ---------------------------------------------------------------------------
@@ -1440,6 +1465,8 @@ export type TaskFeedItem =
       id: string;
       body: string;
       author: TaskFeedPerson | null;
+      /** Optional for older servers. */
+      edited_at?: string | null;
       attachments: TaskCommentFile[];
       created_at: string;
     }
@@ -1512,6 +1539,8 @@ export interface TaskDetail extends Task {
   source_call: TaskSourceCall | null;
   /** The D28 derived union — a read view; tasks never own uploads. */
   attachments: TaskAttachmentItem[];
+  /** The customer's live link to the photos. Null when there is none, or for a member who can't share. */
+  photo_share?: { expires_at: string } | null;
   /** The merged activity+discussion timeline (D-C events + D-D notes). */
   activity: TaskActivityItem[];
   /**
@@ -1851,7 +1880,9 @@ export interface MentionableMember {
 export interface Invite {
   id: string;
   company_id: string;
+  /** Empty while the invite is a link nobody has used. */
   email: string;
+  kind?: "email" | "link";
   role: Exclude<MemberRole, "owner">;
   invited_by: string;
   expires_at: string;
@@ -1879,6 +1910,8 @@ export interface Invite {
  */
 export interface CreatedInvite extends Invite {
   email_sent: boolean;
+  /** Said once, and only for a link: nothing can read it back later. */
+  link?: string;
 }
 
 /**

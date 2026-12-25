@@ -225,6 +225,18 @@ extension Nanp {
         return (label: label, hour: hour, quiet: isQuietHour(hour))
     }
 
+    /// Whose clock a text sent later is set by: the customer's own time zone when
+    /// we have it, then their area code, as the server decides it.
+    static func sendLaterClock(_ e164: String, contactTimezone: String?) -> DestinationClock? {
+        guard let zone = contactTimezone ?? metadata(for: e164)?.timezone else { return nil }
+        return DestinationClock(
+            timezone: zone,
+            source: contactTimezone == nil ? "area_code" : "contact",
+            local_hour: nil,
+            quiet: nil
+        )
+    }
+
     /// The digits a user typed, normalized for NANP entry: strip everything
     /// non-numeric and drop the country code from +1 format.
     static func nationalDigits(_ input: String) -> String {

@@ -61,6 +61,8 @@ import { ApiError } from "../http/errors";
 import { deliverPush } from "../notifications/deliver";
 import { notifyFailedText } from "../notifications/failed-text";
 import { nextSendableInstant, resolveDestinationClock } from "./destination-clock";
+import { MMS_SEGMENTS, signedMediaUrls } from "./media";
+import type { ScheduledMediaFile } from "./media";
 import { SCHEDULED_DISCLOSURE_COPY } from "./scheduled-send-copy";
 import { dispatchOutbound, runPreSendGates } from "./send";
 import type { MessageRow } from "./types";
@@ -88,6 +90,8 @@ interface ScheduledRow {
   company_id: string;
   conversation_id: string;
   body: string;
+  /** Files to send with it, already stored. */
+  media?: ScheduledMediaFile[];
   send_at: string;
   claimed_at: string;
   inbound_watermark: string | null;
@@ -699,13 +703,20 @@ export async function runScheduledSendJob(
         continue;
       }
 
+      // Signed before the text is claimed, so a storage outage leaves it waiting
+      // rather than sent without its photos.
+      const files = row.media ?? [];
+      const mediaUrls = await signedMediaUrls(db, files.map((file) => file.storage_path));
+
       // The intent becomes a real queued message and closes, in one statement.
       // A cancel that landed while the gates were running wins here: the row is
       // no longer claimable and this returns 'gone' without writing a message.
       const fired = unwrap<FireScheduledMessageResult>(
         await db.rpc("api_fire_scheduled_message", {
           p_id: row.id,
-          p_segments_estimate: Math.max(1, estimateSegments(row.body).segments),
+          p_segments_estimate: files.length > 0
+            ? MMS_SEGMENTS
+            : Math.max(1, estimateSegments(row.body).segments),
           p_claimed_at: row.claimed_at,
         }),
         "fire scheduled message",
@@ -755,7 +766,7 @@ export async function runScheduledSendJob(
         from: destination.from,
         to: destination.to,
         text: row.body,
-        mediaUrls: [],
+        mediaUrls,
         clearance,
       });
       if (message.status === "failed") {

@@ -127,16 +127,21 @@ data class PaymentRequest(
     val description: String = "",
     val status: String = PaymentStatus.REQUESTED,
     val paid_at: String? = null,
+    /** How the money came: card, or one of [PAID_BY_HAND]. Null from an older API. */
+    val paid_by: String? = null,
     val refunded_at: String? = null,
     /** Null unless refunded; a PARTIAL refund is less than [amount_cents]. */
     val amount_refunded_cents: Int? = null,
     val disputed_at: String? = null,
     val cancelled_at: String? = null,
+    val reminded_at: String? = null,
     val expires_at: String? = null,
     val created_at: String? = null,
     val created_by: String? = null,
-    /** #722: what this member may do to the request now (cancel); null from an older API. */
+    /** #722: what this member may do to the request now (mark_paid, remind, cancel, mark_unpaid); null from an older API. */
     val allowed_actions: List<String>? = null,
+    /** Who owes it. Only on the workspace's own list, not on a thread's. */
+    val contact: PaymentContact? = null,
 ) {
     val state: PaymentState
         get() = Payments.state(status, paid_at, refunded_at, disputed_at)
@@ -148,7 +153,24 @@ data class PaymentRequest(
      */
     val money: BillingCurrency
         get() = billingCurrencyOrNull(currency) ?: BillingCurrency.USD
+
+    /** An action the server names. An older API names none of the newer ones. */
+    fun can(action: String): Boolean = allowed_actions?.contains(action) == true
 }
+
+@Serializable
+data class PaymentContact(val name: String? = null, val phone_e164: String = "")
+
+@Serializable
+data class MoneyTotal(val currency: String = "usd", val amount_cents: Long = 0)
+
+/** Everything customers still owe, oldest first (D228). */
+@Serializable
+data class MoneyOwed(
+    val data: List<PaymentRequest> = emptyList(),
+    val total: Int = 0,
+    val totals: List<MoneyTotal> = emptyList(),
+)
 
 @Serializable
 data class PaymentRequestPage(
@@ -177,6 +199,18 @@ internal data class CreatePaymentRequestBody(
     val amount_cents: Int,
     val description: String,
 )
+
+@Serializable
+internal data class RecordPaymentBody(
+    val id: String,
+    val amount_cents: Int,
+    val description: String,
+    /** Left out when they still owe it, which the API reads as null. */
+    val paid_by: String?,
+)
+
+@Serializable
+internal data class PaidByBody(val paid_by: String)
 
 /** Every /v1 payments endpoint this client calls. */
 class PaymentsRepository(private val api: ApiClient) {
@@ -231,4 +265,30 @@ class PaymentsRepository(private val api: ApiClient) {
      */
     suspend fun cancelRequest(companyId: String, id: String): PaymentRequest =
         api.post("/v1/payment-requests/$id/cancel", companyId = companyId)
+
+    suspend fun owed(companyId: String): MoneyOwed = api.get("/v1/payment-requests", companyId = companyId)
+
+    /** Money taken by hand, or an amount they still owe ([paidBy] null). No text goes out. */
+    suspend fun record(
+        companyId: String,
+        conversationId: String,
+        id: String,
+        amountCents: Int,
+        description: String,
+        paidBy: String?,
+    ): PaymentRequest = api.post(
+        "/v1/conversations/$conversationId/payments",
+        body = RecordPaymentBody(id, amountCents, description, paidBy),
+        companyId = companyId,
+    )
+
+    suspend fun markPaid(companyId: String, id: String, paidBy: String): PaymentRequest =
+        api.post("/v1/payment-requests/$id/paid", body = PaidByBody(paidBy), companyId = companyId)
+
+    suspend fun markUnpaid(companyId: String, id: String): PaymentRequest =
+        api.post("/v1/payment-requests/$id/unpaid", companyId = companyId)
+
+    /** Texts the customer about it again. */
+    suspend fun remind(companyId: String, id: String): PaymentRequest =
+        api.post("/v1/payment-requests/$id/remind", companyId = companyId)
 }

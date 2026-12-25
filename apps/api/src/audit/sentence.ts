@@ -279,6 +279,16 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who, name }) => `${who} sent ${name} the invite again`,
     fr: ({ who, name }) => `${who} a renvoyé l'invitation à ${name}`,
   },
+  "member.invite_link_made": {
+    kind: "team",
+    en: ({ who, after }) => `${who} made an invite link for ${role(after.role, "en")}`,
+    fr: ({ who, after }) => `${who} a créé un lien d'invitation (${role(after.role, "fr-CA")})`,
+  },
+  "member.invite_role_changed": {
+    kind: "team",
+    en: ({ who, name, after }) => `${who} changed the invite to ${name}, now ${role(after.role, "en")}`,
+    fr: ({ who, name, after }) => `${who} a changé l'invitation de ${name} (${role(after.role, "fr-CA")})`,
+  },
   "member.invite_revoked": {
     kind: "team",
     en: ({ who, name }) => `${who} cancelled the invite to ${name}`,
@@ -966,6 +976,21 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     kind: "billing",
     en: ({ who, name }) => `${who} cancelled the payment request to ${name}`,
     fr: ({ who, name }) => `${who} a annulé la demande de paiement à ${name}`,
+  },
+  "payments.paid_by_hand": {
+    kind: "billing",
+    en: (subject) => `${subject.who} recorded ${money(subject)} from ${subject.name}`,
+    fr: (subject) => `${subject.who} a noté ${money(subject)} de ${subject.name}`,
+  },
+  "payments.marked_unpaid": {
+    kind: "billing",
+    en: (subject) => `${subject.who} marked ${money(subject)} from ${subject.name} as not paid`,
+    fr: (subject) => `${subject.who} a indiqué que ${money(subject)} de ${subject.name} n'est pas payé`,
+  },
+  "payments.amount_owed": {
+    kind: "billing",
+    en: (subject) => `${subject.who} noted that ${subject.name} owes ${money(subject)}`,
+    fr: (subject) => `${subject.who} a noté que ${subject.name} doit ${money(subject)}`,
   },
   "payments.request_status_changed": {
     kind: "billing",

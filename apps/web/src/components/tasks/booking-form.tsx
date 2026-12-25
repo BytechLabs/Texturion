@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,12 +9,10 @@ import { ChoiceChip } from "@/components/ui/choice-chip";
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LoadError } from "@/components/ui/load-error";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { useT } from "@/i18n/provider";
-import { formatWallDays } from "@/lib/format/time";
 
-import { DayGrid } from "./day-grid";
+import { BookingDaysGrid } from "./booking-days-grid";
 import { addMinutes, customerToText, minutesBetween, nextWorkingDay, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 
@@ -46,12 +44,13 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   saving: boolean;
   /** `taskId` is what was typed when it's a new task. `week` has every day that was looked at. */
   onBook: (choice: BookingChoice, week: PlannerWeek) => void;
-  onRemove: (bookings: PlannerBooking[]) => void;
+  onRemove: (bookings: PlannerBooking[], later: boolean) => void;
   onOpenTask: (taskId: string) => void;
 }) {
   const t = useT();
   const editing = start.booking;
-  const { all: week, days, earlier, later, retry } = useBookingDays(opened);
+  const shown = useBookingDays(opened);
+  const week = shown.all;
   /** A visit already booked is moved: another day or person takes the place of the one chosen. */
   const [adding, setAdding] = useState(!editing);
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
@@ -60,6 +59,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
     [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from ?? week.today)]);
   const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
   const [text, setText] = useState<boolean>();
+  const [later, setLater] = useState(false);
   const several = adding || likelyPeople(week, start).length > 1;
 
   const task = week.tasks.find((candidate) => candidate.id === taskId);
@@ -80,7 +80,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined }, week);
+        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined, ...(later && { later }) }, week);
       }}>
         {!start.taskId && !editing && (
           <div className="space-y-1.5">
@@ -113,26 +113,14 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
         )}
         <fieldset className="min-w-0 space-y-1.5">
           <legend className="sr-only">{t("tasks.planDays")}</legend>
-          <div className="flex items-center gap-1">
-            <span className="flex-1 text-sm font-medium tabular-nums" aria-live="polite">
-              {formatWallDays(days[0], days.at(-1) ?? days[0], t.locale)}
-            </span>
-            <Button type="button" variant="ghost" size="icon" aria-label={t("tasks.planEarlier")} disabled={!earlier} onClick={earlier}>
-              <ChevronLeft strokeWidth={1.75} aria-hidden />
-            </Button>
-            <Button type="button" variant="ghost" size="icon" aria-label={t("tasks.planLater")} onClick={later}>
-              <ChevronRight strokeWidth={1.75} aria-hidden />
-            </Button>
-          </div>
-          <DayGrid
-            days={days}
+          <BookingDaysGrid
+            shown={shown}
             chosen={dates}
             today={week.today}
             onPick={(date) => setDates(adding ? toggled(dates, date) : [date])}
             isFaded={(date) => (chosen.length > 0 ? chosen : week.people).every((person) => person.days[date]?.off ?? false)}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
-          {retry && <LoadError variant="inline" onRetry={retry} />}
           {!adding && (
             <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
               <Plus strokeWidth={1.75} aria-hidden />
@@ -163,14 +151,20 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               : t("tasks.planTextCustomer")}
           </label>
         )}
+        {editing && task?.repeats && (
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <Checkbox checked={later} onCheckedChange={(checked) => setLater(checked === true)} />
+            {t("tasks.planLaterToo")}
+          </label>
+        )}
         <DialogFooter className="gap-2 sm:justify-between">
           <div className="flex flex-wrap gap-1">
             {task && <Button type="button" variant="ghost" size="sm" onClick={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</Button>}
-            {editing && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => onRemove(visit)}>
+            {editing && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => onRemove(visit, later)}>
               {t("tasks.planRemove")}
             </Button>}
             {editing && everyBooking.length > visit.length && <Button type="button" variant="ghost" size="sm" disabled={saving}
-              onClick={() => onRemove(everyBooking)}>{t("tasks.planRemoveAll", { count: everyBooking.length })}</Button>}
+              onClick={() => onRemove(everyBooking, later)}>{t("tasks.planRemoveAll", { count: everyBooking.length })}</Button>}
           </div>
           <Button type="submit" size="sm" disabled={!ready || saving}>{editing ? t("common.save") : t("tasks.planBook")}</Button>
         </DialogFooter>

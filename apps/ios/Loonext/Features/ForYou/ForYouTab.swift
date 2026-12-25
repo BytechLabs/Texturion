@@ -33,9 +33,12 @@ struct ForYouTab: View {
     /// something was there to go looking for it.
     let onOpenNotifications: () -> Void
     var onOpenCalls: (() -> Void)? = nil
+    /// Opens another workspace, once an invite to it was accepted here.
+    let onSwitchWorkspace: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
     @State private var state: LoadState<ForYou> = .loading
+    @State private var invites: [Invite] = []
     @State private var loadedScope: QueueScope?
     @State private var lineSelection: QueueScope?
     @State private var showsScheduleDecisions = false
@@ -44,15 +47,13 @@ struct ForYouTab: View {
     /// LoadState — the section is absent until it has rows either way, so a
     /// failure and an answered-everything workspace look the same, which is the
     /// right answer for a queue that is normally empty.
+    /// D228: who still owes money, and what can be done about it.
+    @State private var moneyOwed: MoneyOwed?
+    @State private var paymentChanger: PaymentChanger?
     @State private var outstandingQuotes: [Quote] = []
     @State private var outstandingQuoteTotal: Int?
-    /// #287: which rows have been chased in this session.
-    ///
-    /// The queue returns QUOTES and a deferral lives on the CONVERSATION, so
-    /// there is no field on a quote to read this back from. A second fetch per
-    /// row to answer a question that only matters for the seconds after a tap
-    /// would be a worse trade than forgetting it on the next cold start.
-    @State private var chasedQuotes: Set<String> = []
+    /// D221: the quote whose reminder is on its way out.
+    @State private var remindingQuote: String?
     /// #342: spam marks that do not look like spam. Empty on nearly every day,
     /// and deliberately NOT a badge or a push — a signal you find, not one
     /// that finds you.
@@ -204,6 +205,8 @@ struct ForYouTab: View {
                         }
                     },
                     recentCalls: recentCalls,
+                    moneyOwed: moneyOwed,
+                    paymentChanger: paymentChanger,
                     // #287: already server-filtered to unanswered.
                     outstandingQuotes: outstandingQuotes,
                     outstandingQuoteTotal: outstandingQuoteTotal,
@@ -211,11 +214,8 @@ struct ForYouTab: View {
                     // do. The queue itself stays — the list is the report, and
                     // an observer who can see every thread should be able to
                     // see the money in them.
-                    chasedQuotes: MemberRole.has(
-                        me.memberships.first { $0.company_id == companyId }?.role,
-                        Capability.conversationsNote
-                    ) ? chasedQuotes : nil,
-                    onChaseQuote: { quote, note in chase(quote, note: note) },
+                    remindingQuote: remindingQuote,
+                    onRemindQuote: { remind($0) },
                     // #239: nil while it loads — the card says so rather than
                     // showing a zero.
                     responseTime: responseTime,
@@ -238,6 +238,7 @@ struct ForYouTab: View {
                         await reloadRecentCalls()
                         await reloadPipeline()
                         await reloadOutstandingQuotes()
+                        await reloadMoneyOwed()
                     },
                     company: me.company,
                     onOpenContacts: { AppRouter.shared.openContacts = true },
@@ -268,6 +269,12 @@ struct ForYouTab: View {
                     onSaveLayout: { next, message in saveLayout(next, message) },
                     onSaveHidden: { next in saveHidden(next) },
                     onAnnounce: { message in announce(message) },
+                    invites: invites,
+                    onJoinInvite: { invite in
+                        let joined = try await graph.meApi.acceptInvite(invite.id).company_id
+                        invites.removeAll { $0.id == invite.id }
+                        onSwitchWorkspace(joined)
+                    },
                     scheduleDecisions: ScheduleDecisionsSection(
                         api: graph.forYouApi,
                         companyId: companyId,
@@ -283,9 +290,12 @@ struct ForYouTab: View {
         }
         .task(id: "\(companyId)#\(selectedLine?.id ?? "")#\(refreshKey)") { await reload() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadSpamReview() }
+        .task(id: "\(companyId)#\(refreshKey)") {
+            if let mine = try? await graph.meApi.myInvites() { invites = mine }
+        }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadRecentCalls() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadPipeline() }
-        .task(id: "\(companyId)#\(refreshKey)") { await reloadOutstandingQuotes() }
+        .task(id: "\(companyId)#\(refreshKey)") { await reloadMoney() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadReferralMoment() }
         .task(id: "\(companyId)#\(refreshKey)#\(responseDays)") {
             await reloadResponseTime()
@@ -304,6 +314,7 @@ struct ForYouTab: View {
                 if event.event.hasPrefix("message.") ||
                     event.event.hasPrefix("conversation.") ||
                     event.event.hasPrefix("task.") ||
+                    event.event == "payment.updated" ||
                     event.event.hasPrefix("call.") || ownRead {
                     refreshKey += 1
                 }
@@ -372,7 +383,7 @@ struct ForYouTab: View {
         }
         Task {
             do {
-                try await graph.tasksApi.setTaskDone(
+                try await graph.outbox.setTaskDone(
                     companyId: companyId, taskId: task.task_id, messageId: task.message_id, done: done
                 )
                 if done {
@@ -481,31 +492,33 @@ struct ForYouTab: View {
     /// Quiet on failure, and that is the choice this queue wants: it is empty
     /// on most days, so an error row would be indistinguishable from the normal
     /// state to everybody except the person who has quotes out.
-    /// #287 — chase an unanswered quote.
-    ///
-    /// #293's ladder, not a fourth clock: its own comment says "this afternoon"
-    /// is a meaningless time to chase a quote, which is why that ladder exists
-    /// — and the soonest rung on it is three days out.
-    ///
-    /// ONE TAP, no picker. The thread's own menu re-times it for the member who
-    /// wants Friday.
-    private func chase(_ quote: Quote, note: String) {
-        guard let soonest = followUpPresets().first else { return }
-        chasedQuotes.insert(quote.id)
+    private func remind(_ quote: Quote) {
+        remindingQuote = quote.id
         Task {
             do {
-                try await MessagingRepository(api: graph.api).snooze(
-                    companyId: companyId,
-                    conversationId: quote.conversation_id,
-                    untilISO: snoozeInstantISO(soonest.at),
-                    note: note,
-                    kind: DeferralKind.followUp
-                )
+                try await QuotesApi(api: graph.api).remind(companyId: companyId, quoteId: quote.id)
             } catch {
-                // Put the button back. A row saying "Chasing" with nothing
-                // scheduled is worse than one that never claimed to.
-                chasedQuotes.remove(quote.id)
+                AppRouter.shared.say(error.userMessage(appLocale ?? MessageLocale.en))
             }
+            await reloadOutstandingQuotes()
+            remindingQuote = nil
+        }
+    }
+
+    private func reloadMoney() async {
+        if paymentChanger?.companyId != companyId {
+            paymentChanger = PaymentChanger(payments: PaymentsApi(api: graph.api), companyId: companyId) {
+                await reloadMoneyOwed()
+            }
+        }
+        await reloadMoneyOwed()
+        await reloadOutstandingQuotes()
+    }
+
+    /// Quiet on failure, like the quotes below it.
+    private func reloadMoneyOwed() async {
+        if let fresh = try? await PaymentsApi(api: graph.api).owed(companyId: companyId) {
+            moneyOwed = fresh
         }
     }
 
@@ -548,13 +561,14 @@ struct ForYouList: View {
     let spamReview: [SpamReviewItem]
     let onAnswerSpamReview: @MainActor (String, Bool) -> Void
     let recentCalls: LoadState<[Call]>
+    var moneyOwed: MoneyOwed? = nil
+    var paymentChanger: PaymentChanger? = nil
     /// #287: already server-filtered to unanswered — see QuotesApi.outstanding.
     let outstandingQuotes: [Quote]
     var outstandingQuoteTotal: Int? = nil
-    /// #287: chased this session. NIL when this member cannot write a note.
-    let chasedQuotes: Set<String>?
-    /// #287: the quote, and the note to file against its thread.
-    let onChaseQuote: @MainActor (Quote, String) -> Void
+    /// D221: the quote whose reminder is on its way out.
+    let remindingQuote: String?
+    let onRemindQuote: @MainActor (Quote) -> Void
     /// #239: nil while it loads — the card says so rather than showing a zero.
     let responseTime: ResponseTimeReport?
     let responseDays: Int
@@ -604,12 +618,15 @@ struct ForYouList: View {
     let onSaveHidden: @MainActor ([String]) -> Void
     /// #736: a spoken confirmation with nothing to save.
     let onAnnounce: @MainActor (String) -> Void
+    var invites: [Invite] = []
+    var onJoinInvite: @MainActor (Invite) async throws -> Void = { _ in }
     var scheduleDecisions: ScheduleDecisionsSection? = nil
     var showsScheduleDecisions = false
     var linePicker: PhoneLineMenu? = nil
     var lineFiltered = false
 
     @Environment(\.appLocale) private var appLocale
+    @State private var allQuotes = false
 
     /// #306: the work, not the page. Counting the rows meant a member 60
     /// conversations behind read "20 things need you", and the queue looked
@@ -660,14 +677,17 @@ struct ForYouList: View {
                 if let linePicker {
                     linePicker
                 }
-                // #310: only while the carriers have it. Above the queue
-                // because during the wait the queue is empty by definition —
-                // texting is what fills it, and that has not started yet.
-                WhileYouWait(
-                    company: company,
-                    onOpenContacts: onOpenContacts,
-                    onOpenSettings: onOpenSettings
-                )
+                Group {
+                    WorkspaceInvitesCard(invites: invites, onJoin: onJoinInvite)
+                    // #310: only while the carriers have it. Above the queue
+                    // because during the wait the queue is empty by definition —
+                    // texting is what fills it, and that has not started yet.
+                    WhileYouWait(
+                        company: company,
+                        onOpenContacts: onOpenContacts,
+                        onOpenSettings: onOpenSettings
+                    )
+                }
                 if let scheduleDecisions {
                     // With nothing to decide it still loads, so it takes back its gap.
                     scheduleDecisions
@@ -831,6 +851,7 @@ struct ForYouList: View {
         case "unassigned": return hasTriage
         case "waiting": return !forYou.waiting_on_you.isEmpty
         case "tasks": return !forYou.my_tasks.isEmpty
+        case "money_owed": return moneyOwed?.data.isEmpty == false
         case "outstanding_quotes": return !waitingQuotes.isEmpty
         case "recent_calls": return hasRecentCalls
         default: return true
@@ -887,6 +908,7 @@ struct ForYouList: View {
         case "unassigned": triageSection
         case "waiting": waitingSection
         case "tasks": tasksSection
+        case "money_owed": moneyOwedSection
         case "outstanding_quotes": outstandingQuotesSection
         case "recent_calls": recentCallsBody
         case "response_time":
@@ -1244,13 +1266,22 @@ struct ForYouList: View {
         }
     }
 
-    /// #287: a morning's worth. The rest is the thread list's job.
+    @ViewBuilder
+    private var moneyOwedSection: some View {
+        if let moneyOwed, !moneyOwed.data.isEmpty {
+            MoneyOwedSection(
+                owed: moneyOwed,
+                changer: paymentChanger,
+                onOpenConversation: onOpenConversation
+            )
+        }
+    }
+
+    /// #287: a morning's worth, until somebody asks for the rest.
     private var waitingQuotes: [Quote] {
-        Array(
-            outstandingQuotes
-                .sorted { ($0.sent_at ?? "\u{FFFF}") < ($1.sent_at ?? "\u{FFFF}") }
-                .prefix(6)
-        )
+        let everyQuote = outstandingQuotes
+            .sorted { ($0.sent_at ?? "\u{FFFF}") < ($1.sent_at ?? "\u{FFFF}") }
+        return allQuotes ? everyQuote : Array(everyQuote.prefix(6))
     }
 
     /// #287 — the quotes nobody has answered yet, above the call history.
@@ -1275,34 +1306,24 @@ struct ForYouList: View {
                     ForEach(Array(waitingQuotes.enumerated()), id: \.element.id) {
                         index, quote in
                         if index > 0 { RowDivider() }
-                        let amount = quote.amountLabel(locale: appLocale)
                         OutstandingQuoteRow(
                             quote: quote,
-                            amount: amount,
+                            sending: remindingQuote == quote.id,
                             onTap: { onOpenConversation(quote.conversation_id) },
-                            chased: chasedQuotes?.contains(quote.id),
-                            onChase: {
-                                // The note is what makes the reminder actionable
-                                // three days later: "Chase this" is a chore, and
-                                // "Chase the $450 quote — replace the water
-                                // heater" is a job.
-                                onChaseQuote(
-                                    quote,
-                                    String(
-                                        AppStrings.translate(
-                                            appLocale,
-                                            "quotes.chaseNote",
-                                            [
-                                                "amount": amount,
-                                                "description": quote.description,
-                                            ]
-                                        ).prefix(SnoozeTiming.noteMax)
-                                    )
-                                )
-                            },
-                            chaseLabel: AppStrings.translate(appLocale, "quotes.chase"),
-                            chasingLabel: AppStrings.translate(appLocale, "quotes.chasing")
+                            onRemind: { onRemindQuote(quote) }
                         )
+                    }
+                    if outstandingQuotes.count > waitingQuotes.count {
+                        RowDivider()
+                        Button(
+                            AppStrings.translate(
+                                appLocale, "quotes.showAll", ["count": String(outstandingQuotes.count)]
+                            )
+                        ) { allQuotes = true }
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
                     }
                 }
             }
@@ -1365,61 +1386,69 @@ struct ForYouList: View {
     }
 }
 
-/// One recent call: direction/outcome glyph, contact-or-number, relative
-/// time. Amber only for the actionable inbound miss (calm system); tappable
-/// into the conversation only when one exists.
-/// One unanswered quote: what it is worth, what it is for, and how long it has
-/// been waiting.
-///
-/// The AGE, not the deadline. "Sent 9 days ago" is the fact that decides whether
-/// to chase; the deadline is only the reason the row will vanish on its own.
+/// One unanswered quote: who it is for, the work, what it is worth and when it
+/// went out. "Send a reminder" texts the customer (D221).
 private struct OutstandingQuoteRow: View {
     let quote: Quote
-    let amount: String
+    let sending: Bool
     let onTap: @MainActor () -> Void
-    /// True once chased; NIL when this member cannot chase at all.
-    let chased: Bool?
-    let onChase: @MainActor () -> Void
-    let chaseLabel: String
-    let chasingLabel: String
+    let onRemind: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    private var name: String? {
+        guard let contact = quote.contact else { return nil }
+        if let name = contact.name, !name.isBlank { return name }
+        return formatPhone(contact.phone_e164)
+    }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(amount)
-                .font(.golos(13, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(BrandColor.ink)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-            Text(quote.description)
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted500)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Spacer(minLength: 4)
-            if let sent = quote.sent_at {
-                Text(relativeTime(sent))
-                    .exactTime(sent)
-                    .font(.golos(11))
-                    .monospacedDigit()
-                    .foregroundStyle(BrandColor.muted300)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            if let chased {
-                if chased {
-                    Text(chasingLabel)
-                        .font(.golos(11.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.muted400)
-                        .fixedSize(horizontal: true, vertical: false)
-                } else {
-                    Button(chaseLabel, action: onChase)
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .fixedSize(horizontal: true, vertical: false)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let name {
+                        Text(name)
+                            .font(.golos(13, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                            .lineLimit(1)
+                    }
+                    Text(quote.description)
+                        .font(.golos(13))
+                        .foregroundStyle(BrandColor.muted500)
+                        .lineLimit(2)
                 }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(quote.amountLabel(locale: appLocale))
+                        .font(.golos(13, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(BrandColor.ink)
+                    // The age, not the deadline: it decides whether to chase.
+                    if let sent = quote.sent_at {
+                        Text(relativeTime(sent))
+                            .exactTime(sent)
+                            .font(.golos(11))
+                            .monospacedDigit()
+                            .foregroundStyle(BrandColor.muted500)
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            if quote.allowed_actions?.contains("remind") == true {
+                Button(
+                    AppStrings.translate(appLocale, sending ? "quotes.sending" : "quotes.remind"),
+                    action: onRemind
+                )
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .disabled(sending)
+            } else if quote.reminded_at != nil {
+                Text(AppStrings.translate(appLocale, "quotes.reminded"))
+                    .font(.golos(12))
+                    .foregroundStyle(BrandColor.muted500)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -1427,6 +1456,9 @@ private struct OutstandingQuoteRow: View {
     }
 }
 
+/// One recent call: direction/outcome glyph, contact-or-number, relative
+/// time. Amber only for the actionable inbound miss (calm system); tappable
+/// into the conversation only when one exists.
 private struct RecentCallRow: View {
     @Environment(\.appLocale) private var appLocale
     let call: Call
@@ -1698,8 +1730,8 @@ private func previewCall(
             ),
         ]),
         outstandingQuotes: [],
-        chasedQuotes: [],
-        onChaseQuote: { _, _ in },
+        remindingQuote: nil,
+        onRemindQuote: { _ in },
         // #239: nil report — the preview shows the "working it out" state.
         responseTime: nil,
         responseDays: 30,
@@ -1743,8 +1775,8 @@ private func previewCall(
         onAnswerSpamReview: { _, _ in },
         recentCalls: .failed("Something went wrong."),
         outstandingQuotes: [],
-        chasedQuotes: [],
-        onChaseQuote: { _, _ in },
+        remindingQuote: nil,
+        onRemindQuote: { _ in },
         // #239: nil report — the preview shows the "working it out" state.
         responseTime: nil,
         responseDays: 30,
@@ -1807,8 +1839,8 @@ private func previewCall(
         onAnswerSpamReview: { _, _ in },
         recentCalls: .ready([]),
         outstandingQuotes: [],
-        chasedQuotes: [],
-        onChaseQuote: { _, _ in },
+        remindingQuote: nil,
+        onRemindQuote: { _ in },
         // #239: nil report — the preview shows the "working it out" state.
         responseTime: nil,
         responseDays: 30,

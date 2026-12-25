@@ -301,6 +301,12 @@ describe("deriveRegistrationUiState — every §4.4 registration status", () => 
     ).toEqual({ kind: "rejected", reason: "Website unreachable" });
   });
 
+  it("a campaign the carriers stopped is not in review", () => {
+    expect(deriveRegistrationUiState(input({ campaign: row({ status: "suspended" }) }))).toEqual({
+      kind: "suspended",
+    });
+  });
+
   it("rejected brand → rejected too", () => {
     expect(
       deriveRegistrationUiState(

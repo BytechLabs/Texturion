@@ -205,7 +205,7 @@ internal fun TaskActivity(
     }
 }
 
-/** Something a person wrote. A comment can be changed or taken back; a note belongs to its thread. */
+/** Something a person wrote, which they can change or take back. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TaskNote(
@@ -218,6 +218,7 @@ internal fun TaskNote(
     saves: CoroutineScope,
     companyId: String,
     taskId: String,
+    onDelete: suspend () -> Unit,
     onChanged: () -> Unit,
     onError: (String) -> Unit,
     references: ReferenceSource?,
@@ -274,7 +275,7 @@ internal fun TaskNote(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SecondaryButton(
                         enabled = !saving && (editing.isNotBlank() || item.attachments.isNotEmpty()),
-                        onClick = { change { mutations.editComment(companyId, taskId, item.id, editing.trim()) } },
+                        onClick = { change { mutations.changeWords(companyId, taskId, item, editing.trim()) } },
                         compact = true,
                     ) { Text(t("contactsTasks.commentSave")) }
                     SecondaryButton(compact = true, onClick = { draft = null }) { Text(t("common.cancel")) }
@@ -302,7 +303,7 @@ internal fun TaskNote(
                         if (action == EDIT) {
                             draft = item.body.orEmpty()
                         } else {
-                            change { mutations.deleteComment(companyId, taskId, item.id) }
+                            change(onDelete)
                         }
                     },
                 )
