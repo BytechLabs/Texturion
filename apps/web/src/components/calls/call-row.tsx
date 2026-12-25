@@ -249,7 +249,7 @@ function VoicemailIntakeSetup() {
   if (role !== "owner" || settings.data?.voicemail_intake !== false) return null;
   return (
     <Link href="/settings/ai#ai-intake" className="inline-flex min-h-8 items-center text-xs font-medium text-primary underline">
-      {t("appShell.aiIntakeLabel")}
+      {t("shell.louIntakeName")}
     </Link>
   );
 }

@@ -30,155 +30,17 @@ package com.loonext.android.core.i18n
  */
 object SettingsStrings : AppStrings.Section {
     override val en: Map<String, String> =
-        AI_EN + CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN + HELP_EN +
+        CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN + HELP_EN +
             SUPPORT_EN + DELETE_ACCOUNT_EN + EMERGENCY_EN + DEVICES_EN +
             HOURS_EN + CALLING_EN + HELD_EN + HOLD_COPY_EN + REGISTRATION_EN +
             BILLING_EN + LEAD_SOURCES_EN + SIGN_IN_EN
 
     override val frCA: Map<String, String> =
-        AI_FR + CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR + HELP_FR +
+        CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR + HELP_FR +
             SUPPORT_FR + DELETE_ACCOUNT_FR + EMERGENCY_FR + DEVICES_FR +
             HOURS_FR + CALLING_FR + HELD_FR + HOLD_COPY_FR + REGISTRATION_FR +
             BILLING_FR + LEAD_SOURCES_FR + SIGN_IN_FR
 }
-
-// ---------------------------------------------------------------------------
-// Settings → AI (#214, #247, #367, #507)
-// ---------------------------------------------------------------------------
-
-/**
- * The thresholds ride in as `{messages}` and `{days}` rather than being spelled
- * out, for the reason the Kotlin they came from gives: a number in settings copy
- * that disagrees with the rule is how somebody learns not to trust the settings
- * screen. The French has to interpolate the same two or the sentence promises a
- * rule with no number in it — which `AppStringsTest` checks in both languages.
- */
-private val AI_EN = mapOf(
-    "settings.aiIntro" to
-        "Let the app pre-fill task details from a message. Every suggestion is " +
-        "yours to review and edit before you save — nothing is sent or applied " +
-        "on its own.",
-    "settings.aiTaskCard" to "When you make a task from a message",
-    "settings.aiSuggestAddress" to "Suggest an address",
-    "settings.aiSuggestAddressHelp" to
-        "Read a job location out of the message (or fall back to the contact's " +
-        "address) and pre-fill the task's address. It shows where each part came " +
-        "from; you can edit or clear it before saving.",
-    "settings.aiSuggestDue" to "Suggest a due date & time",
-    "settings.aiSuggestDueHelp" to
-        "Turn phrases like \"tomorrow at 2pm\" or \"next Tuesday\" into a due date " +
-        "in your workspace's timezone. Always editable before you save.",
-    "settings.aiBusinessCard" to "What Lou knows about your business",
-    "settings.aiBusinessHelp" to
-        "One sentence, in your words. Without it Lou will not say what your " +
-        "business does, because anything it said would be guesswork. With it, " +
-        "drafts can answer \"do you do X?\" honestly.",
-    "settings.aiBusinessPlaceholder" to
-        "We paint houses and do small renovations in Calgary.",
-    "settings.aiBusinessCount" to "{count} / {max}",
-    "settings.aiThreadCard" to "When you open a long conversation",
-    "settings.aiCatchUp" to "Let Lou catch you up",
-    "settings.aiCatchUpHelp" to
-        "On a conversation of {messages} messages or more — or a shorter one nobody has " +
-        "touched in {days} days — offer a short catch-up: what they asked, what " +
-        "you said, what is still open. Lou reads the conversation to write it, " +
-        "and every line quotes a real message you can tap straight to. It is only " +
-        "ever offered, never automatic, and it changes nothing about which " +
-        "conversations you see or the order they come in.",
-    "settings.aiReplyCard" to "When you reply to a customer",
-    "settings.aiDraftReplies" to "Let Lou draft replies",
-    "settings.aiDraftRepliesHelp" to
-        "Offer a few short replies you can edit before sending, drawn from the " +
-        "conversation so far. Start typing and they finish what you started instead.",
-    "settings.aiWrapUpCard" to "After you hang up",
-    "settings.aiWrapUp" to "Let Lou write down your wrap-up",
-    "settings.aiWrapUpHelp" to
-        "Hold the microphone in the note box and say what was agreed — the quote, " +
-        "the promise, the next step. Lou writes your words down for you to check " +
-        "and post as an internal note. It hears only you, on your own phone, " +
-        "after the call has ended: never the call and never the customer. The " +
-        "recording is deleted as soon as the words come back, and nothing is " +
-        "posted until you post it.",
-    "settings.aiVoicemailCard" to "When someone leaves a voicemail",
-    "settings.aiTranscribe" to "Let Lou write voicemails down",
-    "settings.aiTranscribeHelp" to
-        "Show what a voicemail says next to the recording, so you can read it " +
-        "when playing it isn't an option. The recording is always kept either way.",
-    "settings.aiVoicemailIntake" to "Pull the request out of a voicemail",
-    "settings.aiVoicemailIntakeHelp" to
-        "Lou reads the transcript and shows what the caller wanted and where, " +
-        "above the recording. Your greeting is untouched — if you want callers to " +
-        "say the address, ask them for it in your own greeting. Nothing books " +
-        "anything and nobody is put through a menu.",
-    "settings.aiReadOnly" to "Only owners and admins can change these.",
-)
-
-private val AI_FR = mapOf(
-    "settings.aiIntro" to
-        "Laissez l'application pré-remplir les détails d'une tâche à partir d'un " +
-        "texto. Chaque suggestion vous revient : vous la vérifiez et la modifiez " +
-        "avant d'enregistrer — rien n'est envoyé ni appliqué tout seul.",
-    "settings.aiTaskCard" to "Quand vous créez une tâche à partir d'un texto",
-    "settings.aiSuggestAddress" to "Suggérer une adresse",
-    "settings.aiSuggestAddressHelp" to
-        "Repère le lieu des travaux dans le texto (ou reprend l'adresse du client) " +
-        "et pré-remplit l'adresse de la tâche. L'application indique d'où vient " +
-        "chaque élément ; vous pouvez le modifier ou l'effacer avant d'enregistrer.",
-    "settings.aiSuggestDue" to "Suggérer une date et une heure d'échéance",
-    "settings.aiSuggestDueHelp" to
-        "Transforme des formules comme « demain à 14 h » ou « mardi prochain » en " +
-        "date d'échéance, dans le fuseau horaire de votre espace de travail. " +
-        "Toujours modifiable avant d'enregistrer.",
-    "settings.aiBusinessCard" to "Ce que Lou sait de votre entreprise",
-    "settings.aiBusinessHelp" to
-        "Une phrase, dans vos mots. Sans elle, Lou ne dira pas ce que votre " +
-        "entreprise fait, parce que tout ce qu'il en dirait serait une " +
-        "supposition. Avec elle, les brouillons peuvent répondre honnêtement à " +
-        "« faites-vous ceci ? ».",
-    "settings.aiBusinessPlaceholder" to
-        "Nous peignons des maisons et faisons de petites rénovations à Calgary.",
-    "settings.aiBusinessCount" to "{count} / {max}",
-    "settings.aiThreadCard" to "Quand vous ouvrez une longue conversation",
-    "settings.aiCatchUp" to "Laisser Lou vous résumer la conversation",
-    "settings.aiCatchUpHelp" to
-        "Dans une conversation de {messages} textos ou plus — ou une plus courte à " +
-        "laquelle personne n'a touché depuis {days} jours — propose un court " +
-        "résumé : ce que le client a demandé, ce que vous avez répondu, ce qui " +
-        "reste en suspens. Lou lit la conversation pour l'écrire, et chaque ligne " +
-        "cite un vrai texto que vous pouvez ouvrir d'une touche. Ce n'est jamais " +
-        "qu'une proposition, jamais automatique, et cela ne change rien aux " +
-        "conversations que vous voyez ni à leur ordre.",
-    "settings.aiReplyCard" to "Quand vous répondez à un client",
-    "settings.aiDraftReplies" to "Laisser Lou rédiger des réponses",
-    "settings.aiDraftRepliesHelp" to
-        "Propose quelques réponses courtes que vous pouvez modifier avant " +
-        "l'envoi, tirées de la conversation jusqu'ici. Commencez à écrire et " +
-        "elles termineront plutôt ce que vous avez commencé.",
-    "settings.aiWrapUpCard" to "Après avoir raccroché",
-    "settings.aiWrapUp" to "Laisser Lou écrire votre compte rendu",
-    "settings.aiWrapUpHelp" to
-        "Maintenez le microphone dans la boîte de note et dites ce qui a été " +
-        "convenu : le devis, la promesse, la prochaine étape. Lou met vos mots par " +
-        "écrit pour que vous les vérifiiez et les publiiez en note interne. Il " +
-        "n'entend que vous, sur votre propre téléphone, une fois l'appel terminé : " +
-        "jamais l'appel et jamais le client. L'enregistrement est supprimé dès que " +
-        "les mots reviennent, et rien n'est publié tant que vous ne le publiez pas.",
-    "settings.aiVoicemailCard" to "Quand quelqu'un laisse un message vocal",
-    "settings.aiTranscribe" to "Laisser Lou mettre les messages vocaux par écrit",
-    "settings.aiTranscribeHelp" to
-        "Affiche le contenu d'un message vocal à côté de l'enregistrement, pour " +
-        "que vous puissiez le lire quand l'écouter n'est pas possible. " +
-        "L'enregistrement est conservé dans tous les cas.",
-    "settings.aiVoicemailIntake" to "Dégager la demande d'un message vocal",
-    "settings.aiVoicemailIntakeHelp" to
-        "Lou lit la transcription et affiche ce que l'appelant voulait et où, " +
-        "au-dessus de l'enregistrement. Votre message d'accueil reste intact — si " +
-        "vous voulez que les appelants donnent l'adresse, demandez-la dans votre " +
-        "propre message d'accueil. Rien n'est réservé et personne n'est renvoyé à " +
-        "un menu.",
-    "settings.aiReadOnly" to
-        "Seuls les propriétaires et les administrateurs peuvent modifier ces réglages.",
-)
 
 // ---------------------------------------------------------------------------
 // Settings → Hours → closed dates (#402)

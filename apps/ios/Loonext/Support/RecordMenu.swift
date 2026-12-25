@@ -104,7 +104,7 @@ func recordActionSymbol(_ id: String) -> String {
     case "open": return "arrow.up.right.square"
     case "mark-read": return "envelope.open"
     case "mark-unread": return "envelope.badge"
-    case "catch-up": return "sparkles"
+    case "catch-up": return "circle.dotted"
     case "assign": return "person.badge.plus"
     case "close": return "checkmark"
     case "reopen": return "arrow.uturn.backward"
