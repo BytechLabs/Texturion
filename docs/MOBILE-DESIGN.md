@@ -56,15 +56,14 @@ image.
   1px `#F0F0E8` dividers (`outlineVariant`), row padding ~11–12dp v / 16dp h.
 - **Screens**: radius-30 world (sheets use `extraLarge`); page padding 18dp.
 - **Nav**: floating ink pill, 66dp tall, 14dp inset, radius pill; slots
-  For you (bolt) · Inbox (tray) · Tasks (checklist) · Lou (sparkles) · More (ellipsis).
+  For you (bolt) · Inbox (tray) · Tasks (checklist) · Lou (ring of dots) · More (ellipsis).
   Active slot = 46dp paper circle w/ ink icon; idle = paper @ 52%; coral dot on
   For you and More indicates items needing attention. Content fades out behind
   the pill (130dp gradient). Icons carry accessible names. Use dots for badges.
 - Inbox shares one number across the inbox, Scheduled, Calls and
   Voicemail. The Scheduled entry is labeled under Inbox. Press and hold the
-  displayed number to copy it. Planner opens from Tasks. Lou
-  starts at the workspace level and Activity has its own line filter. More opens a sheet over the current
-  screen with profile, workspace switching, Notifications, Contacts, Trash,
+  displayed number to copy it. Planner opens from Tasks.
+  More opens a sheet over the current screen with profile, workspace switching, Notifications, Contacts, Trash,
   Settings and Sign out.
 - **Icon buttons**: 44dp paper circles w/ 17dp stroke icons, subtle shadow.
 - **FABs**: 54dp ink circle (compose = pencil, right 18dp, above nav).

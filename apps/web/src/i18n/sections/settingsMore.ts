@@ -523,8 +523,6 @@ export const settingsMoreEn = {
   rejectionCarrierSaid: "The carrier said: {reason}",
   rejectionTakeMeToIt: "Take me to it",
   rejectionGetHelp: "Get help from us",
-  rejectionMailSubjectPort: "My number transfer keeps getting rejected",
-  rejectionMailSubjectRegistration: "My registration keeps getting rejected",
 
   /* Giving a number up for good (#523) */
   releaseTitle: "Release {number}?",
@@ -683,7 +681,7 @@ export const settingsMoreEn = {
   navTemplates: "Templates & tags",
   navTemplatesDesc: "Saved replies, and the tags your work is filed under",
   navAi: "Lou",
-  navAiDesc: "Pre-fill task address and due date from messages",
+  navAiDesc: "What Lou drafts and fills in for you",
   navUsage: "Usage",
   navUsageDesc: "Fair use and the spending cap you control",
   navBilling: "Billing",
@@ -1633,10 +1631,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   rejectionCarrierSaid: "Le fournisseur a dit : {reason}",
   rejectionTakeMeToIt: "Amenez-moi au champ",
   rejectionGetHelp: "Obtenir de l'aide",
-  rejectionMailSubjectPort:
-    "Mon transfert de numéro est refusé chaque fois",
-  rejectionMailSubjectRegistration:
-    "Mon inscription est refusée chaque fois",
 
   releaseTitle: "Libérer le {number} ?",
   releaseTypeToConfirm: "Tapez {number} pour confirmer",
@@ -1796,9 +1790,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   navTemplatesDesc:
     "Réponses enregistrées, et les étiquettes qui classent votre travail",
   navAi: "Lou",
-  navAiDesc:
-    "Pré-remplir l'adresse et la date d'échéance d'une tâche à partir des " +
-    "messages",
+  navAiDesc: "Ce que Lou rédige et remplit pour vous",
   navUsage: "Utilisation",
   navUsageDesc: "Utilisation raisonnable et le plafond de dépenses que vous contrôlez",
   navBilling: "Facturation",

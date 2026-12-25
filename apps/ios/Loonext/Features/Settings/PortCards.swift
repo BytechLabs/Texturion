@@ -224,7 +224,8 @@ struct PortCard: View {
                         guard canManage else { return }
                         focusField = field
                         fixing = true
-                    }
+                    },
+                    helpScope: scope
                 )
                 .padding(.top, 8)
             }

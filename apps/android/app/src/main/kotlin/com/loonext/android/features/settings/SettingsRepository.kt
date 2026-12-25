@@ -3,6 +3,7 @@ package com.loonext.android.features.settings
 import com.loonext.android.core.roles.SelfDowngrade
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.auth.await
+import com.loonext.android.core.diag.RecentErrors
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.AcceptedInvite
 import com.loonext.android.core.model.BillingModules
@@ -42,6 +43,7 @@ import com.loonext.android.core.model.CreateApiKeyBody
 import com.loonext.android.core.model.MintedApiKey
 import com.loonext.android.core.model.CreateWebhookEndpointBody
 import com.loonext.android.core.model.MintedWebhookSecret
+import com.loonext.android.core.model.SupportReceipt
 import com.loonext.android.core.model.UpdateWebhookEndpointBody
 import com.loonext.android.core.model.WebhookDeliveryList
 import com.loonext.android.core.model.WebhookEndpointEnvelope
@@ -51,8 +53,10 @@ import com.loonext.android.core.model.WidgetKey
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.Request
@@ -101,6 +105,18 @@ class SettingsRepository(
     /** PATCH /v1/company — returns the updated scalar columns as a view. */
     suspend fun updateCompany(companyId: String, patch: JsonObject): CompanyView =
         api.patch("/v1/company", patch, companyId = companyId)
+
+    /** Writes to us, and answers with the address our reply goes to. */
+    suspend fun sendSupportMessage(companyId: String, message: String, about: String?): String {
+        val body = buildJsonObject {
+            put("message", message)
+            if (about != null) put("about", about)
+            put("platform", "android")
+            put("app_version", BuildConfig.VERSION_NAME)
+            putJsonArray("recent_errors") { RecentErrors.recentLines().forEach { add(it) } }
+        }
+        return api.post<SupportReceipt, JsonObject>("/v1/support", body, companyId = companyId).reply_to
+    }
 
     // -- #232 website widget -------------------------------------------------
 

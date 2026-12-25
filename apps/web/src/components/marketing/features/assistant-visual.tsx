@@ -19,8 +19,9 @@
 import { assistantCopy } from '@/i18n/marketing/assistant';
 import type { AssistantCopy } from '@/i18n/marketing/assistant';
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { Send, Sparkle } from "lucide-react";
+import { Send } from "lucide-react";
 
+import { LouIcon } from "@/components/ui/lou-icon";
 import { cn } from "@/lib/utils";
 
 /** The customer text Lou is answering, so the draft has something to be about. */
@@ -58,7 +59,7 @@ export function AssistantVisual({
             aria-hidden
             className="grid size-[18px] place-items-center rounded-full bg-app-tint text-app-olive-deep"
           >
-            <Sparkle className="size-2.5" strokeWidth={2.5} />
+            <LouIcon className="size-2.5" />
           </span>
           <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-app-muted-2">
             {copy.visualDraftedBy}

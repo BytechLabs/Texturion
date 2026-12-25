@@ -83,7 +83,7 @@ export function ReplySuggestionChips({
         <p className="mt-1.5 px-0.5 text-[11px] text-muted-foreground">
           {t("thread.louDoesntKnowYou")}{" "}
           <Link
-            href="/settings/ai"
+            href="/settings/ai#ai-business"
             className="font-medium text-app-olive underline-offset-4 hover:underline"
           >
             {t("thread.tellLouLink")}
