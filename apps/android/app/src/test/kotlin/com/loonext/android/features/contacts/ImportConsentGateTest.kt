@@ -150,7 +150,7 @@ class ImportConsentGateTest {
         // names — only the spelling of the sentence has.
         val counts = tab
             .substringAfter(""""contactsTasks.importFinished"""")
-            .substringBefore("""joinToString(" · ")""")
+            .substringBefore("""joinToString(", ")""")
         assertFalse(
             "the refusal count must stay OUT of the imported/updated/skipped " +
                 "line — those rows are already inside `imported` (#248)",

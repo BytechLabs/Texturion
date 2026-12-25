@@ -408,7 +408,7 @@ private fun FilesList(
                         listOfNotNull(
                             gallerySizeLabel(item.size_bytes),
                             time(item.created_at).takeIf { it.isNotEmpty() },
-                        ).joinToString(" · ")
+                        ).joinToString(", ")
                     }
                     Text(
                         meta.visible,
