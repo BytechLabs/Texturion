@@ -2,6 +2,8 @@ package com.loonext.android.features.settings
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -116,6 +118,9 @@ class RemoveMemberDialogTest {
     private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun remove(): String? {
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasText("Remove") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Remove").performClick()
         return removals.poll(30, TimeUnit.SECONDS)
     }
@@ -143,7 +148,6 @@ class RemoveMemberDialogTest {
     fun `nothing is asked about somebody with no open work`() {
         holdings = MockResponse(body = """{"conversations":0,"tasks":0}""")
         open()
-        compose.waitUntil(30_000) { server.requestCount > 0 }
         assertEquals("DELETE /v1/members/m-sam reassign_to=ana", remove())
         assertEquals(false, shows("Ana (you)"))
     }
