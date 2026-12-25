@@ -527,7 +527,7 @@ portingRoutes.post("/", requireCapability("numbers.manage"), async (c) => {
       "validation_failed",
       portability.notPortableReason
         ? `We can't transfer this number: ${portability.notPortableReason}`
-        : "We can't transfer this number — the carrier reports it isn't portable.",
+        : "We can't transfer this number. The carrier reports it isn't portable.",
       { key: "apiRefusals.portCarrierRefused" },
     );
   }
@@ -535,7 +535,7 @@ portingRoutes.post("/", requireCapability("numbers.manage"), async (c) => {
     return errorResponse(
       c,
       "validation_failed",
-      "This is a wireless number — the port-out PIN / passcode from your current carrier is required to transfer it.",
+      "This is a wireless number. The port-out PIN / passcode from your current carrier is required to transfer it.",
       { key: "apiRefusals.portWirelessPinRequired" },
     );
   }
@@ -822,7 +822,7 @@ portingRoutes.put("/:id/documents", requireCapability("numbers.manage"), async (
     return errorResponse(
       c,
       "subscription_inactive",
-      "Documents can be uploaded once your subscription is active — you'll finish payment first, then upload the LOA and bill.",
+      "Documents can be uploaded once your subscription is active. You'll finish payment first, then upload the LOA and bill.",
     );
   }
 
