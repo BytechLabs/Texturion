@@ -34,7 +34,6 @@ enum ApiKeysStrings {
             "apiKeys.capReached":
                 "You've reached the limit of {count} active keys. Switch one off to create "
                 + "another.",
-            "apiKeys.loadFailed": "Couldn't load your keys. Try again.",
             "apiKeys.scopesCount": "Can do {count} things",
             "apiKeys.lastUsed": "Last used {when}",
             "apiKeys.neverUsed": "Never used",
@@ -99,7 +98,6 @@ enum ApiKeysStrings {
             "apiKeys.capReached":
                 "Vous avez atteint la limite de {count} clés actives. Désactivez-en une "
                 + "pour en créer une autre.",
-            "apiKeys.loadFailed": "Impossible de charger vos clés. Réessayez.",
             "apiKeys.scopesCount": "Peut faire {count} choses",
             "apiKeys.lastUsed": "Dernière utilisation {when}",
             "apiKeys.neverUsed": "Jamais utilisée",
