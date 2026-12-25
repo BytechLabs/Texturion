@@ -1230,8 +1230,7 @@ private let settingsMoreIosHelpFr: [String: String] = [
 
 private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionAi": "Lou",
-    "settingsMore.sectionAiBlurb":
-        "Loonext's assistant: drafts replies and fills in task details",
+    "settingsMore.sectionAiBlurb": "What Lou drafts and fills in for you",
     "settingsMore.sectionBilling": "Billing",
     "settingsMore.sectionBillingBlurb": "Plan, payment, and invoices",
     "settingsMore.sectionCalling": "Calling",
@@ -1316,9 +1315,7 @@ private let settingsMoreIosHomeEn: [String: String] = [
 
 private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionAi": "Lou",
-    "settingsMore.sectionAiBlurb":
-        "L'assistant de Loonext : rédige des réponses et remplit les "
-        + "détails des tâches",
+    "settingsMore.sectionAiBlurb": "Ce que Lou rédige et remplit pour vous",
     "settingsMore.sectionBilling": "Facturation",
     "settingsMore.sectionBillingBlurb": "Forfait, paiement et factures",
     "settingsMore.sectionCalling": "Appels",

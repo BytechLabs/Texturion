@@ -194,7 +194,6 @@ export const settingsEn = {
   aiUsageBarAria: "{label}: {used} of {cap} used this month",
   aiUsageBarAriaOff: "{label}: turned off",
   aiUsageNearCap: "Close to this month’s limit. It resets on the 1st.",
-  aiUsageNoOutcomes: "Nothing recorded yet about whether these got used.",
 
   /* Cancelling (#277).
 
@@ -843,8 +842,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   aiUsageBarAriaOff: "{label} : désactivé",
   aiUsageNearCap:
     "Proche de la limite de ce mois-ci. Elle est réinitialisée le 1er.",
-  aiUsageNoOutcomes:
-    "Rien n'a encore été enregistré sur l'usage qui en a été fait.",
 
   cancelTitle: "Annuler",
   cancelPortalFailed:
