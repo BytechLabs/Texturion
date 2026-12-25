@@ -236,7 +236,9 @@ marketingRoutes.post("/marketing/unsubscribe", async (c) => {
     key: `unsubscribe:${callerNetwork(c)}`,
   });
   if (permit?.success === false) {
-    return errorResponse(c, "rate_limited", "Too many requests. Try again in a minute.");
+    return errorResponse(c, "rate_limited", "Too many tries. Wait a minute and try again.", {
+      key: "apiRefusals.tooManyTries",
+    });
   }
 
   const { data, error } = await getDb(env).rpc("api_marketing_unsubscribe", {
