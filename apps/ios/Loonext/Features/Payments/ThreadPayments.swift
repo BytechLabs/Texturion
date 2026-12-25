@@ -372,7 +372,7 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
     var line = MoneyLine(
         id: request.id,
         rank: state == .disputed ? 0 : (owed || state == .requested ? 2 : 6),
-        symbol: paymentSymbol(state),
+        symbol: wasReminded(request) ? "bell" : paymentSymbol(state),
         tone: paymentTone(state),
         title: owed || state == .requested
             ? t("payments.owes", ["amount": amount])
@@ -423,6 +423,11 @@ private func paymentTone(_ state: PaymentRequestState) -> MoneyLine.Tone {
 }
 
 /// What the title leaves out: how it was paid, what went back, that they were reminded.
+/// Reminded, and too soon to do it again.
+private func wasReminded(_ request: PaymentRequest) -> Bool {
+    request.can("mark_paid") && request.reminded_at != nil && !request.can("remind")
+}
+
 private func paymentNote(_ request: PaymentRequest, locale: String?) -> String {
     switch request.resolvedState {
     case .paid:
@@ -436,7 +441,7 @@ private func paymentNote(_ request: PaymentRequest, locale: String?) -> String {
     case .disputed:
         return AppStrings.translate(locale, "payments.disputedNote") + " "
     default:
-        guard request.reminded_at != nil, !request.can("remind") else { return "" }
+        guard wasReminded(request) else { return "" }
         return AppStrings.translate(locale, "quotes.reminded") + ", "
     }
 }

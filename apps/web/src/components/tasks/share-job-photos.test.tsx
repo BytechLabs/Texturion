@@ -60,10 +60,10 @@ function choose(name: string) {
 }
 
 describe("giving a customer their photos", () => {
-  it("texts them in one press, then says until when the link works", async () => {
+  it("texts them in one press, then says so", async () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Text the photos to Maria" }));
-    await screen.findByText("Shared until Aug 8, 2026");
+    await screen.findByText("Texted to Maria");
     expect(apiFetch).toHaveBeenCalledWith("/v1/tasks/t-1/photos/send", { method: "POST", companyId: "c-1" });
     expect(toast.success).toHaveBeenCalledWith("Photos sent.");
     expect(screen.queryByRole("button", { name: "Text the photos to Maria" })).toBeNull();
@@ -84,14 +84,14 @@ describe("giving a customer their photos", () => {
   it("turns off a link somebody made on an earlier visit", async () => {
     show({ photo_share: { expires_at: UNTIL, text: "sent" } });
     choose("Stop sharing");
-    await waitFor(() => expect(screen.queryByText(/Shared until/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Texted to/)).toBeNull());
     expect(apiFetch).toHaveBeenCalledWith("/v1/tasks/t-1/photos/share", { method: "DELETE", companyId: "c-1" });
   });
 
   it("keeps the button for a link nobody texted, and says a text that didn't arrive", () => {
     show({ photo_share: { expires_at: UNTIL, text: null } });
     expect(screen.getByRole("button", { name: "Text the photos to Maria" })).toBeInstanceOf(Element);
-    expect(screen.queryByText(/Shared until|delivered/)).toBeNull();
+    expect(screen.queryByText(/Texted to|delivered/)).toBeNull();
     cleanup();
     show({ photo_share: { expires_at: UNTIL, text: "failed" } });
     expect(screen.getByText("The photos weren't delivered.")).toBeInstanceOf(Element);

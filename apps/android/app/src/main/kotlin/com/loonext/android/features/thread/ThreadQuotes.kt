@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
@@ -425,9 +426,10 @@ internal fun quoteLine(
         ).forEach { action -> add(LineAction(t(action.label)) { onDecision(action) }) }
         if (allowed("delete")) add(LineAction(t("quotes.deleteDraft"), destructive = true, onSelect = onDelete))
     }
+    val reminded = open && quote.reminded_at != null && !allowed("remind")
     val state = when {
         booked -> "quotes.booked"
-        open && quote.reminded_at != null && !allowed("remind") -> "quotes.reminded"
+        reminded -> "quotes.reminded"
         else -> QUOTE_STATUS_KEYS[status] ?: "quotes.statusDraft"
     }
     return MoneyLine(
@@ -439,6 +441,7 @@ internal fun quoteLine(
             else -> 5
         },
         icon = when {
+            reminded -> Icons.Outlined.Notifications
             booked -> Icons.Outlined.EventAvailable
             status == QuoteStatus.SENT -> Icons.Outlined.Schedule
             status == QuoteStatus.VIEWED -> Icons.Outlined.Visibility

@@ -515,12 +515,13 @@ func quoteLine(
 
     var state = QuoteStatus.keys[status] ?? "quotes.statusDraft"
     if isBooked { state = "quotes.booked" }
-    if isOpen, quote.reminded_at != nil, !allowed("remind") { state = "quotes.reminded" }
+    let isReminded = isOpen && quote.reminded_at != nil && !allowed("remind")
+    if isReminded { state = "quotes.reminded" }
 
     return MoneyLine(
         id: quote.id,
         rank: toBook ? 1 : quoteRank(status, isOpen: isOpen),
-        symbol: isBooked ? "calendar.badge.checkmark" : quoteSymbol(status),
+        symbol: isReminded ? "bell" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status)),
         tone: isAccepted ? .good : .plain,
         title: t("quotes.lineFor", ["amount": money]),
         detail: "\(t(state)), \(quote.description)",

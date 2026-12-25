@@ -114,7 +114,7 @@ afterEach(cleanup);
 it("sends a new quote from the form", () => {
   show(true);
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "450" } });
-  fireEvent.change(screen.getByLabelText("What the work is"), { target: { value: "Paint the hall" } });
+  fireEvent.change(screen.getByLabelText("The work"), { target: { value: "Paint the hall" } });
   press("Send for $450");
   expect(world.created).toMatchObject([{ amountCents: 45_000, description: "Paint the hall" }]);
   expect(world.sent).toEqual(["new-quote"]);
@@ -123,7 +123,7 @@ it("sends a new quote from the form", () => {
 it("keeps a draft without texting anybody", () => {
   show(true);
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "450" } });
-  fireEvent.change(screen.getByLabelText("What the work is"), { target: { value: "Paint the hall" } });
+  fireEvent.change(screen.getByLabelText("The work"), { target: { value: "Paint the hall" } });
   press("Save draft");
   expect(world.created).toHaveLength(1);
   expect(world.sent).toEqual([]);

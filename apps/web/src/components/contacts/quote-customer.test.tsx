@@ -45,7 +45,7 @@ function open() {
 
 function price() {
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1250" } });
-  fireEvent.change(screen.getByLabelText("What the work is"), { target: { value: "Porch steps" } });
+  fireEvent.change(screen.getByLabelText("The work"), { target: { value: "Porch steps" } });
 }
 
 it("texts the quote and opens the conversation it went into", async () => {

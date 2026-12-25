@@ -75,7 +75,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.amountLabel" to
             "Amount",
         "quotes.descriptionLabel" to
-            "What the work is",
+            "The work",
         "quotes.expiresInDays" to
             "The price holds for {days} days.",
         "quotes.needAmount" to
@@ -897,7 +897,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.amountLabel" to
             "Montant",
         "quotes.descriptionLabel" to
-            "En quoi consistent les travaux",
+            "Les travaux",
         "quotes.expiresInDays" to
             "Le prix tient pendant {days} jours.",
         "quotes.needAmount" to

@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, HandCoins, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Ban, Bell, HandCoins, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { formatMoney, PAID_BY_HAND, paymentRequestCancellable, paymentRequestLabel, roleHasCapability } from "@loonext/shared";
@@ -67,7 +67,7 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
     return {
       id: row.id,
       rank: rankOf(row.state, owed),
-      icon: ICONS[row.state],
+      icon: wasReminded(row, can("remind")) ? Bell : ICONS[row.state],
       tone: toneOf(row.state),
       title: owed || row.state === "requested"
         ? t("payments.owes", { amount })
@@ -79,6 +79,11 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
       more,
     };
   });
+}
+
+/** Reminded, and too soon to do it again. */
+function wasReminded(row: PaymentRequest, canRemind: boolean): boolean {
+  return Boolean(row.reminded_at) && !canRemind && row.allowed_actions?.includes("mark_paid") === true;
 }
 
 function rankOf(state: PaymentRequestState, owed: boolean): number {
@@ -98,6 +103,6 @@ function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): strin
     return `${t("payments.refundedBack", { amount: formatMoney(row.amount_refunded_cents, row.currency, row.currency, t.locale) })} `;
   }
   if (row.state === "disputed") return `${t("payments.disputedNote")} `;
-  if (row.reminded_at && !canRemind) return `${t("quotes.reminded")}, `;
+  if (wasReminded(row, canRemind)) return `${t("quotes.reminded")}, `;
   return "";
 }

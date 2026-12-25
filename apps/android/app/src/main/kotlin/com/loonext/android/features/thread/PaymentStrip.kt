@@ -3,6 +3,7 @@ package com.loonext.android.features.thread
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.runtime.Composable
@@ -63,12 +64,13 @@ internal fun paymentLine(
     }
     val refunded = row.amount_refunded_cents
     // What the title leaves out: how it was paid, what went back, that they were reminded.
+    val reminded = owed && row.reminded_at != null && !row.can("remind")
     val note = when {
         state == PaymentState.PAID -> paidByKey(row.paid_by)?.let { "${t(it)}, " }
         state == PaymentState.REFUNDED && refunded != null ->
             t("payments.refundedBack", "amount" to formatMoney(refunded, row.money, locale = locale)) + " "
         state == PaymentState.DISPUTED -> t("payments.disputedNote") + " "
-        row.reminded_at != null && !row.can("remind") -> t("quotes.reminded") + ", "
+        reminded -> t("quotes.reminded") + ", "
         else -> null
     }
     return MoneyLine(
@@ -78,7 +80,7 @@ internal fun paymentLine(
             owed || state == PaymentState.REQUESTED -> 2
             else -> 6
         },
-        icon = when (state) {
+        icon = if (reminded) Icons.Outlined.Notifications else when (state) {
             PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.Payments
             PaymentState.PAID -> Icons.Outlined.CheckCircle
             PaymentState.CANCELLED -> Icons.Outlined.Block

@@ -10,7 +10,6 @@ import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useRevokeJobPhotos, useSendJobPhotos, useShareJobPhotos } from "@/lib/api/tasks";
 import type { TaskDetail } from "@/lib/api/types";
-import { formatCalendarDate } from "@/lib/format/time";
 
 /**
  * #294, D222: gives the customer a page with the photos of their work.
@@ -78,10 +77,10 @@ export function ShareJobPhotos({ task }: { task: TaskDetail }) {
         </p>
       )}
       <div className="flex items-center gap-1">
-        {live && sent ? (
+        {sent ? (
           <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-app-muted">
             <CircleCheck className="size-4 shrink-0 text-success" strokeWidth={1.75} aria-hidden />
-            {t("tasks.shareExpiryNote", { when: formatCalendarDate(live.expires_at, t.locale) })}
+            {name ? t("tasks.photosTextedTo", { name }) : t("tasks.photosTexted")}
           </p>
         ) : (
           <Button

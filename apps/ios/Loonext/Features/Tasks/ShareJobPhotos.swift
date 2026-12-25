@@ -18,8 +18,8 @@ struct ShareJobPhotos: View {
             VStack(alignment: .leading, spacing: 6) {
                 if task.photo_share?.text == "failed" { notDelivered }
                 HStack(spacing: 4) {
-                    if let live = task.photo_share, live.text == "sent" {
-                        shared(until: live.expires_at)
+                    if task.photo_share?.text == "sent" {
+                        texted
                     } else {
                         Button(action: share) {
                             Label(shareLabel, systemImage: canText ? "paperplane" : "square.and.arrow.up")
@@ -43,14 +43,19 @@ struct ShareJobPhotos: View {
             .foregroundStyle(BrandColor.overdueAmber)
     }
 
-    private func shared(until end: String) -> some View {
+    private var texted: some View {
         Label {
-            Text(text("contactsTasks.jobPhotosExpiry", ["when": TimestampFormat.calendarDate(end, locale: appLocale)]))
+            Text(textedLabel)
                 .foregroundStyle(BrandColor.muted600)
         } icon: {
             Image(systemName: "checkmark.circle").foregroundStyle(BrandColor.olive)
         }
         .font(.golos(14))
+    }
+
+    private var textedLabel: String {
+        guard let name = task.contact?.name, !name.isBlank else { return text("contactsTasks.jobPhotosTexted") }
+        return text("contactsTasks.jobPhotosTextedTo", ["name": name])
     }
 
     private var isSharing: Binding<Bool> {

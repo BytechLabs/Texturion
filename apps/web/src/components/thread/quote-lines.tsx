@@ -1,4 +1,4 @@
-import { CalendarCheck, CircleCheck, CircleX, Clock, Eye, FileText, X } from "lucide-react";
+import { Bell, CalendarCheck, CircleCheck, CircleX, Clock, Eye, FileText, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -111,7 +111,7 @@ export function useQuoteLines({
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const focusAmount = useCallback((input: HTMLInputElement | null) => {
     input?.focus({ preventScroll: true });
-    input?.closest("[data-quote-form]")?.scrollIntoView({ block: "end" });
+    input?.closest("[data-quote-form]")?.scrollIntoView({ block: "start" });
   }, []);
   const showForm = canSend && (draftOpen || editId !== null || revising !== null);
   const decisionCopy = quoteDecision && DECISION_COPY[quoteDecision.action];
@@ -267,7 +267,7 @@ export function useQuoteLines({
     return {
       id: quote.id,
       rank: rankOf(status, toBook !== null),
-      icon: booked ? CalendarCheck : ICONS[status],
+      icon: iconOf(status, booked, Boolean(waiting)),
       tone: status === "accepted" ? "good" : undefined,
       title: t("quotes.lineFor", { amount: price }),
       detail: `${t(waiting ? "quotes.reminded" : (booked ? "quotes.booked" : QUOTE_STATUS_KEYS[status]))}, ${quote.description}`,
@@ -343,9 +343,9 @@ export function useQuoteLines({
       </ConfirmDialog>
 
       {showForm && (
-        <div data-quote-form className="space-y-2 pb-3">
-          <div className="flex items-end gap-2">
-            <div className="w-28 shrink-0">
+        <div data-quote-form data-money-open className="space-y-2 pb-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-32 shrink-0">
               <Label htmlFor="quote-line-amount" className="text-[12px] text-app-muted">{t("quotes.amountLabel")}</Label>
               <Input
                 id="quote-line-amount"
@@ -357,7 +357,7 @@ export function useQuoteLines({
                 className="tabular-nums"
               />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-40 flex-1">
               <Label htmlFor="quote-line-work" className="text-[12px] text-app-muted">{t("quotes.descriptionLabel")}</Label>
               <Input id="quote-line-work" value={description} onChange={(event) => setDescription(event.target.value)} />
             </div>
@@ -401,6 +401,11 @@ export function useQuoteLines({
   );
 
   return { lines: rows.map(toLine), panel, formOpen: showForm };
+}
+
+function iconOf(status: QuoteStatus, booked: boolean, reminded: boolean): LucideIcon {
+  if (reminded) return Bell;
+  return booked ? CalendarCheck : ICONS[status];
 }
 
 /** Work with no day first, then a draft nobody sent, then what the customer still has to answer. */

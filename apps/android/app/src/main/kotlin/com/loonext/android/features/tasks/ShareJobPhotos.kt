@@ -27,10 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.TaskDetail
-import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
@@ -73,7 +71,7 @@ internal fun ShareJobPhotos(task: TaskDetail, editor: TaskEditor, modifier: Modi
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (live?.text == "failed") NotDelivered()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (live != null && sent) {
+            if (sent) {
                 Icon(
                     Icons.Outlined.CheckCircle,
                     contentDescription = null,
@@ -81,10 +79,7 @@ internal fun ShareJobPhotos(task: TaskDetail, editor: TaskEditor, modifier: Modi
                     modifier = Modifier.size(IconSize.Default),
                 )
                 Text(
-                    t(
-                        "contactsTasks.jobPhotosExpiry",
-                        "when" to TimestampFormat.calendarDate(live.expires_at, LocalAppLocale.current),
-                    ),
+                    if (name == null) t("contactsTasks.jobPhotosTexted") else t("contactsTasks.jobPhotosTextedTo", "name" to name),
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f, fill = false).padding(start = 8.dp),

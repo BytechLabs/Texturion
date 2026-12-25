@@ -26,7 +26,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
-import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.LocalDate
@@ -444,12 +443,12 @@ class TaskDetailTest {
         server.answer("POST /v1/tasks/t1/photos/send", """{"expires_at":"$opensUntil"}""")
         showPhotos(""""conversation_id":"c1","contact":{"id":"k1","name":"Maria"}""")
         press("Text the photos to Maria")
-        waitForText("Shared until ${TimestampFormat.calendarDate(opensUntil)}")
+        waitForText("Texted to Maria")
         waitForText("Photos sent.")
         assertTrue(!shows("Text the photos to Maria"))
         compose.onNodeWithContentDescription("More ways to share").performClick()
         press("Stop sharing")
-        waitUntil { !shows("Shared until ${TimestampFormat.calendarDate(opensUntil)}") }
+        waitUntil { !shows("Texted to Maria") }
         assertEquals(
             listOf("POST /v1/tasks/t1/photos/send {}", "DELETE /v1/tasks/t1/photos/share"),
             server.sent.toList(),
@@ -474,7 +473,7 @@ class TaskDetailTest {
         refuseWrites()
         press("Text the photos to the customer")
         waitForText("It could not be saved.")
-        assertTrue(compose.onAllNodesWithText("Shared until", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Texted to", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

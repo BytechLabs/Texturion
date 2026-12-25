@@ -92,7 +92,7 @@ enum ThreadStrings {
             "quotes.amountLabel":
                 "Amount",
             "quotes.descriptionLabel":
-                "What the work is",
+                "The work",
             "quotes.expiresInDays":
                 "The price holds for {days} days.",
             "quotes.needAmount":
@@ -920,7 +920,7 @@ enum ThreadStrings {
             "quotes.amountLabel":
                 "Montant",
             "quotes.descriptionLabel":
-                "En quoi consistent les travaux",
+                "Les travaux",
             "quotes.expiresInDays":
                 "Le prix tient pendant {days} jours.",
             "quotes.needAmount":
