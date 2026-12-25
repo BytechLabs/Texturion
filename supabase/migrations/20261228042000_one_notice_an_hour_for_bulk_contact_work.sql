@@ -5,7 +5,7 @@
 -- inside that hour is carried into the next email.
 
 create table public.bulk_contact_notices (
-  company_id      uuid not null references public.companies(id) on delete cascade,
+  company_id      uuid not null,
   actor_user_id   uuid not null,
   event           text not null check (char_length(event) between 1 and 40),
   counting_since  timestamptz not null default now(),
@@ -14,6 +14,8 @@ create table public.bulk_contact_notices (
   last_sent_at    timestamptz,
   primary key (company_id, actor_user_id, event),
   -- Goes with the membership, so closing or erasing a workspace takes it along.
+  -- No second key to companies: with both, the API could no longer tell which way
+  -- a membership leads to its workspace, and reading somebody's workspaces fails.
   foreign key (company_id, actor_user_id)
     references public.company_members(company_id, user_id) on delete cascade
 );

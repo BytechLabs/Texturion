@@ -225,4 +225,23 @@ begin
   raise notice 'CA-6 PASSED: leaving the team ends it';
 end $$;
 
+-- CA-7. A table keyed by both a membership and its workspace gives the API two ways
+-- from one to the other, and then it refuses to read a person's workspaces.
+do $$
+declare
+  extra text;
+begin
+  select string_agg(distinct k.conrelid::regclass::text, ', ') into extra
+    from pg_constraint k
+    join pg_constraint m on m.conrelid = k.conrelid and m.contype = 'f'
+     and m.confrelid = 'public.company_members'::regclass and m.conkey <@ k.conkey
+    join pg_constraint c on c.conrelid = k.conrelid and c.contype = 'f'
+     and c.confrelid = 'public.companies'::regclass and c.conkey <@ k.conkey
+   where k.contype = 'p';
+  if extra is not null then
+    raise exception 'CA-7 FAILED: a second way from a membership to its workspace: %', extra;
+  end if;
+  raise notice 'CA-7 PASSED: one way from a membership to its workspace';
+end $$;
+
 rollback;

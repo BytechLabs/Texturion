@@ -148,7 +148,6 @@
     {"name":"blocked_senders_blocked_by_fkey","table":"blocked_senders","columns":["blocked_by"],"refTable":"users"},
     {"name":"blocked_senders_company_id_fkey","table":"blocked_senders","columns":["company_id"],"refTable":"companies"},
     {"name":"bulk_contact_notices_company_id_actor_user_id_fkey","table":"bulk_contact_notices","columns":["company_id","actor_user_id"],"refTable":"company_members"},
-    {"name":"bulk_contact_notices_company_id_fkey","table":"bulk_contact_notices","columns":["company_id"],"refTable":"companies"},
     {"name":"calendar_attention_notices_company_id_fkey","table":"calendar_attention_notices","columns":["company_id"],"refTable":"companies"},
     {"name":"calendar_attention_notices_company_id_link_id_fkey","table":"calendar_attention_notices","columns":["company_id","link_id"],"refTable":"task_calendar_links"},
     {"name":"calendar_connections_company_id_fkey","table":"calendar_connections","columns":["company_id"],"refTable":"companies"},
