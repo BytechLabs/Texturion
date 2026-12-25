@@ -289,7 +289,7 @@ struct AttachmentsGalleryView: View {
                                     [gallerySizeLabel(item.size_bytes), time(item.created_at)]
                                         .compactMap { $0 }
                                         .filter { !$0.isEmpty }
-                                        .joined(separator: " · ")
+                                        .joined(separator: ", ")
                                 }
                                 Text(meta.visible)
                                 .spokenAs(meta)

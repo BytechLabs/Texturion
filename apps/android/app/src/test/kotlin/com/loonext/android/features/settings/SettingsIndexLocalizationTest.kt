@@ -72,7 +72,7 @@ class SettingsIndexLocalizationTest {
             }
         }
 
-        val role = compose.onNodeWithText("Propriétaire · Plumbing").assertIsDisplayed()
+        val role = compose.onNodeWithText("Propriétaire, Plumbing").assertIsDisplayed()
         val numberNode = compose.onNodeWithText("(416) 555-0123").assertIsDisplayed()
         assertTrue(
             "The role needs room above the copy control at 320 dp",
@@ -90,7 +90,7 @@ class SettingsIndexLocalizationTest {
         compose.onNodeWithText("Confier ce téléphone ?").assertDoesNotExist()
 
         compose.runOnIdle { locale.value = MessageLocale.EN }
-        compose.onNodeWithText("Owner · Plumbing").assertIsDisplayed()
+        compose.onNodeWithText("Owner, Plumbing").assertIsDisplayed()
         assertEquals(
             "Copy number",
             compose.onNodeWithText("(416) 555-0123").fetchSemanticsNode().config[SemanticsActions.OnLongClick].label,

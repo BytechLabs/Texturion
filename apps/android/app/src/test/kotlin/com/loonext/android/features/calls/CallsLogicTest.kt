@@ -121,11 +121,11 @@ class CallsLogicTest {
         assertEquals("Voicemail", callOutcomeLabel(call(outcome = "voicemail")))
         assertEquals("Answered", callOutcomeLabel(call(outcome = "answered")))
         assertEquals(
-            "Answered · 4m 32s",
+            "Answered, 4m 32s",
             callOutcomeLabel(call(outcome = "answered", forwardSeconds = 272)),
         )
         assertEquals(
-            "You called · 58s",
+            "You called, 58s",
             callOutcomeLabel(
                 call(outcome = "answered", direction = "outbound", forwardSeconds = 58),
             ),
@@ -145,20 +145,20 @@ class CallsLogicTest {
         val answered = call(outcome = "answered", forwardSeconds = 66, answeredByName = "Sam")
         val routed = voicemail.copy(routing = "after_hours")
 
-        assertEquals("Manqué · L'appelant a raccroché", callOutcomeLabel(missed, locale))
-        assertEquals("Message vocal · Personne n'a répondu à temps", callOutcomeLabel(voicemail, locale))
-        assertEquals("Message vocal · Hors des heures, personne de garde", callOutcomeLabel(routed, locale))
-        assertEquals("Répondu par Sam · 1 min 6 s", callOutcomeLabel(answered, locale))
-        assertEquals("Sam a appelé · 1 min 6 s", callOutcomeLabel(answered.copy(direction = "outbound"), locale))
+        assertEquals("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale))
+        assertEquals("Message vocal. Personne n'a répondu à temps", callOutcomeLabel(voicemail, locale))
+        assertEquals("Message vocal. Hors des heures, personne de garde", callOutcomeLabel(routed, locale))
+        assertEquals("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale))
+        assertEquals("Sam a appelé, 1 min 6 s", callOutcomeLabel(answered.copy(direction = "outbound"), locale))
         assertEquals("Appel en cours…", callOutcomeLabel(call(direction = "outbound"), locale))
-        assertEquals("Answered by Sam · 1m 6s", callOutcomeLabel(answered, MessageLocale.EN))
+        assertEquals("Answered by Sam, 1m 6s", callOutcomeLabel(answered, MessageLocale.EN))
     }
 
     @Test
     fun `#191 an answered call names the acting placer or answerer`() {
         // Outbound: the placer's name replaces the viewer-assumed "You called".
         assertEquals(
-            "Sam called · 3m 12s",
+            "Sam called, 3m 12s",
             callOutcomeLabel(
                 call(
                     outcome = "answered",
@@ -170,7 +170,7 @@ class CallsLogicTest {
         )
         // Inbound: the answerer's name replaces the bare "Answered".
         assertEquals(
-            "Answered by Sam · 4m 32s",
+            "Answered by Sam, 4m 32s",
             callOutcomeLabel(
                 call(
                     outcome = "answered",
@@ -265,7 +265,7 @@ class CallsLogicTest {
             assertEquals(routing, case["reason"]?.jsonPrimitive?.contentOrNull, callRoutingReason(routing))
         }
         assertEquals(
-            "Voicemail · After hours, nobody on call",
+            "Voicemail. After hours, nobody on call",
             callOutcomeLabel(call(outcome = "voicemail").copy(routing = "after_hours")),
         )
         assertEquals("Missed", callOutcomeLabel(call(outcome = "missed").copy(routing = "rang")))
@@ -290,11 +290,11 @@ class CallsLogicTest {
         assertNull(callEndReason(null))
         assertNull(callEndReason("a_reason_from_the_future"))
         assertEquals(
-            "Missed · The caller hung up",
+            "Missed. The caller hung up",
             callOutcomeLabel(call(outcome = "missed").copy(ended_reason = "caller_hung_up")),
         )
         assertEquals(
-            "Voicemail · After hours, nobody on call",
+            "Voicemail. After hours, nobody on call",
             callOutcomeLabel(
                 call(outcome = "voicemail").copy(routing = "after_hours", ended_reason = "caller_hung_up"),
             ),
