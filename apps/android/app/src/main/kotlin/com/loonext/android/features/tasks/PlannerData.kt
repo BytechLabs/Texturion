@@ -128,6 +128,39 @@ private data class SaveBookings(
     val texts: List<String>?,
 )
 
+/** One visit of a day being moved, where it lands. */
+@Serializable
+internal data class MovedVisit(
+    val task_id: String,
+    val title: String,
+    val date: String,
+    val start: String,
+    val end: String,
+    val assignee_ids: List<String> = emptyList(),
+    val warning: PlannerWarning? = null,
+)
+
+/** Where a day's visits land when the day is moved, worked out by the server. */
+@Serializable
+internal data class DayMove(
+    val to: String,
+    val visits: List<MovedVisit> = emptyList(),
+    val save: List<PlannerBooking> = emptyList(),
+    val remove: List<String> = emptyList(),
+    /** Tasks whose customer is told about the change. */
+    val texts: List<String> = emptyList(),
+) {
+    fun change(textCustomers: Boolean) = BookingChange(
+        save,
+        remove,
+        reminders = texts.map { TaskReminder(it, on = false) }.takeUnless { textCustomers },
+        texts = texts.takeIf { textCustomers },
+    )
+}
+
+/** What the sheet asks for. Without [to], the server picks the day. */
+internal data class DayMoveAsk(val from: String, val to: String? = null, val person: String? = null, val giveTo: String? = null)
+
 /** What was pressed to open the booking sheet. */
 internal data class BookingStart(
     val taskId: String? = null,
@@ -168,6 +201,12 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         companyId,
     )
 
+    suspend fun dayMove(ask: DayMoveAsk): DayMove = api.get(
+        "/v1/planner/move",
+        mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo),
+        companyId,
+    )
+
     /** Null [hours] goes back to the company's. */
     suspend fun saveHours(monday: LocalDate, assigneeId: String, hours: Map<String, DayHours>?): PlannerWeek = api.put(
         "/v1/planner/hours",
@@ -192,6 +231,10 @@ internal fun PlannerWeek.task(id: String): PlannerTask? = tasks.firstOrNull { it
 
 internal fun PlannerWeek.bookingsOn(personId: String?, date: String): List<PlannerBooking> =
     bookings.filter { it.assignee_id == personId && it.date == date }
+
+/** Visits that can still move off this day. */
+internal fun PlannerWeek.movableOn(date: String): List<PlannerBooking> =
+    if (date < today) emptyList() else bookings.filter { it.date == date && task(it.task_id)?.done == false }
 
 /** Open tasks nobody is booked on, the ones due first at the top. */
 internal fun PlannerWeek.toBook(): List<PlannerTask> =

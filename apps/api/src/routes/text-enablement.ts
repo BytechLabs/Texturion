@@ -573,7 +573,7 @@ textEnablementRoutes.post("/:id/resubmit", requireCapability("numbers.manage"), 
     return errorResponse(
       c,
       "conflict",
-      "This order has been resubmitted too many times — cancel it and start again, or contact support.",
+      "This order has been resubmitted too many times. Cancel it and start again, or contact support.",
       { key: "apiRefusals.textEnablementResubmitLimit" },
     );
   }
@@ -770,7 +770,7 @@ textEnablementRoutes.post(
       return errorResponse(
         c,
         "conflict",
-        "Too many verification attempts for this order — cancel it and start again, or contact support.",
+        "Too many verification attempts for this order. Cancel it and start again, or contact support.",
         { key: "apiRefusals.textEnablementVerificationLimit" },
       );
     }

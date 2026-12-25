@@ -261,11 +261,6 @@ private let settingsContactFieldsFr: [String: String] = [
 // ---------------------------------------------------------------------------
 
 private let settingsLeaveEn: [String: String] = [
-    "settings.leaveTitle": "Leave this workspace",
-    "settings.leaveIntro":
-        "End your own access to {workspace}. Your open work goes back to the "
-        + "team.",
-    "settings.leaveAction": "Leave workspace",
     "settings.leavePending": "Leaving…",
     "settings.leaveConfirmTitle": "Leave {workspace}?",
     "settings.leaveConfirmBody":
@@ -295,11 +290,6 @@ private let settingsLeaveEn: [String: String] = [
 ]
 
 private let settingsLeaveFr: [String: String] = [
-    "settings.leaveTitle": "Quitter cet espace de travail",
-    "settings.leaveIntro":
-        "Mettez fin à votre accès à {workspace}. Votre travail en cours "
-        + "retourne à l'équipe.",
-    "settings.leaveAction": "Quitter l'espace de travail",
     "settings.leavePending": "Départ en cours…",
     "settings.leaveConfirmTitle": "Quitter {workspace} ?",
     "settings.leaveConfirmBody":
@@ -334,95 +324,12 @@ private let settingsLeaveFr: [String: String] = [
 // Settings → deleting your own account (#346, #371)
 // ---------------------------------------------------------------------------
 
-/// `{word}` is the word that has to be typed, and it is NOT translated: the
-/// comparison in `DeleteAccountCard` is against the literal `delete`, so a French
-/// label naming a French word would ask for a word the check refuses.
 private let settingsDeleteAccountEn: [String: String] = [
-    "settings.deleteTitle": "Delete your account",
-    "settings.deleteIntro":
-        "Removes you from Loonext entirely. This cannot be undone.",
-    "settings.deleteAction": "Delete my account",
-    "settings.deleteChecking": "Checking your account…",
-    "settings.deletePreviewFailed":
-        "Couldn't check your account. Try again in a moment.",
-    "settings.deleteFailed": "Couldn't delete your account. Try again in a moment.",
-    "settings.deleteOwnedFallback": "a workspace",
-    "settings.deleteBlockedByOwnership":
-        "You own {workspaces}. A workspace cannot be left without an owner, so hand "
-        + "it to someone else or close it first — then you can delete your account.",
-    "settings.deleteClosingIsElsewhere":
-        "Closing a workspace is on the workspace settings screen.",
-    "settings.deleteSignedOut":
-        "You are signed out everywhere and cannot sign back in. Your name comes off "
-        + "the app, and notifications stop.",
-    "settings.deleteLeaveOne": "You leave your workspace.",
-    "settings.deleteLeaveOneOpenWork":
-        "You leave your workspace, and anything you are still working on goes back "
-        + "to the crew so nothing is lost.",
-    "settings.deleteLeaveMany": "You leave all {count} of your workspaces.",
-    "settings.deleteLeaveManyOpenWork":
-        "You leave all {count} of your workspaces, and anything you are still "
-        + "working on goes back to the crew so nothing is lost.",
-    "settings.deleteRecordStays":
-        "Texts you sent to customers, tasks you logged and notes you wrote stay with "
-        + "the business. They have to — that record is theirs, and some of it we are "
-        + "required by law to keep. They will no longer carry your name.",
-    "settings.deleteConfirmationEmail":
-        "We email you a confirmation before your address is removed. It is the last "
-        + "thing you will get from us, and it is worth keeping.",
-    "settings.deleteConfirmTitle": "Delete your account?",
-    "settings.deleteConfirmBody":
-        "You will be signed out everywhere and will not be able to sign back in. "
-        + "Your work stays with the business, without your name on it. Nobody can "
-        + "undo this.",
     "settings.deleteTypeToConfirm": "Type {word} to confirm",
-    "settings.deleteKeep": "Keep my account",
 ]
 
 private let settingsDeleteAccountFr: [String: String] = [
-    "settings.deleteTitle": "Supprimer votre compte",
-    "settings.deleteIntro":
-        "Vous retire entièrement de Loonext. Cette action est irréversible.",
-    "settings.deleteAction": "Supprimer mon compte",
-    "settings.deleteChecking": "Vérification de votre compte…",
-    "settings.deletePreviewFailed":
-        "Impossible de vérifier votre compte. Réessayez dans un moment.",
-    "settings.deleteFailed":
-        "Impossible de supprimer votre compte. Réessayez dans un moment.",
-    "settings.deleteOwnedFallback": "un espace de travail",
-    "settings.deleteBlockedByOwnership":
-        "Vous êtes propriétaire de {workspaces}. Un espace de travail ne peut pas "
-        + "rester sans propriétaire : confiez-le à quelqu'un d'autre ou fermez-le "
-        + "d'abord — vous pourrez ensuite supprimer votre compte.",
-    "settings.deleteClosingIsElsewhere":
-        "La fermeture d'un espace de travail se fait dans les paramètres de "
-        + "l'espace de travail.",
-    "settings.deleteSignedOut":
-        "Vous êtes déconnecté partout et ne pourrez plus vous reconnecter. Votre nom "
-        + "est retiré de l'application et les notifications cessent.",
-    "settings.deleteLeaveOne": "Vous quittez votre espace de travail.",
-    "settings.deleteLeaveOneOpenWork":
-        "Vous quittez votre espace de travail, et tout ce sur quoi vous travaillez "
-        + "encore retourne à l'équipe pour que rien ne se perde.",
-    "settings.deleteLeaveMany": "Vous quittez vos {count} espaces de travail.",
-    "settings.deleteLeaveManyOpenWork":
-        "Vous quittez vos {count} espaces de travail, et tout ce sur quoi vous "
-        + "travaillez encore retourne à l'équipe pour que rien ne se perde.",
-    "settings.deleteRecordStays":
-        "Les textos envoyés aux clients, les tâches consignées et les notes que vous "
-        + "avez écrites restent à l'entreprise. C'est obligatoire : ce dossier lui "
-        + "appartient, et la loi nous oblige à en conserver une partie. Votre nom n'y "
-        + "figurera plus.",
-    "settings.deleteConfirmationEmail":
-        "Nous vous envoyons une confirmation par courriel avant de retirer votre "
-        + "adresse. C'est la dernière chose que vous recevrez de nous, et elle vaut la "
-        + "peine d'être conservée.",
-    "settings.deleteConfirmTitle": "Supprimer votre compte ?",
-    "settings.deleteConfirmBody":
-        "Vous serez déconnecté partout et ne pourrez plus vous reconnecter. Votre "
-        + "travail reste à l'entreprise, sans votre nom. Personne ne peut annuler ceci.",
     "settings.deleteTypeToConfirm": "Tapez {word} pour confirmer",
-    "settings.deleteKeep": "Garder mon compte",
 ]
 
 // ---------------------------------------------------------------------------
@@ -913,7 +820,7 @@ private let settingsBillingEn: [String: String] = [
     "settings.subscriptionCanceled": "Your subscription is canceled.",
     "settings.resubscribe": "Resubscribe",
     "settings.winbackNoThanks": "No thanks",
-    "settings.winbackDismissFailed": "Couldn't save that — you may see this again.",
+    "settings.winbackDismissFailed": "Couldn't save that. You may see this again.",
     "settings.holdRule":
         "We hold your number for {days} days after the plan ends. "
         + "Resubscribe before then and everything picks up where it left off.",
@@ -922,7 +829,7 @@ private let settingsBillingEn: [String: String] = [
         + "where it left off.",
     "settings.holdEndedOn":
         "The {days}-day hold on your number ended on {date}. We are not keeping it for you "
-        + "any more, so plan on a new number if you resubscribe — your message history is "
+        + "any more, so plan on a new number if you resubscribe. Your message history is "
         + "still here either way.",
 
     "settings.planTitle": "Plan",
@@ -947,7 +854,7 @@ private let settingsBillingEn: [String: String] = [
     "settings.pauseResuming": "Resuming…",
     "settings.pauseResumedOn": "You're back on {name}.",
     "settings.pauseResumedPlain": "Your plan is back on.",
-    "settings.pauseOfferHeading": "Pause instead — keep the number for {amount} a month",
+    "settings.pauseOfferHeading": "Pause instead. Keep the number for {amount} a month",
     "settings.pauseOfferAction": "Pause for {amount} a month",
     "settings.pauseConfirmTitle": "Pause your plan?",
     "settings.pauseConfirmAction": "Pause my plan",
@@ -1023,7 +930,7 @@ private let settingsBillingEn: [String: String] = [
         + "{date}, when the number goes back to the phone company. After that we "
         + "can't answer it, and texts to it reach whoever gets it next.",
     "settings.offRampPlaceholder":
-        "We've moved to (416) 555-0123 — call or text us there and we'll pick right up.",
+        "We've moved to (416) 555-0123. Call or text us there and we'll pick right up.",
     "settings.offRampEmpty": "Nothing is sent until you write something here.",
     "settings.offRampCount":
         "{count} of {max} characters. Your words, sent as they are.",
@@ -1074,7 +981,7 @@ private let settingsBillingFr: [String: String] = [
     "settings.resubscribe": "Se réabonner",
     "settings.winbackNoThanks": "Non merci",
     "settings.winbackDismissFailed":
-        "Impossible d'enregistrer — ceci pourrait réapparaître.",
+        "Impossible d'enregistrer. Ceci pourrait réapparaître.",
     "settings.holdRule":
         "Nous conservons votre numéro pendant {days} jours après la fin du forfait. "
         + "Réabonnez-vous avant cette date et tout reprend là où vous l'aviez laissé.",
@@ -1083,8 +990,8 @@ private let settingsBillingFr: [String: String] = [
         + "tout reprend là où vous l'aviez laissé.",
     "settings.holdEndedOn":
         "La conservation de votre numéro pendant {days} jours a pris fin le {date}. Nous ne "
-        + "le gardons plus pour vous : prévoyez un nouveau numéro si vous vous réabonnez — "
-        + "votre historique de messages reste ici dans tous les cas.",
+        + "le gardons plus pour vous : prévoyez un nouveau numéro si vous vous réabonnez. "
+        + "Votre historique de messages reste ici dans tous les cas.",
 
     "settings.planTitle": "Forfait",
     "settings.starterStarts": "Le forfait Starter commence le {date}.",
@@ -1110,7 +1017,7 @@ private let settingsBillingFr: [String: String] = [
     "settings.pauseResuming": "Reprise…",
     "settings.pauseResumedOn": "Vous êtes de retour sur {name}.",
     "settings.pauseResumedPlain": "Votre forfait est réactivé.",
-    "settings.pauseOfferHeading": "Faites plutôt une pause — gardez le numéro pour {amount} par mois",
+    "settings.pauseOfferHeading": "Faites plutôt une pause. Gardez le numéro pour {amount} par mois",
     "settings.pauseOfferAction": "Mettre en pause pour {amount} par mois",
     "settings.pauseConfirmTitle": "Mettre votre forfait en pause ?",
     "settings.pauseConfirmAction": "Mettre mon forfait en pause",
@@ -1192,7 +1099,7 @@ private let settingsBillingFr: [String: String] = [
         + "téléphone. Après quoi nous ne pouvons plus y répondre, et les textos qui y "
         + "sont envoyés aboutissent chez la personne qui l'obtiendra ensuite.",
     "settings.offRampPlaceholder":
-        "Nous avons déménagé au (416) 555-0123 — appelez-nous ou écrivez-nous là et "
+        "Nous avons déménagé au (416) 555-0123. Appelez-nous ou écrivez-nous là et "
         + "nous répondrons tout de suite.",
     "settings.offRampEmpty": "Rien n'est envoyé tant que vous n'écrivez rien ici.",
     "settings.offRampCount":
@@ -1266,8 +1173,8 @@ private let settingsCoreEn: [String: String] = [
             + "your numbers; the current owner stays on the team as an admin. "
             + "Everyone is told either way. The offer expires {when}.",
     "misc.ownershipDetailBackupStanding":
-        "If the owner ever can't get in — they leave, they lose access to "
-            + "their email, or worse — you're the one person who can ask to take "
+        "If the owner ever can't get in (they leave, they lose access to "
+            + "their email, or worse), you're the one person who can ask to take "
             + "over. They get a week to say no, and everyone on the team is "
             + "told. Nothing changes until you ask.",
     "misc.ownershipDetailClaimWaiting":
@@ -1275,8 +1182,8 @@ private let settingsCoreEn: [String: String] = [
             + "nobody stops it, you can complete the takeover after that.",
     "misc.ownershipDetailCompleteClaim":
         "The waiting period is over and nobody stopped it. Completing this "
-            + "makes you the owner — billing, the spending cap and your numbers "
-            + "— and puts the previous owner on the team as an admin.",
+            + "makes you the owner, with billing, the spending cap and your numbers, "
+            + "and puts the previous owner on the team as an admin.",
     "settings.awayEmergencyNotMentioned":
         "This message doesn't tell customers they can text {word} in an emergency.",
     "settings.awayEmergencyOff":
@@ -1289,7 +1196,7 @@ private let settingsCoreEn: [String: String] = [
             + "words, or take the offer out of the message.",
     "settings.cancelConsequence":
         "Cancel anytime. "
-        + "Your plan runs to the end of the billing period and does not renew — texting stops then, if it has not stopped already. "
+        + "Your plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. "
         + "We hold your number for {days} days after the plan ends. "
         + "After that the number is released for good.",
     "settings.cancelExitAction": "Continue to cancel",
@@ -1300,7 +1207,7 @@ private let settingsCoreEn: [String: String] = [
             + "there.",
     "settings.cancelOwnerOnly":
         "Only the owner can cancel this plan. "
-        + "When they do, the plan runs to the end of the billing period and does not renew — texting stops then, if it has not stopped already. "
+        + "When they do, the plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. "
         + "We hold the number for {days} days after the plan ends. "
         + "After that the number is released for good.",
     "settings.cancelReasonMissingFeature": "Missing something I need",
@@ -1349,7 +1256,7 @@ private let settingsCoreEn: [String: String] = [
     "settings.heldKept":
         "A number on hold hasn't been given up. We're still holding it, "
             + "texts and calls still reach it, and nothing in its history has "
-            + "been touched — you just can't send or answer from it while it's "
+            + "been touched. You just can't send or answer from it while it's "
             + "on hold.",
     "settings.heldLead":
         "Your plan covers {allowance} numbers, and you have more than that.",
@@ -1388,10 +1295,10 @@ private let settingsCoreEn: [String: String] = [
             + "it can't be an emergency word.",
     "settings.keywordEmpty": "Type a word first.",
     "settings.keywordOneWord":
-        "One word only — customers text a single word, so a phrase would "
+        "One word only: customers text a single word, so a phrase would "
             + "never match.",
-    "settings.keywordTooLong": "Too long — 15 characters at most.",
-    "settings.keywordTooShort": "Too short — use at least 2 characters.",
+    "settings.keywordTooLong": "Too long. 15 characters at most.",
+    "settings.keywordTooShort": "Too short. Use at least 2 characters.",
     "settings.numberAreaCodeEmpty":
         "Area code {code} is out of new numbers right now. Choose another "
             + "number to finish setup.",
@@ -1402,8 +1309,8 @@ private let settingsCoreEn: [String: String] = [
         "We're still setting up your number. This is taking a little "
             + "longer than usual.",
     "settings.numberSetupStalled":
-        "Setup is taking longer than expected. Choose a number to finish — "
-            + "you won't be charged again.",
+        "Setup is taking longer than expected. Choose a number to finish. "
+            + "You won't be charged again.",
     "settings.offerComeBackOnStarter": "Come back on Starter",
     "settings.offerGetHelp": "Get help",
     "settings.offerMissingBody":
@@ -1411,15 +1318,15 @@ private let settingsCoreEn: [String: String] = [
             + "that is to tell us what it was. {promise}",
     "settings.offerMissingHeading": "Tell us what was missing",
     "settings.offerPausedSeasonalBody":
-        "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
+        "Your number and your whole message history are held for as long as you stay paused. Nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
     "settings.offerPausedSeasonalHeading":
         "Your plan is already paused, and that hold has no deadline",
     "settings.offerRegistrationFeePaid":
         " You have already paid the one-time registration fee, and it is "
-            + "charged at most once per workspace, ever — coming back does not "
+            + "charged at most once per workspace, ever. Coming back does not "
             + "charge it again.",
     "settings.offerSeasonalBody":
-        "It keeps receiving texts the whole time, so nothing a customer sends is lost — you cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
+        "It keeps receiving texts the whole time, so nothing a customer sends is lost. You cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
     "settings.offerSeasonalGraceBody":
         "It is still receiving texts, so nothing a customer sends is lost, though you cannot reply until you are back. That date is {days} days after the plan ended. Resubscribe before then and the number and your whole message history come back with you.",
     "settings.offerSeasonalGraceHeading": "Your number is still yours until the date below",
@@ -1438,7 +1345,7 @@ private let settingsCoreEn: [String: String] = [
     "settings.offerStarterTail":
         "The switch takes effect at the end of your current billing "
             + "period. Your message history comes with you, and so does the "
-            + "number you text from — a second number does not: the downgrade is "
+            + "number you text from. A second number does not: the downgrade is "
             + "refused until you release it, and until the crew is back inside "
             + "{seats} seats.",
     "settings.offerStarterTailGrace":
@@ -1448,7 +1355,7 @@ private let settingsCoreEn: [String: String] = [
         "Your plan is paused, so this takes two steps in this order: "
             + "resume first, then switch plans. The switch takes effect at the "
             + "end of your current billing period. Your message history comes "
-            + "with you, and so does the number you text from — a second number "
+            + "with you, and so does the number you text from. A second number "
             + "does not: the downgrade is refused until you release it, and "
             + "until the crew is back inside {seats} seats.",
     "settings.pauseComeBack": "Come back whenever the work does.",
@@ -1458,7 +1365,7 @@ private let settingsCoreEn: [String: String] = [
             + "now. Texting and calling stop straight away. Your number, your "
             + "message history and anything you have scheduled stay exactly "
             + "where they are, and texts your customers send keep arriving. "
-            + "There is no deadline on any of it — resume whenever you like.",
+            + "There is no deadline on any of it. Resume whenever you like.",
     "settings.pauseOfferBody":
         "{price} a month holds your number and your whole message history "
             + "for as long as the quiet lasts. There is no {days}-day clock on a "
@@ -1473,7 +1380,7 @@ private let settingsCoreEn: [String: String] = [
         "Paused. You're billed {price} a month until you resume.",
     "settings.pausedLineArriving":
         "Texts your customers send still arrive, and anything you "
-            + "scheduled is held until you resume — nothing is lost.",
+            + "scheduled is held until you resume. Nothing is lost.",
     "settings.pausedLineNoDeadline":
         "Your number and your whole message history stay exactly where "
             + "they are, with no deadline on them.",
@@ -1508,19 +1415,19 @@ private let settingsCoreEn: [String: String] = [
             + "through.",
     "settings.reinstateDone": "{number} is back. You can send and answer from it again.",
     "settings.reinstateStuck":
-        "Your plan covers {number} now, and the charge went through — but "
+        "Your plan covers {number} now, and the charge went through, but "
             + "it hasn't come back yet. Get in touch and we'll finish it; you "
             + "won't be charged again.",
     "settings.reinstateTitle": "Bring back {number}?",
     "settings.releaseBodyHeld":
-        "This gives the number up for good. It's on hold, not gone — texts "
+        "This gives the number up for good. It's on hold, not gone. Texts "
             + "and calls still reach it, and releasing ends that too. You can't "
             + "get the same number back, and bringing it back from Settings › "
             + "Billing stops being an option. Type the number to confirm.",
     "settings.releaseBodyPlain":
         "This gives the number up for good. Customers who text it won't "
             + "reach you, and you can't get the same number back. It doesn't "
-            + "change your plan or what you pay — a number is included, so you "
+            + "change your plan or what you pay. A number is included, so you "
             + "can set up a new one here afterward. Type the number to confirm.",
     "settings.textBackDefault":
         "Sorry we missed your call! This is {business_name}. Reply here "
@@ -1687,7 +1594,7 @@ private let settingsCoreEn: [String: String] = [
         "Sending stays off until you resume. Approval means US texting is "
             + "set up and waiting for you, not that a paused plan starts sending.",
     "settingsMore.usRegPausedTermMoney":
-        "The {fee} is charged today, and it is charged once ever — not "
+        "The {fee} is charged today, and it is charged once ever, not "
             + "again when you come back.",
     "settingsMore.usRegPausedTermWait":
         "Carriers review you while your plan is paused. The pause does not "
@@ -1721,8 +1628,8 @@ private let settingsCoreFr: [String: String] = [
             + "reste dans l'équipe comme administrateur. Tout le monde est "
             + "informé dans les deux cas. L'offre expire {when}.",
     "misc.ownershipDetailBackupStanding":
-        "Si le propriétaire ne peut plus accéder au compte un jour — il "
-            + "quitte, il perd l'accès à son courriel, ou pire — vous êtes la "
+        "Si le propriétaire ne peut plus accéder au compte un jour (il "
+            + "quitte, il perd l'accès à son courriel, ou pire), vous êtes la "
             + "seule personne qui peut demander à reprendre. Il a une semaine "
             + "pour refuser, et toute l'équipe en est informée. Rien ne change "
             + "tant que vous ne demandez pas.",
@@ -1732,8 +1639,8 @@ private let settingsCoreFr: [String: String] = [
             + "la reprise après ce moment.",
     "misc.ownershipDetailCompleteClaim":
         "Le délai d'attente est écoulé et personne ne l'a arrêté. Terminer "
-            + "cette reprise fait de vous le propriétaire — la facturation, le "
-            + "plafond de dépenses et vos numéros — et place l'ancien "
+            + "cette reprise fait de vous le propriétaire, avec la facturation, le "
+            + "plafond de dépenses et vos numéros, et place l'ancien "
             + "propriétaire dans l'équipe comme administrateur.",
     "settings.awayEmergencyNotMentioned":
         "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas "
@@ -1748,7 +1655,7 @@ private let settingsCoreFr: [String: String] = [
             + "{word} à vos mots d'urgence, ou retirez cette offre du message.",
     "settings.cancelConsequence":
         "Annulez à tout moment. "
-        + "Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. "
+        + "Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. "
         + "Nous conservons votre numéro pendant {days} jours après la fin du forfait. "
         + "Ensuite, le numéro est libéré définitivement.",
     "settings.cancelExitAction": "Continuer vers l'annulation",
@@ -1759,7 +1666,7 @@ private let settingsCoreFr: [String: String] = [
             + "faut la chercher.",
     "settings.cancelOwnerOnly":
         "Seul le propriétaire peut annuler ce forfait. "
-        + "Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. "
+        + "Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. "
         + "Nous conservons le numéro pendant {days} jours après la fin du forfait. "
         + "Ensuite, le numéro est libéré définitivement.",
     "settings.cancelReasonMissingFeature": "Il manque quelque chose dont j'ai besoin",
@@ -1813,7 +1720,7 @@ private let settingsCoreFr: [String: String] = [
     "settings.heldKept":
         "Un numéro en attente n'a pas été abandonné. Nous le conservons, "
             + "les textos et les appels s'y rendent toujours, et rien dans son "
-            + "historique n'a été touché — vous ne pouvez simplement pas envoyer "
+            + "historique n'a été touché. Vous ne pouvez simplement pas envoyer "
             + "ni répondre à partir de lui pendant l'attente.",
     "settings.heldLead":
         "Votre forfait couvre {allowance} numéros, et vous en avez plus "
@@ -1857,10 +1764,10 @@ private let settingsCoreFr: [String: String] = [
             + "ce mot ne peut donc pas servir d'urgence.",
     "settings.keywordEmpty": "Tapez d'abord un mot.",
     "settings.keywordOneWord":
-        "Un seul mot — les clients envoient un mot unique, alors une "
+        "Un seul mot. Les clients envoient un mot unique, alors une "
             + "expression ne correspondrait jamais.",
-    "settings.keywordTooLong": "Trop long — 15 caractères au maximum.",
-    "settings.keywordTooShort": "Trop court — utilisez au moins 2 caractères.",
+    "settings.keywordTooLong": "Trop long. 15 caractères au maximum.",
+    "settings.keywordTooShort": "Trop court. Utilisez au moins 2 caractères.",
     "settings.numberAreaCodeEmpty":
         "L'indicatif régional {code} n'a plus de nouveaux numéros pour "
             + "l'instant. Choisissez un autre numéro pour terminer la "
@@ -1873,7 +1780,7 @@ private let settingsCoreFr: [String: String] = [
             + "temps que d'habitude.",
     "settings.numberSetupStalled":
         "La configuration prend plus de temps que prévu. Choisissez un "
-            + "numéro pour terminer — vous ne serez pas facturé de nouveau.",
+            + "numéro pour terminer. Vous ne serez pas facturé de nouveau.",
     "settings.offerComeBackOnStarter": "Revenir sur Starter",
     "settings.offerGetHelp": "Obtenir de l'aide",
     "settings.offerMissingBody":
@@ -1881,16 +1788,16 @@ private let settingsCoreFr: [String: String] = [
             + "que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading": "Dites-nous ce qui manquait",
     "settings.offerPausedSeasonalBody":
-        "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
+        "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
     "settings.offerPausedSeasonalHeading":
         "Votre forfait est déjà en pause, et cette conservation n'a aucune "
             + "échéance",
     "settings.offerRegistrationFeePaid":
         " Vous avez déjà payé les frais d'inscription uniques, et ils sont "
-            + "facturés au plus une fois par espace de travail, à jamais — "
-            + "revenir ne les facture pas de nouveau.",
+            + "facturés au plus une fois par espace de travail, à jamais. "
+            + "Revenir ne les facture pas de nouveau.",
     "settings.offerSeasonalBody":
-        "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu — vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
+        "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu. Vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
     "settings.offerSeasonalGraceBody":
         "Il reçoit encore les textos, alors rien de ce qu'un client envoie n'est perdu, même si vous ne pouvez pas répondre avant votre retour. Cette date tombe {days} jours après la fin du forfait. Réabonnez-vous avant, et le numéro ainsi que tout votre historique de messages reviennent avec vous.",
     "settings.offerSeasonalGraceHeading":
@@ -1911,7 +1818,7 @@ private let settingsCoreFr: [String: String] = [
     "settings.offerStarterTail":
         "Le changement prend effet à la fin de votre période de "
             + "facturation en cours. Votre historique de messages vous suit, et "
-            + "le numéro d'où vous textez aussi — un deuxième numéro, non : le "
+            + "le numéro d'où vous textez aussi. Un deuxième numéro, non : le "
             + "passage au forfait inférieur est refusé tant que vous ne l'avez "
             + "pas libéré, et tant que l'équipe n'est pas revenue sous les "
             + "{seats} places.",
@@ -1920,10 +1827,10 @@ private let settingsCoreFr: [String: String] = [
             + "historique de messages vous suivent.",
     "settings.offerStarterTailPaused":
         "Votre forfait est en pause : cela se fait donc en deux étapes, "
-            + "dans cet ordre — reprenez d'abord, puis changez de forfait. Le "
+            + "dans cet ordre. Reprenez d'abord, puis changez de forfait. Le "
             + "changement prend effet à la fin de votre période de facturation "
             + "en cours. Votre historique de messages vous suit, et le numéro "
-            + "d'où vous textez aussi — un deuxième numéro, non : le passage au "
+            + "d'où vous textez aussi. Un deuxième numéro, non : le passage au "
             + "forfait inférieur est refusé tant que vous ne l'avez pas libéré, "
             + "et tant que l'équipe n'est pas revenue sous les {seats} places.",
     "settings.pauseComeBack": "Revenez quand le travail revient.",
@@ -1934,7 +1841,7 @@ private let settingsCoreFr: [String: String] = [
             + "immédiatement. Votre numéro, votre historique de messages et tout "
             + "ce que vous aviez planifié restent exactement où ils sont, et les "
             + "textos que vos clients envoient continuent d'arriver. Rien de "
-            + "tout cela n'a d'échéance — reprenez quand vous voulez.",
+            + "tout cela n'a d'échéance. Reprenez quand vous voulez.",
     "settings.pauseOfferBody":
         "{price} par mois conserve votre numéro et tout votre historique "
             + "de messages aussi longtemps que dure la période tranquille. Une "
@@ -1952,7 +1859,7 @@ private let settingsCoreFr: [String: String] = [
             + "reprise.",
     "settings.pausedLineArriving":
         "Les textos que vos clients envoient arrivent toujours, et tout ce "
-            + "que vous aviez planifié est conservé jusqu'à votre reprise — rien "
+            + "que vous aviez planifié est conservé jusqu'à votre reprise. Rien "
             + "n'est perdu.",
     "settings.pausedLineNoDeadline":
         "Votre numéro et tout votre historique de messages restent "
@@ -1993,20 +1900,20 @@ private let settingsCoreFr: [String: String] = [
             + "répondre à partir de lui.",
     "settings.reinstateStuck":
         "Votre forfait couvre {number} maintenant, et le paiement a été "
-            + "traité — mais le numéro n'est pas encore revenu. Écrivez-nous et "
+            + "traité, mais le numéro n'est pas encore revenu. Écrivez-nous et "
             + "nous terminerons l'opération ; vous ne serez pas facturé de "
             + "nouveau.",
     "settings.reinstateTitle": "Ramener {number} ?",
     "settings.releaseBodyHeld":
         "Cela abandonne le numéro pour de bon. Il est en attente, pas "
-            + "perdu — les textos et les appels s'y rendent toujours, et le "
+            + "perdu. Les textos et les appels s'y rendent toujours, et le "
             + "libérer met fin à cela aussi. Vous ne pouvez pas récupérer le "
             + "même numéro, et le ramener depuis Paramètres › Facturation cesse "
             + "d'être possible. Tapez le numéro pour confirmer.",
     "settings.releaseBodyPlain":
         "Cela abandonne le numéro pour de bon. Les clients qui le textent "
             + "ne vous joindront plus, et vous ne pouvez pas récupérer le même "
-            + "numéro. Cela ne change ni votre forfait ni ce que vous payez — un "
+            + "numéro. Cela ne change ni votre forfait ni ce que vous payez. Un "
             + "numéro est inclus, alors vous pouvez en configurer un nouveau ici "
             + "par la suite. Tapez le numéro pour confirmer.",
     "settings.textBackDefault":
@@ -2198,7 +2105,7 @@ private let settingsCoreFr: [String: String] = [
             + "signifie que les textos américains sont configurés et vous "
             + "attendent, pas qu'un forfait en pause se met à envoyer.",
     "settingsMore.usRegPausedTermMoney":
-        "Les {fee} sont facturés aujourd'hui, et une seule fois — pas de "
+        "Les {fee} sont facturés aujourd'hui, et une seule fois, pas de "
             + "nouveau à votre retour.",
     "settingsMore.usRegPausedTermWait":
         "Les fournisseurs vous examinent pendant que votre forfait est en "
@@ -2266,21 +2173,14 @@ private let settingsLeadSourcesFr: [String: String] = [
 
 private let settingsSignInEn: [String: String] = [
     "settings.emailRelayNote": "Apple made this address and forwards it to your own email.",
-    "settings.passwordSetAction": "Set a password",
-    "settings.passwordChangeAction": "Change password",
+    "settings.passwordReauthSent": "For your security, enter the code we just emailed you.",
     "settings.passwordSet": "Password set.",
-    "settings.passwordOnlyAccounts": "You sign in with {accounts}. A password gives you another way in.",
-    "settings.passwordAlsoAccounts": "You can also sign in with {accounts}.",
     "settings.signInGoogleOrApple": "Google or Apple",
 ]
 
 private let settingsSignInFr: [String: String] = [
     "settings.emailRelayNote": "Apple a créé cette adresse et la transfère à votre propre courriel.",
-    "settings.passwordSetAction": "Définir un mot de passe",
-    "settings.passwordChangeAction": "Changer le mot de passe",
+    "settings.passwordReauthSent": "Par sécurité, entrez le code que nous venons de vous envoyer.",
     "settings.passwordSet": "Mot de passe défini.",
-    "settings.passwordOnlyAccounts":
-        "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
-    "settings.passwordAlsoAccounts": "Vous pouvez aussi vous connecter avec {accounts}.",
     "settings.signInGoogleOrApple": "Google ou Apple",
 ]

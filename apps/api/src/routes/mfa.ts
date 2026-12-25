@@ -166,7 +166,7 @@ mfaRoutes.post("/mfa/recovery-codes", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "Set up an authenticator app first — recovery codes are for getting back in past it.",
+      "Set up an authenticator app first. Recovery codes are for getting back in past it.",
     );
   }
 

@@ -411,7 +411,7 @@ class SettingsLogicTest {
         // with a full stop — one of the two small drifts that turn up whenever
         // a sentence is typed out three times instead of resolved once.
         assertEquals(
-            "Setup is taking longer than expected. Choose a number to finish — you " +
+            "Setup is taking longer than expected. Choose a number to finish. You " +
                 "won't be charged again.",
             failedNumberCopy(stalled),
         )

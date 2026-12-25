@@ -173,7 +173,7 @@ function warningCopy(
    * yet.
    */
   const reassignment =
-    `When the ${GRACE_PERIOD_DAYS} days are up the number does not disappear — it goes ` +
+    `When the ${GRACE_PERIOD_DAYS} days are up the number does not disappear. It goes ` +
     `back to the phone company and can be given to another business. Anyone who ` +
     `still has it saved and texts it will reach whoever has it next, not you.\n\n`;
 
@@ -188,7 +188,7 @@ function warningCopy(
   const wayOut =
     `If you want to keep this number, port it out to another carrier or a personal ` +
     `line before ${releaseDateLabel(company.canceled_at, locale)}. Your new carrier starts ` +
-    `that, not us, and it takes them a few business days — so begin now rather than ` +
+    `that, not us, and it takes them a few business days, so begin now rather than ` +
     `on the last day.\n\n` +
     `It is also worth telling your own customers your new number before the ` +
     `deadline. One message from you now saves them texting a stranger later.\n\n`;
@@ -246,7 +246,7 @@ function releasedCopy(company: CanceledCompany, locale: Locale): {
       // old number will experience — and that we cannot get it back for them.
       `The number has gone back to the phone company and can be reassigned to ` +
       `another business, so anyone still texting it may now reach a stranger. We ` +
-      `cannot get it back — not even if you resubscribe today. If your customers ` +
+      `cannot get it back, not even if you resubscribe today. If your customers ` +
       `still have it saved, tell them your new number.\n\n` +
       `If you resubscribe, we'll set you up with a new number and re-run US carrier ` +
       `registration where required.\n\nLoonext`,

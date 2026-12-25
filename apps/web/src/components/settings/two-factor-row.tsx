@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, Copy, Download, ShieldCheck } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { mfaSummaryKey, missingMfaFactorTypes } from "@loonext/shared";
 
-import { SettingsCard } from "@/components/settings/section";
+import { SettingRow } from "@/components/settings/setting-row";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,11 +18,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useIssueRecoveryCodes, useMfa } from "@/lib/api/mfa";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import { cn } from "@/lib/utils";
 
 /**
  * #314 — two-factor authentication, on Settings → Account beside the password.
@@ -76,9 +78,12 @@ type Step =
   | { kind: "scan"; factorId: string; qr: string; secret: string }
   | { kind: "codes"; codes: string[] };
 
-export function TwoFactorCard({
+export function TwoFactorRow({
+  isOnlyTask = false,
   onCodesOpenChange,
 }: {
+  /** On the screen that asks for two-factor, setting it up is the one thing to do. */
+  isOnlyTask?: boolean;
   /** Tells a screen that would replace this card to wait until the codes are saved. */
   onCodesOpenChange?: (open: boolean) => void;
 }) {
@@ -303,89 +308,67 @@ export function TwoFactorCard({
     }
   }
 
+  const label = t("settingsMore.tfaTitle");
+
   if (mfa.isPending) {
-    return <Skeleton className="h-40 w-full rounded-lg" />;
+    return (
+      <SettingRow id="two-factor" label={label}>
+        <Skeleton className="h-8 w-64 max-w-full" />
+      </SettingRow>
+    );
+  }
+  if (!mfa.data) {
+    return (
+      <SettingRow id="two-factor" label={label}>
+        <LoadError onRetry={() => { void mfa.refetch(); }} />
+      </SettingRow>
+    );
   }
 
-  const enrolled = mfa.data?.enrolled ?? false;
-  const remaining = mfa.data?.recovery_codes_remaining ?? 0;
-
-  // #473: what is actually enrolled, in the reader's words. `GET /v1/mfa` has
-  // always carried the type; nothing showed it while there was only one kind.
-  //
-  // The BRANCHING lives in `@loonext/shared` and the WORDS live here. Android
-  // and iOS render the same sentence from the same payload, and a predicate
-  // written once per client is a predicate that drifts — the fallback for an
-  // unnamed factor type is exactly the branch a hand-copy drops, and dropping
-  // it tells somebody who IS protected that they are not.
-  const factorTypes = (mfa.data?.factors ?? []).map((factor) => factor.type);
+  const { enrolled, factors, recovery_codes_remaining: codesLeft } = mfa.data;
+  // The rule for naming what is on is shared, so all three apps say the same.
+  const factorTypes = factors.map((factor) => factor.type);
   const missing = missingMfaFactorTypes(factorTypes);
-  const enrolledLabel = t(mfaSummaryKey(factorTypes));
 
-  // Only offered where the browser can actually do it. A button that opens
-  // nothing is worse than an absent one, and Safari on an old iPad is a real
-  // device in a real van.
+  // A browser without passkeys would show a button that opens nothing.
   const passkeysAvailable =
     typeof window !== "undefined" &&
     typeof window.PublicKeyCredential === "function";
 
-  return (
-    <SettingsCard id="two-factor"
-      title={t("settingsMore.tfaTitle")}
-      description={t("settingsMore.tfaDescription")}
-    >
-      <div className="space-y-4">
-        {enrolled ? (
-          <>
-            <div className="flex items-start gap-3 rounded-lg border bg-card px-4 py-3">
-              <ShieldCheck
-                className="mt-0.5 size-5 shrink-0 text-primary"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <div className="min-w-0 flex-1">
-                {/* #473: NAMES WHAT IS ON, because two kinds can be. "Two-factor
-                    is on" would leave somebody who added a passkey unable to
-                    tell whether the authenticator app they set up last year is
-                    still there — and the answer decides what happens when they
-                    lose one of the two. */}
-                <p className="text-sm font-medium">{enrolledLabel}</p>
-                <p className="text-sm text-muted-foreground">
-                  {remaining > 0 ? t(
-                    remaining === 1
-                      ? "settingsMore.tfaCodesLeftOne"
-                      : "settingsMore.tfaCodesLeftMany",
-                    { count: remaining },
-                  ) : (
-                    // Nought left is a lockout waiting for a lost phone, so it
-                    // reads as something to fix rather than a statistic.
-                    <span className="text-amber-600 dark:text-amber-500">
-                      {t("settingsMore.tfaNoCodesLeft")}
-                    </span>
-                  )}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {/*
-                #473: THE SECOND FACTOR, which had no way in.
-                `enrolled` is `factors.length > 0`, and the whole enrolment
-                block sits in this ternary's other branch — so somebody who set
-                up an authenticator app could never add a passkey, and somebody
-                with a passkey could never add the app. The issue's second
-                acceptance criterion asks for exactly that pairing, and
-                `tfaBothOn` above was copy for a state the product could not
-                reach: a label with a passing test and no route to it.
+  const setupHint = passkeysAvailable
+    ? `${t("account.twoFactorHint")} ${t("account.passkeyHint")}`
+    : t("account.twoFactorHint");
 
-                Only the MISSING kind is offered, and only as one quiet action
-                beside the other management controls. A second full pitch here
-                would compete with the two things somebody actually opens this
-                card to do. *Applying: Chunking, and Zen of Clarity — the
-                option that does not apply is absent rather than disabled.*
-              */}
+  return (
+    <>
+      <SettingRow
+        id="two-factor"
+        label={label}
+        hint={enrolled ? t(mfaSummaryKey(factorTypes)) : setupHint}
+      >
+        {enrolled && (
+          <p
+            className={cn(
+              "text-sm",
+              codesLeft > 0 ? "text-muted-foreground" : "text-app-amber-ink",
+            )}
+          >
+            {codesLeft > 0
+              ? t(
+                  codesLeft === 1
+                    ? "settingsMore.tfaCodesLeftOne"
+                    : "settingsMore.tfaCodesLeftMany",
+                  { count: codesLeft },
+                )
+              : t("settingsMore.tfaNoCodesLeft")}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {enrolled ? (
+            <>
+              {/* #473: only the kind that is missing is offered. */}
               {missing.includes("webauthn") && passkeysAvailable && (
                 <Button
-                  type="button"
                   variant="outline"
                   size="sm"
                   disabled={busy}
@@ -396,7 +379,6 @@ export function TwoFactorCard({
               )}
               {missing.includes("totp") && (
                 <Button
-                  type="button"
                   variant="outline"
                   size="sm"
                   disabled={busy}
@@ -406,7 +388,6 @@ export function TwoFactorCard({
                 </Button>
               )}
               <Button
-                type="button"
                 variant="outline"
                 size="sm"
                 disabled={issueCodes.isPending}
@@ -415,58 +396,41 @@ export function TwoFactorCard({
                 {t("settingsMore.tfaNewCodes")}
               </Button>
               <Button
-                type="button"
                 variant="outline"
                 size="sm"
+                className="text-destructive hover:text-destructive"
                 onClick={() => setConfirmOff(true)}
               >
                 {t("settingsMore.offRampTurnOff")}
               </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            {/* #473: the passkey leads where the browser can do it, and the
-                authenticator app stands beside it rather than under a "more
-                options" fold. Two choices is the whole list — a third would be
-                a decision to make before the one that matters, which is
-                turning this on at all.
-                *Applying: Chunking, and Prioritise Intent.* */}
-            {passkeysAvailable ? (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {t("settingsMore.tfaPasskeyPitch")}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" disabled={busy} onClick={() => { void beginPasskey(); }}>
-                    {t("settingsMore.tfaUsePasskey")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => { void beginEnrolment(); }}
-                  >
-                    {t("settingsMore.tfaUseAuthenticator")}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {t("settingsMore.tfaAuthenticatorPitch")}
-                </p>
-                <Button type="button" disabled={busy} onClick={() => { void beginEnrolment(); }}>
-                  {t("settingsMore.tfaSetUp")}
+            </>
+          ) : (
+            <>
+              {passkeysAvailable && (
+                <Button
+                  variant={isOnlyTask ? "default" : "outline"}
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => { void beginPasskey(); }}
+                >
+                  {t("settingsMore.tfaUsePasskey")}
                 </Button>
-              </>
-            )}
-          </>
-        )}
+              )}
+              <Button
+                variant={isOnlyTask && !passkeysAvailable ? "default" : "outline"}
+                size="sm"
+                disabled={busy}
+                onClick={() => { void beginEnrolment(); }}
+              >
+                {t("settingsMore.tfaUseAuthenticator")}
+              </Button>
+            </>
+          )}
+        </div>
         {error && step.kind === "idle" && (
-          <p className="text-sm text-destructive">{error}</p>
+          <p role="alert" className="text-sm text-destructive">{error}</p>
         )}
-      </div>
+      </SettingRow>
 
       {/* Step 2: scan and prove it works. */}
       <Dialog
@@ -663,6 +627,6 @@ export function TwoFactorCard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SettingsCard>
+    </>
   );
 }

@@ -33,6 +33,17 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planLater" to "Later days",
         "contactsTasks.planAddDay" to "Add a day",
         "contactsTasks.planAddDayOrPerson" to "Add a day or person",
+        "contactsTasks.planMove" to "Move",
+        "contactsTasks.planMoveDay" to "Move day",
+        "contactsTasks.planMoveDayTitle" to "Move {day}",
+        "contactsTasks.planWhose" to "Whose visits",
+        "contactsTasks.planEverybody" to "Everybody",
+        "contactsTasks.planWhoGoes" to "Who goes",
+        "contactsTasks.planGiveTo" to "Give to {name}",
+        "contactsTasks.planMoveNone" to "Nothing left to move on this day.",
+        "contactsTasks.planTextCustomers" to "Text the customers about the change",
+        "contactsTasks.planMoved" to "Moved to {when}.",
+        "contactsTasks.planGiven" to "{name} has these visits now.",
         "contactsTasks.planFrom" to "From",
         "contactsTasks.planTo" to "To",
         "contactsTasks.planOpenTask" to "Open task",
@@ -144,7 +155,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifPausedStillPush" to " You're still getting push.",
         "contactsTasks.notifPausedResumes" to " They resume {when}.",
         "contactsTasks.notifPausedBody" to
-            "{what} for today — this workspace hit its daily limit.{still}{resumes} " +
+            "{what} for today. This workspace hit its daily limit.{still}{resumes} " +
             "Your messages are all still here.",
 
         // ── Tasks ────────────────────────────────────────────────────────
@@ -500,7 +511,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "Merged. This customer is opted out, so nothing sends to either number.",
         "contactsTasks.mergeDialogTitle" to "Merge these two customers",
         "contactsTasks.mergeDialogBody" to
-            "Everything from both — messages, tasks, photos, notes — ends up under " +
+            "Everything from both (messages, tasks, photos, notes) ends up under " +
             "the record you keep. Both phone numbers keep working.",
         "contactsTasks.mergeWhichToKeep" to "Which one to keep",
         "contactsTasks.mergeDirection" to
@@ -723,7 +734,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importOptedOutMany" to
             "{count} customers in this file had already opted out",
         "contactsTasks.importConsentRefusedNote" to
-            "Some of these customers have already asked this business to stop texting them. They were imported and their opt-out still stands — your consent statement was not recorded against them.",
+            "Some of these customers have already asked this business to stop texting them. They were imported and their opt-out still stands. Your consent statement was not recorded against them.",
 
         // ── Bulk import: the per-column step (#248 round 3) ──────────────
         // Every column of the file is asked about, including the recognised
@@ -732,17 +743,17 @@ object ContactsTasksStrings : AppStrings.Section {
         // through {answer} rather than retyping it.
         "contactsTasks.importColumnsTitle" to "What is in this file?",
         "contactsTasks.importColumnsLead" to
-            "This import does not guess what a column means — a do-not-contact " +
+            "This import does not guess what a column means. A do-not-contact " +
             "column read as nothing texts somebody who asked this business " +
             "to stop. Say what each column is, or ignore it on purpose.",
         "contactsTasks.importWrongColumn" to
             "If a column marks who must not be texted, choose " +
-            "“{answer}” — ignoring it would text everyone it was protecting.",
+            "“{answer}”. Ignoring it would text everyone it was protecting.",
         "contactsTasks.importConfirm" to "Import",
         "contactsTasks.importUnansweredColumns" to
             "Every column needs an answer before this file can import.",
         "contactsTasks.importNotRecognised" to "Not recognised",
-        "contactsTasks.importRecognisedHeading" to "Recognised — change any that are wrong",
+        "contactsTasks.importRecognisedHeading" to "Recognised. Change any that are wrong",
         "contactsTasks.importDuplicateHint" to
             "Two columns are both marked “{answer}”. A contact has one.",
         "contactsTasks.importChoose" to "Choose…",
@@ -779,12 +790,12 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importPropertiesLead" to
             "These cards carry information this import does not read. A card's " +
             "categories, a note saying they asked us to stop, or a label " +
-            "typed beside a number are where a .vcf says do-not-text — so a " +
+            "typed beside a number are where a .vcf says do-not-text, so a " +
             "property read as nothing texts somebody who asked this business " +
             "to stop.",
         "contactsTasks.importParameterNote" to
             "A name with a “;” in it is a label attached to the property before " +
-            "it, and the label carries free text of its own — “DO NOT CALL” " +
+            "it, and the label carries free text of its own: “DO NOT CALL” " +
             "is one of the things people type there.",
         "contactsTasks.importPropertiesCoarse" to
             "“{answer}” blocks every card carrying that property, whatever it " +
@@ -888,6 +899,17 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planLater" to "Jours suivants",
         "contactsTasks.planAddDay" to "Ajouter un jour",
         "contactsTasks.planAddDayOrPerson" to "Autre jour ou personne",
+        "contactsTasks.planMove" to "Déplacer",
+        "contactsTasks.planMoveDay" to "Déplacer",
+        "contactsTasks.planMoveDayTitle" to "Déplacer le {day}",
+        "contactsTasks.planWhose" to "Visites de qui",
+        "contactsTasks.planEverybody" to "Tout le monde",
+        "contactsTasks.planWhoGoes" to "Qui y va",
+        "contactsTasks.planGiveTo" to "Donner à {name}",
+        "contactsTasks.planMoveNone" to "Il ne reste rien à déplacer ce jour-là.",
+        "contactsTasks.planTextCustomers" to "Aviser les clients du changement par texto",
+        "contactsTasks.planMoved" to "Déplacé : {when}.",
+        "contactsTasks.planGiven" to "{name} a maintenant ces visites.",
         "contactsTasks.planFrom" to "De",
         "contactsTasks.planTo" to "À",
         "contactsTasks.planOpenTask" to "Ouvrir la tâche",
@@ -1005,7 +1027,7 @@ object ContactsTasksStrings : AppStrings.Section {
             " Vous recevez toujours les notifications poussées.",
         "contactsTasks.notifPausedResumes" to " Elles reprennent {when}.",
         "contactsTasks.notifPausedBody" to
-            "{what} pour aujourd'hui — cet espace de travail a atteint sa limite " +
+            "{what} pour aujourd'hui. Cet espace de travail a atteint sa limite " +
             "quotidienne.{still}{resumes} Vos messages sont tous encore là.",
 
         // ── Tâches ───────────────────────────────────────────────────────
@@ -1364,7 +1386,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "ou l'autre numéro.",
         "contactsTasks.mergeDialogTitle" to "Fusionner ces deux clients",
         "contactsTasks.mergeDialogBody" to
-            "Tout des deux — textos, tâches, photos, notes — se retrouve sous la " +
+            "Tout des deux (textos, tâches, photos, notes) se retrouve sous la " +
             "fiche que vous gardez. Les deux numéros continuent de fonctionner.",
         "contactsTasks.mergeWhichToKeep" to "Laquelle garder",
         "contactsTasks.mergeDirection" to
@@ -1585,7 +1607,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importOptedOutMany" to
             "{count} clients de ce fichier s'étaient déjà désabonnés",
         "contactsTasks.importConsentRefusedNote" to
-            "Certains de ces clients ont déjà demandé à cette entreprise de cesser de leur envoyer des textos. Ils ont été importés et leur désabonnement demeure en vigueur — votre déclaration de consentement n'a pas été enregistrée pour eux.",
+            "Certains de ces clients ont déjà demandé à cette entreprise de cesser de leur envoyer des textos. Ils ont été importés et leur désabonnement demeure en vigueur. Votre déclaration de consentement n'a pas été enregistrée pour eux.",
 
         // ── Importation en lot : l'étape par colonne (#248, ronde 3) ─────
         "contactsTasks.importColumnsTitle" to "Qu'y a-t-il dans ce fichier ?",
@@ -1604,7 +1626,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "être importé.",
         "contactsTasks.importNotRecognised" to "Non reconnues",
         "contactsTasks.importRecognisedHeading" to
-            "Reconnues — corrigez celles qui clochent",
+            "Reconnues. Corrigez celles qui clochent",
         "contactsTasks.importDuplicateHint" to
             "Deux colonnes sont toutes deux marquées « {answer} ». Un client " +
             "n'en a qu'un.",

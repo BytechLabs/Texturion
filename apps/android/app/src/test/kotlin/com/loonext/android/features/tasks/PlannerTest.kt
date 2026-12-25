@@ -86,6 +86,13 @@ class PlannerTest {
     )
     @Volatile private var laterWeek: PlannerWeek? = null
     private val asked = CopyOnWriteArrayList<String>()
+    private val moveAsks = CopyOnWriteArrayList<Map<String, String?>>()
+    private val move = DayMove(
+        to = days.last(),
+        visits = listOf(MovedVisit("sink", "Inspect sink leak", days.last(), "13:00", "15:00", listOf("sam"))),
+        save = listOf(booked.copy(date = days.last())),
+        texts = listOf("sink"),
+    )
     @Volatile private var saveFails = false
     @Volatile private var correction: BookingCorrection? = null
     private val undo = BookingChange(
@@ -108,6 +115,10 @@ class PlannerTest {
             "GET /v1/planner" -> {
                 val day = request.url.queryParameter("day").orEmpty().also { asked += it }
                 MockResponse(body = json.encodeToString(laterWeek?.takeIf { it.days.first() == day } ?: week))
+            }
+            "GET /v1/planner/move" -> {
+                moveAsks += listOf("to", "person", "give_to").associateWith { request.url.queryParameter(it) }
+                MockResponse(body = json.encodeToString(move))
             }
             "PUT /v1/planner/hours" -> MockResponse(body = json.encodeToString(week))
             "PUT /v1/planner/bookings" -> {
@@ -220,6 +231,34 @@ class PlannerTest {
         compose.onNodeWithText("Save").performScrollTo().performClick()
         waitForSent(1)
         assertEquals(setOf("b1" to other, "b2" to other), change(0).save.map { it.id to it.date }.toSet())
+    }
+
+    @Test
+    fun `a day moves in two presses, showing where its visits go`() {
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor(TimestampFormat.weekdayDate(LocalDate.parse(days.last()), false, "en"))
+        compose.onNodeWithText("Move").performScrollTo().performClick()
+        waitFor("Moved to")
+        assertEquals(move.save, change(0).save)
+        assertEquals(listOf("sink"), change(0).texts)
+        assertEquals(null, change(0).reminders)
+    }
+
+    @Test
+    fun `somebody's day can be given to somebody else, without texting the customers`() {
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor("Who goes")
+        compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
+        waitFor("Give to Dana")
+        compose.waitUntil(10_000) { moveAsks.any { it["give_to"] == "dana" && it["person"] == "sam" } }
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Give to Dana").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithText("Text the customers about the change").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithText("Give to Dana").performScrollTo().performClick()
+        waitFor("Dana has these visits now.")
+        assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
+        assertEquals(null, change(0).texts)
     }
 
     @Test
