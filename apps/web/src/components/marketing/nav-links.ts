@@ -1,6 +1,7 @@
-import { BadgeDollarSign, CalendarClock, Fan, HardHat, Hash, Inbox, Leaf, Mail, PhoneCall, Scale, Scissors, ShieldCheck, Sparkle, Sparkles, SquareCheckBig, Tags, UsersRound, Wrench } from 'lucide-react';
+import { BadgeDollarSign, CalendarClock, Fan, HardHat, Hash, Inbox, Leaf, Mail, PhoneCall, Scale, Scissors, ShieldCheck, SprayCan, SquareCheckBig, Tags, UsersRound, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
+import { LouIcon } from '@/components/ui/lou-icon';
 import { navCopy } from '@/i18n/marketing/nav';
 import type { NavCopy } from '@/i18n/marketing/nav';
 import { APP_LINKS, LIVE_ROUTES } from "@/lib/marketing/site";
@@ -79,7 +80,7 @@ export const productMenuFor = (copy: NavCopy): NavMenu => ({
       label: copy.assistant,
       href: LIVE_ROUTES.featuresAssistant,
       description: copy.assistantDesc,
-      icon: Sparkle,
+      icon: LouIcon,
     },
     {
       label: copy.tasks,
@@ -141,7 +142,7 @@ export const tradesMenuFor = (copy: NavCopy): NavMenu => ({
       label: copy.cleaners,
       href: LIVE_ROUTES.forCleaners,
       description: copy.cleanersDesc,
-      icon: Sparkles,
+      icon: SprayCan,
     },
     {
       label: copy.salons,

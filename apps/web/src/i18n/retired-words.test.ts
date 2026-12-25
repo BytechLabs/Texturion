@@ -50,7 +50,6 @@ const PHONE_LINE =
 const THREAD_OTHER_MEANINGS: Record<string, string> = {};
 
 const LINE_EXCEPTIONS: Record<string, string> = {
-  "appShell.aiCatchupBoundary": "every line of a catch-up is a line of text quoting a message",
   "shell.phoneLine": "#877 groups Messages and Calls by phone line",
   "shell.phoneLineNamed": "#877 names the selected phone line in the rail",
   "shell.allPhoneLines": "#877 filters Lou activity locally",
@@ -124,7 +123,6 @@ const JOB_WORD = /\bjobs?\b/i;
 
 /** `section.key` to why "job" is the right word there: the work itself, not the record. */
 const JOB_OTHER_MEANINGS: Record<string, string> = {
-  "appShell.aiAddressBody": "the place the work happens",
   "appShell.usageCapReachedHeadline": "an idiom",
   "domain.rejectRegAddressFix": "a job-site address",
   "misc.photosPageTitle": "a page the customer reads",

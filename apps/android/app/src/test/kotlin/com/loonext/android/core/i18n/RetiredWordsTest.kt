@@ -42,7 +42,6 @@ class RetiredWordsTest {
     private val threadOtherMeanings = emptyMap<String, String>()
 
     private val lineExceptions = mapOf(
-        "settings.aiCatchUpHelp" to "every line of a catch-up is a line of text quoting a message",
         "shell.phoneLine" to "#877 groups Messages and Calls by phone line",
         "shell.allPhoneLines" to "#877 filters Lou activity locally",
     )
@@ -109,7 +108,6 @@ class RetiredWordsTest {
     /** Key to why "job" is the right word there: the work itself, not the record. */
     private val jobOtherMeanings = mapOf(
         "domain.rejectRegAddressFix" to "a job-site address",
-        "settings.aiSuggestAddressHelp" to "the place the work happens",
         "settingsMore.inviteNotePlaceholder" to "a sample note from an owner",
         "settingsMore.tagLockSupporting" to "mid-job",
     )
