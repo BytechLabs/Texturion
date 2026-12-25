@@ -24,7 +24,7 @@ const booked = (id: string, date: string): PlannerBooking =>
 const week: PlannerWeek = {
   today: "2026-12-22",
   days: DAYS,
-  people: ["sam", "mia"].map((id) => ({ id, name: id === "sam" ? "Sam" : "Mia", hours: {}, own_hours: false, days: usual })),
+  people: ["sam", "mia"].map((id) => ({ id, name: id === "sam" ? "Sam" : "Mia", hours: {}, own_hours: false, time_off: [], days: usual })),
   tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, minutes: null, assignee_ids: ["mia"], customer_text: null }],
   bookings: [booked("b1", "2026-12-23"), booked("b2", "2026-12-24")],
   more_tasks: false,

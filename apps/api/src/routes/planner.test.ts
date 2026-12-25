@@ -3,9 +3,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from "../test/support";
 import type { TestAuth } from "../test/support";
+import { tellTimeOff } from "../tasks/time-off-alerts";
 import { plannerRoutes } from "./planner";
 
 vi.mock("../tasks/booking-alerts", () => ({ tellBooked: vi.fn(), upcomingBookings: vi.fn(() => Promise.resolve([])) }));
+vi.mock("../tasks/time-off-alerts", () => ({ tellTimeOff: vi.fn(() => Promise.resolve()) }));
 vi.mock("../tasks/follow-ups", () => ({ syncRemindersAfterWrite: vi.fn(() => Promise.resolve()) }));
 
 const env = completeEnv();
@@ -93,5 +95,57 @@ describe("booking a visit", () => {
     await expect(response.json()).resolves.toMatchObject({
       warning: null, undo: { remove: [], save: [{ id, date: "2027-02-01", start: "09:00", end: "11:00" }] },
     });
+  });
+
+  it("shows where a day's visits would go, and refuses a day that has passed", async () => {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", ({ body }) => {
+      const plan = planWith(null);
+      const [day] = plan.days;
+      const next = { date: "2027-01-08", start: "2027-01-08T05:00:00Z", end: "2027-01-09T05:00:00Z", closed: false };
+      return {
+        ...plan, days: (body as { p_days: number }).p_days === 1 ? [day] : [day, next],
+        blocks: [{ id: "b1", task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00Z", ends_at: "2027-01-07T16:00:00Z", locked: false }],
+      };
+    });
+    stubFetch(jwksRoute(auth), sb.route);
+    const token = await auth.token();
+    const move = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-07", { companyId: COMPANY_ID });
+    await expect(move.json()).resolves.toMatchObject({
+      to: "2027-01-08", remove: [], save: [{ id: "b1", assignee_id: MEMBER_ID, date: "2027-01-08", start: "09:00", end: "11:00" }],
+    });
+    const past = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-04", { companyId: COMPANY_ID });
+    expect(past.status).toBe(422);
+  });
+
+  it("saves days off, says what is still booked, and tells whoever plans the work", async () => {
+    vi.mocked(tellTimeOff).mockClear();
+    const OFF_ID = "99999999-0000-4000-8000-000000000001";
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/api_time_off_add", () => ({ outcome: "ok", id: OFF_ID, visits: 1, first_visit: "2027-01-07" }));
+    sb.on("POST", "/rest/v1/rpc/api_time_off_remove", () => ({ outcome: "ok", assignee_id: MEMBER_ID, from: "2027-01-07", to: "2027-01-08" }));
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => {
+      const plan = planWith(null);
+      return { ...plan, members: [{ id: MEMBER_ID, name: "Jo", time_off: [{ id: OFF_ID, from: "2027-01-07", to: "2027-01-08" }] }] };
+    });
+    stubFetch(jwksRoute(auth), sb.route);
+    const token = await auth.token();
+    const ask = { day: "2027-01-07", days: 1, assignee_id: MEMBER_ID, from: "2027-01-07", to: "2027-01-08" };
+    const send = (body: object) => apiRequest(app, env, token, "/v1/planner/time-off", { method: "POST", companyId: COMPANY_ID, body });
+
+    const saved = await send(ask);
+    await expect(saved.json()).resolves.toMatchObject({
+      id: OFF_ID, visits: 1, first_visit: "2027-01-07", week: { people: [{ time_off: [{ id: OFF_ID, from: "2027-01-07" }] }] },
+    });
+    expect(tellTimeOff).toHaveBeenCalledOnce();
+    const backwards = await send({ ...ask, to: "2027-01-06" });
+    expect(backwards.status).toBe(422);
+
+    const undo = `/v1/planner/time-off/${OFF_ID}?day=2027-01-07&days=1&undo=true`;
+    const removed = await apiRequest(app, env, token, undo, { method: "DELETE", companyId: COMPANY_ID });
+    expect(removed.status).toBe(200);
+    expect(tellTimeOff).toHaveBeenCalledOnce();
   });
 });

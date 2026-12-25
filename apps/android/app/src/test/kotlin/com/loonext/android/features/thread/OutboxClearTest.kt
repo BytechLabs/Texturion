@@ -1,5 +1,6 @@
 package com.loonext.android.features.thread
 
+import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -24,7 +25,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 // 34, matching the other Robolectric suites here: the target SDK is ahead of what
 // Robolectric ships an image for, and DataStore is not what changed between them.
-@Config(sdk = [34])
+// A plain Application: ours empties this same store when it starts signed out.
+@Config(sdk = [34], application = Application::class)
 class OutboxClearTest {
 
     private fun store() = Outbox(ApplicationProvider.getApplicationContext())
@@ -40,6 +42,8 @@ class OutboxClearTest {
     @Test
     fun `clearing takes the messages and the photos with them`() = runTest {
         val outbox = store()
+        // Every test in the run shares the one store, so another may have left a text in it.
+        outbox.clear()
         val media = outbox.saveMedia(
             "k1",
             listOf(OutboxMediaBytes("image/jpeg", byteArrayOf(9, 8, 7))),

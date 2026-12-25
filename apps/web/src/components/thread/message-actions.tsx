@@ -7,6 +7,7 @@ import {
   ListChecks,
   MoreHorizontal,
   Paperclip,
+  Pencil,
   Pin,
   RotateCw,
   Trash2,
@@ -38,6 +39,7 @@ import {
   useSetMessagePinned,
 } from "@/lib/api/messages";
 import { ApiError } from "@/lib/api/error";
+import { useMe } from "@/lib/api/me";
 import { useDeleteMessage } from "@/lib/api/trash";
 import type { Message } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -50,6 +52,7 @@ import type { RecordAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 import { deletedMessageKey } from "./delete-message";
+import { EditNoteDialog } from "./edit-note-dialog";
 import {
   doneToggleLabel,
   isDone,
@@ -158,6 +161,8 @@ export interface MessageActionsInput {
   /** A never-sent outbound has no delivered work to complete. */
   completable: boolean;
   canDelete: boolean;
+  /** A note is changed only by whoever wrote it. */
+  canEdit: boolean;
   canWriteNotes: boolean;
   /** A promoted message can't be re-promoted (server 409), and a never-sent one has nothing to track. */
   promotable: boolean;
@@ -166,6 +171,7 @@ export interface MessageActionsInput {
   deleting: boolean;
   run: {
     copyText: () => void | Promise<void>;
+    edit: () => void;
     retry: () => void;
     makeTask: () => void;
     toggleDone: (next: boolean) => void;
@@ -185,6 +191,14 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       group: "primary",
       allowed: message.body.trim() !== "",
       onSelect: run.copyText,
+    },
+    {
+      id: "edit",
+      label: t("thread.editNote"),
+      icon: Pencil,
+      group: "primary",
+      allowed: input.canEdit,
+      onSelect: run.edit,
     },
     {
       id: "retry",
@@ -267,10 +281,13 @@ export function MessageMenuScope({
   const retry = useRetryMessage(conversationId);
   const setDone = useSetMessageDone(conversationId);
   const setPinned = useSetMessagePinned(conversationId);
-  const canDelete = useCanDeleteRecords();
+  const me = useMe();
+  const canDeleteRecords = useCanDeleteRecords();
   const canWriteNotes = roleHasCapability(useActiveCompany().role, "conversations.note");
+  const ownNote = canWriteNotes && message.direction === "note" && message.sent_by_user_id === me.data?.user_id;
   const deleteMessage = useDeleteMessage();
   const announceDeleted = useDeletedToast();
+  const [editOpen, setEditOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -293,7 +310,8 @@ export function MessageMenuScope({
       done: isDone(message),
     },
     completable: !isUnsentOutbound(message),
-    canDelete,
+    canDelete: canDeleteRecords || ownNote,
+    canEdit: ownNote,
     canWriteNotes,
     // A promoted message can't be re-promoted (server 409); hide the
     // affordance when we already know it's a task. Promoting a never-sent
@@ -311,6 +329,7 @@ export function MessageMenuScope({
           toast.error(t("thread.copyFailed"));
         }
       },
+      edit: () => setTimeout(() => setEditOpen(true), 0),
       retry: () => retry.mutate(message.id),
       // Let the menu finish restoring focus before opening the dialog.
       makeTask: () => {
@@ -320,13 +339,20 @@ export function MessageMenuScope({
       togglePin: (next) =>
         setPinned.mutate({ messageId: message.id, pinned: next }),
       changeFiles: () => setTimeout(() => setFilesOpen(true), 0),
-      remove: () => setTimeout(() => setDeleteOpen(true), 0),
+      // Your own note goes at once, with Undo.
+      remove: () => { if (ownNote) deleteSource(false); else setTimeout(() => setDeleteOpen(true), 0); },
     },
   });
 
   return (
     <MessageMenuContext.Provider value={actions}>
       <RecordContextMenu actions={actions}>{children}</RecordContextMenu>
+      {editOpen && (
+        <EditNoteDialog
+          note={{ id: message.id, body: message.body, hasFiles: (message.attachments ?? []).length > 0 }}
+          onClose={() => setEditOpen(false)}
+        />
+      )}
       {filesOpen && (
         <NoteFilesDialog noteId={message.id} onClose={() => setFilesOpen(false)} />
       )}

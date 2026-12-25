@@ -6,7 +6,7 @@ import type { DeferralKind, WorkPhase } from "@loonext/shared";
 
 import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 
-import { changesSomething, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, snippetFromMessage, threadUpsertMessages } from './cache';
+import { changesSomething, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, snippetFromMessage, threadMergePage, threadUpsertMessages } from './cache';
 import type { ConversationListData, ThreadData } from './cache';
 import { apiFetch } from "./client";
 import { conversationMatchesFilters, normalizeFilters } from './filters';
@@ -198,7 +198,7 @@ export function seedThreadFromDetail(
   if (existing) {
     queryClient.setQueryData<ThreadData>(
       threadKey,
-      threadUpsertMessages(existing, detail.messages.data),
+      threadMergePage(existing, detail.messages.data),
     );
     return;
   }

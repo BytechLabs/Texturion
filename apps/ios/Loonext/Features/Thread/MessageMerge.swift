@@ -41,13 +41,20 @@ func mergeMessage(_ existing: Message, _ incoming: Message) -> Message {
 }
 
 /// `mergeFirstPage` for MESSAGES: identical ordering, except a fresh row may
-/// not move a message's status backwards.
+/// not move a message's status backwards, and a message deleted elsewhere goes.
 func mergeMessagesFirstPage(_ existing: [Message], _ fresh: [Message]) -> [Message] {
     var existingById: [String: Message] = [:]
     for row in existing { existingById[row.id] = row }
+    let freshIds = Set(fresh.map(\.id))
+    let times = fresh.map(\.created_at)
+    // Between two rows of the page and not on it: somebody deleted it.
+    let kept = existing.filter { row in
+        guard let oldest = times.min(), let newest = times.max() else { return true }
+        return freshIds.contains(row.id) || row.created_at <= oldest || row.created_at >= newest
+    }
     let reconciled = fresh.map { row -> Message in
         guard let prior = existingById[row.id] else { return row }
         return mergeMessage(prior, row)
     }
-    return mergeFirstPage(existing, reconciled, idOf: { $0.id }, sortKey: { $0.created_at })
+    return mergeFirstPage(kept, reconciled, idOf: { $0.id }, sortKey: { $0.created_at })
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { groupJobPhotos } from "@loonext/shared";
+import type { WorkPhase } from "@loonext/shared";
 
 import { useT } from "@/i18n/provider";
 import type { TaskAttachmentItem } from "@/lib/api/types";
@@ -42,6 +43,7 @@ import { taskAttachmentView } from "./derived-attachments";
 export function TaskAttachments({
   items,
   names,
+  onLabel,
 }: {
   items: TaskAttachmentItem[];
   /**
@@ -52,6 +54,8 @@ export function TaskAttachments({
    * names would be a third thing that can be a step behind them.
    */
   names?: Map<string, string>;
+  /** Says whether one visit's photos are before or after. Absent for a member who only reads. */
+  onLabel?: (noteId: string, phase: WorkPhase | null, was: WorkPhase | null) => void;
 }) {
   const t = useT();
   const [pendingDelete, setPendingDelete] = useState<TaskAttachmentItem | null>(
@@ -74,14 +78,19 @@ export function TaskAttachments({
           finished work. The grouping is free — every file already knows the note
           it came in on, and that note has a time, an author and a label. */}
       <div className="space-y-3">
-        {groupJobPhotos(items).map((group) => (
-          <section key={group.note_id ?? "customer"} className="space-y-1.5">
+        {groupJobPhotos(items).map(({ note_id: noteId, ...group }) => (
+          <section key={noteId ?? "customer"} className="space-y-1.5">
             <PhotoGroupHeader
               phase={group.work_phase}
               at={group.at}
               addedByUserId={group.added_by_user_id}
-              fromCustomer={group.note_id === null}
+              fromCustomer={noteId === null}
               names={names}
+              onLabel={
+                onLabel && noteId !== null && group.items.some((item) => item.kind === "image")
+                  ? (phase) => onLabel(noteId, phase, group.work_phase)
+                  : undefined
+              }
             />
             <ul className="space-y-1.5">
               {group.items.map((item) => {

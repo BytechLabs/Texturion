@@ -160,36 +160,47 @@ class RecordActionsTest {
     fun `a message offers copy, done, make a task and pin, with delete last for owners only`() {
         assertEquals(
             listOf("copy-text", "done", "make-task", "pin", "delete"),
-            messageActions(message(), viewer(MemberRole.OWNER)).visibleIds(),
+            messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds(),
         )
         assertEquals(
             listOf("copy-text", "done", "make-task", "pin"),
-            messageActions(message(), viewer(MemberRole.MEMBER)).visibleIds(),
+            messageActions(message(), viewer(MemberRole.MEMBER), "usr_1").visibleIds(),
         )
         assertEquals(
             listOf("copy-text", "done", "make-task", "pin"),
-            messageActions(message(), viewer(MemberRole.READ_ONLY)).visibleIds(),
+            messageActions(message(), viewer(MemberRole.READ_ONLY), "usr_1").visibleIds(),
         )
     }
 
     @Test
     fun `a failed send offers retry, a note cannot be promoted, and an empty body has nothing to copy`() {
         val failed = message(status = MessageStatus.FAILED).copy(telnyx_message_id = null, error_code = "internal")
-        assertEquals("retry", messageActions(failed, viewer(MemberRole.OWNER)).visibleIds()[1])
+        assertEquals("retry", messageActions(failed, viewer(MemberRole.OWNER), "usr_1").visibleIds()[1])
         val note = message(direction = MessageDirection.NOTE, status = null)
-        val ids = messageActions(note, viewer(MemberRole.OWNER)).visibleIds()
+        val ids = messageActions(note, viewer(MemberRole.OWNER), "usr_1").visibleIds()
         assertFalse("make-task" in ids)
-        assertTrue(messageActions(note, viewer(MemberRole.OWNER)).last().labelKey == "recordMenu.deleteNote")
-        assertFalse("copy-text" in messageActions(message(body = " "), viewer(MemberRole.OWNER)).visibleIds())
-        assertTrue("make-task" in messageActions(message(promoted = true), viewer(MemberRole.OWNER)).visibleIds())
+        assertTrue(messageActions(note, viewer(MemberRole.OWNER), "usr_1").last().labelKey == "recordMenu.deleteNote")
+        assertFalse("copy-text" in messageActions(message(body = " "), viewer(MemberRole.OWNER), "usr_1").visibleIds())
+        assertTrue("make-task" in messageActions(message(promoted = true), viewer(MemberRole.OWNER), "usr_1").visibleIds())
+    }
+
+    @Test
+    fun `whoever wrote a note can change it and delete it`() {
+        val note = message(direction = MessageDirection.NOTE, status = null).copy(sent_by_user_id = "usr_1")
+        fun ids(role: String, me: String) = messageActions(note, viewer(role), me).visibleIds()
+        assertEquals(listOf("copy-text", "edit"), ids(MemberRole.MEMBER, "usr_1").take(2))
+        assertEquals("delete", ids(MemberRole.MEMBER, "usr_1").last())
+        assertFalse(ids(MemberRole.MEMBER, "usr_2").any { it == "edit" || it == "delete" })
+        assertFalse("edit" in ids(MemberRole.OWNER, "usr_2"))
+        assertFalse(ids(MemberRole.READ_ONLY, "usr_1").any { it == "edit" || it == "delete" })
     }
 
     @Test
     fun `only a note takes more files, and only from someone who may write notes`() {
         val note = message(direction = MessageDirection.NOTE, status = null)
-        assertTrue("add-files" in messageActions(note, viewer(MemberRole.MEMBER)).visibleIds())
-        assertFalse("add-files" in messageActions(note, viewer(MemberRole.READ_ONLY)).visibleIds())
-        assertFalse("add-files" in messageActions(message(), viewer(MemberRole.OWNER)).visibleIds())
+        assertTrue("add-files" in messageActions(note, viewer(MemberRole.MEMBER), "usr_1").visibleIds())
+        assertFalse("add-files" in messageActions(note, viewer(MemberRole.READ_ONLY), "usr_1").visibleIds())
+        assertFalse("add-files" in messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds())
     }
 
     @Test
@@ -316,8 +327,8 @@ class RecordActionsTest {
     fun `every label key in every list exists in both languages`() {
         val everything = conversation(MemberRole.OWNER, optOut = OptOutState(true, true)) +
             conversation(MemberRole.OWNER) +
-            messageActions(message(), viewer(MemberRole.OWNER)) +
-            messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER)) +
+            messageActions(message(), viewer(MemberRole.OWNER), "usr_1") +
+            messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER), "usr_1") +
             callActions(CallActionsInput(true, true, "+1", true, true)) +
             taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, confirmed = false, following = false, canLink = true)) +
             contactActions(ContactActionsInput(true, false, false, false, true, true, canExport = true)) +

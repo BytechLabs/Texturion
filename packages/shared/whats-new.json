@@ -28,11 +28,11 @@
       "href": "/tasks/planner",
       "en": {
         "title": "A simpler Planner",
-        "body": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, press the new day and the whole crew moves."
+        "body": "Pick a task, the people and the days, and it’s booked and on their list. When plans change, move one visit or the whole day. Anyone can put in their days off, and you see which visits are still booked."
       },
       "fr": {
         "title": "Un planificateur plus simple",
-        "body": "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, touchez le nouveau jour et toute l’équipe suit."
+        "body": "Choisissez une tâche, les personnes et les jours : c’est planifié. Si les plans changent, déplacez une visite ou toute la journée. Chacun peut inscrire ses congés, et vous voyez les visites encore prévues."
       }
     },
     {
@@ -67,11 +67,11 @@
       "href": "/settings/numbers",
       "en": {
         "title": "Set up a business from your phone",
-        "body": "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, the plan, and registration with US carriers."
+        "body": "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it."
       },
       "fr": {
         "title": "Configurez une entreprise sur votre téléphone",
-        "body": "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, le forfait et l’inscription auprès des opérateurs américains."
+        "body": "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page."
       }
     },
     {
@@ -80,11 +80,11 @@
       "href": "/inbox",
       "en": {
         "title": "Do more from your phone",
-        "body": "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it."
+        "body": "Text a customer the photos from a task. Remind them about a quote, change it, and book the work once they say yes. With no signal, tick off tasks and add notes and photos: they save by themselves later."
       },
       "fr": {
         "title": "Faites-en plus sur votre téléphone",
-        "body": "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place."
+        "body": "Envoyez au client les photos d’une tâche. Relancez-le pour un devis, modifiez-le et planifiez le travail dès qu’il accepte. Sans réseau, cochez vos tâches et ajoutez notes et photos : tout s’enregistre plus tard."
       }
     },
     {
@@ -93,11 +93,11 @@
       "href": "/settings/team",
       "en": {
         "title": "Joining and leaving your team is easier",
-        "body": "People you invite can join from the website or a phone, without the email link. When you remove someone, their conversations, tasks and visits move to you or whoever you pick."
+        "body": "Invite someone with a link you text them, no email needed. They join from the website or a phone. When you remove someone, their conversations, tasks and visits move to you or whoever you pick."
       },
       "fr": {
         "title": "Rejoindre et quitter l’équipe, plus simplement",
-        "body": "Une personne invitée rejoint l’équipe sur le site ou un téléphone, sans le lien du courriel. Quand vous retirez quelqu’un, ses conversations, tâches et visites passent à vous ou à la personne choisie."
+        "body": "Invitez quelqu’un avec un lien envoyé par texto, sans courriel. Il s’inscrit sur le site Web ou son téléphone. Si vous retirez quelqu’un, son travail passe à vous ou à la personne choisie."
       }
     },
     {

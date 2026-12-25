@@ -239,6 +239,14 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
+    func testWhoeverWroteANoteCanChangeItAndDeleteIt() {
+        let note = message(direction: MessageDirection.note, status: nil)
+        let own = messageActions(note, viewer: RecordViewer(canWrite: true, canDelete: true), canEdit: true)
+        XCTAssertEqual(Array(own.visibleIds.prefix(2)), ["copy-text", "edit"])
+        XCTAssertEqual(own.visibleIds.last, "delete")
+        XCTAssertFalse(messageActions(note, viewer: viewer(MemberRole.owner)).visibleIds.contains("edit"))
+    }
+
     func testOnlyANoteTakesMoreFilesAndOnlyFromSomeoneWhoMayWriteNotes() {
         let note = message(direction: MessageDirection.note, status: nil)
         XCTAssertTrue(messageActions(note, viewer: viewer(MemberRole.member)).visibleIds.contains("add-files"))
@@ -406,7 +414,7 @@ final class RecordActionsTests: XCTestCase {
             + messageActions(message(), viewer: viewer(MemberRole.owner))
             + messageActions(
                 message(direction: MessageDirection.note, status: nil),
-                viewer: viewer(MemberRole.owner)
+                viewer: viewer(MemberRole.owner), canEdit: true
             )
             + callActions(
                 CallActionsInput(

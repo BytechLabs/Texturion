@@ -188,6 +188,7 @@ describe("#712 message", () => {
     t,
     message: { body: "Running late", direction: "inbound" as const, pinned: false, done: false },
     completable: true,
+    canEdit: false,
     canWriteNotes: true,
     promotable: true,
     retryable: false,
@@ -201,6 +202,11 @@ describe("#712 message", () => {
   expectOneList("member (no records.delete)", buildMessageActions({ ...base, canDelete: false }), [
     "copy-text", "done", "make-task", "pin",
   ]);
+  expectOneList(
+    "a member on the note they wrote",
+    buildMessageActions({ ...base, message: { ...base.message, direction: "note" }, canEdit: true, canDelete: true }),
+    ["copy-text", "edit", "done", "make-task", "pin", "note-files", "delete"],
+  );
   expectOneList(
     "owner on a failed send",
     buildMessageActions({

@@ -663,7 +663,9 @@ struct MessagingRepository: Sendable {
         body: String,
         taskId: String? = nil,
         mentionUserIds: [String] = [],
-        workPhase: String? = nil
+        workPhase: String? = nil,
+        idempotencyKey: String? = nil,
+        expectedUserId: String? = nil
     ) async throws -> Message {
         try await api.post(
             "/v1/conversations/\(conversationId)/notes",
@@ -673,7 +675,9 @@ struct MessagingRepository: Sendable {
                 mention_user_ids: mentionUserIds.isEmpty ? nil : mentionUserIds,
                 work_phase: workPhase
             ),
-            companyId: companyId
+            companyId: companyId,
+            idempotencyKey: idempotencyKey,
+            expectedUserId: expectedUserId
         )
     }
 
@@ -691,21 +695,6 @@ struct MessagingRepository: Sendable {
 
     // MARK: - Per-message facets
 
-    func setDone(companyId: String, messageId: String, done: Bool) async throws -> Message {
-        try await api.patch(
-            "/v1/messages/\(messageId)",
-            body: JSONValue.object(["done": .bool(done)]),
-            companyId: companyId
-        )
-    }
-
-    /// D64: done for a task of either source (see `taskDoneRoute`).
-    func setTaskDone(companyId: String, taskId: String, messageId: String?, done: Bool) async throws {
-        try await writeTaskDone(
-            api: api, companyId: companyId, taskId: taskId, messageId: messageId, done: done
-        )
-    }
-
     func setMessagePinned(
         companyId: String,
         messageId: String,
@@ -714,6 +703,14 @@ struct MessagingRepository: Sendable {
         try await api.patch(
             "/v1/messages/\(messageId)",
             body: JSONValue.object(["pinned": .bool(pinned)]),
+            companyId: companyId
+        )
+    }
+
+    func editNote(companyId: String, messageId: String, body: String) async throws -> Message {
+        try await api.patch(
+            "/v1/messages/\(messageId)",
+            body: JSONValue.object(["body": .string(body)]),
             companyId: companyId
         )
     }

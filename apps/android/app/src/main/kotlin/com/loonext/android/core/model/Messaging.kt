@@ -245,6 +245,8 @@ data class Message(
     val error_detail: String? = null,
     val telnyx_message_id: String? = null,
     val done_at: String? = null,
+    /** When its author last changed the words of a note. */
+    val edited_at: String? = null,
     val done_by_user_id: String? = null,
     val pinned_at: String? = null,
     val pinned_by_user_id: String? = null,

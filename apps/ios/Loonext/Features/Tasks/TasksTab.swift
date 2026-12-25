@@ -330,7 +330,7 @@ struct TasksTab: View {
         ticking.insert(task.id)
         Task {
             do {
-                try await graph.tasksApi.setTaskDone(
+                try await graph.outbox.setTaskDone(
                     companyId: companyId, taskId: task.id, messageId: task.message_id, done: done
                 )
                 ticking.remove(task.id)

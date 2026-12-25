@@ -8,7 +8,9 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.OutboundMedia
+import com.loonext.android.features.thread.OutboxMediaBytes
 import java.io.ByteArrayOutputStream
+import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -299,7 +301,7 @@ suspend fun stageMarkedUpPhoto(
 ): StagedFile? = withContext(Dispatchers.IO) {
     try {
         val name = PhotoMarkup.markedUpFileName(original.name)
-        val target = java.io.File(context.cacheDir, "markup-${'$'}{original.id}-${'$'}name")
+        val target = java.io.File(context.cacheDir, "markup-${original.id}-$name")
         target.writeBytes(bytes)
         original.copy(
             uri = Uri.fromFile(target),
@@ -311,6 +313,14 @@ suspend fun stageMarkedUpPhoto(
         null
     }
 }
+
+/** The file on its way into the app's own storage, so it is still there after a restart. */
+internal fun outboxFile(context: Context, uri: Uri, name: String, contentType: String) =
+    OutboxMediaBytes(contentType, name) {
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw FileNotFoundException(name)
+    }
+
+internal fun StagedFile.forOutbox(context: Context) = outboxFile(context, uri, name, contentType)
 
 suspend fun readStagedFile(context: Context, file: StagedFile): ByteArray? =
     withContext(Dispatchers.IO) {

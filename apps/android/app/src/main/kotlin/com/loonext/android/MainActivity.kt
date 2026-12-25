@@ -115,6 +115,7 @@ import com.loonext.android.features.setup.Setup
 import com.loonext.android.ui.common.LocalOpenTrash
 import com.loonext.android.features.shell.AccountSheet
 import com.loonext.android.features.shell.MainShell
+import com.loonext.android.features.shell.NumberNeedsYouBanner
 import com.loonext.android.features.auth.MfaGate
 import com.loonext.android.features.auth.NewPasswordScreen
 import com.loonext.android.features.shell.RootState
@@ -142,6 +143,7 @@ import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
 import com.loonext.android.ui.theme.LoonextTheme
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -669,6 +671,8 @@ private fun ReadyShell(
     var sharePicker by remember(companyId) { mutableStateOf<IncomingShare?>(null) }
     var shareForThread by remember(companyId) { mutableStateOf<Pair<String, IncomingShare>?>(null) }
     val offline by graph.connectionWatch.offline.collectAsStateWithLifecycle()
+    val waitingToSend by remember(graph) { graph.outbox.rows.map { rows -> rows.any { !it.blocked } } }
+        .collectAsStateWithLifecycle(initialValue = false)
     var tab by rememberSaveable { mutableStateOf(ShellTab.ForYou) }
     val linePreferences = remember(context) { context.getSharedPreferences("phone-line", 0) }
     val linePreferenceKey = "${me.user_id}/$companyId"
@@ -900,7 +904,7 @@ private fun ReadyShell(
             val myRead = event.event.startsWith("read.") &&
                 (event.payload["user_id"] as? JsonPrimitive)?.contentOrNull == me.user_id
             when (event.event.substringBefore('.')) {
-                "message", "conversation", "task", "call" -> countsKey++
+                "message", "conversation", "task", "call", "registration", "port" -> countsKey++
                 "read" -> if (myRead) countsKey++
                 else -> Unit
             }
@@ -949,6 +953,7 @@ private fun ReadyShell(
     CompositionLocalProvider(LocalOpenTrash provides { openTrash() }) {
     ReadyShellFrame(
         when {
+            offline && waitingToSend -> t("shell.offlineKept")
             offline -> t("shell.offline")
             staleWorkspace -> t("shell.serverUnreachable")
             else -> null
@@ -966,8 +971,16 @@ private fun ReadyShell(
                     TwoFactorDeadlineBanner(hydratedMe.company) {
                         push(Overlay.Settings(SettingsSection.Profile))
                     }
-                    RegistrationSetupBanner(hydratedMe.company?.registration?.completion_step, role) {
-                        push(Overlay.Registration)
+                    val setupStep = hydratedMe.company?.registration?.completion_step
+                    RegistrationSetupBanner(setupStep, role) { push(Overlay.Registration) }
+                    NumberNeedsYouBanner(hydratedMe.company?.needs_you.takeIf { setupStep == null }) { need ->
+                        push(
+                            if (need.kind.startsWith("registration_")) {
+                                Overlay.Registration
+                            } else {
+                                Overlay.Settings(SettingsSection.Numbers)
+                            },
+                        )
                     }
                 },
                 floatingAction = if (tab == ShellTab.Inbox) {
@@ -1013,6 +1026,7 @@ private fun ReadyShell(
                     // duplicate route.
                     onOpenCalls = { tab = ShellTab.Calls },
                     onOpenCall = { push(Overlay.Call(it)) },
+                    onSwitchWorkspace = root::switchWorkspace,
                     // #508: the response-time card's unanswered row. Arms the
                     // destination BEFORE the tab switch so the inbox reads it
                     // on the composition that switch causes, and bumps the

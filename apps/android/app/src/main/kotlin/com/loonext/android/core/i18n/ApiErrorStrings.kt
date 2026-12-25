@@ -241,6 +241,8 @@ object ApiErrorStrings : AppStrings.Section {
             "Already a member of this company.",
         "apiRefusals.teamInviteNoLongerValid" to
             "This invite is no longer valid (accepted, revoked, or expired).",
+        "apiRefusals.teamAdminInviteNeedsEmail" to
+            "An admin can only be invited by email.",
         "apiRefusals.teamInvitePlanChanged" to
             "Your plan changed. Try the invite again.",
         "apiRefusals.teamInviteScheduledSeatLimit" to
@@ -284,6 +286,10 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.quoteTextRetry" to "The quote text failed. Retry it in the conversation.",
         "apiRefusals.quoteNotFound" to "No such quote.",
         "apiRefusals.quoteExpiryFuture" to "Choose a future expiry for this quote.",
+        "apiRefusals.quoteAlreadyAccepted" to "The customer just accepted the earlier quote.",
+        "apiRefusals.photosNoConversation" to "This task has no conversation to send the photos in.",
+        "apiRefusals.photosTextRetry" to "The text with the photos failed. Retry it in the conversation.",
+        "apiRefusals.quoteReminderUnavailable" to "The customer doesn't need a reminder about this quote right now.",
         "apiRefusals.quoteDraftLocked" to "This quote draft can no longer be changed.",
         "apiRefusals.quoteDeclineUnavailable" to "This quote can no longer be declined.",
         "apiRefusals.quoteUndoUnavailable" to "This quote can no longer be reopened.",
@@ -311,6 +317,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.publicTaskUnknownTag" to "That tag is not in this workspace.",
         "apiRefusals.remindersNeedCustomer" to "Link a customer conversation to turn on reminders.",
         "apiRefusals.bookingNotFound" to "No such task.",
+        "apiRefusals.timeOffNotFound" to "That time off was already removed.",
         "apiRefusals.dispatchStale" to "The plan changed. Reload the schedule and review your changes.",
         "apiRefusals.dispatchLocked" to "Reschedule the locked appointment explicitly before moving it.",
         "apiRefusals.dispatchOverlap" to "This person already has work during that time.",
@@ -620,6 +627,8 @@ object ApiErrorStrings : AppStrings.Section {
             "Cette personne est déjà membre de cet espace de travail.",
         "apiRefusals.teamInviteNoLongerValid" to
             "Cette invitation a été acceptée ou révoquée, ou elle a expiré.",
+        "apiRefusals.teamAdminInviteNeedsEmail" to
+            "Un administrateur ne peut être invité que par courriel.",
         "apiRefusals.teamInvitePlanChanged" to
             "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
         "apiRefusals.teamInviteScheduledSeatLimit" to
@@ -663,6 +672,10 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.quoteTextRetry" to "Le texto du devis a échoué. Réessayez dans la conversation.",
         "apiRefusals.quoteNotFound" to "Devis introuvable.",
         "apiRefusals.quoteExpiryFuture" to "Choisissez une date d’expiration future pour ce devis.",
+        "apiRefusals.quoteAlreadyAccepted" to "Le client vient d'accepter le devis précédent.",
+        "apiRefusals.photosNoConversation" to "Cette tâche n'a pas de conversation où envoyer les photos.",
+        "apiRefusals.photosTextRetry" to "Le texto avec les photos a échoué. Réessayez dans la conversation.",
+        "apiRefusals.quoteReminderUnavailable" to "Le client n'a pas besoin d'un rappel pour ce devis en ce moment.",
         "apiRefusals.quoteDraftLocked" to "Ce brouillon de devis ne peut plus être modifié.",
         "apiRefusals.quoteDeclineUnavailable" to "Ce devis ne peut plus être refusé.",
         "apiRefusals.quoteUndoUnavailable" to "Ce devis ne peut plus être rouvert.",
@@ -692,6 +705,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.publicTaskUnknownTag" to "Cette étiquette est introuvable dans cet espace de travail.",
         "apiRefusals.remindersNeedCustomer" to "Associez une conversation avec un client pour activer les rappels.",
         "apiRefusals.bookingNotFound" to "Cette tâche est introuvable.",
+        "apiRefusals.timeOffNotFound" to "Ce congé a déjà été retiré.",
         "apiRefusals.dispatchStale" to "Le plan a changé. Rechargez l’horaire et vérifiez vos modifications.",
         "apiRefusals.dispatchLocked" to "Replanifiez explicitement le rendez-vous verrouillé avant de le déplacer.",
         "apiRefusals.dispatchOverlap" to "Cette personne a déjà du travail prévu à ce moment-là.",

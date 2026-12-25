@@ -109,7 +109,7 @@ const TENANT_TABLES = new Set([
   // #689 D: who follows a task, and the 60-second collapse windows.
   "task_subscribers", "task_notify_windows",
   // #689 C: who is on a task.
-  "task_assignees", "task_schedule_blocks",
+  "task_assignees", "task_schedule_blocks", "member_time_off",
   // #690: references, relations and the per-workspace task counter.
   "record_references", "task_links", "task_counters",
   // #714: one activity row per event on a contact, task, conversation or call.
@@ -309,12 +309,13 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     why: "Expires undelivered notices across workspaces before the email idempotency window ends",
   },
   "routes/team.ts::invites": {
-    count: 1,
+    count: 2,
     why:
       "invites addressed to the CALLING USER's email, deliberately across " +
       "every company — you are shown invitations to workspaces you are not " +
       "yet a member of, which is exactly what an invite is. Scoped by the " +
-      "verified email from the JWT, not by company",
+      "verified email from the JWT, not by company. The other is the page an " +
+      "invite link opens, scoped by the hash of the link's own secret",
   },
   "routes/porting.ts::port_requests": {
     count: 1,
