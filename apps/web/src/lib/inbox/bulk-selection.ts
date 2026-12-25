@@ -1,13 +1,12 @@
 import { DEFAULT_LOCALE } from "@loonext/shared";
 
 import { makeTranslate } from '@/i18n/translate';
+import type { MessageKey } from "@/i18n/provider";
 import type { Translate } from '@/i18n/translate';
 // Type-only imports: erased at compile time, so this module stays free of the
 // runtime API/env dependencies that make it testable in isolation.
 import type { ConversationFilters } from "@/lib/api/filters";
 import type { ConversationStatus } from "@/lib/api/types";
-
-const DEFAULT_CONVERSATION_NOUN = { one: "conversation", many: "conversations" };
 
 /**
  * #275 — what "selected" means, kept out of the component so it can be reasoned
@@ -139,27 +138,17 @@ export function selectionIds(selection: BulkSelection): string[] | null {
  * whenever a row was on a denied number, already gone, or past the cap, and the
  * difference is exactly what #275 says must not be swallowed. `applied` is the
  * only count that describes reality.
- *
- * #228: the glue between the counts is keyed, and the VERB and NOUN stay the
- * caller's — which action ran, and what it ran on, are facts this module is
- * told rather than facts it knows. Both are interpolated rather than
- * concatenated so a translator can put them where the sentence needs them; a
- * caller that has not been converted yet passes English words into a French
- * frame, which is visibly half-done rather than quietly wrong.
  */
 export function bulkResultMessage(
-  verb: string,
+  done: BulkDone,
   result: { applied?: unknown[]; failed?: unknown[]; matched?: number; capped?: boolean },
-  /** #478: what was acted on. Defaulted so every existing call is unchanged. */
-  noun: { one: string; many: string } = DEFAULT_CONVERSATION_NOUN,
-  t: Translate = makeTranslate(DEFAULT_LOCALE),
+  t: Translate,
 ): string {
   const applied = result.applied?.length ?? 0;
   const failed = result.failed?.length ?? 0;
   const matched = result.matched ?? applied;
 
-  const thing = applied === 1 ? noun.one : noun.many;
-  let message = t("inbox.bulkResultApplied", { verb, count: applied, thing });
+  let message = t(applied === 1 ? done.one : done.many, { count: applied });
 
   // The cap is the case where "it worked" and "it finished" are different
   // answers, so the remainder is named rather than left to be discovered.
@@ -167,8 +156,6 @@ export function bulkResultMessage(
     message += t("inbox.bulkResultCapped", { count: matched - applied });
   }
   if (failed > 0) {
-    // One and many are separate keys rather than one sentence with the verb
-    // swapped in: the agreement moves more than a word in French.
     message +=
       failed === 1
         ? t("inbox.bulkResultFailedOne", { count: failed })
@@ -192,6 +179,29 @@ export interface BulkConversationsBody {
   target_tag_id?: string;
   target_status?: ConversationStatus;
   target_spam?: boolean;
+}
+
+/** The sentence for one thing done, and for any other number of them. */
+export interface BulkDone {
+  one: MessageKey;
+  many: MessageKey;
+}
+
+const UNASSIGNED: BulkDone = { one: "inbox.bulkUnassignedOne", many: "inbox.bulkUnassignedMany" };
+
+const CONVERSATIONS_DONE: Record<BulkConversationsBody["action"], BulkDone> = {
+  mark_read: { one: "inbox.bulkMarkedReadOne", many: "inbox.bulkMarkedReadMany" },
+  // The list sets no status but closed.
+  set_status: { one: "inbox.bulkClosedOne", many: "inbox.bulkClosedMany" },
+  set_spam: { one: "inbox.bulkMarkedSpamOne", many: "inbox.bulkMarkedSpamMany" },
+  assign: { one: "inbox.bulkAssignedOne", many: "inbox.bulkAssignedMany" },
+  add_tag: { one: "inbox.bulkTaggedOne", many: "inbox.bulkTaggedMany" },
+  remove_tag: { one: "inbox.bulkUntaggedOne", many: "inbox.bulkUntaggedMany" },
+};
+
+export function bulkConversationsDone(body: BulkConversationsBody): BulkDone {
+  const isUnassigning = body.action === "assign" && body.target_user_id === null;
+  return isUnassigning ? UNASSIGNED : CONVERSATIONS_DONE[body.action];
 }
 
 export interface BulkConversationsResult {

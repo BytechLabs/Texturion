@@ -90,7 +90,6 @@ export const inboxEn = {
   shortcutFocusNotifications: "Focus the notifications and Undo actions",
   shortcutHelp: "Show this list",
   shortcutEnter: "Enter",
-  shortcutClosed: "Closed",
   shortcutPickSnooze: "Snooze until",
   shortcutPickAssign: "Assign to",
   shortcutPickTag: "Add a tag",
@@ -516,13 +515,23 @@ export const inboxEn = {
      not counted the set yet, and a confident "340 selected" that turns out to
      be the 25 loaded rows is the trap #275 is about.
 
-     The result sentence is assembled from a VERB and a NOUN the caller
-     supplies — "Closed", "conversations" — because which action ran is the
-     caller's fact, not this module's. They are interpolated rather than
-     concatenated so a translator can put them where the sentence needs them. */
+     One and many are whole sentences, because French changes more than a word. */
   bulkSelectedCount: "{count} selected",
   bulkSelectedAllMatching: "All matching this filter",
-  bulkResultApplied: "{verb} {count} {thing}",
+  bulkMarkedReadOne: "Marked {count} conversation as read",
+  bulkMarkedReadMany: "Marked {count} conversations as read",
+  bulkClosedOne: "Closed {count} conversation",
+  bulkClosedMany: "Closed {count} conversations",
+  bulkMarkedSpamOne: "Marked {count} conversation as spam",
+  bulkMarkedSpamMany: "Marked {count} conversations as spam",
+  bulkAssignedOne: "Assigned {count} conversation",
+  bulkAssignedMany: "Assigned {count} conversations",
+  bulkUnassignedOne: "Unassigned {count} conversation",
+  bulkUnassignedMany: "Unassigned {count} conversations",
+  bulkTaggedOne: "Tagged {count} conversation",
+  bulkTaggedMany: "Tagged {count} conversations",
+  bulkUntaggedOne: "Removed the tag from {count} conversation",
+  bulkUntaggedMany: "Removed the tag from {count} conversations",
   /** Appended when the server capped one pass, so the remainder is named. */
   bulkResultCapped:
     ". {count} more matched than one go can handle, so run it again",
@@ -612,7 +621,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutFocusNotifications: "Placer le focus sur les notifications et les actions Annuler",
   shortcutHelp: "Afficher cette liste",
   shortcutEnter: "Entrée",
-  shortcutClosed: "Fermée",
   shortcutPickSnooze: "Reporter jusqu'à",
   shortcutPickAssign: "Affecter à",
   shortcutPickTag: "Ajouter une étiquette",
@@ -1019,7 +1027,20 @@ export const inboxFr: Translated<typeof inboxEn> = {
   // --- La sélection multiple et ce qu'une action en lot rapporte -------------
   bulkSelectedCount: "{count} sélectionnées",
   bulkSelectedAllMatching: "Toutes celles qui correspondent à ce filtre",
-  bulkResultApplied: "{verb} {count} {thing}",
+  bulkMarkedReadOne: "{count} conversation marquée comme lue",
+  bulkMarkedReadMany: "{count} conversations marquées comme lues",
+  bulkClosedOne: "{count} conversation fermée",
+  bulkClosedMany: "{count} conversations fermées",
+  bulkMarkedSpamOne: "{count} conversation marquée comme indésirable",
+  bulkMarkedSpamMany: "{count} conversations marquées comme indésirables",
+  bulkAssignedOne: "{count} conversation assignée",
+  bulkAssignedMany: "{count} conversations assignées",
+  bulkUnassignedOne: "{count} conversation désassignée",
+  bulkUnassignedMany: "{count} conversations désassignées",
+  bulkTaggedOne: "{count} conversation étiquetée",
+  bulkTaggedMany: "{count} conversations étiquetées",
+  bulkUntaggedOne: "Étiquette retirée de {count} conversation",
+  bulkUntaggedMany: "Étiquette retirée de {count} conversations",
   bulkResultCapped:
     ". {count} de plus correspondent que ce qu'une seule passe peut traiter ; " +
     "relancez l'action",

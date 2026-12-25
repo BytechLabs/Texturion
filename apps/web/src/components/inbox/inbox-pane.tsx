@@ -177,8 +177,8 @@ export function InboxPane({
       ) : (
         <>
           {/* G7 step 7: the dismissible getting-started checklist sits atop
-              the list (renders null while loading, when dismissed, or once
-              every step is done). */}
+              the list (renders null when dismissed, or once every step is
+              done). */}
           <div className="px-4 pb-2 pt-1 empty:hidden">
             <GettingStartedCard />
           </div>
