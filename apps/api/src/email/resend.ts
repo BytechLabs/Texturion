@@ -66,14 +66,18 @@ export interface SendEmailInput {
 
 export interface SentEmail {
   /**
-   * Resend's accepted-id (the first one, for several recipients), or null when every recipient was suppressed and no
-   * request was made. Null is a real outcome rather than a failure: there is
-   * nothing wrong and nothing to retry (#386).
+   * Resend's accepted-id (the first one, for several recipients), or null when
+   * every recipient was suppressed and no request was made. Null is a real
+   * outcome rather than a failure: there is nothing wrong and nothing to retry
+   * (#386).
    */
   id: string | null;
 }
 
 const DEFAULT_RESEND_API_BASE = "https://api.resend.com";
+
+/** The most messages Resend takes in one batch. */
+const MAX_BATCH = 100;
 
 export class RigResendBudgetError extends Error {
   constructor() {
@@ -158,16 +162,31 @@ export async function sendEmail(
     reply_to: replyTo,
     ...(input.headers === undefined ? {} : { headers: input.headers }),
   }));
-  // One message per address, so a bounce or a spam report is about one person. The
-  // batch is a single request that Resend takes or refuses as a whole, so a retry
-  // never repeats part of it.
+  // One message per address, so a bounce or a spam report is about one person. A
+  // batch is a single request that Resend takes or refuses as a whole.
+  let first: string | null = null;
+  for (let start = 0; start < messages.length; start += MAX_BATCH) {
+    // Each request has a key of its own, so a retry repeats none of them.
+    const key = start === 0 ? input.idempotencyKey : `${input.idempotencyKey}:${start}`;
+    const id = await postMessages(
+      env,
+      messages.slice(start, start + MAX_BATCH),
+      input.idempotencyKey ? key : undefined,
+    );
+    first ??= id;
+  }
+  return { id: first };
+}
+
+/** Sends one request, and returns the id Resend gave its first message. */
+async function postMessages(env: Env, messages: unknown[], idempotencyKey?: string): Promise<string> {
   const isBatch = messages.length > 1;
   const response = await fetchWithDeadline(resendEndpoint(env, isBatch ? "/emails/batch" : "/emails"), {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
-      ...(input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : {}),
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: JSON.stringify(isBatch ? messages : messages[0]),
   }, 10_000);
@@ -190,11 +209,9 @@ export async function sendEmail(
 
   // The denominator for PostHog's bounce and complaint rates: one event per
   // message. Never awaited, so it cannot be the reason a send is reported failed.
-  for (const _message of messages) {
-    void captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {});
-  }
+  void Promise.all(messages.map(() => captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {})));
 
-  return { id };
+  return id;
 }
 
 

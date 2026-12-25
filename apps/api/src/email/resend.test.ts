@@ -103,6 +103,25 @@ describe(sendEmail, () => {
     ]);
   });
 
+  it("splits a long list into requests Resend takes, each with its own key", async () => {
+    const harness = makeHarness([
+      endpoint("POST", /api\.resend\.com\/emails\/batch$/, () => ({ data: [{ id: "em_1" }] })),
+      endpoint("POST", /api\.resend\.com\/emails$/, () => ({ id: "em_last" })),
+    ]);
+    stubFetch(harness.route);
+    const to = Array.from({ length: 201 }, (_, index) => `person${index}@example.com`);
+    await expect(
+      sendEmail(env, { to, subject: "s", html: "h", text: "t", idempotencyKey: "notice-1" }),
+    ).resolves.toEqual({ id: "em_1" });
+
+    const calls = harness.callsTo("POST", /emails/);
+    expect(calls.map((call) => call.headers.get("idempotency-key"))).toEqual([
+      "notice-1", "notice-1:100", "notice-1:200",
+    ]);
+    const sent = calls.flatMap((call) => call.json() as { to: string[] } | { to: string[] }[]);
+    expect(sent.map((message) => message.to)).toEqual(to.map((address) => [address]));
+  });
+
   it("throws on a non-2xx response, surfacing the status", async () => {
     const harness = makeHarness([
       endpoint(
