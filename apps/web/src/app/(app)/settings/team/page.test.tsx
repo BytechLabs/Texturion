@@ -17,7 +17,7 @@ import TeamSettingsPage from "./page";
 // `vi.mock` is hoisted above every `const` in this file, so the spies have to
 // be created inside `vi.hoisted` — a plain `const` above the mock is still a
 // temporal-dead-zone reference by the time the factory runs.
-const { createInvite, resendInvite, updateInviteRole, updateRole, invites, company, members, session } = vi.hoisted(
+const { createInvite, resendInvite, updateInviteRole, updateRole, invites, company, members, session, newcomer } = vi.hoisted(
   () => ({
     createInvite: vi.fn(),
     resendInvite: vi.fn(),
@@ -29,6 +29,7 @@ const { createInvite, resendInvite, updateInviteRole, updateRole, invites, compa
     company: { plan: "pro", seat_limit: 10, mfa_required_at: null },
     members: { rows: [] as Record<string, unknown>[] },
     session: { role: "owner", userId: "u1" },
+    newcomer: { numbers: [] as Record<string, unknown>[] },
   }),
 );
 
@@ -56,7 +57,7 @@ vi.mock("@/lib/api/team", () => ({
   }),
   useCreateInvite: () => ({ isPending: false, mutate: createInvite }),
   useResendInvite: () => ({ isPending: false, mutate: resendInvite }),
-  useUpdateInviteRole: () => ({ isPending: false, mutate: updateInviteRole }),
+  useUpdateInvite: () => ({ isPending: false, mutate: updateInviteRole }),
   useRevokeInvite: () => ({ isPending: false, mutate: vi.fn() }),
   useUpdateMemberRole: () => ({ isPending: false, mutate: updateRole }),
   useDeactivateMember: () => ({ isPending: false, mutate: vi.fn() }),
@@ -91,6 +92,12 @@ vi.mock("@/components/settings/require-two-factor-card", () => ({
 }));
 vi.mock("@/components/settings/member-access-dialog", () => ({
   MemberAccessDialog: () => null,
+  InviteNumbersDialog: () => null,
+  withChosen: (numbers: { phone_number_id: string; level: string }[], chosen: Record<string, string>) =>
+    numbers.map((number) => ({ ...number, level: chosen[number.phone_number_id] ?? number.level })),
+}));
+vi.mock("@/lib/api/numbers", () => ({
+  useNewcomerNumbers: () => ({ data: { numbers: newcomer.numbers } }),
 }));
 
 
@@ -106,6 +113,7 @@ beforeEach(() => {
   members.rows = [OWNER];
   session.role = "owner";
   session.userId = "u1";
+  newcomer.numbers = [];
 });
 
 // Testing Library's automatic cleanup requires Vitest globals.
@@ -178,6 +186,35 @@ describe("the members list", () => {
     expect(menuOf("Dana")).toEqual(["Numbers they can use"]);
     expect(menuOf("Sam")).toEqual(["Numbers they can use"]);
     expect(menuOf("Jo")).toEqual(["Numbers they can use", "Remove from team"]);
+  });
+});
+
+describe("the numbers an invite comes with", () => {
+  const line = (id: string, label: string) => ({
+    phone_number_id: id, number_e164: "+14155550100", label, level: "text", decided_by: "unruled", principal: null,
+  });
+
+  it("is chosen on the invite, and only what was chosen is sent", () => {
+    newcomer.numbers = [line("n1", "Office"), line("n2", "Emergency")];
+    render(<TeamSettingsPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose numbers" }));
+    chooseOption(screen.getByRole("combobox", { name: /^Emergency/ }), "none");
+    fireEvent.click(screen.getByRole("button", { name: "Make a link" }));
+    return waitFor(() => {
+      expect(createInvite.mock.calls[0][0]).toMatchObject({ role: "member", numbers: { n2: "none" } });
+    });
+  });
+
+  it("isn't asked about with one number, or for an admin", () => {
+    newcomer.numbers = [line("n1", "Office")];
+    render(<TeamSettingsPage />);
+    expect(screen.queryByRole("button", { name: "Choose numbers" })).toBeNull();
+    cleanup();
+
+    newcomer.numbers = [line("n1", "Office"), line("n2", "Emergency")];
+    render(<TeamSettingsPage />);
+    chooseOption(screen.getByRole("combobox", { name: "Role" }), "admin");
+    expect(screen.queryByRole("button", { name: "Choose numbers" })).toBeNull();
   });
 });
 

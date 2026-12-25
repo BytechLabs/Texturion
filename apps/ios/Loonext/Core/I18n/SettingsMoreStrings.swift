@@ -1575,6 +1575,7 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
 private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.charactersLeft": "{count} characters left",
     "settingsMore.checking": "Checking…",
+    "settingsMore.chooseNumbers": "Choose numbers",
     "settingsMore.copyLink": "Copy link",
     "settingsMore.memberRemoved": "{name} removed.",
     "settingsMore.nobodyYet": "Nobody yet",
@@ -1611,10 +1612,9 @@ private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.inviteTeammate": "Invite a teammate",
     "settingsMore.inviting": "Inviting…",
     "settingsMore.makeMeRole": "Make me {role}",
-    "settingsMore.memberAccessFailed": "Couldn't load their access. Try again.",
-    "settingsMore.memberNumbersDesc":
-        "What they can do on each number, and the rule that decided it.",
-    "settingsMore.memberNumbersTitle": "Numbers {name} can reach",
+    "settingsMore.memberNumbersDesc": "Changes are saved as you make them.",
+    "settingsMore.memberNumbersTitle": "Numbers {name} can use",
+    "settingsMore.numberAccessDiffers": "Different for {names}.",
     "settingsMore.members": "Members",
     "settingsMore.nameYou": "{name} (you)",
     "settingsMore.noNumbersInWorkspace": "This workspace has no numbers yet.",
@@ -1644,6 +1644,7 @@ private let settingsMoreIosTeamEn: [String: String] = [
 private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.charactersLeft": "Il reste {count} caractères",
     "settingsMore.checking": "Vérification…",
+    "settingsMore.chooseNumbers": "Choisir les numéros",
     "settingsMore.copyLink": "Copier le lien",
     "settingsMore.memberRemoved": "{name} ne fait plus partie de l'équipe.",
     "settingsMore.nobodyYet": "Personne pour le moment",
@@ -1680,11 +1681,9 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.inviteTeammate": "Inviter un coéquipier",
     "settingsMore.inviting": "Invitation…",
     "settingsMore.makeMeRole": "Faites de moi un {role}",
-    "settingsMore.memberAccessFailed": "Impossible de charger son accès. Réessayez.",
-    "settingsMore.memberNumbersDesc":
-        "Ce que cette personne peut faire sur chaque numéro, et la règle "
-        + "qui l'a décidé.",
-    "settingsMore.memberNumbersTitle": "Numéros que {name} peut joindre",
+    "settingsMore.memberNumbersDesc": "Les changements sont enregistrés au fur et à mesure.",
+    "settingsMore.memberNumbersTitle": "Numéros que {name} peut utiliser",
+    "settingsMore.numberAccessDiffers": "Différent pour {names}.",
     "settingsMore.members": "Membres",
     "settingsMore.nameYou": "{name} (vous)",
     "settingsMore.noNumbersInWorkspace": "Cet espace de travail n'a encore aucun numéro.",

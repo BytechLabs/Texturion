@@ -1,6 +1,6 @@
 "use client";
 
-import { ASSIGNABLE_ROLES, avatarInitials, roleHasCapability, SELF_DOWNGRADE_ACK } from "@loonext/shared";
+import { ASSIGNABLE_ROLES, avatarInitials, numberAccessIsChosen, roleHasCapability, SELF_DOWNGRADE_ACK } from "@loonext/shared";
 import type { AssignableRole } from "@loonext/shared";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -45,8 +45,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
-import { MemberAccessDialog } from "@/components/settings/member-access-dialog";
+import { InviteNumbersDialog, MemberAccessDialog, withChosen } from "@/components/settings/member-access-dialog";
+import { NumberLevels } from "@/components/settings/number-levels";
 import { ApiError } from "@/lib/api/error";
+import { useNewcomerNumbers } from "@/lib/api/numbers";
 import { useOwnership } from "@/lib/api/ownership";
 import {
   useCreateInvite,
@@ -54,7 +56,7 @@ import {
   useMembers,
   useResendInvite,
   useRevokeInvite,
-  useUpdateInviteRole,
+  useUpdateInvite,
   useUpdateMemberRole,
 } from "@/lib/api/team";
 import type { Invite, Member } from "@/lib/api/types";
@@ -173,9 +175,11 @@ function MemberRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setShowingAccess(true)}>
-              {t("appShell.teamNumbersAction")}
-            </DropdownMenuItem>
+            {member.role !== "bookkeeper" && (
+              <DropdownMenuItem onSelect={() => setShowingAccess(true)}>
+                {t("appShell.teamNumbersAction")}
+              </DropdownMenuItem>
+            )}
             {member.role !== "owner" && !isSelf && (
               <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
                 {t("appShell.teamRemoveAction")}
@@ -189,6 +193,7 @@ function MemberRow({
           <MemberAccessDialog
             userId={member.user_id}
             name={name}
+            role={member.role}
             open={showingAccess}
             onOpenChange={setShowingAccess}
           />
@@ -269,7 +274,8 @@ function InviteRow({
   const t = useT();
   const resend = useResendInvite();
   const revoke = useRevokeInvite();
-  const updateRole = useUpdateInviteRole();
+  const updateRole = useUpdateInvite();
+  const [showingNumbers, setShowingNumbers] = useState(false);
   const busy = resend.isPending || revoke.isPending;
   const isLink = invite.kind === "link";
   const name = isLink ? t("appShell.teamLinkInvite") : invite.email;
@@ -319,13 +325,13 @@ function InviteRow({
           {expired && <Badge variant="secondary">{t("appShell.teamInviteExpired")}</Badge>}
         </div>
         <RoleSelect
-          value={updateRole.isPending ? updateRole.variables.role : invite.role}
+          value={invite.role}
           t={t}
           roles={isLink ? LINK_ROLES : undefined}
           ariaLabel={t("appShell.teamRoleForAria", { name })}
           className="mt-1.5 w-40 max-w-full"
           onValueChange={changeRole}
-          disabled={busy || updateRole.isPending}
+          disabled={busy}
         />
         {link && (
           <div className="mt-3 space-y-2">
@@ -390,6 +396,11 @@ function InviteRow({
               {t(isLink ? "appShell.teamNewLink" : "appShell.teamResendInvite")}
             </DropdownMenuItem>
           )}
+          {!expired && numberAccessIsChosen(invite.role) && (
+            <DropdownMenuItem onSelect={() => setShowingNumbers(true)}>
+              {t("appShell.teamNumbersAction")}
+            </DropdownMenuItem>
+          )}
           {canRevoke && (
             <DropdownMenuItem variant="destructive" onSelect={onRevoke}>
               {t("appShell.teamRevoke")}
@@ -397,6 +408,7 @@ function InviteRow({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      <InviteNumbersDialog invite={invite} name={name} open={showingNumbers} onOpenChange={setShowingNumbers} />
     </div>
   );
 }
@@ -459,6 +471,13 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
   });
   const noteLeft = NOTE_MAX - form.watch("note").length;
   const [isAddingNote, setIsAddingNote] = useState(false);
+  const [isChoosingNumbers, setIsChoosingNumbers] = useState(false);
+  const [chosenNumbers, setChosenNumbers] = useState<Invite["numbers"]>({});
+  const role = form.watch("role");
+  const newcomer = useNewcomerNumbers(role, numberAccessIsChosen(role));
+  // One number is nothing to choose from. It can still be changed on the invite.
+  const numbers = numberAccessIsChosen(role) ? (newcomer.data?.numbers ?? []) : [];
+  const hasNumbersToChoose = numbers.length > 1;
   const [links, setLinks] = useState<Record<string, string>>({});
   const makesLink = form.watch("email").trim() === "";
 
@@ -510,11 +529,14 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
         // but sending "" would have this client claiming somebody wrote an
         // empty string, which is a different thing from writing nothing.
         note: values.note.trim() === "" ? null : values.note,
+        ...(hasNumbersToChoose && isChoosingNumbers ? { numbers: chosenNumbers } : {}),
       },
       {
         onSuccess: (created) => {
           form.reset({ email: "", role: "member", note: "" });
           setIsAddingNote(false);
+          setIsChoosingNumbers(false);
+          setChosenNumbers({});
           if (created.link) {
             showLink(created.id, created.link);
           } else if (created.email_sent) {
@@ -639,7 +661,22 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
                 )}
               />
             )}
+            {hasNumbersToChoose && isChoosingNumbers && (
+              <fieldset>
+                <legend className="text-sm font-medium">{t("appShell.teamNumbersAction")}</legend>
+                <NumberLevels
+                  numbers={withChosen(numbers, chosenNumbers)}
+                  role={role}
+                  onChange={(numberId, level) => setChosenNumbers((chosen) => ({ ...chosen, [numberId]: level }))}
+                />
+              </fieldset>
+            )}
             <div className="flex flex-wrap justify-end gap-2">
+              {hasNumbersToChoose && !isChoosingNumbers && (
+                <Button type="button" variant="outline" onClick={() => setIsChoosingNumbers(true)}>
+                  {t("appShell.teamChooseNumbers")}
+                </Button>
+              )}
               {!isAddingNote && (
                 <Button type="button" variant="outline" onClick={() => setIsAddingNote(true)}>
                   {t("appShell.teamAddNote")}

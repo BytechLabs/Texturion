@@ -98,6 +98,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Can text",
+        "domain.numberAccessCanRead" to "Can read",
         "domain.numberAccessNoteOnly" to "Read and notes only",
         "domain.numberAccessHidden" to "Hidden",
         // `{role}` is the wire value the rule named — a role, never translated,
@@ -682,6 +683,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Peut texter",
+        "domain.numberAccessCanRead" to "Peut lire",
         "domain.numberAccessNoteOnly" to "Consultation et notes seulement",
         "domain.numberAccessHidden" to "Masqué",
         "domain.numberAccessRuleNamingYou" to "Une règle qui vous nomme",

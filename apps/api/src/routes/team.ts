@@ -76,7 +76,10 @@ const INVITE_COLUMNS =
   "id,company_id,email,role,invited_by,expires_at,accepted_at,revoked_at,created_at," +
   // #521: the inviter's own words. Read by the team list so an owner can see
   // what they said, and by the accept path so it can reach the new member.
-  "note";
+  "note,numbers";
+
+/** D235: what they can do on each number, by its id. A number left out follows its own rules. */
+const inviteNumbersSchema = z.record(z.uuid(), z.enum(["text", "note", "none"]));
 
 /** An address to email, or none for a link the inviter passes on themselves (D223). */
 const inviteSchema = z.object({
@@ -101,9 +104,15 @@ const inviteSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => (value || null)),
+  numbers: inviteNumbersSchema.optional(),
 });
 
-const inviteRoleSchema = z.object({ role: z.enum(ASSIGNABLE_ROLES) });
+const inviteChangeSchema = z.object({
+  role: z.enum(ASSIGNABLE_ROLES).optional(),
+  numbers: inviteNumbersSchema.optional(),
+}).refine((change) => change.role !== undefined || change.numbers !== undefined, {
+  error: "Nothing to change.",
+});
 
 /** An emailed invite is named by its id and checked against the address. A link carries its own secret. */
 const acceptSchema = z.union([
@@ -741,7 +750,7 @@ type InviteDetails = {
 type InviteCreation =
   | {
       outcome: "created";
-      invite: InviteDetails & { id: string; email: string | null };
+      invite: InviteDetails & { id: string; email: string | null; numbers?: Record<string, string> };
       previous_invite: (InviteDetails & { last_resent_at: string | null }) | null;
     }
   | { outcome: "seat_limit"; active: number; pending: number }
@@ -876,6 +885,15 @@ async function createOrResendInvite(c: Context<AppEnv>) {
 
   const { invite } = result;
   const { id: inviteId, email, note, role } = invite;
+  const chosen = body?.numbers ?? {};
+  // An invite that ran out and is made again takes what was chosen this time.
+  if (Object.keys(chosen).length > 0 || (body && result.previous_invite)) {
+    invite.numbers = chosen;
+    expectOk(
+      await db.from("invites").update({ numbers: invite.numbers }).eq("company_id", companyId).eq("id", inviteId),
+      "invite numbers",
+    );
+  }
   if (email === null) {
     await recordAuditFromRequest(db, c, {
       companyId,
@@ -971,10 +989,10 @@ function linkNeedsAnEmail(c: Context<AppEnv>) {
   });
 }
 
-/** PATCH /v1/invites/:id: the role they will join with, while nobody has joined yet. */
+/** PATCH /v1/invites/:id: the role and the numbers they will join with, while nobody has joined yet. */
 teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => {
   const id = pathUuid(c, "id");
-  const { role } = await parseJsonBody(c, inviteRoleSchema);
+  const { role, numbers } = await parseJsonBody(c, inviteChangeSchema);
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
   const [current] = unwrap<{ email: string | null; role: string }[]>(
@@ -984,22 +1002,21 @@ teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => 
     "invite lookup",
   );
   if (!current) return errorResponse(c, "not_found", "No pending invite to change.");
-  if (current.email === null && roleHasCapability(role, "team.manage")) return linkNeedsAnEmail(c);
+  if (role && current.email === null && roleHasCapability(role, "team.manage")) return linkNeedsAnEmail(c);
 
   const changed = unwrap<unknown>(
-    await db.from("invites").update({ role })
+    await db.from("invites").update({ role, numbers })
       .eq("company_id", companyId).eq("id", id).is("accepted_at", null).is("revoked_at", null)
       .select(INVITE_COLUMNS),
-    "invite role update",
+    "invite update",
   ) as InviteRow[];
   if (changed.length === 0) return errorResponse(c, "not_found", "No pending invite to change.");
   await recordAuditFromRequest(db, c, {
     companyId,
-    action: "member.invite_role_changed",
+    action: role ? "member.invite_role_changed" : "member.invite_numbers_changed",
     targetType: "invite",
     targetId: id,
-    before: { role: current.role },
-    after: { role },
+    ...(role ? { before: { role: current.role }, after: { role } } : {}),
   });
   return c.json({
     ...publicInvite(changed[0]),
@@ -1170,6 +1187,7 @@ teamRoutes.post("/invites/accept", async (c) => {
     revoked_at: string | null;
     /** #521: why the owner said they were adding this person, or null. */
     note: string | null;
+    numbers: Record<string, string> | null;
   }
   const invites = unwrap<unknown>(
     "token" in body
@@ -1307,6 +1325,14 @@ teamRoutes.post("/invites/accept", async (c) => {
     memberRows = unwrap<Record<string, unknown>[]>(
       insertResult,
       "membership create",
+    );
+  }
+
+  // D235: before they can open anything, so a number they were left out of is never seen.
+  if (Object.keys(invite.numbers ?? {}).length > 0) {
+    expectOk(
+      await db.rpc("api_apply_invite_numbers", { p_invite_id: invite.id, p_user_id: userId }),
+      "invite numbers apply",
     );
   }
 

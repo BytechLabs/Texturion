@@ -10,7 +10,6 @@ import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.CopyablePhoneNumber
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import com.loonext.android.core.roles.SelfDowngrade
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -64,14 +62,10 @@ import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.NumberAccessExplanation
-import com.loonext.android.core.model.numberAccessIsRestricted
-import com.loonext.android.core.model.numberAccessLevelLabel
-import com.loonext.android.core.model.numberAccessReason
-import com.loonext.android.core.model.sortedForOwner
+import com.loonext.android.core.model.numberAccessIsChosen
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberCacheFirst
@@ -304,7 +298,7 @@ private fun MemberRow(scope: SettingsScope, member: Member, active: List<Member>
     // #348: what this person actually reaches, on demand.
     var showingAccess by remember { mutableStateOf(false) }
     if (showingAccess) {
-        MemberAccessDialog(scope, member, name) { showingAccess = false }
+        MemberNumbersDialog(scope, member, name) { showingAccess = false }
     }
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -412,7 +406,10 @@ private fun MemberRow(scope: SettingsScope, member: Member, active: List<Member>
                 name = name,
                 enabled = !busy,
                 actions = listOf(
-                    RecordAction(NUMBERS, "settingsMore.numbersLink", ActionGroup.PRIMARY),
+                    RecordAction(
+                        NUMBERS, "settingsMore.numbersLink", ActionGroup.PRIMARY,
+                        allowed = member.role != MemberRole.BOOKKEEPER,
+                    ),
                     RecordAction(
                         REMOVE, "settingsMore.removeFromTeam", ActionGroup.DANGER,
                         allowed = canRemove, destructive = true,
@@ -465,6 +462,19 @@ internal fun InvitesCard(
     var isAddingNote by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var role by remember { mutableStateOf(MemberRole.MEMBER) }
+    var newcomer by remember { mutableStateOf(emptyList<NumberAccessExplanation>()) }
+    var isChoosingNumbers by remember { mutableStateOf(false) }
+    var chosenNumbers by remember { mutableStateOf(emptyMap<String, String>()) }
+    LaunchedEffect(role) {
+        // Without them the invite still goes, and its numbers can be chosen afterwards.
+        newcomer = if (numberAccessIsChosen(role)) {
+            runCatching { scope.repo.newcomerNumbers(scope.companyId, role) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+    }
+    // One number is nothing to choose from. It can still be changed on the invite.
+    val hasNumbersToChoose = numberAccessIsChosen(role) && newcomer.size > 1
     var sending by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -487,12 +497,15 @@ internal fun InvitesCard(
             try {
                 val invite = scope.repo.createInvite(
                     scope.companyId, trimmed.ifEmpty { null }, role, inviteNoteOrNull(note),
+                    numbers = if (hasNumbersToChoose) chosenNumbers else emptyMap(),
                 )
                 // The note goes with the email: the next invite is for somebody
                 // else, who should not get these words by accident.
                 email = ""
                 note = ""
                 isAddingNote = false
+                isChoosingNumbers = false
+                chosenNumbers = emptyMap()
                 haptics.confirm()
                 val link = invite.link
                 if (link != null) {
@@ -569,11 +582,23 @@ internal fun InvitesCard(
                     supportingText = { Text(t("settingsMore.inviteNoteOneShot")) },
                 )
             }
+            if (hasNumbersToChoose && isChoosingNumbers) {
+                Spacer(Modifier.height(12.dp))
+                Text(t("settingsMore.numbersLink"), style = MaterialTheme.typography.labelLarge)
+                NumberLevels(newcomer.withChosen(chosenNumbers), role, enabled = !sending) { numberId, level ->
+                    chosenNumbers = chosenNumbers + (numberId to level)
+                }
+            }
             Spacer(Modifier.height(12.dp))
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
+                if (hasNumbersToChoose && !isChoosingNumbers) {
+                    SecondaryButton(onClick = { isChoosingNumbers = true }, enabled = !sending) {
+                        Text(t("settingsMore.chooseNumbers"))
+                    }
+                }
                 if (!isAddingNote) {
                     SecondaryButton(onClick = { isAddingNote = true }, enabled = !sending) {
                         Text(t("settingsMore.inviteAddNote"))
@@ -618,6 +643,10 @@ private fun InviteRow(scope: SettingsScope, companyName: String, invite: Invite,
     var busy by remember { mutableStateOf(false) }
 
     val name = if (invite.isLink) t("settingsMore.inviteLinkClipLabel") else invite.email
+    var showsNumbers by remember { mutableStateOf(false) }
+    if (showsNumbers) {
+        InviteNumbersDialog(scope, invite, name, onChanged) { showsNumbers = false }
+    }
     val resendKey = if (invite.isLink) "settingsMore.newInviteLink" else "settingsMore.resendInvite"
 
     /** [save] answers with what to say, or null when the screen already shows it. */
@@ -697,6 +726,10 @@ private fun InviteRow(scope: SettingsScope, companyName: String, invite: Invite,
                     RESEND, resendKey, ActionGroup.PRIMARY,
                     allowed = canResend && !expired,
                 ),
+                RecordAction(
+                    NUMBERS, "settingsMore.numbersLink", ActionGroup.PRIMARY,
+                    allowed = !expired && numberAccessIsChosen(invite.role),
+                ),
                 // #722: no cancelling where the server will not take it.
                 RecordAction(
                     CANCEL_INVITE, "settingsMore.revoke", ActionGroup.DANGER,
@@ -712,6 +745,7 @@ private fun InviteRow(scope: SettingsScope, companyName: String, invite: Invite,
                     }
 
                     RESEND -> resend()
+                    NUMBERS -> showsNumbers = true
                     CANCEL_INVITE -> {
                         haptics.reject()
                         change {
@@ -754,116 +788,4 @@ private fun RowMenu(
             onSelect = { action, _ -> onSelect(action) },
         )
     }
-}
-
-
-/**
- * #348 — what this person reaches on every number, and why.
- *
- * A DIALOG, not a section on the team list. Most workspaces have one to three
- * numbers and several people; inlining this would put a paragraph under every
- * row to answer a question an owner asks about one person, occasionally.
- *
- * RESTRICTED ROWS FIRST. Somebody opening this is checking a suspicion, not
- * reading a report, and a list that opens with unrestricted rows buries the one
- * that answers them.
- *
- * The reason line is the feature rather than decoration: PORTAL-UX section 3.1
- * asks a card to name the signal that placed it, and here the signal is the
- * whole screen. It also has to tell apart two states that read alike and are
- * not — nobody has restricted this number, versus somebody did and left this
- * person out.
- */
-@Composable
-private fun MemberAccessDialog(
-    scope: SettingsScope,
-    member: Member,
-    name: String,
-    onDismiss: () -> Unit,
-) {
-    var rows by remember { mutableStateOf<List<NumberAccessExplanation>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    // #228: the level pill and the reason clause are built by plain functions in
-    // core/model, which default to English when nobody names a language. This
-    // dialog is composition, so the reader's own is to hand.
-    val locale = LocalAppLocale.current
-
-    LaunchedEffect(member.user_id) {
-        runCatching { scope.repo.memberNumberAccess(scope.companyId, member.user_id) }
-            .onSuccess { rows = it.numbers.sortedForOwner() }
-            .onFailure { failed = true }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { SecondaryButton(onClick = onDismiss) { Text(t("settingsMore.done")) } },
-        title = { Text(t("settingsMore.memberNumbersTitle", "name" to name)) },
-        text = {
-            Column {
-                Text(
-                    t("settingsMore.memberNumbersDesc"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                val current = rows
-                when {
-                    failed -> Text(
-                        t("settingsMore.memberAccessFailed"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    current == null -> Text(
-                        t("settingsMore.checking"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    current.isEmpty() -> Text(
-                        t("settingsMore.noNumbersInWorkspace"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    else -> current.forEachIndexed { index, row ->
-                        if (index > 0) RowDivider()
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 9.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                CopyablePhoneNumber(
-                                    number = row.number_e164,
-                                    label = row.number_e164 ?: t("settingsMore.aNumber"),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    numberAccessReason(
-                                        row.decided_by,
-                                        row.principal,
-                                        locale = locale,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            // Muted rather than red for a restriction: this is a
-                            // settings readout, not an alarm, and most
-                            // restrictions are somebody's deliberate choice.
-                            StatusPill(
-                                numberAccessLevelLabel(row.level, locale),
-                                if (numberAccessIsRestricted(row.level)) {
-                                    PillTone.Neutral
-                                } else {
-                                    PillTone.Positive
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-    )
 }

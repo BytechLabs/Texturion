@@ -18,6 +18,7 @@ import type {
   MemberRole,
   MmsMediaKind,
   NumberAccessExplanation,
+  NumberAccessLevel,
   PipelineStage,
   SignupSource,
   VoicemailIntake,
@@ -976,9 +977,14 @@ export interface ConversationDetail
 
 /** #106: a number's access shape (GET/PUT /v1/numbers/:id/access). */
 export type NumberAccess =
-  | { access: "everyone" }
-  | { access: "role"; role: "admin" | "member"; level: "text" | "note" }
-  | { access: "users"; user_ids: string[]; level: "text" | "note" };
+  (
+    | { access: "everyone" }
+    | { access: "role"; role: "admin" | "member"; level: "text" | "note" }
+    | { access: "users"; user_ids: string[]; level: "text" | "note" }
+  ) & {
+    /** D235: read only. Whoever has a level of their own. */
+    people?: { user_id: string; level: NumberAccessLevel }[];
+  };
 
 /** GET /v1/conversations/:id/events row. */
 export interface ConversationEvent {
@@ -1906,6 +1912,8 @@ export interface Invite {
    * what it says before the new member reads it once and it is gone.
    */
   note: string | null;
+  /** D235: the numbers whose level the inviter chose, by id. */
+  numbers?: Record<string, NumberAccessLevel>;
   /** #722: what this member may do to the invite now (the shared machine). */
   allowed_actions?: readonly string[];
 }

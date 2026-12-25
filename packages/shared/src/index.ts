@@ -315,6 +315,8 @@ export {
 
 export {
   numberAccessIsRestricted,
+  numberAccessChoices,
+  numberAccessIsChosen,
   numberAccessLevelLabel,
   numberAccessReason,
   // #286: the same seven clauses, read by the person they are about.

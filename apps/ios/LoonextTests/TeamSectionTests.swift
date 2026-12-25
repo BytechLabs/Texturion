@@ -70,6 +70,7 @@ final class TeamSectionTests: XCTestCase {
                 invite("i3", "", "member", expires: ago(-160), kind: "link"),
                 invite("i2", "books@example.com", "bookkeeper", expires: ago(30)),
             ]),
+            "GET /v1/numbers/access/newcomer": numbers([("n1", "Main office", "text"), ("n2", "Emergency", "text")]),
             "GET /v1/company/ownership": #"{"owner_member_id":"m1","i_am_owner":true,"can_offer":true}"#,
             "GET /v1/sessions": page(
                 [device("s1", "ios", "Loonext/1", home, 0, current: true)]
@@ -116,6 +117,40 @@ final class TeamSectionTests: XCTestCase {
         XCTAssertEqual(invite.link, link)
         let resent = try await repo.resendInvite("c1", inviteId: "i3")
         XCTAssertEqual(resent.link, link)
+    }
+
+    private func numbers(_ levels: [(id: String, label: String, level: String)]) -> String {
+        let rows = levels.enumerated().map { index, number in
+            """
+            {"phone_number_id":"\(number.id)","number_e164":"+1415556010\(index)","label":"\(number.label)",\
+            "level":"\(number.level)","decided_by":"unruled","principal":null}
+            """
+        }
+        return "{\"user_id\":\"u3\",\"numbers\":[\(rows.joined(separator: ","))]}"
+    }
+
+    func testOnePersonsNumbersAndAnInvitesAreSaved() async throws {
+        let server = AnsweringServer([
+            "GET /v1/numbers/access/newcomer": numbers([("n1", "Main office", "text"), ("n2", "Emergency", "text")]),
+            "PUT /v1/numbers/n1/access/people/u3": #"{"phone_number_id":"n1","user_id":"u3","level":"none"}"#,
+            "PATCH /v1/invites/i1": invite("i1", "casey@example.com", "member", expires: ago(-120)),
+        ])
+        let repo = scope(server, role: MemberRole.owner).repo
+
+        let rows = try await repo.newcomerNumbers("c1", role: MemberRole.member).with(["n2": "none"])
+        XCTAssertEqual(rows.map(\.level), ["text", "none"])
+        XCTAssertEqual(rows.first?.label, "Main office")
+        try await repo.setMemberNumber("c1", userId: "u3", numberId: "n1", level: "none")
+        try await repo.changeInviteNumbers("c1", inviteId: "i1", numbers: ["n2": "none"])
+    }
+
+    func testAPersonsNumbersInBothThemes() async throws {
+        let member = try JSONDecoder().decode(Member.self, from: Data(person("3", "Jo Painter", "member").utf8))
+        let path = "GET /v1/numbers/access/explain/u3"
+        let answer = numbers([("n1", "Main office", "text"), ("n2", "Emergency", "none")])
+        try await keepPictures("person numbers", height: 420, answers: [path: answer], until: path) { server in
+            MemberNumbersSheet(scope: scope(server, role: MemberRole.owner), member: member, name: "Jo Painter")
+        }
     }
 
     func testTheTeamPageInBothThemes() async throws {

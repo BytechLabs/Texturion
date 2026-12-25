@@ -454,6 +454,7 @@ export const appShellEn = {
   teamEmailHint: "Leave it empty for a link you can text them.",
   teamRoleLabel: "Role",
   teamAddNote: "Add a note",
+  teamChooseNumbers: "Choose numbers",
   teamNoteLabel: "Note",
   teamNotePlaceholder:
     "What they'll be doing, or anything they should know on day one.",
@@ -1153,6 +1154,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   teamEmailHint: "Laissez vide pour un lien à envoyer par texto.",
   teamRoleLabel: "Rôle",
   teamAddNote: "Ajouter une note",
+  teamChooseNumbers: "Choisir les numéros",
   teamNoteLabel: "Note",
   teamNotePlaceholder:
     "Ce qu'elle fera, ou tout ce qu'elle devrait savoir dès le premier jour.",

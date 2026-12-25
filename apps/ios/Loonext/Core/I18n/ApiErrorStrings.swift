@@ -242,6 +242,9 @@ enum ApiErrorStrings {
                 "Already a member of this company.",
             "apiRefusals.teamInviteNoLongerValid":
                 "This invite is no longer valid (accepted, revoked, or expired).",
+            "apiRefusals.personHasEveryNumber": "Owners and admins can use every number.",
+            "apiRefusals.numberGone": "This number is no longer in your workspace.",
+            "apiRefusals.personLeft": "This person is no longer on the team.",
             "apiRefusals.teamAdminInviteNeedsEmail":
                 "An admin can only be invited by email.",
             "apiRefusals.teamInvitePlanChanged":
@@ -637,6 +640,9 @@ enum ApiErrorStrings {
                 "Cette personne est déjà membre de cet espace de travail.",
             "apiRefusals.teamInviteNoLongerValid":
                 "Cette invitation a été acceptée ou révoquée, ou elle a expiré.",
+            "apiRefusals.personHasEveryNumber": "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
+            "apiRefusals.numberGone": "Ce numéro ne fait plus partie de votre espace de travail.",
+            "apiRefusals.personLeft": "Cette personne ne fait plus partie de l’équipe.",
             "apiRefusals.teamAdminInviteNeedsEmail":
                 "Un administrateur ne peut être invité que par courriel.",
             "apiRefusals.teamInvitePlanChanged":

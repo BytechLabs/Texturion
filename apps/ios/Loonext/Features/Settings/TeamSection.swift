@@ -309,7 +309,12 @@ private struct MemberRow: View {
                 RowMenu(
                     name: name,
                     actions: [
-                        RecordAction(id: "numbers", labelKey: "settingsMore.numbersLink", group: .primary),
+                        RecordAction(
+                            id: "numbers",
+                            labelKey: "settingsMore.numbersLink",
+                            group: .primary,
+                            allowed: member.role != MemberRole.bookkeeper
+                        ),
                         RecordAction(
                             id: "remove-member",
                             labelKey: "settingsMore.removeFromTeam",
@@ -341,7 +346,7 @@ private struct MemberRow: View {
             )
         }
         .sheet(isPresented: $showingAccess) {
-            MemberAccessSheet(scope: scope, member: member, name: name)
+            MemberNumbersSheet(scope: scope, member: member, name: name)
         }
         // #538: before you take powers off yourself.
         //
@@ -473,6 +478,9 @@ private struct InvitesCard: View {
 
     @State private var email = ""
     @State private var role = MemberRole.member
+    @State private var newcomer: [NumberAccessExplanation] = []
+    @State private var isChoosingNumbers = false
+    @State private var chosenNumbers: [String: String] = [:]
     @State private var isAddingNote = false
     @State private var note = ""
     @State private var sending = false
@@ -507,6 +515,9 @@ private struct InvitesCard: View {
         max(inviteNoteMax - inviteNoteLength(note), 0)
     }
 
+    /// One number is nothing to choose from. It can still be changed on the invite.
+    private var hasNumbersToChoose: Bool { numberAccessIsChosen(role) && newcomer.count > 1 }
+
     var body: some View {
         SettingsCard(title: t("settingsMore.inviteTeammate"), anchor: "team-invites") {
             VStack(alignment: .leading, spacing: 12) {
@@ -532,6 +543,11 @@ private struct InvitesCard: View {
             }
             .sheet(item: $sharing, onDismiss: onChanged) { invite in
                 ShareSheet(item: invite.text) { _ in sharing = nil }
+            }
+            .task(id: role) {
+                // Without them the invite still goes, and its numbers can be chosen afterwards.
+                newcomer = numberAccessIsChosen(role)
+                    ? (try? await scope.repo.newcomerNumbers(scope.companyId, role: role)) ?? [] : []
             }
         }
     }
@@ -574,21 +590,52 @@ private struct InvitesCard: View {
             RoleField(role: role, enabled: !sending) { role = $0 }
         }
         if isAddingNote { noteField }
-        HStack(spacing: 8) {
-            Spacer(minLength: 0)
-            if !isAddingNote {
-                Button(t("settingsMore.inviteAddNote")) {
-                    isAddingNote = true
-                    isNoteFocused = true
+        if hasNumbersToChoose, isChoosingNumbers {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(t("settingsMore.numbersLink"))
+                    .font(.golos(12))
+                    .foregroundStyle(BrandColor.muted600)
+                NumberLevels(numbers: newcomer.with(chosenNumbers), role: role, enabled: !sending) { numberId, level in
+                    chosenNumbers[numberId] = level
                 }
-                .buttonStyle(.secondary)
-                .disabled(sending)
             }
-            Button(t(inviteLabelKey)) { invite() }
-                .buttonStyle(.filled)
-                .disabled(sending)
+        }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                extraButtons
+                inviteButton
+            }
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 8) { extraButtons }
+                inviteButton
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         InlineError(formError)
+    }
+
+    @ViewBuilder
+    private var extraButtons: some View {
+        if hasNumbersToChoose, !isChoosingNumbers {
+            Button(t("settingsMore.chooseNumbers")) { isChoosingNumbers = true }
+                .buttonStyle(.secondary)
+                .disabled(sending)
+        }
+        if !isAddingNote {
+            Button(t("settingsMore.inviteAddNote")) {
+                isAddingNote = true
+                isNoteFocused = true
+            }
+            .buttonStyle(.secondary)
+            .disabled(sending)
+        }
+    }
+
+    private var inviteButton: some View {
+        Button(t(inviteLabelKey)) { invite() }
+            .buttonStyle(.filled)
+            .disabled(sending)
     }
 
     private var inviteLabelKey: String {
@@ -654,11 +701,14 @@ private struct InvitesCard: View {
                     scope.companyId,
                     email: trimmed.isEmpty ? nil : trimmed,
                     role: role,
-                    note: trimmedNote.isEmpty ? nil : trimmedNote
+                    note: trimmedNote.isEmpty ? nil : trimmedNote,
+                    numbers: hasNumbersToChoose ? chosenNumbers : [:]
                 )
                 email = ""
                 note = ""
                 isAddingNote = false
+                isChoosingNumbers = false
+                chosenNumbers = [:]
                 if let link = invite.link {
                     // The list is read again once the share sheet closes.
                     sharing = InviteToShare(company: company.name, link: link, locale: appLocale)
@@ -688,6 +738,7 @@ private struct PendingInviteRow: View {
     let onChanged: @MainActor () -> Void
 
     @State private var busy = false
+    @State private var showsNumbers = false
     @State private var sharing: InviteToShare?
 
     @Environment(\.appLocale) private var appLocale
@@ -749,6 +800,12 @@ private struct PendingInviteRow: View {
                         group: .primary,
                         allowed: canResend && !expired
                     ),
+                    RecordAction(
+                        id: "numbers",
+                        labelKey: "settingsMore.numbersLink",
+                        group: .primary,
+                        allowed: !expired && numberAccessIsChosen(invite.role)
+                    ),
                     // #722: no cancelling where the server will not take it.
                     RecordAction(
                         id: "cancel",
@@ -764,6 +821,7 @@ private struct PendingInviteRow: View {
                         copyToClipboard(inviteLink(invite.id))
                         scope.showMessage(t("settingsMore.inviteLinkCopied"))
                     case "resend": resend()
+                    case "numbers": showsNumbers = true
                     default: cancel()
                     }
                 }
@@ -774,6 +832,9 @@ private struct PendingInviteRow: View {
         .padding(.vertical, 8)
         .sheet(item: $sharing) { invite in
             ShareSheet(item: invite.text) { _ in sharing = nil }
+        }
+        .sheet(isPresented: $showsNumbers) {
+            InviteNumbersSheet(scope: scope, invite: invite, name: name, onChanged: onChanged)
         }
     }
 
@@ -838,122 +899,5 @@ private struct RowMenu: View {
             }
             .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.moreActionsFor", ["name": name]))
         }
-    }
-}
-
-/// #348 — what this person reaches on every number, and why.
-///
-/// A SHEET, not a section on the team list. Most workspaces have one to three
-/// numbers and several people; inlining this would put a paragraph under every
-/// row to answer a question an owner asks about one person, occasionally.
-///
-/// RESTRICTED ROWS FIRST. Somebody opening this is checking a suspicion, not
-/// reading a report, and a list that opens with unrestricted rows buries the one
-/// that answers them.
-///
-/// The reason line is the feature rather than decoration: PORTAL-UX §3.1 asks a
-/// card to name the signal that placed it, and here the signal is the whole
-/// screen. It also has to tell apart two states that read alike and are not —
-/// nobody has restricted this number, versus somebody did and left this person
-/// out.
-@MainActor
-private struct MemberAccessSheet: View {
-    let scope: SettingsScope
-    let member: Member
-    let name: String
-
-    @State private var rows: [NumberAccessExplanation]?
-    @State private var failed = false
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(t("settingsMore.memberNumbersDesc"))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted500)
-                    PaperCard {
-                        if failed {
-                            quiet(t("settingsMore.memberAccessFailed"))
-                        } else if let rows {
-                            if rows.isEmpty {
-                                quiet(t("settingsMore.noNumbersInWorkspace"))
-                            } else {
-                                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                                    if index > 0 { RowDivider() }
-                                    accessRow(row)
-                                }
-                            }
-                        } else {
-                            quiet(t("settingsMore.checking"))
-                        }
-                    }
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .contentMaxWidth()
-            }
-            .background(BrandColor.canvas)
-            .navigationTitle(t("settingsMore.memberNumbersTitle", ["name": name]))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                SheetDismissAction(placement: .confirmationAction) {
-                    Button(t("settingsMore.done")) { dismiss() }
-                }
-            }
-        }
-        .task {
-            do {
-                let answer = try await scope.repo.memberNumberAccess(
-                    scope.companyId,
-                    userId: member.user_id
-                )
-                rows = answer.numbers.sortedForOwner()
-            } catch {
-                failed = true
-            }
-        }
-    }
-
-    private func quiet(_ text: String) -> some View {
-        Text(text)
-            .font(.golos(12.5))
-            .foregroundStyle(BrandColor.muted500)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 15)
-            .padding(.vertical, 13)
-    }
-
-    private func accessRow(_ row: NumberAccessExplanation) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                CopyablePhoneNumber(
-                    number: row.number_e164,
-                    label: row.number_e164 ?? t("settingsMore.aNumber")
-                )
-                    .font(.golos(13.5))
-                    .foregroundStyle(BrandColor.ink)
-                Text(numberAccessReason(row.decided_by, row.principal, locale: appLocale))
-                    .font(.golos(11.5))
-                    .foregroundStyle(BrandColor.muted500)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            // Muted rather than red for a restriction: this is a settings
-            // readout, not an alarm, and most restrictions are somebody's
-            // deliberate choice.
-            StatusPill(
-                label: numberAccessLevelLabel(row.level, locale: appLocale),
-                tone: numberAccessIsRestricted(row.level) ? .neutral : .positive
-            )
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 11)
     }
 }

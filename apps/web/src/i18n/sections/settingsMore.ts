@@ -90,6 +90,7 @@ export const settingsMoreEn = {
   numberAccessCanText: "Can text",
   numberAccessNoteOnly: "View & notes only",
   numberAccessPickSomeone: "Pick at least one person, or choose Everyone.",
+  numberAccessDiffers: "Different for {names}.",
   numberAccessSaved: "Saved who can use this number.",
 
   /* One number's card on Settings → Numbers */
@@ -1199,6 +1200,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   numberAccessNoteOnly: "Consultation et notes seulement",
   numberAccessPickSomeone:
     "Choisissez au moins une personne, ou sélectionnez Tout le monde.",
+  numberAccessDiffers: "Différent pour {names}.",
   numberAccessSaved: "Accès au numéro enregistré.",
 
   numberStatusSettingUp: "Configuration en cours",

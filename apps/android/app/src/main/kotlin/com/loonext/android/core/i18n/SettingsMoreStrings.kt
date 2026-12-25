@@ -804,10 +804,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviteResent" to "Invite resent.",
         "settingsMore.revoke" to "Cancel invite",
         "settingsMore.done" to "Done",
-        "settingsMore.memberNumbersTitle" to "Numbers {name} can reach",
-        "settingsMore.memberNumbersDesc" to
-            "What they can do on each number, and the rule that decided it.",
-        "settingsMore.memberAccessFailed" to "Couldn't load their access. Try again.",
+        "settingsMore.chooseNumbers" to "Choose numbers",
+        "settingsMore.memberNumbersTitle" to "Numbers {name} can use",
+        "settingsMore.memberNumbersDesc" to "Changes are saved as you make them.",
+        "settingsMore.numberAccessDiffers" to "Different for {names}.",
         "settingsMore.noNumbersInWorkspace" to "This workspace has no numbers yet.",
 
         // -- Saved replies ---------------------------------------------------
@@ -2119,12 +2119,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviteResent" to "Invitation renvoyée.",
         "settingsMore.revoke" to "Annuler l'invitation",
         "settingsMore.done" to "Terminé",
-        "settingsMore.memberNumbersTitle" to "Numéros que {name} peut joindre",
-        "settingsMore.memberNumbersDesc" to
-            "Ce que cette personne peut faire sur chaque numéro, et la règle qui " +
-            "l'a décidé.",
-        "settingsMore.memberAccessFailed" to
-            "Impossible de charger son accès. Réessayez.",
+        "settingsMore.chooseNumbers" to "Choisir les numéros",
+        "settingsMore.memberNumbersTitle" to "Numéros que {name} peut utiliser",
+        "settingsMore.memberNumbersDesc" to "Les changements sont enregistrés au fur et à mesure.",
+        "settingsMore.numberAccessDiffers" to "Différent pour {names}.",
         "settingsMore.noNumbersInWorkspace" to
             "Cet espace de travail n'a encore aucun numéro.",
 

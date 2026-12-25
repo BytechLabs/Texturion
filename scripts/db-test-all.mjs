@@ -255,6 +255,7 @@ const SUITES = [
   // A repeating task books itself.
   "repeating_visits",
   "task_checklist",
+  "persons_numbers",
 ];
 
 const args = process.argv.slice(2);

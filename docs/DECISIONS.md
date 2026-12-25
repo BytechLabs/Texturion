@@ -11494,3 +11494,14 @@ What there was to do on a visit went into the notes, where nothing could be tick
 - An open task's row says "2 of 5 done". Ticking the last line doesn't finish the task: somebody may still have to talk to the customer.
 - Ticking a line tells nobody.
 - **It works with no signal on the phones**, like ticking a task off (D224). Changes are kept in order and sent later.
+
+## D235 - one person's numbers are chosen from that person
+
+Who can use a number was only set on the number. To keep a new hire off the emergency line, the boss had to open each number in turn and pick everybody else, and somebody invited today saw every open number until then.
+
+- **"Numbers they can use" on a person is where it is chosen**: each number, with "Can text", "Read and notes only" or "Hidden". A change is saved as it is made. It used to be a list to read.
+- **An invite can carry the same choice**, made in the form or later from the invite's menu, so the numbers are right the moment somebody joins. "Choose numbers" shows only when there is more than one.
+- Nothing is restricted unless somebody chooses it. A number nobody touched follows the rule on the number.
+- One person's choice wins over the rule on the number, and choosing what the rule already says takes the choice away again.
+- The number's own page says who it is different for. Saving that page unchanged leaves them alone; choosing another rule there replaces every choice made on that number.
+- Owners and admins use every number, and a bookkeeper uses none, so neither has a choice. Somebody who can only look is offered "Can read" or "Hidden".

@@ -28,7 +28,7 @@ class ConfirmDialogGuardTest {
             GuardException("features/settings/NumbersSection.kt", rule, 1, "Who may use a number: a checkbox and radio picker."),
             GuardException("features/settings/PortCards.kt", rule, 2, "Start a transfer, and fix and resubmit one: forms."),
             GuardException("features/settings/TagsCard.kt", rule, 1, "Merge a tag: a radio choice of the target."),
-            GuardException("features/settings/TeamSection.kt", rule, 1, "A member's numbers: read-only with one Done button."),
+            GuardException("features/settings/NumberLevels.kt", rule, 1, "Somebody's numbers: a choice for each, with one Done button."),
             GuardException("features/settings/TemplatesSection.kt", rule, 1, "A template: a form."),
             GuardException("features/settings/GreetingRecorderControls.kt", rule, 2, "Calling-now steps with one Close button, and record-on-phone: a form."),
             GuardException("features/tasks/TaskPlanningUi.kt", rule, 1, "A three-way choice with three buttons."),

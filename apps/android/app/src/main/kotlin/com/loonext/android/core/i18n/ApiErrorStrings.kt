@@ -241,6 +241,9 @@ object ApiErrorStrings : AppStrings.Section {
             "Already a member of this company.",
         "apiRefusals.teamInviteNoLongerValid" to
             "This invite is no longer valid (accepted, revoked, or expired).",
+        "apiRefusals.personHasEveryNumber" to "Owners and admins can use every number.",
+        "apiRefusals.numberGone" to "This number is no longer in your workspace.",
+        "apiRefusals.personLeft" to "This person is no longer on the team.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "An admin can only be invited by email.",
         "apiRefusals.teamInvitePlanChanged" to
@@ -635,6 +638,9 @@ object ApiErrorStrings : AppStrings.Section {
             "Cette personne est déjà membre de cet espace de travail.",
         "apiRefusals.teamInviteNoLongerValid" to
             "Cette invitation a été acceptée ou révoquée, ou elle a expiré.",
+        "apiRefusals.personHasEveryNumber" to "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
+        "apiRefusals.numberGone" to "Ce numéro ne fait plus partie de votre espace de travail.",
+        "apiRefusals.personLeft" to "Cette personne ne fait plus partie de l’équipe.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "Un administrateur ne peut être invité que par courriel.",
         "apiRefusals.teamInvitePlanChanged" to

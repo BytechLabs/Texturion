@@ -289,6 +289,24 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who, name, after }) => `${who} changed the invite to ${name}, now ${role(after.role, "en")}`,
     fr: ({ who, name, after }) => `${who} a changé l'invitation de ${name} (${role(after.role, "fr-CA")})`,
   },
+  "member.invite_numbers_changed": {
+    kind: "team",
+    en: ({ who, name }) => `${who} changed which numbers ${name} will use`,
+    fr: ({ who, name }) => `${who} a changé les numéros que ${name} utilisera`,
+  },
+  "member.number_changed": {
+    kind: "team",
+    en: ({ who, name, after }) => {
+      const number = phone(after.number) ?? "a number";
+      if (after.level === "none") return `${who} hid ${number} from ${name}`;
+      return `${who} let ${name} use ${number}${after.level === "note" ? ", notes only" : ""}`;
+    },
+    fr: ({ who, name, after }) => {
+      const number = phone(after.number) ?? "un numéro";
+      if (after.level === "none") return `${who} a caché ${number} à ${name}`;
+      return `${who} a permis à ${name} d’utiliser ${number}${after.level === "note" ? ", notes seulement" : ""}`;
+    },
+  },
   "member.invite_revoked": {
     kind: "team",
     en: ({ who, name }) => `${who} cancelled the invite to ${name}`,

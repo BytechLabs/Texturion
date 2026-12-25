@@ -167,6 +167,8 @@ export function useCreateInvite() {
       email: string | null;
       role: AssignableRole;
       note?: string | null;
+      /** Only the numbers that differ from what the role starts with. */
+      numbers?: Invite["numbers"];
     }) =>
       apiFetch<CreatedInvite>("/v1/invites", {
         method: "POST",
@@ -194,17 +196,27 @@ export function useResendInvite() {
   });
 }
 
-/** PATCH /v1/invites/:id: the role somebody will join with. */
-export function useUpdateInviteRole() {
+/** PATCH /v1/invites/:id: the role and the numbers somebody will join with. Shown at once. */
+export function useUpdateInvite() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ inviteId, role }: { inviteId: string; role: AssignableRole }) =>
+    mutationFn: ({ inviteId, ...change }: { inviteId: string; role?: AssignableRole; numbers?: Invite["numbers"] }) =>
       apiFetch<Invite>(`/v1/invites/${inviteId}`, {
         method: "PATCH",
         companyId,
-        body: { role },
+        body: change,
       }),
+    onMutate: async ({ inviteId, ...change }) => {
+      await queryClient.cancelQueries({ queryKey: keys.invites(companyId) });
+      queryClient.setQueryData<Page<Invite>>(keys.invites(companyId), (page) =>
+        page && {
+          ...page,
+          data: page.data.map((item) => (item.id === inviteId ? { ...item, ...change } : item)),
+        },
+      );
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: keys.invites(companyId) }),
     onSuccess: (invite) => {
       queryClient.setQueryData<Page<Invite>>(keys.invites(companyId), (page) =>
         page

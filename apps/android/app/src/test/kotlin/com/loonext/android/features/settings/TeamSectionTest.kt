@@ -1,6 +1,15 @@
 package com.loonext.android.features.settings
 
 import android.content.Intent
+import org.robolectric.annotation.GraphicsMode
+import mockwebserver3.MockResponse
+import java.io.File
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +44,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h2400dp")
 class TeamSectionTest {
     @get:Rule(order = 0)
@@ -60,6 +70,24 @@ class TeamSectionTest {
     private fun invite(id: String, email: String, daysLeft: Long) =
         """{"id":"$id","company_id":"co_1","invited_by":"u1","email":"$email","role":"member","expires_at":"${Instant.now().plus(daysLeft, ChronoUnit.DAYS)}",
             "created_at":"2026-01-01T00:00:00Z","allowed_actions":["revoke","resend"]}"""
+
+    private fun numbers(vararg levels: Pair<String, String>) = levels.joinToString(",", """{"user_id":"u-m2","numbers":[""", "]}") { (id, level) ->
+        """{"phone_number_id":"$id","number_e164":"+1415556010${id.last()}","label":${if (id == "n1") "\"Main office\"" else "null"},"level":"$level","decided_by":"unruled","principal":null}"""
+    }
+
+    private fun shoot(name: String) {
+        compose.waitForIdle()
+        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+        file.outputStream().use {
+            compose.onNode(isDialog()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private fun choose(number: String, from: String, to: String) {
+        compose.onNodeWithContentDescription("$number: $from").performClick()
+        compose.waitForIdle()
+        press(to)
+    }
 
     private fun ownership(vararg fields: String) = server.answer(
         "GET /v1/company/ownership",
@@ -233,6 +261,59 @@ class TeamSectionTest {
         compose.onAllNodes(hasText("Bookkeeper", substring = true) and hasClickAction()).onLast().performClick()
         compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
         assertEquals("""PATCH /v1/invites/i1 {"role":"bookkeeper"}""", server.sent.single())
+    }
+
+    @Test
+    fun `one person's number changes as it is chosen, and goes back when it can't be saved`() {
+        server.answer("GET /v1/numbers/access/explain/u-m2", numbers("n1" to "text", "n2" to "none"))
+        val path = "/v1/numbers/n1/access/people/u-m2"
+        server.answer("PUT $path", """{"phone_number_id":"n1","user_id":"u-m2","level":"note"}""")
+        show()
+        openMenuOf("Sam")
+        press("Numbers they can use")
+        waitFor("Main office")
+        choose("Main office, (415) 556-0101", from = "Can text", to = "Read and notes only")
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+        assertEquals("""PUT $path {"level":"note"}""", server.sent.single())
+        shoot("person-numbers")
+
+        server.refusal = MockResponse(code = 409, body = """{"error":{"code":"conflict","message":"They can already use every number."}}""")
+        choose("(415) 556-0102", from = "Hidden", to = "Can text")
+        waitFor("They can already use every number.")
+        compose.onNodeWithContentDescription("(415) 556-0102: Hidden").assertExists()
+    }
+
+    @Test
+    fun `an invite goes with the numbers chosen for it`() {
+        server.answer("GET /v1/numbers/access/newcomer", numbers("n1" to "text", "n2" to "text"))
+        server.answer("POST /v1/invites", invite("i4", "casey@example.com", 7))
+        show()
+        waitFor("Choose numbers")
+        press("Choose numbers")
+        choose("(415) 556-0102", from = "Can text", to = "Hidden")
+        compose.onNode(hasText("Email") and hasSetTextAction()).performTextInput("casey@example.com")
+        press("Invite")
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+        assertTrue(server.sent.first(), """"numbers":{"n2":"none"}""" in server.sent.first())
+    }
+
+    @Test
+    fun `the numbers of an open invite can still change, and a bookkeeper has none to choose`() {
+        val casey = invite("i1", "casey@example.com", 5).dropLast(1) + ""","numbers":{"n2":"none"}}"""
+        server.answer("GET /v1/invites", """{"data":[$casey,${invite("i2", "books@example.com", 5).replace("member", "bookkeeper")}],"next_cursor":null}""")
+        server.answer("GET /v1/numbers/access/newcomer", numbers("n1" to "text", "n2" to "text"))
+        server.answer("PATCH /v1/invites/i1", casey)
+        show()
+        waitFor("casey@example.com")
+        openMenuOf("books@example.com")
+        assertTrue(!isShown("Numbers they can use"))
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        openMenuOf("casey@example.com")
+        press("Numbers they can use")
+        waitFor("Main office")
+        choose("Main office, (415) 556-0101", from = "Can text", to = "Read and notes only")
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+        assertEquals("""PATCH /v1/invites/i1 {"numbers":{"n2":"none","n1":"note"}}""", server.sent.single())
     }
 
     @Test

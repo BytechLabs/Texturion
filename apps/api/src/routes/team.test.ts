@@ -331,6 +331,34 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     expect(sb.find("POST", "/auth/v1/admin/generate_link")).toEqual([]);
   });
 
+  it("keeps the numbers chosen for somebody, and lets them be changed until they join", async () => {
+    const numbers = { "3b000000-0000-4000-8000-0000000000f1": "none" };
+    const sb = stubWithRole("owner");
+    seatStub(sb, "starter", 2, 0);
+    stubInviteCreation(sb);
+    sb.on("GET", "/rest/v1/invites", () => [{ email: null, role: "member" }]);
+    sb.on("PATCH", "/rest/v1/invites", ({ body }) => [pendingInvite({ email: null, ...(body as object) })]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const made = await apiRequest(app, env, await auth.token(), "/v1/invites", {
+      method: "POST", companyId: COMPANY_ID, body: { role: "member", numbers },
+    });
+    await expect(made.json()).resolves.toMatchObject({ numbers });
+    const changed = await apiRequest(app, env, await auth.token(), `/v1/invites/${INVITE_ID}`, {
+      method: "PATCH", companyId: COMPANY_ID, body: { numbers: {} },
+    });
+    await expect(changed.json()).resolves.toMatchObject({ role: "member", numbers: {} });
+    expect(sb.find("PATCH", "/rest/v1/invites").map((call) => call.body)).toEqual([{ numbers }, { numbers: {} }]);
+    expect(sb.find("POST", "/rest/v1/audit_log").map((call) => call.body)).toMatchObject([
+      { action: "member.invite_link_made" }, { action: "member.invite_numbers_changed" },
+    ]);
+
+    const nothing = await apiRequest(app, env, await auth.token(), `/v1/invites/${INVITE_ID}`, {
+      method: "PATCH", companyId: COMPANY_ID, body: {},
+    });
+    expect(nothing.status).toBe(422);
+  });
+
   it("gives an admin's invite no link", async () => {
     const sb = stubWithRole("owner");
     stubFetch(jwksRoute(auth), sb.route);
@@ -580,6 +608,11 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     seatStub(sb, "starter", 1, 0);
     stubInviteCreation(sb, "2020-01-01T00:00:00Z");
     sb.on("GET", "/rest/v1/profiles", () => []);
+    // The first invite's choice of numbers does not outlive it.
+    sb.on("PATCH", "/rest/v1/invites", ({ body }) => {
+      expect(body).toEqual({ numbers: {} });
+      return new Response(null, { status: 204 });
+    });
     stubNewAuthInvite(sb);
     const resend = resendCapture();
     stubFetch(jwksRoute(auth), sb.route, resend.route);
@@ -816,6 +849,19 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     expect(claim.body).toEqual({ email: "sam@example.test" });
     expect(claim.url.searchParams.get("email")).toBe("is.null");
     expect((stamp.body as Record<string, unknown>).accepted_at).toBeTypeOf("string");
+  });
+
+  it("gives them the numbers the inviter chose before they can open anything", async () => {
+    const sb = acceptStub(pendingInvite({ email: null, numbers: { n1: "none" } }), authUser(), {
+      plan: "starter", active: 2, pending: 1,
+    });
+    sb.on("GET", "/rest/v1/company_members", () => []);
+    sb.on("PATCH", "/rest/v1/invites", () => [{ id: INVITE_ID }]);
+    sb.on("POST", "/rest/v1/rpc/api_apply_invite_numbers", () => new Response(null, { status: 204 }));
+
+    expect((await acceptLink(sb)).status).toBe(201);
+    expect(sb.find("POST", "/rest/v1/rpc/api_apply_invite_numbers").map((call) => call.body))
+      .toEqual([{ p_invite_id: INVITE_ID, p_user_id: auth.subject }]);
   });
 
   it("gives one seat when two people open the same link at once", async () => {
