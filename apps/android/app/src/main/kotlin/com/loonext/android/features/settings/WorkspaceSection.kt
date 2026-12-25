@@ -46,9 +46,6 @@ import kotlinx.serialization.json.put
 /** The longest name the API accepts. */
 private const val COMPANY_NAME_MAX = 200
 
-/** The space between two settings in one card. */
-private val SETTING_GAP = 20.dp
-
 /** The Workspace page: the business, first texts, what carriers hold, extra contact fields, a copy of it all, and closing it. */
 @Composable
 fun WorkspaceSection(
@@ -152,12 +149,6 @@ private fun BusinessCard(
             )
         }
     }
-}
-
-@Composable
-private fun LabelAndHint(label: String, hint: String) {
-    Text(label, style = MaterialTheme.typography.bodyLarge)
-    ReadOnlyLine(hint, Modifier.padding(top = 2.dp, bottom = 8.dp))
 }
 
 /** The time in [timezone], kept up to date while it is on screen. */
