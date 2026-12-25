@@ -46,6 +46,10 @@ export interface AppVariables {
    * long ago", which is the question a confirmation is actually asking.
    */
   factorProvedAt: number | null;
+  /** When this session signed in, in seconds since the epoch, or null when the token does not say. */
+  signedInAt: number | null;
+  /** Workspaces this sign-in no longer opens, because an admin signed the member out of them. */
+  signedOutOf: string[];
   /** The Google and Apple accounts the token's owner can sign in with. */
   linkedAccounts: LinkedAccount[];
   /**

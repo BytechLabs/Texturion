@@ -199,6 +199,10 @@ object ApiErrorStrings : AppStrings.Section {
             "The number is from {numberCountry}. Your workspace is registered in {workspaceCountry}.",
         "apiRefusals.workspaceBeingErased" to
             "This workspace is being erased and can't be reopened.",
+        "apiRefusals.accountDeleteSignInAgain" to
+            "To delete your account, sign out, sign in again, and delete it within 10 minutes.",
+        "apiRefusals.teamRoleJustChanged" to
+            "This person's role just changed. Refresh and try again.",
         "apiRefusals.workspaceReopenOwnerOnly" to
             "Only the owner can reopen this workspace.",
         "apiRefusals.billingAccountRequired" to
@@ -574,6 +578,10 @@ object ApiErrorStrings : AppStrings.Section {
             "Ce numéro provient du pays {numberCountry}. Votre espace de travail est inscrit dans le pays {workspaceCountry}.",
         "apiRefusals.workspaceBeingErased" to
             "Cet espace de travail est en cours d’effacement et ne peut plus être rouvert.",
+        "apiRefusals.accountDeleteSignInAgain" to
+            "Pour supprimer votre compte, déconnectez-vous, reconnectez-vous, puis supprimez-le dans les 10 minutes.",
+        "apiRefusals.teamRoleJustChanged" to
+            "Le rôle de cette personne vient de changer. Actualisez et réessayez.",
         "apiRefusals.workspaceReopenOwnerOnly" to
             "Seul le propriétaire peut rouvrir cet espace de travail.",
         "apiRefusals.billingAccountRequired" to

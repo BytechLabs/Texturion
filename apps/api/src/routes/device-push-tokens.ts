@@ -24,6 +24,7 @@ import { normalizeDeviceLocale } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { requireStepUpForEnrolled } from "../auth/step-up";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -89,6 +90,10 @@ const removeSchema = z.object({
 export const devicePushTokensRoutes = new Hono<AppEnv>();
 
 devicePushTokensRoutes.post("/device-push-tokens", async (c) => {
+  // The apps register from the signed-in shell, which opens after the second step.
+  const stepUp = await requireStepUpForEnrolled(c, "turning on alerts for this phone");
+  if (stepUp) return stepUp;
+
   const body = await parseJsonBody(c, registerSchema);
   const db = getDb(getEnv(c.env));
   const userId = c.get("userId");

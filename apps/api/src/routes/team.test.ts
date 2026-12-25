@@ -1207,6 +1207,29 @@ describe("PATCH /v1/members/:id (O/A; owner immutable)", () => {
     });
   });
 
+  it("changes nothing when the role moved after it was read", async () => {
+    const sb = stubWithRole("admin");
+    sb.on("GET", "/rest/v1/company_members", (call) =>
+      call.url.searchParams.get("id") === `eq.${TARGET_MEMBER_ID}`
+        ? [{ id: TARGET_MEMBER_ID, role: "admin" }]
+        : undefined,
+    );
+    sb.on("PATCH", "/rest/v1/company_members", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(
+      app,
+      env,
+      await auth.token(),
+      `/v1/members/${TARGET_MEMBER_ID}`,
+      { method: "PATCH", companyId: COMPANY_ID, body: { role: "member" } },
+    );
+    expect(res.status).toBe(409);
+    const [update] = sb.find("PATCH", "/rest/v1/company_members");
+    expect(update.url.searchParams.get("role")).toBe("eq.admin");
+    expect(sb.find("POST", "/rest/v1/audit_log")).toHaveLength(0);
+  });
+
   it("refuses to take my own access away until I say I understand (#538)", async () => {
     // THE TRAP. An admin who sets their own role to member loses `team.manage` in
     // the same stroke — the capability that would let them change it back — and

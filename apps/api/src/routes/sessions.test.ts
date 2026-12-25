@@ -10,7 +10,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
-import type { TestAuth } from '../test/support';
+import type { FetchRoute, TestAuth } from '../test/support';
 import { sessionsRoutes } from "./sessions";
 
 const env = completeEnv();
@@ -45,6 +45,16 @@ function sessionRow(overrides: Record<string, unknown> = {}) {
     signed_in_at: "2026-07-01T08:59:00+00:00",
     ...overrides,
   };
+}
+
+function mailbox() {
+  const sent: { to: string[]; subject: string }[] = [];
+  const route: FetchRoute = async (url, request) => {
+    if (url.href !== "https://api.resend.com/emails") return undefined;
+    sent.push(await request.json<{ to: string[]; subject: string }>());
+    return Response.json({ id: "email_1" });
+  };
+  return { sent, route };
 }
 
 function stub(rows: unknown[], role = "member"): SupabaseStub {
@@ -112,6 +122,48 @@ describe("GET /v1/sessions — your own devices", () => {
     });
     const body = await res.json<{ data: { location: null }[] }>();
     expect(body.data[0].location).toBeNull();
+  });
+});
+
+describe("before the second sign-in step", () => {
+  const halfway = () => {
+    const sb = stub([sessionRow()]);
+    sb.on("POST", "/rest/v1/rpc/user_has_verified_mfa", () => true);
+    sb.on("POST", "/rest/v1/rpc/api_revoke_sessions", () => ({ sessions: 1, devices: 0 }));
+    stubFetch(jwksRoute(auth), sb.route);
+    return sb;
+  };
+
+  it("does not list devices", async () => {
+    const sb = halfway();
+    const res = await apiRequest(app, env, await auth.token(), "/v1/sessions", { companyId: null });
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({ error: { code: "mfa_challenge_required" } });
+    expect(sb.find("POST", "/rest/v1/rpc/api_list_user_sessions")).toHaveLength(0);
+  });
+
+  it.each([{ others: true }, { session_id: OTHER_SESSION }])(
+    "does not sign other devices out: %o",
+    async (body) => {
+      const sb = halfway();
+      const res = await apiRequest(app, env, await auth.token(), "/v1/sessions/revoke", {
+        method: "POST",
+        companyId: null,
+        body,
+      });
+      expect(res.status).toBe(403);
+      expect(sb.find("POST", "/rest/v1/rpc/api_revoke_sessions")).toHaveLength(0);
+    },
+  );
+
+  it("still signs this device out", async () => {
+    halfway();
+    const res = await apiRequest(app, env, await auth.token(), "/v1/sessions/revoke", {
+      method: "POST",
+      companyId: null,
+      body: { self: true },
+    });
+    expect(res.status).toBe(200);
   });
 });
 
@@ -375,7 +427,8 @@ describe("GET /v1/members/sessions — the workspace view", () => {
           id: OTHER_SESSION,
           member_id: OTHER_MEMBER_ID,
           client: "ios",
-          location: "Toronto, Ontario, CA",
+          // The city is the member's own business.
+          location: "Ontario, CA",
           signed_in_at: "2026-07-01T08:59:00+00:00",
           last_active_at: "2026-07-28T18:22:00+00:00",
         },
@@ -387,11 +440,51 @@ describe("GET /v1/members/sessions — the workspace view", () => {
     expect(members.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
     expect(members.url.searchParams.get("deactivated_at")).toBe("is.null");
   });
+
+  it("leaves out sign-ins the workspace has ended", async () => {
+    const sb = stub(
+      [
+        sessionRow({ user_id: OTHER_USER_ID }),
+        sessionRow({
+          user_id: OTHER_USER_ID,
+          session_id: "9f8e7d6c-5b4a-4392-8172-6051403f2e1e",
+          signed_in_at: "2026-07-20T08:59:00+00:00",
+        }),
+      ],
+      "owner",
+    );
+    sb.on("GET", "/rest/v1/company_members", () => [
+      {
+        id: OTHER_MEMBER_ID,
+        user_id: OTHER_USER_ID,
+        signed_out_before: "2026-07-10T00:00:00+00:00",
+      },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/members/sessions", {
+      companyId: COMPANY_ID,
+    });
+    const body = await res.json<{ data: { signed_in_at: string }[] }>();
+    expect(body.data.map((row) => row.signed_in_at)).toEqual(["2026-07-20T08:59:00+00:00"]);
+  });
 });
 
 describe("POST /v1/members/:id/sessions/revoke", () => {
-  function revokeStub(role: string, target: { user_id: string; role: string }) {
+  function revokeStub(
+    role: string,
+    target: { user_id: string; role: string },
+    signOut: Record<string, unknown> = { outcome: "only_workspace" },
+  ) {
     const sb = stub([], role);
+    sb.on("POST", "/rest/v1/rpc/api_sign_member_out", () => signOut);
+    sb.on("GET", "/rest/v1/companies", () => [
+      { name: "Founder Plumbing", owner_user_id: auth.subject },
+    ]);
+    sb.on("GET", /^\/auth\/v1\/admin\/users\//, () => ({
+      id: target.user_id,
+      email: "tech@crew.test",
+    }));
     sb.on("GET", "/rest/v1/company_members", () => [target]);
     sb.on("POST", "/rest/v1/rpc/api_revoke_sessions", () => ({
       sessions: 2,
@@ -402,9 +495,10 @@ describe("POST /v1/members/:id/sessions/revoke", () => {
     return sb;
   }
 
-  it("signs a departed tech out everywhere and records it", async () => {
+  it("signs out a tech who only works here, records it, and tells them", async () => {
     const sb = revokeStub("admin", { user_id: OTHER_USER_ID, role: "member" });
-    stubFetch(jwksRoute(auth), sb.route);
+    const mail = mailbox();
+    stubFetch(jwksRoute(auth), sb.route, mail.route);
 
     const res = await apiRequest(
       app,
@@ -432,6 +526,37 @@ describe("POST /v1/members/:id/sessions/revoke", () => {
       target_id: OTHER_MEMBER_ID,
       after: { sessions_ended: 2, push_devices_removed: 3 },
     });
+    await vi.waitFor(() => expect(mail.sent).toHaveLength(1));
+    expect(mail.sent[0]).toMatchObject({
+      to: ["tech@crew.test"],
+      subject: "You were signed out of Founder Plumbing",
+    });
+    expect(sb.find("GET", "/rest/v1/company_members")[0].url.searchParams.get("deactivated_at"))
+      .toBe("is.null");
+  });
+
+  it("leaves a tech signed in to the other business they work for", async () => {
+    const sb = revokeStub(
+      "admin",
+      { user_id: OTHER_USER_ID, role: "member" },
+      { outcome: "signed_out", sessions: 1, devices: 1, voice_credentials: [] },
+    );
+    stubFetch(jwksRoute(auth), sb.route, mailbox().route);
+
+    const res = await apiRequest(
+      app,
+      env,
+      await auth.token(),
+      `/v1/members/${OTHER_MEMBER_ID}/sessions/revoke`,
+      { method: "POST", companyId: COMPANY_ID, body: {} },
+    );
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ sessions: 1, devices: 1, voice: 0 });
+    expect(sb.find("POST", "/rest/v1/rpc/api_sign_member_out")[0].body).toEqual({
+      p_company_id: COMPANY_ID,
+      p_member_id: OTHER_MEMBER_ID,
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/api_revoke_sessions")).toHaveLength(0);
   });
 
   it("refuses an admin signing the OWNER out of their own business", async () => {

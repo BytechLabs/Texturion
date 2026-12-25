@@ -18,9 +18,12 @@
  *                                         on the person who left.
  *
  * The workspace view deliberately shows LESS than the self view: which app,
- * roughly where, when last active. Never a user agent string, never a device
+ * which region, when last active. Never a city, a user agent string or a device
  * name — an owner needs to recognise "a phone that has not been near this
  * business in three weeks", not to read their crew's browsing setup.
+ *
+ * The workspace view also reaches no further than the workspace. Somebody who
+ * works for two businesses stays signed in to the other one.
  *
  * Revoking takes effect on the target's NEXT request (auth/company.ts reads
  * `user_sessions` on every call) and takes the device's push registrations
@@ -33,8 +36,10 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
+import { announceSignedOut } from "../auth/account-notices";
 import { requireCapability } from "../auth/company";
-import { revokeSessions } from "../auth/revoke-sessions";
+import { revokeSessions, signMemberOut } from "../auth/revoke-sessions";
+import { requireStepUpForEnrolled } from "../auth/step-up";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -126,6 +131,9 @@ async function listSessions(
 // ---------------------------------------------------------------------------
 
 sessionsRoutes.get("/sessions", async (c) => {
+  const stepUp = await requireStepUpForEnrolled(c, "seeing your signed-in devices");
+  if (stepUp) return stepUp;
+
   const db = getDb(getEnv(c.env));
   const current = c.get("sessionId") ?? null;
   const rows = await listSessions(db, [c.get("userId")]);
@@ -140,6 +148,13 @@ sessionsRoutes.post("/sessions/revoke", async (c) => {
   const db = getDb(getEnv(c.env));
   const userId = c.get("userId");
   const current = c.get("sessionId") ?? null;
+
+  // Signing out of this device is always allowed. Signing out others is not
+  // something a half-finished sign-in may do.
+  if (!("self" in body)) {
+    const stepUp = await requireStepUpForEnrolled(c, "signing out other devices");
+    if (stepUp) return stepUp;
+  }
 
   if ("session_id" in body && body.session_id === current) {
     // Signing yourself out from inside the LIST would 401 the very response that
@@ -193,24 +208,27 @@ sessionsRoutes.post("/sessions/revoke", async (c) => {
 
 sessionsRoutes.get("/members/sessions", requireCapability("team.manage"), async (c) => {
   const db = getDb(getEnv(c.env));
-  const members = unwrap<{ id: string; user_id: string }[]>(
+  const members = unwrap<{ id: string; user_id: string; signed_out_before: string | null }[]>(
     await db
       .from("company_members")
-      .select("id,user_id")
+      .select("id,user_id,signed_out_before")
       .eq("company_id", c.get("companyId"))
       .is("deactivated_at", null),
     "workspace members lookup",
   );
 
-  const memberIdByUser = new Map(members.map((m) => [m.user_id, m.id]));
-  const rows = await listSessions(db, [...memberIdByUser.keys()]);
+  const memberByUser = new Map(members.map((m) => [m.user_id, m]));
+  const rows = (await listSessions(db, [...memberByUser.keys()])).filter((row) => {
+    const signedOutBefore = memberByUser.get(row.user_id)?.signed_out_before;
+    return !signedOutBefore || Date.parse(row.signed_in_at) >= Date.parse(signedOutBefore);
+  });
 
   return c.json({
     data: rows.map((row) => ({
       id: row.session_id,
-      member_id: memberIdByUser.get(row.user_id) ?? null,
+      member_id: memberByUser.get(row.user_id)?.id ?? null,
       client: row.client,
-      location: locationOf(row),
+      location: locationOf({ ...row, ip_city: null }),
       signed_in_at: row.signed_in_at,
       last_active_at: row.last_seen_at,
     })),
@@ -232,6 +250,7 @@ sessionsRoutes.post(
         .select("user_id,role")
         .eq("id", memberId)
         .eq("company_id", companyId)
+        .is("deactivated_at", null)
         .limit(1),
       "member lookup",
     );
@@ -249,16 +268,24 @@ sessionsRoutes.post(
       );
     }
 
-    const result = await revokeSessions(db, getEnv(c.env), {
-      userId: member.user_id,
-      sessionIds: null,
-      // An owner clearing their own devices from the workspace screen keeps
-      // the browser they are doing it from; anyone else's is not spared,
-      // because the point is that the person is gone.
-      except: member.user_id === c.get("userId") ? (c.get("sessionId") ?? null) : null,
-      actor: c.get("userId"),
-      reason: "admin",
-    });
+    const isSelf = member.user_id === c.get("userId");
+    const result = isSelf
+      ? await revokeSessions(db, getEnv(c.env), {
+          userId: member.user_id,
+          sessionIds: null,
+          // Clearing your own devices from the workspace screen keeps the
+          // browser you are doing it from.
+          except: c.get("sessionId") ?? null,
+          actor: member.user_id,
+          reason: "admin",
+        })
+      : await signMemberOut(db, getEnv(c.env), {
+          companyId,
+          memberId,
+          userId: member.user_id,
+          actor: c.get("userId"),
+        });
+    if (!result) return errorResponse(c, "not_found", "No such member.");
 
     await recordAuditFromRequest(db, c, {
       companyId,
@@ -273,6 +300,8 @@ sessionsRoutes.post(
         voice_credentials_revoked: result.voice,
       },
     });
+
+    if (!isSelf) announceSignedOut(c, member.user_id);
 
     return c.json(result);
   },

@@ -139,6 +139,9 @@ export function supabaseStub(env: Env): SupabaseStub {
       respond: () => ({}),
     },
     { method: "GET", matcher: "/rest/v1/email_suppressions", respond: () => [] },
+    // Nobody holds an authenticator, and one that is held was set up long ago.
+    { method: "POST", matcher: "/rest/v1/rpc/user_has_verified_mfa", respond: () => false },
+    { method: "POST", matcher: "/rest/v1/rpc/second_factor_timing", respond: () => "before" },
     { method: "POST", matcher: "/rest/v1/rpc/api_contact_number_owners", respond: () => [] },
     {
       // #714: a route that changes a record also records its activity. The

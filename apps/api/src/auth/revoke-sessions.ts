@@ -129,3 +129,48 @@ export async function revokeSessions(
     voice,
   };
 }
+
+/**
+ * An admin signing a member out of the workspace they share.
+ *
+ * Their sign-ins end outright when this is the only workspace they use. Otherwise
+ * only this workspace stops accepting them, because the others are not this admin's.
+ * Null when they are no longer an active member.
+ */
+export async function signMemberOut(
+  db: ReturnType<typeof getDb>,
+  env: ReturnType<typeof getEnv>,
+  input: { companyId: string; memberId: string; userId: string; actor: string },
+): Promise<RevokeSessionsResult | null> {
+  const { data, error } = await db.rpc("api_sign_member_out", {
+    p_company_id: input.companyId,
+    p_member_id: input.memberId,
+  });
+  if (error) throw new Error(`member sign-out failed: ${error.message}`);
+  const result = data as {
+    outcome: "not_found" | "only_workspace" | "signed_out";
+    sessions?: number;
+    devices?: number;
+    voice_credentials?: string[];
+  };
+
+  if (result.outcome === "not_found") return null;
+  if (result.outcome === "only_workspace") {
+    return revokeSessions(db, env, {
+      userId: input.userId,
+      sessionIds: null,
+      except: null,
+      actor: input.actor,
+      reason: "admin",
+    });
+  }
+  return {
+    sessions: result.sessions ?? 0,
+    devices: result.devices ?? 0,
+    voice: await releaseTelnyxCredentials(
+      env,
+      result.voice_credentials ?? [],
+      "a workspace signing a member out",
+    ),
+  };
+}

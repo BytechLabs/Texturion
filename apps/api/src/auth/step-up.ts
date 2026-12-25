@@ -62,6 +62,21 @@ export async function hasVerifiedFactor(c: Context<AppEnv>): Promise<boolean> {
   return data === true;
 }
 
+/**
+ * Whether this person's authenticators were set up before this sign-in began.
+ * One added since proves only that somebody already had the session.
+ */
+export type SecondFactorTiming = "none" | "before" | "during" | "both";
+
+export async function secondFactorTiming(c: Context<AppEnv>): Promise<SecondFactorTiming> {
+  const { data, error } = await getDb(getEnv(c.env)).rpc("second_factor_timing", {
+    p_user_id: c.get("userId"),
+    p_session_id: c.get("sessionId") ?? null,
+  });
+  if (error) throw new Error(`second factor timing failed: ${error.message}`);
+  return data as SecondFactorTiming;
+}
+
 export async function requireStepUpForEnrolled(
   c: Context<AppEnv>,
   /**

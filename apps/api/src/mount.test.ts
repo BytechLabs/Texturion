@@ -22,6 +22,7 @@ import { runRetentionEnforceJob } from "./workspace/retention-enforce";
 import { runRetentionNoticeJob } from "./workspace/retention-notice";
 import { startNextVisits } from "./crons/next-visits";
 import { expirePaymentRequests } from "./crons/payment-requests";
+import { sendSecondFactorNotices } from "./auth/account-notices";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { buildDataExports,pruneExpiredExports } from "./workspace/export";
 import { runGraceJob } from "./billing/grace";
@@ -533,6 +534,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runCalendarSyncJob,
       processCustomerErasures,
       runWebhookDisableEmails,
+      sendSecondFactorNotices,
       deliverStateTransitions,
       deliverOutboundWebhooks,
     ]);
