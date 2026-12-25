@@ -76,6 +76,8 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
             sessionPreferences = preferences.dataStore,
         )
         runBlocking {
+            // One file for the whole run, so a change an earlier test left waiting would be sent here.
+            graph.outbox.store.clear()
             graph.sessionStore.save(
                 Session("token-1", "refresh-1", System.currentTimeMillis() / 1000 + 3600, "usr_1", "jordan@example.com"),
             )
