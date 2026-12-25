@@ -66,7 +66,8 @@ private fun phraseMatches(query: String, phrase: String): Boolean {
 
 /**
  * The settings that match [query], label matches first, then synonyms, each
- * group in index order. Only sections [canSee] allows are searched.
+ * group in index order. Only sections [canSee] allows are searched, and never a
+ * setting that only the website has.
  */
 internal fun searchSettings(
     query: String,
@@ -78,7 +79,7 @@ internal fun searchSettings(
     val french = locale?.startsWith("fr") == true
     val results = ArrayList<SettingsSearchResult>()
     for (item in SETTINGS_INDEX) {
-        if (!canSee(item.section)) continue
+        if (!canSee(item.section) || item.only == "web") continue
         val words = if (french) item.fr else item.en
         val label = words.firstOrNull() ?: continue
         val rank = when {

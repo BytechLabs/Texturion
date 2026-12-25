@@ -18,6 +18,8 @@ struct SettingsIndexEntry: Equatable, Sendable {
     let page: String?
     let en: [String]
     let fr: [String]
+    /// "web" or "phone" when only one of them has the setting.
+    var only: String? = nil
 
     var id: String { "\(section):\(anchor)" }
 }
@@ -239,7 +241,8 @@ enum SettingsSearchIndex {
             fr: ["Thème", "mode sombre", "mode clair", "apparence", "couleurs", "mode nuit"]),
         SettingsIndexEntry(section: "profile", anchor: "shortcuts", page: nil,
             en: ["Keyboard shortcuts", "hotkeys", "keys", "command palette", "shortcut"],
-            fr: ["Raccourcis clavier", "touches", "palette de commandes", "raccourci"]),
+            fr: ["Raccourcis clavier", "touches", "palette de commandes", "raccourci"],
+            only: "web"),
         SettingsIndexEntry(section: "profile", anchor: "sign-out", page: nil,
             en: ["Sign out", "log out", "logout", "leave"],
             fr: ["Se déconnecter", "déconnexion", "quitter"]),
@@ -267,6 +270,14 @@ enum SettingsSearchIndex {
         SettingsIndexEntry(section: "devices", anchor: "crew-devices", page: nil,
             en: ["Your team's devices", "crew devices", "member sessions", "lost phone", "revoke"],
             fr: ["Les appareils de votre équipe", "sessions des membres", "téléphone perdu", "révoquer"]),
+        SettingsIndexEntry(section: "devices", anchor: "app-lock", page: nil,
+            en: ["Lock the app", "app lock", "face id", "touch id", "fingerprint", "biometrics", "passcode", "pin", "unlock", "security"],
+            fr: ["Verrouiller l'application", "verrou", "verrouillage", "face id", "touch id", "empreinte", "biométrie", "code", "nip", "déverrouiller", "sécurité"],
+            only: "phone"),
+        SettingsIndexEntry(section: "devices", anchor: "mobile-data", page: nil,
+            en: ["Full-size photos on Wi-Fi only", "mobile data", "cellular", "data usage", "data saver", "wifi", "roaming", "photo quality"],
+            fr: ["Photos en pleine résolution sur Wi-Fi seulement", "données mobiles", "données cellulaires", "forfait de données", "wifi", "itinérance", "qualité des photos"],
+            only: "phone"),
         SettingsIndexEntry(section: "help", anchor: "help-email", page: nil,
             en: ["Email us", "contact", "support", "help", "contact us", "talk to a human", "customer service"],
             fr: ["Écrivez-nous", "contact", "soutien", "aide", "nous joindre", "service à la clientèle"]),

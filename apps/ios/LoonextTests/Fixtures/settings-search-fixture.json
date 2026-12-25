@@ -38,7 +38,6 @@
    "id": "workspace:workspace-name",
    "section": "workspace",
    "anchor": "workspace-name",
-   "page": null,
    "en": [
     "Company name",
     "business name",
@@ -63,7 +62,6 @@
    "id": "workspace:business-identification",
    "section": "workspace",
    "anchor": "business-identification",
-   "page": null,
    "en": [
     "Business identification",
     "legal name",
@@ -88,7 +86,6 @@
    "id": "workspace:time-zone",
    "section": "workspace",
    "anchor": "time-zone",
-   "page": null,
    "en": [
     "Time zone",
     "timezone",
@@ -111,7 +108,6 @@
    "id": "workspace:signature",
    "section": "workspace",
    "anchor": "signature",
-   "page": null,
    "en": [
     "Sign your first text",
     "sign your texts",
@@ -131,7 +127,6 @@
    "id": "workspace:night-texting",
    "section": "workspace",
    "anchor": "night-texting",
-   "page": null,
    "en": [
     "Ask before texting at night",
     "texting a new customer",
@@ -154,7 +149,6 @@
    "id": "workspace:language",
    "section": "workspace",
    "anchor": "language",
-   "page": null,
    "en": [
     "Language of automatic texts",
     "language",
@@ -177,7 +171,6 @@
    "id": "workspace:contact-fields",
    "section": "workspace",
    "anchor": "contact-fields",
-   "page": null,
    "en": [
     "Contact fields",
     "custom fields",
@@ -196,7 +189,6 @@
    "id": "workspace:export-data",
    "section": "workspace",
    "anchor": "export-data",
-   "page": null,
    "en": [
     "Export your data",
     "download data",
@@ -216,7 +208,6 @@
    "id": "workspace:close-workspace",
    "section": "workspace",
    "anchor": "close-workspace",
-   "page": null,
    "en": [
     "Close this workspace",
     "delete workspace",
@@ -235,7 +226,6 @@
    "id": "team:team-invites",
    "section": "team",
    "anchor": "team-invites",
-   "page": null,
    "en": [
     "Invite a teammate",
     "invites",
@@ -254,7 +244,6 @@
    "id": "team:team-members",
    "section": "team",
    "anchor": "team-members",
-   "page": null,
    "en": [
     "Members",
     "team",
@@ -279,7 +268,6 @@
    "id": "team:ownership",
    "section": "team",
    "anchor": "ownership",
-   "page": null,
    "en": [
     "Ownership",
     "owner",
@@ -301,7 +289,6 @@
    "id": "team:require-two-factor",
    "section": "team",
    "anchor": "require-two-factor",
-   "page": null,
    "en": [
     "Require two-factor for everyone",
     "2fa",
@@ -322,7 +309,6 @@
    "id": "numbers:numbers-list",
    "section": "numbers",
    "anchor": "numbers-list",
-   "page": null,
    "en": [
     "Your numbers",
     "number hours",
@@ -348,7 +334,6 @@
    "id": "numbers:lead-sources",
    "section": "numbers",
    "anchor": "lead-sources",
-   "page": null,
    "en": [
     "Where customers come from",
     "lead sources",
@@ -369,7 +354,6 @@
    "id": "numbers:my-access",
    "section": "numbers",
    "anchor": "my-access",
-   "page": null,
    "en": [
     "What you can reach",
     "my numbers",
@@ -388,7 +372,6 @@
    "id": "numbers:add-number",
    "section": "numbers",
    "anchor": "add-number",
-   "page": null,
    "en": [
     "Add a number",
     "buy a number",
@@ -408,7 +391,6 @@
    "id": "numbers:port-number",
    "section": "numbers",
    "anchor": "port-number",
-   "page": null,
    "en": [
     "Bring your existing number",
     "port in",
@@ -433,7 +415,6 @@
    "id": "numbers:us-texting",
    "section": "numbers",
    "anchor": "us-texting",
-   "page": null,
    "en": [
     "US texting",
     "canada to us",
@@ -451,7 +432,6 @@
    "id": "numbers:us-registration",
    "section": "numbers",
    "anchor": "us-registration",
-   "page": null,
    "en": [
     "US texting registration",
     "10dlc",
@@ -473,7 +453,6 @@
    "id": "numbers:text-enable",
    "section": "numbers",
    "anchor": "text-enable",
-   "page": null,
    "en": [
     "Add texting to a landline",
     "landline",
@@ -492,7 +471,6 @@
    "id": "numbers:website-widget",
    "section": "numbers",
    "anchor": "website-widget",
-   "page": null,
    "en": [
     "Text us button for your website",
     "website widget",
@@ -727,7 +705,6 @@
    "id": "calling:voicemail",
    "section": "calling",
    "anchor": "voicemail",
-   "page": null,
    "en": [
     "Voicemail",
     "greeting",
@@ -755,7 +732,6 @@
    "id": "calling:call-screening",
    "section": "calling",
    "anchor": "call-screening",
-   "page": null,
    "en": [
     "Call screening",
     "spam calls",
@@ -775,7 +751,6 @@
    "id": "calling:caller-id",
    "section": "calling",
    "anchor": "caller-id",
-   "page": null,
    "en": [
     "Caller ID",
     "cnam",
@@ -794,7 +769,6 @@
    "id": "calling:after-hours-calls",
    "section": "calling",
    "anchor": "after-hours-calls",
-   "page": null,
    "en": [
     "After hours calls",
     "calls at night",
@@ -811,7 +785,6 @@
    "id": "calling:phone-ringing",
    "section": "calling",
    "anchor": "phone-ringing",
-   "page": null,
    "en": [
     "How the phones ring",
     "ring",
@@ -833,7 +806,6 @@
    "id": "templates:templates-list",
    "section": "templates",
    "anchor": "templates-list",
-   "page": null,
    "en": [
     "Templates",
     "quick replies",
@@ -854,7 +826,6 @@
    "id": "templates:tags",
    "section": "templates",
    "anchor": "tags",
-   "page": null,
    "en": [
     "Tags",
     "labels",
@@ -872,7 +843,6 @@
    "id": "templates:tag-lock",
    "section": "templates",
    "anchor": "tag-lock",
-   "page": null,
    "en": [
     "Who can create tags",
     "tag permissions",
@@ -889,7 +859,6 @@
    "id": "ai:ai-task",
    "section": "ai",
    "anchor": "ai-task",
-   "page": null,
    "en": [
     "When you make a task from a message",
     "ai tasks",
@@ -910,7 +879,6 @@
    "id": "ai:ai-business",
    "section": "ai",
    "anchor": "ai-business",
-   "page": null,
    "en": [
     "What Lou knows about your business",
     "lou",
@@ -935,7 +903,6 @@
    "id": "ai:ai-replies",
    "section": "ai",
    "anchor": "ai-replies",
-   "page": null,
    "en": [
     "When you reply to a customer",
     "reply drafts",
@@ -955,7 +922,6 @@
    "id": "ai:ai-voicemail",
    "section": "ai",
    "anchor": "ai-voicemail",
-   "page": null,
    "en": [
     "When someone leaves a voicemail",
     "voicemail summary",
@@ -973,7 +939,6 @@
    "id": "ai:ai-wrapup",
    "section": "ai",
    "anchor": "ai-wrapup",
-   "page": null,
    "en": [
     "After a call ends",
     "call summary",
@@ -992,7 +957,6 @@
    "id": "ai:ai-catchup",
    "section": "ai",
    "anchor": "ai-catchup",
-   "page": null,
    "en": [
     "When you come back to a long conversation",
     "catch up",
@@ -1011,7 +975,6 @@
    "id": "usage:usage-this-period",
    "section": "usage",
    "anchor": "usage-this-period",
-   "page": null,
    "en": [
     "This period",
     "usage",
@@ -1034,7 +997,6 @@
    "id": "usage:usage-lou",
    "section": "usage",
    "anchor": "usage-lou",
-   "page": null,
    "en": [
     "Lou this month",
     "lou usage",
@@ -1050,7 +1012,6 @@
    "id": "usage:usage-history",
    "section": "usage",
    "anchor": "usage-history",
-   "page": null,
    "en": [
     "Last 6 months",
     "usage history",
@@ -1069,7 +1030,6 @@
    "id": "usage:usage-counting",
    "section": "usage",
    "anchor": "usage-counting",
-   "page": null,
    "en": [
     "How messages are counted",
     "segments",
@@ -1090,7 +1050,6 @@
    "id": "usage:usage-delivery",
    "section": "usage",
    "anchor": "usage-delivery",
-   "page": null,
    "en": [
     "Are your texts arriving?",
     "delivery",
@@ -1111,7 +1070,6 @@
    "id": "usage:spending-cap",
    "section": "usage",
    "anchor": "spending-cap",
-   "page": null,
    "en": [
     "Spending cap",
     "limit",
@@ -1132,7 +1090,6 @@
    "id": "usage:usage-export",
    "section": "usage",
    "anchor": "usage-export",
-   "page": null,
    "en": [
     "Export usage",
     "usage csv",
@@ -1150,7 +1107,6 @@
    "id": "billing:subscription",
    "section": "billing",
    "anchor": "subscription",
-   "page": null,
    "en": [
     "Subscription",
     "billing",
@@ -1174,7 +1130,6 @@
    "id": "billing:plan",
    "section": "billing",
    "anchor": "plan",
-   "page": null,
    "en": [
     "Plan",
     "pricing",
@@ -1196,7 +1151,6 @@
    "id": "billing:payment-invoices",
    "section": "billing",
    "anchor": "payment-invoices",
-   "page": null,
    "en": [
     "Payment and invoices",
     "billing",
@@ -1223,7 +1177,6 @@
    "id": "billing:cancel-subscription",
    "section": "billing",
    "anchor": "cancel-subscription",
-   "page": null,
    "en": [
     "Cancel",
     "cancel subscription",
@@ -1242,7 +1195,6 @@
    "id": "billing:pause-plan",
    "section": "billing",
    "anchor": "pause-plan",
-   "page": null,
    "en": [
     "Pause your plan",
     "pause",
@@ -1261,7 +1213,6 @@
    "id": "billing:held-numbers",
    "section": "billing",
    "anchor": "held-numbers",
-   "page": null,
    "en": [
     "Held numbers",
     "kept numbers",
@@ -1280,7 +1231,6 @@
    "id": "billing:off-ramp",
    "section": "billing",
    "anchor": "off-ramp",
-   "page": null,
    "en": [
     "Tell your customers where you went",
     "closing",
@@ -1300,7 +1250,6 @@
    "id": "billing:add-ons",
    "section": "billing",
    "anchor": "add-ons",
-   "page": null,
    "en": [
     "Add-ons",
     "modules",
@@ -1321,7 +1270,6 @@
    "id": "billing:prepaid-year",
    "section": "billing",
    "anchor": "prepaid-year",
-   "page": null,
    "en": [
     "Pay for a year",
     "annual",
@@ -1342,7 +1290,6 @@
    "id": "billing:referral",
    "section": "billing",
    "anchor": "referral",
-   "page": null,
    "en": [
     "Refer another business",
     "referral",
@@ -1365,7 +1312,6 @@
    "id": "payments:payments-setup",
    "section": "payments",
    "anchor": "payments-setup",
-   "page": null,
    "en": [
     "Get paid by text",
     "Getting paid",
@@ -1393,7 +1339,6 @@
    "id": "history:audit-log",
    "section": "history",
    "anchor": "audit-log",
-   "page": null,
    "en": [
     "Audit log",
     "history",
@@ -1417,7 +1362,6 @@
    "id": "notifications:notification-types",
    "section": "notifications",
    "anchor": "notification-types",
-   "page": null,
    "en": [
     "How we reach you",
     "notifications",
@@ -1441,7 +1385,6 @@
    "id": "notifications:delivery-modes",
    "section": "notifications",
    "anchor": "delivery-modes",
-   "page": null,
    "en": [
     "When push notifications arrive",
     "delivery mode",
@@ -1463,7 +1406,6 @@
    "id": "notifications:quiet-hours-row",
    "section": "notifications",
    "anchor": "quiet-hours-row",
-   "page": null,
    "en": [
     "Quiet hours",
     "do not disturb",
@@ -1487,7 +1429,6 @@
    "id": "notifications:team-notifications",
    "section": "notifications",
    "anchor": "team-notifications",
-   "page": null,
    "en": [
     "For everyone on your team",
     "lock screen",
@@ -1512,7 +1453,6 @@
    "id": "profile:display-name",
    "section": "profile",
    "anchor": "display-name",
-   "page": null,
    "en": [
     "Display name",
     "my name",
@@ -1533,7 +1473,6 @@
    "id": "profile:theme",
    "section": "profile",
    "anchor": "theme",
-   "page": null,
    "en": [
     "Theme",
     "dark mode",
@@ -1555,7 +1494,7 @@
    "id": "profile:shortcuts",
    "section": "profile",
    "anchor": "shortcuts",
-   "page": null,
+   "only": "web",
    "en": [
     "Keyboard shortcuts",
     "hotkeys",
@@ -1574,7 +1513,6 @@
    "id": "profile:sign-out",
    "section": "profile",
    "anchor": "sign-out",
-   "page": null,
    "en": [
     "Sign out",
     "log out",
@@ -1591,7 +1529,6 @@
    "id": "profile:calendar",
    "section": "profile",
    "anchor": "calendar",
-   "page": null,
    "en": [
     "Calendar",
     "two-way calendar sync",
@@ -1624,7 +1561,6 @@
    "id": "account:change-email",
    "section": "account",
    "anchor": "change-email",
-   "page": null,
    "en": [
     "Email",
     "change email",
@@ -1642,7 +1578,6 @@
    "id": "account:change-password",
    "section": "account",
    "anchor": "change-password",
-   "page": null,
    "en": [
     "Password",
     "change password",
@@ -1671,7 +1606,6 @@
    "id": "account:two-factor",
    "section": "account",
    "anchor": "two-factor",
-   "page": null,
    "en": [
     "Two-factor authentication",
     "2fa",
@@ -1695,7 +1629,6 @@
    "id": "account:leave-workspace",
    "section": "account",
    "anchor": "leave-workspace",
-   "page": null,
    "en": [
     "Leave this workspace",
     "quit",
@@ -1712,7 +1645,6 @@
    "id": "account:delete-account",
    "section": "account",
    "anchor": "delete-account",
-   "page": null,
    "en": [
     "Delete your account",
     "remove account",
@@ -1731,7 +1663,6 @@
    "id": "devices:my-devices",
    "section": "devices",
    "anchor": "my-devices",
-   "page": null,
    "en": [
     "Your devices",
     "sessions",
@@ -1754,7 +1685,6 @@
    "id": "devices:crew-devices",
    "section": "devices",
    "anchor": "crew-devices",
-   "page": null,
    "en": [
     "Your team's devices",
     "crew devices",
@@ -1770,10 +1700,65 @@
    ]
   },
   {
+   "id": "devices:app-lock",
+   "section": "devices",
+   "anchor": "app-lock",
+   "only": "phone",
+   "en": [
+    "Lock the app",
+    "app lock",
+    "face id",
+    "touch id",
+    "fingerprint",
+    "biometrics",
+    "passcode",
+    "pin",
+    "unlock",
+    "security"
+   ],
+   "fr": [
+    "Verrouiller l'application",
+    "verrou",
+    "verrouillage",
+    "face id",
+    "touch id",
+    "empreinte",
+    "biométrie",
+    "code",
+    "nip",
+    "déverrouiller",
+    "sécurité"
+   ]
+  },
+  {
+   "id": "devices:mobile-data",
+   "section": "devices",
+   "anchor": "mobile-data",
+   "only": "phone",
+   "en": [
+    "Full-size photos on Wi-Fi only",
+    "mobile data",
+    "cellular",
+    "data usage",
+    "data saver",
+    "wifi",
+    "roaming",
+    "photo quality"
+   ],
+   "fr": [
+    "Photos en pleine résolution sur Wi-Fi seulement",
+    "données mobiles",
+    "données cellulaires",
+    "forfait de données",
+    "wifi",
+    "itinérance",
+    "qualité des photos"
+   ]
+  },
+  {
    "id": "help:help-email",
    "section": "help",
    "anchor": "help-email",
-   "page": null,
    "en": [
     "Email us",
     "contact",
@@ -1796,7 +1781,6 @@
    "id": "help:help-no-mail",
    "section": "help",
    "anchor": "help-no-mail",
-   "page": null,
    "en": [
     "If that button doesn't open anything",
     "mail app",
@@ -1813,7 +1797,6 @@
    "id": "help:help-idea",
    "section": "help",
    "anchor": "help-idea",
-   "page": null,
    "en": [
     "Got an idea?",
     "feature request",
@@ -1835,7 +1818,6 @@
    "id": "help:help-faq",
    "section": "help",
    "anchor": "help-faq",
-   "page": null,
    "en": [
     "Common questions",
     "faq",
@@ -1855,7 +1837,6 @@
    "id": "help:help-expect",
    "section": "help",
    "anchor": "help-expect",
-   "page": null,
    "en": [
     "What to expect",
     "response time",
@@ -1873,7 +1854,6 @@
    "id": "whatsNew:whats-new-feed",
    "section": "whatsNew",
    "anchor": "whats-new-feed",
-   "page": null,
    "en": [
     "What's new",
     "changelog",
@@ -1894,7 +1874,6 @@
    "id": "webhooks:webhook-add",
    "section": "webhooks",
    "anchor": "webhook-add",
-   "page": null,
    "en": [
     "Webhooks",
     "integrations",
@@ -1919,7 +1898,6 @@
    "id": "apiKeys:api-key-create",
    "section": "apiKeys",
    "anchor": "api-key-create",
-   "page": null,
    "en": [
     "API keys",
     "api",
@@ -1943,7 +1921,6 @@
    "id": "blockedNumbers:blocked-list",
    "section": "blockedNumbers",
    "anchor": "blocked-list",
-   "page": null,
    "en": [
     "Blocked numbers",
     "block",
@@ -2128,7 +2105,8 @@
     "ai:ai-task",
     "ai:ai-business",
     "usage:usage-history",
-    "account:two-factor"
+    "account:two-factor",
+    "devices:app-lock"
    ]
   },
   {
@@ -2404,7 +2382,8 @@
    "visible": "member",
    "ids": [
     "account:change-password",
-    "account:two-factor"
+    "account:two-factor",
+    "devices:app-lock"
    ]
   },
   {
@@ -2533,6 +2512,109 @@
    "visible": "all",
    "ids": [
     "payments:payments-setup"
+   ]
+  },
+  {
+   "query": "lock",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "devices:app-lock",
+    "blockedNumbers:blocked-list",
+    "workspace:time-zone",
+    "workspace:language",
+    "calling:call-screening",
+    "templates:tag-lock",
+    "usage:usage-delivery",
+    "notifications:team-notifications"
+   ]
+  },
+  {
+   "query": "lock",
+   "locale": "en",
+   "visible": "member",
+   "ids": [
+    "devices:app-lock",
+    "notifications:team-notifications"
+   ]
+  },
+  {
+   "query": "face id",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "devices:app-lock"
+   ]
+  },
+  {
+   "query": "face id",
+   "locale": "en",
+   "visible": "member",
+   "ids": [
+    "devices:app-lock"
+   ]
+  },
+  {
+   "query": "mobile data",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "devices:mobile-data"
+   ]
+  },
+  {
+   "query": "mobile data",
+   "locale": "en",
+   "visible": "member",
+   "ids": [
+    "devices:mobile-data"
+   ]
+  },
+  {
+   "query": "shortcuts",
+   "locale": "en",
+   "visible": "all",
+   "ids": []
+  },
+  {
+   "query": "shortcuts",
+   "locale": "en",
+   "visible": "member",
+   "ids": []
+  },
+  {
+   "query": "verrouiller",
+   "locale": "fr",
+   "visible": "all",
+   "ids": [
+    "devices:app-lock",
+    "templates:tag-lock",
+    "notifications:team-notifications"
+   ]
+  },
+  {
+   "query": "verrouiller",
+   "locale": "fr",
+   "visible": "member",
+   "ids": [
+    "devices:app-lock",
+    "notifications:team-notifications"
+   ]
+  },
+  {
+   "query": "données mobiles",
+   "locale": "fr",
+   "visible": "all",
+   "ids": [
+    "devices:mobile-data"
+   ]
+  },
+  {
+   "query": "données mobiles",
+   "locale": "fr",
+   "visible": "member",
+   "ids": [
+    "devices:mobile-data"
    ]
   }
  ]
