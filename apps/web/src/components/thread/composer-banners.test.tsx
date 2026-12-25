@@ -135,26 +135,13 @@ describe("#253 reporting the failure you are looking at", () => {
     }
   });
 
-  it("names the exact failure in the subject, so nobody describes a screen", () => {
-    const html = render({ kind: "registration_suspended" });
-    expect(html).toContain(
-      encodeURIComponent("Problem: the carrier suspended our US registration"),
-    );
-  });
-
-  it("carries the workspace, so the report can be looked up without a reply", () => {
+  it("keeps the way out of the problem louder than the report", () => {
     const html = render({ kind: "usage_cap" });
-    expect(html).toContain("7c9e6679-7425-40de-944b-e07fc1f90ae7");
-  });
-
-  it("stays a quiet link, never a second button competing with the remedy", () => {
-    // Where "Raise cap" exists, raising the cap IS the right move and the
-    // layout has to say so. This is the door for the person that did not work
-    // for — it must not look like the same size of decision.
-    const html = render({ kind: "usage_cap" });
-    expect(html).toContain("Raise cap");
-    const reportTag = html.slice(html.lastIndexOf("<a", html.indexOf("Report this")));
-    expect(reportTag).toContain("text-xs");
-    expect(reportTag).not.toContain("data-slot=\"button\"");
+    const buttonWith = (label: string) => {
+      const at = html.indexOf(label);
+      return html.slice(html.lastIndexOf("<button", at), at);
+    };
+    expect(buttonWith("Raise cap")).toContain('data-variant="default"');
+    expect(buttonWith("Report this")).toContain('data-variant="outline"');
   });
 });

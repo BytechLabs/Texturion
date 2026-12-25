@@ -11288,6 +11288,19 @@ Lou does six things, and they were described in four places under different name
 - **A member sees the same list with the switches locked** and one line that says who can change them.
 - **Lou's mark is a ring of dots** in every menu and button.
 
+## D215 - writing to us happens inside the app (amends #253, #382)
+
+Help opened the person's mail app with a block of workspace details already in it. A phone or a shared tablet without a mail account got a box of ids to copy instead, and "Report this" beside a stuck conversation did nothing there at all. The page also had one card for problems, one for ideas and one about what to expect.
+
+- **One field and one button, on all three apps.** A problem, a question and an idea all go to the same inbox, so nobody has to sort them first.
+- **"Report this" and "Get help from us" open the same form where the person is.** The app already knows what is stuck, so such a report can be sent without a word.
+- **The server adds what we need to look it up**: who wrote, the workspace, the plan, the app's version and its recent errors. The page says so.
+- **It is still email.** The message goes to the support inbox and our reply goes to the person's own address, which the app names once the message is sent. What was written is not stored and there is no ticket.
+- **A message that didn't go out stays in the field**, with the reason beside it.
+- **We reply by email, and write again when something broken is fixed.** The app never says how soon: a time we miss is worse than none.
+- **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
+- **Common questions are folded**, so all five fit on one screen.
+
 ## D217 - moving a visit moves it, with its whole crew (amends D180, D182)
 
 Opening a booked visit and pressing another day booked both days, and pressing another person sent both people. The old day had to be pressed off as well. A visit with two people was two bookings, moved one at a time. A visit that ended with the work unfinished never came back to the list to book, and nothing could be booked more than two weeks ahead.
