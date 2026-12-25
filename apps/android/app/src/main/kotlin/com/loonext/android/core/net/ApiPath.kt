@@ -1,5 +1,7 @@
 package com.loonext.android.core.net
 
+import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.MessageLocale
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -34,10 +36,12 @@ fun apiUrl(baseUrl: String, path: String, query: Map<String, String?> = emptyMap
     return url
 }
 
+private val NO_SUCH_RECORD = mapOf("status" to "404")
+
 private fun noSuchRecord() = ApiException(
     ApiErrorCode.NOT_FOUND,
-    "Something went wrong (404).",
+    AppStrings.translate(MessageLocale.DEFAULT, "common.errServer", NO_SUCH_RECORD),
     404,
     messageKey = "common.errServer",
-    messageVars = mapOf("status" to "404"),
+    messageVars = NO_SUCH_RECORD,
 )

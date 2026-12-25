@@ -60,7 +60,7 @@ class ApiPathTest {
 
     @Test
     fun `every value in an API path is placed with pathSegment`() {
-        val sources = File(mainSources()).walkTopDown().filter { it.extension == "kt" }.toList()
+        val sources = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
         assertTrue(sources.size > 100)
         val path = Regex("\"(?:\\\$baseUrl)?/v1/[^\"\\n]*")
         val bad = sources.flatMap { file ->
@@ -73,7 +73,4 @@ class ApiPathTest {
         }
         assertEquals(emptyList<String>(), bad)
     }
-
-    private fun mainSources(): String =
-        listOf("src/main/kotlin", "app/src/main/kotlin", "apps/android/app/src/main/kotlin").first { File(it).isDirectory }
 }

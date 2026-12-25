@@ -17,9 +17,7 @@ class BackupRulesTest {
     }
 
     private fun excluded(file: String, section: String): Set<String> {
-        val dir = listOf("src/main/res/xml", "app/src/main/res/xml", "apps/android/app/src/main/res/xml")
-            .first { File(it).isDirectory }
-        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(dir, file))
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/xml", file))
         val rules = (document.getElementsByTagName(section).item(0) as Element).getElementsByTagName("exclude")
         return (0 until rules.length).map { rules.item(it) as Element }
             .map { "${it.getAttribute("domain")}:${it.getAttribute("path")}" }
