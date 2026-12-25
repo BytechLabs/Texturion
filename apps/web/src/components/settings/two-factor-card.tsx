@@ -416,7 +416,7 @@ export function TwoFactorCard({
               </Button>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={() => setConfirmOff(true)}
               >

@@ -77,15 +77,15 @@ final class ActivityLineTests: XCTestCase {
         XCTAssertEqual(say(step("call_arrived", ["routing": "rang"])), "Call came in")
         XCTAssertEqual(
             say(step("call_arrived", ["routing": "after_hours"])),
-            "Call came in · " + AppStrings.translate(nil, "shell.callRoutingAfterHours")
+            "Call came in. " + AppStrings.translate(nil, "shell.callRoutingAfterHours")
         )
         XCTAssertEqual(
             say(step("call_voicemail", ["cause": "no_answer_in_time"])),
-            "Went to voicemail · " + AppStrings.translate(nil, "shell.callEndedNoAnswerInTime")
+            "Went to voicemail. " + AppStrings.translate(nil, "shell.callEndedNoAnswerInTime")
         )
         XCTAssertEqual(
             say(step("call_voicemail", ["cause": "after_hours"])),
-            "Went to voicemail · " + AppStrings.translate(nil, "shell.callRoutingAfterHours")
+            "Went to voicemail. " + AppStrings.translate(nil, "shell.callRoutingAfterHours")
         )
         XCTAssertEqual(say(step("call_voicemail", ["cause": .null])), "Went to voicemail")
     }
@@ -93,7 +93,7 @@ final class ActivityLineTests: XCTestCase {
     func testSaysHowLongTheCallLastedAndWhyItEnded() {
         XCTAssertEqual(
             say(step("call_ended", ["reason": "caller_hung_up", "seconds": 12])),
-            "Call ended · after 12s · " + AppStrings.translate(nil, "shell.callEndedCallerHungUp")
+            "Call ended, after 12s. " + AppStrings.translate(nil, "shell.callEndedCallerHungUp")
         )
         XCTAssertEqual(
             say(step("call_ended", ["reason": "answered", "seconds": 0])),
@@ -107,7 +107,7 @@ final class ActivityLineTests: XCTestCase {
         }
         XCTAssertEqual(
             say(text(["automated": true, "automation": "missed_call_text"])),
-            "Text sent automatically · Missed-call text"
+            "Text sent automatically. Missed-call text"
         )
         XCTAssertEqual(
             say(text(["automated": true, "automation": .null])),
@@ -116,7 +116,7 @@ final class ActivityLineTests: XCTestCase {
         XCTAssertEqual(say(text(["automated": false])), "Text sent")
         XCTAssertEqual(
             say(text(["automated": true, "automation": "missed_call_text"]), fr),
-            "Texto envoyé automatiquement · Texto d’appel manqué"
+            "Texto envoyé automatiquement. Texto d’appel manqué"
         )
     }
 
@@ -132,7 +132,7 @@ final class ActivityLineTests: XCTestCase {
             )
         )
         XCTAssertTrue(line.contains("Incoming call, not answered"), line)
-        XCTAssertEqual(line.components(separatedBy: " · ").count, 2)
+        XCTAssertEqual(line.components(separatedBy: ", ").count, 2)
     }
 
     func testSaysAnEditWithTheFieldBeforeAndAfter() {

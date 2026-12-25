@@ -140,7 +140,7 @@ export default function AuditLogPage() {
         {log.hasNextPage && (
           <div className="mt-3 border-t pt-3 text-center">
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => void log.fetchNextPage()}
               disabled={log.isFetchingNextPage}

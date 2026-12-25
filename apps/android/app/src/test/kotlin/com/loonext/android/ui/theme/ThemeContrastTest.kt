@@ -230,6 +230,9 @@ class ThemeContrastTest {
         // "destructive" and "waiting", not "brand", and greying them would cost
         // meaning to buy consistency.
         assertEquals("olive must match iOS", Color(0xFF666666), BrandColor.Olive)
+        assertEquals("dark olive must match iOS", Color(0xFFCACACA), BrandColor.DarkOlive)
+        // D100: lime is a fill. `secondary` is text and icons, so it stays a grey.
+        assertEquals(BrandColor.DarkOlive, DarkColors.secondary)
         assertEquals("destructive must match iOS", Color(0xFFA94129), BrandColor.Destructive)
         assertEquals("amber must match iOS overdueAmber", Color(0xFF8C6113), BrandColor.Amber)
         assertEquals("dark secondary text must match iOS", Color(0xFF979797), BrandColor.DarkMuted500)

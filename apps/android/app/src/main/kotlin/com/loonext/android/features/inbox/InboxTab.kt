@@ -2350,7 +2350,7 @@ private fun ConversationRow(
                     // read and a list of names.
                     val back = snoozeReturnLabel(until, locale = LocalAppLocale.current)
                     row.snooze_note?.takeIf { it.isNotBlank() }
-                        ?.let { "$back · $it" } ?: back
+                        ?.let { "$back, $it" } ?: back
                 }
             if ((!compact && (row.tags.isNotEmpty() || assigneeName != null)) || row.is_spam ||
                 snoozeLabel != null || row.muted

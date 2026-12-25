@@ -231,7 +231,7 @@ struct ContactImportColumn: Identifiable, Hashable, Sendable {
                 ["count": ContactColumns.formattedCount(hidden, locale: locale)]
             )
             : ""
-        return listed.joined(separator: " · ") + more
+        return listed.joined(separator: ", ") + more
     }
 }
 

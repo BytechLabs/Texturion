@@ -24,7 +24,7 @@ export const threadEn = {
      keys, never one sentence with an "s" appended: French agrees the
      noun with the count (1 partie, 2 parties). The tooltip pair is
      web-only — the phones have no hover. */
-  mmsSegments: "MMS · sent in {count} parts",
+  mmsSegments: "MMS, sent in {count} parts",
   sentInOnePart: "Sent in 1 part",
   sentInParts: "Sent in {count} parts",
   segmentTipOnePart: "Longer texts are sent in parts. This one's 1 part.",
@@ -130,7 +130,7 @@ export const threadEn = {
   internalNote: "Internal note",
   /** #725: who wrote an automated text, in place of the owner's name. */
   sentAutomatically: "Sent automatically",
-  sentAutomaticallyBy: "Sent automatically · {automation}",
+  sentAutomaticallyBy: "Sent automatically: {automation}",
   automationAwayReply: "Away reply",
   automationHelpReply: "Help reply",
   automationOffRamp: "Moved-number reply",
@@ -161,7 +161,7 @@ export const threadEn = {
   pinnedMessagesAria: "Pinned messages",
   jumpToPinnedAria: "Jump to pinned message: {snippet}",
   /** #716: the count on a collapsed stack of pins. */
-  pinnedCount: "Pinned · {count}",
+  pinnedCount: "Pinned ({count})",
   pinnedJump: "Jump to pinned message",
   jump: "Jump",
 
@@ -595,8 +595,8 @@ export const threadEn = {
   doneExcerptMessage: "a message",
   doneMarkedDone: "{by} marked {excerpt} done",
   doneMarkedNotDone: "{by} marked {excerpt} not done",
-  doneBadgeWithName: "Done · {name} · {time}",
-  doneBadge: "Done · {time}",
+  doneBadgeWithName: "Done by {name}, {time}",
+  doneBadge: "Done, {time}",
 
   // --- Timeline system lines (system-line.tsx) ------------------------------
   /*
@@ -718,7 +718,7 @@ export const threadEn = {
   sysAnsweredBy: "Call answered by {name}",
   sysAnswered: "Call answered",
   /** A call line and how long it lasted, joined. */
-  sysWithDuration: "{line} · {duration}",
+  sysWithDuration: "{line}, {duration}",
   openTheTaskAria: "{sentence}. Open the task",
   goToThatMessageAria: "{sentence}. Go to that message",
 
@@ -857,7 +857,7 @@ export const threadEn = {
 export const threadFr: Translated<typeof threadEn> = {
   dayToday: "Aujourd'hui",
   dayYesterday: "Hier",
-  mmsSegments: "MMS · envoyé en {count} parties",
+  mmsSegments: "MMS, envoyé en {count} parties",
   sentInOnePart: "Envoyé en 1 partie",
   sentInParts: "Envoyé en {count} parties",
   segmentTipOnePart: "Les longs textos sont envoyés en plusieurs parties. Celui-ci en compte 1.",
@@ -951,7 +951,7 @@ export const threadFr: Translated<typeof threadEn> = {
   noteOnTask: "sur : {title}",
   internalNote: "Note interne",
   sentAutomatically: "Envoyé automatiquement",
-  sentAutomaticallyBy: "Envoyé automatiquement · {automation}",
+  sentAutomaticallyBy: "Envoyé automatiquement : {automation}",
   automationAwayReply: "Réponse d’absence",
   automationHelpReply: "Réponse d’aide",
   automationOffRamp: "Réponse de numéro changé",
@@ -980,7 +980,7 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The pinned strip -----------------------------------------------------
   pinnedMessagesAria: "Messages épinglés",
   jumpToPinnedAria: "Aller au message épinglé : {snippet}",
-  pinnedCount: "Épinglés · {count}",
+  pinnedCount: "Épinglés ({count})",
   pinnedJump: "Aller au message épinglé",
   jump: "Aller",
 
@@ -1409,8 +1409,8 @@ export const threadFr: Translated<typeof threadEn> = {
   doneExcerptMessage: "un message",
   doneMarkedDone: "{by} a marqué {excerpt} comme fait",
   doneMarkedNotDone: "{by} a marqué {excerpt} comme non fait",
-  doneBadgeWithName: "Fait · {name} · {time}",
-  doneBadge: "Fait · {time}",
+  doneBadgeWithName: "Fait par {name}, {time}",
+  doneBadge: "Fait, {time}",
 
   // --- Timeline system lines ------------------------------------------------
   sysClosed: "{by} a fermé cette conversation",
@@ -1495,7 +1495,7 @@ export const threadFr: Translated<typeof threadEn> = {
   sysMissedCall: "Appel manqué",
   sysAnsweredBy: "Appel répondu par {name}",
   sysAnswered: "Appel répondu",
-  sysWithDuration: "{line} · {duration}",
+  sysWithDuration: "{line}, {duration}",
   openTheTaskAria: "{sentence}. Ouvrir la tâche",
   goToThatMessageAria: "{sentence}. Aller à ce message",
 

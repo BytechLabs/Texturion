@@ -58,16 +58,16 @@ describe(callOutcomeLabel, () => {
     const t = makeTranslate("fr-CA");
     expect(
       callOutcomeLabel({ outcome: "missed", forward_seconds: 0, ended_reason: "caller_hung_up" }, t),
-    ).toBe("Manqué · L'appelant a raccroché");
+    ).toBe("Manqué. L'appelant a raccroché");
     expect(
       callOutcomeLabel({ outcome: "voicemail", forward_seconds: 0, ended_reason: "no_answer_in_time" }, t),
-    ).toBe("Message vocal · Personne n'a répondu à temps");
+    ).toBe("Message vocal. Personne n'a répondu à temps");
     expect(
       callOutcomeLabel({ outcome: "answered", forward_seconds: 66, answered_by_name: "Sam" }, t),
-    ).toBe("Pris par Sam · 1 min 6 s");
+    ).toBe("Pris par Sam, 1 min 6 s");
     expect(
       callOutcomeLabel({ outcome: "answered", forward_seconds: 3666, direction: "outbound", answered_by_name: "Sam" }, t),
-    ).toBe("Sam a appelé · 1 h 1 min");
+    ).toBe("Sam a appelé, 1 h 1 min");
   });
 
   it("inbound misses are 'Missed'", () => {
@@ -84,7 +84,7 @@ describe(callOutcomeLabel, () => {
         forward_seconds: 0,
         routing: "after_hours",
       }),
-    ).toBe("Voicemail · After hours, nobody on call");
+    ).toBe("Voicemail. After hours, nobody on call");
     expect(
       callOutcomeLabel({
         outcome: "missed",
@@ -92,7 +92,7 @@ describe(callOutcomeLabel, () => {
         forward_seconds: 0,
         routing: "nobody_reachable",
       }),
-    ).toBe("Missed · Nobody could be rung");
+    ).toBe("Missed. Nobody could be rung");
     expect(
       callOutcomeLabel({ outcome: "missed", direction: "inbound", forward_seconds: 0, routing: "rang" }),
     ).toBe("Missed");
@@ -119,7 +119,7 @@ describe(callOutcomeLabel, () => {
   it("answered carries talk time when there is any", () => {
     expect(
       callOutcomeLabel({ outcome: "answered", direction: "inbound", forward_seconds: 272 }),
-    ).toBe("Answered · 4m 32s");
+    ).toBe("Answered, 4m 32s");
     expect(
       callOutcomeLabel({ outcome: "answered", direction: "inbound", forward_seconds: 0 }),
     ).toBe("Answered");
@@ -128,7 +128,7 @@ describe(callOutcomeLabel, () => {
   it("D38: outbound answered speaks from the crew's side", () => {
     expect(
       callOutcomeLabel({ outcome: "answered", direction: "outbound", forward_seconds: 192 }),
-    ).toBe("You called · 3m 12s");
+    ).toBe("You called, 3m 12s");
     expect(
       callOutcomeLabel({ outcome: "answered", direction: "outbound", forward_seconds: 0 }),
     ).toBe("You called");
@@ -142,7 +142,7 @@ describe(callOutcomeLabel, () => {
         forward_seconds: 192,
         answered_by_name: "Sam",
       }),
-    ).toBe("Sam called · 3m 12s");
+    ).toBe("Sam called, 3m 12s");
     expect(
       callOutcomeLabel({
         outcome: "answered",
@@ -150,7 +150,7 @@ describe(callOutcomeLabel, () => {
         forward_seconds: 272,
         answered_by_name: "Sam",
       }),
-    ).toBe("Answered by Sam · 4m 32s");
+    ).toBe("Answered by Sam, 4m 32s");
   });
 
   it("#191: falls back when the actor is unknown (legacy rows) — 'You called' / 'Answered'", () => {
@@ -205,10 +205,10 @@ describe("#725 why a call ended", () => {
   it("a missed call says why nobody picked up", () => {
     expect(
       callOutcomeLabel({ outcome: "missed", forward_seconds: 0, ended_reason: "no_answer_in_time" }),
-    ).toBe("Missed · Nobody answered in time");
+    ).toBe("Missed. Nobody answered in time");
     expect(
       callOutcomeLabel({ outcome: "missed", forward_seconds: 0, ended_reason: "caller_hung_up" }),
-    ).toBe("Missed · The caller hung up");
+    ).toBe("Missed. The caller hung up");
   });
 
   it("where the call went outranks how it ended", () => {
@@ -219,7 +219,7 @@ describe("#725 why a call ended", () => {
         routing: "after_hours",
         ended_reason: "left_voicemail",
       }),
-    ).toBe("Voicemail · After hours, nobody on call");
+    ).toBe("Voicemail. After hours, nobody on call");
   });
 
   it("an outbound call the carrier refused says so", () => {
@@ -230,7 +230,7 @@ describe("#725 why a call ended", () => {
         forward_seconds: 0,
         ended_reason: "carrier_refused",
       }),
-    ).toBe("No answer · The carrier refused the call");
+    ).toBe("No answer. The carrier refused the call");
   });
 
   it("every reason the outcome does not already say has words", () => {
