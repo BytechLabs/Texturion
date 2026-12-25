@@ -7,7 +7,8 @@ struct SheetMainAction<Content: View>: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
-            button().buttonStyle(.filled(minHeight: 44))
+            // Without a fixed size, a long title squeezes the button's word down to "…".
+            button().buttonStyle(.filled(minHeight: 44)).fixedSize()
         }
         .sharedBackgroundVisibility(.hidden)
     }

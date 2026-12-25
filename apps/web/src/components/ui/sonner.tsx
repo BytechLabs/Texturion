@@ -29,7 +29,9 @@ function Toaster(props: ToasterProps) {
       hotkey={TOAST_SHORTCUT.hotkey}
       containerAriaLabel={label}
       customAriaLabel={`${label} (${TOAST_SHORTCUT.cap})`}
-      className="toaster group"
+      // The tab bar (56px and the safe area) stays until `lg`, past the width
+      // where sonner stops counting as a phone.
+      className="toaster group [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem)] lg:[--toast-bottom:24px]"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -37,25 +39,22 @@ function Toaster(props: ToasterProps) {
         error: <OctagonXIcon className="size-4" />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
-      // #123: on a phone the bottom tab bar (fixed, 56px + safe-area) owns the
-      // bottom edge, so a bottom toast landed ON TOP of it. Lift toasts clear
-      // of the bar on mobile; the desktop offset is the sonner default. (The
-      // desktop shell has no bottom bar.)
-      mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 4.75rem)", left: "1rem", right: "1rem" }}
+      offset={{ bottom: "var(--toast-bottom)" }}
+      mobileOffset={{ bottom: "var(--toast-bottom)", left: "1rem", right: "1rem" }}
+      // `--app-r-…` are set only inside the signed-in app.
       toastOptions={{
         classNames: {
-          // A calmer card: the app's own elevated shadow + rounded-app-card,
-          // instead of sonner's flat default that read as "ugly".
-          toast:
-            "group-[.toaster]:rounded-app-card group-[.toaster]:border-app-line group-[.toaster]:shadow-lg",
+          toast: "group-[.toaster]:border-app-line group-[.toaster]:shadow-lg",
+          actionButton: "h-8! rounded-[var(--app-r-ctrl,var(--radius))]! px-3! text-[13px]!",
         },
       }}
       style={
         {
+          fontFamily: "inherit",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius-app-card)",
+          "--border-radius": "var(--app-r-card, var(--radius))",
         } as React.CSSProperties
       }
       {...props}

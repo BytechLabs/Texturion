@@ -1103,9 +1103,9 @@ private class InboxController(
      */
     fun runBulk(
         action: String,
-        /** Catalogue keys for what happened, to one conversation and to several. */
-        verb: String,
-        verbMany: String,
+        /** Catalogue keys for what happened, to one conversation and to any other number of them. */
+        one: String,
+        many: String,
         targetStatus: String? = null,
         targetSpam: Boolean? = null,
         targetUserId: String? = null,
@@ -1131,8 +1131,8 @@ private class InboxController(
                 clearSelection()
                 scheduleRealtimeRefresh()
                 val message = bulkResultMessage(
-                    verb = say(verb),
-                    verbMany = say(verbMany),
+                    one = one,
+                    many = many,
                     applied = result.applied.size,
                     failed = result.failed.size,
                     matched = result.matched,
@@ -1164,8 +1164,8 @@ private class InboxController(
                 scheduleRealtimeRefresh()
                 notify(
                     bulkResultMessage(
-                        verb = say("inbox.bulkVerbDeletedOne"),
-                        verbMany = say("inbox.bulkVerbDeletedMany"),
+                        one = "inbox.bulkDeletedOne",
+                        many = "inbox.bulkDeletedMany",
                         applied = deleted.size,
                         failed = ids.size - deleted.size,
                         matched = ids.size,
@@ -3323,14 +3323,14 @@ private fun BulkSelectionBar(
                                 actionId == ConversationActionId.DELETE -> confirmingDelete = true
                                 subId == UNASSIGNED_CHOICE -> controller.runBulk(
                                     action = "assign",
-                                    verb = "inbox.bulkVerbUnassignedOne",
-                                    verbMany = "inbox.bulkVerbUnassignedMany",
+                                    one = "inbox.bulkUnassignedOne",
+                                    many = "inbox.bulkUnassignedMany",
                                     unassign = true,
                                 )
                                 else -> controller.runBulk(
                                     action = "assign",
-                                    verb = "inbox.bulkVerbAssignedOne",
-                                    verbMany = "inbox.bulkVerbAssignedMany",
+                                    one = "inbox.bulkAssignedOne",
+                                    many = "inbox.bulkAssignedMany",
                                     targetUserId = subId,
                                 )
                             }
@@ -3365,8 +3365,8 @@ private fun BulkSelectionBar(
                     onClick = {
                         controller.runBulk(
                             "mark_read",
-                            "inbox.bulkVerbMarkedReadOne",
-                            "inbox.bulkVerbMarkedReadMany",
+                            "inbox.bulkMarkedReadOne",
+                            "inbox.bulkMarkedReadMany",
                         )
                     },
                     enabled = !running,
@@ -3375,8 +3375,8 @@ private fun BulkSelectionBar(
                     onClick = {
                         controller.runBulk(
                             action = "set_status",
-                            verb = "inbox.bulkVerbClosedOne",
-                            verbMany = "inbox.bulkVerbClosedMany",
+                            one = "inbox.bulkClosedOne",
+                            many = "inbox.bulkClosedMany",
                             targetStatus = ConversationStatus.CLOSED,
                         )
                     },
@@ -3386,8 +3386,8 @@ private fun BulkSelectionBar(
                     onClick = {
                         controller.runBulk(
                             action = "set_spam",
-                            verb = "inbox.bulkVerbMarkedSpamOne",
-                            verbMany = "inbox.bulkVerbMarkedSpamMany",
+                            one = "inbox.bulkMarkedSpamOne",
+                            many = "inbox.bulkMarkedSpamMany",
                             targetSpam = true,
                         )
                     },
@@ -3408,8 +3408,8 @@ private fun BulkSelectionBar(
                 choosingTags = false
                 controller.runBulk(
                     action = "add_tag",
-                    verb = "inbox.bulkVerbTaggedOne",
-                    verbMany = "inbox.bulkVerbTaggedMany",
+                    one = "inbox.bulkTaggedOne",
+                    many = "inbox.bulkTaggedMany",
                     targetTagId = tag.id,
                 )
             },
@@ -3417,8 +3417,8 @@ private fun BulkSelectionBar(
                 choosingTags = false
                 controller.runBulk(
                     action = "remove_tag",
-                    verb = "inbox.bulkVerbUntaggedOne",
-                    verbMany = "inbox.bulkVerbUntaggedMany",
+                    one = "inbox.bulkUntaggedOne",
+                    many = "inbox.bulkUntaggedMany",
                     targetTagId = tag.id,
                 )
             },
