@@ -427,7 +427,8 @@ enum A11yFixtureData {
             working[day] = ["off": false, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
         }
         let crew: [[String: Any]] = [
-            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working],
+            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working,
+             "time_off": [["id": "off-1", "from": days[8], "to": days[10]]]],
             ["id": "u2", "name": "Dana Whitcomb", "hours": hours, "own_hours": false, "days": working],
         ]
         let overlap = ["reason": "overlap", "title": "Replace faucet"]

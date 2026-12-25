@@ -1,5 +1,6 @@
 import { companySettingDefault } from "@loonext/shared";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { z } from "zod";
 
 import { requireCapability } from "../auth/company";
@@ -11,6 +12,7 @@ import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
 import { syncRemindersAfterWrite } from "../tasks/follow-ups";
 import { dayMove, joinedPlans } from "../tasks/move-day";
 import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings } from "../tasks/planner";
+import { tellTimeOff } from "../tasks/time-off-alerts";
 import { visitTexts } from "../tasks/visit-texts";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
 import type { StoredPlan } from "../tasks/dispatch";
@@ -72,6 +74,15 @@ const hoursRequest = range.extend({
   }).nullable(),
 });
 
+const timeOffRequest = range.extend({
+  assignee_id: id,
+  from: date,
+  to: date,
+  /** Undo puts back what nobody has been told about. */
+  undo: z.boolean().default(false),
+}).refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) <= 365 * 86_400_000);
+const timeOffGone = range.extend({ undo: z.enum(["true", "false"]).default("false") });
+
 /** Bookings a request names outside the days it asks for, so moving one keeps what it holds and Undo can put it back. */
 async function bookingsElsewhere(db: ReturnType<typeof getDb>, companyId: string, plan: StoredPlan, ids: string[]): Promise<StoredPlan["blocks"]> {
   const here = new Set(plan.blocks.map((block) => block.id));
@@ -84,6 +95,14 @@ async function bookingsElsewhere(db: ReturnType<typeof getDb>, companyId: string
   );
   const open = new Set(plan.tasks.map((task) => task.id));
   return rows.filter((row) => open.has(row.task_id)).map((row) => ({ ...row, visit: false, address_confirmed: false }));
+}
+
+/** Runs once Undo can no longer be pressed. */
+async function tellLater(c: Context<AppEnv>, name: string, tell: () => Promise<void>) {
+  const report = (error: unknown) => reportHandledFailure(getEnv(c.env), name, error);
+  const ctx = executionCtxOf(c);
+  if (ctx) ctx.waitUntil(new Promise((resolve) => { setTimeout(resolve, ALERT_DELAY_MS); }).then(tell).catch(report));
+  else await tell().catch(report);
 }
 
 export const plannerRoutes = new Hono<AppEnv>();
@@ -144,16 +163,12 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   await Promise.all(booked.filter((task) => task.conversation_id).map((task) =>
     syncRemindersAfterWrite(c, { companyId, userId: c.get("userId"), taskId: task.id })));
 
-  const tell = async () => {
+  await tellLater(c, "booking-alert", async () => {
     await tellBooked(env, db, {
       companyId, actorId: c.get("userId"), timezone: plan.timezone, before, tasks: booked,
       after: await upcomingBookings(db, companyId, taskIds),
     });
-  };
-  const report = (error: unknown) => reportHandledFailure(env, "booking-alert", error);
-  const ctx = executionCtxOf(c);
-  if (ctx) ctx.waitUntil(new Promise((resolve) => { setTimeout(resolve, ALERT_DELAY_MS); }).then(tell).catch(report));
-  else await tell().catch(report);
+  });
 
   // Several customers at once were offered as one choice, so there is no single text to edit.
   const isOneTask = taskIds.length === 1;
@@ -190,4 +205,37 @@ plannerRoutes.put("/planner/hours", requireCapability("settings.manage"), async 
   }), "save working hours");
   if (saved !== "ok") throw refusal("not_found");
   return c.json(plannerWeek(await readPlan(c, body), Date.now()));
+});
+
+/** Days somebody is away. Anybody says it for themselves, and an owner or an admin for everybody. */
+plannerRoutes.post("/planner/time-off", requireCapability("conversations.read"), async (c) => {
+  const body = await parseJsonBody(c, timeOffRequest);
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const off = {
+    companyId: c.get("companyId"), actorId: c.get("userId"), assigneeId: body.assignee_id, from: body.from, to: body.to,
+  };
+  const saved = unwrap<{ outcome: string; id: string; visits: number; first_visit: string | null }>(await db.rpc("api_time_off_add", {
+    p_company_id: off.companyId, p_actor_id: off.actorId, p_worker_id: off.assigneeId, p_from: off.from, p_to: off.to,
+  }), "save time off");
+  if (saved.outcome !== "ok") throw refusal("assignee");
+  if (!body.undo) await tellLater(c, "time-off-alert", () => tellTimeOff(env, db, off, saved.visits));
+  return c.json({
+    id: saved.id, visits: saved.visits, first_visit: saved.first_visit,
+    week: plannerWeek(await readPlan(c, body), Date.now()),
+  });
+});
+
+plannerRoutes.delete("/planner/time-off/:id", requireCapability("conversations.read"), async (c) => {
+  const query = parseWith(timeOffGone, c.req.query());
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const [companyId, actorId] = [c.get("companyId"), c.get("userId")];
+  const gone = unwrap<{ outcome: string; assignee_id: string; from: string; to: string }>(await db.rpc("api_time_off_remove", {
+    p_company_id: companyId, p_actor_id: actorId, p_id: parseWith(id, c.req.param("id")),
+  }), "take back time off");
+  if (gone.outcome !== "ok") throw refusal("time_off");
+  const off = { companyId, actorId, assigneeId: gone.assignee_id, from: gone.from, to: gone.to };
+  if (query.undo === "false") await tellLater(c, "time-off-alert", () => tellTimeOff(env, db, off, null));
+  return c.json({ week: plannerWeek(await readPlan(c, query), Date.now()) });
 });

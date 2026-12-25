@@ -788,6 +788,7 @@ private fun ThreadLoaded(
                 graph = graph,
                 companyId = companyId,
                 role = role,
+                meUserId = me.user_id,
                 timezone = controller.company?.timezone,
                 bookTask = taskId,
                 onClose = { bookingTask = null },

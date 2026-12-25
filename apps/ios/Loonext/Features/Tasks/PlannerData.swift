@@ -47,12 +47,21 @@ struct PlannerDay: Decodable, Sendable {
     let free: String
 }
 
+/// Whole days, both ends included.
+struct TimeOff: Decodable, Equatable, Identifiable, Sendable {
+    let id: String
+    let from: String
+    let to: String
+}
+
 struct PlannerPerson: Decodable, Identifiable, Sendable {
     let id: String
     let name: String?
     let hours: [String: DayHours?]
     let own_hours: Bool
     let days: [String: PlannerDay]
+    /// Days they are away, from today on.
+    var time_off: [TimeOff]? = nil
 
     func shownName(locale: String?) -> String {
         guard let name, !name.isBlank else { return AppStrings.translate(locale, "contactsTasks.teammate") }
@@ -176,6 +185,29 @@ struct SavedBookings: Decodable, Sendable {
     let text: VisitText?
 }
 
+struct TimeOffRequest: Encodable, Sendable {
+    let day: String
+    let days = loadedDays
+    let task: String?
+    let assignee_id: String
+    let from: String
+    let to: String
+    /// Nobody is told: they were not told it was gone either.
+    let undo: Bool
+}
+
+/// What came of saving days off, with the visits still booked on them.
+struct SavedTimeOff: Decodable, Sendable {
+    let id: String
+    let visits: Int
+    let first_visit: String?
+    let week: PlannerWeek
+}
+
+struct RemovedTimeOff: Decodable, Sendable {
+    let week: PlannerWeek
+}
+
 struct BookingTimes: Equatable, Sendable {
     var start: String
     var end: String
@@ -274,6 +306,13 @@ enum PlannerClock {
         return shift(key, by: -sinceMonday)
     }
 
+    /// Pressing a day picks it. Pressing a later one takes every day up to it, and the next press starts again.
+    static func daysPicked(_ picked: [String], pressing day: String) -> [String] {
+        guard picked.count == 1, let first = picked.first, day >= first else { return [day] }
+        if day == first { return [] }
+        return Array(sequence(first: first) { $0 < day ? shift($0, by: 1) : nil })
+    }
+
     static func dayNumber(_ key: String) -> String {
         String(Int(key.suffix(2)) ?? 0)
     }
@@ -332,7 +371,8 @@ extension PlannerWeek {
                     let added = next.person(person.id)?.days ?? [:]
                     return PlannerPerson(
                         id: person.id, name: person.name, hours: person.hours, own_hours: person.own_hours,
-                        days: person.days.merging(added) { first, _ in first }
+                        days: person.days.merging(added) { first, _ in first },
+                        time_off: person.time_off
                     )
                 },
                 tasks: all.tasks,

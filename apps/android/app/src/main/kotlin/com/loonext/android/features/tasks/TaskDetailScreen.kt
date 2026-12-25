@@ -275,6 +275,7 @@ private fun TaskDetailContent(
                 graph = graph,
                 companyId = companyId,
                 role = role,
+                meUserId = me.user_id,
                 timezone = me.company?.timezone,
                 bookTask = start.bookTask,
                 startDay = start.day,

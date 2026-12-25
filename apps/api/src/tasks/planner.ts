@@ -47,6 +47,8 @@ export interface PlannerWeek {
     /** The week they normally work, which is the workspace's unless they have their own. */
     hours: BusinessHours;
     own_hours: boolean;
+    /** Days they are away, from today on. */
+    time_off: { id: string; from: string; to: string }[];
     /** By date: whether they're off, their working day, and when they're next free. */
     days: Record<string, { off: boolean; start: string; end: string; free: string }>;
   }[];
@@ -185,8 +187,8 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   return {
     today,
     days: plan.days.map((day) => day.date),
-    people: plan.members.map(({ id, name, shifts = {} }) => ({
-      id, name,
+    people: plan.members.map(({ id, name, shifts = {}, time_off = [] }) => ({
+      id, name, time_off,
       hours: weekOf(shifts, plan.business_hours ?? companySettingDefault("business_hours")),
       own_hours: Object.keys(shifts).length > 0,
       days: Object.fromEntries(plan.days.map((day) => {

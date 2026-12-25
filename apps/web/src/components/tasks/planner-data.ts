@@ -38,11 +38,20 @@ export interface PlannerBooking {
   warning: PlannerWarning | null;
 }
 
+/** Whole days, both ends included. */
+export interface TimeOff {
+  id: string;
+  from: string;
+  to: string;
+}
+
 export interface PlannerPerson {
   id: string;
   name: string | null;
   hours: BusinessHours;
   own_hours: boolean;
+  /** Days they are away, from today on. */
+  time_off: TimeOff[];
   days: Record<string, { off: boolean; start: string; end: string; free: string }>;
 }
 
@@ -366,4 +375,39 @@ export function useSaveHours(monday: string, task?: string) {
       }),
     onSuccess: (week) => client.setQueryData(keys.tasks.plannerWeek(companyId, monday, task), week),
   });
+}
+
+/** Pressing a day picks it. Pressing a later one takes every day up to it, and the next press starts again. */
+export function daysPicked(picked: string[], day: string): string[] {
+  const [first] = picked;
+  if (picked.length !== 1 || day < first) return [day];
+  const days = [first];
+  while (days[days.length - 1] < day) days.push(shiftDay(days[days.length - 1], 1));
+  return day === first ? [] : days;
+}
+
+type SavedTimeOff = { week: PlannerWeek; id: string; visits: number; first_visit: string | null };
+
+/** Saves days off and takes them back. Undo does the other one before anybody is told. */
+export function useTimeOff(monday: string, task?: string) {
+  const t = useT();
+  const { companyId } = useActiveCompany();
+  const client = useQueryClient();
+  const span = { day: monday, days: LOADED_DAYS, task };
+  const show = ({ week }: { week: PlannerWeek }) => {
+    client.setQueryData(keys.tasks.plannerWeek(companyId, monday, task), week);
+    void client.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
+  };
+  const onError = (error: Error) => toast.error(error.message || t("tasks.updateFailed"));
+  const add = useMutation({
+    mutationFn: (off: { assignee_id: string; from: string; to: string; undo?: boolean }) =>
+      apiFetch<SavedTimeOff>("/v1/planner/time-off", { companyId, method: "POST", body: { ...span, ...off } }),
+    onSuccess: show, onError,
+  });
+  const remove = useMutation({
+    mutationFn: ({ id, undo }: { id: string; undo?: boolean }) =>
+      apiFetch<{ week: PlannerWeek }>(`/v1/planner/time-off/${id}`, { companyId, method: "DELETE", searchParams: { ...span, undo } }),
+    onSuccess: show, onError,
+  });
+  return { add, remove, saving: add.isPending || remove.isPending };
 }

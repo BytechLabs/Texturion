@@ -11388,3 +11388,14 @@ Only texts to customers waited for a signal. Ticking off a task, writing a priva
 - Texts, ticks and notes each have their own line, so a text to a customer never waits behind ten photos.
 - When the server says no later on, a notification leads to the task or the conversation.
 - The website is unchanged. It says it couldn't save and keeps what was typed (D118).
+
+## D225 - days off go in the Planner, and the visits stay until somebody moves them
+
+A person had weekly hours and nothing else. Being away next Thursday meant changing every Thursday and remembering to change it back, and only the owner or an admin could do it. The crew had no way to say they were away.
+
+- **Anyone can put in their own days off, and the owner or an admin can do it for anybody.** It is not a request, so nothing waits to be approved. Whoever plans the work hears about it, or the person does when somebody else put it in.
+- Press one day, or the first and the last. Only whole days, and no reason is asked: planning needs to know that somebody is away, not why.
+- Days off win over weekly hours. The Planner shows "Day off", a new booking skips those days, and booking on one says so without refusing.
+- **Visits already booked stay where they are.** The app says how many there are and goes to the first of them. "Move day" starts with the person who is off, so giving their day to somebody else is two presses. Moving visits by ourselves would text customers about a change nobody has looked at.
+- Weekly hours are still there, one press further in, for the owner and admins.
+- Undo takes it back before anybody is told.

@@ -384,6 +384,7 @@ fun TasksTab(
                 graph = graph,
                 companyId = companyId,
                 role = role,
+                meUserId = me.user_id,
                 timezone = me.company?.timezone,
                 onClose = { plannerOpen = false },
                 onOpenTask = {

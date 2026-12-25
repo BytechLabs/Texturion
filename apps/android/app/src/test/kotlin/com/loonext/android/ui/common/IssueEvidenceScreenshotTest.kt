@@ -963,6 +963,8 @@ class IssueEvidenceScreenshotTest {
     @Test fun `planner booking light`() = planner("planner-booking", dark = false) { openBooking() }
     @Test fun `planner booking dark`() = planner("planner-booking", dark = true) { openBooking() }
     @Test fun `planner new booking light`() = planner("planner-new-booking", dark = false) { openNewBooking() }
+    @Test fun `planner time off light`() = planner("planner-time-off", dark = false) { openTimeOff() }
+    @Test fun `planner time off dark`() = planner("planner-time-off", dark = true) { openTimeOff() }
     @Test fun `planner hours light`() = planner("planner-hours", dark = false) { openHours() }
     @Test fun `planner hours dark`() = planner("planner-hours", dark = true) { openHours() }
 
@@ -975,7 +977,7 @@ class IssueEvidenceScreenshotTest {
         },
         captureTag = "planner-sheet".takeIf { open != null },
     ) {
-        Planner(graph = graph, companyId = "co_1", role = "owner", timezone = "UTC", onClose = {}, onOpenTask = {})
+        Planner(graph = graph, companyId = "co_1", role = "owner", meUserId = "usr_1", timezone = "UTC", onClose = {}, onOpenTask = {})
     }
 
     private fun openBooking() {
@@ -988,8 +990,14 @@ class IssueEvidenceScreenshotTest {
         waitForText("Book")
     }
 
+    private fun openTimeOff() {
+        compose.onNodeWithContentDescription("Time off for Dana Brightside").performClick()
+        waitForText("Weekly hours")
+    }
+
     private fun openHours() {
-        compose.onNodeWithContentDescription("Hours for Dana Brightside").performClick()
+        openTimeOff()
+        compose.onNodeWithText("Weekly hours").performScrollTo().performClick()
         waitForText("Use company hours")
     }
 
