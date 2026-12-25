@@ -1,6 +1,9 @@
 import { Buffer } from "node:buffer";
 import { inflateSync } from "node:zlib";
 
+import { openWithoutPassword } from "./pdf-encryption";
+import type { StreamDecrypter } from "./pdf-encryption";
+
 /**
  * Reads as much of a PDF as the attachment scan needs: the names it uses, the files it
  * carries, and whether a script runs without anybody touching a field. Object streams
@@ -11,13 +14,12 @@ export interface PdfStructure {
   names: Set<string>;
   /** The file names in its file specifications. */
   fileNames: string[];
-  hasObjectStreams: boolean;
   /** Part of the file could not be read. */
   isPartial: boolean;
   runsScriptByItself: () => boolean;
 }
 
-type PdfValue = PdfDict | PdfRef | PdfName | PdfValue[] | string | number | null;
+type PdfValue = PdfDict | PdfRef | PdfName | PdfValue[] | string | number | boolean | null;
 
 interface PdfDict {
   kind: "dict";
@@ -49,10 +51,13 @@ interface ObjectLocation {
 /** Unpacked bytes per file. A 25 MB PDF of ordinary pages needs a small part of this. */
 const MAX_UNPACKED_BYTES = 32 * 1024 * 1024;
 const MAX_NESTING = 64;
+/** How far to look for what locks a file: a file says it once, or once per edit. */
+const MAX_LOCK_MENTIONS = 64;
+const MAX_LOCK_CHARS = 16 * 1024;
 const MAX_ACTION_CHAIN = 16;
 const MAX_FILE_NAME_CHARS = 4096;
 /** Characters read as file names, and as objects a script might start from. */
-const MAX_FILE_NAMES_TOTAL = 8 * 1024 * 1024;
+const MAX_FILE_NAMES_TOTAL = 4 * 1024 * 1024;
 const MAX_OBJECTS_TOTAL = 64 * 1024 * 1024;
 
 const SPACE = "\0\t\n\f\r ";
@@ -60,7 +65,7 @@ const NAME = /\/([^\0\t\n\f\r ()<>[\]{}/%]*)/g;
 const NAME_AT = new RegExp(NAME.source, "y");
 const REF_AT = /(\d{1,10})[\0\t\n\f\r ]+\d{1,10}[\0\t\n\f\r ]+R(?![^\0\t\n\f\r ()<>[\]{}/%])/y;
 const WORD_AT = /[^\0\t\n\f\r ()<>[\]{}/%]+/y;
-const OBJECT_START = /(\d{1,10})[\0\t\n\f\r ]+\d{1,10}[\0\t\n\f\r ]+obj/g;
+const OBJECT_START = /(\d{1,10})[\0\t\n\f\r ]+(\d{1,10})[\0\t\n\f\r ]+obj/g;
 const STREAM_KEYWORD = /endstream|stream[ \t]*(?:\r\n|\n|\r)/g;
 const OBJECT_STREAM_HEADER = /^[\d\0\t\n\f\r ]*$/;
 
@@ -74,6 +79,7 @@ const SCAN_NAMES = new Set([
   "EmbeddedFiles",
   "Encrypt",
 ]);
+const ENCRYPTION_NAMES = new Set(["Encrypt"]);
 const OBJECT_STREAM_NAMES = new Set(["ObjStm"]);
 const SCRIPT_TRIGGERS = new Set(["OpenAction", "AA"]);
 const FILE_NAME_KEYS = new Set(["F", "UF", "DOS", "Mac", "Unix"]);
@@ -182,6 +188,9 @@ function readValue(text: string, start: number, nesting = 0): { value: PdfValue;
   if (ref) return { value: { kind: "ref", id: Number(ref[1]) }, end: at + ref[0].length };
   const word = matchAt(WORD_AT, text, at);
   if (!word) throw new Error("PDF value could not be read");
+  if (word[0] === "true" || word[0] === "false") {
+    return { value: word[0] === "true", end: at + word[0].length };
+  }
   const number = Number(word[0]);
   return { value: Number.isNaN(number) ? null : number, end: at + word[0].length };
 }
@@ -205,36 +214,121 @@ function mentions(text: string, wanted: ReadonlySet<string>): number {
   return count;
 }
 
-/** The dictionary at the end of `region`, or null when it cannot be read. */
-function streamDictionary(region: string): Map<string, PdfValue> | null {
-  let at = -1;
-  for (const match of region.matchAll(OBJECT_START)) at = match.index + match[0].length;
-  if (at === -1) return null;
+interface StreamObject {
+  id: number;
+  generation: number;
+  dict: Map<string, PdfValue>;
+}
+
+/** The object whose dictionary ends `region`, or null when it cannot be read. */
+function streamObject(region: string): StreamObject | null {
+  let header: RegExpExecArray | null = null;
+  for (const match of region.matchAll(OBJECT_START)) header = match;
+  if (header === null) return null;
   try {
-    const { value } = readValue(region, at);
-    return isKind(value, "dict") ? value.entries : null;
+    const { value } = readValue(region, header.index + header[0].length);
+    return isKind(value, "dict")
+      ? { id: Number(header[1]), generation: Number(header[2]), dict: value.entries }
+      : null;
   } catch {
     return null;
   }
 }
 
-function unpack(data: Uint8Array, dict: Map<string, PdfValue>, budget: number): string | null {
-  if (budget <= 0) return null;
-  const stored = dict.get("Filter");
-  if (stored === undefined) return data.length > budget ? null : latin1(data);
-  const filters = Array.isArray(stored) ? stored : [stored];
-  if (filters.length !== 1 || nameOf(filters[0]) !== "FlateDecode") return null;
-  // A predictor rearranges the bytes. Nothing uses one on an object stream.
-  if (dict.has("DecodeParms")) return null;
+/** The last value named `wanted` that `accepts` takes. A name can turn up in packed bytes by chance. */
+function lastValue<T extends PdfValue>(
+  text: string,
+  wanted: string,
+  accepts: (value: PdfValue) => value is T,
+): T | null {
+  const ends: number[] = [];
+  for (const match of text.matchAll(NAME)) {
+    if (unescapeName(match[1]) === wanted) ends.push(match.index + match[0].length);
+  }
+  for (const end of ends.slice(-MAX_LOCK_MENTIONS).toReversed()) {
+    try {
+      const { value } = readValue(text.slice(end, end + MAX_LOCK_CHARS), 0);
+      if (accepts(value)) return value;
+    } catch {
+      // Not a value, so not the one the file means.
+    }
+  }
+  return null;
+}
+
+function isLock(value: PdfValue): value is PdfDict | PdfRef {
+  return isKind(value, "dict") || isKind(value, "ref");
+}
+
+function isFileId(value: PdfValue): value is string[] {
+  return Array.isArray(value) && typeof value[0] === "string";
+}
+
+/** How to read the streams of a locked file, or null when it is not locked or cannot be opened. */
+function streamDecrypter(text: string): StreamDecrypter | null {
   try {
-    return latin1(inflateSync(data, { maxOutputLength: budget }));
+    const lock = lastValue(text, "Encrypt", isLock);
+    const object = isKind(lock, "ref") ? locateObjects(text, []).get(lock.id)?.at(-1) : undefined;
+    const encrypt = object ? readValue(text, object.start).value : lock;
+    if (encrypt === null || !isKind(encrypt, "dict") || nameOf(encrypt.entries.get("Filter")) !== "Standard") return null;
+    const { entries } = encrypt;
+    const bytes = (value: PdfValue | undefined) => Buffer.from(typeof value === "string" ? value : "", "latin1");
+    const number = (key: string) => Number(entries.get(key) ?? 0);
+
+    const version = number("V");
+    let method: "RC4" | "AES" | "none" = "RC4";
+    if (version >= 4) {
+      const filterName = nameOf(entries.get("StmF")) ?? "Identity";
+      const filters = entries.get("CF");
+      const filter = isKind(filters, "dict") ? filters.entries.get(filterName) : undefined;
+      const algorithm = isKind(filter, "dict") ? nameOf(filter.entries.get("CFM")) : null;
+      if (filterName === "Identity") method = "none";
+      else if (algorithm === "AESV2" || algorithm === "AESV3") method = "AES";
+      else if (algorithm !== "V2") return null;
+    }
+    const fileId = lastValue(text, "ID", isFileId);
+    return openWithoutPassword({
+      version,
+      revision: number("R"),
+      keyBits: number("Length") || 40,
+      method,
+      ownerKey: bytes(entries.get("O")),
+      userKey: bytes(entries.get("U")),
+      sealedFileKey: bytes(entries.get("UE")),
+      permissions: number("P"),
+      isMetadataEncrypted: entries.get("EncryptMetadata") !== false,
+      fileId: bytes(fileId?.[0]),
+    });
+  } catch {
+    return null;
+  }
+}
+
+function unpack(read: () => Uint8Array, dict: Map<string, PdfValue>, budget: number): string | null {
+  if (budget <= 0) return null;
+  try {
+    const stored = dict.get("Filter");
+    if (stored === undefined) {
+      const data = read();
+      return data.length > budget ? null : latin1(data);
+    }
+    const filters = Array.isArray(stored) ? stored : [stored];
+    if (filters.length !== 1 || nameOf(filters[0]) !== "FlateDecode") return null;
+    // A predictor rearranges the bytes. Nothing uses one on an object stream.
+    if (dict.has("DecodeParms")) return null;
+    return latin1(inflateSync(read(), { maxOutputLength: budget }));
   } catch {
     return null;
   }
 }
 
 /** Every object stream, with null in place of one that could not be unpacked. */
-function* objectStreams(bytes: Uint8Array, text: string): Generator<ObjectStream | null> {
+function objectStreams(
+  bytes: Uint8Array,
+  text: string,
+  decrypt: StreamDecrypter | null,
+): (ObjectStream | null)[] {
+  const streams: (ObjectStream | null)[] = [];
   let budget = MAX_UNPACKED_BYTES;
   let regionStart = 0;
   for (const keyword of text.matchAll(STREAM_KEYWORD)) {
@@ -249,28 +343,32 @@ function* objectStreams(bytes: Uint8Array, text: string): Generator<ObjectStream
 
     const region = text.slice(regionStart, dictEnd);
     regionStart = start;
-    const dict = streamDictionary(region);
-    if (dict === null) {
-      if (mentions(region, OBJECT_STREAM_NAMES) > 0) yield null;
+    const object = streamObject(region);
+    if (object === null) {
+      if (mentions(region, OBJECT_STREAM_NAMES) > 0) streams.push(null);
       continue;
     }
+    const { dict } = object;
     if (nameOf(dict.get("Type")) !== "ObjStm" && !(dict.has("First") && dict.has("N"))) continue;
 
     const end = text.indexOf("endstream", start);
-    const unpacked = unpack(bytes.subarray(start, end === -1 ? bytes.length : end), dict, budget);
+    const stored = bytes.subarray(start, end === -1 ? bytes.length : end);
+    const unpacked = unpack(() => decrypt?.(stored, object.id, object.generation) ?? stored, dict, budget);
     const first = dict.get("First");
     if (unpacked === null || typeof first !== "number" || !OBJECT_STREAM_HEADER.test(unpacked.slice(0, first))) {
-      yield null;
+      streams.push(null);
       continue;
     }
     budget -= unpacked.length;
-    yield { text: unpacked, first };
+    streams.push({ text: unpacked, first });
   }
+  return streams;
 }
 
 export function readPdf(bytes: Uint8Array): PdfStructure {
   const text = latin1(bytes);
-  const streams = [...objectStreams(bytes, text)];
+  const decrypt = mentions(text, ENCRYPTION_NAMES) > 0 ? streamDecrypter(text) : null;
+  const streams = objectStreams(bytes, text, decrypt);
   const unpacked = streams.filter((stream) => stream !== null);
 
   const names = new Set<string>();
@@ -283,7 +381,8 @@ export function readPdf(bytes: Uint8Array): PdfStructure {
       if (!FILE_NAME_KEYS.has(name) || fileNameBudget <= 0) continue;
       const at = skipSpace(segment, match.index + match[0].length);
       const string = readString(segment.slice(at, at + MAX_FILE_NAME_CHARS), 0);
-      fileNameBudget -= string?.end ?? MAX_FILE_NAME_CHARS / 16;
+      const isUnended = string === null && (segment[at] === "(" || /^<[^<]/.test(segment.slice(at, at + 2)));
+      fileNameBudget -= string?.end ?? (isUnended ? MAX_FILE_NAME_CHARS : 1);
       // UTF-16 names carry a byte-order mark and a zero beside every plain letter.
       if (string) fileNames.push(string.value.replaceAll(/^þÿ|^ÿþ|\0/g, ""));
     }
@@ -292,7 +391,6 @@ export function readPdf(bytes: Uint8Array): PdfStructure {
   return {
     names,
     fileNames,
-    hasObjectStreams: streams.length > 0,
     isPartial:
       unpacked.length < streams.length ||
       mentions(text, OBJECT_STREAM_NAMES) > streams.length ||

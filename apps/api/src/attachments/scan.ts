@@ -333,9 +333,10 @@ function scanPdf(bytes: Uint8Array): ScanResult {
     );
   }
 
-  // Encryption leaves names readable, except inside object streams, and hides
-  // the names of embedded files. Only a file with one of those is held.
-  if (pdf.names.has("Encrypt") && (pdf.hasObjectStreams || hasEmbeddedFile)) {
+  // Most locked PDFs open without a password, and those have been read above.
+  // A real password hides the object streams, and any lock hides the names of
+  // embedded files.
+  if (pdf.names.has("Encrypt") && (pdf.isPartial || hasEmbeddedFile)) {
     return unscannable(
       "pdf_locked",
       "This PDF is locked, so we couldn't check what's inside and we're holding " +

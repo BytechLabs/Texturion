@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
 import { deflateRawSync, deflateSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
@@ -310,22 +311,30 @@ describe("PDF names and object streams", () => {
     }
   });
 
-  it("passes a locked PDF it can read, and HOLDS one it cannot", () => {
-    const locked = "9 0 obj << /Encrypt 8 0 R >> endobj";
-    expect(scanPdf(pdf(locked)).verdict).toBe("clean");
-    const result = scanPdf(packedPdf(["<< /Type /Catalog >>"], { outside: locked }));
-    expect(result.verdict).toBe("unscannable");
-    expect(result.reason).toBe("pdf_locked");
-    expect(scanPdf(pdf(`${locked} 1 0 obj << /Type /EmbeddedFile >> endobj`)).reason).toBe("pdf_locked");
+  it("reads a locked PDF that opens without a password, and HOLDS one that asks for it", () => {
+    const locked = (name: string) =>
+      scanPdf(new Uint8Array(readFileSync(new URL(`fixtures/locked-${name}.pdf`, import.meta.url))));
+    expect(locked("plain").verdict).toBe("clean");
+    for (const cipher of ["rc4", "aes128", "aes256"]) {
+      expect(locked(`${cipher}-script`).reason, cipher).toBe("pdf_auto_javascript");
+    }
+    expect(locked("with-password").verdict).toBe("unscannable");
+    expect(locked("with-password").reason).toBe("pdf_locked");
+  });
+
+  it("HOLDS a locked PDF with a file inside, whose name it cannot read", () => {
+    const lock = "9 0 obj << /Encrypt 8 0 R >> endobj";
+    expect(scanPdf(pdf(lock)).verdict).toBe("clean");
+    expect(scanPdf(pdf(`${lock} 1 0 obj << /Type /EmbeddedFile >> endobj`)).reason).toBe("pdf_locked");
   });
 
   it("stays quick on a large file made to be slow", () => {
-    for (const piece of ["/F(", "1 0 obj <<", "9", ">>stream\n", "/AA ", "% "]) {
+    for (const piece of ["/F(", "1 0 obj <<", "9", ">>stream\n", "/AA ", "% ", "/ID [(", "/Encrypt 1 0 R 1 0 obj <<"]) {
       const started = Date.now();
-      scanPdf(enc.encode(`%PDF-1.7\n/JS /AA ${piece.repeat(6_000_000 / piece.length)}`));
+      scanPdf(enc.encode(`%PDF-1.7\n/JS /AA /Encrypt ${piece.repeat(6_000_000 / piece.length)}`));
       expect(Date.now() - started, piece).toBeLessThan(10_000);
     }
-  });
+  }, 90_000);
 });
 
 describe("#317 scanAttachment — the boundaries", () => {
