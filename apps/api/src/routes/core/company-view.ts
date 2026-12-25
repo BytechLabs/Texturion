@@ -501,11 +501,10 @@ export async function loadCompanyView(
     : null;
   // A hosted number still waiting on its carrier shows the number asked for.
   const allNumbers = (
-    unwrap<unknown[]>(numbersRes, "phone_numbers lookup") as {
+    unwrap<unknown[]>(numbersRes, "phone_numbers lookup") as (NumberState & {
       id: string;
-      number_e164: string | null;
       requested_number_e164?: string | null;
-    }[]
+    })[]
   ).map(
     ({ requested_number_e164: requested, ...number }) => ({
       ...number,
@@ -530,7 +529,7 @@ export async function loadCompanyView(
   const brand = registrations.find((row) => row.kind === "brand");
   const campaign = registrations.find((row) => row.kind === "campaign");
   const needs_you = roleHasCapability(caller.role, "numbers.manage")
-    ? await companyNeedsYou(db, companyId, company, brand, campaign, numbers as NumberState[])
+    ? await companyNeedsYou(db, companyId, company, brand, campaign, numbers)
     : null;
 
   // #515: the money columns leave here only for a caller who holds
