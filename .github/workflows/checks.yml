@@ -176,6 +176,7 @@ jobs:
       - name: Build
         run: |
           xcodebuild build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             -project Loonext.xcodeproj \
             -scheme Loonext \
             -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -191,6 +192,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             -project Loonext.xcodeproj \
             -scheme Loonext \
             -destination "id=${{ steps.sim.outputs.udid }}" \
