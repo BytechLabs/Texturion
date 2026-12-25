@@ -76,15 +76,15 @@ class ActivityLineTest {
     fun `says why it came in and why it went to voicemail`() {
         assertEquals("Call came in", say(step("call_arrived", buildJsonObject { put("routing", "rang") })))
         assertEquals(
-            "Call came in · " + AppStrings.translate(null, "shell.callRoutingAfterHours"),
+            "Call came in. " + AppStrings.translate(null, "shell.callRoutingAfterHours"),
             say(step("call_arrived", buildJsonObject { put("routing", "after_hours") })),
         )
         assertEquals(
-            "Went to voicemail · " + AppStrings.translate(null, "shell.callEndedNoAnswerInTime"),
+            "Went to voicemail. " + AppStrings.translate(null, "shell.callEndedNoAnswerInTime"),
             say(step("call_voicemail", buildJsonObject { put("cause", "no_answer_in_time") })),
         )
         assertEquals(
-            "Went to voicemail · " + AppStrings.translate(null, "shell.callRoutingAfterHours"),
+            "Went to voicemail. " + AppStrings.translate(null, "shell.callRoutingAfterHours"),
             say(step("call_voicemail", buildJsonObject { put("cause", "after_hours") })),
         )
         assertEquals("Went to voicemail", say(step("call_voicemail", obj("cause" to JsonNull))))
@@ -93,7 +93,7 @@ class ActivityLineTest {
     @Test
     fun `says how long the call lasted and why it ended`() {
         assertEquals(
-            "Call ended · after 12s · " + AppStrings.translate(null, "shell.callEndedCallerHungUp"),
+            "Call ended, after 12s. " + AppStrings.translate(null, "shell.callEndedCallerHungUp"),
             say(step("call_ended", buildJsonObject { put("reason", "caller_hung_up"); put("seconds", 12) })),
         )
         assertEquals(
@@ -106,7 +106,7 @@ class ActivityLineTest {
     fun `an automated text says which automation sent it`() {
         fun text(payload: JsonObject) = item("text_out", payload, "message")
         assertEquals(
-            "Text sent automatically · Missed-call text",
+            "Text sent automatically. Missed-call text",
             say(text(buildJsonObject { put("automated", true); put("automation", "missed_call_text") })),
         )
         assertEquals(
@@ -115,7 +115,7 @@ class ActivityLineTest {
         )
         assertEquals("Text sent", say(text(buildJsonObject { put("automated", false) })))
         assertEquals(
-            "Texto envoyé automatiquement · Texto d’appel manqué",
+            "Texto envoyé automatiquement. Texto d’appel manqué",
             say(text(buildJsonObject { put("automated", true); put("automation", "missed_call_text") }), fr),
         )
     }
@@ -135,7 +135,7 @@ class ActivityLineTest {
             ),
         )
         assertTrue(line, line.contains("Incoming call, not answered"))
-        assertEquals(2, line.split(" · ").size)
+        assertEquals(2, line.split(", ").size)
     }
 
     @Test

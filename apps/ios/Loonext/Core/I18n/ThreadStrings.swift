@@ -254,7 +254,7 @@ enum ThreadStrings {
 
             // --- Pinned ----------------------------------------------------------
             "thread.pinned": "Pinned",
-            "thread.pinnedCount": "Pinned · {count}",
+            "thread.pinnedCount": "Pinned ({count})",
             "thread.pinnedJump": "Jump to pinned message",
             "thread.collapsePinned": "Collapse pinned",
             "thread.expandPinned": "Expand pinned",
@@ -271,7 +271,7 @@ enum ThreadStrings {
             "thread.messageSenderContact": "Contact",
             // #725: what stands where a teammate's name would on an automated text.
             "thread.sentAutomatically": "Sent automatically",
-            "thread.sentAutomaticallyBy": "Sent automatically · {automation}",
+            "thread.sentAutomaticallyBy": "Sent automatically: {automation}",
             "thread.automationAwayReply": "Away reply",
             "thread.automationHelpReply": "Help reply",
             "thread.automationOffRamp": "Moved-number reply",
@@ -287,9 +287,10 @@ enum ThreadStrings {
             "thread.hasTask": "Has a task",
             "thread.openTheTask": "Open the task",
             "thread.goToMessage": "Go to that message",
-            "thread.photoUnavailable": "Photo unavailable · tap to retry",
+            "thread.photoUnavailable": "Photo unavailable. Tap to retry.",
             "thread.copyText": "Copy text",
             "thread.done": "Done",
+            "thread.doneBy": "Done by {name}",
             "thread.retrySend": "Retry send",
             "thread.makeTask": "Make a task",
 
@@ -315,8 +316,8 @@ enum ThreadStrings {
             "thread.notesPlaceholder":
                 "Gate code, dog's name, preferred arrival window…",
             "thread.saveFailed": "Couldn't save. Check your connection.",
-            "thread.leadFromLine": "{name} · the number they called",
-            "thread.leadSaidSo": "{name} · somebody said so",
+            "thread.leadFromLine": "{name}, the number they called",
+            "thread.leadSaidSo": "{name}, somebody said so",
             "thread.leadAsk": "Not asked yet. Ask them how they heard about you.",
             "thread.addLeadSource": "Add a source",
             "thread.dontKnow": "Don't know",
@@ -455,7 +456,7 @@ enum ThreadStrings {
             "thread.noTemplates": "No saved replies yet. Add them in Settings.",
             "thread.nothingMatches": "Nothing matches.",
             "thread.templateHint":
-                "Type / in the composer to open these inline · shared with the crew",
+                "Type / in the composer to open these inline. They are shared with the crew.",
             "thread.searchTemplates": "Search templates…",
             "thread.insert": "Insert",
 
@@ -554,7 +555,7 @@ enum ThreadStrings {
             "thread.mergeBusinessName": "Your business name",
             "thread.mergeOurNumber": "The number they reply to",
             "thread.serverOnlyTokensNote": "The day and time fill in when you send.",
-            "thread.mmsSegments": "MMS · sent in {count} parts",
+            "thread.mmsSegments": "MMS, sent in {count} parts",
             "thread.sentInOnePart": "Sent in 1 part",
             "thread.sentInParts": "Sent in {count} parts",
             "thread.scheduledConfirm": "Sending {when}.",
@@ -678,7 +679,7 @@ enum ThreadStrings {
             "thread.reminderCancelled": "Reminder cancelled.",
             "thread.backInYourInbox": "Back in your inbox.",
             "thread.audioMessage": "Audio message",
-            "thread.audioUnavailable": "Audio unavailable · tap to retry",
+            "thread.audioUnavailable": "Audio unavailable. Tap to retry.",
             "thread.louPausedForBilling":
                 "Lou is paused while the subscription is sorted out. An owner can "
                 + "fix that in Billing.",
@@ -758,7 +759,7 @@ enum ThreadStrings {
             "thread.sysMissedCall": "Missed call",
             "thread.sysAnsweredBy": "Call answered by {name}",
             "thread.sysAnswered": "Call answered",
-            "thread.sysWithDuration": "{line} · {duration}",
+            "thread.sysWithDuration": "{line}, {duration}",
             "domain.catchUpSectionAsked": "What they asked",
             "domain.catchUpSectionWeSaid": "What we said",
             "domain.catchUpSectionOpen": "Still open",
@@ -1057,7 +1058,7 @@ enum ThreadStrings {
 
             // --- Pinned ----------------------------------------------------------
             "thread.pinned": "Épinglé",
-            "thread.pinnedCount": "Épinglés · {count}",
+            "thread.pinnedCount": "Épinglés ({count})",
             "thread.pinnedJump": "Aller au message épinglé",
             "thread.collapsePinned": "Réduire les épinglés",
             "thread.expandPinned": "Développer les épinglés",
@@ -1073,7 +1074,7 @@ enum ThreadStrings {
             "thread.messageAuthorPrefix": "{name} :",
             "thread.messageSenderContact": "Contact",
             "thread.sentAutomatically": "Envoyé automatiquement",
-            "thread.sentAutomaticallyBy": "Envoyé automatiquement · {automation}",
+            "thread.sentAutomaticallyBy": "Envoyé automatiquement : {automation}",
             "thread.automationAwayReply": "Réponse d’absence",
             "thread.automationHelpReply": "Réponse d’aide",
             "thread.automationOffRamp": "Réponse de numéro changé",
@@ -1089,9 +1090,10 @@ enum ThreadStrings {
             "thread.hasTask": "A une tâche",
             "thread.openTheTask": "Ouvrir la tâche",
             "thread.goToMessage": "Aller à ce message",
-            "thread.photoUnavailable": "Photo indisponible · touchez pour réessayer",
+            "thread.photoUnavailable": "Photo indisponible. Touchez pour réessayer.",
             "thread.copyText": "Copier le texte",
             "thread.done": "Fait",
+            "thread.doneBy": "Fait par {name}",
             "thread.retrySend": "Renvoyer",
             "thread.makeTask": "Créer une tâche",
 
@@ -1118,8 +1120,8 @@ enum ThreadStrings {
                 "Code de barrière, nom du chien, heure d'arrivée préférée…",
             "thread.saveFailed":
                 "Impossible d'enregistrer. Vérifiez votre connexion.",
-            "thread.leadFromLine": "{name} · la ligne qu'il a appelée",
-            "thread.leadSaidSo": "{name} · quelqu'un l'a indiqué",
+            "thread.leadFromLine": "{name}, la ligne qu'il a appelée",
+            "thread.leadSaidSo": "{name}, quelqu'un l'a indiqué",
             "thread.leadAsk": "Pas encore demandé. Demandez-lui comment il vous a connu.",
             "thread.addLeadSource": "Ajouter une source",
             "thread.dontKnow": "Je ne sais pas",
@@ -1264,7 +1266,7 @@ enum ThreadStrings {
             "thread.noTemplates": "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
             "thread.nothingMatches": "Aucun résultat.",
             "thread.templateHint":
-                "Tapez / dans la zone de rédaction pour les ouvrir · partagées avec "
+                "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec "
                 + "l'équipe",
             "thread.searchTemplates": "Rechercher des modèles…",
             "thread.insert": "Insérer",
@@ -1374,7 +1376,7 @@ enum ThreadStrings {
             "thread.mergeOurNumber": "Le numéro auquel il répond",
             "thread.serverOnlyTokensNote":
                 "Le jour et l'heure se remplissent à l'envoi.",
-            "thread.mmsSegments": "MMS · envoyé en {count} parties",
+            "thread.mmsSegments": "MMS, envoyé en {count} parties",
             "thread.sentInOnePart": "Envoyé en 1 partie",
             "thread.sentInParts": "Envoyé en {count} parties",
             "thread.scheduledConfirm": "Envoi {when}.",
@@ -1520,7 +1522,7 @@ enum ThreadStrings {
             "thread.reminderCancelled": "Rappel annulé.",
             "thread.backInYourInbox": "De retour dans votre boîte de réception.",
             "thread.audioMessage": "Message audio",
-            "thread.audioUnavailable": "Audio indisponible · touchez pour réessayer",
+            "thread.audioUnavailable": "Audio indisponible. Touchez pour réessayer.",
             "thread.louPausedForBilling":
                 "Lou est en pause le temps de régler l'abonnement. Un propriétaire "
                 + "peut corriger cela dans Facturation.",
@@ -1603,7 +1605,7 @@ enum ThreadStrings {
             "thread.sysMissedCall": "Appel manqué",
             "thread.sysAnsweredBy": "Appel répondu par {name}",
             "thread.sysAnswered": "Appel répondu",
-            "thread.sysWithDuration": "{line} · {duration}",
+            "thread.sysWithDuration": "{line}, {duration}",
             "domain.catchUpSectionAsked": "Ce que le client a demandé",
             "domain.catchUpSectionWeSaid": "Ce que votre équipe a répondu",
             "domain.catchUpSectionOpen": "Ce qui reste en suspens",

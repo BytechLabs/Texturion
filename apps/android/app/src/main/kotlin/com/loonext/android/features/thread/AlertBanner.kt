@@ -78,7 +78,7 @@ fun AlertBanner(
                 append(waiting)
                 val paged = alert.on_call_name
                 if (paged != null && alert.on_call_user_id != viewerId) {
-                    append(" · ")
+                    append(", ")
                     append(paged)
                     append(" was told first")
                 }

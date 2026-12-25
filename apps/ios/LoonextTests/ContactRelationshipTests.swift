@@ -19,13 +19,13 @@ final class ContactRelationshipTests: XCTestCase {
         (0, nil, nil),
         (nil, nil, nil),
         (0, "2026-03-04T10:00:00Z", nil),
-        (1, "2026-03-04T10:00:00Z", "Customer since March 2026 · 1 conversation"),
-        (7, "2026-03-04T10:00:00Z", "Customer since March 2026 · 7 conversations"),
-        (23, "2023-11-30T23:59:59Z", "Customer since November 2023 · 23 conversations"),
+        (1, "2026-03-04T10:00:00Z", "Customer since March 2026, 1 conversation"),
+        (7, "2026-03-04T10:00:00Z", "Customer since March 2026, 7 conversations"),
+        (23, "2023-11-30T23:59:59Z", "Customer since November 2023, 23 conversations"),
         (4, nil, "4 conversations"),
         (4, "not a timestamp", "4 conversations"),
-        (2, "2026-01-01T00:00:00Z", "Customer since January 2026 · 2 conversations"),
-        (2, "2026-12-31T23:59:59Z", "Customer since December 2026 · 2 conversations"),
+        (2, "2026-01-01T00:00:00Z", "Customer since January 2026, 2 conversations"),
+        (2, "2026-12-31T23:59:59Z", "Customer since December 2026, 2 conversations"),
     ]
 
     func testMatchesTheSharedTableCaseForCase() {

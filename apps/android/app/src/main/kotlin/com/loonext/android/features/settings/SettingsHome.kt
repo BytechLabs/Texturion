@@ -528,11 +528,7 @@ fun SettingsHome(
                             SettingsSection.BlockedNumbers -> BlockedNumbersSection(settingsScope)
                             SettingsSection.Devices -> DevicesSection(settingsScope)
                             SettingsSection.AuditLog -> AuditLogSection(settingsScope)
-                            SettingsSection.Help -> HelpSection(
-                                settingsScope,
-                                companyName = company.name,
-                                plan = company.plan,
-                            )
+                            SettingsSection.Help -> HelpSection(settingsScope)
 
                             SettingsSection.WhatsNew -> WhatsNewSection(
                                 settingsScope,
@@ -774,7 +770,7 @@ private fun IdentitySummary(name: String, workspace: String, role: String?, modi
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(role?.let { roleLabelIn(locale, it) }, workspace).joinToString(" · "),
+                listOfNotNull(role?.let { roleLabelIn(locale, it) }, workspace).joinToString(", "),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.55f),
                 maxLines = 2,

@@ -98,7 +98,7 @@ export const settingsEn = {
    */
   offerComeBackOnStarter: "Come back on Starter",
   offerGetHelp: "Get help",
-  offerMissingBody: "If the thing you needed is not here, the fastest way to change that is to tell us what it was. We answer {when}. {promise}",
+  offerMissingBody: "If the thing you needed is not here, the fastest way to change that is to tell us what it was. {promise}",
   offerMissingHeading: "Tell us what was missing",
   offerPausedSeasonalBody: "Your number and your whole message history are held for as long as you stay paused. Nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
   offerPausedSeasonalHeading: "Your plan is already paused, and that hold has no deadline",
@@ -118,34 +118,17 @@ export const settingsEn = {
   planSwitchToStarter: "Switch to Starter",
 
 
-  /*
-   * #228 — the words packages/shared/src/support.ts names.
-   *
-   * Both phones have had these since #228 reached them; the web called the
-   * shared function and rendered whatever English came back. The keys are the
-   * phones' own, so one wording change lands on three clients.
-   *
-   * The SITUATION keys are read twice and in two languages on purpose: in the
-   * mail body they are the reader's, and in the subject line they are always
-   * English, because a subject is the inbox's index and one failure reported
-   * from Montreal and from Calgary has to arrive under one heading. See
-   * supportSubjectFor.
-   */
-  helpResponseTime: "within two business days, usually sooner",
-  helpFixPromise: "If you tell us something's broken, we write back when it's fixed, not just when we've read it.",
-  supportBodyLeadIn: "The details below help us look this up. Please leave them in.",
-  supportBodyErrors: "Recent errors on this device (newest first):",
-  supportSubjectDefault: "Help with my Loonext workspace",
-  supportSubjectIdea: "Idea for Loonext",
-  supportSituationRegistrationPending: "US registration is pending approval",
-  supportSituationRegistrationSuspended: "the carrier suspended our US registration",
-  supportSituationUsTextingOff: "US texting is off for this workspace",
-  supportSituationUsageCap: "sending is paused at the spending cap",
-  supportSituationSubscription: "the subscription is not active",
-  supportSituationOptedOut: "this customer is opted out",
-  supportSituationOptOutHint: "an opt-out was detected in the conversation",
-  supportSituationNumberAccess: "I do not have texting access to this number",
-  supportSituationReadOnly: "I have view-only access",
+  /* Help. The phones use the same keys. */
+  helpFixPromise: "If something's broken, we write again when it's fixed.",
+  helpMessageTitle: "Send us a message",
+  helpMessageHint: "A problem, a question or an idea. If it's about one text or call, add the customer's number.",
+  helpReportHint: "Add anything that helps us, such as the customer's number. You can also send it as it is.",
+  helpSend: "Send message",
+  helpSending: "Sending…",
+  helpSent: "Message sent. We'll reply to {email}.",
+  helpReplyPromise: "We reply by email.",
+  helpAttached: "Your app version and any recent errors are sent with your message.",
+  helpEmailPhoto: "To send a photo, write to",
   helpFaqUsSendQ: "Why won't my text to a US number send?",
   helpFaqUsSendA: "US carriers require every business number to be registered before it can text US phones. Approval usually takes 3 to 7 business days, and there is nothing to do while it runs. Calls to US numbers work the whole time, and Canadian texts are unaffected.",
   helpFaqPendingQ: "What does “registration pending” actually mean?",
@@ -153,7 +136,7 @@ export const settingsEn = {
   helpFaqStoppedQ: "Why did my number stop sending after it was working?",
   helpFaqStoppedA: "Two things do that. A carrier can suspend an approved registration, which we are told about and act on without you doing anything. Or your workspace has hit the spending cap the owner set, which is protection rather than a quota and an owner can raise it in Settings.",
   helpFaqNotGotQ: "A customer says they never got my text. What now?",
-  helpFaqNotGotA: "Check whether they ever texted STOP: a carrier opt-out blocks us and only the customer can lift it, by texting START. If that is not it, email us the customer's number and roughly when you sent it, and we can trace the message with the carrier.",
+  helpFaqNotGotA: "Check whether they ever texted STOP: a carrier opt-out blocks us and only the customer can lift it, by texting START. If that is not it, send us the customer's number and roughly when you sent it, and we can trace the message with the carrier.",
   helpFaqPortQ: "How long does moving my existing number take?",
   portTransferWindow: "Your number keeps working with your current carrier during the transfer, which usually takes a few business days to about two weeks in the US and is often faster in Canada.",
 
@@ -758,7 +741,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   offerComeBackOnStarter: "Revenir sur Starter",
   offerGetHelp: "Obtenir de l'aide",
-  offerMissingBody: "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. Nous répondons {when}. {promise}",
+  offerMissingBody: "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
   offerMissingHeading: "Dites-nous ce qui manquait",
   offerPausedSeasonalBody: "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
   offerPausedSeasonalHeading: "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
@@ -778,21 +761,16 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planSwitchToStarter: "Passer à Starter",
 
 
-  helpResponseTime: "dans les deux jours ouvrables, généralement plus tôt",
-  helpFixPromise: "Si vous nous signalez un problème, nous vous réécrivons quand il est corrigé, pas seulement quand nous l'avons lu.",
-  supportBodyLeadIn: "Les renseignements ci-dessous nous aident à retrouver votre dossier. Laissez-les dans le message.",
-  supportBodyErrors: "Erreurs récentes sur cet appareil (les plus récentes d'abord) :",
-  supportSubjectDefault: "Aide avec mon espace de travail Loonext",
-  supportSubjectIdea: "Idée pour Loonext",
-  supportSituationRegistrationPending: "l'inscription américaine est en attente d'approbation",
-  supportSituationRegistrationSuspended: "le fournisseur a suspendu notre inscription américaine",
-  supportSituationUsTextingOff: "les textos américains sont désactivés pour cet espace de travail",
-  supportSituationUsageCap: "l'envoi est suspendu au plafond de dépenses",
-  supportSituationSubscription: "l'abonnement n'est pas actif",
-  supportSituationOptedOut: "ce client s'est désabonné",
-  supportSituationOptOutHint: "un désabonnement a été détecté dans la conversation",
-  supportSituationNumberAccess: "je n'ai pas accès aux textos de ce numéro",
-  supportSituationReadOnly: "j'ai un accès en lecture seule",
+  helpFixPromise: "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est corrigé.",
+  helpMessageTitle: "Envoyez-nous un message",
+  helpMessageHint: "Un problème, une question ou une idée. S'il s'agit d'un seul texto ou appel, ajoutez le numéro du client.",
+  helpReportHint: "Ajoutez tout ce qui peut nous aider, comme le numéro du client. Vous pouvez aussi l'envoyer tel quel.",
+  helpSend: "Envoyer le message",
+  helpSending: "Envoi…",
+  helpSent: "Message envoyé. Nous répondrons à {email}.",
+  helpReplyPromise: "Nous répondons par courriel.",
+  helpAttached: "La version de votre application et les erreurs récentes sont envoyées avec votre message.",
+  helpEmailPhoto: "Pour envoyer une photo, écrivez à",
   helpFaqUsSendQ: "Pourquoi mon texto vers un numéro américain ne part-il pas ?",
   helpFaqUsSendA: "Les fournisseurs américains exigent que chaque numéro d'entreprise soit inscrit avant de pouvoir texter des téléphones américains. L'approbation prend habituellement de 3 à 7 jours ouvrables, et il n'y a rien à faire pendant ce temps. Les appels vers les numéros américains fonctionnent tout du long, et les textos canadiens ne sont pas touchés.",
   helpFaqPendingQ: "Que veut dire « inscription en attente », au juste ?",
@@ -800,7 +778,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   helpFaqStoppedQ: "Pourquoi mon numéro a-t-il cessé d'envoyer après avoir fonctionné ?",
   helpFaqStoppedA: "Deux choses causent cela. Un fournisseur peut suspendre une inscription approuvée ; on nous en avise et nous agissons sans que vous ayez rien à faire. Ou votre espace de travail a atteint le plafond de dépenses fixé par le propriétaire, qui est une protection plutôt qu'un quota et qu'un propriétaire peut relever dans les paramètres.",
   helpFaqNotGotQ: "Un client dit qu'il n'a jamais reçu mon texto. Que faire ?",
-  helpFaqNotGotA: "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le fournisseur nous bloque et seul le client peut le lever, en textant START. Si ce n'est pas cela, écrivez-nous le numéro du client et le moment approximatif de l'envoi, et nous pourrons retracer le message avec le fournisseur.",
+  helpFaqNotGotA: "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le fournisseur nous bloque et seul le client peut le lever, en textant START. Si ce n'est pas cela, envoyez-nous le numéro du client et le moment approximatif de l'envoi, et nous pourrons retracer le message avec le fournisseur.",
   helpFaqPortQ: "Combien de temps prend le transfert de mon numéro actuel ?",
   portTransferWindow: "Votre numéro continue de fonctionner chez votre fournisseur actuel pendant le transfert, qui prend généralement de quelques jours ouvrables à environ deux semaines aux États-Unis et se fait souvent plus rapidement au Canada.",
 

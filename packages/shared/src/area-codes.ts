@@ -66,7 +66,7 @@ function toHint(
     country: entry.country,
     region: entry.region,
     regionName: name,
-    label: `(${code}) · ${name}`,
+    label: `(${code}) ${name}`,
   };
 }
 

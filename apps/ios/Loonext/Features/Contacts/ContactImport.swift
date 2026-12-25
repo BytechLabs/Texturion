@@ -333,7 +333,7 @@ enum ContactImportKind {
     /// allowed to be, said before it is sent rather than after it is refused.
     var limitsLine: String {
         let unit = self == .csv ? "rows" : "cards"
-        return label + " · up to \(maxRecords.formatted()) " + unit
+        return label + ", up to \(maxRecords.formatted()) " + unit
             + ", " + ContactImport.megabytes(maxBytes)
     }
 
@@ -384,7 +384,7 @@ extension ImportResult {
             "\(imported) imported",
             "\(updated) updated",
             "\(skipped) skipped",
-        ].joined(separator: " · ")
+        ].joined(separator: ", ")
     }
 }
 

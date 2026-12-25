@@ -2429,7 +2429,7 @@ private struct WinbackNote: View {
                 let facts = planFacts(paused.resume_plan, .usd)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
-                        Text(facts.map { "\($0.name) · paused" } ?? "Paused")
+                        Text(facts.map { "\($0.name), paused" } ?? "Paused")
                             .font(.golos(20, weight: .semibold))
                         StatusPill(label: "Paused", tone: .neutral)
                     }
@@ -2437,7 +2437,7 @@ private struct WinbackNote: View {
                     ForEach(
                         pausedStateLines(price: pausedMonthlyPrice(paused)), id: \.self
                     ) { line in
-                        Text("· \(line)")
+                        Text(line)
                             .font(.golos(13))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

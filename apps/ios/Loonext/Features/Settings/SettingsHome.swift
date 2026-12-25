@@ -540,7 +540,7 @@ struct SettingsHome: View {
 
     private func roleLine(_ company: CompanyView) -> String {
         if let role, !role.isEmpty {
-            return "\(roleLabel(role, appLocale)) · \(company.name)"
+            return "\(roleLabel(role, appLocale)), \(company.name)"
         }
         return company.name
     }
@@ -643,7 +643,7 @@ struct SettingsHome: View {
                 case .auditLog:
                     AuditLogSectionView(scope: scope)
                 case .help:
-                    HelpSectionView(scope: scope, company: company)
+                    HelpSectionView(scope: scope)
                 case .whatsNew:
                     WhatsNewSectionView(joinedAt: company.created_at)
                 case .webhooks:

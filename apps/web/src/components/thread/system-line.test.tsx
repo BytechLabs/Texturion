@@ -40,7 +40,7 @@ describe("eventSentence — #129 call lines", () => {
         event("call_completed", { outcome: "answered", forward_seconds: 272 }),
         noMember,
       ),
-    ).toBe("Call answered · 4m 32s");
+    ).toBe("Call answered, 4m 32s");
   });
 
   it("narrates an answered call without a duration plainly", () => {
@@ -66,7 +66,7 @@ describe("eventSentence — #129 call lines", () => {
         }),
         named,
       ),
-    ).toBe("Call answered by Sam Ortiz · 4m 32s");
+    ).toBe("Call answered by Sam Ortiz, 4m 32s");
   });
 
   it("falls back to the bare line when the answerer cannot be named", () => {
@@ -116,7 +116,7 @@ describe("eventSentence — #129 call lines", () => {
         }),
         noMember,
       ),
-    ).toBe("You called · 3m 12s");
+    ).toBe("You called, 3m 12s");
     expect(
       eventSentence(
         event("call_completed", {
