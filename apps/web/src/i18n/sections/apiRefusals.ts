@@ -131,6 +131,7 @@ export const apiRefusalsEn = {
     "Your workspace's file storage is full. Delete files you don't need, then delete them forever from the Trash. Contact support if you need more room.",
   uploadNeedsPlan:
     "Adding files needs an active plan. An owner can restart it in billing.",
+  exportsTooFast: "Too many exports in a row. Wait a minute and try again.",
   uploadsTooFast:
     "Too many files at once. Wait a minute and add the rest.",
   contactNumberNotFound: "No such contact number.",
@@ -324,6 +325,7 @@ export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
     "L'espace de stockage de vos fichiers est plein. Supprimez les fichiers inutiles, puis supprimez-les définitivement de la corbeille. Écrivez au soutien s'il vous faut plus d'espace.",
   uploadNeedsPlan:
     "Il faut un forfait actif pour ajouter des fichiers. Un propriétaire peut le réactiver dans la facturation.",
+  exportsTooFast: "Trop d'exportations de suite. Attendez une minute, puis réessayez.",
   uploadsTooFast:
     "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
   contactNumberNotFound: "Ce numéro ne figure pas dans cette fiche de contact.",

@@ -111,7 +111,8 @@ object ScheduledSend {
         // destroy a workspace's scheduled work.
         "subscription_inactive", "workspace_paused", "registration_pending",
         "service_unavailable", "calendar_unverified", "customer_replied",
-        "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved" -> true
+        "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved",
+        "author_lost_access" -> true
         else -> false
     }
 

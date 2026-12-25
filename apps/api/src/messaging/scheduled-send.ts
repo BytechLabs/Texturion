@@ -587,17 +587,18 @@ async function expireStale(
 }
 
 /**
- * Close every waiting text whose author left the team or may no longer text from that
- * line, and say so. Closing them here, and not only when each comes due, means the
- * team hears about it the same minute, with time to schedule the text again.
+ * Hold every waiting text whose author left the team or may no longer text from that
+ * line, and say so. Holding them here, and not only when each comes due, means the team
+ * hears about it the same minute, with time to take the text over.
  */
-async function closeTextsWithoutAuthor(env: Env, db: SupabaseClient): Promise<number> {
-  const closed = unwrap<ScheduledRow[]>(
-    await db.rpc("api_close_scheduled_texts_without_author", { p_limit: SCAN_LIMIT }),
-    "close scheduled texts without their author",
+async function holdTextsWithoutAuthor(env: Env, db: SupabaseClient): Promise<number> {
+  const held = unwrap<ScheduledRow[]>(
+    await db.rpc("api_hold_scheduled_texts_without_author", { p_limit: SCAN_LIMIT }),
+    "hold scheduled texts without their author",
   );
-  for (const row of closed) {
-    // The row is closed and will not come back, so a failed notice must not stop the run.
+  for (const row of held) {
+    // The row is already held and will not come back, so a failed notice must not stop
+    // the run.
     try {
       await disclose(env, db, row, "author_lost_access");
     } catch (error) {
@@ -606,7 +607,7 @@ async function closeTextsWithoutAuthor(env: Env, db: SupabaseClient): Promise<nu
       });
     }
   }
-  return closed.length;
+  return held.length;
 }
 
 export async function runScheduledSendJob(
@@ -616,8 +617,8 @@ export async function runScheduledSendJob(
 ): Promise<ScheduledSendSummary> {
   const summary: ScheduledSendSummary = {
     sent: 0,
-    held: 0,
-    failed: await closeTextsWithoutAuthor(env, db),
+    held: await holdTextsWithoutAuthor(env, db),
+    failed: 0,
     expired: await expireStale(env, db, now),
   };
 

@@ -363,6 +363,7 @@ scheduledMessageRoutes.patch(
     const existing = unwrapOptional<{
       status: string;
       conversation_id: string;
+      created_by: string;
       conversations: {
         phone_number_id: string | null;
         contact_phone_e164: string | null;
@@ -372,7 +373,7 @@ scheduledMessageRoutes.patch(
       await db
         .from("scheduled_messages")
         .select(
-          "status,conversation_id," +
+          "status,conversation_id,created_by," +
             "conversations(phone_number_id,contact_phone_e164,contacts(timezone))",
         )
         .eq("id", id)
@@ -462,6 +463,20 @@ scheduledMessageRoutes.patch(
       patch.held_reason_key = null;
       patch.held_at = null;
       patch.next_attempt_at = null;
+      // A text needs an author who may text from this line. When the first one can
+      // no longer do that, the person who picks the new time takes it over.
+      const userId = c.get("userId");
+      if (existing.created_by !== userId) {
+        const authorMayText = unwrap<boolean>(
+          await db.rpc("member_may_text_from", {
+            p_company_id: companyId,
+            p_user_id: existing.created_by,
+            p_phone_number_id: existing.conversations?.phone_number_id ?? null,
+          }),
+          "scheduled text author lookup",
+        );
+        if (!authorMayText) patch.created_by = userId;
+      }
     }
 
     const updated = unwrap<Record<string, unknown>[]>(

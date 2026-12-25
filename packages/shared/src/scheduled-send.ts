@@ -138,11 +138,12 @@ export const SCHEDULED_HOLD_REASONS = {
 
   /**
    * The person who wrote it left the team, or may no longer text from this line. It
-   * goes out in their name, so it does not go out without them. Terminal: a teammate
-   * who still wants it sent schedules it again as themselves.
+   * goes out in their name, so it does not go out without them. Held, so it stays on
+   * the list with its reason: a teammate who changes the time sends it as themselves,
+   * and it goes as planned if the author gets the line back.
    */
   author_lost_access:
-    "The person who scheduled this can no longer text from this number, so it was not sent.",
+    "The person who scheduled this can no longer text from this number. Change the time to send it yourself.",
 } as const;
 
 export type ScheduledHoldReason = keyof typeof SCHEDULED_HOLD_REASONS;
@@ -242,6 +243,7 @@ export function scheduledReasonRecovers(reason: ScheduledHoldReason): boolean {
     reason === "quiet_hours" ||
     reason === "opt_out_unresolved" ||
     reason === "calendar_unverified" ||
+    reason === "author_lost_access" ||
     reason === "customer_replied"
   );
 }

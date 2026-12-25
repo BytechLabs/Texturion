@@ -3,7 +3,7 @@
  * conventions). Everything here throws ApiError so the app-level onError hook
  * renders the stable `{ error: { code, message } }` envelope.
  */
-import type { Context } from "hono";
+import type { Context, Next } from "hono";
 import { z } from "zod";
 
 import { ApiError } from "../../http/errors";
@@ -132,6 +132,12 @@ export function assertBodyWithinLimit(c: Context, maxBytes: number): void {
 
 export function assertJsonBodyWithinLimit(c: Context): void {
   if (!requestsWithOwnLimit.has(c.req.raw)) assertBodyWithinLimit(c, MAX_JSON_BODY_BYTES);
+}
+
+/** `assertJsonBodyWithinLimit` for every route under a path. */
+export async function limitJsonBody(c: Context, next: Next): Promise<void> {
+  assertJsonBodyWithinLimit(c);
+  await next();
 }
 
 function bodyTooLarge(maxBytes: number): ApiError {

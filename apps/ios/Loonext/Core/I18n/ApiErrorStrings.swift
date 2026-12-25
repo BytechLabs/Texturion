@@ -277,6 +277,8 @@ enum ApiErrorStrings {
                 "Your workspace's file storage is full. Delete files you don't need, then delete them forever from the Trash. Contact support if you need more room.",
             "apiRefusals.uploadNeedsPlan":
                 "Adding files needs an active plan. An owner can restart it in billing.",
+            "apiRefusals.exportsTooFast":
+                "Too many exports in a row. Wait a minute and try again.",
             "apiRefusals.uploadsTooFast":
                 "Too many files at once. Wait a minute and add the rest.",
             "apiRefusals.contactNumberNotFound":
@@ -663,6 +665,8 @@ enum ApiErrorStrings {
                 "L'espace de stockage de vos fichiers est plein. Supprimez les fichiers inutiles, puis supprimez-les définitivement de la corbeille. Écrivez au soutien s'il vous faut plus d'espace.",
             "apiRefusals.uploadNeedsPlan":
                 "Il faut un forfait actif pour ajouter des fichiers. Un propriétaire peut le réactiver dans la facturation.",
+            "apiRefusals.exportsTooFast":
+                "Trop d'exportations de suite. Attendez une minute, puis réessayez.",
             "apiRefusals.uploadsTooFast":
                 "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
             "apiRefusals.contactNumberNotFound":

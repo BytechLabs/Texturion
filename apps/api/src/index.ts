@@ -77,6 +77,7 @@ import { attachmentsRoutes } from "./routes/attachments";
 import { areaCodesRoutes } from "./routes/area-codes";
 import { availableNumbersRoutes } from "./routes/available-numbers";
 import { billingRoutes } from "./routes/billing";
+import { limitJsonBody } from "./routes/core/http";
 import { callsRoutes } from "./routes/calls";
 import { liveCallsRoutes } from "./routes/live-calls";
 import { webrtcRoutes } from "./routes/webrtc";
@@ -245,6 +246,15 @@ app.use("*", databasePressure(allowedOriginsOf));
 app.use("*", securityHeaders());
 
 /**
+ * Public pages, webhooks and the public API take small bodies only, and some read them
+ * without the shared JSON parser. /v1 routes set their own limit, because some take
+ * files.
+ */
+app.use("*", (c, next) =>
+  c.req.path.startsWith("/v1/") ? next() : limitJsonBody(c, next),
+);
+
+/**
  * /v1 middleware chain (SPEC §7, §10), in exactly this order:
  *
  *   1. CORS      — exact origin from APP_ORIGIN only, enumerated methods and
@@ -283,6 +293,7 @@ const v1Cors = cors({
 app.use("/v1/*", v1Cors);
 app.use("/v1/*", jwtAuth());
 app.use("/v1/*", companyContext());
+app.use("/v1/billing/*", limitJsonBody);
 
 app.get("/health", (c) => {
   // A misconfigured Worker must fail loudly, not serve a healthy-looking 200.

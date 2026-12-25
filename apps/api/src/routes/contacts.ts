@@ -556,7 +556,9 @@ async function assertExportWithinRateLimit(
     env.CONTACT_EXPORT_RATE_LIMITER?.limit({ key: `contact-export:${companyId}` }),
   ]);
   if (answers.some((answer) => answer?.success === false)) {
-    throw new ApiError("rate_limited", "Too many exports in a row. Wait a minute and try again.");
+    throw new ApiError("rate_limited", "Too many exports in a row. Wait a minute and try again.", {
+      key: "apiRefusals.exportsTooFast",
+    });
   }
 }
 

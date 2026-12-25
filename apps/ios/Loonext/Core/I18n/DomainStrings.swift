@@ -415,7 +415,7 @@ enum DomainStrings {
             "domain.scheduledHoldJobUnscheduled":
                 "That task is no longer booked, so this reminder was not sent.",
             "domain.scheduledHoldAuthorLostAccess":
-                "The person who scheduled this can no longer text from this number, so it was not sent.",
+                "The person who scheduled this can no longer text from this number. Change the time to send it yourself.",
             "domain.scheduledPickerReassurance":
                 "You can change or cancel it any time before it goes.",
             "domain.scheduledQuietHoursChoice":
@@ -923,7 +923,7 @@ enum DomainStrings {
             "domain.scheduledHoldJobUnscheduled":
                 "Cette tâche n'est plus prévue, alors ce rappel n'a pas été envoyé.",
             "domain.scheduledHoldAuthorLostAccess":
-                "La personne qui a programmé ceci ne peut plus texter depuis ce numéro, alors le message n'a pas été envoyé.",
+                "La personne qui a programmé ceci ne peut plus texter depuis ce numéro. Changez l'heure pour l'envoyer vous-même.",
             "domain.scheduledPickerReassurance":
                 "Vous pouvez le modifier ou l'annuler à tout moment avant l'envoi.",
             "domain.scheduledQuietHoursChoice":

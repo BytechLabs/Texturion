@@ -149,21 +149,6 @@ declare
   updated text;
 begin
   for edit in select * from (values
-    ('public.api_list_trash(uuid,integer,timestamptz,uuid,uuid[])',
-     'with items as (',
-     $list$with items as (
-    select 'file'::text as kind, f.id, f.trashed_at as deleted_at,
-           f.deleted_by_user_id as deleted_by,
-           jsonb_build_object(
-             'contact_name', f.contact_name,
-             'contact_phone', f.contact_phone,
-             'file_name', f.file_name,
-             'content_type', f.content_type,
-             'size_bytes', f.size_bytes) as detail
-      from public.trashed_files(p_company_id) f
-     where p_hidden_number_ids is null or f.phone_number_id is null
-        or not (f.phone_number_id = any (p_hidden_number_ids))
-    union all$list$),
     ('public.api_trash_due(integer)',
      'with due as (',
      $due$with due as (
@@ -198,6 +183,45 @@ begin
     execute updated;
   end loop;
 end $migration$;
+
+-- The list names files only when asked, so an app from before files could be in the
+-- Trash never gets a kind of item it does not know.
+do $migration$
+declare
+  definition text := pg_get_functiondef(
+    'public.api_list_trash(uuid,integer,timestamptz,uuid,uuid[])'::regprocedure);
+  signature constant text := 'p_hidden_number_ids uuid[] DEFAULT NULL::uuid[])';
+  first_arm constant text := 'with items as (';
+begin
+  if strpos(definition, signature) = 0 or strpos(definition, first_arm) = 0 then
+    raise exception 'The Trash list changed, so files could not be added to it';
+  end if;
+  definition := replace(definition, signature,
+    'p_hidden_number_ids uuid[] DEFAULT NULL::uuid[], p_include_files boolean DEFAULT false)');
+  definition := replace(definition, first_arm, $list$with items as (
+    select 'file'::text as kind, f.id, f.trashed_at as deleted_at,
+           f.deleted_by_user_id as deleted_by,
+           jsonb_build_object(
+             'contact_name', f.contact_name,
+             'contact_phone', f.contact_phone,
+             'file_name', f.file_name,
+             'content_type', f.content_type,
+             'size_bytes', f.size_bytes) as detail
+      from public.trashed_files(p_company_id) f
+     where p_include_files
+       and (p_hidden_number_ids is null or f.phone_number_id is null
+            or not (f.phone_number_id = any (p_hidden_number_ids)))
+    union all$list$);
+  drop function public.api_list_trash(uuid, integer, timestamptz, uuid, uuid[]);
+  execute definition;
+end $migration$;
+
+revoke execute on function
+  public.api_list_trash(uuid, integer, timestamptz, uuid, uuid[], boolean)
+  from public, anon, authenticated;
+grant execute on function
+  public.api_list_trash(uuid, integer, timestamptz, uuid, uuid[], boolean)
+  to service_role;
 
 -- A stored file is in use while any restorable row points at it.
 create or replace function public.api_attachment_paths_in_use(p_paths text[])
