@@ -188,29 +188,9 @@ export const appShellEn = {
 
   // ── Settings › Numbers ────────────────────────────────────────────────────
   numbersTitle: "Numbers",
-  numbersDescription:
-    "The numbers your customers text, and your carrier registration.",
   numbersLoading: "Loading numbers",
   numbersNoneYet:
     "No number yet. It's created automatically when your subscription starts.",
-  /*
-   * Why an extra number cannot be bought when there is no plan at all.
-   *
-   * The other reasons come back from `extraNumberBlockedReason` in
-   * @loonext/shared, which the phones hand-port and which no catalogue owns
-   * yet — so a French owner who hits one of THOSE still reads English. This
-   * one is ours and is translated; the rest move when the shared strings do.
-   */
-  numbersNoPlanYet: "No plan yet.",
-  numbersExtraPaid:
-    "An extra number is {price}/mo, billed to your subscription today. Your " +
-    "monthly message allowance is shared across all your numbers — an extra " +
-    "number doesn't add messages.",
-  numbersFirstIncluded:
-    "Choose the number your customers will text — it's included in your plan, " +
-    "at no extra cost.",
-  numbersProSecond:
-    "Pro includes a second number, handy for a second crew or service area.",
 
   // ── Settings › What's new ─────────────────────────────────────────────────
   whatsNewTitle: "What's new",
@@ -474,7 +454,7 @@ export const appShellEn = {
   callingLoading: "Loading calling settings",
   emergencyCallingDisclosure: "Loonext does not provide 911 or E911. Use a mobile phone or landline to call emergency services.",
   callingHostedOnly:
-    "Calls to your text-enabled landline stay with your carrier. These settings apply once " +
+    "Calls to your landline stay with your carrier. These settings apply once " +
     "you add or transfer a Loonext number.",
   mctbTitle: "Missed calls",
   mctbEnabledLabel: "Text back missed calls",
@@ -1000,24 +980,10 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Numéros ──────────────────────────────────────────────────
   numbersTitle: "Numéros",
-  numbersDescription:
-    "Les numéros auxquels vos clients textent, et votre inscription auprès " +
-    "des fournisseurs.",
   numbersLoading: "Chargement des numéros",
   numbersNoneYet:
     "Aucun numéro pour l'instant. Il est créé automatiquement au début de " +
     "votre abonnement.",
-  numbersNoPlanYet: "Aucun forfait pour l'instant.",
-  numbersExtraPaid:
-    "Un numéro supplémentaire coûte {price}/mois, facturé à votre abonnement " +
-    "aujourd'hui. Votre quota mensuel de messages est partagé entre tous vos " +
-    "numéros — un numéro de plus n'ajoute pas de messages.",
-  numbersFirstIncluded:
-    "Choisissez le numéro auquel vos clients texteront — il est inclus dans " +
-    "votre forfait, sans frais supplémentaires.",
-  numbersProSecond:
-    "Pro inclut un deuxième numéro, pratique pour une deuxième équipe ou un " +
-    "autre secteur.",
 
   // ── Paramètres › Nouveautés ───────────────────────────────────────────────
   whatsNewTitle: "Nouveautés",

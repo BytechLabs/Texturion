@@ -75,11 +75,11 @@ struct NumberHoursSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "settingsMore.numberHoursTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) { onDismiss() }
                         .disabled(pending)
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(
                         AppStrings.translate(
                             appLocale,

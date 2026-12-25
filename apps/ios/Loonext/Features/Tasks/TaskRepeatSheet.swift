@@ -80,10 +80,10 @@ struct TaskRepeatSheet: View {
             .navigationTitle(text("contactsTasks.repeat"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(text("common.cancel")) { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(text("common.save")) {
                         onSave(draft)
                         dismiss()

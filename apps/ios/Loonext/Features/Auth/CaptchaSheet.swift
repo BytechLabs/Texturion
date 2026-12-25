@@ -51,7 +51,7 @@ struct CaptchaSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "shell.captchaTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) {
                         onResult(nil)
                     }

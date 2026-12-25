@@ -17,10 +17,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The upload routes accept exactly these types, up to 10 MB each. */
-private val ACCEPTED_MIME_TYPES = arrayOf("application/pdf", "image/png", "image/jpeg")
+private const val MEGABYTE = 1024L * 1024
 
-private const val MAX_DOCUMENT_BYTES = 10L * 1024 * 1024
+/** What each upload route takes. [refusalKey] is what the picker says about any other file. */
+enum class DocumentRules(
+    internal val mimeTypes: List<String>,
+    internal val maxBytes: Long,
+    internal val refusalKey: String,
+) {
+    Transfer(
+        listOf("application/pdf", "image/png", "image/jpeg"),
+        10 * MEGABYTE,
+        "settings.docWrongKind",
+    ),
+
+    /** The carrier takes nothing else for adding texting to a landline. */
+    Landline(listOf("application/pdf"), 5 * MEGABYTE, "settings.docNotPdf"),
+}
 
 /** Launches the system document picker for one multipart field at a time. */
 class DocumentPickerState internal constructor(private val launch: (String) -> Unit) {
@@ -29,12 +42,12 @@ class DocumentPickerState internal constructor(private val launch: (String) -> U
 }
 
 /**
- * A document picker for the LOA / carrier-invoice / bill upload routes:
- * PDF/PNG/JPEG only, 10 MB ceiling checked client-side (the server enforces
- * the same), bytes read off the main thread.
+ * A document picker for the LOA / carrier-invoice / bill upload routes. The
+ * server enforces the same [accepts]; bytes are read off the main thread.
  */
 @Composable
 fun rememberDocumentPicker(
+    accepts: DocumentRules,
     onPicked: (DocumentUpload) -> Unit,
     onError: (String) -> Unit,
 ): DocumentPickerState {
@@ -44,7 +57,7 @@ fun rememberDocumentPicker(
     // Both refusals are written from the launcher's callback, which runs long
     // after this composition ended, so they are read HERE and closed over — the
     // `MfaGate` pattern. `t()` is a composable read and neither of these is.
-    val wrongKind = t("settings.docWrongKind")
+    val wrongKind = t(accepts.refusalKey)
     val unreadable = t("settings.docUnreadable")
 
     val launcher = rememberLauncherForActivityResult(
@@ -55,7 +68,7 @@ fun rememberDocumentPicker(
         if (field == null || uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             try {
-                val upload = withContext(Dispatchers.IO) { readDocument(context, uri, field) }
+                val upload = withContext(Dispatchers.IO) { readDocument(context, uri, field, accepts) }
                 if (upload == null) {
                     onError(wrongKind)
                 } else {
@@ -70,15 +83,20 @@ fun rememberDocumentPicker(
     return remember {
         DocumentPickerState { field ->
             pendingField = field
-            launcher.launch(ACCEPTED_MIME_TYPES)
+            launcher.launch(accepts.mimeTypes.toTypedArray())
         }
     }
 }
 
-private fun readDocument(context: Context, uri: Uri, fieldName: String): DocumentUpload? {
+private fun readDocument(
+    context: Context,
+    uri: Uri,
+    fieldName: String,
+    accepts: DocumentRules,
+): DocumentUpload? {
     val resolver = context.contentResolver
     val mime = resolver.getType(uri) ?: return null
-    if (mime !in ACCEPTED_MIME_TYPES) return null
+    if (mime !in accepts.mimeTypes) return null
 
     var displayName: String? = null
     var size: Long? = null
@@ -90,10 +108,10 @@ private fun readDocument(context: Context, uri: Uri, fieldName: String): Documen
             if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
         }
     }
-    if ((size ?: 0L) > MAX_DOCUMENT_BYTES) return null
+    if ((size ?: 0L) > accepts.maxBytes) return null
 
     val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-    if (bytes.size > MAX_DOCUMENT_BYTES) return null
+    if (bytes.size > accepts.maxBytes) return null
 
     val fallbackExtension = when (mime) {
         "application/pdf" -> "pdf"

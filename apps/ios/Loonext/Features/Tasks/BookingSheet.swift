@@ -80,10 +80,10 @@ struct BookingSheet: View {
             .navigationTitle(choosesTask ? text("contactsTasks.planBookTask") : task?.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(text("common.cancel")) { dismiss() }.disabled(saving)
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(text(saveKey), action: book).disabled(!ready || saving)
                 }
             }

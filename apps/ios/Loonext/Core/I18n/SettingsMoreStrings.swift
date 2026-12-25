@@ -123,15 +123,19 @@ private let settingsMoreNumbersEn: [String: String] = [
     "settingsMore.aNumber": "A number",
     "settingsMore.accessUpdated": "Access to {number} updated.",
     "settingsMore.addNumber": "Add a number",
-    "settingsMore.addNumberBilled":
-        "An extra number is billed to your plan today. Your message allowance "
-        + "is shared, so an extra number doesn't add messages.",
-    "settingsMore.addNumberIncluded":
-        "Choose the number your customers will text. It's included in your "
-        + "plan at no extra cost.",
-    "settingsMore.addNumberPriced":
-        "An extra number is {price}, billed today. Your message allowance is "
-        + "shared, so an extra number doesn't add messages.",
+    "settingsMore.addNumberNew": "Get a new number",
+    "settingsMore.addNumberNewIncluded": "Included in your plan.",
+    "settingsMore.addNumberNewPrice": "{price} a month.",
+    "settingsMore.addNumberPaidNote":
+        "{price} a month, charged from today. All your numbers share your plan's messages.",
+    "settingsMore.addNumberBringNote": "Free. It keeps working until the switch.",
+    "settingsMore.addNumberLandline": "Add texting to a landline",
+    "settingsMore.addNumberLandlineNote": "Calls stay with your current carrier.",
+    "settingsMore.addNumberNeedsRoom":
+        "To bring a number or add texting to a landline, you need a free number in your "
+        + "plan. They're all in use.",
+    "settingsMore.addNumberAllInUse": "Your plan's numbers are all in use. {reason}",
+    "settingsMore.seePlans": "See plans",
     "settingsMore.adminsAlwaysUse": "Owners and admins can always use every number.",
     "settingsMore.areaCodeIs": "Area code {areaCode}",
     "settingsMore.chooseNumber": "Choose a number",
@@ -149,22 +153,15 @@ private let settingsMoreNumbersEn: [String: String] = [
     "settingsMore.numberCopied": "Number copied.",
     "settingsMore.numberReleased": "{number} released.",
     "settingsMore.numberUnreliable": "Messages from this number aren't arriving reliably",
-    "settingsMore.onlyAdminsManageNumbers": "Only owners and admins can manage numbers.",
     "settingsMore.pickAtLeastOne": "Pick at least one person, or choose Everyone.",
-    "settingsMore.planNumbersInUse": "Your plan's numbers are all in use. {reason}",
     "settingsMore.release": "Release",
     "settingsMore.releaseConfirm": "Release number",
     "settingsMore.releaseTitle": "Release {number}?",
-    "settingsMore.releasedAgo": "Released {ago}.",
     "settingsMore.setupRestarted": "Setup restarted. You won't be charged again.",
-    "settingsMore.sourceHosted": "Text-enabled landline",
-    "settingsMore.sourceLoonext": "Loonext number",
-    "settingsMore.sourcePorted": "Transferred in",
     "settingsMore.statusActionNeeded": "Action needed",
-    "settingsMore.statusActive": "Active",
     "settingsMore.statusFailed": "Couldn't set up",
-    "settingsMore.statusReleased": "Released",
     "settingsMore.statusSettingUp": "Setting up",
+    "settingsMore.statusOnHold": "On hold",
     "settingsMore.teammate": "Teammate",
     "settingsMore.thisNumber": "this number",
     "settingsMore.typeToConfirm": "Type {text} to confirm",
@@ -181,17 +178,20 @@ private let settingsMoreNumbersFr: [String: String] = [
     "settingsMore.aNumber": "Un numéro",
     "settingsMore.accessUpdated": "L'accès à {number} a été mis à jour.",
     "settingsMore.addNumber": "Ajouter un numéro",
-    "settingsMore.addNumberBilled":
-        "Un numéro supplémentaire est facturé à votre forfait aujourd'hui. "
-        + "Votre quota de messages est partagé : un numéro de plus n'ajoute pas "
-        + "de messages.",
-    "settingsMore.addNumberIncluded":
-        "Choisissez le numéro auquel vos clients écriront. Il est compris "
-        + "dans votre forfait, sans frais supplémentaires.",
-    "settingsMore.addNumberPriced":
-        "Un numéro supplémentaire coûte {price}, facturé aujourd'hui. Votre "
-        + "quota de messages est partagé : un numéro de plus n'ajoute pas de "
-        + "messages.",
+    "settingsMore.addNumberNew": "Obtenir un nouveau numéro",
+    "settingsMore.addNumberNewIncluded": "Inclus dans votre forfait.",
+    "settingsMore.addNumberNewPrice": "{price} par mois.",
+    "settingsMore.addNumberPaidNote":
+        "{price} par mois, facturé dès aujourd'hui. Tous vos numéros partagent les messages "
+        + "de votre forfait.",
+    "settingsMore.addNumberBringNote": "Gratuit. Il continue de fonctionner jusqu'au transfert.",
+    "settingsMore.addNumberLandline": "Ajouter les textos à une ligne fixe",
+    "settingsMore.addNumberLandlineNote": "Les appels restent chez votre fournisseur actuel.",
+    "settingsMore.addNumberNeedsRoom":
+        "Pour amener un numéro ou ajouter les textos à une ligne fixe, il vous faut un "
+        + "numéro libre dans votre forfait. Ils sont tous utilisés.",
+    "settingsMore.addNumberAllInUse": "Les numéros de votre forfait sont tous utilisés. {reason}",
+    "settingsMore.seePlans": "Voir les forfaits",
     "settingsMore.adminsAlwaysUse":
         "Les propriétaires et les admins peuvent toujours utiliser chaque "
         + "numéro.",
@@ -211,26 +211,17 @@ private let settingsMoreNumbersFr: [String: String] = [
     "settingsMore.numberCopied": "Numéro copié.",
     "settingsMore.numberReleased": "{number} libéré.",
     "settingsMore.numberUnreliable": "Les textos de ce numéro n'arrivent pas de façon fiable",
-    "settingsMore.onlyAdminsManageNumbers":
-        "Seuls les propriétaires et les admins peuvent gérer les numéros.",
     "settingsMore.pickAtLeastOne":
         "Choisissez au moins une personne, ou sélectionnez Tout le monde.",
-    "settingsMore.planNumbersInUse":
-        "Les numéros de votre forfait sont tous utilisés. {reason}",
     "settingsMore.release": "Libérer",
     "settingsMore.releaseConfirm": "Libérer le numéro",
     "settingsMore.releaseTitle": "Libérer {number} ?",
-    "settingsMore.releasedAgo": "Libéré {ago}.",
     "settingsMore.setupRestarted":
         "Configuration relancée. Vous ne serez pas facturé de nouveau.",
-    "settingsMore.sourceHosted": "Ligne fixe activée pour les textos",
-    "settingsMore.sourceLoonext": "Numéro Loonext",
-    "settingsMore.sourcePorted": "Transféré",
     "settingsMore.statusActionNeeded": "Action requise",
-    "settingsMore.statusActive": "Actif",
     "settingsMore.statusFailed": "Configuration impossible",
-    "settingsMore.statusReleased": "Libéré",
     "settingsMore.statusSettingUp": "Configuration en cours",
+    "settingsMore.statusOnHold": "En attente",
     "settingsMore.teammate": "Coéquipier",
     "settingsMore.thisNumber": "ce numéro",
     "settingsMore.typeToConfirm": "Tapez {text} pour confirmer",
@@ -254,10 +245,41 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.beforeSwitch": "Before your number switches",
     "settingsMore.bridgeNumber": "Temporary number while you wait: {number}.",
     "settingsMore.bringNumber": "Bring your existing number",
-    "settingsMore.bringNumberDesc":
-        "Transfer a number you already own. It keeps working with your "
-        + "current carrier until the switch completes, usually a few business "
-        + "days. Transfers are free.",
+    "settingsMore.portTransferring": "Transferring to Loonext",
+    "settingsMore.portSwitchDateUnknown": "your switch-over date",
+    "settingsMore.portStepSubmittedLabel": "Transfer requested",
+    "settingsMore.portStepDateConfirmedLabel": "Switch-over date confirmed",
+    "settingsMore.portStepNumberSwitchedLabel": "Number switched",
+    "settingsMore.portStepTextingLiveLabel": "Texting live",
+    "settingsMore.portStepDone": ", done",
+    "settingsMore.portStepInProgress": ", in progress",
+    "settingsMore.portStepUpcoming": ", upcoming",
+    "settingsMore.portStateSubmitted":
+        "Transfer in progress. We've sent the request to your current carrier. They usually "
+        + "respond within a couple of business days. Your number still works on your old "
+        + "carrier for now.",
+    "settingsMore.portStateFocConfirmed":
+        "Locked in. Your number switches to Loonext on {date}. Nothing works differently "
+        + "until then. We'll email you when it switches.",
+    "settingsMore.portStateNumberSwitched":
+        "Your number moved to Loonext. We're turning on texting now, usually about 10 "
+        + "minutes, occasionally a business day or two. We'll email you the moment it's ready.",
+    "settingsMore.portStateMessagingException":
+        "Your number moved over, but texting is taking a bit longer. Your old provider "
+        + "hasn't released the texting routing yet. We're escalating with the carrier on your "
+        + "behalf; this usually clears within a business day or two and there's nothing you "
+        + "need to do.",
+    "settingsMore.portStateAssignmentBlocked":
+        "One more step: ask your previous texting provider to remove {number} from their "
+        + "carrier campaign, then we'll finish connecting it. We'll retry automatically once "
+        + "they do.",
+    "settingsMore.portStateDocumentsPending":
+        "Almost there. Upload your signed authorization (LOA) and a recent bill, then submit "
+        + "the transfer to your carrier.",
+    "settingsMore.portOwnerSubmits":
+        "An owner or admin uploads the documents and submits the transfer.",
+    "settingsMore.portAskOwnerToFix":
+        "Ask an owner or admin to fix the flagged details and resubmit.",
     "settingsMore.canBeTransferred": "{number} can be transferred.",
     "settingsMore.cancelTransfer": "Cancel transfer",
     "settingsMore.cancelTransferBody":
@@ -267,7 +289,6 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.city": "City",
     "settingsMore.enterFullNanp": "Enter a full 10-digit US or Canadian number.",
     "settingsMore.fixResubmit": "Fix and resubmit",
-    "settingsMore.focDate": "The carriers agreed on a switch date: {date}.",
     "settingsMore.keepItGoing": "Keep it going",
     "settingsMore.mayNotText":
         "Heads up: this number may not support texting after the transfer. "
@@ -275,9 +296,8 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.notPortable": "That number can't be transferred automatically.",
     "settingsMore.numberToTransfer": "Number to transfer",
     "settingsMore.phoneSample": "(416) 555-0182",
-    "settingsMore.portDocsNote":
-        "Two documents are needed: a signed letter of authorization and a "
-        + "recent bill from your current carrier (PDF, PNG, or JPEG).",
+    "settingsMore.portDocsNote": "PDF, PNG, or JPEG, up to 10 MB each.",
+    "settingsMore.portDocCaTemplate": "Download the Canadian authorization template",
     "settingsMore.portFormIntro":
         "Enter these exactly as they appear on your current carrier's bill. "
         + "Mismatches are the top cause of rejections.",
@@ -286,18 +306,12 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.reenterSecrets":
         "The account number and PIN are never shown back for security. "
         + "Re-enter them.",
-    "settingsMore.registrationHeld":
-        "Your number arrived, but its texting registration is still held by "
-        + "your previous texting provider. Ask them to release it, and texting "
-        + "switches on automatically.",
-    "settingsMore.startTransfer": "Start a transfer",
     "settingsMore.streetAddress": "Street address",
     "settingsMore.transferCancelled": "Transfer cancelled.",
     "settingsMore.transferCreated": "Transfer created. Upload the two documents to submit it.",
     "settingsMore.transferPin": "Transfer PIN",
     "settingsMore.transferResubmitted": "Transfer resubmitted.",
     "settingsMore.transferSubmitted": "Transfer submitted to the carriers.",
-    "settingsMore.transferTitle": "Transfer: {number}",
     "settingsMore.uploading": "Uploading…",
     "settingsMore.wantBridge": "Give me a temporary number while it transfers",
     "settingsMore.wantBridgeSupporting":
@@ -313,12 +327,44 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.authorizedPerson": "Personne autorisée",
     "settingsMore.beforeSwitch": "Avant la bascule de votre numéro",
     "settingsMore.bridgeNumber": "Numéro temporaire pendant l'attente : {number}.",
-    "settingsMore.bringNumber": "Transférer votre numéro actuel",
-    "settingsMore.bringNumberDesc":
-        "Transférez un numéro que vous possédez déjà. Il continue de "
-        + "fonctionner chez votre fournisseur actuel jusqu'à la bascule, "
-        + "généralement en quelques jours ouvrables. Les transferts sont "
-        + "gratuits.",
+    "settingsMore.bringNumber": "Amener votre numéro actuel",
+    "settingsMore.portTransferring": "Transfert vers Loonext en cours",
+    "settingsMore.portSwitchDateUnknown": "votre date de basculement",
+    "settingsMore.portStepSubmittedLabel": "Transfert demandé",
+    "settingsMore.portStepDateConfirmedLabel": "Date de basculement confirmée",
+    "settingsMore.portStepNumberSwitchedLabel": "Numéro basculé",
+    "settingsMore.portStepTextingLiveLabel": "Textos en service",
+    "settingsMore.portStepDone": ", terminé",
+    "settingsMore.portStepInProgress": ", en cours",
+    "settingsMore.portStepUpcoming": ", à venir",
+    "settingsMore.portStateSubmitted":
+        "Transfert en cours. Nous avons envoyé la demande à votre fournisseur actuel. Il "
+        + "répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez "
+        + "votre ancien fournisseur pour l'instant.",
+    "settingsMore.portStateFocConfirmed":
+        "C'est confirmé. Votre numéro passe à Loonext le {date}. Rien ne change d'ici là. "
+        + "Nous vous écrirons au moment du basculement.",
+    "settingsMore.portStateNumberSwitched":
+        "Votre numéro est passé à Loonext. Nous activons les textos, généralement en une "
+        + "dizaine de minutes, parfois en un ou deux jours ouvrables. Nous vous écrirons dès "
+        + "que ce sera prêt.",
+    "settingsMore.portStateMessagingException":
+        "Votre numéro a été transféré, mais les textos prennent un peu plus de temps. Votre "
+        + "ancien fournisseur n'a pas encore libéré l'acheminement des textos. Nous faisons le "
+        + "suivi auprès du fournisseur pour vous ; cela se règle habituellement en un ou deux "
+        + "jours ouvrables et vous n'avez rien à faire.",
+    "settingsMore.portStateAssignmentBlocked":
+        "Une dernière étape : demandez à votre ancien fournisseur de textos de retirer le "
+        + "{number} de sa campagne, puis nous terminerons le raccordement. Nous réessaierons "
+        + "automatiquement dès que ce sera fait.",
+    "settingsMore.portStateDocumentsPending":
+        "Presque terminé. Téléversez votre autorisation signée (LOA) et une facture récente, "
+        + "puis envoyez le transfert à votre fournisseur.",
+    "settingsMore.portOwnerSubmits":
+        "Un propriétaire ou un administrateur téléverse les documents et envoie le transfert.",
+    "settingsMore.portAskOwnerToFix":
+        "Demandez à un propriétaire ou à un administrateur de corriger les renseignements "
+        + "signalés et de renvoyer la demande.",
     "settingsMore.canBeTransferred": "{number} peut être transféré.",
     "settingsMore.cancelTransfer": "Annuler le transfert",
     "settingsMore.cancelTransferBody":
@@ -329,8 +375,6 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.enterFullNanp":
         "Entrez un numéro américain ou canadien complet à 10 chiffres.",
     "settingsMore.fixResubmit": "Corriger et soumettre de nouveau",
-    "settingsMore.focDate":
-        "Les fournisseurs se sont entendus sur une date de bascule : {date}.",
     "settingsMore.keepItGoing": "Poursuivre",
     "settingsMore.mayNotText":
         "À noter : ce numéro pourrait ne pas prendre les textos après le "
@@ -338,9 +382,8 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.notPortable": "Ce numéro ne peut pas être transféré automatiquement.",
     "settingsMore.numberToTransfer": "Numéro à transférer",
     "settingsMore.phoneSample": "(416) 555-0182",
-    "settingsMore.portDocsNote":
-        "Deux documents sont requis : une lettre d'autorisation signée et une "
-        + "facture récente de votre fournisseur actuel (PDF, PNG ou JPEG).",
+    "settingsMore.portDocsNote": "PDF, PNG ou JPEG, 10 Mo au maximum chacun.",
+    "settingsMore.portDocCaTemplate": "Télécharger le modèle d'autorisation canadien",
     "settingsMore.portFormIntro":
         "Entrez ces renseignements exactement comme ils apparaissent sur la "
         + "facture de votre fournisseur actuel. Les écarts sont la première "
@@ -350,11 +393,6 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.reenterSecrets":
         "Le numéro de compte et le NIP ne sont jamais réaffichés, par "
         + "sécurité. Entrez-les de nouveau.",
-    "settingsMore.registrationHeld":
-        "Votre numéro est arrivé, mais son inscription pour les textos est "
-        + "encore retenue par votre ancien fournisseur de textos. Demandez-lui "
-        + "de la libérer et les textos s'activeront automatiquement.",
-    "settingsMore.startTransfer": "Démarrer un transfert",
     "settingsMore.streetAddress": "Adresse",
     "settingsMore.transferCancelled": "Transfert annulé.",
     "settingsMore.transferCreated":
@@ -362,7 +400,6 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.transferPin": "NIP de transfert",
     "settingsMore.transferResubmitted": "Transfert soumis de nouveau.",
     "settingsMore.transferSubmitted": "Transfert soumis aux fournisseurs.",
-    "settingsMore.transferTitle": "Transfert : {number}",
     "settingsMore.uploading": "Téléversement…",
     "settingsMore.wantBridge": "Donnez-moi un numéro temporaire pendant le transfert",
     "settingsMore.wantBridgeSupporting":
@@ -668,6 +705,11 @@ private let settingsMoreRegistrationEn: [String: String] = [
     "settingsMore.regDraftLine": "Not sent yet",
     "settingsMore.regWaitsForBusiness": "Carriers read these once your business is approved",
     "settingsMore.regInReview": "In review",
+    "settingsMore.regApprovedOn": "Approved {date}. You can text US customers.",
+    "settingsMore.regLive": "US texting is live.",
+    "settingsMore.regDeactivated":
+        "US texting is paused while your subscription is inactive. Resubscribing restarts "
+        + "carrier approval automatically.",
     "settingsMore.regNotStarted": "Not started",
     "settingsMore.regRejected": "Rejected",
     "settingsMore.registrationResubmitted": "Registration resubmitted.",
@@ -701,6 +743,11 @@ private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.regWaitsForBusiness":
         "Les opérateurs les lisent une fois votre entreprise approuvée",
     "settingsMore.regInReview": "En révision",
+    "settingsMore.regApprovedOn": "Approuvée le {date}. Vous pouvez texter vos clients américains.",
+    "settingsMore.regLive": "Les textos américains sont en service.",
+    "settingsMore.regDeactivated":
+        "Les textos américains sont en pause pendant que votre abonnement est inactif. Vous "
+        + "réabonner relance automatiquement l'approbation des fournisseurs.",
     "settingsMore.regNotStarted": "Pas commencé",
     "settingsMore.regRejected": "Refusé",
     "settingsMore.registrationResubmitted": "Inscription soumise de nouveau.",
@@ -915,18 +962,8 @@ private let settingsMoreReferralFr: [String: String] = [
 // Settings -> what iOS says and Android does not
 // ---------------------------------------------------------------------------
 
-/// Eleven keys with no twin in `SettingsMoreStrings.kt`, each because the two
-/// apps reached the same fact by a different route rather than because they
-/// disagree about it.
-///
-/// Three more `portStep` words join `portStepPorted` on the transfer tracker,
-/// which Android spells as plain English in `PORT_STEPS`, not in its catalogue.
-///
-/// Four are the #523 transfer pills. Android draws that status through a
-/// different composable and names it elsewhere; here the pill IS the claim, and
-/// the pairing of word and tone is the thing under guard - "On hold" in amber
-/// replaces a lime "Ported" over a line that can neither send nor answer, which
-/// is the loudest wrong thing this screen could say.
+/// Words with no twin in `SettingsMoreStrings.kt`, because the two apps reached
+/// the same fact by a different route.
 ///
 /// `onCallWho` labels a SwiftUI `Picker`, a control Android's sheet does not
 /// have. `enableUs`, `enableUsConfirmTitle` and `usTextingDesc` belong to the
@@ -936,33 +973,15 @@ private let settingsMoreIosOnlyEn: [String: String] = [
     "settingsMore.enableUs": "Turn on US texting",
     "settingsMore.enableUsConfirmTitle": "Enable US texting?",
     "settingsMore.onCallWho": "Who",
-    "settingsMore.portCancelling": "Cancelling",
-    "settingsMore.portNeedsAttention": "Needs attention",
-    "settingsMore.portOnHold": "On hold",
-    "settingsMore.portStepDraft": "Draft",
-    "settingsMore.portStepInProgress": "In progress",
-    "settingsMore.portStepPorted": "Ported",
-    "settingsMore.portStepSubmitted": "Submitted",
     "settingsMore.usTextingDesc":
         "Texting Canadian numbers already works. Texting US numbers needs a "
         + "one-time carrier registration.",
 ]
 
-/// The French for the eleven above. `portStepPorted` reads "Transfert termine"
-/// rather than a one-word "Porte": the English "Ported" is a term of art
-/// carriers use and the French is the plain sentence, which is the register the
-/// rest of this catalogue keeps. "Envoyée" agrees with the transfer request.
 private let settingsMoreIosOnlyFr: [String: String] = [
     "settingsMore.enableUs": "Activer les textos vers les États-Unis",
     "settingsMore.enableUsConfirmTitle": "Activer la messagerie américaine ?",
     "settingsMore.onCallWho": "Qui",
-    "settingsMore.portCancelling": "Annulation en cours",
-    "settingsMore.portNeedsAttention": "Intervention requise",
-    "settingsMore.portOnHold": "En attente",
-    "settingsMore.portStepDraft": "Brouillon",
-    "settingsMore.portStepInProgress": "En cours",
-    "settingsMore.portStepPorted": "Transfert terminé",
-    "settingsMore.portStepSubmitted": "Envoyée",
     "settingsMore.usTextingDesc":
         "L'envoi de textos vers des numéros canadiens fonctionne déjà. Les "
         + "numéros américains exigent une inscription unique auprès des "
@@ -1025,11 +1044,13 @@ private let settingsMoreIosOnlyFr: [String: String] = [
 private let settingsMoreIosDocsEn: [String: String] = [
     "settings.docUnreadable": "Couldn't read that file. Try another one.",
     "settings.docWrongKind": "Use a PDF, PNG, or JPEG up to 10 MB.",
+    "settings.docNotPdf": "Use a PDF under 5 MB.",
 ]
 
 private let settingsMoreIosDocsFr: [String: String] = [
     "settings.docUnreadable": "Impossible de lire ce fichier. Essayez-en un autre.",
     "settings.docWrongKind": "Utilisez un PDF, un PNG ou un JPEG de 10 Mo au maximum.",
+    "settings.docNotPdf": "Utilisez un PDF de moins de 5 Mo.",
 ]
 
 private let settingsMoreIosRejectionEn: [String: String] = [
@@ -2019,126 +2040,129 @@ private let settingsMoreIosGreetingFr: [String: String] = [
 
 private let settingsMoreIosTextEnableEn: [String: String] = [
     "settingsMore.callMeInstead": "Call me instead",
-    "settingsMore.cancelOrder": "Cancel order",
-    "settingsMore.cancelTextEnableBody":
-        "Nothing changes with your current carrier. The number keeps "
-        + "working exactly as it does today. You can start again any time.",
-    "settingsMore.cancelTextEnableTitle": "Cancel text-enablement?",
     "settingsMore.codeComingByCall": "You'll get a call at your number with the code.",
     "settingsMore.codeSentBySms": "Code sent by text to your number.",
-    "settingsMore.colonReason": ": {reason}",
     "settingsMore.fullStop": ".",
     "settingsMore.landlineNumberLabel": "Your landline or VoIP number",
-    "settingsMore.loaUploaded": "Letter of authorization uploaded.",
+    "settingsMore.textEnableDialogBody":
+        "Calls stay with your current carrier. It reviews the request, usually within a few "
+        + "business days, and then texting starts.",
+    "settingsMore.textEnableStartAction": "Add texting",
+    "settingsMore.textEnableStarted":
+        "We're adding texting. Upload your signed authorization and a recent bill next.",
+    "settingsMore.hostedAdding": "Adding texting",
+    "settingsMore.hostedStatePending":
+        "Waiting on carrier review, typically a few business days. Calls keep working with "
+        + "your current carrier the whole time.",
+    "settingsMore.hostedStateActionRequired":
+        "The carrier needs your signed authorization (LOA) and a recent bill before it can "
+        + "continue.",
+    "settingsMore.hostedStateInProgress":
+        "Your documents are with the carrier for review. Nothing to do; texting turns on "
+        + "here the moment it completes.",
+    "settingsMore.hostedStateFailedFallback":
+        "The carrier couldn't complete this. Check your documents and resubmit.",
+    "settingsMore.hostedOwnerUploads": "An owner or admin uploads the authorization and bill.",
+    "settingsMore.hostedAskOwnerToFix": "Ask an owner or admin to fix the documents and resubmit.",
+    "settingsMore.hostedDocsNote": "PDF only, under 5 MB each.",
+    "settingsMore.hostedVerifyBody":
+        "If the carrier asks for proof, get a one-time code at {number} (by text, or an "
+        + "automated call if it can't receive texts) and enter it below.",
+    "settingsMore.hostedResubmitted": "Resubmitted. We'll run it past the carrier again.",
+    "settingsMore.hostedRemoveTitle": "Remove texting from {number}?",
+    "settingsMore.hostedRemoveBody":
+        "This releases the number from Loonext: texting stops and its plan slot frees up. "
+        + "Calls aren't affected; the number itself stays with your current carrier. Adding "
+        + "texting again later means a fresh carrier review.",
+    "settingsMore.hostedKeepTexting": "Keep texting",
+    "settingsMore.hostedRemoveTexting": "Remove texting",
+    "settingsMore.hostedTextingRemoved": "Texting removed from {number}.",
+    "settingsMore.hostedCancelAction": "Stop adding texting",
+    "settingsMore.hostedCancelTitle": "Stop adding texting to {number}?",
+    "settingsMore.hostedCancelBody":
+        "Your number is untouched; calls and service stay with your current carrier. You can "
+        + "start again any time.",
+    "settingsMore.hostedKeepGoing": "Keep going",
+    "settingsMore.hostedCancelled": "We stopped adding texting.",
+    "settingsMore.loaUploaded": "Signed authorization uploaded.",
     "settingsMore.numberVerified": "Number verified.",
-    "settingsMore.orderResubmitted": "Order resubmitted.",
-    "settingsMore.ownershipCheckNote":
-        "Number ownership check: the carrier sends a code to the number "
-        + "itself.",
     "settingsMore.plainBillUploaded": "Bill uploaded.",
-    "settingsMore.replaceBill": "Replace bill ✓",
-    "settingsMore.replaceLoa": "Replace LOA ✓",
+    "settingsMore.replaceBill": "Replace bill",
+    "settingsMore.replaceLoa": "Replace authorization",
     "settingsMore.resubmit": "Resubmit",
     "settingsMore.resubmitting": "Resubmitting…",
-    "settingsMore.start": "Start",
-    "settingsMore.startTextEnableBody":
-        "Texting for this number runs through Loonext; calls stay with your "
-        + "current carrier, nothing changes there. The carrier reviews the "
-        + "order over a few business days, and you'll upload proof you own "
-        + "the number.",
-    "settingsMore.teActionBody": "The carrier needs something from you",
-    "settingsMore.teDocsNote":
-        "Ownership proof: a signed letter of authorization and a recent "
-        + "bill for the number (PDF, PNG, or JPEG).",
-    "settingsMore.teFailed": "Didn't go through",
-    "settingsMore.teFailedBody": "The order didn't go through",
-    "settingsMore.teFixAndResubmit": " Fix what's named and resubmit.",
-    "settingsMore.teLive": "Texting live",
-    "settingsMore.teLiveBody":
-        "Texting is live on this number. Calls stay with your current "
-        + "carrier.",
-    "settingsMore.teOrderCreated": "Order created. Upload the documents to move it along.",
-    "settingsMore.teReceived": "Order received",
-    "settingsMore.teReviewing": "Carrier reviewing",
-    "settingsMore.teReviewingBody":
-        "The carrier reviews text-enablement over a few business days. "
-        + "Texting goes live only when the review completes. We'll keep this "
-        + "card honest in the meantime.",
-    "settingsMore.textEnableAction": "Text-enable a number",
-    "settingsMore.textEnableCancelled": "Text-enablement cancelled.",
-    "settingsMore.textEnableCardTitle": "Text-enable: {number}",
-    "settingsMore.textEnableDesc":
-        "Keep your number: texting runs through Loonext while calls stay "
-        + "exactly where they are today. The carrier review takes a few "
-        + "business days.",
-    "settingsMore.textEnableTitle": "Text-enable your landline",
     "settingsMore.textMeTheCode": "Text me the code",
     "settingsMore.uploadBill": "Upload bill",
-    "settingsMore.uploadLoa": "Upload LOA",
+    "settingsMore.uploadLoa": "Upload authorization",
     "settingsMore.verificationCode": "Verification code",
     "settingsMore.verify": "Verify",
 ]
 
 private let settingsMoreIosTextEnableFr: [String: String] = [
     "settingsMore.callMeInstead": "Appelez-moi plutôt",
-    "settingsMore.cancelOrder": "Annuler la commande",
-    "settingsMore.cancelTextEnableBody":
-        "Rien ne change chez votre fournisseur actuel. Le numéro continue "
-        + "de fonctionner exactement comme aujourd'hui. Vous pouvez "
-        + "recommencer à tout moment.",
-    "settingsMore.cancelTextEnableTitle": "Annuler l'activation des textos ?",
     "settingsMore.codeComingByCall": "Vous recevrez un appel à votre numéro avec le code.",
     "settingsMore.codeSentBySms": "Code envoyé par texto à votre numéro.",
-    "settingsMore.colonReason": " : {reason}",
     "settingsMore.fullStop": ".",
     "settingsMore.landlineNumberLabel": "Votre ligne fixe ou numéro VoIP",
-    "settingsMore.loaUploaded": "Lettre d'autorisation téléversée.",
+    "settingsMore.textEnableDialogBody":
+        "Les appels restent chez votre fournisseur actuel. Il examine la demande, "
+        + "habituellement en quelques jours ouvrables, puis les textos commencent.",
+    "settingsMore.textEnableStartAction": "Ajouter les textos",
+    "settingsMore.textEnableStarted":
+        "Nous ajoutons les textos. Téléversez ensuite votre autorisation signée et une "
+        + "facture récente.",
+    "settingsMore.hostedAdding": "Ajout des textos en cours",
+    "settingsMore.hostedStatePending":
+        "En attente de l'examen du fournisseur, habituellement quelques jours ouvrables. Les "
+        + "appels continuent de fonctionner avec votre fournisseur actuel pendant tout ce "
+        + "temps.",
+    "settingsMore.hostedStateActionRequired":
+        "Le fournisseur a besoin de votre autorisation signée (LOA) et d'une facture récente "
+        + "avant de pouvoir continuer.",
+    "settingsMore.hostedStateInProgress":
+        "Vos documents sont chez le fournisseur pour examen. Rien à faire ; les textos "
+        + "s'activent ici dès que c'est terminé.",
+    "settingsMore.hostedStateFailedFallback":
+        "Le fournisseur n'a pas pu compléter la demande. Vérifiez vos documents et "
+        + "renvoyez-la.",
+    "settingsMore.hostedOwnerUploads":
+        "Un propriétaire ou un administrateur téléverse l'autorisation et la facture.",
+    "settingsMore.hostedAskOwnerToFix":
+        "Demandez à un propriétaire ou à un administrateur de corriger les documents et de "
+        + "renvoyer la demande.",
+    "settingsMore.hostedDocsNote": "PDF seulement, moins de 5 Mo chacun.",
+    "settingsMore.hostedVerifyBody":
+        "Si le fournisseur demande une preuve, obtenez un code à usage unique au {number} "
+        + "(par texto, ou par appel automatisé si la ligne ne reçoit pas de textos) et "
+        + "entrez-le ci-dessous.",
+    "settingsMore.hostedResubmitted":
+        "Demande renvoyée. Nous la soumettrons de nouveau au fournisseur.",
+    "settingsMore.hostedRemoveTitle": "Retirer les textos du {number} ?",
+    "settingsMore.hostedRemoveBody":
+        "Cela libère le numéro de Loonext : les textos s'arrêtent et sa place dans le "
+        + "forfait se libère. Les appels ne sont pas touchés ; le numéro lui-même reste chez "
+        + "votre fournisseur actuel. Y réactiver les textos plus tard exige un nouvel examen "
+        + "du fournisseur.",
+    "settingsMore.hostedKeepTexting": "Garder les textos",
+    "settingsMore.hostedRemoveTexting": "Retirer les textos",
+    "settingsMore.hostedTextingRemoved": "Textos retirés du {number}.",
+    "settingsMore.hostedCancelAction": "Arrêter l'ajout des textos",
+    "settingsMore.hostedCancelTitle": "Arrêter l'ajout des textos au {number} ?",
+    "settingsMore.hostedCancelBody":
+        "Votre numéro reste intact ; les appels et le service restent chez votre fournisseur "
+        + "actuel. Vous pouvez recommencer à tout moment.",
+    "settingsMore.hostedKeepGoing": "Continuer",
+    "settingsMore.hostedCancelled": "L'ajout des textos est arrêté.",
+    "settingsMore.loaUploaded": "Autorisation signée téléversée.",
     "settingsMore.numberVerified": "Numéro vérifié.",
-    "settingsMore.orderResubmitted": "Commande soumise de nouveau.",
-    "settingsMore.ownershipCheckNote":
-        "Vérification de propriété du numéro : le fournisseur envoie un "
-        + "code au numéro lui-même.",
     "settingsMore.plainBillUploaded": "Facture téléversée.",
-    "settingsMore.replaceBill": "Remplacer la facture ✓",
-    "settingsMore.replaceLoa": "Remplacer la lettre ✓",
+    "settingsMore.replaceBill": "Remplacer la facture",
+    "settingsMore.replaceLoa": "Remplacer l'autorisation",
     "settingsMore.resubmit": "Soumettre de nouveau",
     "settingsMore.resubmitting": "Nouvelle soumission…",
-    "settingsMore.start": "Démarrer",
-    "settingsMore.startTextEnableBody":
-        "Les textos de ce numéro passent par Loonext ; les appels restent "
-        + "chez votre fournisseur actuel, rien n'y change. Le fournisseur "
-        + "révise la commande sur quelques jours ouvrables, et vous "
-        + "téléverserez une preuve que le numéro vous appartient.",
-    "settingsMore.teActionBody": "Le fournisseur a besoin de quelque chose de vous",
-    "settingsMore.teDocsNote":
-        "Preuve de propriété : une lettre d'autorisation signée et une "
-        + "facture récente pour le numéro (PDF, PNG ou JPEG).",
-    "settingsMore.teFailed": "N'a pas abouti",
-    "settingsMore.teFailedBody": "La commande n'a pas abouti",
-    "settingsMore.teFixAndResubmit": " Corrigez ce qui est nommé et soumettez de nouveau.",
-    "settingsMore.teLive": "Textos actifs",
-    "settingsMore.teLiveBody":
-        "Les textos sont actifs sur ce numéro. Les appels restent chez "
-        + "votre fournisseur actuel.",
-    "settingsMore.teOrderCreated":
-        "Commande créée. Téléversez les documents pour la faire avancer.",
-    "settingsMore.teReceived": "Commande reçue",
-    "settingsMore.teReviewing": "Révision du fournisseur",
-    "settingsMore.teReviewingBody":
-        "Le fournisseur révise l'activation des textos sur quelques jours "
-        + "ouvrables. Les textos ne s'activent qu'à la fin de la révision. "
-        + "Nous garderons cette carte honnête entretemps.",
-    "settingsMore.textEnableAction": "Activer les textos sur un numéro",
-    "settingsMore.textEnableCancelled": "Activation des textos annulée.",
-    "settingsMore.textEnableCardTitle": "Activation des textos : {number}",
-    "settingsMore.textEnableDesc":
-        "Gardez votre numéro : les textos passent par Loonext tandis que "
-        + "les appels restent exactement où ils sont aujourd'hui. La révision "
-        + "du fournisseur prend quelques jours ouvrables.",
-    "settingsMore.textEnableTitle": "Activer les textos sur votre ligne fixe",
     "settingsMore.textMeTheCode": "Envoyez-moi le code par texto",
     "settingsMore.uploadBill": "Téléverser la facture",
-    "settingsMore.uploadLoa": "Téléverser la lettre",
+    "settingsMore.uploadLoa": "Téléverser l'autorisation",
     "settingsMore.verificationCode": "Code de vérification",
     "settingsMore.verify": "Vérifier",
 ]

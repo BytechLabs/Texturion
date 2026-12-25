@@ -297,10 +297,10 @@ struct ThreadQuotesPane: View {
             .navigationTitle(t("quotes.markDeclined"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(t("common.cancel")) { quoteToDecline = nil }.disabled(deciding)
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(t("quotes.markDeclined")) {
                         Task {
                             let didDecline = await model?.decide(quote, action: "decline", reason: reason, locale: appLocale)

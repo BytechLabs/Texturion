@@ -485,7 +485,10 @@ fun SettingsHome(
                             )
 
                             SettingsSection.Numbers -> NumbersSection(
-                                settingsScope, company, onRefreshCompany = { refreshKey++ },
+                                settingsScope,
+                                company,
+                                onRefreshCompany = { refreshKey++ },
+                                onOpenPlans = { onOpenSection(SettingsSection.Billing) },
                             )
 
                             SettingsSection.Usage -> UsageSection(

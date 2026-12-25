@@ -322,7 +322,7 @@ struct ReferencePickerSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "taskRefs.pickerTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) { onCancel() }
                 }
             }

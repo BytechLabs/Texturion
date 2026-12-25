@@ -707,7 +707,7 @@ struct ContactImportConsentSheet: View {
             )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) {
                         // #556: a plain press. The weight on this screen belongs
                         // to the import landing, not to backing out of it.
@@ -715,7 +715,7 @@ struct ContactImportConsentSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(
                         AppStrings.translate(appLocale, "contactsTasks.importAction")
                     ) { confirm() }

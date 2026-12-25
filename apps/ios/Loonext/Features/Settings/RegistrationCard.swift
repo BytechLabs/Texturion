@@ -10,6 +10,25 @@ struct RegistrationBlock: View {
 
     @Environment(\.appLocale) private var appLocale
 
+    private var isUnfinished: Bool {
+        isRegistrationUnfinished(
+            country: company.country,
+            usTextingEnabled: company.us_texting_enabled,
+            registration: registration
+        )
+    }
+
+    private var approvedLine: String {
+        guard let approvedAt = parseWireTimestamp(registration.campaign?.approved_at) else {
+            return AppStrings.translate(appLocale, "settingsMore.regLive")
+        }
+        return AppStrings.translate(
+            appLocale,
+            "settingsMore.regApprovedOn",
+            ["date": TimestampFormat.shortDate(approvedAt, includeYear: true, locale: appLocale)]
+        )
+    }
+
     var body: some View {
         // CA without US texting has nothing to register yet — but turning it on
         // is an owner decision we can take right here, the way the web does.
@@ -25,13 +44,17 @@ struct RegistrationBlock: View {
         } else {
             SettingsCard(
                 title: AppStrings.translate(appLocale, "settingsMore.textingRegistration"),
-                description: AppStrings.translate(
-                    appLocale, "settingsMore.textingRegistrationDesc"
-                )
+                anchor: "us-registration",
+                description: isUnfinished
+                    ? AppStrings.translate(appLocale, "settingsMore.textingRegistrationDesc") : nil
             ) {
-                RegistrationSteps(
-                    scope: scope, company: company, registration: registration, onChanged: onChanged
-                )
+                if isUnfinished {
+                    RegistrationSteps(
+                        scope: scope, company: company, registration: registration, onChanged: onChanged
+                    )
+                } else {
+                    ReadOnlyLine(approvedLine)
+                }
             }
         }
     }
@@ -106,6 +129,9 @@ struct RegistrationSteps: View {
                     submissionCount: rejected.submission_count,
                     onGoToField: { focusField = $0 }
                 )
+            } else if registration.campaign?.deactivated_at != nil {
+                ReadOnlyLine(text("settingsMore.regDeactivated"))
+                    .padding(.top, 8)
             }
 
             // Sole-proprietor brands verify ownership with an SMS PIN to the
@@ -378,6 +404,7 @@ private struct EnableUsCard: View {
     var body: some View {
         SettingsCard(
             title: AppStrings.translate(appLocale, "settingsMore.usTexting"),
+            anchor: "us-texting",
             description: AppStrings.translate(appLocale, "settingsMore.usTextingDesc")
         ) {
             // ABOVE the button, because it is the answer to the question a

@@ -18,6 +18,7 @@ import XCTest
 ///      can't be read in the dark theme, and the other's grey one looks switched off.
 /// P-6  an underlined link follows a sentence. Everything else that can be pressed looks
 ///      like a button.
+/// P-7  a sheet's Save is filled and its Cancel is not, through the two shared bar items.
 final class OneFilledPrimaryPatternGuardTests: XCTestCase {
     private struct Allowed {
         let file: String
@@ -30,11 +31,11 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
         Allowed(file: "Features/Settings/CalendarFeedCard.swift", extra: 1, reason: "Create (no feed yet) and Done (the link is showing) are two states of one card."),
         Allowed(file: "Features/Settings/PortCards.swift", extra: 2, reason: "Submit and Fix-and-resubmit belong to different port statuses, and the sheet's Check and Start are two steps of one sheet."),
         Allowed(file: "Features/Settings/TwoFactorCard.swift", extra: 1, reason: "The passkey branch and the authenticator-only branch are alternatives; the other action is outline."),
-        Allowed(file: "Features/Settings/GreetingRecorderControls.swift", extra: 1, reason: "Stop and Use this recording are two states of one recorder; one shows at a time."),
+        Allowed(file: "Features/Settings/GreetingRecorderControls.swift", extra: 2, reason: "Stop and Use this recording are two states of one recorder, and Call me is in a sheet of its own."),
         Allowed(file: "Features/Settings/WebsiteWidgetCard.swift", extra: 1, reason: "Copy stays while the inline confirmation to rotate the snippet shows; the confirmation is the step the person is on."),
     ]
 
-    private static let filled = #"\.buttonStyle\(\.filled\b|\.mainAction\(|\bMainActionButton\("#
+    private static let filled = #"\.buttonStyle\(\.filled\b|\.mainAction\(|\bMainActionButton\(|\bSheetMainAction\b"#
     private static let typeStart = #"^(?:(?:private|fileprivate|public|internal|final) )*(?:struct|class|extension|enum)\s"#
 
     /// Files scanned, and the second-and-later filled buttons per file.
@@ -47,8 +48,8 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
         var byFile: [String: Int] = [:]
         for case let url as URL in walker where url.pathExtension == "swift" {
             let relative = String(url.path.dropFirst(base.path.count + 1))
-            // The shared main action draws its own button once; it is the thing counted.
-            if relative == "Theme/MainAction.swift" { continue }
+            // The shared main actions draw their own button once; they are the thing counted.
+            if ["Theme/MainAction.swift", "Support/SheetActions.swift"].contains(relative) { continue }
             let text = UiPatternScan.stripComments(try String(contentsOf: url, encoding: .utf8))
             files += 1
             let whole = NSRange(text.startIndex..., in: text)
@@ -121,6 +122,15 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
                 "PlanStep.swift", "UsageSection.swift",
             ],
             "An action is a `.secondary` button."
+        )
+    }
+
+    func testP7SheetButtonsAreTheSharedOnes() throws {
+        XCTAssertEqual(
+            try files(containing: "ToolbarItem(placement: .confirmationAction)")
+                + files(containing: "ToolbarItem(placement: .cancellationAction)"),
+            ["SheetActions.swift"],
+            "Use `SheetMainAction` or `SheetDismissAction`."
         )
     }
 

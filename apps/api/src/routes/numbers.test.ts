@@ -280,6 +280,44 @@ describe("GET /v1/numbers", () => {
     expect(body.data[0].provisioning_key).toBeUndefined();
   });
 
+  it("says which numbers keep a setting of their own", async () => {
+    const harness = buildHarness();
+    const own: Record<string, unknown>[] = [
+      {},
+      { label: "Sales" },
+      { mctb_enabled: false },
+      { business_hours: {} },
+      { lead_source_id: "aaaaaaaa-0000-4000-8000-0000000000b1" },
+    ];
+    for (const [index, settings] of own.entries()) {
+      harness.rest.insert("phone_numbers", {
+        company_id: COMPANY_ID,
+        status: "active",
+        country: "US",
+        number_e164: `+1212555010${index}`,
+        ...settings,
+      });
+    }
+
+    const res = await harness.request("/v1/numbers");
+    const body = await res.json<{
+      data: { number_e164: string; has_own_settings: boolean }[];
+    }>();
+    const ownSettings = new Map(
+      body.data.map((row) => [row.number_e164, row.has_own_settings]),
+    );
+    expect(ownSettings).toStrictEqual(
+      new Map([
+        ["+12125550100", false],
+        ["+12125550101", true],
+        ["+12125550102", true],
+        ["+12125550103", true],
+        // Where customers come from is not a setting the workspace has too.
+        ["+12125550104", false],
+      ]),
+    );
+  });
+
   it("exposes coarse failure_reason + retrying for a failed row, never the raw error", async () => {
     const harness = buildHarness();
     harness.rest.insert("phone_numbers", {

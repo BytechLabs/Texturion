@@ -70,7 +70,7 @@ struct ContactFilterSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "inbox.filterAction"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                SheetDismissAction(placement: .confirmationAction) {
                     Button(AppStrings.translate(appLocale, "common.close")) { dismiss() }
                 }
             }

@@ -179,7 +179,7 @@ export default function PortNumberPage() {
               aria-hidden
             />
             <p className="text-sm">
-              {portabilityOkCopy(e164 ? formatPhone(e164) : raw)}
+              {portabilityOkCopy(e164 ? formatPhone(e164) : raw, t)}
               {e164 && <CopyablePhoneNumber number={e164} iconOnly className="ms-2 align-middle" />}
             </p>
           </div>
@@ -193,7 +193,7 @@ export default function PortNumberPage() {
                 strokeWidth={2}
                 aria-hidden
               />
-              <p className="text-sm">{portabilityFailCopy(result.reason)}</p>
+              <p className="text-sm">{portabilityFailCopy(result.reason, t)}</p>
             </div>
             <Button asChild variant="outline" size="sm">
               <Link href="/onboarding/number">

@@ -4,10 +4,7 @@ import { Check, FileText, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  CANADIAN_LOA_TEMPLATE_URL,
-  PORT_DOCUMENT_HINTS,
-} from "@/components/porting/copy";
+import { CANADIAN_LOA_TEMPLATE_URL } from "@/components/porting/copy";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
@@ -161,7 +158,11 @@ export function PortDocumentsForm({
       <FileField
         id={`loa-${port.id}`}
         label={t("settingsMore.portDocLoaLabel")}
-        hint={country === "CA" ? PORT_DOCUMENT_HINTS.loaCa : PORT_DOCUMENT_HINTS.loa}
+        hint={t(
+          country === "CA"
+            ? "settingsMore.portHintLoaCa"
+            : "settingsMore.portHintLoa",
+        )}
         filename={loa?.name ?? null}
         uploaded={port.has_loa && !loa}
         onFile={setLoa}
@@ -179,7 +180,7 @@ export function PortDocumentsForm({
       <FileField
         id={`invoice-${port.id}`}
         label={t("settingsMore.portDocInvoiceLabel")}
-        hint={PORT_DOCUMENT_HINTS.invoice}
+        hint={t("settingsMore.portHintInvoice")}
         filename={invoice?.name ?? null}
         uploaded={port.has_invoice && !invoice}
         onFile={setInvoice}

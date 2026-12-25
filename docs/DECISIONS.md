@@ -11238,3 +11238,15 @@ Booking a visit told the crew and nobody else. The customer heard about it in th
 - **A customer is told once.** If the visit moves before the text has gone, the one text carries the new time. After that a move sends the text about a change (D170). Taking the visit off the schedule stops a text that is still waiting.
 - **Only the form sends it.** Dragging a visit in Planner, and apps from before this, book without telling anybody.
 - **No setting was added.** The words are ours, in the customer's language, and name the business.
+
+## D211 - the Numbers page starts with your numbers (amends #523)
+
+Somebody opening Settings > Numbers saw three ways to get another number, a registration card and an explanation of each before the number they came for. With one number, its card offered the workspace's greeting, hours and replies a second time. On the phones a transferred number had two cards, its own and a finished transfer. Two of the ways to add a number opened a long form the server then refused, because the plan had no number free.
+
+- **Your numbers come first, one card each**, whichever way they came: bought, transferred or a landline. What is still on its way follows: a transfer, a landline, US registration.
+- **A card for something on its way goes once it is done.** A transfer's stays until the number can text. From then on, and while the number is on hold or after it is given up, only the number's own card speaks for it.
+- **One card adds a number.** Three rows, each with what it costs or changes. A transfer and a landline show only while the plan has a number free, and the card says so in one line when it doesn't.
+- **A number's own greeting, hours and replies are offered with a second number**, or where the number already has some. With one number they are the workspace's settings twice.
+- **A badge is for a number that isn't working.** There is none for active, bought or transferred.
+- **A landline is taken off texting, not released.** Its calls never left the other carrier.
+- **Registration is one line once it is approved**, at the end of the page.

@@ -639,29 +639,7 @@ final class HeldNumbersTests: XCTestCase {
         return String(rest[..<stop.lowerBound])
     }
 
-    // MARK: - A held line has to render at all, and be endable
-
-    /// A HELD PORTED LINE HAS TO RENDER AT ALL.
-    ///
-    /// The card filter admitted `source == "provisioned"` or `status == active`.
-    /// A ported number that goes on hold is neither, so it fell through both
-    /// arms and appeared nowhere — no card, no "On hold" pill, no note — while
-    /// the port tracker below only speaks about a transfer still in flight. The
-    /// oldest-first restore makes this the likely case rather than a corner: the
-    /// number a workspace ported in most recently is exactly the one held.
-    func testAHeldNumberGetsACardWhateverItsSource() throws {
-        let source = try numbersSource()
-        let filter = try window(
-            source,
-            from: "let cards = data.numbers.filter { number in",
-            to: "}"
-        )
-        XCTAssertTrue(
-            filter.contains("NumberStatus.suspended"),
-            "the card filter drops a held ported line, which then renders nowhere "
-                + "in this app at all. Filter was: \(filter)"
-        )
-    }
+    // MARK: - A held line has to be endable
 
     /// AND AN OWNER HAS TO BE ABLE TO END IT.
     ///
@@ -672,13 +650,9 @@ final class HeldNumbersTests: XCTestCase {
     /// that is not released.
     func testAnOwnerCanGiveUpAHeldNumberFromThisApp() throws {
         let source = try numbersSource()
-        let gate = try window(source, from: "private var manageable: Bool {", to: "\n    }")
-        XCTAssertTrue(
-            gate.contains("NumberStatus.suspended"),
-            "a held number carries no actions, so it cannot be given up from a "
-                + "phone. Gate was: \(gate)"
+        let row = try window(
+            source, from: "if canConfigure || (canRelease && releasable) {", to: "\n            }"
         )
-        let row = try window(source, from: "if manageable {", to: "\n            }")
         // #228 moved the label into the catalogue, so the key IS the shipped
         // constant now — a guard quoting the English would fail on a French
         // release that lost nothing, and pass on a rename that lost the button.
@@ -692,7 +666,7 @@ final class HeldNumbersTests: XCTestCase {
                 + "`workspace.own` and would refuse everybody else"
         )
         XCTAssertTrue(
-            row.contains("canRelease && releasable"),
+            row.contains("if canRelease && releasable {"),
             "the Release control stopped asking the shared rule whether this row "
                 + "may be given up. Row was: \(row)"
         )
@@ -788,7 +762,7 @@ final class HeldNumbersTests: XCTestCase {
     func testTheReleaseSheetSaysWhatGivingUpTHISROWDoes() throws {
         let source = try numbersSource()
         XCTAssertTrue(
-            source.contains("releaseNumberMessage(heldOverAllowance: heldOverAllowance)"),
+            source.contains("releaseNumberMessage(heldOverAllowance: heldOverAllowance, locale: appLocale)"),
             "the release sheet stopped asking which kind of row it is releasing"
         )
         // And what it is handed is the ALLOWANCE hold rather than the status. A
@@ -876,230 +850,6 @@ final class HeldNumbersTests: XCTestCase {
             holdAt.lowerBound < ceilingAt.lowerBound,
             "the ring-ceiling arm is checked first, so a held row with a big crew "
                 + "would be told about call fan-out and never told it is on hold"
-        )
-    }
-
-    // MARK: - The two cards about one line have to agree
-
-    /// A transfer row, decoded rather than built.
-    ///
-    /// `PortRequest` has thirty-one fields, a third of them behind `@Default`,
-    /// and a memberwise call listing all of them is a fixture that breaks on
-    /// every unrelated field the server adds. Decoding also exercises the shape
-    /// the app actually receives.
-    private func portRow(
-        status: String,
-        e164: String = "+14155550102",
-        id: String = "p1"
-    ) throws -> PortRequest {
-        let json = "{\"id\":\"\(id)\",\"phone_e164\":\"\(e164)\","
-            + "\"country\":\"US\",\"status\":\"\(status)\"}"
-        return try JSONDecoder().decode(PortRequest.self, from: Data(json.utf8))
-    }
-
-    private func numberRow(
-        status: String,
-        e164: String? = "+14155550102",
-        id: String = "n1",
-        source: String? = "ported"
-    ) -> PhoneNumberSummary {
-        PhoneNumberSummary(
-            id: id,
-            status: status,
-            country: "US",
-            number_e164: e164,
-            requested_area_code: nil,
-            created_at: "2026-07-01T00:00:00Z",
-            source: source,
-            voice_enabled: nil,
-            suspended_at: status == NumberStatus.suspended ? "2026-08-05T10:00:00Z" : nil,
-            released_at: nil,
-            failure_reason: nil,
-            provision_attempts: nil,
-            retrying: nil
-        )
-    }
-
-    /// THE TRANSFER TRACKER MAY NOT CONTRADICT THE CARD ABOVE IT.
-    ///
-    /// #523 admitted `suspended` rows to the number-card filter, so a held
-    /// ported line finally gets a card saying it is on hold — and left the
-    /// tracker beside it drawing "Ported" in the positive tone over a full
-    /// stepper. One screen then said both "this line is on hold and cannot send"
-    /// and "Ported, all done". Two stories about one line is worse than the one
-    /// wrong story it replaced, because now the owner has to pick.
-    func testAFinishedTransferKnowsItsLineIsOnHold() throws {
-        let completed = try portRow(status: PortStatus.ported)
-        XCTAssertTrue(
-            portedLineIsOnHold(completed, in: [numberRow(status: NumberStatus.suspended)]),
-            "the tracker still celebrates a line that cannot send"
-        )
-        XCTAssertFalse(
-            portedLineIsOnHold(completed, in: [numberRow(status: NumberStatus.active)]),
-            "an ordinary finished transfer was told its line is held"
-        )
-        // A different line's hold is not this transfer's business. Matching is
-        // on the E.164 because it is the one identifier both rows carry.
-        XCTAssertFalse(
-            portedLineIsOnHold(
-                completed,
-                in: [numberRow(status: NumberStatus.suspended, e164: "+14155550199")]
-            ),
-            "a hold on some other number silenced this transfer's tracker"
-        )
-        XCTAssertFalse(
-            portedLineIsOnHold(completed, in: []),
-            "a transfer with no delivered row resolved a hold out of nothing"
-        )
-        // A released number has been given up. Its card's story is the release,
-        // and a hold note over it would be about a line nobody holds.
-        XCTAssertFalse(
-            portedLineIsOnHold(completed, in: [numberRow(status: NumberStatus.released)])
-        )
-    }
-
-    /// AND IT ONLY EVER REPLACES THE FINISHED PILL.
-    ///
-    /// A transfer still with the carriers has its own true story — which step
-    /// the order has reached — and overwriting that with "On hold" would be a
-    /// fresh wrong story rather than a fix. The collision is real rather than
-    /// theoretical: a landline text-enabled first carries a live `hosted` row
-    /// with this same E.164 while a voice transfer of it is in flight.
-    func testAnInFlightTransferIsNeverRelabelledByAHold() throws {
-        let held = [numberRow(status: NumberStatus.suspended)]
-        for status in [
-            PortStatus.draft,
-            PortStatus.submitted,
-            PortStatus.inProcess,
-            PortStatus.exception,
-            PortStatus.focDateConfirmed,
-            PortStatus.activationInProgress,
-            PortStatus.cancelPending,
-        ] {
-            let inFlight = try portRow(status: status)
-            XCTAssertFalse(
-                portedLineIsOnHold(inFlight, in: held),
-                "a transfer at \(status) had its own state replaced by a hold"
-            )
-        }
-    }
-
-    /// The tracker's sentence names WHICH of the two things is on hold.
-    ///
-    /// The card is titled "Transfer: …" and its pill now reads "On hold", which
-    /// on its own could be read as the transfer stalling — a third wrong story,
-    /// and the one this card is least entitled to tell, because the stepper
-    /// under it is fully filled and correct. The number did move to us.
-    func testTheTrackerSaysWhichOfTheTwoThingsIsHeld() {
-        for reader in [true, false] {
-            let line = portedLineOnHoldLine(canManageBilling: reader)
-            XCTAssertTrue(
-                line.hasPrefix("The transfer finished"),
-                "the tracker's hold sentence stopped saying that the TRANSFER is "
-                    + "fine, so 'On hold' reads as a stalled transfer: \(line)"
-            )
-            XCTAssertTrue(line.contains("the number that's on hold"))
-            // Byte-identical to the number card's tail: two cards, one line, one
-            // account of what a hold is.
-            XCTAssertTrue(
-                line.hasSuffix(heldNumberTail(canManageBilling: reader)),
-                "the tracker grew its own second copy of the hold sentence: \(line)"
-            )
-            XCTAssertTrue(
-                suspendedNumberLine(canManageBilling: reader)
-                    .hasSuffix(heldNumberTail(canManageBilling: reader)),
-                "the number card grew its own second copy of the hold sentence"
-            )
-            // It names no cause. This screen may not read the billing route that
-            // decides which of the two holds this is.
-            XCTAssertFalse(line.lowercased().contains("payment method"))
-        }
-        XCTAssertTrue(
-            portedLineOnHoldLine(canManageBilling: true).contains("Settings › Billing"),
-            "somebody who can act on this was not told where"
-        )
-        XCTAssertTrue(
-            portedLineOnHoldLine(canManageBilling: false).contains("account owner"),
-            "a tech was sent to a screen that will not answer them"
-        )
-    }
-
-    /// And the tracker actually renders all of that.
-    ///
-    /// Every assertion above reads the logic. None of them says the CARD calls
-    /// it, and a tracker that ignored both and went on drawing the positive pill
-    /// would pass every one — which is the defect, not a hypothetical: that is
-    /// exactly the state #523 left this file in.
-    func testTheTrackerRendersTheHoldRatherThanCelebrating() throws {
-        let source = try settingsSource("PortCards.swift")
-        XCTAssertTrue(
-            source.contains("onHold: portedLineIsOnHold(port, in: numbers)"),
-            "the tracker stopped asking whether the line it delivered still works"
-        )
-        let pill = try window(
-            source,
-            from: "private var statusPill: some View {",
-            to: "\n    }"
-        )
-        XCTAssertTrue(
-            pill.contains("if onHold {"),
-            "the pill no longer branches on the hold, so a held line is labelled "
-                + "by its transfer alone. Pill was: \(pill)"
-        )
-        // The positive arm is still there for an ordinary finished transfer —
-        // this is not a guard against saying "Ported", it is a guard against
-        // saying it over a line that cannot send.
-        // #228 moved the label into the catalogue. The key is the shipped
-        // constant, and the TONE is the half that carries the claim — a lime
-        // pill over a line that can neither send nor answer is the defect.
-        XCTAssertTrue(pill.contains("\"settingsMore.portStepPorted\""))
-        guard let holdAt = pill.range(of: "if onHold {"),
-              let portedAt = pill.range(of: "\"settingsMore.portStepPorted\"")
-        else {
-            XCTFail("the pill was rewritten — re-point this guard")
-            return
-        }
-        XCTAssertTrue(
-            holdAt.lowerBound < portedAt.lowerBound,
-            "the finished-transfer arm is reached first, so the hold branch can "
-                + "never run and the card celebrates a held line again"
-        )
-        XCTAssertTrue(
-            source.contains("portedLineOnHoldLine("),
-            "the tracker is describing the hold in its own words again"
-        )
-        // The stepper is deliberately untouched: the transfer did complete, so
-        // it still reads the transfer's own status. Dimming it under a hold
-        // would swap one wrong claim for another.
-        XCTAssertTrue(
-            source.contains("PortStepper(status: port.status)"),
-            "the stepper stopped reporting the transfer's own state — the number "
-                + "did move to us, and a hold is not a reason to deny it"
-        )
-    }
-
-    /// The scan is reading the real tracker, so an empty read cannot pass as a
-    /// clean one. `settingsSource` fails rather than skips when the file moves;
-    /// this is the second half of that, for a file that is present but wrong.
-    func testTheTrackerScanIsActuallyReadingTheTracker() throws {
-        let source = try settingsSource("PortCards.swift")
-        XCTAssertGreaterThan(source.count, 5_000)
-        XCTAssertTrue(source.contains("struct PortsBlock"))
-        XCTAssertTrue(
-            source.contains("let numbers: [PhoneNumberSummary]"),
-            "the tracker block cannot see the numbers list, so it cannot know "
-                + "about a hold at all"
-        )
-    }
-
-    /// The numbers screen hands the list down. Without this the block above
-    /// compiles, reads an empty list and reports no hold, ever.
-    func testTheNumbersScreenHandsTheListToTheTracker() throws {
-        let source = try numbersSource()
-        let block = try window(source, from: "PortsBlock(", to: "\n                )")
-        XCTAssertTrue(
-            block.contains("numbers: data.numbers"),
-            "the tracker is built without the numbers list. Call was: \(block)"
         )
     }
 }

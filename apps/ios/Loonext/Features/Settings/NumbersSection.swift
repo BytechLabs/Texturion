@@ -1,25 +1,26 @@
 import SwiftUI
 
+/// `source` of a landline that only texts through Loonext.
+private let hostedSource = "hosted"
+
 /// Everything the numbers screen shows, loaded together.
 private struct NumbersData {
     let numbers: [PhoneNumberSummary]
-    /// #286: how many numbers this member cannot see.
-    let hiddenNumbers: Int
     let ports: [PortRequest]
     let textEnablements: [TextEnablementOrder]
     let registration: RegistrationDetailPair
 }
 
-/// Numbers (#163): per-number cards with honest status states, the #106
-/// access sheet, owner-only typed-confirmation release, the add-a-number
-/// picker, port-in tracker cards, text-enablement cards, and the 10DLC
-/// registration stepper. Realtime `number.updated` / `registration.updated` /
-/// `port.updated` events refetch (payloads are ID-only by design).
+/// Numbers (#163): the workspace's own numbers first, then whatever is still on
+/// its way (transfers, landlines, US registration), then one card to add another.
+/// Realtime `number.updated` / `registration.updated` / `port.updated` events
+/// refetch (payloads are ID-only by design).
 @MainActor
 struct NumbersSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onRefreshCompany: @MainActor () -> Void
+    let onOpenPlans: @MainActor () -> Void
 
     @State private var state: LoadState<NumbersData> = .loading
     @State private var refreshKey = 0
@@ -40,25 +41,54 @@ struct NumbersSectionView: View {
                     refreshKey += 1
                     onRefreshCompany()
                 }
-                // Ported/hosted rows in flight render ONLY through their tracker
-                // cards below — never as a fake "under a minute" number card.
-                //
-                // #523 ADDED THE SUSPENDED ARM, and it is not a corner case. A
-                // ported line that goes on hold is `source == "ported"` and no
-                // longer `active`, so it matched neither arm and rendered
-                // nowhere at all: no card, no pill, no hold note, and the port
-                // tracker below only speaks about a transfer still in flight.
-                // The restore is oldest-first, so the number a workspace ported
-                // in most recently is exactly the one left held — the likely
-                // case, not the exotic one. A row that is suspended was live
-                // once, so it is never an in-flight port and the reason for the
-                // original filter does not reach it.
-                // #232: the widget lives on the NUMBERS screen rather than a
-                // screen of its own — its whole job is to turn a website
-                // visitor into a conversation on one of these lines, and a
-                // settings page for one button is a page nobody finds. Gated on
-                // the same capability the API gates the key with: a card that
-                // renders a 403 is a worse answer than a card that is not there.
+                let inUse = data.numbers.filter { $0.status != NumberStatus.released }
+                let canAdd = SettingsRoleGate.canManageNumbers(scope.role) && company.subscriptionActive
+                let isUnfinished = isRegistrationUnfinished(
+                    country: company.country,
+                    usTextingEnabled: company.us_texting_enabled,
+                    registration: data.registration
+                )
+                if inUse.isEmpty && !canAdd {
+                    SettingsCard(title: AppStrings.translate(appLocale, "settingsMore.yourNumber")) {
+                        ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.noNumberYet"))
+                    }
+                }
+                ForEach(numbersWithCard(inUse), id: \.id) { number in
+                    NumberCard(
+                        scope: scope,
+                        company: company,
+                        number: number,
+                        offersOwnSettings: inUse.count > 1 || (number.has_own_settings ?? true),
+                        onChanged: refresh
+                    )
+                }
+                ForEach(data.ports.filter { isTransferOpen($0, in: inUse) }, id: \.id) { port in
+                    PortCard(scope: scope, port: port, onChanged: refresh)
+                }
+                ForEach(data.textEnablements.filter { isLandlineOrderOpen($0) }, id: \.id) { order in
+                    TextEnableCard(scope: scope, order: order, onChanged: refresh)
+                }
+                // Directly under the numbers while it is what stops them texting,
+                // and out of the way once it is done.
+                if isUnfinished {
+                    RegistrationBlock(
+                        scope: scope, company: company, registration: data.registration, onChanged: refresh
+                    )
+                }
+                // #286: what this member cannot reach, and why. Draws nothing for
+                // anyone who reaches everything.
+                MyAccessCard(scope: scope)
+                if canAdd {
+                    AddNumberCard(
+                        scope: scope,
+                        company: company,
+                        numbersInUse: inUse.count,
+                        onOpenPlans: onOpenPlans,
+                        onChanged: refresh
+                    )
+                }
+                // #232: gated on the capability the API gates the key with: a card
+                // that renders a 403 is a worse answer than no card.
                 if MemberRole.has(scope.role, Capability.settingsManage) {
                     WebsiteWidgetCard(
                         scope: scope,
@@ -67,65 +97,33 @@ struct NumbersSectionView: View {
                         onCompanyUpdated: { _ in onRefreshCompany() }
                     )
                 }
-                let cards = data.numbers.filter { number in
-                    number.source == "provisioned"
-                        || number.status == NumberStatus.active
-                        || number.status == NumberStatus.suspended
-                }
-                if cards.isEmpty && company.plan == nil {
-                    SettingsCard(
-                        title: AppStrings.translate(appLocale, "settingsMore.yourNumber")
-                    ) {
-                        Text(AppStrings.translate(appLocale, "settingsMore.noNumberYet"))
-                            .font(.golos(15))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                ForEach(cards, id: \.id) { number in
-                    NumberCard(scope: scope, company: company, number: number, onChanged: refresh)
-                }
-                // #286: what this member cannot reach, and WHY. Below the
-                // cards, because it explains the shape of the list rather
-                // than competing with it — the primary view stays about the
-                // numbers they can actually use.
-                //
-                // It replaces the bare count that used to sit here. "Ask an
-                // owner if you need them" was the cost #286 is about: a tech
-                // who cannot tell a deliberate restriction from a broken app
-                // resolves it by interrupting somebody, and the owner then has
-                // to work out which of three rules they set months ago
-                // produced it.
-                MyAccessCard(scope: scope)
-                AddNumberCard(scope: scope, company: company, numbers: data.numbers, onChanged: refresh)
                 LeadSourceSettingsCard(scope: scope, numbers: data.numbers)
-                // The numbers go down with the ports on purpose (#523): a
-                // finished transfer's tracker sits directly under that line's
-                // own card, and until it could read the numbers list the two
-                // disagreed about whether the line worked.
-                PortsBlock(
-                    scope: scope,
-                    company: company,
-                    ports: data.ports,
-                    numbers: data.numbers,
-                    onChanged: refresh
-                )
-                TextEnableBlock(scope: scope, company: company, orders: data.textEnablements, onChanged: refresh)
-                RegistrationBlock(scope: scope, company: company, registration: data.registration, onChanged: refresh)
+                if !isUnfinished {
+                    RegistrationBlock(
+                        scope: scope, company: company, registration: data.registration, onChanged: refresh
+                    )
+                }
             }
         }
         .task(id: "\(scope.companyId)|\(refreshKey)") {
             if case .ready = state {} else { state = .loading }
+            let repo = scope.repo
+            let companyId = scope.companyId
+            async let numbers = repo.numbers(companyId)
+            async let ports = repo.ports(companyId)
+            async let textEnablements = repo.textEnablements(companyId)
+            async let registration = repo.registration(companyId)
             do {
-                let numbersPage = try await scope.repo.numbers(scope.companyId)
                 state = .ready(
                     NumbersData(
-                        numbers: numbersPage.data,
-                        hiddenNumbers: numbersPage.hidden_count ?? 0,
-                        ports: try await scope.repo.ports(scope.companyId).data,
-                        textEnablements: try await scope.repo.textEnablements(scope.companyId).data,
-                        registration: try await scope.repo.registration(scope.companyId)
+                        numbers: try await numbers.data,
+                        ports: try await ports.data,
+                        textEnablements: try await textEnablements.data,
+                        registration: try await registration
                     )
                 )
+            } catch is CancellationError {
+                return
             } catch {
                 if case .ready = state {
                     scope.showMessage(error.userMessage)
@@ -159,6 +157,9 @@ private struct NumberCard: View {
     let scope: SettingsScope
     let company: CompanyView
     let number: PhoneNumberSummary
+    /// Whether to offer this number's own greeting, hours and replies. With one
+    /// number they are the workspace's settings a second time.
+    let offersOwnSettings: Bool
     let onChanged: @MainActor () -> Void
 
     @State private var releasing = false
@@ -171,37 +172,7 @@ private struct NumberCard: View {
 
     private var canManage: Bool { SettingsRoleGate.canManageNumbers(scope.role) }
     private var canRelease: Bool { SettingsRoleGate.canReleaseNumber(scope.role) }
-    private var released: Bool { number.status == NumberStatus.released }
-
-    /// #523 — which rows carry the action row at all.
-    ///
-    /// A LINE ON HOLD IS STILL THIS WORKSPACE'S LINE, and it used to be
-    /// excluded here. That made Release unreachable from this app for the one
-    /// row it matters most for: giving a held number up is the only way to stop
-    /// us renting it from the carrier for a workspace that has decided not to
-    /// pay for it, and the only way to clear the Pro-to-Starter checklist,
-    /// which counts every row that is not released — held ones included. An
-    /// owner with a phone and no laptop could do neither.
-    ///
-    /// The three settings entries come with it rather than Release alone.
-    /// A held number still receives, so how the line answers, when it is open
-    /// and who may use it all still describe something that is happening — and
-    /// a workspace about to buy the number back should be able to set it up
-    /// before it comes back rather than after.
-    ///
-    /// Still excluded: `released` (there is nothing to configure or give up),
-    /// and `provisioning` / `provision_failed`, which have no line yet —
-    /// `statusBody` offers "Choose a number" there instead.
-    ///
-    /// IT NO LONGER DECIDES RELEASE. Every control here is reversible — a
-    /// greeting, a schedule, an access list — and one is not, so the
-    /// irreversible one answers to `releasable` instead. Widening this
-    /// condition can no longer widen who is offered "give it up for good".
-    private var manageable: Bool {
-        !released
-            && (number.status == NumberStatus.active
-                || number.status == NumberStatus.suspended)
-    }
+    private var canConfigure: Bool { canManage && number.status == NumberStatus.active }
 
     /// #523 — may this row be given up, by the one rule all three clients share?
     ///
@@ -240,58 +211,52 @@ private struct NumberCard: View {
     }
 
     var body: some View {
-        SettingsCard(title: display, phoneNumber: released ? nil : number.number_e164) {
-            HStack(spacing: 8) {
-                statusPill
-                if let source = number.source {
-                    Text(sourceLabel(source))
-                        .font(.golos(12))
-                        .foregroundStyle(.secondary)
-                }
+        SettingsCard(title: display, phoneNumber: number.number_e164) {
+            if let statusLabel {
+                StatusPill(label: AppStrings.translate(appLocale, statusLabel.key), tone: statusLabel.tone)
+                    .padding(.bottom, 8)
             }
 
             statusBody
 
-            if manageable {
+            if number.status == NumberStatus.active && number.source == hostedSource {
+                ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.addNumberLandlineNote"))
+            }
+
+            if canConfigure || (canRelease && releasable) {
                 WrappingRows(spacing: 8) {
-                    if canManage {
-                        Button(
-                            AppStrings.translate(
-                                appLocale, "settingsMore.numberIdentityTitle"
-                            )
-                        ) { managingIdentity = true }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        // #307: a SECOND entry rather than more rows in the
-                        // first sheet — when the line is open is a different
-                        // question, asked at a different time.
-                        Button(
-                            AppStrings.translate(appLocale, "settingsMore.numberHoursTitle")
-                        ) { managingHours = true }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
+                    if canConfigure {
                         Button(
                             AppStrings.translate(appLocale, "settingsMore.whoCanUse")
                         ) { managingAccess = true }
                             .buttonStyle(.secondary)
                             .controlSize(.small)
                     }
+                    if canConfigure && offersOwnSettings {
+                        Button(
+                            AppStrings.translate(appLocale, "settingsMore.numberIdentityTitle")
+                        ) { managingIdentity = true }
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
+                        Button(
+                            AppStrings.translate(appLocale, "settingsMore.numberHoursTitle")
+                        ) { managingHours = true }
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
+                    }
                     if canRelease && releasable {
                         Button(
-                            AppStrings.translate(appLocale, "settingsMore.release")
+                            AppStrings.translate(
+                                appLocale,
+                                number.source == hostedSource
+                                    ? "settingsMore.hostedRemoveTexting" : "settingsMore.release"
+                            )
                         ) { releasing = true }
                             .buttonStyle(.secondary(BrandColor.destructive))
                             .controlSize(.small)
                     }
                 }
                 .padding(.top, 6)
-                if !canManage {
-                    ReadOnlyLine(
-                        AppStrings.translate(
-                            appLocale, "settingsMore.onlyAdminsManageNumbers"
-                        )
-                    )
-                }
             }
         }
         .sheet(isPresented: $releasing) {
@@ -337,87 +302,26 @@ private struct NumberCard: View {
         }
     }
 
-    private func sourceLabel(_ source: String) -> String {
-        switch source {
-        case "ported": AppStrings.translate(appLocale, "settingsMore.sourcePorted")
-        case "hosted": AppStrings.translate(appLocale, "settingsMore.sourceHosted")
-        default: AppStrings.translate(appLocale, "settingsMore.sourceLoonext")
-        }
-    }
-
-    @ViewBuilder
-    private var statusPill: some View {
+    /// Says something only when the number isn't simply working.
+    private var statusLabel: (key: String, tone: PillTone)? {
         switch number.status {
         case NumberStatus.active:
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.statusActive"),
-                tone: .positive
-            )
-        case NumberStatus.provisioning:
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.statusSettingUp"),
-                tone: .warn
-            )
+            return nil
         case NumberStatus.suspended:
-            // "On hold", not the database's word for it. #523's mail, push and
-            // billing card all say a number is on hold; a pill that said
-            // "Suspended" would be a fourth name for one state, on the screen
-            // somebody opens straight after reading the other three.
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.portOnHold"),
-                tone: .warn
-            )
-        case NumberStatus.released:
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.statusReleased"),
-                tone: .neutral
-            )
-        case NumberStatus.provisionFailed:
-            if !needsNumberChoice(number) {
-                StatusPill(
-                    label: AppStrings.translate(appLocale, "settingsMore.statusSettingUp"),
-                    tone: .warn
-                )
-            } else if number.failure_reason == "timeout" {
-                StatusPill(
-                    label: AppStrings.translate(
-                        appLocale, "settingsMore.statusActionNeeded"
-                    ),
-                    tone: .warn
-                )
-            } else {
-                StatusPill(
-                    label: AppStrings.translate(appLocale, "settingsMore.statusFailed"),
-                    tone: .bad
-                )
+            return (key: "settingsMore.statusOnHold", tone: .warn)
+        case NumberStatus.provisionFailed where needsNumberChoice(number):
+            if number.failure_reason == "timeout" {
+                return (key: "settingsMore.statusActionNeeded", tone: .warn)
             }
+            return (key: "settingsMore.statusFailed", tone: .bad)
         default:
-            StatusPill(label: number.status, tone: .neutral)
+            return (key: "settingsMore.statusSettingUp", tone: .warn)
         }
     }
 
     @ViewBuilder
     private var statusBody: some View {
-        if released {
-            if let e164 = number.number_e164 {
-                CopyablePhoneNumber(number: e164, struckThrough: true)
-                    .font(.golos(15))
-                    .foregroundStyle(.secondary)
-            }
-            if let at = number.released_at {
-                let releasedLine = timedText(locale: appLocale) { time in
-                    AppStrings.translate(
-                        appLocale,
-                        "settingsMore.releasedAgo",
-                        ["ago": time(at)]
-                    )
-                }
-                Text(releasedLine.visible)
-                    .spokenAs(releasedLine)
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
-            }
-        } else if number.status == NumberStatus.active, let health = number.health {
+        if number.status == NumberStatus.active, let health = number.health {
             // #235: a carrier is filtering this line. Only the confident
             // 'degraded' state exists, because a maybe-degraded warning on a
             // thin sample is how a false alarm becomes a cancellation.
@@ -509,6 +413,9 @@ private struct ReleaseNumberSheet: View {
 
     private var display: String { formatPhone(number.number_e164) }
 
+    /// A landline stays with its own carrier: releasing it only takes texting off.
+    private var isLandline: Bool { number.source == hostedSource }
+
     private var matches: Bool {
         let expected = (number.number_e164 ?? "").filter(\.isNumber)
         let typedDigits = typed.filter(\.isNumber)
@@ -518,19 +425,25 @@ private struct ReleaseNumberSheet: View {
     var body: some View {
         ConfirmSheet(
             title: AppStrings.translate(
-                appLocale, "settingsMore.releaseTitle", ["number": display]
+                appLocale,
+                isLandline ? "settingsMore.hostedRemoveTitle" : "settingsMore.releaseTitle",
+                ["number": display]
             ),
             // #523: the ordinary sentence promises a free replacement, which is
-            // false for a row on hold — see `releaseNumberMessage`. The sheet
-            // asks which row this is rather than carrying one paragraph for two
-            // different decisions.
-            message: releaseNumberMessage(heldOverAllowance: heldOverAllowance),
-            confirmLabel: AppStrings.translate(appLocale, "settingsMore.releaseConfirm"),
+            // false for a row on hold.
+            message: isLandline
+                ? AppStrings.translate(appLocale, "settingsMore.hostedRemoveBody")
+                : releaseNumberMessage(heldOverAllowance: heldOverAllowance, locale: appLocale),
+            confirmLabel: AppStrings.translate(
+                appLocale, isLandline ? "settingsMore.hostedRemoveTexting" : "settingsMore.releaseConfirm"
+            ),
             destructive: true,
             pending: pending,
             error: error,
             confirmEnabled: matches,
-            dismissLabel: AppStrings.translate(appLocale, "settingsMore.keepNumber"),
+            dismissLabel: AppStrings.translate(
+                appLocale, isLandline ? "settingsMore.hostedKeepTexting" : "settingsMore.keepNumber"
+            ),
             onConfirm: { attempt(nil) },
             onDismiss: { onDismiss() }
         ) {
@@ -571,7 +484,9 @@ private struct ReleaseNumberSheet: View {
         let repo = scope.repo
         let numberId = number.id
         let done = AppStrings.translate(
-            appLocale, "settingsMore.numberReleased", ["number": display]
+            appLocale,
+            isLandline ? "settingsMore.hostedTextingRemoved" : "settingsMore.numberReleased",
+            ["number": display]
         )
         Task {
             // The kind is carried FORWARD from the demand we are answering, not left at
@@ -707,11 +622,11 @@ private struct NumberAccessSheet: View {
             )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) { onDismiss() }
                         .disabled(pending)
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(
                         AppStrings.translate(
                             appLocale,
@@ -871,120 +786,183 @@ private func accessBody(mode: AccessMode, level: String, pickedUserIds: [String]
 
 // MARK: - Add a number (buy) + remediation
 
+/// The three ways to get another number. A transfer and a landline need a number
+/// the plan already includes, so they are offered only while one is free: the
+/// server refuses them otherwise, and that came after a long form. Same as
+/// apps/web/src/components/settings/add-number-card.tsx.
 private struct AddNumberCard: View {
+    private enum Way: String, Identifiable {
+        case new, transfer, landline
+
+        var id: String { rawValue }
+    }
+
     let scope: SettingsScope
     let company: CompanyView
-    let numbers: [PhoneNumberSummary]
+    let numbersInUse: Int
+    let onOpenPlans: @MainActor () -> Void
     let onChanged: @MainActor () -> Void
 
-    @State private var picking = false
-    @State private var idempotencyKey = ""
+    @State private var open: Way?
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        if let facts = planFacts(company.plan, company.billedIn, locale: appLocale) {
+            let hasFreeNumber = numbersInUse < facts.numbers
+            if hasFreeNumber || company.billing_writes_enabled {
+                card(hasFreeNumber: hasFreeNumber)
+            }
+        }
+    }
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private func card(hasFreeNumber: Bool) -> some View {
+        let blockedReason = hasFreeNumber ? nil : extraNumberBlockedReason(
+            plan: company.plan,
+            numbersInUse: numbersInUse,
+            country: company.country,
+            usTextingEnabled: company.us_texting_enabled,
+            billingCurrency: company.billing_currency,
+            locale: appLocale
+        )
+        let extraPrice = hasFreeNumber
+            ? nil : extraNumberMonthly(company.plan, audience: company.billedIn, locale: appLocale)
+        return SettingsCard(title: t("settingsMore.addNumber"), anchor: "add-number") {
+            if blockedReason == nil {
+                NumberWayRow(
+                    title: t("settingsMore.addNumberNew"),
+                    note: extraPrice.map { t("settingsMore.addNumberNewPrice", ["price": $0]) }
+                        ?? t("settingsMore.addNumberNewIncluded")
+                ) { open = .new }
+                RowDivider()
+            }
+            if hasFreeNumber {
+                SettingsRowAnchor(anchor: "port-number") {
+                    NumberWayRow(
+                        title: t("settingsMore.bringNumber"), note: t("settingsMore.addNumberBringNote")
+                    ) { open = .transfer }
+                }
+                RowDivider()
+                SettingsRowAnchor(anchor: "text-enable") {
+                    NumberWayRow(
+                        title: t("settingsMore.addNumberLandline"), note: t("settingsMore.addNumberLandlineNote")
+                    ) { open = .landline }
+                }
+            } else {
+                noFreeNumber(blockedReason)
+            }
+        }
+        .sheet(item: $open) { way in form(way, extraPrice: extraPrice) }
+    }
+
+    @ViewBuilder
+    private func noFreeNumber(_ blockedReason: String?) -> some View {
+        ReadOnlyLine(
+            blockedReason.map { t("settingsMore.addNumberAllInUse", ["reason": $0]) }
+                ?? t("settingsMore.addNumberNeedsRoom")
+        )
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, blockedReason == nil ? 12 : 0)
+        if company.plan == "starter" {
+            Button(t("settingsMore.seePlans")) { onOpenPlans() }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .padding(.top, 10)
+        }
+    }
+
+    @ViewBuilder
+    private func form(_ way: Way, extraPrice: String?) -> some View {
+        switch way {
+        case .new:
+            NewNumberSheet(scope: scope, company: company, extraPrice: extraPrice) {
+                open = nil
+                onChanged()
+            } onDismiss: {
+                open = nil
+            }
+        case .transfer:
+            StartPortSheet(scope: scope, company: company) {
+                open = nil
+                onChanged()
+            } onDismiss: {
+                open = nil
+            }
+        case .landline:
+            StartTextEnableSheet(scope: scope) {
+                open = nil
+                onChanged()
+            } onDismiss: {
+                open = nil
+            }
+        }
+    }
+}
+
+private struct NumberWayRow: View {
+    let title: String
+    let note: String
+    let onPress: @MainActor () -> Void
+
+    var body: some View {
+        Button {
+            onPress()
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.golos(15, weight: .medium))
+                        .foregroundStyle(BrandColor.ink)
+                    ReadOnlyLine(note)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .foregroundStyle(BrandColor.muted400)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct NewNumberSheet: View {
+    let scope: SettingsScope
+    let company: CompanyView
+    /// What the number adds to the bill each month, or nil for one the plan includes.
+    let extraPrice: String?
+    let onAdded: @MainActor () -> Void
+    let onDismiss: @MainActor () -> Void
+
+    /// One key per time this opens, kept across retries.
+    @State private var idempotencyKey = UUID().uuidString
     @State private var pending = false
     @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
 
-    /// #522: three cases, and the third is the one that matters. With no
-    /// recognised plan there is NO figure to name, and this card is a consent
-    /// surface — so it states the shape of the charge rather than inventing an
-    /// amount, which is the one thing a consent surface must never do. Mirrors
-    /// the same three branches on Android.
-    private func extraDescription(
-        nextIsExtra: Bool,
-        extraPrice: String?
-    ) -> String {
-        if !nextIsExtra {
-            return AppStrings.translate(appLocale, "settingsMore.addNumberIncluded")
-        }
-        if let extraPrice {
-            return AppStrings.translate(
-                appLocale, "settingsMore.addNumberPriced", ["price": extraPrice]
-            )
-        }
-        return AppStrings.translate(appLocale, "settingsMore.addNumberBilled")
-    }
-
     var body: some View {
-        if SettingsRoleGate.canManageNumbers(scope.role),
-           company.subscriptionActive,
-           // The currency is required rather than defaulted (#328), so this
-           // call site has to say whose money it is even though it reads only
-           // `facts.numbers`. That is the point of the requirement: the day
-           // this card starts printing a price, it prints the right one.
-           let facts = planFacts(company.plan, company.billedIn, locale: appLocale) {
-            let liveCount = numbers.filter { $0.status != NumberStatus.released }.count
-            let starterAtCap = company.plan == "starter" && liveCount >= 2
-            let nextIsExtra = liveCount >= facts.numbers
-            let nothingToOffer = starterAtCap
-                || (nextIsExtra && !company.billing_writes_enabled)
-            // #464: the rule here was `!(country == "US" && us_texting_enabled)`,
-            // which is the bug that issue reported — `us_texting_enabled` is the
-            // 10DLC gate and is never true for a Canadian workspace, so it
-            // refused every Canadian customer forever and told them an extra
-            // number "is a US number", which is not true. The API, the web app
-            // and Android all moved to the shared rule; this client did not.
-            let extraBlockedReason = extraNumberBlockedReason(
-                country: company.country,
-                usTextingEnabled: company.us_texting_enabled,
-                billingCurrency: company.billing_currency,
-                locale: appLocale
-            )
-            if !nothingToOffer, nextIsExtra, let extraBlockedReason {
-                SettingsCard(
-                    title: AppStrings.translate(appLocale, "settingsMore.addNumber")
-                ) {
-                    ReadOnlyLine(
-                        AppStrings.translate(
-                            appLocale,
-                            "settingsMore.planNumbersInUse",
-                            ["reason": extraBlockedReason]
-                        )
-                    )
-                }
-            } else if !nothingToOffer {
-                // #522: this was `company.plan == "pro" ? "$4/mo" : "$5/mo"` —
-                // two prices typed into the one card that asks for consent to
-                // the charge, in a currency the workspace may not be billed in.
-                // The extra-number book is USD-only, so a Canadian owner read
-                // "$5" (which to them means CA$5) for a line their card takes
-                // US$5 for.
-                let extraPrice = extraNumberMonthly(
-                    company.plan,
-                    audience: company.billedIn,
-                    locale: appLocale
-                )
-                SettingsCard(
-                    title: AppStrings.translate(appLocale, "settingsMore.addNumber"),
-                    description: extraDescription(
-                        nextIsExtra: nextIsExtra,
-                        extraPrice: extraPrice
-                    )
-                ) {
-                    Button(AppStrings.translate(appLocale, "settingsMore.chooseNumber")) {
-                        // One key per attempt-intent: reused across retries of
-                        // THIS sheet, regenerated the next time it opens.
-                        idempotencyKey = UUID().uuidString
-                        error = nil
-                        picking = true
-                    }
-                    .buttonStyle(.secondary)
-                }
-                .sheet(isPresented: $picking) {
-                    NumberPickerSheet(
-                        scope: scope,
-                        country: company.country,
-                        initialAreaCode: company.requested_area_code.isEmpty ? nil : company.requested_area_code,
-                        title: AppStrings.translate(appLocale, "settingsMore.chooseNumber"),
-                        pending: pending,
-                        error: error,
-                        onDismiss: {
-                            if !pending { picking = false }
-                        },
-                        onPick: provision
-                    )
-                }
-            }
-        }
+        NumberPickerSheet(
+            scope: scope,
+            country: company.country,
+            initialAreaCode: company.requested_area_code.isEmpty ? nil : company.requested_area_code,
+            title: AppStrings.translate(appLocale, "settingsMore.chooseNumber"),
+            note: extraPrice.map {
+                AppStrings.translate(appLocale, "settingsMore.addNumberPaidNote", ["price": $0])
+            },
+            pending: pending,
+            error: error,
+            onDismiss: {
+                if !pending { onDismiss() }
+            },
+            onPick: provision
+        )
     }
 
     private func provision(_ number: NumberPick) {
@@ -994,11 +972,10 @@ private struct AddNumberCard: View {
         Task {
             do {
                 _ = try await scope.repo.provisionNumber(scope.companyId, idempotencyKey: key, number: number)
-                picking = false
                 scope.showMessage(
                     AppStrings.translate(appLocale, "settingsMore.numberBeingSetUp")
                 )
-                onChanged()
+                onAdded()
             } catch {
                 self.error = error.userMessage
             }

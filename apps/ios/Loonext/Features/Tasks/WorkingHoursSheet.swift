@@ -43,10 +43,10 @@ struct WorkingHoursSheet: View {
             .navigationTitle(text("contactsTasks.planHoursTitle", ["name": person.shownName(locale: appLocale)]))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(text("common.cancel")) { dismiss() }.disabled(saving)
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(text(saving ? "common.saving" : "common.save")) { save(days) }.disabled(!valid || saving)
                 }
             }

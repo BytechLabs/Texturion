@@ -208,11 +208,6 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: 'Part of "today / yesterday / on {date}", its own day wording.',
   },
   {
-    file: "components/settings/number-card.tsx",
-    call: "toLocaleDateString(",
-    reason: '"Released {date}" ("Libéré le {date}"): a calendar day.',
-  },
-  {
     file: "components/settings/number-health-notice.tsx",
     call: "toLocaleDateString(",
     reason: '"Since {date}" ("Depuis le {date}"): a calendar day.',

@@ -328,7 +328,7 @@
     "time zone for a number",
     "number name",
     "caller id",
-    "buy a number",
+    "release a number",
     "phone number",
     "line"
    ],
@@ -337,7 +337,7 @@
     "heures d'un numéro",
     "fuseau horaire d'un numéro",
     "nom du numéro",
-    "acheter un numéro",
+    "libérer un numéro",
     "téléphone",
     "ligne"
    ]
@@ -383,24 +383,23 @@
    ]
   },
   {
-   "id": "numbers:number-transfers",
+   "id": "numbers:add-number",
    "section": "numbers",
-   "anchor": "number-transfers",
+   "anchor": "add-number",
    "page": null,
    "en": [
-    "Number transfers",
-    "port",
-    "transfer a number",
-    "move number",
-    "porting",
-    "carrier"
+    "Add a number",
+    "buy a number",
+    "new number",
+    "second number",
+    "extra number"
    ],
    "fr": [
-    "Transferts de numéro",
-    "portabilité",
-    "transférer un numéro",
-    "déménager un numéro",
-    "fournisseur"
+    "Ajouter un numéro",
+    "acheter un numéro",
+    "nouveau numéro",
+    "deuxième numéro",
+    "numéro supplémentaire"
    ]
   },
   {
@@ -411,12 +410,18 @@
    "en": [
     "Bring your existing number",
     "port in",
+    "porting",
+    "transfer a number",
+    "move number",
     "keep my number",
     "existing number",
     "switch carrier"
    ],
    "fr": [
-    "Apportez votre numéro actuel",
+    "Amener votre numéro actuel",
+    "portabilité",
+    "transférer un numéro",
+    "déménager un numéro",
     "garder mon numéro",
     "numéro existant",
     "changer de fournisseur"
@@ -463,37 +468,22 @@
    ]
   },
   {
-   "id": "numbers:hosted-numbers",
+   "id": "numbers:text-enable",
    "section": "numbers",
-   "anchor": "hosted-numbers",
+   "anchor": "text-enable",
    "page": null,
    "en": [
-    "Text-enabled numbers",
+    "Add texting to a landline",
     "landline",
     "text enable",
     "hosted number",
     "keep my landline"
    ],
    "fr": [
-    "Numéros avec textos",
+    "Ajouter les textos à une ligne fixe",
     "ligne fixe",
     "activer les textos",
     "numéro hébergé"
-   ]
-  },
-  {
-   "id": "numbers:text-enable",
-   "section": "numbers",
-   "anchor": "text-enable",
-   "page": null,
-   "en": [
-    "Text-enable your existing landline",
-    "landline texting",
-    "add texting to landline"
-   ],
-   "fr": [
-    "Activer les textos sur votre ligne fixe",
-    "textos sur ligne fixe"
    ]
   },
   {

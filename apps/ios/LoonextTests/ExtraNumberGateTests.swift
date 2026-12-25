@@ -16,10 +16,27 @@ import XCTest
 /// fixed and nothing failed for the fourth, because nothing tested it.
 final class ExtraNumberGateTests: XCTestCase {
 
+    /// A Pro workspace using both numbers its plan includes, unless a test says otherwise.
+    private func blockedReason(
+        country: String,
+        usTextingEnabled: Bool,
+        billingCurrency: String?,
+        plan: String? = "pro",
+        numbersInUse: Int = 2
+    ) -> String? {
+        extraNumberBlockedReason(
+            plan: plan,
+            numbersInUse: numbersInUse,
+            country: country,
+            usTextingEnabled: usTextingEnabled,
+            billingCurrency: billingCurrency
+        )
+    }
+
     func testCanadianWorkspaceMayBuyOneWithNoRegistrationToWaitOn() {
         // The #464 case, and the whole reason this file exists.
         XCTAssertNil(
-            extraNumberBlockedReason(
+            blockedReason(
                 country: "CA",
                 usTextingEnabled: false,
                 billingCurrency: "usd"
@@ -28,7 +45,7 @@ final class ExtraNumberGateTests: XCTestCase {
     }
 
     func testUsWorkspaceWaitsForCarrierApproval() {
-        let reason = extraNumberBlockedReason(
+        let reason = blockedReason(
             country: "US",
             usTextingEnabled: false,
             billingCurrency: "usd"
@@ -41,7 +58,7 @@ final class ExtraNumberGateTests: XCTestCase {
 
     func testApprovedUsWorkspaceMayBuyOne() {
         XCTAssertNil(
-            extraNumberBlockedReason(
+            blockedReason(
                 country: "US",
                 usTextingEnabled: true,
                 billingCurrency: "usd"
@@ -51,7 +68,7 @@ final class ExtraNumberGateTests: XCTestCase {
 
     func testAnUnorderableCountryIsRefused() {
         // The gate guards a CHARGE, so an unrecognised country fails closed.
-        let reason = extraNumberBlockedReason(
+        let reason = blockedReason(
             country: "GB",
             usTextingEnabled: true,
             billingCurrency: "usd"
@@ -59,6 +76,22 @@ final class ExtraNumberGateTests: XCTestCase {
         XCTAssertTrue(
             reason?.contains("US and Canadian") == true,
             "should say which countries work, got: \(reason ?? "nil")"
+        )
+    }
+
+    func testStarterStopsAtTwoNumbersAndProDoesNot() {
+        let reason = blockedReason(
+            country: "CA", usTextingEnabled: false, billingCurrency: "usd", plan: "starter"
+        )
+        XCTAssertTrue(
+            reason?.contains("2 numbers") == true,
+            "should name the limit, got: \(reason ?? "nil")"
+        )
+        XCTAssertNil(
+            blockedReason(
+                country: "CA", usTextingEnabled: false, billingCurrency: "usd", plan: "starter",
+                numbersInUse: 1
+            )
         )
     }
 
@@ -71,7 +104,7 @@ final class ExtraNumberGateTests: XCTestCase {
             ("CA", false, "cad"),
         ]
         for (country, enabled, currency) in blocked {
-            let reason = extraNumberBlockedReason(
+            let reason = blockedReason(
                 country: country,
                 usTextingEnabled: enabled,
                 billingCurrency: currency
@@ -86,7 +119,7 @@ final class ExtraNumberGateTests: XCTestCase {
     // MARK: - #522, the currency the price is filed in
 
     func testWorkspaceBilledInAnotherCurrencyIsRefusedWithAReason() {
-        let reason = extraNumberBlockedReason(
+        let reason = blockedReason(
             country: "CA",
             usTextingEnabled: false,
             billingCurrency: "cad"
@@ -106,14 +139,14 @@ final class ExtraNumberGateTests: XCTestCase {
         // cost somebody a purchase the server would allow. Mirrors
         // `billingCurrencyOf` on the server.
         XCTAssertNil(
-            extraNumberBlockedReason(
+            blockedReason(
                 country: "CA",
                 usTextingEnabled: false,
                 billingCurrency: nil
             )
         )
         XCTAssertNil(
-            extraNumberBlockedReason(
+            blockedReason(
                 country: "CA",
                 usTextingEnabled: false,
                 billingCurrency: "  USD  "
@@ -126,7 +159,7 @@ final class ExtraNumberGateTests: XCTestCase {
         // a CAD workspace — `billing_currency` is, written from what Stripe
         // actually charged.
         XCTAssertNotNil(
-            extraNumberBlockedReason(
+            blockedReason(
                 country: "US",
                 usTextingEnabled: true,
                 billingCurrency: "cad"
@@ -140,15 +173,15 @@ final class ExtraNumberGateTests: XCTestCase {
         // The bare "$5" this card used to print means CA$5 to a Canadian reader,
         // for a line their card takes US$5 for — on the one card whose whole
         // purpose is consent to the charge.
-        XCTAssertEqual(extraNumberMonthly("starter", audience: .cad), "US$5/mo")
-        XCTAssertEqual(extraNumberMonthly("pro", audience: .cad), "US$4/mo")
+        XCTAssertEqual(extraNumberMonthly("starter", audience: .cad), "US$5")
+        XCTAssertEqual(extraNumberMonthly("pro", audience: .cad), "US$4")
     }
 
     func testItDropsThePrefixForAUsdReader() {
         // "US$5" to somebody already billed in USD reads as though we expect
         // them to be confused about their own money.
-        XCTAssertEqual(extraNumberMonthly("starter", audience: .usd), "$5/mo")
-        XCTAssertEqual(extraNumberMonthly("pro", audience: .usd), "$4/mo")
+        XCTAssertEqual(extraNumberMonthly("starter", audience: .usd), "$5")
+        XCTAssertEqual(extraNumberMonthly("pro", audience: .usd), "$4")
     }
 
     func testNoPlanMeansNoFigureRatherThanStarters() {

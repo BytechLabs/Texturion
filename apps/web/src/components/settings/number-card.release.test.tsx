@@ -97,13 +97,14 @@ function show(args: {
       )}
       hold={args.hold}
       subscriptionActive={args.subscriptionActive ?? true}
+      offersOwnSettings={false}
     />,
   );
 }
 
 /** The control itself, or null. */
 function releaseControl(): HTMLElement | null {
-  return screen.queryByRole("button", { name: /Release this number/ });
+  return screen.queryByRole("button", { name: "Release" });
 }
 
 beforeEach(() => {
@@ -168,6 +169,7 @@ describe("NumberCard offers Release — the guard that did not exist", () => {
       <NumberCard
         number={numberRow("suspended")}
         hold={{ kind: "over_allowance", allowance: 1 }}
+        offersOwnSettings={false}
       />,
     );
     expect(releaseControl()).toBeNull();

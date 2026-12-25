@@ -44,7 +44,7 @@ struct TaskTagSheet: View {
             .navigationTitle(text("contactsTasks.addLabel"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(text("common.cancel")) { dismiss() }
                 }
             }

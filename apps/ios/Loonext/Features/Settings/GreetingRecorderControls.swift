@@ -206,11 +206,11 @@ struct GreetingRecorderControls: View {
             )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(t(isCalling ? "common.close" : "common.cancel")) { phoneCall = nil }
                 }
                 if !isCalling {
-                    ToolbarItem(placement: .confirmationAction) {
+                    SheetMainAction {
                         Button(t(pending ? "settingsMore.calling" : "settingsMore.callMe")) {
                             callMe()
                         }

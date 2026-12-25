@@ -783,7 +783,7 @@ private struct MemberAccessSheet: View {
             .navigationTitle(t("settingsMore.memberNumbersTitle", ["name": name]))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                SheetDismissAction(placement: .confirmationAction) {
                     Button(t("settingsMore.done")) { dismiss() }
                 }
             }

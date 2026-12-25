@@ -759,17 +759,23 @@ the existing Realtime broadcast on `phone_numbers`/(new) `port_requests` updates
 `port.updated {port_request_id, status, messaging_port_status}` broadcast trigger mirroring the
 `registration.updated` trigger in SPEC §8):
 
-| Tracker step | Backing state | Owner-facing meaning |
-|---|---|---|
-| 1. Submitted | `draft` / `in-process` / `submitted` | "We've sent the transfer request to your current carrier." |
-| 2. Date confirmed | `foc-date-confirmed` / `activation-in-progress` | "Your carrier confirmed the switch-over date: **{foc_date}**." |
-| 3. Number switched | `ported` (voice) + `messaging_port_status` `pending`/`activating` | "Your number moved to Loonext — turning on texting now." |
-| 4. Texting live | `messaging_port_status='ported'` (→ number `active`) | "Done — text your customers from Loonext." |
-| ⚠ Needs a fix | `exception` / `messaging_port_status='exception'` | rejection_reason + "Fix and resubmit" button → `PUT` + `resubmit` |
+| Tracker step | Done when |
+|---|---|
+| Transfer requested | the request has left `draft` |
+| Switch-over date confirmed | `foc-date-confirmed` / `activation-in-progress` / `ported` |
+| Number switched | `ported` |
+| Texting live | `messaging_port_status='ported'` and the 10DLC assignment isn't blocked |
 
-The card also shows the **bridge number** (if any) with a "Release temporary number" action once step 4
-is reached, and, for a 10DLC assignment `FAILED`, the specific "ask your old provider to remove this
-number from their texting campaign" guidance (§3.7).
+The first step that isn't done is the one under way, except in `exception`, where nothing is. One
+sentence under the steps says what is happening now (§9). In `exception` the rejection notice says it,
+with **Fix and resubmit**.
+
+The card goes once the number can text: from then on the number's own card speaks for it (D211). It also
+goes when the transfer is cancelled, or when the number is on hold or given up.
+
+It shows the **bridge number** (if any) until texting is live. The bridge number has a card of its own,
+and is given up there. For a 10DLC assignment `FAILED` the sentence is the specific "ask your old provider
+to remove this number from their texting campaign" guidance (§3.7).
 
 ---
 
@@ -787,7 +793,7 @@ false urgency, no "instant."
 | FOC confirmed | "Locked in. Your number switches to Loonext on **{foc_date}**. Nothing works differently until then; we'll email you when it switches." |
 | Number switched, messaging activating | "Your number moved to Loonext. We're turning on texting now — usually about 10 minutes, occasionally a business day or two. We'll email you the moment it's ready." |
 | Messaging exception | "Your number moved over, but texting is taking a bit longer — your old provider hasn't released the texting routing yet. We're escalating with the carrier on your behalf; this usually clears within a business day or two and there's nothing you need to do." (Verified: Telnyx's Messaging Ops team auto-escalates the NetNumber-ID release; the customer does NOT contact the old provider here. Contrast the "10DLC assignment failed post-port" row below, which IS customer-actionable — a different failure.) |
-| Texting live (`ported`) | "🎉 Your number is live on Loonext — text your customers straight from here." |
+| Texting live (`ported`) | Nothing: the transfer's card goes, and the number's own card is left (D211). |
 | 10DLC assignment failed post-port | "One more step: ask your previous texting provider to remove {number} from their carrier campaign, then we'll finish connecting it. We'll retry automatically once they do." |
 | US registration still pending at cutover | (existing §4.4 banner) "US texting activates in ~3–7 business days (carrier approval). Receiving texts and texting Canadian numbers already work." |
 | Bridge number available | "Your temporary number {bridge} is ready so you can text today. When your real number finishes transferring, you can release the temporary one." |
@@ -970,5 +976,5 @@ no-numbers state the Settings surface already handles, not a porting state.
 ### What the customer sees
 
 Nothing about the checklist in §8.2 (it gates on the in-flight statuses only,
-so it disappears the moment the transfer stops), the cancelled port card's own
-released-style note, and the bridge email above when one applies.
+so it disappears the moment the transfer stops), and the transfer's card goes too (D211). The bridge
+email above is sent when one applies.

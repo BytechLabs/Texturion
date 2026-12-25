@@ -12,7 +12,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
@@ -20,17 +19,27 @@ import { useProvisionNumber } from "@/lib/api/numbers";
 import type { Country } from "@/lib/api/types";
 
 /**
- * Pro's second number (SPEC §7 POST /v1/numbers/provision): owner/admin picks a
+ * Another number (SPEC §7 POST /v1/numbers/provision): owner/admin picks a
  * SPECIFIC number from the shared NumberPicker before we ever order — the user
  * is given agency to choose their number, never auto-assigned a random one
  * (issue #75). A full E.164 pick (US, and any revealed number) is ordered
  * exactly; a masked/CA area-code pick assigns a number in that area code. This
  * mirrors the choose-your-number remediation dialog.
  */
-export function ProvisionNumberDialog({ country }: { country: Country }) {
+export function ProvisionNumberDialog({
+  country,
+  monthlyPrice,
+  open,
+  onOpenChange,
+}: {
+  country: Country;
+  /** What the number adds to the bill, or null when the plan includes it. */
+  monthlyPrice: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useT();
   const provision = useProvisionNumber();
-  const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +48,7 @@ export function ProvisionNumberDialog({ country }: { country: Country }) {
       setPicked(null);
       setError(null);
     }
-    setOpen(next);
+    onOpenChange(next);
   }
 
   function submit() {
@@ -66,17 +75,19 @@ export function ProvisionNumberDialog({ country }: { country: Country }) {
 
   return (
     <Dialog open={open} onOpenChange={reset}>
-      <DialogTrigger asChild>
-        <Button variant="outline">{t("settingsMore.provisionAddNumber")}</Button>
-      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("settingsMore.provisionAddNumber")}</DialogTitle>
+          <DialogTitle>{t("settingsMore.addNumberNew")}</DialogTitle>
           <DialogDescription>
             {t("settingsMore.provisionDescription")}
           </DialogDescription>
         </DialogHeader>
         <NumberPicker country={country} selected={picked} onSelect={setPicked} />
+        {monthlyPrice !== null && (
+          <p className="text-sm text-muted-foreground">
+            {t("settingsMore.addNumberPaidNote", { price: monthlyPrice })}
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

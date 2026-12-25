@@ -89,7 +89,7 @@ struct MessageBubble: View {
                     .navigationTitle(AppStrings.translate(appLocale, "thread.selectMessageText"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
+                        SheetDismissAction(placement: .confirmationAction) {
                             Button(AppStrings.translate(appLocale, "common.close")) {
                                 selectingText = false
                             }

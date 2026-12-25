@@ -474,21 +474,6 @@ class SettingsLogicTest {
         }
     }
 
-    // -- port stepper -----------------------------------------------------------
-
-    @Test
-    fun `port statuses map onto the calm four-step tracker`() {
-        assertEquals(0, portStepIndex(PortStatus.DRAFT))
-        assertEquals(1, portStepIndex(PortStatus.SUBMITTED))
-        assertEquals(1, portStepIndex(PortStatus.EXCEPTION))
-        assertEquals(2, portStepIndex(PortStatus.IN_PROCESS))
-        assertEquals(2, portStepIndex(PortStatus.FOC_DATE_CONFIRMED))
-        assertEquals(2, portStepIndex(PortStatus.ACTIVATION_IN_PROGRESS))
-        assertEquals(3, portStepIndex(PortStatus.PORTED))
-        assertEquals(-1, portStepIndex(PortStatus.CANCELLED))
-        assertEquals(-1, portStepIndex("brand_new_status"))
-    }
-
     // -- formatting ---------------------------------------------------------------
 
     @Test

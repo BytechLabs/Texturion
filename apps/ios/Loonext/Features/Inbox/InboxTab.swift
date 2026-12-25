@@ -2310,7 +2310,7 @@ private struct InboxFilterSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "inbox.filterAction"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                SheetDismissAction(placement: .confirmationAction) {
                     Button(AppStrings.translate(appLocale, "common.close")) { dismiss() }
                 }
             }
@@ -3231,10 +3231,10 @@ private struct SaveViewSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "inbox.viewsSave"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) { onClose() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(
                         saving
                             ? AppStrings.translate(appLocale, "inbox.viewSaving")

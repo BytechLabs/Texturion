@@ -1233,10 +1233,10 @@ struct CreateContactSheet: View {
             .navigationTitle(t("contactsTasks.newContact"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(t("common.cancel")) { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(
                         saving
                             ? t("contactsTasks.adding")
