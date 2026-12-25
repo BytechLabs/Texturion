@@ -38,6 +38,7 @@ enum WebhooksStrings {
             "webhooks.capReached":
                 "You've reached the limit of {count} connections. Remove one to add "
                 + "another.",
+            "webhooks.loadFailed": "Couldn't load your connections. Try again.",
             "webhooks.eventsCount": "{count} events",
             "webhooks.statusHealthy": "Working",
             "webhooks.statusNeverUsed": "Not used yet",
@@ -154,6 +155,7 @@ enum WebhooksStrings {
             "webhooks.capReached":
                 "Vous avez atteint la limite de {count} connexions. Retirez-en une pour en "
                 + "ajouter une autre.",
+            "webhooks.loadFailed": "Impossible de charger vos connexions. Réessayez.",
             "webhooks.eventsCount": "{count} événements",
             "webhooks.statusHealthy": "Fonctionne",
             "webhooks.statusNeverUsed": "Pas encore utilisée",
