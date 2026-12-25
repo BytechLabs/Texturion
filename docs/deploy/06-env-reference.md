@@ -255,12 +255,13 @@ founder action that supplies each vendor value. Three of them reach
 production's own services: `POSTHOG_PROJECT_KEY` (the public project key, in `guard` and
 `rig-cloud`), `AGENT_DIAG_DATABASE_URL` in `guard` (a read-only production
 database login that sees only the non-personal `ops_diag` views), and the
-`production-ops` pair below.
+`production-ops` secrets below.
 
 | Name | Secret? | Where | Read by |
 |------|:------:|-------|---------|
 | `SUPABASE_URL` | yes | environment `production-ops` | `ops.yml`'s `set-flag` job, which runs `scripts/ops/set-flag.mjs` from `main` |
 | `SUPABASE_SECRET_KEY` | yes | environment `production-ops` | the same job |
+| `SUPABASE_ACCESS_TOKEN` | yes | environment `production-ops` | `ops.yml`'s daily `backups` job, which runs `scripts/ops/verify-backup-posture.mjs --newest`. It reads the project from `SUPABASE_URL` |
 | `AGENT_DIAG_DATABASE_URL` | yes | the workstation's `~/.loonext/agent-diag.env`, written by `scripts/ops/set-agent-diag-password.mjs` (`docs/RIG.md` FA13). An agent copies the same login into environment `guard`, and replaces or deletes that copy whenever the script rotates or withdraws it | `guard.yml`'s daily measurements run (`docs/RIG.md` §3.5) |
 
 **Script switches** (shell environment only, never a deploy setting):
