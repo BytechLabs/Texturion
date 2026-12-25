@@ -65,21 +65,19 @@ internal object AutoTexts {
         val labelKey: String,
         val read: (CompanyView) -> Boolean,
         val captionKey: String? = null,
-        /** Whether to say what on / off does (the hold switches only). */
-        val explainsOutcome: Boolean = false,
     )
 
     val holdScheduled = BoolField(
         "hold_scheduled_on_reply", "domain.autoTextsHoldScheduled",
-        { it.hold_scheduled_on_reply }, explainsOutcome = true,
+        { it.hold_scheduled_on_reply },
     )
     val holdReminders = BoolField(
         "hold_reminders_on_reply", "domain.autoTextsHoldReminders",
-        { it.hold_reminders_on_reply }, explainsOutcome = true,
+        { it.hold_reminders_on_reply },
     )
     val holdRating = BoolField(
         "hold_rating_ask_on_reply", "domain.autoTextsHoldRating",
-        { it.hold_rating_ask_on_reply }, explainsOutcome = true,
+        { it.hold_rating_ask_on_reply },
     )
     val holdUnverified = BoolField(
         "hold_reminders_unverified_calendar", "domain.autoTextsHoldUnverified",
@@ -91,9 +89,14 @@ internal object AutoTexts {
         { it.rating_ask_enabled },
     )
 
-    val holdGroup = listOf(holdScheduled, holdReminders, holdRating, holdUnverified)
-    val ratingGroup = listOf(ratingDelay, ratingExpiry, ratingCooldown)
-    val waitGroup = listOf(scheduledExpiry, reminderExpiry, replyCooldown)
+    val holdGroup = listOf(holdScheduled, holdReminders, holdRating)
+    val ratingGroup = listOf(ratingDelay, ratingCooldown)
+    val waitGroup = listOf(replyCooldown, scheduledExpiry, reminderExpiry, ratingExpiry)
+
+    /** Whether a setting behind "More options" is off its default. */
+    fun isAnyHoldingSettingChanged(company: CompanyView): Boolean =
+        (holdGroup + holdUnverified).any { !it.read(company) } ||
+            waitGroup.any { it.read(company) != it.default }
 
     /** The preset list with [current] folded in, ascending, no duplicates. */
     fun choicesWithCurrent(field: IntField, current: Int): List<Int> =
@@ -116,40 +119,11 @@ internal object AutoTexts {
         return AppStrings.translate(locale, key, mapOf("count" to count.toString()))
     }
 
-    fun valueLabel(field: IntField, value: Int, locale: String?): String =
-        durationLabel(value, field.unit, locale)
-
-    /** "Default: 4 hours" / "Par défaut : 4 heures". */
-    fun defaultCaption(field: IntField, locale: String?): String =
-        AppStrings.translate(
-            locale,
-            "domain.autoTextsDefault",
-            mapOf("value" to valueLabel(field, field.default, locale)),
-        )
-
-    /** Every boolean here defaults on. */
-    fun defaultCaption(locale: String?): String =
-        AppStrings.translate(
-            locale,
-            "domain.autoTextsDefault",
-            mapOf("value" to AppStrings.translate(locale, "domain.autoTextsOn")),
-        )
-
-    /** The line under a switch: what its position does, then its default. */
-    fun switchCaption(field: BoolField, checked: Boolean, locale: String?): String {
-        val parts = buildList {
-            field.captionKey?.let { add(AppStrings.translate(locale, it)) }
-            if (field.explainsOutcome) {
-                add(
-                    AppStrings.translate(
-                        locale,
-                        if (checked) "domain.autoTextsHoldOn" else "domain.autoTextsHoldOff",
-                    ),
-                )
-            }
-            add(defaultCaption(locale))
-        }
-        return parts.joinToString(" ")
+    /** A choice in a picker. The default says so: "4 hours (default)". */
+    fun choiceLabel(field: IntField, value: Int, locale: String?): String {
+        val words = durationLabel(value, field.unit, locale)
+        if (value != field.default) return words
+        return AppStrings.translate(locale, "domain.autoTextsDefault", mapOf("value" to words))
     }
 
     /** One change, one PATCH: only the field that moved goes on the wire. */

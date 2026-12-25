@@ -466,7 +466,7 @@ enum InboxStrings {
                 + "miss. None of that waits on the carriers.",
             "inbox.whileWaitContacts": "Bring your customers in",
             "inbox.whileWaitInvite": "Invite your crew",
-            "inbox.whileWaitHours": "Set your hours and greeting",
+            "inbox.whileWaitHours": "Set your business hours",
 
             // --- The notifications feed (Features/Notifications) -----------------------------------------
             "inbox.notificationsHeading": "Notifications",
@@ -924,7 +924,7 @@ enum InboxStrings {
                 + "n'attend les opérateurs.",
             "inbox.whileWaitContacts": "Importer vos clients",
             "inbox.whileWaitInvite": "Inviter votre équipe",
-            "inbox.whileWaitHours": "Définir vos heures et votre message d'accueil",
+            "inbox.whileWaitHours": "Définir vos heures d'ouverture",
 
             // --- The notifications feed (Features/Notifications) -----------------------------------------
             "inbox.notificationsHeading": "Notifications",

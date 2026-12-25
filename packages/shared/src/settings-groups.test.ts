@@ -28,13 +28,13 @@ describe("#727 settings groups", () => {
   it("SG-3: sorting keeps sections that share an id in their given order", () => {
     const rows = [
       { id: "profile" as const, slug: "profile" },
-      { id: "hours" as const, slug: "away-reply" },
+      { id: "hours" as const, slug: "business-hours" },
       { id: "workspace" as const, slug: "workspace" },
       { id: "hours" as const, slug: "automatic-texts" },
     ];
     expect(inSettingsGroupOrder(rows, (row) => row.id).map((row) => row.slug)).toEqual([
       "workspace",
-      "away-reply",
+      "business-hours",
       "automatic-texts",
       "profile",
     ]);

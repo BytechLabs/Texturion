@@ -52,13 +52,14 @@ class AutoTextsTest {
     }
 
     @Test
-    fun `defaults stated on screen equal the model defaults`() {
+    fun `defaults marked in the pickers equal the model defaults`() {
         val c = decode()
+        assertFalse(AutoTexts.isAnyHoldingSettingChanged(c))
         for (f in AutoTexts.ratingGroup + AutoTexts.waitGroup) {
             assertEquals(f.key, f.default, f.read(c))
             assertTrue("${f.key} default is a preset", f.default in f.choices)
         }
-        for (f in AutoTexts.holdGroup + AutoTexts.ratingEnabled) assertTrue(f.read(c))
+        for (f in AutoTexts.holdGroup + AutoTexts.holdUnverified + AutoTexts.ratingEnabled) assertTrue(f.read(c))
     }
 
     @Test
@@ -97,19 +98,17 @@ class AutoTextsTest {
     }
 
     @Test
-    fun `every control names its own default`() {
-        assertEquals("Default: 4 hours", AutoTexts.defaultCaption(AutoTexts.ratingDelay, en))
-        assertEquals("Par défaut : 3 heures", AutoTexts.defaultCaption(AutoTexts.replyCooldown, fr))
-        assertEquals("Default: on", AutoTexts.defaultCaption(en))
-        assertEquals("Par défaut : activé", AutoTexts.defaultCaption(fr))
-        assertEquals(
-            "On: it waits for you. Default: on",
-            AutoTexts.switchCaption(AutoTexts.holdScheduled, true, en),
-        )
-        assertEquals(
-            "Désactivé : il part quand même. Par défaut : activé",
-            AutoTexts.switchCaption(AutoTexts.holdScheduled, false, fr),
-        )
+    fun `the list marks the default and nothing else`() {
+        assertEquals("4 hours (default)", AutoTexts.choiceLabel(AutoTexts.ratingDelay, 4, en))
+        assertEquals("8 hours", AutoTexts.choiceLabel(AutoTexts.ratingDelay, 8, en))
+        assertEquals("3 heures (par défaut)", AutoTexts.choiceLabel(AutoTexts.replyCooldown, 180, fr))
+    }
+
+    @Test
+    fun `only a setting behind More options opens it`() {
+        assertFalse(AutoTexts.isAnyHoldingSettingChanged(decode(""","rating_ask_enabled":false,"rating_ask_delay_hours":8""")))
+        assertTrue(AutoTexts.isAnyHoldingSettingChanged(decode(""","hold_reminders_unverified_calendar":false""")))
+        assertTrue(AutoTexts.isAnyHoldingSettingChanged(decode(""","reminder_expiry_hours":6""")))
     }
 
     @Test

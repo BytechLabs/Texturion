@@ -156,7 +156,7 @@ enum class SettingsSection(
 ) {
     Workspace("settingsMore.sectionWorkspace", "settingsMore.sectionWorkspaceBlurb"),
     Hours("settingsMore.sectionHours", "settingsMore.sectionHoursBlurb"),
-    // #689: beside Away reply, the other place a workspace decides what we text for it.
+    // #689: every text we send for the workspace.
     AutomaticTexts("domain.autoTextsTitle", "domain.autoTextsBlurb"),
     Calling("settingsMore.sectionCalling", "settingsMore.sectionCallingBlurb"),
     Templates(
@@ -423,6 +423,7 @@ fun SettingsHome(
                         ),
                     )
                 }
+                val openHours = { onOpenSetting(SettingsSection.Hours, "business-hours") }
                 when (val active = section) {
                     null -> SettingsIndex(
                         company = company,
@@ -467,13 +468,12 @@ fun SettingsHome(
 
                             SettingsSection.AutomaticTexts -> AutomaticTextsSection(
                                 settingsScope, company, onCompanyUpdated,
+                                onOpenHours = openHours,
                             )
 
                             SettingsSection.Calling -> CallingSection(
                                 settingsScope, company, onCompanyUpdated,
-                                onOpenHours = {
-                                    onOpenSetting(SettingsSection.Hours, "business-hours")
-                                },
+                                onOpenHours = openHours,
                             )
 
                             SettingsSection.Templates -> TemplatesSection(

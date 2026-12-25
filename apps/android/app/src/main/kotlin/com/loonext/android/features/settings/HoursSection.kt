@@ -1,6 +1,5 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.background
 import com.loonext.android.ui.common.InlineError
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -25,8 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.loonext.android.features.compose.usSendApproved
-import com.loonext.android.features.compose.usTextingOff
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
@@ -72,11 +68,7 @@ internal fun toFormState(hours: Map<String, DayHours?>): List<DayForm> =
 internal fun usualWeek(): List<DayForm> =
     toFormState(emptyMap()).map { it.copy(enabled = it.weekday !in WEEKEND) }
 
-/**
- * Business hours & away reply (#157): the per-weekday open/close grid with
- * enable switches, and the after-hours auto-reply with merge fields and a live
- * preview that matches the wire byte-for-byte.
- */
+/** When the business is open, the days it is closed, and who is on call (#157). */
 @Composable
 fun HoursSection(
     scope: SettingsScope,
@@ -85,11 +77,7 @@ fun HoursSection(
 ) {
     BusinessHoursCard(scope, company, onCompanyUpdated)
     ClosedDatesCard(scope, company, onCompanyUpdated)
-    AwayReplyCard(scope, company, onCompanyUpdated)
-    // #460: under the away reply, whose words tell a customer what to text.
-    EmergencyCard(scope, company, onCompanyUpdated)
     OnCallCard(scope)
-    ReminderRulesCard(scope)
 }
 
 @Composable
@@ -187,121 +175,6 @@ private fun BusinessHoursCard(
             Spacer(Modifier.height(4.dp))
             ReadOnlyLine(t("settings.hoursReadOnly"))
         }
-    }
-}
-
-/** Whether customers are texted back while the business is closed, and with what. */
-@Composable
-private fun AwayReplyCard(
-    scope: SettingsScope,
-    company: CompanyView,
-    onCompanyUpdated: (CompanyView) -> Unit,
-) {
-    val locale = LocalAppLocale.current
-
-    SettingsCard(anchor = "away-reply", title = t("settings.awayTitle")) {
-        CompanySwitchRow(
-            scope = scope,
-            settingKey = "away_enabled",
-            saved = company.away_enabled,
-            onByDefault = false,
-            label = t("settings.awayEnable"),
-            onCompanyUpdated = onCompanyUpdated,
-        ) { on ->
-            if (!on) return@CompanySwitchRow
-            // #721: with no hours set, only a closed date sends the reply.
-            if (!hasBusinessHours(company.business_hours)) {
-                ReachNote(t("settings.awayNoHours"))
-            }
-            // A reply to a US number is dropped without a trace until US texting
-            // is approved, so the switch has to say so.
-            if (!usSendApproved(company)) {
-                ReachNote(
-                    if (usTextingOff(company)) {
-                        t("settings.awayUsTextingOff")
-                    } else {
-                        t("settings.awayUsPending")
-                    },
-                )
-            }
-            AutoMessageForm(
-                scope = scope,
-                settingKey = "away_message",
-                label = t("settings.awayMessageLabel"),
-                hint = t("settings.awayHint"),
-                saved = company.away_message,
-                defaultText = awayDefaultText(company),
-                saveLabel = t("settings.awaySaveAction"),
-                savedNotice = t("settings.awaySaved"),
-                onCompanyUpdated = onCompanyUpdated,
-            ) { message ->
-                // {first_name} gets a sample name: the away reply does carry the contact's.
-                val preview = applyMergeFields(message, SAMPLE_FIRST_NAME, company.name)
-                if (preview != message) {
-                    PreviewBubble(label = t("settings.awayPreviewLabel"), text = preview)
-                }
-                // With the emergency alert off, the Emergency card says so.
-                if (company.emergency_keyword_enabled) {
-                    EmergencyNotice(
-                        awayEmergencyNotice(
-                            emergencyEnabled = true,
-                            awayMessage = message,
-                            keywords = company.effectiveEmergencyWords,
-                            locale = locale,
-                        ),
-                    )
-                }
-            }
-        }
-        if (!SettingsRoleGate.canEditWorkspace(scope.role)) {
-            Spacer(Modifier.height(4.dp))
-            ReadOnlyLine(t("settings.awayReadOnly"))
-        }
-    }
-}
-
-/** The product's own away message, in the language the business works in. */
-internal fun awayDefaultText(company: CompanyView): String = defaultMessage(
-    company.locale,
-    "settings.awayDefault",
-    company.away_message,
-    company.away_effective_message,
-)
-
-/** Where the away message and the emergency alert disagree. */
-@Composable
-internal fun EmergencyNotice(notice: AwayEmergencyNotice?) {
-    if (notice == null) return
-    ReachNote(
-        notice.text,
-        tone = when (notice.tone) {
-            AwayNoticeTone.Warn -> NoteTone.Warn
-            AwayNoticeTone.Hint -> NoteTone.Neutral
-        },
-    )
-}
-
-/** A quiet message-bubble preview: exactly what the customer receives. */
-@Composable
-fun PreviewBubble(label: String, text: String, modifier: Modifier = Modifier) {
-    Column(modifier.padding(top = 10.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                    RoundedCornerShape(12.dp),
-                )
-                .padding(12.dp),
-        )
     }
 }
 

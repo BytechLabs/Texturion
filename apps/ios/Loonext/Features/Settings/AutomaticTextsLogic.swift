@@ -15,6 +15,9 @@ enum AutoTextFlag: CaseIterable, Sendable {
     case holdUnverifiedCalendar
     case ratingEnabled
 
+    /// What waits when the customer replies first.
+    static let onReply: [AutoTextFlag] = [.holdScheduled, .holdReminders, .holdRating]
+
     var key: String {
         switch self {
         case .holdScheduled: "hold_scheduled_on_reply"
@@ -44,16 +47,6 @@ enum AutoTextFlag: CaseIterable, Sendable {
         }
     }
 
-    /// The three "hold" switches that describe what a reply does, so their
-    /// caption can say what each position means ("On: it waits for you.").
-    /// The rating switch and the calendar switch carry their own wording.
-    var explainsPosition: Bool {
-        switch self {
-        case .holdScheduled, .holdReminders, .holdRating: true
-        case .holdUnverifiedCalendar, .ratingEnabled: false
-        }
-    }
-
     func value(in company: CompanyView) -> Bool {
         switch self {
         case .holdScheduled: company.hold_scheduled_on_reply
@@ -80,6 +73,14 @@ enum AutoTextNumber: CaseIterable, Sendable {
     case scheduledExpiry
     case reminderExpiry
     case autoReplyCooldown
+
+    /// The timing of the rating question itself.
+    static let rating: [AutoTextNumber] = [.ratingDelay, .ratingCooldown]
+
+    /// How long a text waits before it is dropped, or before the next one.
+    static let waits: [AutoTextNumber] = [
+        .autoReplyCooldown, .scheduledExpiry, .reminderExpiry, .ratingExpiry,
+    ]
 
     var key: String {
         switch self {
@@ -198,35 +199,17 @@ enum AutomaticTexts {
         AppStrings.translate(locale, count < 2 ? one : many, ["count": String(count)])
     }
 
+    /// A choice in a picker. The default says so: "4 hours (default)".
     static func label(_ number: AutoTextNumber, value: Int, locale: String?) -> String {
-        duration(value, unit: number.unit, locale: locale)
+        let words = duration(value, unit: number.unit, locale: locale)
+        guard value == number.fallback else { return words }
+        return AppStrings.translate(locale, "domain.autoTextsDefault", ["value": words])
     }
 
-    /// "Default: on". All five switches default to on, so there is no off form.
-    static func defaultCaption(_ flag: AutoTextFlag, locale: String?) -> String {
-        AppStrings.translate(
-            locale,
-            "domain.autoTextsDefault",
-            ["value": AppStrings.translate(locale, "domain.autoTextsOn")]
-        )
-    }
-
-    /// "Default: 4 hours".
-    static func defaultCaption(_ number: AutoTextNumber, locale: String?) -> String {
-        AppStrings.translate(
-            locale,
-            "domain.autoTextsDefault",
-            ["value": label(number, value: number.fallback, locale: locale)]
-        )
-    }
-
-    /// What the switch's current position means, for the three hold rows.
-    static func positionCaption(_ flag: AutoTextFlag, isOn: Bool, locale: String?) -> String? {
-        guard flag.explainsPosition else { return nil }
-        return AppStrings.translate(
-            locale,
-            isOn ? "domain.autoTextsHoldOn" : "domain.autoTextsHoldOff"
-        )
+    /// Whether a setting behind "More options" is off its default.
+    static func isAnyHoldingSettingChanged(_ company: CompanyView) -> Bool {
+        (AutoTextFlag.onReply + [.holdUnverifiedCalendar]).contains { !$0.value(in: company) }
+            || AutoTextNumber.waits.contains { $0.value(in: company) != $0.fallback }
     }
 
     /// The PATCH body for one switch: only that field.

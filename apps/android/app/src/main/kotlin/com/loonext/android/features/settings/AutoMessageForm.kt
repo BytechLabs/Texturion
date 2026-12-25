@@ -1,28 +1,27 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.rememberDebouncedTextSave
 import com.loonext.android.ui.common.userMessage
-import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /**
- * An automatic message with its own save button, shown once the words differ.
+ * An automatic message that saves as it is typed.
  *
  * [content] is anything to say about the message as it is being typed.
  */
@@ -35,34 +34,39 @@ internal fun AutoMessageForm(
     /** The owner's own words, or null while the default goes out. */
     saved: String?,
     defaultText: String,
-    saveLabel: String,
-    savedNotice: String,
     onCompanyUpdated: (CompanyView) -> Unit,
     content: @Composable (message: String) -> Unit = {},
 ) {
     val locale = LocalAppLocale.current
-    val coroutines = rememberCoroutineScope()
-    val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
-    val savedText = saved ?: defaultText
-    var draft by remember(savedText) { mutableStateOf(savedText) }
-    var saving by remember { mutableStateOf(false) }
-    val custom = customMessage(draft, defaultText)
+    var draft by remember(scope.companyId) { mutableStateOf(saved ?: defaultText) }
+    // Null until something is typed, then whether it went through.
+    var isSaved by remember { mutableStateOf<Boolean?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
 
-    fun save() {
-        saving = true
-        coroutines.launch {
-            try {
-                val patch = buildJsonObject { put(settingKey, custom) }
-                onCompanyUpdated(scope.repo.updateCompany(scope.companyId, patch))
-                scope.showMessage(savedNotice)
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (cause: Exception) {
-                scope.showMessage(cause.userMessage(locale))
-            } finally {
-                saving = false
-            }
+    // Saved as "" while the default is in effect, whatever the box shows.
+    val autosave = rememberDebouncedTextSave(
+        scope.companyId,
+        scope.graph.appScope,
+        saved.orEmpty(),
+    ) { words ->
+        isSaved = false
+        try {
+            val patch = buildJsonObject { put(settingKey, JsonPrimitive(words.ifEmpty { null })) }
+            val updated = scope.repo.updateCompany(scope.companyId, patch)
+            error = null
+            isSaved = true
+            onCompanyUpdated(updated)
+            true
+        } catch (cause: Exception) {
+            isSaved = null
+            error = cause.userMessage(locale)
+            false
         }
+    }
+    LaunchedEffect(saved, autosave) {
+        val accepted = autosave.acceptServerValue(saved.orEmpty())
+        // A box the owner has just cleared stays clear until they leave it.
+        if (accepted && saved != customMessage(draft, defaultText)) draft = saved ?: defaultText
     }
 
     Text(
@@ -74,16 +78,20 @@ internal fun AutoMessageForm(
         value = draft,
         defaultText = defaultText,
         maxLength = 1000,
-        enabled = canEdit && !saving,
-        onChange = { draft = it },
+        enabled = SettingsRoleGate.canEditWorkspace(scope.role),
+        onChange = {
+            draft = it
+            isSaved = null
+            autosave.schedule(customMessage(it, defaultText).orEmpty())
+        },
         hint = hint,
+        status = when (isSaved) {
+            false -> t("common.saving")
+            true -> t("common.saved")
+            null -> null
+        },
+        onLeave = autosave::flush,
     )
-    content(custom ?: defaultText)
-    if (canEdit && custom != customMessage(savedText, defaultText)) {
-        Button(
-            onClick = ::save,
-            enabled = !saving,
-            modifier = Modifier.padding(top = 10.dp),
-        ) { Text(if (saving) t("common.saving") else saveLabel) }
-    }
+    InlineError(error)
+    content(customMessage(draft, defaultText) ?: defaultText)
 }

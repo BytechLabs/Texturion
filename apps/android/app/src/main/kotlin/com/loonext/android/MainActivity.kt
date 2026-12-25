@@ -310,12 +310,9 @@ fun settingsSectionFor(slug: String?): SettingsSection? = when (slug?.trim()) {
     // Two web routes, one Android section: "Profile & account" is a single
     // screen here, so both land on it rather than one of them landing nowhere.
     "profile", "account" -> SettingsSection.Profile
-    // The web names these after the setting somebody went looking for; this
-    // client names them after the screen that holds it. Both pairs are the same
-    // screen — Hours is "Business hours & away reply", Calling is "Missed-call
-    // text-back, voicemail, screening, caller ID".
-    "away-reply" -> SettingsSection.Hours
-    "automatic-texts" -> SettingsSection.AutomaticTexts
+    "business-hours" -> SettingsSection.Hours
+    // The away reply had a page of its own before it joined the automatic texts.
+    "automatic-texts", "away-reply" -> SettingsSection.AutomaticTexts
     "missed-calls" -> SettingsSection.Calling
     else -> null
 }

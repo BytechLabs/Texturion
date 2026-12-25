@@ -26,6 +26,7 @@ export function CompanySwitchRow({
     | "emergency_keyword_enabled"
     | "emergency_reply_enabled"
     | "first_message_identification"
+    | "mctb_enabled"
     | "quiet_hours_confirm_enabled";
   saved: boolean;
   onByDefault: boolean;

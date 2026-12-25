@@ -42,6 +42,18 @@ const STORED_UNIT: Record<NumberField, Unit> = {
   auto_reply_cooldown_minutes: "minute",
 };
 
+/** When a text waits for somebody, and for how long. */
+const HOLDING_FIELDS: readonly (keyof AutomaticTextSettings)[] = [
+  "hold_scheduled_on_reply",
+  "hold_reminders_on_reply",
+  "hold_rating_ask_on_reply",
+  "auto_reply_cooldown_minutes",
+  "scheduled_text_expiry_hours",
+  "reminder_expiry_hours",
+  "rating_ask_expiry_hours",
+  "hold_reminders_unverified_calendar",
+];
+
 /** The picker's options: the fixed list, plus the current value if it is not on it. */
 export function choicesWithCurrent(
   field: NumberField,
@@ -107,25 +119,26 @@ export function formatAutomaticTextDuration(
   return t(UNIT_KEYS[unit][one ? "one" : "other"], { count });
 }
 
-/** The caption under a control that states what "unchanged" means. */
-export function automaticTextDefaultCaption(
+/** A choice in a picker. The default says so: "4 hours (default)". */
+export function automaticTextChoiceLabel(
   t: Translate,
-  field: keyof AutomaticTextSettings,
+  field: NumberField,
+  value: number,
 ): string {
-  const fallback = AUTOMATIC_TEXT_DEFAULTS[field];
-  if (typeof fallback === "boolean") {
-    return t(
-      fallback
-        ? "settingsMore.autoTextsDefaultOn"
-        : "settingsMore.autoTextsDefaultOff",
-    );
-  }
-  return t("settingsMore.autoTextsDefaultValue", {
-    value: formatAutomaticTextDuration(t, field as NumberField, fallback),
-  });
+  const words = formatAutomaticTextDuration(t, field, value);
+  return value === AUTOMATIC_TEXT_DEFAULTS[field]
+    ? t("settingsMore.autoTextsDefaultValue", { value: words })
+    : words;
 }
 
-/** The audit log names a changed setting by its row title. */
+/** Whether a setting behind "More options" is off its default. */
+export function isAnyHoldingSettingChanged(settings: AutomaticTextSettings): boolean {
+  return HOLDING_FIELDS.some(
+    (field) => settings[field] !== AUTOMATIC_TEXT_DEFAULTS[field],
+  );
+}
+
+/** Each setting's name on its row and in the audit log. */
 export const AUTOMATIC_TEXT_LABEL_KEYS: Record<
   keyof AutomaticTextSettings,
   MessageKey

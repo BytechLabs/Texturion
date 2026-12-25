@@ -306,8 +306,8 @@ export const appShellEn = {
     "inbox order never changes.",
   aiOwnersOnly: "Only owners and admins can change these.",
 
-  // ── Settings › Business hours & away reply ────────────────────────────────
-  awayLoading: "Loading away-reply settings",
+  // ── Settings › Business hours, and the away reply ─────────────────────────
+  hoursLoading: "Loading business hours",
   hoursTitle: "Business hours",
   hoursDescription: "Time zone: {timezone}.",
   hoursUsualWeek: "Here is a usual week to start from. Change what differs, then save.",
@@ -316,21 +316,12 @@ export const appShellEn = {
   hoursSaveFailed: "Couldn't save your hours. Try again.",
   hoursOwnersOnly: "Only owners and admins can change business hours.",
   awayTitle: "Away reply",
-  awaySaveAction: "Save away reply",
-  awaySaved: "Away reply saved.",
   awayEnabledLabel: "Text customers back when you're closed",
-  awayUsTextingOff:
-    "Customers with US numbers won't get this reply: US texting isn't on for " +
-    "this workspace. Canadian numbers get it now.",
-  awayUsPendingApproval:
-    "Customers with US numbers won't get this reply until your registration " +
-    "is approved. Canadian numbers get it now.",
   /** #721: with no hours there is no "outside your hours". */
   awayNoHours: "No business hours are set, so this reply only goes out on dates you've marked closed.",
   awayMessageLabel: "Your away message",
   awayMergeHint: "{first_name} and {business_name} fill in automatically.",
   awayPreview: "Preview",
-  awayOwnersOnly: "Only owners and admins can change the away reply.",
 
   // ── Settings › Billing ────────────────────────────────────────────────────
   billingTitle: "Billing",
@@ -460,16 +451,9 @@ export const appShellEn = {
   mctbEnabledLabel: "Text back missed calls",
   mctbEnabledBody:
     "When nobody answers, we text the caller so they can reply instead of calling someone else.",
-  mctbUsTextingOff:
-    "Callers with US numbers won't get this text: US texting isn't on for " +
-    "this workspace. Canadian callers get it now.",
-  mctbUsPendingApproval:
-    "Callers with US numbers won't get this text until your registration is " +
-    "approved. Canadian callers get it now.",
   mctbMessageLabel: "Your text-back message",
-  mctbHint: "Saves as you type. {business_name} fills in automatically.",
+  mctbHint: "{business_name} fills in automatically.",
   mctbPreviewLabel: "What the caller gets",
-  mctbOwnersOnly: "Only owners and admins can change the missed-call text-back.",
   voicemailTitle: "Voicemail",
   voicemailDescription:
     "When nobody answers, callers hear your greeting and can leave a message.",
@@ -1113,8 +1097,8 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Seuls les propriétaires et les administrateurs peuvent modifier ces " +
     "réglages.",
 
-  // ── Paramètres › Heures d'ouverture et réponse d'absence ──────────────────
-  awayLoading: "Chargement des paramètres de réponse d'absence",
+  // ── Paramètres › Heures d'ouverture, et la réponse d'absence ──────────────
+  hoursLoading: "Chargement des heures d'ouverture",
   hoursTitle: "Heures d'ouverture",
   hoursDescription: "Fuseau horaire : {timezone}.",
   hoursUsualWeek:
@@ -1127,24 +1111,11 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Seuls les propriétaires et les administrateurs peuvent modifier les " +
     "heures d'ouverture.",
   awayTitle: "Réponse d'absence",
-  awaySaveAction: "Enregistrer la réponse d'absence",
-  awaySaved: "Réponse d'absence enregistrée.",
   awayEnabledLabel: "Répondre aux clients par texto quand vous êtes fermé",
-  awayUsTextingOff:
-    "Les clients avec un numéro américain ne recevront pas cette réponse : la " +
-    "messagerie vers les États-Unis n'est pas activée pour cet espace de " +
-    "travail. Les numéros canadiens la reçoivent dès maintenant.",
-  awayUsPendingApproval:
-    "Les clients avec un numéro américain ne recevront pas cette réponse tant " +
-    "que votre inscription n'est pas approuvée. Les numéros canadiens la " +
-    "reçoivent dès maintenant.",
   awayNoHours: "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
   awayMessageLabel: "Votre message d'absence",
   awayMergeHint: "{first_name} et {business_name} se remplissent automatiquement.",
   awayPreview: "Aperçu",
-  awayOwnersOnly:
-    "Seuls les propriétaires et les administrateurs peuvent modifier la " +
-    "réponse d'absence.",
 
   // ── Paramètres › Facturation ──────────────────────────────────────────────
   billingTitle: "Facturation",
@@ -1287,21 +1258,9 @@ export const appShellFr: Translated<typeof appShellEn> = {
   mctbEnabledBody:
     "Quand personne ne répond, nous textons l'appelant pour qu'il réponde au lieu d'appeler " +
     "ailleurs.",
-  mctbUsTextingOff:
-    "Les appelants avec un numéro américain ne recevront pas ce texto : la " +
-    "messagerie vers les États-Unis n'est pas activée pour cet espace de " +
-    "travail. Les appelants canadiens le reçoivent dès maintenant.",
-  mctbUsPendingApproval:
-    "Les appelants avec un numéro américain ne recevront pas ce texto tant " +
-    "que votre inscription n'est pas approuvée. Les appelants canadiens le " +
-    "reçoivent dès maintenant.",
   mctbMessageLabel: "Votre texto de rappel",
-  mctbHint:
-    "Enregistré au fur et à mesure. {business_name} se remplit automatiquement.",
+  mctbHint: "{business_name} se remplit automatiquement.",
   mctbPreviewLabel: "Ce que l'appelant reçoit",
-  mctbOwnersOnly:
-    "Seuls les propriétaires et les administrateurs peuvent modifier le texto " +
-    "après un appel manqué.",
   voicemailTitle: "Messagerie vocale",
   voicemailDescription:
     "Quand personne ne répond, l'appelant entend votre message d'accueil et " +

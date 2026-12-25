@@ -333,33 +333,35 @@ enum DomainStrings {
             "domain.categorySendFailures": "Texts that could not be delivered",
             // ── Automatic texts settings (#689) — Settings/AutomaticTextsSection.swift ─────
             "domain.autoTextsTitle": "Automatic texts",
-            "domain.autoTextsBlurb": "Held texts, the rating question, how long texts wait",
-            "domain.autoTextsIntro":
-                "How the texts we send for you behave. Every setting shows its default.",
+            "domain.autoTextsBlurb": "Missed calls, away reply, reminders, ratings",
+            "domain.autoTextsReadOnly": "Only owners and admins can change these settings.",
+            "domain.autoTextsUsOff":
+                "US texting isn't on for this workspace, so customers with US numbers don't get these texts.",
+            "domain.autoTextsUsPending":
+                "Customers with US numbers don't get these texts until your registration is approved.",
+            "domain.autoTextsMore": "More options",
             "domain.autoTextsHoldTitle": "If the customer replies first",
             "domain.autoTextsHoldIntro":
-                "A text that was written before the reply can read as talking over them. Held texts are never dropped: you decide whether to send.",
+                "A text written before their reply waits for you to send it, so it never talks over them.",
             "domain.autoTextsHoldScheduled": "Hold texts I scheduled",
             "domain.autoTextsHoldReminders": "Hold appointment reminders",
             "domain.autoTextsHoldRating": "Hold the rating question",
             "domain.autoTextsHoldUnverified": "Hold reminders until the calendar is checked",
             "domain.autoTextsHoldUnverifiedCaption":
                 "A reminder repeats a time from your calendar, so it waits until that calendar was checked recently.",
-            "domain.autoTextsHoldOn": "On: it waits for you.",
-            "domain.autoTextsHoldOff": "Off: it goes out anyway.",
-            "domain.autoTextsDefault": "Default: {value}",
-            "domain.autoTextsOn": "on",
+            "domain.autoTextsDefault": "{value} (default)",
             "domain.autoTextsRatingTitle": "Rating question after a task",
             "domain.autoTextsRatingEnabled": "Ask how it went",
+            "domain.autoTextsRatingPreview": "What the customer gets",
             "domain.autoTextsRatingDelay": "Wait before asking",
-            "domain.autoTextsRatingExpiry": "Stop trying after",
+            "domain.autoTextsRatingExpiry": "Stop trying to ask for a rating after",
             "domain.autoTextsRatingCooldown": "Ask the same customer again after",
-            "domain.autoTextsWaitTitle": "How long things wait",
+            "domain.autoTextsWaitTitle": "How long texts wait",
             "domain.autoTextsScheduledExpiry": "A held text I scheduled expires after",
             "domain.autoTextsReminderExpiry": "A held reminder expires after the appointment by",
             "domain.autoTextsReplyCooldown": "Away and missed-call replies: at most one every",
             "domain.autoTextsFixedRules":
-                "Some rules never change: a customer who texts STOP is not texted again until they opt back in, and automatic texts only go out inside legal sending hours.",
+                "Somebody who texts STOP gets none of these. Reminders and the rating question never go out at night.",
             "domain.autoTextsRightAway": "Right away",
             "domain.autoTextsMinute": "{count} minute",
             "domain.autoTextsMinutes": "{count} minutes",
@@ -831,26 +833,28 @@ enum DomainStrings {
             "domain.categorySendFailures": "Textos qui n’ont pas pu être livrés",
             // ── Automatic texts settings (#689) — Settings/AutomaticTextsSection.swift ─────
             "domain.autoTextsTitle": "Textos automatiques",
-            "domain.autoTextsBlurb": "Textos retenus, question de satisfaction, délais d'attente",
-            "domain.autoTextsIntro":
-                "Comment se comportent les textos que nous envoyons pour vous. Chaque réglage indique sa valeur par défaut.",
+            "domain.autoTextsBlurb": "Appels manqués, réponse d'absence, rappels, satisfaction",
+            "domain.autoTextsReadOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces réglages.",
+            "domain.autoTextsUsOff":
+                "La messagerie vers les États-Unis n'est pas activée pour cet espace de travail : les clients avec un numéro américain ne reçoivent pas ces textos.",
+            "domain.autoTextsUsPending":
+                "Les clients avec un numéro américain ne reçoivent pas ces textos tant que votre inscription n'est pas approuvée.",
+            "domain.autoTextsMore": "Plus d'options",
             "domain.autoTextsHoldTitle": "Si le client répond avant",
             "domain.autoTextsHoldIntro":
-                "Un texto rédigé avant la réponse peut sembler couper la parole au client. Un texto retenu n'est jamais supprimé : c'est vous qui décidez de l'envoyer.",
+                "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
             "domain.autoTextsHoldScheduled": "Retenir les textos que j'ai planifiés",
             "domain.autoTextsHoldReminders": "Retenir les rappels de rendez-vous",
             "domain.autoTextsHoldRating": "Retenir la question de satisfaction",
             "domain.autoTextsHoldUnverified": "Retenir les rappels jusqu'à la vérification du calendrier",
             "domain.autoTextsHoldUnverifiedCaption":
                 "Un rappel répète une heure de votre calendrier : il attend que ce calendrier ait été vérifié récemment.",
-            "domain.autoTextsHoldOn": "Activé : il attend votre décision.",
-            "domain.autoTextsHoldOff": "Désactivé : il part quand même.",
-            "domain.autoTextsDefault": "Par défaut : {value}",
-            "domain.autoTextsOn": "activé",
+            "domain.autoTextsDefault": "{value} (par défaut)",
             "domain.autoTextsRatingTitle": "Question de satisfaction après une tâche",
             "domain.autoTextsRatingEnabled": "Demander comment ça s'est passé",
+            "domain.autoTextsRatingPreview": "Ce que le client reçoit",
             "domain.autoTextsRatingDelay": "Attendre avant de demander",
-            "domain.autoTextsRatingExpiry": "Cesser d'essayer après",
+            "domain.autoTextsRatingExpiry": "Cesser de demander une évaluation après",
             "domain.autoTextsRatingCooldown": "Redemander au même client après",
             "domain.autoTextsWaitTitle": "Combien de temps les textos attendent",
             "domain.autoTextsScheduledExpiry": "Un texto planifié retenu expire après",
@@ -858,7 +862,7 @@ enum DomainStrings {
             "domain.autoTextsReplyCooldown":
                 "Réponses d'absence et d'appel manqué : au plus une toutes les",
             "domain.autoTextsFixedRules":
-                "Certaines règles ne changent jamais : un client qui envoie STOP ne reçoit plus de textos tant qu'il ne se réabonne pas, et les textos automatiques ne partent que durant les heures d'envoi permises par la loi.",
+                "Un client qui envoie STOP n'en reçoit plus aucun. Les rappels et la question de satisfaction ne partent jamais la nuit.",
             "domain.autoTextsRightAway": "Tout de suite",
             "domain.autoTextsMinute": "{count} minute",
             "domain.autoTextsMinutes": "{count} minutes",

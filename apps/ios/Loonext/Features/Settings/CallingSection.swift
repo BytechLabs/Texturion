@@ -1,20 +1,5 @@
 import SwiftUI
 
-/// #228: the key holding the default missed-call text-back, in both languages.
-///
-/// THE CATALOGUE ENTRY IS THE SENT MESSAGE, not a description of it. Both
-/// languages are Android's `settings.textBackDefault` character for character,
-/// which took them from `packages/shared/src/locale.ts` — what the SERVER
-/// actually puts on the wire. So the French reads without accents and inside
-/// GSM-7, exactly as the text a customer receives does. A prettier French here
-/// would preview a message this product never sends, which is worse than no
-/// preview at all.
-///
-/// `{business_name}` is a merge field the send path fills in rather than a
-/// catalogue token: `AppStrings.translate` leaves an unknown token untouched,
-/// which is why the box can show it and the preview can substitute it.
-private let mctbDefaultKey = "settings.textBackDefault"
-
 /// Call-screening values PATCH /v1/company accepts.
 private enum CallScreening {
     static let off = "off"
@@ -23,12 +8,12 @@ private enum CallScreening {
 }
 
 /// All live numbers are text-enabled landlines — in-app calling won't apply.
-private func onlyHostedNumbers(_ company: CompanyView) -> Bool {
+func onlyHostedNumbers(_ company: CompanyView) -> Bool {
     let live = company.numbers.filter { $0.status != NumberStatus.released }
     return !live.isEmpty && live.allSatisfy { $0.source == "hosted" }
 }
 
-/// Calling (#163): missed-call text-back, voicemail greeting, carrier call
+/// Calling (#163): voicemail greeting, how the phones ring, carrier call
 /// screening, and caller ID — the D36..D43 voice surface, role-gated to O/A.
 @MainActor
 struct CallingSectionView: View {
@@ -64,7 +49,6 @@ struct CallingSectionView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 6)
         }
-        TextBackCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         VoicemailCard(
             scope: scope,
             company: company,
@@ -86,175 +70,6 @@ struct CallingSectionView: View {
         )
         ScreeningCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         CallerIdCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-    }
-}
-
-// MARK: - Missed-call text-back
-
-/// #192 autosave state: mirrors the Android savedState (idle/saving/saved).
-private enum TextBackSaveState {
-    case idle
-    case saving
-    case saved
-}
-
-private struct TextBackCard: View {
-    let scope: SettingsScope
-    let company: CompanyView
-    let onCompanyUpdated: @MainActor (CompanyView) -> Void
-
-    @State private var enabled: Bool
-    @State private var message: String
-    @State private var autosave: DebouncedTextSave
-    @State private var saveState: TextBackSaveState = .idle
-    @State private var error: String?
-
-    @Environment(\.appLocale) private var appLocale
-    @Environment(\.scenePhase) private var scenePhase
-
-    init(scope: SettingsScope, company: CompanyView, onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void) {
-        self.scope = scope
-        self.company = company
-        self.onCompanyUpdated = onCompanyUpdated
-        _enabled = State(initialValue: company.mctb_enabled)
-        _message = State(initialValue: company.mctb_message ?? Self.defaultText(company))
-        _autosave = State(initialValue: DebouncedTextSave(company.mctb_message ?? ""))
-    }
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
-    /// In the workspace's language, which is what the caller is sent.
-    private static func defaultText(_ company: CompanyView) -> String {
-        defaultMessage(
-            locale: company.locale,
-            key: mctbDefaultKey,
-            custom: company.mctb_message,
-            effective: company.mctb_effective_message
-        )
-    }
-
-    private var defaultText: String { Self.defaultText(company) }
-
-    /// The server sends this with NO contact name (a missed call is usually a
-    /// brand-new caller) — the preview drops {first_name} exactly as the wire
-    /// does.
-    private var preview: String {
-        applyMergeFields(
-            customMessage(message, defaultText: defaultText) ?? defaultText,
-            contactName: nil,
-            businessName: company.name
-        )
-    }
-
-    private var savingStatus: String? {
-        switch saveState {
-        case .saving: t("common.saving")
-        case .saved: t("common.saved")
-        case .idle: nil
-        }
-    }
-
-    var body: some View {
-        SettingsCard(
-            title: t("settings.textBackTitle"), anchor: "missed-call-text-back"
-        ) {
-            // The toggle alone decides WHETHER the text-back fires; a blank
-            // message means the default ships. The flip is optimistic, reverted
-            // with the cause if the PATCH fails.
-            LabeledToggleRow(
-                label: t("settings.textBackSwitch"),
-                supporting: t("settings.textBackSwitchHelp"),
-                isOn: enabled,
-                enabled: canEdit
-            ) { next in
-                if !next { autosave.flush() }
-                enabled = next
-                error = nil
-                Task {
-                    do {
-                        let updated = try await scope.repo.updateCompany(
-                            scope.companyId,
-                            patch: .object(["mctb_enabled": .bool(next)])
-                        )
-                        onCompanyUpdated(updated)
-                    } catch {
-                        enabled = !next
-                        self.error = error.userMessage
-                    }
-                }
-            }
-            // The send gates refuse a US destination until the campaign is
-            // approved, and the text-back is skipped without a trace when they
-            // do. A caller who is never texted back is the whole point of the
-            // feature.
-            if enabled, !usSendApproved(company) {
-                ReachNote(
-                    text: t(
-                        usTextingOff(company)
-                            ? "settings.textBackUsTextingOff"
-                            : "settings.textBackUsPending"
-                    )
-                )
-            }
-            if enabled {
-                if canEdit {
-                    AutoMessageField(
-                        label: t("settings.textBackTitle"),
-                        text: Binding(
-                            get: { message },
-                            set: { next in
-                                message = next
-                                // Saved as "" while the default is in effect,
-                                // whatever the box shows.
-                                autosave.schedule(
-                                    customMessage(next, defaultText: defaultText) ?? "",
-                                    save: persistMessage
-                                )
-                            }
-                        ),
-                        defaultText: defaultText,
-                        maxLength: 1000,
-                        enabled: true,
-                        hint: t("settings.textBackHint"),
-                        status: savingStatus
-                    )
-                }
-                if !canEdit || preview != message.trimmingCharacters(in: .whitespacesAndNewlines) {
-                    PreviewBubble(label: t("settings.textBackPreviewLabel"), text: preview)
-                }
-            }
-            InlineError(error)
-            if !canEdit {
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settings.textBackReadOnly"))
-            }
-        }
-        .onDisappear { autosave.flush() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background { autosave.flush() }
-        }
-    }
-
-    private func persistMessage(_ value: String) async -> Bool {
-        saveState = .saving
-        do {
-            let updated = try await scope.repo.updateCompany(
-                scope.companyId,
-                patch: .object(["mctb_message": value.isEmpty ? .null : .string(value)])
-            )
-            error = nil
-            saveState = .saved
-            onCompanyUpdated(updated)
-            return true
-        } catch {
-            saveState = .idle
-            self.error = error.userMessage
-            return false
-        }
     }
 }
 

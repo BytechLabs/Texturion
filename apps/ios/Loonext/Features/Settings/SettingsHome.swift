@@ -563,6 +563,10 @@ struct SettingsHome: View {
             companyState = .ready(merged)
         }
         let refreshCompany: @MainActor () -> Void = { refreshKey += 1 }
+        let openHours: @MainActor () -> Void = {
+            settingAnchor = "business-hours"
+            path.append(SettingsSection.hours)
+        }
 
         ScrollViewReader { proxy in
         ScrollView {
@@ -582,17 +586,17 @@ struct SettingsHome: View {
                     HoursSectionView(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
                 case .automaticTexts:
                     AutomaticTextsSectionView(
-                        scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+                        scope: scope,
+                        company: company,
+                        onCompanyUpdated: onCompanyUpdated,
+                        onOpenHours: openHours
                     )
                 case .calling:
                     CallingSectionView(
                         scope: scope,
                         company: company,
                         onCompanyUpdated: onCompanyUpdated,
-                        onOpenHours: {
-                            settingAnchor = "business-hours"
-                            path.append(SettingsSection.hours)
-                        }
+                        onOpenHours: openHours
                     )
                 case .templates:
                     TemplatesSectionView(

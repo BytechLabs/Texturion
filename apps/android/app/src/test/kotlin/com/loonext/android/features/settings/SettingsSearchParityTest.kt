@@ -102,10 +102,10 @@ class SettingsSearchParityTest {
     @Test
     fun `a result carries its group and section, and Hours and Automatic texts stay apart`() {
         val away = searchPhoneSettings("away reply", "en", "owner").first { it.entry.anchor == "away-reply" }
-        assertEquals(SettingsSection.Hours, away.section)
+        assertEquals(SettingsSection.AutomaticTexts, away.section)
         assertEquals(SettingsGroup.Messages, away.group)
-        val rating = searchPhoneSettings("rating", "en", "owner").first { it.entry.anchor == "auto-text-rating" }
-        assertEquals(SettingsSection.AutomaticTexts, rating.section)
+        val hours = searchPhoneSettings("opening hours", "en", "owner").first { it.entry.anchor == "business-hours" }
+        assertEquals(SettingsSection.Hours, hours.section)
     }
 
     @Test

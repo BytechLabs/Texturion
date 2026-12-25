@@ -26,7 +26,7 @@ describe("#719 settings search", () => {
     expect(found).toEqual(
       expect.arrayContaining([
         "time-zone", // workspace
-        "business-hours", // hours and away reply
+        "business-hours",
         "numbers-list", // per-number hours
         "closed-dates",
         "calendar",

@@ -50,10 +50,6 @@ struct EmergencyCard: View {
                     )
                 }
             }
-            if !SettingsRoleGate.canEditWorkspace(scope.role) {
-                Spacer().frame(height: 4)
-                ReadOnlyLine(t("settings.emergencyReadOnly"))
-            }
         }
     }
 
@@ -82,8 +78,6 @@ struct EmergencyCard: View {
                         effective: company.emergency_effective_message
                             .replacingOccurrences(of: " \(safetyLine)", with: "")
                     ),
-                    saveLabel: t("settings.emergencySaveAction"),
-                    savedNotice: t("settings.emergencySaved"),
                     onCompanyUpdated: onCompanyUpdated
                 ) { _ in EmptyView() }
             }

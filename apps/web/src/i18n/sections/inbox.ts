@@ -504,7 +504,7 @@ export const inboxEn = {
     "of that waits on the carriers.",
   whileWaitContacts: "Bring your customers in",
   whileWaitInvite: "Invite your crew",
-  whileWaitHours: "Set your hours and greeting",
+  whileWaitHours: "Set your business hours",
 
   /* ── What "selected" says, and what a bulk action reports back ────────────
      `lib/inbox/bulk-selection.ts`, read by the inbox bar and the task bar.
@@ -1018,7 +1018,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "opérateurs.",
   whileWaitContacts: "Importer vos clients",
   whileWaitInvite: "Inviter votre équipe",
-  whileWaitHours: "Définir vos heures et votre message d'accueil",
+  whileWaitHours: "Définir vos heures d'ouverture",
 
   // --- La sélection multiple et ce qu'une action en lot rapporte -------------
   bulkSelectedCount: "{count} sélectionnées",

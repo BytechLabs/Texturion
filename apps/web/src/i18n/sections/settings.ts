@@ -430,7 +430,6 @@ export const settingsEn = {
   emergencyAlertHelp:
     "When a customer's text starts with an emergency word, everyone on the " +
     "crew is alerted right away, day or night.",
-  emergencySave: "Save emergency reply",
   emergencyWordsLabel: "Emergency words",
   emergencyWordRemoveAria: "Remove {word}",
   emergencyWordAddAria: "Add an emergency word",
@@ -444,7 +443,6 @@ export const settingsEn = {
   emergencyMessageLabel: "Your emergency reply",
   autoMessageClear: "Clear the box to go back to the default.",
   emergencySafetyNote: "“{line}” is always added at the end.",
-  emergencySaved: "Emergency reply saved.",
 
   /* Taking a copy of the workspace (#227). */
   exportDataTitle: "Export your data",
@@ -1076,7 +1074,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   emergencyAlertHelp:
     "Quand le texto d'un client commence par un mot d'urgence, toute " +
     "l'équipe est alertée immédiatement, de jour comme de nuit.",
-  emergencySave: "Enregistrer la réponse d'urgence",
   emergencyWordsLabel: "Mots d'urgence",
   emergencyWordRemoveAria: "Retirer {word}",
   emergencyWordAddAria: "Ajouter un mot d'urgence",
@@ -1090,7 +1087,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   emergencyMessageLabel: "Votre réponse d'urgence",
   autoMessageClear: "Videz le champ pour revenir au texte par défaut.",
   emergencySafetyNote: "« {line} » est toujours ajouté à la fin.",
-  emergencySaved: "Réponse d'urgence enregistrée.",
 
   exportDataTitle: "Exporter vos données",
   exportDataDescription:

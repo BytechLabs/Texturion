@@ -118,7 +118,7 @@ export function AfterHoursCallsCard({
       <SettingsCard id="after-hours-calls" title={t("settings.afterHoursTitle")}>
         <p className="text-sm text-muted-foreground">{t("settings.afterHoursNoHours")}</p>
         <Button asChild variant="outline" size="sm" className="mt-3">
-          <Link href="/settings/away-reply#business-hours">{t("settings.afterHoursSetHours")}</Link>
+          <Link href="/settings/business-hours">{t("settings.afterHoursSetHours")}</Link>
         </Button>
       </SettingsCard>
     );
