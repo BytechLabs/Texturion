@@ -53,6 +53,7 @@ import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.ScreenTitle
+import com.loonext.android.ui.common.SelectionBar
 import com.loonext.android.ui.common.cappedAtLargeText
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberCsvSave
@@ -244,6 +245,7 @@ fun TasksTab(
         }
     }
 
+    var barHeight by remember { mutableStateOf(0.dp) }
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Column(
@@ -256,32 +258,14 @@ fun TasksTab(
                     onExport = { csv.start("tasks.csv") }.takeIf { MemberRole.has(role, Capability.CONTACTS_BULK) },
                     isExporting = csv.isSaving,
                 )
-                val chosen = selection
-                if (chosen == null) {
-                    TaskFilterBar(
-                        search = search,
-                        onSearch = { search = it },
-                        filters = filters,
-                        onChange = { filters = it },
-                        teammates = people.filter { it.user_id != me.user_id }.takeIf { showPeople },
-                        tags = tags,
-                    )
-                } else {
-                    val doneTasks = done.valueOrNull()?.data.orEmpty().takeIf { showDone }.orEmpty()
-                    val picked = (openTasks.orEmpty() + doneTasks).filter { it.id in chosen }.distinctBy { it.id }
-                    TaskBulkBar(
-                        picked = picked,
-                        openTasks = openTasks.orEmpty(),
-                        people = people.takeIf { showPeople },
-                        meUserId = me.user_id,
-                        canDelete = canDelete,
-                        saving = savingBulk,
-                        loadTags = { mutations.tags(companyId).data },
-                        onSelectAll = { selection = openTasks.orEmpty().map { it.id }.toSet() },
-                        onCancel = { selection = null },
-                        onChange = { changePicked(picked, it) },
-                    )
-                }
+                TaskFilterBar(
+                    search = search,
+                    onSearch = { search = it },
+                    filters = filters,
+                    onChange = { filters = it },
+                    teammates = people.filter { it.user_id != me.user_id }.takeIf { showPeople },
+                    tags = tags,
+                )
             }
             RefreshBox(
                 isRefreshing = pulling,
@@ -299,6 +283,7 @@ fun TasksTab(
                         tasks = openTasks,
                         now = remember(openTasks, refreshKey) { ZonedDateTime.now() },
                         selection = selection,
+                        barHeight = barHeight,
                         directions = !showPeople || filters.isOnePerson,
                         onShowAll = {
                             search = ""
@@ -340,7 +325,8 @@ fun TasksTab(
                 }
             }
         }
-        if (selection == null) {
+        val chosen = selection
+        if (chosen == null) {
             MainActionButton(
                 icon = Icons.Outlined.AddTask,
                 contentDescription = t("thread.newTask"),
@@ -349,8 +335,25 @@ fun TasksTab(
                     .align(Alignment.BottomEnd)
                     .padding(end = 18.dp, bottom = 10.dp),
             )
+        } else {
+            val doneTasks = done.valueOrNull()?.data.orEmpty().takeIf { showDone }.orEmpty()
+            val picked = (openTasks.orEmpty() + doneTasks).filter { it.id in chosen }.distinctBy { it.id }
+            SelectionBar(onHeight = { barHeight = it }, Modifier.padding(horizontal = 18.dp)) {
+                TaskBulkBar(
+                    picked = picked,
+                    openTasks = openTasks.orEmpty(),
+                    people = people.takeIf { showPeople },
+                    meUserId = me.user_id,
+                    canDelete = canDelete,
+                    saving = savingBulk,
+                    loadTags = { mutations.tags(companyId).data },
+                    onSelectAll = { selection = openTasks.orEmpty().map { it.id }.toSet() },
+                    onCancel = { selection = null },
+                    onChange = { changePicked(picked, it) },
+                )
+            }
         }
-        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
+        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = maxOf(76.dp, barHeight)))
     }
 
     assigning?.let { task ->

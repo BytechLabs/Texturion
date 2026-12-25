@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
+import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
 import {
   DropdownMenu,
@@ -143,7 +144,7 @@ export function TaskBulkBar({
   }
 
   return (
-    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-app-ctrl bg-app-inset px-2 py-2">
+    <SelectionBar>
       <span className="text-[13px] font-medium tabular-nums">
         {t("tasks.selectedCount", { count: selection.size })}
       </span>
@@ -210,6 +211,6 @@ export function TaskBulkBar({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-    </div>
+    </SelectionBar>
   );
 }
