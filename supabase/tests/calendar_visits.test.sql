@@ -1,4 +1,4 @@
--- D220: a booked visit is an event in its person's connected calendar.
+-- D221: a booked visit is an event in its person's connected calendar.
 \set ON_ERROR_STOP on
 begin;
 

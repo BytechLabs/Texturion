@@ -65,7 +65,7 @@ declare
     'calendar_feed_tokens',
     'calendar_connections', 'oauth_states', 'webhook_subscriptions',
     'task_calendar_links', 'calendar_outbox', 'calendar_reminder_replans', 'calendar_attention_notices',
-    -- D220: which booking became which calendar event.
+    -- D221: which booking became which calendar event.
     'calendar_visit_events', 'calendar_visit_syncs',
     -- #689 E: a task's history and its comments.
     'task_events', 'task_comments',

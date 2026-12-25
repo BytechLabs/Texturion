@@ -248,6 +248,7 @@ const SUITES = [
   "booked_visits",
   "visits_with_nobody",
   "visit_texts",
+  "visit_notices",
   "calendar_visits",
 ];
 

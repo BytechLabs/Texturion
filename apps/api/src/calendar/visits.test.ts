@@ -96,7 +96,7 @@ async function run(
   return { store, provider, authorize };
 }
 
-describe("booked visits in a connected calendar (D220)", () => {
+describe("booked visits in a connected calendar (D221)", () => {
   it("writes the booked hours, the address and the link", async () => {
     const { store, provider } = await run([VISIT]);
     expect(provider.createEvent).toHaveBeenCalledWith(

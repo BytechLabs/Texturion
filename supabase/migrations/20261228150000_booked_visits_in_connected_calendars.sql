@@ -1,4 +1,4 @@
--- D220: a booked visit is an event in its person's connected calendar.
+-- D221: a booked visit is an event in its person's connected calendar.
 --
 -- D183 put bookings in the subscribed feed and left Google and Outlook showing
 -- the due date. A booking now gets its own event, and a task booked for

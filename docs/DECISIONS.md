@@ -11335,7 +11335,16 @@ Rain, or somebody ill, used to mean opening every visit of the day. "Move day" b
 - Each person gets one alert, however many of their visits changed.
 - Customers who get texts about a task are told, and one switch leaves all of them alone.
 
-## D219 - a task's title is read in French too, and nothing in it is cut in half (amends D156)
+## D219 - crews hear before a visit, and once if it ends unfinished (amends D152)
+
+Alerts only looked at due dates, so a visit booked in the Planner reminded nobody.
+
+- Everybody booked on a visit hears up to 30 minutes before it starts, with the time and the address. Somebody booked less than 45 minutes ahead has just been told, so they don't hear again.
+- When the last visit of a task is over and the task is still open 15 minutes later, its crew is asked once whether it is done. The alert opens the task, where it can be marked done or booked again. A task with another visit to come isn't asked about, and neither is one the overdue alert already covered.
+- Moving a visit or changing who goes starts this over.
+- Both follow the person's notification choices, quiet hours, and the setting that keeps content off lock screens.
+
+## D220 - a task's title is read in French too, and nothing in it is cut in half (amends D156)
 
 **Decision.** The New task title is read in English and French at once, whatever language the app is in, because a crew in Quebec types both. The rules are at the top of `packages/shared/src/quick-add.ts`, with ports in Kotlin and Swift and the same vectors for all three.
 
@@ -11345,7 +11354,7 @@ Rain, or somebody ill, used to mean opening every visit of the day. "Move day" b
 
 **What it will not guess.** "2h" on its own is how long something takes, so it is a time only after "à" or beside a date. "At 12 Oak St" is an address. A shortened French weekday is left alone: "sam" is a person and "mar" is March. "12/11" is two different days depending on who wrote it.
 
-## D220 - a booked visit is an event in Google and Outlook too (amends D137, D183)
+## D221 - a booked visit is an event in Google and Outlook too (amends D137, D183)
 
 A connected calendar showed a task's due date and nothing of the days somebody was booked, so the person it belonged to saw the wrong hour or nothing at all. The subscribed feed has shown bookings since D183.
 

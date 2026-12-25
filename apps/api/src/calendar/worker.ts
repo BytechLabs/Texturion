@@ -107,7 +107,7 @@ export interface CalendarTaskRow {
   assigned_user_id: string | null;
   /**
    * Everyone on the task (#689 C) with no visit booked: a booked visit has its
-   * own event instead of the due date (D220). Each assignee's connection
+   * own event instead of the due date (D221). Each assignee's connection
    * mirrors it, so eligibility asks whether the member is ON the task. Absent on
    * a row read without the crew, which falls back to the first assignee.
    */
@@ -344,7 +344,7 @@ export interface CalendarWorkerDependencies {
   ): Promise<CalendarAuthorizedProvider>;
   webhookCallbackUrl?(provider: CalendarProviderName): string;
   discloseOwner?(disclosure: CalendarOwnerDisclosureRow): Promise<void>;
-  /** Booked visits (D220), which go to the calendar and never come back. */
+  /** Booked visits (D221), which go to the calendar and never come back. */
   visits?: CalendarVisitStore;
   /** The web app's origin, for the link back to each task. */
   appOrigin: string;

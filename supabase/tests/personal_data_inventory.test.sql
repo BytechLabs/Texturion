@@ -48,7 +48,7 @@ declare
     -- #245: exact task/calendar scheduling snapshots. Titles can name a
     -- person or address; descriptions participate by hash only.
     'task_calendar_links', 'calendar_outbox', 'calendar_reminder_replans', 'calendar_attention_notices',
-    -- D220: which booking became which calendar event.
+    -- D221: which booking became which calendar event.
     'calendar_visit_events', 'calendar_visit_syncs',
     -- #689 E: what changed on a task (titles, notes, addresses) and what the
     -- crew said about it. Free text a member typed, so personal data.
