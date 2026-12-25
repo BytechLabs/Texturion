@@ -297,12 +297,14 @@ enum ContactsTasksStrings {
             "contactsTasks.address": "Address",
 
             // Job photos (#294)
-            "contactsTasks.jobPhotosShare": "Share these photos",
-            "contactsTasks.jobPhotosMakingLink": "Making a link…",
-            "contactsTasks.jobPhotosExpiry":
-                "Anyone with this link can see the photos until {when}.",
-            "contactsTasks.jobPhotosTurnOff": "Turn this link off",
-            "contactsTasks.copy": "Copy",
+            "contactsTasks.jobPhotosSendTo": "Text the photos to {name}",
+            "contactsTasks.jobPhotosSendToCustomer": "Text the photos to the customer",
+            "contactsTasks.jobPhotosSending": "Sending…",
+            "contactsTasks.jobPhotosSent": "Photos sent.",
+            "contactsTasks.jobPhotosShare": "Share link",
+            "contactsTasks.jobPhotosExpiry": "The photo link works until {when}.",
+            "contactsTasks.jobPhotosTurnOff": "Stop sharing",
+            "contactsTasks.jobPhotosOff": "The photo link no longer opens.",
 
             // ── Contacts: the list, the record and the merge ─────────────────
             "contactsTasks.contactsTitle": "Contacts",
@@ -1129,12 +1131,14 @@ enum ContactsTasksStrings {
             "contactsTasks.address": "Adresse",
 
             // Photos du travail (#294)
-            "contactsTasks.jobPhotosShare": "Partager ces photos",
-            "contactsTasks.jobPhotosMakingLink": "Création du lien…",
-            "contactsTasks.jobPhotosExpiry":
-                "Toute personne ayant ce lien peut voir les photos jusqu'au {when}.",
-            "contactsTasks.jobPhotosTurnOff": "Désactiver ce lien",
-            "contactsTasks.copy": "Copier",
+            "contactsTasks.jobPhotosSendTo": "Envoyer les photos à {name}",
+            "contactsTasks.jobPhotosSendToCustomer": "Envoyer les photos au client",
+            "contactsTasks.jobPhotosSending": "Envoi…",
+            "contactsTasks.jobPhotosSent": "Photos envoyées.",
+            "contactsTasks.jobPhotosShare": "Partager le lien",
+            "contactsTasks.jobPhotosExpiry": "Le lien vers les photos fonctionne jusqu'au {when}.",
+            "contactsTasks.jobPhotosTurnOff": "Arrêter le partage",
+            "contactsTasks.jobPhotosOff": "Le lien vers les photos ne s'ouvre plus.",
 
             // ── Clients : la liste, la fiche et la fusion ────────────────────
             "contactsTasks.contactsTitle": "Clients",

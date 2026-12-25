@@ -50,6 +50,11 @@ func writeTaskDone(
     )
 }
 
+/// The label is always sent, because taking it off is a null.
+func photoLabelBody(_ phase: String?) -> JSONValue {
+    .object(["work_phase": phase.map { .string($0) } ?? .null])
+}
+
 /// `{"done": true|false}` — the ONE completion body: the message route for a
 /// message task, the task route for a call task (D64).
 func messageDoneBody(_ done: Bool) -> JSONValue {
@@ -287,6 +292,20 @@ struct TaskMutations: Sendable {
     /// again, so whatever the caller does with the URL it does immediately.
     func shareJobPhotos(companyId: String, taskId: String) async throws -> JobPhotoLink {
         try await api.post("/v1/tasks/\(taskId)/photos/share", companyId: companyId)
+    }
+
+    /// D222: texts the customer their photos.
+    func sendJobPhotos(companyId: String, taskId: String) async throws -> JobPhotoShare {
+        try await api.post("/v1/tasks/\(taskId)/photos/send", companyId: companyId)
+    }
+
+    /// D222: says whether one visit's photos are before or after. Nil takes the label off.
+    func labelJobPhotos(companyId: String, taskId: String, noteId: String, phase: String?) async throws {
+        let _: JSONValue = try await api.patch(
+            "/v1/tasks/\(taskId)/photos/\(noteId)",
+            body: photoLabelBody(phase),
+            companyId: companyId
+        )
     }
 
     /// #294 — the customer should not be able to open it any more.

@@ -97,7 +97,7 @@
     "tags": {"kind":"table","columns":["color","company_id","created_at","description","id","name","pipeline_stage","updated_at"],"computed":[]},
     "task_assignees": {"kind":"table","columns":["added_at","added_by","company_id","task_id","user_id"],"computed":[]},
     "task_calendar_links": {"kind":"table","columns":["base_snapshot","company_id","conflict_detected_at","conflict_ours_snapshot","conflict_theirs_snapshot","connection_id","created_at","event_removed_at","id","last_provider_seen_at","last_sent_at","last_sent_provider_version","last_sent_snapshot","link_state","provider_event_id","provider_instance_id","provider_series_id","provider_version","refusal_code","refusal_detail","refused_at","task_id","unlinked_at","updated_at"],"computed":[]},
-    "task_comments": {"kind":"table","columns":["author_user_id","body","company_id","created_at","deleted_at","edited_at","id","task_id"],"computed":[]},
+    "task_comments": {"kind":"table","columns":["author_user_id","body","company_id","created_at","deleted_at","edited_at","id","task_id","work_phase"],"computed":[]},
     "task_counters": {"kind":"table","columns":["company_id","last_number"],"computed":[]},
     "task_events": {"kind":"table","columns":["actor_user_id","company_id","created_at","from_value","id","kind","origin","task_id","to_value"],"computed":["record_activity_task_event"]},
     "task_links": {"kind":"table","columns":["company_id","created_at","created_by","from_task_id","id","kind","to_task_id"],"computed":[]},

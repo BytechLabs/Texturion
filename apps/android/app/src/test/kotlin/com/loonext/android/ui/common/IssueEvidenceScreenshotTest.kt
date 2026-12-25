@@ -530,6 +530,16 @@ class IssueEvidenceScreenshotTest {
     fun `task-plain-small-phone light`() =
         task("task-plain-small-phone", dark = false, heightDp = 640, widthDp = 320, fontScale = 2f, locale = MessageLocale.FR_CA)
 
+    @Test @Config(qualifiers = "w390dp-h1200dp-xhdpi")
+    fun `task-photos light`() = task("task-photos", dark = false, heightDp = 1200, fields = photoTask())
+
+    @Test @Config(qualifiers = "w390dp-h1200dp-xhdpi")
+    fun `task-photos dark`() = task("task-photos", dark = true, heightDp = 1200, fields = photoTask())
+
+    @Test @Config(qualifiers = "w320dp-h1700dp-xhdpi")
+    fun `task-photos-fr-small light`() =
+        task("task-photos-fr-small", dark = false, heightDp = 1700, widthDp = 320, fontScale = 1.5f, fields = photoTask(), locale = MessageLocale.FR_CA)
+
     @Test fun `task-hidden light`() = task("task-hidden", dark = false, fields = hiddenTask())
     @Test fun `task-hidden dark`() = task("task-hidden", dark = true, fields = hiddenTask())
 
@@ -630,6 +640,21 @@ class IssueEvidenceScreenshotTest {
             """"priority":"urgent","labels":[{"id":"tg1","name":"Repeat customer"},{"id":"tg2","name":"Landlord"}]""",
             """"repeat":{"kind":"schedule","unit":"month","every":6}""",
             """"attachments":[{"id":"a1","source":"message","kind":"file","file_name":"Quote 1042.pdf","content_type":"application/pdf","size_bytes":182044,"created_at":"2026-12-20T14:58:00Z"}]""",
+        )
+    }
+
+    /** Two visits' photos, and a link the customer already has. */
+    private fun photoTask(): List<String> {
+        for (id in listOf("a1", "a2")) {
+            extraJson["/v1/attachments/$id/url"] = """{"url":"https://photos.invalid/$id","expires_at":"2027-01-20T15:00:00Z"}"""
+        }
+        return listOf(
+            """"conversation_id":"c1","contact":{"id":"p1","name":"Maria Alvarez"},"allowed_actions":["complete","share_photos"]""",
+            """"photo_share":{"expires_at":"2027-01-20T15:00:00Z"}""",
+            """"attachments":[
+              {"id":"a1","source":"note","kind":"image","note_id":"n1","work_phase":"before","added_by_user_id":"usr_3","created_at":"2026-12-20T15:00:00Z"},
+              {"id":"a2","source":"note","kind":"image","note_id":"n2","added_by_user_id":"usr_3","created_at":"2026-12-20T18:00:00Z"}
+            ]""",
         )
     }
 

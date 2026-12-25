@@ -177,7 +177,6 @@ struct TaskFeedItem: Codable, Sendable {
     var task: ReferenceTaskStub? = nil
 }
 
-/// One item of the D28 derived attachments union (no URL — mint per item).
 /// #294 — POST /v1/tasks/:id/photos/share.
 ///
 /// `url` is the ONLY time the plaintext token exists outside the customer's hands
@@ -187,6 +186,12 @@ struct JobPhotoLink: Codable, Sendable {
     let expires_at: String
 }
 
+/// D222: that a customer can open the task's photos, and until when.
+struct JobPhotoShare: Codable, Sendable {
+    let expires_at: String
+}
+
+/// One item of the D28 derived attachments union (no URL — mint per item).
 struct TaskAttachmentItem: Codable, Sendable, JobPhotoLike {
     let id: String
     let source: String
@@ -251,6 +256,8 @@ struct TaskDetail: Codable, Sendable {
     let created_by: TaskProfile?
     let source_message: TaskSourceMessage?
     @Default<DefaultEmptyList<TaskAttachmentItem>> var attachments: [TaskAttachmentItem]
+    /// The customer's live link to the photos. Nil when there is none, or for a member who can't share.
+    var photo_share: JobPhotoShare? = nil
     @Default<DefaultEmptyList<TaskActivityItem>> var activity: [TaskActivityItem]
     @Default<DefaultViewerLevelText> var viewer_level: String
     /// #214 structured job address + provenance (all nil for a task without an

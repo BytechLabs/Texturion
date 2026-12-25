@@ -3,12 +3,10 @@ import SwiftUI
 /// The photos and files on a task, by the visit they came in on.
 struct TaskFilesSection: View {
     let task: TaskDetail
-    let mutations: TaskMutations
-    let companyId: String
+    let model: TaskDetailModel
     let nameOf: (String?) -> String?
-    /// Nil when this member can't delete files.
-    let onDelete: (@MainActor (TaskAttachmentItem) -> Void)?
-    let onError: @MainActor (String) -> Void
+    /// Whether this member may label and delete files.
+    let canWrite: Bool
 
     @Environment(\.appLocale) private var appLocale
 
@@ -21,28 +19,35 @@ struct TaskFilesSection: View {
                     at: group.at,
                     addedByUserId: group.addedByUserId,
                     fromCustomer: group.noteId == nil,
-                    nameOf: nameOf
+                    nameOf: nameOf,
+                    onLabel: labelAction(for: group)
                 )
                 TaskFileRow(
                     files: group.items,
-                    mutations: mutations,
-                    companyId: companyId,
-                    onDelete: onDelete,
-                    onError: onError
+                    mutations: model.mutations,
+                    companyId: model.companyId,
+                    onDelete: deleteAction,
+                    onError: { AppRouter.shared.say($0) }
                 )
                 .padding(.bottom, 6)
             }
             if task.allowed_actions?.contains("share_photos") == true {
-                ShareJobPhotos(
-                    taskId: task.id,
-                    photoCount: task.attachments.filter { $0.kind == "image" }.count,
-                    mutations: mutations,
-                    companyId: companyId,
-                    onError: onError
-                )
+                ShareJobPhotos(task: task, model: model)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var deleteAction: (@MainActor (TaskAttachmentItem) -> Void)? {
+        guard canWrite else { return nil }
+        return { file in Task { await model.deleteFile(file.id) } }
+    }
+
+    private func labelAction(for group: JobPhotoGroup<TaskAttachmentItem>) -> (@MainActor (String?) -> Void)? {
+        guard canWrite, let noteId = group.noteId, group.items.contains(where: { $0.kind == "image" }) else {
+            return nil
+        }
+        return { model.labelPhotos(noteId: noteId, phase: $0) }
     }
 }
 

@@ -300,18 +300,20 @@ export const tasksEn = {
   // -------------------------------------------------------------------------
   // Sharing a job's photos with the customer (#294).
   // -------------------------------------------------------------------------
+  sendPhotosTo: "Text the photos to {name}",
+  sendPhotosToCustomer: "Text the photos to the customer",
+  photosSending: "Sending…",
+  photosSent: "Photos sent.",
+  photosSendFailed: "Couldn't send the photos. Try again.",
+  photosLabelFailed: "Couldn't save that. Try again.",
   shareLinkFailed: "Couldn't make that link. Try again.",
-  shareLinkCopied: "Link copied. Paste it into the conversation.",
+  shareLinkCopied: "Link copied.",
   shareLinkSelectToCopy: "Select the link and copy it.",
-  shareLinkOff: "That link no longer opens.",
+  shareLinkOff: "The photo link no longer opens.",
   shareLinkOffFailed: "Couldn't turn that link off. Try again.",
-  shareMakingLink: "Making a link…",
-  sharePhotos: "Share these photos",
-  shareExpiryNote: "Anyone with this link can see the photos until {when}.",
-  shareCopied: "Copied",
-  shareCopy: "Copy",
-  shareTurningOff: "Turning it off…",
-  shareTurnOff: "Turn this link off",
+  shareExpiryNote: "The photo link works until {when}.",
+  shareCopy: "Copy link",
+  shareTurnOff: "Stop sharing",
 
   // -------------------------------------------------------------------------
   // Taking the work away as a file (#304).
@@ -802,19 +804,20 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // -------------------------------------------------------------------------
   // Partager les photos d'une tâche.
   // -------------------------------------------------------------------------
+  sendPhotosTo: "Envoyer les photos à {name}",
+  sendPhotosToCustomer: "Envoyer les photos au client",
+  photosSending: "Envoi…",
+  photosSent: "Photos envoyées.",
+  photosSendFailed: "Impossible d'envoyer les photos. Réessayez.",
+  photosLabelFailed: "Impossible d'enregistrer. Réessayez.",
   shareLinkFailed: "Impossible de créer ce lien. Réessayez.",
-  shareLinkCopied: "Lien copié. Collez-le dans la conversation.",
+  shareLinkCopied: "Lien copié.",
   shareLinkSelectToCopy: "Sélectionnez le lien et copiez-le.",
-  shareLinkOff: "Ce lien ne s'ouvre plus.",
+  shareLinkOff: "Le lien vers les photos ne s'ouvre plus.",
   shareLinkOffFailed: "Impossible de désactiver ce lien. Réessayez.",
-  shareMakingLink: "Création du lien…",
-  sharePhotos: "Partager ces photos",
-  shareExpiryNote:
-    "Toute personne possédant ce lien peut voir les photos jusqu'au {when}.",
-  shareCopied: "Copié",
-  shareCopy: "Copier",
-  shareTurningOff: "Désactivation…",
-  shareTurnOff: "Désactiver ce lien",
+  shareExpiryNote: "Le lien vers les photos fonctionne jusqu'au {when}.",
+  shareCopy: "Copier le lien",
+  shareTurnOff: "Arrêter le partage",
 
   // -------------------------------------------------------------------------
   // Exporter le travail.

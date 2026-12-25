@@ -24,6 +24,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import com.loonext.android.core.model.JobPhotoLink
+import com.loonext.android.core.model.JobPhotoShare
 import java.time.ZoneId
 
 /**
@@ -103,6 +104,16 @@ class TaskMutations(private val api: ApiClient) {
      */
     suspend fun shareJobPhotos(companyId: String, taskId: String): JobPhotoLink =
         api.post("/v1/tasks/$taskId/photos/share", companyId = companyId)
+
+    /** D222: texts the customer their photos. */
+    suspend fun sendJobPhotos(companyId: String, taskId: String): JobPhotoShare =
+        api.post("/v1/tasks/$taskId/photos/send", companyId = companyId)
+
+    /** D222: says whether one visit's photos are before or after. Null takes the label off. */
+    suspend fun labelJobPhotos(companyId: String, taskId: String, noteId: String, phase: String?) {
+        val body = buildJsonObject { put("work_phase", phase) }
+        api.raw("PATCH", "/v1/tasks/$taskId/photos/$noteId", body = body.toString(), companyId = companyId)
+    }
 
     /** #294 — the customer should not be able to open it any more. */
     suspend fun revokeJobPhotos(companyId: String, taskId: String) {

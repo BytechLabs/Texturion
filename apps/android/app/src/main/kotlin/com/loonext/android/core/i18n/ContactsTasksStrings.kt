@@ -338,13 +338,14 @@ object ContactsTasksStrings : AppStrings.Section {
         // Job photos (#294)
         "contactsTasks.photosFromCustomer" to "From the customer",
         "contactsTasks.photosFromCrew" to "Added by the crew",
-        "contactsTasks.jobPhotosShare" to "Share these photos",
-        "contactsTasks.jobPhotosMakingLink" to "Making a link…",
-        "contactsTasks.jobPhotosExpiry" to
-            "Anyone with this link can see the photos until {when}.",
-        "contactsTasks.jobPhotosTurnOff" to "Turn this link off",
-        "contactsTasks.jobPhotosClipboardLabel" to "Task photos",
-        "contactsTasks.copy" to "Copy",
+        "contactsTasks.jobPhotosSendTo" to "Text the photos to {name}",
+        "contactsTasks.jobPhotosSendToCustomer" to "Text the photos to the customer",
+        "contactsTasks.jobPhotosSending" to "Sending…",
+        "contactsTasks.jobPhotosSent" to "Photos sent.",
+        "contactsTasks.jobPhotosShare" to "Share link",
+        "contactsTasks.jobPhotosExpiry" to "The photo link works until {when}.",
+        "contactsTasks.jobPhotosTurnOff" to "Stop sharing",
+        "contactsTasks.jobPhotosOff" to "The photo link no longer opens.",
 
         // ── Contacts: the list, the record and the merge ─────────────────
         "contactsTasks.contactsTitle" to "Contacts",
@@ -1210,13 +1211,14 @@ object ContactsTasksStrings : AppStrings.Section {
         // Photos du travail (#294)
         "contactsTasks.photosFromCustomer" to "Du client",
         "contactsTasks.photosFromCrew" to "Ajoutées par l'équipe",
-        "contactsTasks.jobPhotosShare" to "Partager ces photos",
-        "contactsTasks.jobPhotosMakingLink" to "Création du lien…",
-        "contactsTasks.jobPhotosExpiry" to
-            "Toute personne ayant ce lien peut voir les photos jusqu'au {when}.",
-        "contactsTasks.jobPhotosTurnOff" to "Désactiver ce lien",
-        "contactsTasks.jobPhotosClipboardLabel" to "Photos du travail",
-        "contactsTasks.copy" to "Copier",
+        "contactsTasks.jobPhotosSendTo" to "Envoyer les photos à {name}",
+        "contactsTasks.jobPhotosSendToCustomer" to "Envoyer les photos au client",
+        "contactsTasks.jobPhotosSending" to "Envoi…",
+        "contactsTasks.jobPhotosSent" to "Photos envoyées.",
+        "contactsTasks.jobPhotosShare" to "Partager le lien",
+        "contactsTasks.jobPhotosExpiry" to "Le lien vers les photos fonctionne jusqu'au {when}.",
+        "contactsTasks.jobPhotosTurnOff" to "Arrêter le partage",
+        "contactsTasks.jobPhotosOff" to "Le lien vers les photos ne s'ouvre plus.",
 
         // ── Clients : la liste, la fiche et la fusion ────────────────────
         "contactsTasks.contactsTitle" to "Clients",

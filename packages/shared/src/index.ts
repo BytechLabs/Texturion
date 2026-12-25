@@ -1204,6 +1204,7 @@ export {
   groupJobPhotos,
   isWorkPhase,
   jobPhaseSummary,
+  jobPhotosSms,
   type JobPhotoGroup,
   type JobPhotoLike,
   type WorkPhase,
