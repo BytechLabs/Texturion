@@ -8,6 +8,10 @@ import { CallRow } from "./call-row";
 
 const state = { canDelete: true };
 
+vi.mock("@/components/blocked/block-number", () => ({
+  useBlockedNumber: () => ({ blocked: undefined, canManage: true, unblock: vi.fn(), unblocking: false }),
+  BlockNumberDialog: () => null,
+}));
 vi.mock("@/lib/api/trash", () => ({
   useDeleteCall: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteVoicemail: () => ({ mutate: vi.fn(), isPending: false }),
@@ -80,6 +84,7 @@ describe("#712 the call row's menus", () => {
       "contact",
       "task",
       "details",
+      "block",
       "delete-call",
     ]);
     view.unmount();
@@ -111,6 +116,7 @@ describe("#712 the call row's menus", () => {
       "contact",
       "task",
       "details",
+      "block",
     ]);
   });
 

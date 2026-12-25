@@ -741,6 +741,7 @@ struct ShellView: View {
             CallDetailView(
                 graph: graph,
                 companyId: companyId,
+                me: hydratedMe,
                 sessionId: sessionId,
                 onOpenConversation: { AppRouter.shared.openConversationId = $0 },
                 onOpenContact: { AppRouter.shared.openContactId = $0 }

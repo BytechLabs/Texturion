@@ -335,6 +335,8 @@ object CallActionId {
     const val ADD_CONTACT = "add-contact"
     const val TASK = "task"
     const val DETAILS = "details"
+    const val BLOCK = "block"
+    const val UNBLOCK = "unblock"
     const val DELETE_VOICEMAIL = "delete-voicemail"
     const val DELETE_CALL = "delete-call"
 }
@@ -349,6 +351,8 @@ data class CallActionsInput(
     val canMakeTask: Boolean = false,
     /** The call's own page; false where that page is already open. */
     val canOpenDetails: Boolean = false,
+    val canBlock: Boolean = false,
+    val blocked: Boolean = false,
     /** #722: the server's call_back for this member; null keeps the checks above alone. */
     val allowedActions: List<String>? = null,
 )
@@ -378,6 +382,12 @@ fun callActions(input: CallActionsInput): List<RecordAction> = listOf(
     RecordAction(
         CallActionId.DETAILS, "shell.callActionDetails", ActionGroup.PRIMARY,
         allowed = input.canOpenDetails,
+    ),
+    RecordAction(
+        if (input.blocked) CallActionId.UNBLOCK else CallActionId.BLOCK,
+        if (input.blocked) "recordMenu.unblock" else "recordMenu.block",
+        ActionGroup.DANGER,
+        allowed = input.canBlock && !input.callerE164.isNullOrBlank(),
     ),
     RecordAction(
         CallActionId.DELETE_VOICEMAIL, "recordMenu.deleteVoicemail", ActionGroup.DANGER,

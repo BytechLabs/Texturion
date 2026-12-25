@@ -243,9 +243,11 @@ describe("#712 message", () => {
 describe("#712 call", () => {
   const base = {
     t,
-    callerName: "Dana",
     hasVoicemail: true,
-    conversationId: "c-1" as string | null,
+    canCallBack: true,
+    canBlock: true,
+    blocked: false,
+    unblocking: false,
     contactId: "k-1" as string | null,
     callerE164: "+12125550123" as string | null,
     // What a call row passes (#734): the row keeps one action, the menu the rest.
@@ -258,17 +260,17 @@ describe("#712 call", () => {
     run: noopRun() as Parameters<typeof buildCallActions>[0]["run"],
   };
   expectOneList("owner", buildCallActions({ ...base, canDelete: true }), [
-    "call-back", "text", "contact", "details", "delete-voicemail", "delete-call",
+    "call-back", "text", "contact", "details", "block", "delete-voicemail", "delete-call",
   ]);
   expectOneList("member (no records.delete)", buildCallActions({ ...base, canDelete: false }), [
-    "call-back", "text", "contact", "details",
+    "call-back", "text", "contact", "details", "block",
   ]);
   expectOneList(
     "member on a call from a withheld number",
     buildCallActions({
       ...base,
       canDelete: false,
-      conversationId: null,
+      canCallBack: false,
       contactId: null,
       callerE164: null,
       messageHref: null,
@@ -279,7 +281,7 @@ describe("#712 call", () => {
   expectOneList(
     "owner on a call with no voicemail",
     buildCallActions({ ...base, canDelete: true, hasVoicemail: false }),
-    ["call-back", "text", "contact", "details", "delete-call"],
+    ["call-back", "text", "contact", "details", "block", "delete-call"],
   );
 });
 

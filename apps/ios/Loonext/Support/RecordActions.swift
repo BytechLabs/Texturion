@@ -360,6 +360,8 @@ enum CallActionId {
     static let addContact = "add-contact"
     static let task = "task"
     static let details = "details"
+    static let block = "block"
+    static let unblock = "unblock"
     static let deleteVoicemail = "delete-voicemail"
     static let deleteCall = "delete-call"
 }
@@ -375,6 +377,8 @@ struct CallActionsInput: Sendable {
     var canMakeTask: Bool = false
     /// The call's own page; false where that page is already open.
     var canOpenDetails: Bool = false
+    var canBlock: Bool = false
+    var blocked: Bool = false
     /// #722: the server's call_back for this member; nil keeps the checks above alone.
     var allowedActions: [String]? = nil
 }
@@ -407,6 +411,11 @@ func callActions(_ input: CallActionsInput) -> [RecordAction] {
         RecordAction(
             id: CallActionId.details, labelKey: "shell.callActionDetails",
             group: .primary, allowed: input.canOpenDetails
+        ),
+        RecordAction(
+            id: input.blocked ? CallActionId.unblock : CallActionId.block,
+            labelKey: input.blocked ? "recordMenu.unblock" : "recordMenu.block",
+            group: .danger, allowed: input.canBlock && hasNumber
         ),
         RecordAction(
             id: CallActionId.deleteVoicemail, labelKey: "recordMenu.deleteVoicemail",

@@ -405,8 +405,6 @@ export const shellEn = {
   callActionCallBackFor: "Call back {name}",
   /** #725: the call page's row for why the call ended. */
   howItEnded: "How it ended",
-  openConversation: "Open the conversation",
-  viewContact: "View contact",
 
   /** What happened, in the words an owner would use (call-detail-copy.ts). */
   outcomeInProgress: "In progress",
@@ -823,8 +821,6 @@ export const shellFr: Translated<typeof shellEn> = {
   callActionMessageFor: "Envoyer un texto à {name}",
   callActionCallBackFor: "Rappeler {name}",
   howItEnded: "Comment il s'est terminé",
-  openConversation: "Ouvrir la conversation",
-  viewContact: "Voir le contact",
 
   outcomeInProgress: "En cours",
   outcomeAnswered: "Répondu",

@@ -1204,8 +1204,11 @@ private fun ReadyShell(
                         CallDetailScreen(
                             graph = graph,
                             companyId = companyId,
+                            me = hydratedMe,
                             sessionId = active.sessionId,
                             modifier = it,
+                            onComposeTo = { phone -> push(Overlay.Compose(null, prefillPhone = phone)) },
+                            onDeleted = { if (routeStack.lastOrNull() == active) pop() },
                             onOpenConversation = { id -> push(Overlay.Thread(id)) },
                             onOpenContact = { id -> push(Overlay.Contact(id)) },
                             onOpenTask = { id -> push(Overlay.Task(id)) },

@@ -3,11 +3,15 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CallActions } from "./call-actions";
+import type { Call } from "@/lib/api/types";
+import { CallActionsMenu, useCallActions } from "./call-actions";
 
 afterEach(cleanup);
 
-const state = { canDelete: true };
+const state = { canDelete: true, blocked: [] as { id: string; phone_e164: string }[] };
+const { place, block, unblock } = vi.hoisted(() => ({
+  place: vi.fn<(target: unknown) => void>(), block: vi.fn<(phone: string) => void>(), unblock: vi.fn<(id: string) => void>(),
+}));
 const deleteCall = vi.fn();
 const deleteVoicemail = vi.fn();
 
@@ -20,11 +24,35 @@ vi.mock("@/lib/api/trash", () => ({
   useDeleteVoicemail: () => ({ mutate: deleteVoicemail, isPending: false }),
   useTrashSourceTasks: () => ({ data: [{ id: "job", number: 123, trashed: false }] }),
 }));
+vi.mock("@/lib/api/blocked-senders", () => ({
+  useBlockedSenders: () => ({ data: { data: state.blocked } }),
+  useBlockSender: () => ({ mutate: block, isPending: false }),
+  useUnblockSender: () => ({ mutate: unblock, isPending: false }),
+}));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ role: "member" }), useCompanyId: () => "co-1" }));
+vi.mock("@/components/calls/call-button", () => ({ usePlaceCall: () => ({ place, busy: false }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 
+const CALL = {
+  id: "k-1", call_session_id: "s-1", direction: "inbound", outcome: "voicemail", voicemail_seconds: 12,
+  caller_e164: "+14165550133", caller_name: null, contact_id: null, contact_name: null, conversation_id: null,
+} as unknown as Call;
+
+function CallActions({ call = CALL }: { call?: Call }) {
+  const { actions, dialogs } = useCallActions(call);
+  return (
+    <>
+      <CallActionsMenu actions={actions} callerName="Dana" />
+      {dialogs}
+    </>
+  );
+}
+
 beforeEach(() => {
   state.canDelete = true;
+  state.blocked = [];
+  place.mockReset();
   deleteCall.mockReset();
   deleteVoicemail.mockReset();
 });
@@ -37,23 +65,44 @@ function open() {
 }
 
 describe("CallActions (#691)", () => {
-  it("renders nothing for a member without records.delete", () => {
+  it("offers no delete to a member without records.delete", () => {
     state.canDelete = false;
-    const { container } = render(
-      <CallActions callId="k-1" callerName="Dana" hasVoicemail />,
-    );
-    expect(container.innerHTML).toBe("");
+    render(<CallActions />);
+    open();
+    expect(screen.queryByText("Delete call")).toBeNull();
+    expect(screen.queryByText("Delete voicemail")).toBeNull();
+  });
+
+  it("calls back a number nobody has saved", () => {
+    render(<CallActions />);
+    open();
+    fireEvent.click(screen.getByText("Call back"));
+    expect(place).toHaveBeenCalledExactlyOnceWith({ to: "+14165550133", contactName: "(416) 555-0133" });
+  });
+
+  it("blocks the number after saying what that does, and offers to unblock it", async () => {
+    const view = render(<CallActions />);
+    open();
+    fireEvent.click(screen.getByText("Block number"));
+    fireEvent.click(await screen.findByRole("button", { name: "Block" }));
+    expect(block.mock.calls[0][0]).toBe("+14165550133");
+    view.unmount();
+    state.blocked = [{ id: "b-1", phone_e164: "+14165550133" }];
+    render(<CallActions />);
+    open();
+    fireEvent.click(screen.getByText("Unblock number"));
+    expect(unblock.mock.calls[0][0]).toBe("b-1");
   });
 
   it("offers voicemail-only delete only when there is a voicemail", () => {
-    render(<CallActions callId="k-1" callerName="Dana" hasVoicemail={false} />);
+    render(<CallActions call={{ ...CALL, voicemail_seconds: 0 }} />);
     open();
     expect(screen.queryByText("Delete voicemail")).toBeNull();
     expect(screen.getByText("Delete call")).toBeInstanceOf(Element);
   });
 
   it("deletes by the call-log row id", () => {
-    render(<CallActions callId="k-1" callerName="Dana" hasVoicemail />);
+    render(<CallActions />);
     open();
     fireEvent.click(screen.getByText("Delete voicemail"));
     expect(deleteVoicemail.mock.calls[0][0]).toBe("k-1");
@@ -61,7 +110,7 @@ describe("CallActions (#691)", () => {
   });
 
   it("lets the caller choose whether to trash the linked task", async () => {
-    render(<CallActions callId="k-1" callerName="Dana" hasVoicemail />);
+    render(<CallActions />);
     open();
     fireEvent.click(screen.getByText("Delete call"));
     const both = await screen.findByRole("radio", { name: "Delete call and task" });

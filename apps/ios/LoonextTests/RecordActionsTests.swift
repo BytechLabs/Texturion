@@ -367,6 +367,22 @@ final class RecordActionsTests: XCTestCase {
         ).visibleIds
     }
 
+    func testACallerCanBeBlockedAndUnblockedBySomeoneWhoMay() {
+        func list(_ number: String?, blocked: Bool, canBlock: Bool = true) -> [String] {
+            callActions(
+                CallActionsInput(
+                    hasConversation: false, hasContact: false, callerE164: number,
+                    hasVoicemail: false, canDelete: true, canBlock: canBlock, blocked: blocked
+                )
+            ).visible.map(\.id)
+        }
+        let number = "+14165550100"
+        XCTAssertEqual(list(number, blocked: false), ["call-back", "text", "add-contact", "block", "delete-call"])
+        XCTAssertEqual(list(number, blocked: true), ["call-back", "text", "add-contact", "unblock", "delete-call"])
+        XCTAssertFalse(list(number, blocked: false, canBlock: false).contains("block"))
+        XCTAssertEqual(list(nil, blocked: false), ["delete-call"])
+    }
+
     func testAContactOffersOpenTextCallCopyThenBlockOptOutAndDeleteLast() {
         XCTAssertEqual(
             contact(MemberRole.owner),

@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowLeft, MessageSquare, User } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
-import { CallActions } from "@/components/calls/call-actions";
+import { CallActionsMenu, useCallActions } from "@/components/calls/call-actions";
 import { MakeCallTask } from "@/components/calls/make-call-task";
 import { VoicemailIntakeSummary } from "@/components/calls/voicemail-intake-summary";
 import { VoicemailPlayer } from "@/components/calls/voicemail-player";
@@ -18,6 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 import { useCall } from "@/lib/api/calls";
 import { useSourceTasks } from "@/lib/api/tasks";
+import type { CallDetail as CallDetailRow } from "@/lib/api/types";
+import type { RecordAction } from "@/lib/record-actions/types";
 import { outcomeLine, transcriptState } from "./call-detail-copy";
 import { callEndReason, callerName, callRoutingReason } from "@/lib/format/call";
 import { Timestamp } from "@/components/ui/timestamp";
@@ -75,17 +77,27 @@ function AllCallsLink() {
   );
 }
 
+/** Reaching the caller is what this page leads to, so these are buttons and the rest is the menu. */
+const ON_PAGE = new Set(["call-back", "text", "contact", "add-contact"]);
+
+function OnPageActions({ actions }: { actions: readonly RecordAction[] }) {
+  return actions.filter((action) => action.allowed && ON_PAGE.has(action.id)).map(({ id, label, icon: Icon, disabled, onSelect }) => (
+    <Button key={id} type="button" variant="outline" size="sm" disabled={disabled} onClick={() => void onSelect?.()}>
+      {Icon && <Icon strokeWidth={1.75} aria-hidden />}
+      {label}
+    </Button>
+  ));
+}
+
 export function CallDetail({ sessionId }: { sessionId: string }) {
   const t = useT();
   const call = useCall(sessionId);
-  const router = useRouter();
   const row = call.data;
-  const linked = useSourceTasks(row?.conversation_id ?? "", undefined, row?.conversation_id ? row.id : undefined);
   const who = row ? callerName(row, t) : null;
   useDocumentTitle(call.isLoadingError ? null : who);
 
   if (call.isPending) return <CallDetailSkeleton />;
-  if (call.isLoadingError || !row || who === null) {
+  if (call.isLoadingError || !row) {
     // A 404 here is also what a member without access to this call's number
     // gets — deliberately indistinguishable, so a permalink cannot be used to
     // prove a call exists.
@@ -98,7 +110,15 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
   }
 
   // A list row cannot say whether its words were attempted, so that sentence waits for the detail.
-  const fromList = call.isPlaceholderData;
+  return <CallPage row={row} fromList={call.isPlaceholderData} />;
+}
+
+function CallPage({ row, fromList }: { row: CallDetailRow; fromList: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const linked = useSourceTasks(row.conversation_id ?? "", undefined, row.conversation_id ? row.id : undefined);
+  const { actions, dialogs } = useCallActions(row, { isOwnPage: true, onDeleted: () => router.replace("/calls") });
+  const who = callerName(row, t);
   const transcript = transcriptState(row, t);
   const routingReason = callRoutingReason(row.routing ?? null, t);
   const endReason = callEndReason(row.ended_reason, t);
@@ -115,42 +135,8 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
             <Timestamp at={row.started_at} style="long" />
           </p>
         }
-        trailing={
-          <CallActions
-            callId={row.id}
-            callerName={who}
-            hasVoicemail={row.has_voicemail}
-            conversationId={row.conversation_id}
-            contactId={row.contact_id}
-            callerE164={row.caller_e164}
-            allowedActions={row.allowed_actions}
-            onDeleted={() => router.replace("/calls")}
-          />
-        }
-        // The ways onward: a call is rarely the end of the thought, and the
-        // reader wants the thread it belongs to, or the person.
-        actions={
-          (row.conversation_id || row.contact_id) && (
-            <>
-              {row.conversation_id && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/inbox/${row.conversation_id}`}>
-                    <MessageSquare strokeWidth={1.75} aria-hidden />
-                    {t("shell.openConversation")}
-                  </Link>
-                </Button>
-              )}
-              {row.contact_id && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/contacts/${row.contact_id}`}>
-                    <User strokeWidth={1.75} aria-hidden />
-                    {t("shell.viewContact")}
-                  </Link>
-                </Button>
-              )}
-            </>
-          )
-        }
+        trailing={<CallActionsMenu actions={actions.filter((action) => !ON_PAGE.has(action.id))} callerName={who} />}
+        actions={<OnPageActions actions={actions} />}
       />
 
       {/* The words first. Somebody following a link from a search result or a
@@ -246,7 +232,7 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
 
       {/* #714: the same activity timeline a customer, a job and a thread show. */}
       <ActivityTimeline recordType="call" recordId={row.id} />
-
+      {dialogs}
     </div>
   );
 }

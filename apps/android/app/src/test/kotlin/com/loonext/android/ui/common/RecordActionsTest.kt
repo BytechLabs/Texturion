@@ -220,6 +220,21 @@ class RecordActionsTest {
         assertEquals(listOf("call-back", "text", "contact"), list(MemberRole.READ_ONLY, voicemail = true))
     }
 
+    @Test
+    fun `a caller can be blocked and unblocked by someone who may, where there is a number`() {
+        fun list(number: String?, blocked: Boolean, canBlock: Boolean = true) = callActions(
+            CallActionsInput(
+                hasConversation = false, hasContact = false, callerE164 = number,
+                hasVoicemail = false, canDelete = true, canBlock = canBlock, blocked = blocked,
+            ),
+        ).visibleIds()
+        val number = "+14165550100"
+        assertEquals(listOf("call-back", "text", "add-contact", "block", "delete-call"), list(number, blocked = false))
+        assertEquals(listOf("call-back", "text", "add-contact", "unblock", "delete-call"), list(number, blocked = true))
+        assertFalse("block" in list(number, blocked = false, canBlock = false))
+        assertEquals(listOf("delete-call"), list(null, blocked = false))
+    }
+
     private fun task(role: String, canOpen: Boolean, hasAccess: Boolean = true) = taskActions(
         TaskActionsInput(
             done = false, hasAccess = hasAccess, canDelete = viewer(role).canDelete,
@@ -329,7 +344,8 @@ class RecordActionsTest {
             conversation(MemberRole.OWNER) +
             messageActions(message(), viewer(MemberRole.OWNER), "usr_1") +
             messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER), "usr_1") +
-            callActions(CallActionsInput(true, true, "+1", true, true)) +
+            callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true)) +
+            callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true, blocked = true)) +
             taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, confirmed = false, following = false, canLink = true)) +
             contactActions(ContactActionsInput(true, false, false, false, true, true, canExport = true)) +
             scheduledActions()

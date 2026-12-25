@@ -11411,3 +11411,14 @@ A note could never be changed, and only the owner or an admin could delete one. 
 - **It works the same from the task the note belongs to**, and a deleted note now leaves that task too. It used to stay there.
 - A change or a deletion shows on everybody else's open screen at once.
 - What was sent to a customer, or came from one, can't be changed.
+
+## D227 - a call's own page is where you deal with the caller
+
+Opening a call showed what happened and stopped there. Ringing back meant going out to the list again, and blocking somebody who keeps calling meant saving them as a contact first.
+
+- **Call back, Message and the contact are buttons on the call's page.** A number nobody saved can be called and texted from there, and saved in one press.
+- The rest is behind the more button: make a task, block or unblock the number, delete the voicemail, delete the call.
+- **Blocking is on the call list too**, for whoever may block, and asks the same question as everywhere else. Unblocking goes at once.
+- The list and the page share one list of actions on each client, so they can't differ.
+- **Call back rings at once on Android**, as on the iPhone. It used to open the dialer with the number typed in, one press short of a call.
+- Deleting the call closes its page and offers Undo.

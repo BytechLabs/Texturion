@@ -19,6 +19,8 @@ data class TaskNotice(
     val text: String,
     /** Offers to open this task. */
     val openTaskId: String? = null,
+    /** What was deleted can be found in the Trash too. */
+    val inTrash: Boolean = false,
     /** Offers to take it back. */
     val undo: (suspend () -> Unit)? = null,
 )
@@ -32,11 +34,12 @@ fun TaskNoticeHost(
     val snackbar = remember { SnackbarHostState() }
     val openLabel = t("common.open")
     val undoLabel = t("thread.undo")
+    val trashLabel = t("trash.viewTrash")
     LaunchedEffect(graph) {
         graph.taskNotices.collect { notice ->
             val taskId = notice.openTaskId
             when {
-                notice.undo != null -> snackbar.showUndo(notice.text, undoLabel, onUndo = notice.undo)
+                notice.undo != null -> snackbar.showUndo(notice.text, undoLabel, trashLabel.takeIf { notice.inTrash }, notice.undo)
                 taskId != null -> snackbar.showOpen(notice.text, openLabel) { onOpenTask(taskId) }
                 else -> snackbar.showSnackbar(notice.text)
             }
