@@ -193,7 +193,7 @@ struct LabeledToggleRow: View {
                 }
             }
         }
-        .tint(BrandColor.olive)
+        .tint(BrandColor.accentMark)
         .disabled(!enabled)
         .padding(.vertical, 4)
     }

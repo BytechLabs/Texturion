@@ -231,7 +231,7 @@ fun TrashScreen(
             title = say("trash.deleteForeverTitle", emptyMap()),
             body = say(
                 "trash.deleteForeverBody",
-                mapOf("what" to "${trashKindLabel(item, say)} · ${trashWhoLabel(item, say)}"),
+                mapOf("what" to "${trashKindLabel(item, say)}, ${trashWhoLabel(item, say)}"),
             ),
             confirmLabel = say("trash.deleteForeverConfirm", emptyMap()),
             dismissLabel = say("trash.keep", emptyMap()),
@@ -266,7 +266,10 @@ private fun TrashRow(
             Modifier.padding(start = 15.dp, end = 15.dp, top = 13.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 CopyablePhoneNumber(
                     phone?.takeIf { formatPhone(it) == who },
                     label = who,
@@ -276,7 +279,7 @@ private fun TrashRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    " · ${trashKindLabel(item, say)}",
+                    trashKindLabel(item, say),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -298,7 +301,7 @@ private fun TrashRow(
                 )
             }
             Text(
-                "${trashDeletedLine(item, meUserId, deletedAt, say)} · " +
+                "${trashDeletedLine(item, meUserId, deletedAt, say)}. " +
                     trashDaysLeftLabel(item.purge_after, say),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

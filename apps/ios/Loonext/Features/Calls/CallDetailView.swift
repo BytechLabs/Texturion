@@ -81,7 +81,7 @@ struct CallDetailView: View {
                     PaperCard {
                         VStack(alignment: .leading, spacing: 8) {
                             ForEach(linked, id: \.id) { task in
-                                Button(task.title + " · " + t(task.done ? "contactsTasks.tabDone" : "contactsTasks.tabOpen")) {
+                                Button(task.title + ", " + t(task.done ? "contactsTasks.tabDone" : "contactsTasks.tabOpen")) {
                                     AppRouter.shared.openTaskId = task.id
                                 }
                                 .buttonStyle(.secondary)
@@ -108,7 +108,7 @@ struct CallDetailView: View {
             EmptyView()
         } content: {
             ScreenTitle(text: callerDisplayName(call, locale: appLocale))
-            Text(t(callOutcomeLineKey(call)) + " · " + when)
+            Text(t(callOutcomeLineKey(call)) + ", " + when)
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted500)
         } trailing: {

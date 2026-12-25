@@ -61,6 +61,6 @@ struct AlertBanner: View {
         // key in either catalogue, so this is an extraction gap rather than a
         // dropped argument. Translating it here alone would put a French
         // sentence on iOS and an English one on Android for the same alert.
-        return "\(waiting) · \(paged) was told first"
+        return "\(waiting), \(paged) was told first"
     }
 }

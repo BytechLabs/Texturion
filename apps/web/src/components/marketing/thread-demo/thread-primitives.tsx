@@ -228,18 +228,18 @@ export function callSentence(
   if (beat.direction === "outbound") {
     if (beat.outcome === "missed") return copy.callNoAnswer;
     return beat.seconds
-      ? `${copy.callYouCalled} · ${formatCallDuration(beat.seconds)}`
+      ? `${copy.callYouCalled}, ${formatCallDuration(beat.seconds)}`
       : copy.callYouCalled;
   }
   if (beat.voicemail) {
     return beat.voicemail.seconds
-      ? `${copy.callLeftVoicemail} · ${formatCallDuration(beat.voicemail.seconds)}`
+      ? `${copy.callLeftVoicemail}, ${formatCallDuration(beat.voicemail.seconds)}`
       : copy.callLeftVoicemail;
   }
   if (beat.outcome === "voicemail") return copy.callWentToVoicemail;
   if (beat.outcome === "missed") return copy.callMissed;
   return beat.seconds
-    ? `${copy.callAnswered} · ${formatCallDuration(beat.seconds)}`
+    ? `${copy.callAnswered}, ${formatCallDuration(beat.seconds)}`
     : copy.callAnswered;
 }
 

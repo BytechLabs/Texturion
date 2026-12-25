@@ -133,7 +133,7 @@ export function ExportUsage() {
             >
               {t("settings.exportUsageStart")}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
+            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
               {t("common.cancel")}
             </Button>
           </div>
@@ -141,7 +141,7 @@ export function ExportUsage() {
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{t(EXPORT_USAGE_BLURB)}</p>
-          <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
             <FileSpreadsheet className="size-3.5" strokeWidth={1.75} aria-hidden />
             {t(EXPORT_USAGE_ACTION)}
           </Button>

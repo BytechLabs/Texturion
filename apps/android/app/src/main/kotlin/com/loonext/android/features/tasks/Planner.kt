@@ -182,20 +182,18 @@ internal fun Planner(
     suspend fun save(change: BookingChange, message: String) {
         val at = monday
         val saved = send(at, change) ?: return
-        val ids = change.save.map { it.id }.toSet()
-        val warning = saved.week.bookings.firstNotNullOfOrNull { row -> row.warning.takeIf { row.id in ids } }
         // The sheet about the customer's text would cover Undo until its time ran out.
         snapshotFlow { correction }.first { it == null }
         snackbar.currentSnackbarData?.dismiss()
-        val news = listOfNotNull(message, warning?.let { "${warningText(it, locale)}." }, saved.text?.let { textNews(it, locale) })
+        val news = listOfNotNull(message, saved.warning?.let { "${warningText(it, locale)}." }, saved.text?.let { textNews(it, locale) })
         snackbar.showUndo(
             news.joinToString(" "),
             AppStrings.translate(locale, "thread.undo"),
         ) { send(at, saved.undo) }
     }
 
-    fun book(choice: BookingChoice, editing: PlannerBooking?) {
-        val current = week ?: return
+    /** [current] has every day looked at in the sheet. */
+    fun book(choice: BookingChoice, current: PlannerWeek, editing: PlannerBooking?) {
         scope.launch {
             var taskId = choice.taskId
             if (current.task(taskId) == null) {
@@ -214,7 +212,7 @@ internal fun Planner(
                 }
             }
             booking = null
-            save(current.changeFor(choice.copy(taskId = taskId), editing), bookedMessage(choice))
+            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice))
         }
     }
 
@@ -330,13 +328,14 @@ internal fun Planner(
     val start = booking
     if (start != null && week != null) {
         BookingSheet(
-            week = week,
+            opened = week,
             start = start,
             from = maxOf(date.toString(), week.today),
             busy = busy,
             error = sheetError,
+            loadWeek = planner::week,
             onDismiss = { booking = null },
-            onBook = { book(it, start.booking) },
+            onBook = { choice, days -> book(choice, days, start.booking) },
             onRemove = ::remove,
             onOpenTask = {
                 booking = null

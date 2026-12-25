@@ -161,7 +161,7 @@ final class SavedViewsPortTests: XCTestCase {
             snoozedOnly: false,
             awaitingOnly: false
         )
-        XCTAssertEqual(suggestViewName(filtered), "Open · Unread")
+        XCTAssertEqual(suggestViewName(filtered), "Open, Unread")
         // Law 6: no em or en dash in rendered copy.
         XCTAssertFalse(suggestViewName(filtered).contains("—"))
         XCTAssertFalse(suggestViewName(filtered).contains("–"))

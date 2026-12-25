@@ -65,7 +65,7 @@ internal val DarkColors = darkColorScheme(
     onPrimary = BrandColor.Ink,
     primaryContainer = BrandColor.DarkLimeChipBg,
     onPrimaryContainer = BrandColor.DarkOnLimeChip,
-    secondary = BrandColor.DarkLime,
+    secondary = BrandColor.DarkOlive,
     onSecondary = BrandColor.Ink,
     secondaryContainer = BrandColor.DarkRaised,
     onSecondaryContainer = BrandColor.DarkInk,
@@ -138,6 +138,13 @@ fun LoonextTheme(
 /** Whether the app is drawn dark: what the person picked in the app, or else the phone's setting. */
 @Composable
 fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background == DarkColors.background
+
+/**
+ * The accent as a shape: rings, bars, small dots and the wordmark's second o.
+ * Never text or an icon, which take `secondary`.
+ */
+@Composable
+internal fun accentMark(): Color = if (isDarkTheme()) BrandColor.DarkLime else BrandColor.Olive
 
 @Composable
 internal fun assigneeTone(memberId: String): Pair<Color, Color> {

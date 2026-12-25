@@ -11301,7 +11301,18 @@ Help opened the person's mail app with a block of workspace details already in i
 - **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
 - **Common questions are folded**, so all five fit on one screen.
 
-## D217 - a task's title is read in French too, and nothing in it is cut in half (amends D156)
+## D217 - moving a visit moves it, with its whole crew (amends D180, D182)
+
+Opening a booked visit and pressing another day booked both days, and pressing another person sent both people. The old day had to be pressed off as well. A visit with two people was two bookings, moved one at a time. A visit that ended with the work unfinished never came back to the list to book, and nothing could be booked more than two weeks ahead.
+
+- **On a visit already booked, another day takes the place of the one chosen.** So does another person, when one person is going. With a crew, everybody going is shown and pressing a name adds or removes them.
+- **Everybody booked on a task at the same time is one visit.** Opening it from anybody's row shows them all, and moving, changing or removing it does so for all of them. On a large screen, dragging one card still moves one person.
+- **"Add a day or person" is how a visit grows.** A new booking still takes several days at once.
+- **The form goes as far ahead as it needs to**, two weeks at a time, with the same free times and warnings.
+- **A task goes back to the list to book the day after its last visit**, unless it is done. The task itself offers "Book again".
+- **"Customer confirmed" is offered for a booked visit on the phones too**, as on the website.
+
+## D219 - a task's title is read in French too, and nothing in it is cut in half (amends D156)
 
 **Decision.** The New task title is read in English and French at once, whatever language the app is in, because a crew in Quebec types both. The rules are at the top of `packages/shared/src/quick-add.ts`, with ports in Kotlin and Swift and the same vectors for all three.
 
