@@ -287,7 +287,17 @@ final class AppGraph {
         // case that matters once somebody has actually left.
         SessionEnded.onEnded { [weak outbox] in
             NotificationsReadState.shared.clear()
-            Task { @MainActor in outbox?.clear() }
+            URLCache.shared.removeAllCachedResponses()
+            Task { @MainActor in
+                CallsManager.peek()?.endSession()
+                outbox?.clear()
+                ComposerDrafts.forgetAll()
+                DraftSuggestionsCache.clear()
+                SharedAttachments.discardAll()
+                discardStagedNoteFiles()
+                PushCoordinator.endSession()
+                await realtime.endSession()
+            }
             if let offlineReads {
                 StoreCache.discardDiskKey()
                 Task { await offlineReads.clear() }

@@ -107,11 +107,30 @@ final class MessagingOutboxTests: XCTestCase {
         XCTAssertTrue(outbox.all().isEmpty)
     }
 
+    func testQueuedMessagesAndPhotosStayOutOfDeviceBackups() throws {
+        func excluded() throws -> Bool? {
+            try URL(fileURLWithPath: mediaRoot.path, isDirectory: true)
+                .resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+        }
+        // A folder an earlier version made, before it was kept out.
+        try FileManager.default.createDirectory(at: mediaRoot, withIntermediateDirectories: true)
+        let outbox = makeOutbox()
+        XCTAssertEqual(try excluded(), true)
+
+        outbox.clear()
+        XCTAssertTrue(outbox.enqueue(
+            queued("k1", "2026-07-28T10:00:00Z"),
+            media: [OutboxMediaBytes(bytes: Data([1]), contentType: "image/jpeg")]
+        ))
+        XCTAssertEqual(try excluded(), true)
+    }
+
     func testExistingQueueSurvivesTheFirstFileWrite() throws {
         let previous = queued("old", "2026-07-28T10:00:00Z")
         defaults.set(try JSONEncoder().encode([previous]), forKey: "outbox:queued")
         let outbox = makeOutbox()
         XCTAssertEqual(outbox.all(), [previous])
+        XCTAssertNil(defaults.data(forKey: "outbox:queued"), "it moves out of the backed-up settings at once")
 
         let next = queued("new", "2026-07-28T10:01:00Z")
         XCTAssertTrue(outbox.put(next))
