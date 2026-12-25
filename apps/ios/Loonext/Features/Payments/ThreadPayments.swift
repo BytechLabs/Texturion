@@ -401,7 +401,7 @@ private struct PaymentStripRow: View {
             paymentRequestLabel(request.resolvedState)
         )
         return "\(state) · \(request.amountLabel(locale: appLocale))"
-            + " — \(request.description)"
+            + ", \(request.description)"
     }
 
     var body: some View {

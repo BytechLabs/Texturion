@@ -201,17 +201,17 @@ class SnoozeLogicTest {
     fun `the label names the moment it comes back`() {
         assertEquals("Back at 3:00 PM", label(15, 5, SnoozeLead.BACK, MessageLocale.EN))
         assertEquals("Chase tomorrow, 8:00 AM", label(8, 6, SnoozeLead.CHASE, MessageLocale.EN))
-        assertEquals("Snoozed — back Saturday, 8:00 AM", label(8, 8, SnoozeLead.SNOOZED_TOAST, MessageLocale.EN))
-        assertEquals("I'll remind you — back Aug 12", label(8, 12, SnoozeLead.REMIND_TOAST, MessageLocale.EN))
+        assertEquals("Snoozed, back Saturday, 8:00 AM", label(8, 8, SnoozeLead.SNOOZED_TOAST, MessageLocale.EN))
+        assertEquals("I'll remind you, back Aug 12", label(8, 12, SnoozeLead.REMIND_TOAST, MessageLocale.EN))
     }
 
     @Test
     fun `a French reader gets every part of the label in French`() {
         assertEquals("De retour à 15 h 00", label(15, 5, SnoozeLead.BACK, MessageLocale.FR_CA))
         assertEquals("Relancer demain, 08 h 00", label(8, 6, SnoozeLead.CHASE, MessageLocale.FR_CA))
-        assertEquals("Reportée — de retour samedi, 08 h 00", label(8, 8, SnoozeLead.SNOOZED_TOAST, MessageLocale.FR_CA))
+        assertEquals("Reportée, de retour samedi, 08 h 00", label(8, 8, SnoozeLead.SNOOZED_TOAST, MessageLocale.FR_CA))
         assertEquals(
-            "Je vous le rappellerai — de retour le 12 août",
+            "Je vous le rappellerai, de retour le 12 août",
             label(8, 12, SnoozeLead.REMIND_TOAST, MessageLocale.FR_CA),
         )
     }

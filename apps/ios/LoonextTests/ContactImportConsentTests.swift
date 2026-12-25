@@ -282,8 +282,8 @@ final class ContactImportConsentTests: XCTestCase {
     /// silently, is the answer to "which of them?".
     func testAReportedRowPrintsTheServersReasonUnderTheRightWord() {
         let reported = ImportResult.ImportRowError(row: 12, reason: "OPAQUE-SERVER-REASON")
-        XCTAssertEqual(ContactImportKind.csv.rowLine(reported), "Row 12 — OPAQUE-SERVER-REASON")
-        XCTAssertEqual(ContactImportKind.vcard.rowLine(reported), "Card 12 — OPAQUE-SERVER-REASON")
+        XCTAssertEqual(ContactImportKind.csv.rowLine(reported), "Row 12, OPAQUE-SERVER-REASON")
+        XCTAssertEqual(ContactImportKind.vcard.rowLine(reported), "Card 12, OPAQUE-SERVER-REASON")
     }
 
     /// The summary line counts volume and nothing else.

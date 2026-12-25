@@ -149,7 +149,7 @@ export const appShellEn = {
   gateNoAccessToSection: "You don't have access to {section}",
   gateNoAccessToPage: "You don't have access to this page",
   gateNoAccessBody:
-    "Ask an owner or an admin if you need it — they're the ones who can " +
+    "Ask an owner or an admin if you need it. They're the ones who can " +
     "change what your role reaches.",
   gateBackToSettings: "Back to your settings",
 
@@ -243,7 +243,7 @@ export const appShellEn = {
   aiDescription:
     "Lou is the assistant built into Loonext. It drafts replies and fills in " +
     "task details from what a customer already wrote. Every suggestion is " +
-    "yours to review and edit — Lou never sends anything, and never applies " +
+    "yours to review and edit. Lou never sends anything, and never applies " +
     "anything on its own.",
   aiLoading: "Loading AI settings",
   aiTaskCardTitle: "When you make a task from a message",
@@ -278,28 +278,28 @@ export const appShellEn = {
   aiIntakeLabel: "Pull the request out of a voicemail",
   aiIntakeBody:
     "Lou reads the transcript and shows what the caller wanted and where, " +
-    "above the recording. Your greeting is untouched — if you want callers to " +
+    "above the recording. Your greeting is untouched. If you want callers to " +
     "say the address, ask them for it in your own greeting. Nothing books " +
     "anything and nobody is put through a menu.",
   aiWrapupCardTitle: "After a call ends",
   aiWrapupLabel: "Let Lou write down your wrap-up",
   aiWrapupBody:
-    "Press the mic in the note box and say what happened — “quoted him $2,400 " +
+    "Press the mic in the note box and say what happened: “quoted him $2,400 " +
     "for the tank, parts Thursday, he's confirming with his wife”. Lou writes " +
     "your words down exactly as you said them, for you to check and post as " +
     "an internal note.",
   aiWrapupVoiceBefore: "It records",
   aiWrapupVoiceEmphasis: "your",
   aiWrapupVoiceAfter:
-    "voice, after the call has ended. The call itself is never recorded — " +
-    "voicemail a caller leaves at the beep is a separate thing, covered in " +
+    "voice, after the call has ended. The call itself is never recorded. " +
+    "Voicemail a caller leaves at the beep is a separate thing, covered in " +
     "Privacy.",
   aiCatchupCardTitle: "When you come back to a long conversation",
   aiCatchupLabel: "Let Lou catch you up",
   aiCatchupBody:
     "On a long or long-quiet conversation, Lou will read the recent messages and " +
     "show what the customer asked, what your crew said, and what's still " +
-    "open. Only when someone asks for it — nothing runs on its own.",
+    "open. Only when someone asks for it. Nothing runs on its own.",
   aiCatchupBoundary:
     "Every line points at the message it came from, so you can check it in a " +
     "tap. Your internal notes are never read, nothing is ever sent, and your " +
@@ -586,7 +586,7 @@ export const appShellEn = {
     "under.",
   templatesLoading: "Loading templates",
   templatesReadOnlyNote:
-    "Anyone can send these — type / in the composer. Only an owner or admin " +
+    "Anyone can send these. Type / in the composer. Only an owner or admin " +
     "can add or change them.",
   templatesEmpty:
     "No templates yet. Save a reply you type all the time, then insert it " +
@@ -911,7 +911,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   gateNoAccessToPage: "Vous n'avez pas accès à cette page",
   gateNoAccessBody:
     "Demandez à un propriétaire ou à un administrateur si vous en avez " +
-    "besoin — ce sont eux qui peuvent changer ce que votre rôle atteint.",
+    "besoin. Ce sont eux qui peuvent changer ce que votre rôle atteint.",
   gateBackToSettings: "Retour à vos paramètres",
 
   // ── Paramètres › Compte ───────────────────────────────────────────────────
@@ -1008,7 +1008,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   aiDescription:
     "Lou est l'assistant intégré à Loonext. Il rédige des réponses et " +
     "remplit les détails d'une tâche à partir de ce que le client a déjà " +
-    "écrit. Chaque suggestion vous revient à réviser et à modifier — Lou " +
+    "écrit. Chaque suggestion vous revient à réviser et à modifier. Lou " +
     "n'envoie jamais rien et n'applique jamais rien de lui-même.",
   aiLoading: "Chargement des paramètres d'IA",
   aiTaskCardTitle: "Quand vous créez une tâche à partir d'un message",
@@ -1045,14 +1045,14 @@ export const appShellFr: Translated<typeof appShellEn> = {
   aiIntakeLabel: "Dégager la demande d'un message vocal",
   aiIntakeBody:
     "Lou lit la transcription et affiche ce que l'appelant voulait et où, " +
-    "au-dessus de l'enregistrement. Votre message d'accueil reste intact — si " +
+    "au-dessus de l'enregistrement. Votre message d'accueil reste intact. Si " +
     "vous voulez que les appelants donnent l'adresse, demandez-la dans votre " +
     "propre message d'accueil. Rien n'est réservé et personne n'est envoyé " +
     "dans un menu.",
   aiWrapupCardTitle: "Après la fin d'un appel",
   aiWrapupLabel: "Laisser Lou noter votre compte rendu",
   aiWrapupBody:
-    "Appuyez sur le micro dans la boîte de note et dites ce qui s'est passé — " +
+    "Appuyez sur le micro dans la boîte de note et dites ce qui s'est passé : " +
     "« je lui ai donné un devis de 2 400 $ pour le réservoir, les pièces " +
     "jeudi, il en parle à sa femme ». Lou écrit vos mots exactement comme " +
     "vous les avez dits, pour que vous les révisiez et les publiiez en note " +
@@ -1061,7 +1061,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   aiWrapupVoiceEmphasis: "votre",
   aiWrapupVoiceAfter:
     "voix, une fois l'appel terminé. L'appel lui-même n'est jamais " +
-    "enregistré — le message vocal qu'un appelant laisse après le bip est " +
+    "enregistré. Le message vocal qu'un appelant laisse après le bip est " +
     "une autre chose, traitée dans la Confidentialité.",
   aiCatchupCardTitle: "Quand vous revenez à une longue conversation",
   aiCatchupLabel: "Laisser Lou vous remettre à jour",
@@ -1069,7 +1069,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Sur une conversation longue ou longtemps silencieuse, Lou lira les " +
     "messages récents et montrera ce que le client a demandé, ce que votre " +
     "équipe a répondu et ce qui reste en suspens. Seulement quand quelqu'un " +
-    "le demande — rien ne se lance tout seul.",
+    "le demande. Rien ne se lance tout seul.",
   aiCatchupBoundary:
     "Chaque ligne pointe vers le message d'où elle vient, pour que vous " +
     "puissiez la vérifier d'une touche. Vos notes internes ne sont jamais " +
@@ -1372,7 +1372,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "et les étiquettes sous lesquelles elle classe le travail.",
   templatesLoading: "Chargement des modèles",
   templatesReadOnlyNote:
-    "Tout le monde peut les envoyer — tapez / dans la zone de rédaction. Seul " +
+    "Tout le monde peut les envoyer. Tapez / dans la zone de rédaction. Seul " +
     "un propriétaire ou un administrateur peut en ajouter ou en modifier.",
   templatesEmpty:
     "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +

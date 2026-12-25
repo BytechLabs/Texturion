@@ -249,7 +249,7 @@ enum InboxStrings {
                 "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
             "inbox.startedMemberNoteLabel": "Leave a note for the crew",
             "inbox.startedMemberNoteHint":
-                "Switch the composer to Note. Notes stay inside the app — the customer never sees them.",
+                "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
             "inbox.startedMemberDoneLabel": "Mark something done",
             "inbox.startedMemberDoneHint":
                 "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
@@ -323,7 +323,7 @@ enum InboxStrings {
             "inbox.forYouHiddenQueue": "{panel}: {count} waiting, not on your page",
             "inbox.forYouShowPanel": "Put it back",
             "inbox.forYouLayoutSaveFailed":
-                "We couldn't save that — it's back the way it was. Try again in a moment.",
+                "We couldn't save that. It's back the way it was. Try again in a moment.",
             "inbox.forYouPanelNoteFollowUps":
                 "Quotes and conversations you asked to be reminded about.",
             "inbox.forYouPanelNoteUnassigned":
@@ -342,7 +342,7 @@ enum InboxStrings {
             // both phones printed the instruction and offered no way to follow it.
             "inbox.leadSourcesSetOneUp": "Set one up",
             "inbox.leadSourcesLeading":
-                "Most of the work you can account for came from {name} — "
+                "Most of the work you can account for came from {name}, "
                 + "{count} of {total}.",
             "inbox.leadSourcesMore": "{count} more",
             "inbox.leadSourcesWebsite": "Your website",
@@ -433,7 +433,7 @@ enum InboxStrings {
                 "Nobody has answered yet. Most people do not, which is why one answer "
                 + "is worth reading rather than counting.",
             "inbox.satisfactionGapTooFew":
-                "Too few answers to average yet — {answered} of {minimum}",
+                "Too few answers to average yet, {answered} of {minimum}",
             "inbox.satisfactionRingAria": "{score} out of 5, from {count} answers",
             "inbox.satisfactionOutOfFive": "out of 5, from {count} answers",
             "inbox.satisfactionArcUp": "Up from {previous} in the prior {days} days",
@@ -448,7 +448,7 @@ enum InboxStrings {
             "inbox.satisfactionByMemberOff":
                 "Per-person scores are off. In a small crew a bad week is "
                 + "noise, so this stays a coaching signal rather than a "
-                + "scoreboard — turn it on in Settings.",
+                + "scoreboard. Turn it on in Settings.",
             "inbox.satisfactionMemberFallback": "Member",
             "inbox.satisfactionPoorOne": "1 task needed a call back",
             "inbox.satisfactionPoorMany": "{count} tasks needed a call back",
@@ -500,7 +500,7 @@ enum InboxStrings {
             "inbox.notifPausedStillPush": " You're still getting push.",
             "inbox.notifPausedResumes": " They resume {when}.",
             "inbox.notifPausedBody":
-                "{what} for today — this workspace hit its daily limit."
+                "{what} for today. This workspace hit its daily limit."
                 + "{still}{resumes} Your messages are all still here.",
 
             // --- Notification settings (NotificationPrefsCards / PushTimingCard) ------------------------
@@ -713,7 +713,7 @@ enum InboxStrings {
             "inbox.startedMemberNoteLabel": "Laisser une note à l'équipe",
             "inbox.startedMemberNoteHint":
                 "Basculez le champ de rédaction en mode Note. Les notes restent dans "
-                + "l'application — le client ne les voit jamais.",
+                + "l'application. Le client ne les voit jamais.",
             "inbox.startedMemberDoneLabel": "Marquer quelque chose comme fait",
             "inbox.startedMemberDoneHint":
                 "Cochez un message une fois qu'il est réglé, pour que le reste de "
@@ -788,7 +788,7 @@ enum InboxStrings {
             "inbox.forYouHiddenQueue": "{panel} : {count} en attente, absent de votre page",
             "inbox.forYouShowPanel": "Le remettre",
             "inbox.forYouLayoutSaveFailed":
-                "Impossible d'enregistrer — tout est revenu comme avant. "
+                "Impossible d'enregistrer. Tout est revenu comme avant. "
                 + "Réessayez dans un moment.",
             "inbox.forYouPanelNoteFollowUps":
                 "Les soumissions et conversations à relancer que vous avez demandées.",
@@ -806,7 +806,7 @@ enum InboxStrings {
                 "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
             "inbox.leadSourcesSetOneUp": "En configurer une",
             "inbox.leadSourcesLeading":
-                "La majorité du travail que vous pouvez attribuer vient de {name} — "
+                "La majorité du travail que vous pouvez attribuer vient de {name}, "
                 + "{count} sur {total}.",
             "inbox.leadSourcesMore": "{count} de plus",
             "inbox.leadSourcesWebsite": "Votre site web",
@@ -886,7 +886,7 @@ enum InboxStrings {
                 + "c'est pourquoi une seule réponse vaut la peine d'être lue plutôt "
                 + "que comptée.",
             "inbox.satisfactionGapTooFew":
-                "Trop peu de réponses pour faire une moyenne — {answered} sur {minimum}",
+                "Trop peu de réponses pour faire une moyenne, {answered} sur {minimum}",
             "inbox.satisfactionRingAria": "{score} sur 5, à partir de {count} réponses",
             "inbox.satisfactionOutOfFive": "sur 5, à partir de {count} réponses",
             "inbox.satisfactionArcUp": "En hausse par rapport à {previous} au cours des {days} jours précédents",
@@ -901,7 +901,7 @@ enum InboxStrings {
             "inbox.satisfactionByMemberOff":
                 "Les scores par personne sont désactivés. Dans une petite équipe, une "
                 + "mauvaise semaine n'est que du bruit ; cela reste donc un signal "
-                + "d'accompagnement plutôt qu'un tableau de classement — activez-les "
+                + "d'accompagnement plutôt qu'un tableau de classement. Activez-les "
                 + "dans les paramètres.",
             "inbox.satisfactionMemberFallback": "Membre",
             "inbox.satisfactionPoorOne": "1 tâche a nécessité un rappel",
@@ -961,7 +961,7 @@ enum InboxStrings {
                 " Vous recevez toujours les notifications poussées.",
             "inbox.notifPausedResumes": " Elles reprennent {when}.",
             "inbox.notifPausedBody":
-                "{what} pour aujourd'hui — cet espace de travail a atteint sa "
+                "{what} pour aujourd'hui. Cet espace de travail a atteint sa "
                 + "limite quotidienne.{still}{resumes} Vos messages sont tous "
                 + "encore là.",
 

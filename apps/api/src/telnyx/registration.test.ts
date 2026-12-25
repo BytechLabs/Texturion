@@ -1396,7 +1396,7 @@ describe("#40 lifetime campaign-submission budget (cap-and-drop)", () => {
 
     const result = await submitRegistration(env, COMPANY_ID);
     expect(result.action).toBe("noop");
-    expect(result).toMatchObject({ reason: expect.stringContaining("contact support") });
+    expect(result).toMatchObject({ reason: expect.stringContaining("Contact support") });
     // No silent spend: the paid campaignBuilder POST never happened.
     expect(telnyx.callsTo("POST", /campaignBuilder/)).toHaveLength(0);
     expect(campaignRowOf(rest).submission_count).toBe(MAX_CAMPAIGN_SUBMISSIONS);
@@ -1453,7 +1453,7 @@ describe("#40 lifetime campaign-submission budget (cap-and-drop)", () => {
 
     const result = await submitRegistration(env, COMPANY_ID);
     expect(result.action).toBe("noop");
-    expect(result).toMatchObject({ reason: expect.stringContaining("contact support") });
+    expect(result).toMatchObject({ reason: expect.stringContaining("Contact support") });
     expect(telnyx.callsTo("POST", /campaignBuilder/)).toHaveLength(0);
     expect(emails).toHaveLength(1);
     expect(

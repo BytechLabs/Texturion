@@ -754,7 +754,7 @@ private struct PanelAutosaveField: View {
                         last_message: ConversationSnippet(
                             id: "m9",
                             direction: "outbound",
-                            body: "Thanks — see you Tuesday at 9.",
+                            body: "Thanks. See you Tuesday at 9.",
                             created_at: "2026-07-10T09:00:00Z",
                             has_attachments: false
                         )

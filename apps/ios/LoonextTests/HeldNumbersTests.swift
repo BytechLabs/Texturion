@@ -384,7 +384,7 @@ final class HeldNumbersTests: XCTestCase {
         )
         XCTAssertEqual(
             message,
-            "Your plan covers (415) 555-0102 now, and the charge went through — "
+            "Your plan covers (415) 555-0102 now, and the charge went through, "
                 + "but it hasn't come back yet. Get in touch and we'll finish it; "
                 + "you won't be charged again."
         )
