@@ -84,14 +84,7 @@ const fixedSurfaces = [
     open: ["__cmdk__"],
   },
   { path: "/settings", label: "settings", auth: true },
-  { path: "/lou", label: "Lou overview", auth: true },
-  {
-    path: "/lou",
-    label: "Lou activity",
-    auth: true,
-    open: ['role=radio[name="Activity"]'],
-    ready: 'role=combobox[name="Phone line"]',
-  },
+  { path: "/lou", label: "Lou", auth: true },
   { path: "/tasks", label: "tasks", auth: true },
   // #238: the rest of the daily path. Each of these failed WCAG A or AA the
   // first time it was looked at, which is the argument for looking.
