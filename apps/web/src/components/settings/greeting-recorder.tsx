@@ -244,7 +244,7 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
         {t(hasEarlier ? "settingsMore.greetingRecordAnother" : words.record)}
       </Button>
       <Button
-        variant={micDenied ? "outline" : "ghost"}
+        variant="outline"
         onClick={() => setPhoneCall({ phase: "form", name: suggestedName, to: "" })}
       >
         {t("settingsMore.greetingRecordByPhone")}
@@ -294,7 +294,7 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
           >
             {record.isPending ? t("common.saving") : t("settingsMore.greetingSaveAction")}
           </Button>
-          <Button variant="ghost" onClick={discard} disabled={record.isPending}>
+          <Button variant="outline" onClick={discard} disabled={record.isPending}>
             {t("settingsMore.greetingRecordAgain")}
           </Button>
         </div>
@@ -322,7 +322,7 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
                 <DialogDescription>{t("settingsMore.greetingPhoneSteps")}</DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <Button variant="ghost" onClick={() => setPhoneCall(null)}>
+                <Button variant="outline" onClick={() => setPhoneCall(null)}>
                   {t("common.close")}
                 </Button>
               </DialogFooter>
@@ -359,7 +359,7 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
                 )}
               </div>
               <DialogFooter>
-                <Button variant="ghost" onClick={() => setPhoneCall(null)}>
+                <Button variant="outline" onClick={() => setPhoneCall(null)}>
                   {t("common.cancel")}
                 </Button>
                 <Button

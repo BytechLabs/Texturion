@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
-import { addMinutes, changeFor, customerToText, minutesBetween, nextWorkingDay, textNews, usualTimes } from "./planner-data";
+import { addMinutes, changeFor, customerToText, minutesBetween, nextWorkingDay, textNews, usualTimes, visitOf, withDaysOf } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -112,7 +112,7 @@ describe("what a save sends", () => {
 
   it("frees a person's booking without losing the visit", () => {
     const editing = booking("b1");
-    const { save, remove } = changeFor(week([editing]), { taskId: "paint", assigneeIds: [], dates: ["2026-12-22"], ...times }, editing);
+    const { save, remove } = changeFor(week([editing]), { taskId: "paint", assigneeIds: [], dates: ["2026-12-22"], ...times }, [editing]);
     expect(save).toMatchObject([{ id: "b1", assignee_id: null }]);
     expect(remove).toEqual([]);
   });
@@ -120,13 +120,33 @@ describe("what a save sends", () => {
   it("moves the booking being edited", () => {
     const editing = booking("b1");
     const choice = { taskId: "paint", assigneeIds: ["mia"], dates: ["2026-12-23"], ...times };
-    expect(changeFor(week([editing]), choice, editing)).toMatchObject({ save: [{ id: "b1", assignee_id: "mia", date: "2026-12-23" }], remove: [] });
+    expect(changeFor(week([editing]), choice, [editing])).toMatchObject({ save: [{ id: "b1", assignee_id: "mia", date: "2026-12-23" }], remove: [] });
+  });
+
+  it("moves a crew together, each keeping their own booking", () => {
+    const crew = [booking("b1"), booking("b2", { assignee_id: "mia" }), booking("b3", { assignee_id: null })];
+    const visit = visitOf(week(crew), crew[0]);
+    expect(visit.map(({ id }) => id)).toEqual(["b1", "b2"]);
+    const choice = { taskId: "paint", dates: ["2026-12-23"], ...times };
+    expect(changeFor(week(crew), { ...choice, assigneeIds: ["mia", "sam"] }, visit)).toMatchObject({
+      save: [{ id: "b2", assignee_id: "mia" }, { id: "b1", assignee_id: "sam" }], remove: [],
+    });
+    expect(changeFor(week(crew), { ...choice, assigneeIds: ["mia"] }, visit)).toMatchObject({ save: [{ id: "b2" }], remove: ["b1"] });
+  });
+
+  it("books days that were loaded later like any other", () => {
+    const january = person("sam", { "2027-01-04": { off: false, start: "07:00", end: "15:00", free: "10:00" } });
+    const later = { ...week([booking("b9", { date: "2027-01-04" })], [january]), days: ["2027-01-04"] };
+    const all = withDaysOf(week([booking("b1")]), [later]);
+    expect(all.days).toEqual([...DAYS, "2027-01-04"]);
+    expect(usualTimes(all, undefined, "sam", ["2027-01-04"]).start).toBe("10:00");
+    expect(changeFor(all, { taskId: "paint", assigneeIds: ["sam"], dates: ["2027-01-04"], ...times }).save).toMatchObject([{ id: "b9" }]);
   });
 
   it("removes the booking being edited when its new place was already taken", () => {
     const editing = booking("b1");
     const other = booking("b2", { date: "2026-12-23" });
     const choice = { taskId: "paint", assigneeIds: ["sam"], dates: ["2026-12-23"], ...times };
-    expect(changeFor(week([editing, other]), choice, editing)).toMatchObject({ save: [{ id: "b2" }], remove: ["b1"] });
+    expect(changeFor(week([editing, other]), choice, [editing])).toMatchObject({ save: [{ id: "b2" }], remove: ["b1"] });
   });
 });

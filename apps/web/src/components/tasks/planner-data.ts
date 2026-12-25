@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { undoableToast } from "@/components/ui/optimistic-undo";
@@ -11,11 +11,11 @@ import type { BookingCorrection, BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { browserTimezone, formatTimestamp } from "@/lib/format/time";
 
-import { dayKey, todayInZone } from "./day-keys";
+import { dayKey, mondayOf, shiftDay, todayInZone } from "./day-keys";
 import { showBookingCorrection } from "./task-correction-toast";
 
 /** Two weeks are loaded, so a booking can run into the next one. */
-const LOADED_DAYS = 14;
+export const LOADED_DAYS = 14;
 /** How long a task is booked for when nobody has said. */
 const USUAL_MINUTES = 120;
 const DAY_MINUTES = 24 * 60;
@@ -81,6 +81,8 @@ export interface BookingChange {
 
 interface SavedBookings {
   week: PlannerWeek;
+  /** The first problem with what was saved, on whichever day it is. */
+  warning: PlannerWarning | null;
   correction: BookingCorrection | null;
   /** Who will be told they are booked, and when. */
   text: { recipient: string | null; send_at: string } | null;
@@ -137,27 +139,35 @@ export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined
   })) ?? from;
 }
 
+/** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
+export function visitOf(week: PlannerWeek, booking: PlannerBooking): PlannerBooking[] {
+  if (booking.assignee_id === null) return [booking];
+  return week.bookings.filter((other) => other.id === booking.id || (other.assignee_id !== null &&
+    other.task_id === booking.task_id && other.date === booking.date && other.start === booking.start && other.end === booking.end));
+}
+
 /** One booking per person per day. A booking already there is changed rather than doubled, and one with nobody on it is filled first. */
-export function changeFor(week: PlannerWeek, choice: BookingChoice, editing?: PlannerBooking): BookingChange {
+export function changeFor(week: PlannerWeek, choice: BookingChoice, editing: PlannerBooking[] = []): BookingChange {
   const going: (string | null)[] = choice.assigneeIds.length > 0 ? choice.assigneeIds : [null];
-  const stays = editing && going.includes(editing.assignee_id) && choice.dates.includes(editing.date);
-  let spareId = editing && !stays ? editing.id : null;
+  const edited = new Set(editing.map((booking) => booking.id));
+  const spare = editing.filter((booking) => !going.includes(booking.assignee_id) || !choice.dates.includes(booking.date));
+  /** A booking that is no longer needed where it was: the person's own first. */
+  const reuse = (assigneeId: string | null) => {
+    const own = spare.findIndex((booking) => booking.assignee_id === assigneeId);
+    return spare.splice(Math.max(own, 0), 1).at(0)?.id;
+  };
   const save = choice.dates.flatMap((date) => {
     const sameDay = week.bookings.filter((booking) => booking.task_id === choice.taskId && booking.date === date);
-    const open = sameDay.filter((booking) => booking.assignee_id === null && booking.id !== editing?.id);
+    const open = sameDay.filter((booking) => booking.assignee_id === null && !edited.has(booking.id));
     return going.map((assignee_id) => {
       const booked = (candidate: PlannerBooking) => candidate.assignee_id === assignee_id && candidate.date === date;
-      let id = editing && booked(editing) ? editing.id : (sameDay.find(booked) ?? open.shift())?.id;
-      if (!id && spareId) {
-        id = spareId;
-        spareId = null;
-      }
+      const id = (editing.find(booked) ?? sameDay.find(booked) ?? open.shift())?.id ?? reuse(assignee_id);
       return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
     });
   });
   const { text } = choice;
   return {
-    save, remove: spareId ? [spareId] : [],
+    save, remove: spare.map((booking) => booking.id),
     ...(text !== undefined && { reminders: [{ task_id: choice.taskId, on: text }], texts: text ? [choice.taskId] : [] }),
   };
 }
@@ -219,6 +229,49 @@ export function usePlannerWeek(monday: string, task?: string) {
   });
 }
 
+/** `week` with the days of `more` added, so a booking can be made in any of them. */
+export function withDaysOf(week: PlannerWeek, more: PlannerWeek[]): PlannerWeek {
+  const loaded = [week, ...more];
+  return {
+    ...week,
+    days: [...new Set(loaded.flatMap(({ days }) => days))],
+    people: week.people.map((person) => ({
+      ...person,
+      days: Object.fromEntries(loaded.flatMap(({ people }) =>
+        Object.entries(people.find(({ id }) => id === person.id)?.days ?? {}))),
+    })),
+    bookings: [...new Map(loaded.flatMap(({ bookings }) => bookings).map((booking) => [booking.id, booking])).values()],
+  };
+}
+
+/** The days a booking form shows, two weeks at a time, starting with the week it was opened from. */
+export function useBookingDays(week: PlannerWeek) {
+  const { companyId } = useActiveCompany();
+  const [from, setFrom] = useState(week.days[0]);
+  const [visited, setVisited] = useState<string[]>([]);
+  const queries = useQueries({
+    queries: visited.map((day) => ({
+      queryKey: keys.tasks.plannerWeek(companyId, day),
+      queryFn: ({ signal }: { signal: AbortSignal }) => apiFetch<PlannerWeek>("/v1/planner", {
+        companyId, searchParams: { day, days: LOADED_DAYS }, signal,
+      }),
+    })),
+  });
+  const goTo = (day: string) => {
+    setFrom(day);
+    if (day !== week.days[0] && !visited.includes(day)) setVisited([...visited, day]);
+  };
+  const failed = queries.filter((query) => query.isError && !query.data);
+  return {
+    /** Every day loaded so far. */
+    all: withDaysOf(week, queries.flatMap((query) => query.data ?? [])),
+    days: Array.from({ length: LOADED_DAYS }, (_, index) => shiftDay(from, index)),
+    earlier: from > mondayOf(week.today) ? () => goTo(shiftDay(from, -LOADED_DAYS)) : undefined,
+    later: () => goTo(shiftDay(from, LOADED_DAYS)),
+    retry: failed.length > 0 ? () => { for (const query of failed) void query.refetch(); } : undefined,
+  };
+}
+
 /** Saves straight away: the week changes at once, and Undo puts it back. */
 export function useSaveBookings(monday: string, task?: string) {
   const t = useT();
@@ -253,9 +306,7 @@ export function useSaveBookings(monday: string, task?: string) {
 
   function save(change: BookingChange, message: string) {
     mutation.mutate(change, {
-      onSuccess: ({ week, text, undo }) => {
-        const saved = new Set(change.save.map((booking) => booking.id));
-        const warning = week.bookings.find((booking) => saved.has(booking.id) && booking.warning)?.warning;
+      onSuccess: ({ warning, text, undo }) => {
         undoableToast({
           message: [message, warning && `${warningText(warning, t)}.`, text && textNews(text, t)].filter(Boolean).join(" "),
           undoLabel: t("thread.undo"),

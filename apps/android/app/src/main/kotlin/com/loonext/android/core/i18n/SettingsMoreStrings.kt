@@ -666,7 +666,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionAiBlurb" to "What Lou drafts and fills in for you",
         "settingsMore.sectionProfile" to "Profile & account",
         "settingsMore.sectionProfileBlurb" to "Your name, theme, email, and password",
-        "settingsMore.sectionDevices" to "Signed-in devices",
+        "settingsMore.sectionDevices" to "Devices",
         "settingsMore.sectionDevicesBlurb" to "Every browser and phone with access right now",
         "settingsMore.sectionHelp" to "Help",
         "settingsMore.sectionHelpBlurb" to "Get in touch when something isn't right",
@@ -1965,7 +1965,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionProfile" to "Profil et compte",
         "settingsMore.sectionProfileBlurb" to
             "Votre nom, le thème, le courriel et le mot de passe",
-        "settingsMore.sectionDevices" to "Appareils connectés",
+        "settingsMore.sectionDevices" to "Appareils",
         "settingsMore.sectionDevicesBlurb" to
             "Chaque navigateur et téléphone qui a accès en ce moment",
         "settingsMore.sectionHelp" to "Aide",
