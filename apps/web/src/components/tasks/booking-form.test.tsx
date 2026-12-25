@@ -20,15 +20,15 @@ const week: PlannerWeek = {
   today: "2026-12-22",
   days: DAYS,
   people: ["sam", "mia"].map((id) => ({ id, name: id === "sam" ? "Sam" : "Mia", hours: {}, own_hours: false, days: usual })),
-  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, minutes: null, assignee_ids: ["mia"], reminder: null }],
+  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, minutes: null, assignee_ids: ["mia"], customer_text: null }],
   bookings: [booked("b1", "2026-12-23"), booked("b2", "2026-12-24")],
   more_tasks: false,
 };
 
-function open(start: BookingStart, reminder: PlannerTask["reminder"] = null) {
+function open(start: BookingStart, customer_text: PlannerTask["customer_text"] = null) {
   const onBook = vi.fn();
   const onRemove = vi.fn();
-  render(<Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], reminder }] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={vi.fn()} /></Dialog>);
+  render(<Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text }] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={vi.fn()} /></Dialog>);
   return { onBook, onRemove };
 }
 
@@ -88,13 +88,15 @@ describe("booking a task", () => {
     expect(screen.getByRole("button", { name: "Nobody yet" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("texts the customer before the visit unless that is unticked", () => {
+  it("texts the customer about the visit unless that is unticked", () => {
     const { onBook } = open({ taskId: "paint" }, { customer: "Ana", on: true, from: "2026-12-22T07:30" });
-    const choice = screen.getByRole("checkbox", { name: "Text Ana before the visit" });
+    const choice = screen.getByRole("checkbox", { name: "Text Ana about this visit" });
     expect(choice.getAttribute("aria-checked")).toBe("true");
+    press("Book");
+    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ text: true }));
     fireEvent.click(choice);
     press("Book");
-    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ remind: false }));
+    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ text: false }));
   });
 
   it("says nothing about texting when nobody can be texted", () => {
@@ -106,7 +108,7 @@ describe("booking a task", () => {
     open({ taskId: "paint" }, { customer: null, on: true, from: "2026-12-22T09:00" });
     expect(screen.queryByRole("checkbox")).toBeNull();
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "13:30" } });
-    expect(screen.queryByRole("checkbox", { name: "Text the customer before the visit" })).not.toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Text the customer about this visit" })).not.toBeNull();
   });
 
   it("removes one booking or all of them", () => {

@@ -78,7 +78,7 @@ class PlannerTest {
                 "paint",
                 "Paint the porch",
                 assignee_ids = listOf("dana"),
-                reminder = PlannerReminder("Maria", on = true, from = "2000-01-01T00:00"),
+                customer_text = CustomerText("Maria", on = true, from = "2000-01-01T00:00"),
             ),
         ),
         bookings = listOf(booked),
@@ -176,14 +176,15 @@ class PlannerTest {
     }
 
     @Test
-    fun `the customer's text before a visit can be left out`() {
+    fun `the customer's text about a visit can be left out`() {
         show()
         compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
         waitFor("Who")
-        compose.onNodeWithText("Text Maria before the visit").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithText("Text Maria about this visit").performScrollTo().assertIsOn().performClick()
         compose.onNodeWithText("Book").performScrollTo().performClick()
         waitForSent(1)
         assertEquals(listOf(TaskReminder("paint", on = false)), change(0).reminders)
+        assertEquals(emptyList<String>(), change(0).texts)
     }
 
     @Test

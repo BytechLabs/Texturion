@@ -9,7 +9,9 @@ import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
 import type { BookingCorrection, BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
+import { browserTimezone, formatTimestamp } from "@/lib/format/time";
 
+import { dayKey, todayInZone } from "./day-keys";
 import { showBookingCorrection } from "./task-correction-toast";
 
 /** Two weeks are loaded, so a booking can run into the next one. */
@@ -52,8 +54,8 @@ export interface PlannerTask {
   booked: boolean;
   minutes: number | null;
   assignee_ids: string[];
-  /** Null when there is no customer to text, or the workspace sends no reminders. A visit has to start after `from` for one to go out. */
-  reminder: { customer: string | null; on: boolean; from: string } | null;
+  /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
+  customer_text: { customer: string | null; on: boolean; from: string } | null;
 }
 
 export interface PlannerWeek {
@@ -73,6 +75,16 @@ export interface BookingChange {
   /** Only in what the server returns for Undo: who was on each task before. */
   assignees?: { task_id: string; assignee_ids: string[] }[];
   reminders?: { task_id: string; on: boolean }[];
+  /** Tasks whose customer is told about the visit. */
+  texts?: string[];
+}
+
+interface SavedBookings {
+  week: PlannerWeek;
+  correction: BookingCorrection | null;
+  /** Who will be told they are booked, and when. */
+  text: { recipient: string | null; send_at: string } | null;
+  undo: BookingChange;
 }
 
 /** What the booking form holds when it is sent. */
@@ -83,8 +95,8 @@ export interface BookingChoice {
   dates: string[];
   start: string;
   end: string;
-  /** Whether the customer gets a text before the visit. Left out, it stays as it is. */
-  remind?: boolean;
+  /** Whether the customer is told about the visit and reminded of it. Left out when that wasn't offered. */
+  text?: boolean;
 }
 
 function minutesOf(time: string): number {
@@ -143,10 +155,10 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing?: Pl
       return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
     });
   });
-  const { remind } = choice;
+  const { text } = choice;
   return {
     save, remove: spareId ? [spareId] : [],
-    ...(remind !== undefined && { reminders: [{ task_id: choice.taskId, on: remind }] }),
+    ...(text !== undefined && { reminders: [{ task_id: choice.taskId, on: text }], texts: text ? [choice.taskId] : [] }),
   };
 }
 
@@ -168,6 +180,20 @@ export function warningText(warning: PlannerWarning, t: Translate): string {
       return t("tasks.planWarnWindow");
     }
   }
+}
+
+/** The customer the form can offer to text: only for a visit that is new or moves, with time left to tell them. */
+export function customerToText(task: PlannerTask | undefined, dates: string[], start: string, editing?: PlannerBooking) {
+  const [first] = dates.toSorted();
+  if (!task?.customer_text || !first || (editing?.date === first && editing.start === start)) return null;
+  return `${first}T${start}` > task.customer_text.from ? task.customer_text : null;
+}
+
+export function textNews(text: NonNullable<SavedBookings["text"]>, t: Translate): string {
+  const name = text.recipient ?? t("tasks.planTheCustomer");
+  const time = formatTimestamp(text.send_at, { style: "timeOnly", t });
+  const dayOf = (at: Date) => dayKey(todayInZone(at, browserTimezone() ?? "UTC"));
+  return t(dayOf(new Date(text.send_at)) === dayOf(new Date()) ? "tasks.planTextToday" : "tasks.planTextTomorrow", { name, time });
 }
 
 function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
@@ -201,9 +227,7 @@ export function useSaveBookings(monday: string, task?: string) {
   const queryKey = keys.tasks.plannerWeek(companyId, monday, task);
   const lastCorrection = useRef<string>(undefined);
   const mutation = useMutation({
-    mutationFn: (change: BookingChange) => apiFetch<{
-      week: PlannerWeek; correction: BookingCorrection | null; undo: BookingChange;
-    }>("/v1/planner/bookings", {
+    mutationFn: (change: BookingChange) => apiFetch<SavedBookings>("/v1/planner/bookings", {
       companyId, method: "PUT", body: { day: monday, days: LOADED_DAYS, task, ...change },
     }),
     onMutate: async (change) => {
@@ -229,11 +253,11 @@ export function useSaveBookings(monday: string, task?: string) {
 
   function save(change: BookingChange, message: string) {
     mutation.mutate(change, {
-      onSuccess: ({ week, undo }) => {
+      onSuccess: ({ week, text, undo }) => {
         const saved = new Set(change.save.map((booking) => booking.id));
         const warning = week.bookings.find((booking) => saved.has(booking.id) && booking.warning)?.warning;
         undoableToast({
-          message: warning ? `${message} ${warningText(warning, t)}.` : message,
+          message: [message, warning && `${warningText(warning, t)}.`, text && textNews(text, t)].filter(Boolean).join(" "),
           undoLabel: t("thread.undo"),
           onUndo: () => mutation.mutate(undo),
         });

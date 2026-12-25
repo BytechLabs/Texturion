@@ -1,9 +1,13 @@
 package com.loonext.android.features.tasks
 
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -53,9 +57,9 @@ internal data class PlannerPerson(
     val days: Map<String, PlannerDay> = emptyMap(),
 )
 
-/** Texting the customer before a visit. The visit has to start after [from] for one to go out. */
+/** Texting the customer about a visit. It has to start after [from] for them to hear about it in time. */
 @Serializable
-internal data class PlannerReminder(val customer: String? = null, val on: Boolean, val from: String)
+internal data class CustomerText(val customer: String? = null, val on: Boolean, val from: String)
 
 @Serializable
 internal data class PlannerTask(
@@ -66,8 +70,8 @@ internal data class PlannerTask(
     val booked: Boolean = false,
     val minutes: Int? = null,
     val assignee_ids: List<String> = emptyList(),
-    /** Null when there is no customer to text, or the workspace sends no reminders. */
-    val reminder: PlannerReminder? = null,
+    /** Null when there is no customer to text. */
+    val customer_text: CustomerText? = null,
 )
 
 @Serializable
@@ -93,7 +97,13 @@ internal data class BookingChange(
     /** Only in what the server returns for Undo: who was on each task before. */
     val assignees: List<TaskPeople>? = null,
     val reminders: List<TaskReminder>? = null,
+    /** Tasks whose customer is told about the visit. */
+    val texts: List<String>? = null,
 )
+
+/** The customer who will be told they are booked, and when. */
+@Serializable
+internal data class VisitText(val recipient: String? = null, val send_at: String)
 
 @Serializable
 internal data class SavedBookings(
@@ -101,6 +111,7 @@ internal data class SavedBookings(
     val undo: BookingChange,
     /** The text a customer will get because their visit changed. */
     val correction: BookingCorrection? = null,
+    val text: VisitText? = null,
 )
 
 @Serializable
@@ -112,6 +123,7 @@ private data class SaveBookings(
     val remove: List<String>,
     val assignees: List<TaskPeople>?,
     val reminders: List<TaskReminder>?,
+    val texts: List<String>?,
 )
 
 /** What was pressed to open the booking sheet. */
@@ -132,8 +144,8 @@ internal data class BookingChoice(
     val dates: List<String>,
     val start: String,
     val end: String,
-    /** Whether the customer gets a text before the visit. Null leaves it as it is. */
-    val remind: Boolean? = null,
+    /** Whether the customer is told about the visit and reminded of it. Null when that wasn't offered. */
+    val text: Boolean? = null,
 )
 
 /** Reads and saves weeks. [task] is always among the tasks read, booked or not. */
@@ -149,6 +161,7 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         "/v1/planner/bookings",
         SaveBookings(
             monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees, change.reminders,
+            change.texts,
         ),
         companyId,
     )
@@ -215,9 +228,25 @@ internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dat
     return day.free to addMinutes(day.free, (task?.minutes ?: USUAL_MINUTES).toLong())
 }
 
-/** The customer's reminder, while there is still time to send one before the first of [dates]. */
-internal fun PlannerTask.reminderFor(dates: List<String>, start: String): PlannerReminder? =
-    reminder?.takeIf { dates.isNotEmpty() && "${dates.min()}T$start" > it.from }
+/** The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them. */
+internal fun PlannerTask.customerToText(dates: List<String>, start: String, editing: PlannerBooking? = null): CustomerText? {
+    val first = dates.minOrNull() ?: return null
+    if (editing?.date == first && editing.start == start) return null
+    return customer_text?.takeIf { "${first}T$start" > it.from }
+}
+
+internal fun textNews(
+    text: VisitText,
+    locale: String,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): String? {
+    val at = parseServerTime(text.send_at)?.atZone(zone) ?: return null
+    val key = if (at.toLocalDate() == now.atZone(zone).toLocalDate()) "planTextToday" else "planTextTomorrow"
+    val name = text.recipient ?: AppStrings.translate(locale, "contactsTasks.planTheCustomer")
+    val time = TimestampFormat.clock(at, locale)
+    return AppStrings.translate(locale, "contactsTasks.$key", mapOf("name" to name, "time" to time))
+}
 
 internal fun addMinutes(time: String, minutes: Long): String = LocalTime.parse(time).plusMinutes(minutes).toString()
 
@@ -245,7 +274,8 @@ internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: PlannerBookin
     return BookingChange(
         save,
         listOfNotNull(spareId),
-        reminders = choice.remind?.let { listOf(TaskReminder(choice.taskId, it)) },
+        reminders = choice.text?.let { listOf(TaskReminder(choice.taskId, it)) },
+        texts = choice.text?.let { on -> if (on) listOf(choice.taskId) else emptyList() },
     )
 }
 

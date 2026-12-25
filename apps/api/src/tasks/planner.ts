@@ -2,7 +2,8 @@ import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClock
 import type { BusinessHours, Weekday } from "@loonext/shared";
 
 import { assignedPlan, dispatchConflicts } from "./dispatch";
-import type { DispatchChange, DispatchDay, DispatchPlan, DispatchTask, StoredPlan, WorkerHours } from "./dispatch";
+import type { DispatchChange, DispatchDay, DispatchPlan, StoredPlan, WorkerHours } from "./dispatch";
+import { visitTextSendAt } from "./visit-texts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -14,6 +15,8 @@ const FROM_MONDAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 /** A gap between two bookings shorter than this isn't offered. */
 const SHORTEST_GAP = 60 * MINUTE;
 const LONGEST_BOOKING = 12 * 60 * MINUTE;
+/** A customer isn't told about a visit starting sooner after the text than this. */
+const VISIT_TEXT_LEAD = 60 * MINUTE;
 
 export interface PlannerWarning {
   reason: "overlap" | "off" | "hours" | "travel" | "window";
@@ -55,8 +58,8 @@ export interface PlannerWeek {
     booked: boolean;
     minutes: number | null;
     assignee_ids: string[];
-    /** Null when there is no customer to text, or the workspace sends no reminders. A visit has to start after `from` for one to go out. */
-    reminder: { customer: string | null; on: boolean; from: string } | null;
+    /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
+    customer_text: { customer: string | null; on: boolean; from: string } | null;
   }[];
   bookings: PlannerBooking[];
   more_tasks: boolean;
@@ -174,13 +177,9 @@ function savedBooking(block: StoredPlan["blocks"][number], timeZone: string): Om
   };
 }
 
-function reminderChoice({ customer, on, minutes }: NonNullable<DispatchTask["reminder"]>, now: number, timeZone: string) {
-  const { date, time } = wallClock(now + minutes * MINUTE, timeZone);
-  return { customer, on, from: `${date}T${time}` };
-}
-
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   const warned = warnings(assignedPlan(plan), now);
+  const textable = wallClock(visitTextSendAt(now, plan.timezone, null).getTime() + VISIT_TEXT_LEAD, plan.timezone);
   return {
     today: wallClock(now, plan.timezone).date,
     days: plan.days.map((day) => day.date),
@@ -202,7 +201,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       id: task.id, title: task.title, done: task.done, booked: task.scheduled_count > 0,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
       minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
-      reminder: task.reminder ? reminderChoice(task.reminder, now, plan.timezone) : null,
+      customer_text: task.customer_text ? { ...task.customer_text, from: `${textable.date}T${textable.time}` } : null,
     })),
     bookings: plan.blocks.map((block) => ({
       ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? null,

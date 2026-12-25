@@ -24,8 +24,8 @@ export interface DispatchTask {
   updated_at: string;
   done: boolean;
   scheduled_count: number;
-  /** Null when there is no customer to text, or the workspace sends no reminders. `minutes` is how long before the visit the last one goes out. */
-  reminder?: { customer: string | null; on: boolean; minutes: number } | null;
+  /** Null when there is no customer to text. */
+  customer_text?: { customer: string | null; on: boolean } | null;
 }
 
 export interface DispatchBlock {

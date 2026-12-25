@@ -445,10 +445,11 @@ struct Planner: View {
                 show(saved.week)
                 correction = saved.correction
                 if let message {
-                    let warning = saved.week.warning(in: change)?.text(locale: appLocale)
+                    let warning = saved.week.warning(in: change)?.text(locale: appLocale).map { "\($0)." }
+                    let news = [message, warning, saved.text?.news(locale: appLocale)]
                     let undoable = Toast.undoable(
                         id: nextNotice(),
-                        text: warning.map { "\(message) \($0)." } ?? message,
+                        text: news.compactMap { $0 }.joined(separator: " "),
                         locale: appLocale
                     ) {
                         save(saved.undo, in: day, message: nil)
