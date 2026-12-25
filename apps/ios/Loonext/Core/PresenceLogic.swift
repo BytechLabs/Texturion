@@ -87,7 +87,12 @@ private func parseKeyed(_ payload: [String: Any]) -> PresenceMap {
         // present. Recording it empty rather than skipping keeps a later
         // `leaves` able to remove it — dropping it here would leave a phantom
         // no diff can ever clear.
-        out[key] = metas?.compactMap { ($0 as? [String: Any]).flatMap(parseMeta) } ?? []
+        //
+        // An entry under somebody else's key is dropped: a connection speaks for
+        // one person.
+        out[key] = metas?
+            .compactMap { ($0 as? [String: Any]).flatMap(parseMeta) }
+            .filter { $0.userId == key } ?? []
     }
     return out
 }
@@ -117,6 +122,24 @@ func applyPresenceDiff(_ current: PresenceMap, _ payload: [String: Any]) -> Pres
 /// Every entry across every key, for the rule below.
 func presenceEntries(_ map: PresenceMap) -> [PresenceEntry] {
     map.values.flatMap { $0 }
+}
+
+/// Only teammates, under the name the workspace knows them by.
+func teammateEntries(_ entries: [PresenceEntry], members: [Member]) -> [PresenceEntry] {
+    var names: [String: String] = [:]
+    for member in members where member.deactivated_at == nil {
+        names[member.user_id] = member.display_name
+    }
+    return entries.compactMap { entry in
+        guard let name = names[entry.userId] else { return nil }
+        return PresenceEntry(
+            userId: entry.userId,
+            displayName: name,
+            conversationId: entry.conversationId,
+            at: entry.at,
+            typing: entry.typing
+        )
+    }
 }
 
 /// Who else is on this conversation — the Swift port of the shared

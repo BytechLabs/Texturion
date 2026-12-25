@@ -90,9 +90,36 @@ final class PresenceLogicTests: XCTestCase {
             with("at", "-9223372036854775808"), with("at", "9223372036854775807"),
         ]
         for entry in bad {
-            let map = applyPresenceState(json("{\"sam\":{\"metas\":[\(entry),\(good)]}}"))
+            let map = applyPresenceState(
+                json("{\"dale\":{\"metas\":[\(entry)]},\"sam\":{\"metas\":[\(entry),\(good)]}}")
+            )
             XCTAssertEqual(viewers(presenceEntries(map)).map(\.displayName), ["Sam"], entry)
         }
+    }
+
+    func testAConnectionSpeaksForOnePerson() {
+        let map = applyPresenceState(json("""
+        {"sam":{"metas":[
+          {"at":\(now),"conversation_id":"\(conv)","display_name":"Dale","user_id":"dale"},
+          {"at":\(now),"conversation_id":"\(conv)","display_name":"Sam","user_id":"sam"}]}}
+        """))
+        XCTAssertEqual(presenceEntries(map).map(\.userId), ["sam"])
+    }
+
+    func testATeammateGoesByTheNameTheWorkspaceKnows() {
+        func member(_ user: String, _ name: String, left: String? = nil) -> Member {
+            Member(
+                id: "member-\(user)", user_id: user, role: MemberRole.member,
+                deactivated_at: left, created_at: "2026-01-01T00:00:00Z", display_name: name
+            )
+        }
+        let members = [member("sam", "Sam Ortiz"), member("dale", "Dale", left: "2026-02-01T00:00:00Z")]
+        let named = teammateEntries(
+            [entry(name: "The owner", typing: true), entry(user: "dale"), entry(user: "stranger")],
+            members: members
+        )
+        XCTAssertEqual(viewers(named), [PresenceViewer(userId: "sam", displayName: "Sam Ortiz", typing: true)])
+        XCTAssertTrue(viewers(teammateEntries([entry()], members: [])).isEmpty)
     }
 
     // MARK: - The rule

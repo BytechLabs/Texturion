@@ -286,9 +286,9 @@ final class AppGraph {
         // member's unread counts on a phone the company cannot ask back — which is the
         // case that matters once somebody has actually left.
         SessionEnded.onEnded { [weak outbox] in
-            NotificationsReadState.shared.clear()
             URLCache.shared.removeAllCachedResponses()
             Task { @MainActor in
+                NotificationsReadState.shared.clear()
                 CallsManager.peek()?.endSession()
                 outbox?.clear()
                 ComposerDrafts.forgetAll()

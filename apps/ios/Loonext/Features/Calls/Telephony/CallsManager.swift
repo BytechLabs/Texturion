@@ -119,6 +119,7 @@ final class CallsManager {
     /// The session ended, by the person or by the server. The phone stops
     /// ringing for the workspace and a call in progress ends.
     func endSession() {
+        sdkClient.stopCallPushes()
         core.stop()
         workspaceNumbers = nil
     }

@@ -308,7 +308,7 @@ nonisolated func isAllowedNoteFileType(_ contentType: String) -> Bool {
     return allowedNoteFileTypes.contains(type)
 }
 
-private nonisolated var noteStagingDirectory: URL {
+private var noteStagingDirectory: URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("note-staging", isDirectory: true)
 }
 

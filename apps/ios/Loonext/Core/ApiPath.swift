@@ -63,7 +63,7 @@ extension ApiError {
     /// An address that names no record, answered here without asking the server.
     static let noSuchAddress = ApiError(
         code: ApiErrorCode.notFound,
-        message: "We couldn't find that.",
+        message: AppStrings.translate(MessageLocale.en, "apiErrors.not_found"),
         httpStatus: 404,
         messageKey: "apiErrors.not_found"
     )

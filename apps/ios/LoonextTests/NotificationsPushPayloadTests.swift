@@ -571,9 +571,20 @@ final class NotificationsPushPayloadTests: XCTestCase {
             XCTAssertEqual(parsePushRoute(url: "/conversations/\(id)"), .inbox, id)
             XCTAssertEqual(parsePushRoute(url: "/tasks/\(id)"), .tasks, id)
             XCTAssertEqual(parsePushRoute(url: "/tasks?task=\(id)"), .tasks, id)
+        }
+        for id in ["..%2Fsettings", "..", "a%3Fb", "a%20b", "a%0A", "a%252Fb", "%E2%80%A6"] {
             XCTAssertEqual(parsePushRoute(url: "/calls/\(id)"), .calls(sessionId: nil), id)
             XCTAssertEqual(parsePushRoute(url: "/calls?call=\(id)&transfer=\(id)"), .calls(sessionId: nil), id)
         }
+    }
+
+    func testACallIsFoundByWhateverIdTheCarrierGaveIt() {
+        // Written the way the server writes it, with encodeURIComponent.
+        let push = parsePush(["kind": "call", "url": "/calls?call=v3%3Aring_1-a"])
+        XCTAssertEqual(push.callSessionId, "v3:ring_1-a")
+        XCTAssertEqual(push.tag, "call:v3:ring_1-a")
+        XCTAssertEqual(parsePushRoute(url: "/calls?call=v3%3Aring_1-a"), .calls(sessionId: "v3:ring_1-a"))
+        XCTAssertEqual(parsePushRoute(url: "/calls/v3%3Aring_1-a"), .calls(sessionId: "v3:ring_1-a"))
     }
 
     func testAThreadLinkDropsATaskOrMessageItCannotName() {

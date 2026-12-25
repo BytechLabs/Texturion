@@ -110,7 +110,7 @@ struct PushContent: Sendable, Equatable {
     var isCallEnd: Bool { kind == PushKind.callEnd }
 
     /// `call` query param from the wake link (`/calls?call=<call_session_id>`).
-    var callSessionId: String? { url.flatMap { linkedId(url: $0, name: "call") } }
+    var callSessionId: String? { url.flatMap { linkedCallId(queryParam(url: $0, name: "call")) } }
     var transferId: String? { isCall ? url.flatMap { linkedId(url: $0, name: "transfer") } : nil }
 }
 
@@ -216,7 +216,7 @@ func normalizeDeepLink(_ raw: String?) -> String? {
 /// - anything else tags per deep link
 func coalescingTag(kind: String?, normalizedUrl: String) -> String {
     if kind == PushKind.call {
-        if let session = queryParam(url: normalizedUrl, name: "call") {
+        if let session = linkedCallId(queryParam(url: normalizedUrl, name: "call")) {
             return "call:\(session)"
         }
         return "call:\(normalizedUrl)"
@@ -263,7 +263,7 @@ func queryParam(url: String, name: String) -> String? {
 }
 
 /// An id that arrived from outside the app, in a link or a notification. Every
-/// record we link to is named by a UUID, so anything else names nothing. The
+/// record of ours is named by a UUID, so anything else names nothing. The
 /// answer is the UUID written the way the server writes it.
 func linkedId(_ raw: String?) -> String? {
     raw.flatMap(UUID.init(uuidString:))?.uuidString.lowercased()
@@ -271,6 +271,14 @@ func linkedId(_ raw: String?) -> String? {
 
 func linkedId(url: String, name: String) -> String? {
     linkedId(queryParam(url: url, name: name))
+}
+
+/// A call is named by the phone carrier. Its ids are UUIDs today, but nothing
+/// promises that, so any plain token of its kind (`v3:abc`) is one too.
+func linkedCallId(_ raw: String?) -> String? {
+    if let id = linkedId(raw) { return id }
+    guard let raw, raw.range(of: "^[A-Za-z0-9:_-]{1,128}\\z", options: .regularExpression) != nil else { return nil }
+    return raw
 }
 
 // MARK: - Routing
@@ -355,8 +363,8 @@ func parsePushRoute(url: String?) -> PushRoute? {
         // Before this, `/calls/<session>` matched here and then read only the
         // query — so a permalink resolved to the empty calls list, which is
         // the dead-end tap this table exists to prevent.
-        let fromPath = segments.count >= 2 ? linkedId(segments[1]) : nil
-        let sessionId = fromPath ?? linkedId(url: normalized, name: "call")
+        let fromPath = segments.count >= 2 ? linkedCallId(segments[1].removingPercentEncoding) : nil
+        let sessionId = fromPath ?? linkedCallId(queryParam(url: normalized, name: "call"))
         let transferId = fromPath == nil && sessionId != nil ? linkedId(url: normalized, name: "transfer") : nil
         return .calls(sessionId: sessionId, transferId: transferId)
     }
