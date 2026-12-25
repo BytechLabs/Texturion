@@ -937,7 +937,7 @@ describe("S16, note-level member and sign-out", () => {
 
   it("expects the 401 apps/api answers a signed-out session, as it does a bad token", () => {
     const company = readFileSync(repoPath("apps/api/src/auth/company.ts"), "utf8");
-    expect(company).toMatch(/if \(authorized\.session_revoked\) \{[^}]*errorResponse\(\s*c,\s*"unauthorized"/);
+    expect(company).toMatch(/if \(\s*authorized\.session_revoked \|\|[^{]*\{[^}]*errorResponse\(\s*c,\s*"unauthorized"/);
     const codes = readFileSync(repoPath("packages/shared/src/error-codes.ts"), "utf8");
     expect(codes).toMatch(/^\s*unauthorized: 401,$/m);
   });

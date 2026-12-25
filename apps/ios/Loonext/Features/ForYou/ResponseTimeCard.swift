@@ -174,7 +174,7 @@ struct ResponseTimeCard: View {
                                     "leads": String(report.leads),
                                 ]
                             ),
-                            color: BrandColor.olive,
+                            color: BrandColor.accentMark,
                             // #540: the same mark web draws — 40, with the count
                             // inside it. At 20 the arc is an icon, and there is no
                             // room for the figure that says what it is counting.

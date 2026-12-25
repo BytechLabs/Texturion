@@ -209,14 +209,14 @@ struct PipelineCard: View {
                                     appLocale, "inbox.pipelineWon"
                                 ),
                                 value: Double(report.current.won),
-                                color: BrandColor.olive
+                                color: BrandColor.accentMark
                             ),
                             ShareSegment(
                                 label: AppStrings.translate(
                                     appLocale, "inbox.pipelineStillOut"
                                 ),
                                 value: Double(report.current.open),
-                                color: BrandColor.olive.opacity(0.45)
+                                color: BrandColor.accentMark.opacity(0.45)
                             ),
                         ],
                         total: Double(report.current.quoted),
