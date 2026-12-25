@@ -32,7 +32,7 @@ function providerFromPath(raw: string): CalendarProviderName | null {
 }
 
 calendarPublicRoutes.get("/calendar/oauth/:provider/callback", (c) => {
-  const settings = `${getEnv(c.env).APP_ORIGIN}/settings/profile`;
+  const settings = `${getEnv(c.env).APP_ORIGIN}/settings/account`;
   const provider = providerFromPath(c.req.param("provider"));
   const state = c.req.query("state");
   const code = c.req.query("code");

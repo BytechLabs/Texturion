@@ -55,9 +55,6 @@ enum CommonStrings {
             "common.pickerUseTyped": "Use “{value}”",
             "common.loading": "Loading",
             "common.working": "Working…",
-            "common.themeSystem": "System",
-            "common.themeLight": "Light",
-            "common.themeDark": "Dark",
             "common.somethingWentWrong": "Something went wrong. Try again.",
 
             /*
@@ -109,9 +106,6 @@ enum CommonStrings {
             "common.pickerUseTyped": "Utiliser « {value} »",
             "common.loading": "Chargement",
             "common.working": "En cours…",
-            "common.themeSystem": "Système",
-            "common.themeLight": "Clair",
-            "common.themeDark": "Sombre",
             "common.somethingWentWrong": "Une erreur s'est produite. Réessayez.",
 
             "common.bulkSelectedCount": "{count} sélectionnées",

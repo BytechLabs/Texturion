@@ -52,7 +52,7 @@ describe("calendar OAuth callback", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     const location = new URL(response.headers.get("location")!);
     expect(`${location.origin}${location.pathname}${location.search}`).toBe(
-      "https://app.loonext.com/settings/profile?calendar=finish",
+      "https://app.loonext.com/settings/account?calendar=finish",
     );
     // After the "#", so it reaches no server log.
     expect(Object.fromEntries(new URLSearchParams(location.hash.slice(1)))).toEqual({
@@ -73,7 +73,7 @@ describe("calendar OAuth callback", () => {
     const response = await callback(configuredEnv(), provider, query);
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
-      "https://app.loonext.com/settings/profile?calendar=failed",
+      "https://app.loonext.com/settings/account?calendar=failed",
     );
   });
 });

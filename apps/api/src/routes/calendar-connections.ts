@@ -871,7 +871,7 @@ calendarConnectionRoutes.post(
         // Persisted for an operator to diagnose an abandoned flow, but never
         // trusted. The callback builds its redirect from the validated
         // APP_ORIGIN every time.
-        p_return_to: `${env.APP_ORIGIN}/settings/profile`,
+        p_return_to: `${env.APP_ORIGIN}/settings/account`,
         p_expires_at: expiresAt,
       }),
       "calendar OAuth state create",

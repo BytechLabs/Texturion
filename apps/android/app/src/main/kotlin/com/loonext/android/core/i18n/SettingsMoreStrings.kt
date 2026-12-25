@@ -410,37 +410,21 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.getHelp" to "Get help from us",
 
         // -- You, your account, and this device ------------------------------
-        "settingsMore.yourName" to "Your name",
-        "settingsMore.yourNameDesc" to
-            "Shown to teammates on messages, notes, tasks, and the members list.",
         "settingsMore.nameLength" to "1 to 80 characters.",
-        "settingsMore.nameSaved" to "Name saved.",
-        "settingsMore.theme" to "Theme",
-        "settingsMore.themeSystem" to "System",
-        "settingsMore.themeLight" to "Light",
-        "settingsMore.themeDark" to "Dark",
-        "settingsMore.account" to "Account",
-        "settingsMore.signedInAs" to "Signed in as {email}.",
         "settingsMore.signedOut" to "You're signed out.",
-        "settingsMore.changeEmail" to "Change email",
         "settingsMore.newEmail" to "New email",
         "settingsMore.enterNewEmail" to "Enter your new email address.",
         "settingsMore.emailConfirmSent" to
             "Check both inboxes. Confirmation links went to your old " +
             "and new address. Nothing changes until you confirm.",
         "settingsMore.sending" to "Sending…",
-        "settingsMore.sendConfirmLinks" to "Send confirmation links",
         "settingsMore.passwordTooShort" to "Use at least 8 characters.",
         "settingsMore.passwordUpdated" to "Password updated.",
         "settingsMore.newPassword" to "New password",
-        "settingsMore.atLeast8" to "At least 8 characters.",
         "settingsMore.reauthCodeNote" to
             "To confirm it's you, we emailed you a one-time code. Enter it here " +
             "and save again.",
         "settingsMore.codeFromEmail" to "Code from the email",
-        "settingsMore.savePassword" to "Save password",
-        "settingsMore.signOut" to "Sign out",
-        "settingsMore.signOutThisDevice" to "Sign out on this device",
 
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.textingRegistration" to "Texting registration",
@@ -664,8 +648,6 @@ object SettingsMoreStrings : AppStrings.Section {
         // translated, on any client.
         "settingsMore.sectionAi" to "Lou",
         "settingsMore.sectionAiBlurb" to "What Lou drafts and fills in for you",
-        "settingsMore.sectionProfile" to "Profile & account",
-        "settingsMore.sectionProfileBlurb" to "Your name, theme, email, and password",
         "settingsMore.sectionDevices" to "Devices",
         "settingsMore.sectionDevicesBlurb" to "Every browser and phone with access right now",
         "settingsMore.sectionHelp" to "Help",
@@ -900,9 +882,6 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Two-factor ------------------------------------------------------
         "settingsMore.twoFactorTitle" to "Two-factor authentication",
-        "settingsMore.twoFactorDesc" to
-            "A code from an app, on top of your password. It is what stops a " +
-            "stolen password becoming somebody texting your customers as you.",
         // #473 — the summary names WHICH kinds are on, because two can be.
         // These four are the shared rule's return values (mfa-factors.ts); a
         // catalogue whose names differ from those renders the key itself.
@@ -915,10 +894,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaAddPasskey" to "Add a passkey",
         "settingsMore.tfaAddAuthenticator" to "Add an authenticator app",
         "settingsMore.tfaUsePasskey" to "Use a passkey",
-        "settingsMore.tfaPasskeyPitch" to
-            "Use your fingerprint, face or screen lock as the second step. " +
-            "Nothing to type and nothing to lose. It stays on this phone. We " +
-            "will give you backup codes for the day the phone doesn't.",
         "settingsMore.tfaPasskeyFactorName" to "Passkey on Android",
         "settingsMore.tfaPasskeyFailed" to
             "Couldn't add a passkey. Try again, or use an authenticator app.",
@@ -927,11 +902,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.noRecoveryCodesLeft" to "No recovery codes left",
         "settingsMore.newRecoveryCodes" to "New recovery codes",
         "settingsMore.turnOff" to "Turn off",
-        "settingsMore.twoFactorHow" to
-            "You will add Loonext to an authenticator app (Google Authenticator, " +
-            "1Password, whatever you already use) and enter the six-digit code " +
-            "it shows. We will give you backup codes for the day you lose the phone.",
-        "settingsMore.setUpTwoFactor" to "Set up two-factor",
         "settingsMore.addToAuthenticator" to "Add Loonext to your authenticator",
         "settingsMore.addToAuthenticatorBody" to
             "Tap below to hand it to your authenticator app, or copy the key in " +
@@ -949,7 +919,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.saveRecoveryCodes" to "Save your recovery codes",
         "settingsMore.saveRecoveryCodesBody" to
             "This is the only time you will see these. If you lose your phone, one " +
-            "of these codes is how you get back in. Without them, getting back into " +
+            "of these codes gets you back in. Without them, getting back into " +
             "your business number takes us weeks.",
         "settingsMore.savedThem" to "I've saved them",
         "settingsMore.twoFactorOn" to "Two-factor authentication is on.",
@@ -1695,20 +1665,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.getHelp" to "Obtenir de l'aide",
 
         // -- You, your account, and this device ------------------------------
-        "settingsMore.yourName" to "Votre nom",
-        "settingsMore.yourNameDesc" to
-            "Affiché à vos coéquipiers sur les messages, les notes, les tâches et " +
-            "la liste des membres.",
         "settingsMore.nameLength" to "De 1 à 80 caractères.",
-        "settingsMore.nameSaved" to "Nom enregistré.",
-        "settingsMore.theme" to "Thème",
-        "settingsMore.themeSystem" to "Système",
-        "settingsMore.themeLight" to "Clair",
-        "settingsMore.themeDark" to "Sombre",
-        "settingsMore.account" to "Compte",
-        "settingsMore.signedInAs" to "Connecté en tant que {email}.",
         "settingsMore.signedOut" to "Vous êtes déconnecté.",
-        "settingsMore.changeEmail" to "Changer le courriel",
         "settingsMore.newEmail" to "Nouveau courriel",
         "settingsMore.enterNewEmail" to "Entrez votre nouvelle adresse courriel.",
         "settingsMore.emailConfirmSent" to
@@ -1716,18 +1674,13 @@ object SettingsMoreStrings : AppStrings.Section {
             "été envoyés à votre ancienne et à votre nouvelle adresse. Rien ne " +
             "change tant que vous n'avez pas confirmé.",
         "settingsMore.sending" to "Envoi…",
-        "settingsMore.sendConfirmLinks" to "Envoyer les liens de confirmation",
         "settingsMore.passwordTooShort" to "Utilisez au moins 8 caractères.",
         "settingsMore.passwordUpdated" to "Mot de passe mis à jour.",
         "settingsMore.newPassword" to "Nouveau mot de passe",
-        "settingsMore.atLeast8" to "Au moins 8 caractères.",
         "settingsMore.reauthCodeNote" to
             "Pour confirmer que c'est bien vous, nous vous avons envoyé un code à " +
             "usage unique par courriel. Entrez-le ici et enregistrez de nouveau.",
         "settingsMore.codeFromEmail" to "Code reçu par courriel",
-        "settingsMore.savePassword" to "Enregistrer le mot de passe",
-        "settingsMore.signOut" to "Déconnexion",
-        "settingsMore.signOutThisDevice" to "Se déconnecter sur cet appareil",
 
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.textingRegistration" to "Inscription pour les textos",
@@ -1962,9 +1915,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "Courriel et notifications poussées pour les nouvelles conversations",
         "settingsMore.sectionAi" to "Lou",
         "settingsMore.sectionAiBlurb" to "Ce que Lou rédige et remplit pour vous",
-        "settingsMore.sectionProfile" to "Profil et compte",
-        "settingsMore.sectionProfileBlurb" to
-            "Votre nom, le thème, le courriel et le mot de passe",
         "settingsMore.sectionDevices" to "Appareils",
         "settingsMore.sectionDevicesBlurb" to
             "Chaque navigateur et téléphone qui a accès en ce moment",
@@ -2216,10 +2166,6 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Two-factor ------------------------------------------------------
         "settingsMore.twoFactorTitle" to "Authentification à deux facteurs",
-        "settingsMore.twoFactorDesc" to
-            "Un code venant d'une application, en plus de votre mot de passe. " +
-            "C'est ce qui empêche un mot de passe volé de devenir quelqu'un qui " +
-            "texte vos clients en votre nom.",
         "settingsMore.tfaAuthenticatorOn" to
             "L'application d'authentification est active",
         "settingsMore.tfaPasskeyOn" to "La clé d'accès est activée",
@@ -2230,11 +2176,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaAddAuthenticator" to
             "Ajouter une application d'authentification",
         "settingsMore.tfaUsePasskey" to "Utiliser une clé d'accès",
-        "settingsMore.tfaPasskeyPitch" to
-            "Utilisez votre empreinte, votre visage ou le verrouillage de votre " +
-            "écran comme deuxième étape. Rien à taper et rien à perdre. Cela " +
-            "reste sur ce téléphone. Nous vous donnerons des codes de secours " +
-            "pour le jour où le téléphone vous fera défaut.",
         "settingsMore.tfaPasskeyFactorName" to "Clé d'accès sur Android",
         "settingsMore.tfaPasskeyFailed" to
             "Impossible d'ajouter une clé d'accès. Réessayez, ou utilisez une " +
@@ -2244,12 +2185,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.noRecoveryCodesLeft" to "Aucun code de récupération restant",
         "settingsMore.newRecoveryCodes" to "Nouveaux codes de récupération",
         "settingsMore.turnOff" to "Désactiver",
-        "settingsMore.twoFactorHow" to
-            "Vous ajouterez Loonext à une application d'authentification (Google " +
-            "Authenticator, 1Password, celle que vous utilisez déjà) et vous " +
-            "entrerez le code à six chiffres qu'elle affiche. Nous vous donnerons " +
-            "des codes de secours pour le jour où vous perdrez le téléphone.",
-        "settingsMore.setUpTwoFactor" to "Configurer la double authentification",
         "settingsMore.addToAuthenticator" to
             "Ajouter Loonext à votre application d'authentification",
         "settingsMore.addToAuthenticatorBody" to
@@ -2270,7 +2205,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.saveRecoveryCodes" to "Enregistrez vos codes de récupération",
         "settingsMore.saveRecoveryCodesBody" to
             "C'est la seule fois où vous les verrez. Si vous perdez votre " +
-            "téléphone, l'un de ces codes est votre moyen de revenir. Sans eux, " +
+            "téléphone, un de ces codes vous permet de revenir. Sans eux, " +
             "récupérer l'accès à votre ligne d'affaires nous prend des semaines.",
         "settingsMore.savedThem" to "Je les ai enregistrés",
         "settingsMore.twoFactorOn" to "L'authentification à deux facteurs est active.",
