@@ -125,14 +125,14 @@ Cloudflare account** — change it if it collides with another Worker's limiter.
 
 | Binding | `namespace_id` | Config | Keyed on | Guards |
 |---------|:--:|--------|----------|--------|
+| `TASK_CREATE_RATE_LIMITER` | `"1501"` | `limit: 60` / `period: 60`s | company + member | New tasks (`POST /v1/tasks`). Without the binding the limit is skipped. |
+| `CALENDAR_WEBHOOK_RATE_LIMITER` | `"1502"` | `limit: 600` / `period: 60`s | caller IP | The Google and Microsoft calendar notice receivers. A refused notice is made up by the five-minute calendar job. Without the binding the limit is skipped. |
 | `SEND_RATE_LIMITER` | `"1001"` | `limit: 10` / `period: 10`s | `company_id` | The per-company outbound-send choke point (≡ the SPEC's 1 msg/s average with sub-10s bursts). `wrangler.jsonc:33-37`, `env.ts:83`. |
-| `VERIFY_RATE_LIMITER` | `"1002"` | `limit: 3` / `period: 60`s | target number | The keep-your-number ownership-verification endpoints (`routes/text-enablement.ts`): requesting a code makes Telnyx SMS/CALL the target number the company has not yet proven it owns, and the verify endpoint accepts code guesses — so both are bounded per target number (3/min caps call/SMS-bombing and code brute-force). `wrangler.jsonc:48-51`, `env.ts:93`. |
 | `ATTACHMENT_UPLOAD_MEMBER_RATE_LIMITER` | `"1301"` | `limit: 40` / `period: 60`s | workspace and member | Adding files to notes, comments and tasks. |
 | `ATTACHMENT_UPLOAD_RATE_LIMITER` | `"1302"` | `limit: 120` / `period: 60`s | workspace | The same, for the whole workspace. |
 | `CONTACT_EXPORT_MEMBER_RATE_LIMITER` | `"1303"` | `limit: 3` / `period: 60`s | workspace and member | `GET /v1/contacts/export`. |
 | `CONTACT_EXPORT_RATE_LIMITER` | `"1304"` | `limit: 6` / `period: 60`s | workspace | The same, for the whole workspace. |
-| `TASK_CREATE_RATE_LIMITER` | `"1501"` | `limit: 60` / `period: 60`s | company + member | New tasks (`POST /v1/tasks`). Without the binding the limit is skipped. |
-| `CALENDAR_WEBHOOK_RATE_LIMITER` | `"1502"` | `limit: 600` / `period: 60`s | caller IP | The Google and Microsoft calendar notice receivers. A refused notice is made up by the five-minute calendar job. Without the binding the limit is skipped. |
+| `VERIFY_RATE_LIMITER` | `"1002"` | `limit: 3` / `period: 60`s | target number | The keep-your-number ownership-verification endpoints (`routes/text-enablement.ts`): requesting a code makes Telnyx SMS/CALL the target number the company has not yet proven it owns, and the verify endpoint accepts code guesses — so both are bounded per target number (3/min caps call/SMS-bombing and code brute-force). `wrangler.jsonc:48-51`, `env.ts:93`. |
 | `TEXT_ENABLEMENT_RATE_LIMITER` | `"1401"` | `limit: 5` / `period: 60`s | workspace + action | Text enablement orders, papers and codes, across every number a workspace asks for. |
 | `CALL_RATE_LIMITER` | `"1402"` | `limit: 15` / `period: 60`s | workspace | Calls started from the apps (`POST /v1/calls/browser`). |
 | `GREETING_RATE_LIMITER` | `"1403"` | `limit: 5` / `period: 60`s | workspace | Voicemail greetings recorded in the app. |
