@@ -26,7 +26,7 @@ import { recordAudit } from "../audit/log";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { releaseTelnyxCredentials } from "../auth/revoke-sessions";
-import { requireStepUpForEnrolled } from "../auth/step-up";
+import { requireRecentProof } from "../auth/confirm-action";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
 import {
@@ -72,9 +72,9 @@ accountRoutes.get("/account/deletion-preview", async (c) => {
 
 accountRoutes.delete("/account", async (c) => {
   // #496: the one company-exempt route that is both irreversible and NOT an
-  // exit from an MFA state, so it asks for the factor itself. See step-up.ts.
-  const stepUp = await requireStepUpForEnrolled(c);
-  if (stepUp) return stepUp;
+  // exit from an MFA state, so it asks for proof itself.
+  const refused = await requireRecentProof(c);
+  if (refused) return refused;
 
   const userId = c.get("userId");
   const env = getEnv(c.env);

@@ -66,11 +66,11 @@ enum TwoClocks {
     /// worth naming. Passing the same string twice is the same as passing nil,
     /// which is what makes this safe to call unconditionally from a body.
     ///
-    /// The separator is a middot rather than a bracket or a slash: it reads as one
+    /// The separator is a comma, as in any other sentence: it reads as one
     /// line of two facts, which is what it is, and it survives a narrow row without
     /// looking like a truncation.
     /// #228: one whole sentence with both clocks interpolated in, rather than
-    /// two labels glued around a middot. French does not put "their time" after
+    /// two labels glued together. French does not put "their time" after
     /// the hour the way English does, and a line assembled from pieces can only
     /// ever be assembled in one word order.
     static func bothClocks(
@@ -92,9 +92,8 @@ enum TwoClocks {
 
     /// The same two facts spelled out, for VoiceOver.
     ///
-    /// A middot is announced as "middle dot" or skipped entirely depending on the
-    /// reader, and "8:00 AM their time middle dot 11:00 AM yours" is not a
-    /// sentence.
+    /// A comma is only a pause, and "8:00 AM their time, 11:00 AM yours" does not say
+    /// that the two are the same moment.
     static func bothClocksSpoken(
         _ theirs: String,
         _ mine: String? = nil,

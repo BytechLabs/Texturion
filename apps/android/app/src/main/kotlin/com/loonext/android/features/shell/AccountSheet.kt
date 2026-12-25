@@ -219,7 +219,7 @@ internal fun AccountSheetContent(
                             membership?.let {
                                 Text(
                                     // The role has its own catalogue words, so it reads in the person's language.
-                                    "${me.display_name} · ${roleLabelIn(LocalAppLocale.current, it.role)}",
+                                    "${me.display_name}, ${roleLabelIn(LocalAppLocale.current, it.role)}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.55f),
                                     maxLines = 1,
@@ -397,7 +397,7 @@ internal fun AccountSheetContent(
                         t("shell.footerVersion", "version" to BuildConfig.VERSION_NAME) +
                         (
                             workspaceName?.let {
-                                " · " + t("shell.footerWorkspace", "name" to it)
+                                ", " + t("shell.footerWorkspace", "name" to it)
                             } ?: ""
                             ),
                 ),

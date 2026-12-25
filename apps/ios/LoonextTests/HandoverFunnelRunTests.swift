@@ -100,10 +100,16 @@ final class HandoverFunnelRunTests: XCTestCase {
     /// Android twin. This one refuses every attempt presenting the stale token and accepts
     /// any attempt presenting the fresh one, which makes both paths reachable and makes a
     /// retry that re-posted the digits fail rather than quietly pass.
-    private func ourApi() -> Recorder {
+    private func ourApi(wantsEmailToo: Bool = false) -> Recorder {
         Recorder { path, bearer in
             let proved = bearer == "Bearer token-2"
             switch path {
+            case "/v1/company/ownership/accept" where proved && wantsEmailToo:
+                return (
+                    403,
+                    #"{"error":{"code":"confirmation_code_required","#
+                        + #""message":"Enter the code we emailed you."}}"#
+                )
             case "/v1/company/ownership/accept":
                 return proved
                     ? (200, #"{"owner_user_id":"user-2"}"#)
@@ -336,6 +342,30 @@ final class HandoverFunnelRunTests: XCTestCase {
             1,
             "the digits should reach our server exactly once on this path — more means the "
                 + "retry re-posted them, which is the forever loop"
+        )
+    }
+
+    func testAnEmailedCodeAskedForAfterTheProofIsSentAndNothingReadsAsRefused() async {
+        let ours = ourApi(wantsEmailToo: true)
+        let scope = makeScope(ours: ours)
+        let attempts = Attempts()
+
+        let outcome = await attemptHandover(
+            scope: scope,
+            proof: proof(scope, kind: .reprove, attempts: attempts),
+            code: code,
+            alreadyOpen: true,
+            auth: SettingsAuthClient(transport: identityProvider())
+        )
+
+        guard case let .needsCode(kind, refused) = outcome else {
+            return XCTFail("expected the emailed code to be asked for, got \(outcome)")
+        }
+        XCTAssertEqual(kind, .email)
+        XCTAssertFalse(refused, "nobody has typed an emailed code yet")
+        XCTAssertEqual(
+            ours.paths.filter { $0 == "/v1/company/ownership/confirm-code" }.count,
+            1
         )
     }
 

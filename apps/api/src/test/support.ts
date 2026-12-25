@@ -107,6 +107,8 @@ export interface TokenOptions {
    * conservative reading and the shape of a token from before this mattered.
    */
   factorProvedSecondsAgo?: number;
+  /** How many seconds ago this session signed in, also from `amr`. An hour when only a factor is given. */
+  signedInSecondsAgo?: number;
   /** The `app_metadata.providers` claim: every way this account can sign in. */
   providers?: string[];
 }
@@ -160,14 +162,16 @@ export async function createTestAuth(
         session === null ? {} : { session_id: session };
       if (options.aal) claims.aal = options.aal;
       if (options.providers) claims.app_metadata = { providers: options.providers };
-      if (options.factorProvedSecondsAgo !== undefined) {
+      if (options.factorProvedSecondsAgo !== undefined || options.signedInSecondsAgo !== undefined) {
         // The real claim shape, verified against @supabase/auth-js: an array of
         // { method, timestamp }, the timestamp in SECONDS. `password` is included
         // because a real token carries the first factor too, and the parser has
         // to pick the second-factor entry out rather than taking the first.
         claims.amr = [
-          { method: "password", timestamp: now - 3600 },
-          { method: "totp", timestamp: now - options.factorProvedSecondsAgo },
+          { method: "password", timestamp: now - (options.signedInSecondsAgo ?? 3600) },
+          ...(options.factorProvedSecondsAgo === undefined
+            ? []
+            : [{ method: "totp", timestamp: now - options.factorProvedSecondsAgo }]),
         ];
       }
       return new SignJWT(claims)

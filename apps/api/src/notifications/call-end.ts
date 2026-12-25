@@ -169,6 +169,7 @@ async function deliverCallEnd(
     .from("push_subscriptions")
     .select("id,user_id,endpoint,p256dh,auth,locale")
     .in("user_id", userIds)
+    .contains("push_workspaces", [input.companyId])
     .contains("caps", [CALL_END_CAP])
     // Ten devices PER recipient (#267) — a single ceiling across the audience
     // always cut the same longest-tenured members.
@@ -222,6 +223,7 @@ async function deliverCallEnd(
     .from("device_push_tokens")
     .select("id,user_id,platform,token,locale")
     .in("user_id", userIds)
+    .contains("push_workspaces", [input.companyId])
     .contains("caps", [CALL_END_CAP])
     .order("created_at", { ascending: false })
     .limit(ceiling);

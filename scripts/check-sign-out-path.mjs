@@ -9,10 +9,9 @@
  * does not sweep `member_telephony_credentials` — both of those happen only inside
  * `api_revoke_sessions`, which no sign-out path called.
  *
- * Since `api_authorize_request` authorizes on `revoked_at is null` and never checks
- * that the GoTrue session still exists, a captured access token kept full `/v1`
- * read and send for the remainder of its life AFTER the user pressed Sign out. And
- * it was invisible while it happened: `api_list_user_sessions` inner-joins
+ * `api_authorize_request` refuses a session GoTrue has ended, and a job closes it
+ * within minutes, but until then a softphone on that device can still ring. And
+ * it is invisible while it happens: `api_list_user_sessions` inner-joins
  * `auth.sessions`, which `/logout` had just deleted, so the row that needed killing
  * was missing from Settings → Devices.
  *

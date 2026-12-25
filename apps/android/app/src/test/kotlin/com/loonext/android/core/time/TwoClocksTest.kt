@@ -165,7 +165,7 @@ class TwoClocksTest {
         val shared = repoFile("packages/shared/src/two-clocks.ts")
         assertTrue(
             "the visible separator has drifted from the shared module",
-            shared.contains("\${t} \${CLOCK_THERE} · \${here.trim()} \${CLOCK_HERE}"),
+            shared.contains("\${t} \${CLOCK_THERE}, \${here.trim()} \${CLOCK_HERE}"),
         )
         assertTrue(
             "the spoken form has drifted from the shared module",

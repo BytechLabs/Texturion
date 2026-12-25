@@ -174,7 +174,7 @@ function NavItem({
         </TooltipTrigger>
         <TooltipContent side="right">
           {label}
-          {showCount ? ` · ${cap(count)}` : ""}
+          {showCount ? `, ${cap(count)}` : ""}
         </TooltipContent>
       </Tooltip>
     );

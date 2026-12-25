@@ -1625,10 +1625,12 @@ export async function computeRingContext(
   const [subs, tokens] = await Promise.all([
     memberIds.length === 0
       ? { data: [], error: null }
-      : db.from("push_subscriptions").select("user_id").in("user_id", memberIds),
+      : db.from("push_subscriptions").select("user_id").in("user_id", memberIds)
+        .contains("push_workspaces", [companyId]),
     memberIds.length === 0
       ? { data: [], error: null }
-      : db.from("device_push_tokens").select("user_id").in("user_id", memberIds),
+      : db.from("device_push_tokens").select("user_id").in("user_id", memberIds)
+        .contains("push_workspaces", [companyId]),
   ]);
   if (credentials.error) {
     throw new Error(`credential list failed: ${credentials.error.message}`);

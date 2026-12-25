@@ -102,6 +102,7 @@ declare
     'push_subscriptions', 'device_push_tokens', 'member_telephony_credentials',
     'notification_prefs', 'notification_reads', 'notification_read_items',
     'mfa_recovery_codes', 'mfa_recovery_attempts', 'audit_log',
+    'second_factor_notices',
     -- #293: a member's own deferral of a thread, and their own note about it.
     'conversation_snoozes',
     -- #694: which member muted or followed which thread.

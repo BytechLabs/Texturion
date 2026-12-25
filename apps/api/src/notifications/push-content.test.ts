@@ -58,12 +58,14 @@ function fakeDb(includeContent: boolean | "error") {
         return {
           select: () => ({
             in: () => ({
-              order: () => ({
-                limit: async () => ({
-                  data: [
-                    { id: "s1", user_id: "u1", endpoint: "https://push/1", p256dh: "k", auth: "a" },
-                  ],
-                  error: null,
+              contains: () => ({
+                order: () => ({
+                  limit: async () => ({
+                    data: [
+                      { id: "s1", user_id: "u1", endpoint: "https://push/1", p256dh: "k", auth: "a" },
+                    ],
+                    error: null,
+                  }),
                 }),
               }),
             }),
@@ -86,7 +88,9 @@ function fakeDb(includeContent: boolean | "error") {
       return {
         select: () => ({
           in: () => ({
-            order: () => ({ limit: async () => ({ data: [], error: null }) }),
+            contains: () => ({
+              order: () => ({ limit: async () => ({ data: [], error: null }) }),
+            }),
           }),
         }),
       };

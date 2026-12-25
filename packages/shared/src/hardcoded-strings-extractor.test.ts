@@ -284,7 +284,7 @@ describe("the sentence rule, which is where most of the copy actually is", () =>
   it("rejects a Swift string built only of interpolations", () => {
     // Swift's `\(…)` needed stripping of its own; only Kotlin's `${…}` was
     // handled, so every one of these counted as a sentence to translate.
-    expect(findSwiftLiterals(String.raw`Text("\(facts.name) · \(facts.price)")`)).toEqual([]);
+    expect(findSwiftLiterals(String.raw`Text("\(facts.name), \(facts.price)")`)).toEqual([]);
   });
 
   it("still counts Swift copy that merely contains an interpolation", () => {

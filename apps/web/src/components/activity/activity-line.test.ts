@@ -50,20 +50,20 @@ describe("#725 call steps", () => {
   it("says why it came in the way it did, and why it went to voicemail", () => {
     expect(say(step("call_arrived", { routing: "rang" }))).toBe("Call came in");
     expect(say(step("call_arrived", { routing: "after_hours" }))).toBe(
-      `Call came in · ${t("misc.callRoutingAfterHours")}`,
+      `Call came in. ${t("misc.callRoutingAfterHours")}`,
     );
     expect(say(step("call_voicemail", { cause: "no_answer_in_time" }))).toBe(
-      `Went to voicemail · ${t("misc.callEndedNoAnswerInTime")}`,
+      `Went to voicemail. ${t("misc.callEndedNoAnswerInTime")}`,
     );
     expect(say(step("call_voicemail", { cause: "after_hours" }))).toBe(
-      `Went to voicemail · ${t("misc.callRoutingAfterHours")}`,
+      `Went to voicemail. ${t("misc.callRoutingAfterHours")}`,
     );
     expect(say(step("call_voicemail", { cause: null }))).toBe("Went to voicemail");
   });
 
   it("says how long the call lasted and why it ended", () => {
     expect(say(step("call_ended", { reason: "caller_hung_up", seconds: 12 }))).toBe(
-      `Call ended · after 12s · ${t("misc.callEndedCallerHungUp")}`,
+      `Call ended, after 12s. ${t("misc.callEndedCallerHungUp")}`,
     );
     expect(say(step("call_ended", { reason: "answered", seconds: 0 }))).toBe("Call ended");
     expect(say(step("call_ended", { reason: "answered", seconds: 66 }), tFr)).toContain("après 1 min 6 s");
@@ -78,7 +78,7 @@ describe("#725 an automated text on the timeline", () => {
 
   it("says it was sent automatically, and by which automation", () => {
     expect(say(text({ automated: true, automation: "missed_call_text" }))).toBe(
-      "Text sent automatically · Missed-call text",
+      "Text sent automatically. Missed-call text",
     );
     expect(say(text({ automated: true, automation: null }))).toBe("Text sent automatically");
     expect(say(text({ automated: false }))).toBe("Text sent");

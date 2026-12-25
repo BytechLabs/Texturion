@@ -81,7 +81,7 @@ internal fun trashDetailLabel(item: TrashItem, say: Say): String = when (item.ki
             else -> say("trash.callOutcomeAnswered", emptyMap())
         }
         if (item.call?.has_voicemail == true && outcome != "voicemail") {
-            "$base · ${say("trash.callWithVoicemail", emptyMap())}"
+            "$base. ${say("trash.callWithVoicemail", emptyMap())}"
         } else {
             base
         }

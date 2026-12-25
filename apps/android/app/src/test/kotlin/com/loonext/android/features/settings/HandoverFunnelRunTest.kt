@@ -78,6 +78,9 @@ class HandoverFunnelRunTest {
     private val oursSaw = CopyOnWriteArrayList<Pair<String, String>>()
     private val gotrueSaw = CopyOnWriteArrayList<Pair<String, String>>()
 
+    /** The server wants the emailed code as well as the proof. */
+    private var wantsEmailToo = false
+
     /** How many times the action itself was attempted, and with what. */
     private val attempts = CopyOnWriteArrayList<String?>()
 
@@ -108,6 +111,12 @@ class HandoverFunnelRunTest {
                             code = 403,
                             body = """{"error":{"code":"mfa_reprove_required",""" +
                                 """"message":"Confirm with your authenticator app."}}""",
+                        )
+                    } else if (wantsEmailToo) {
+                        MockResponse(
+                            code = 403,
+                            body = """{"error":{"code":"confirmation_code_required",""" +
+                                """"message":"Enter the code we emailed you."}}""",
                         )
                     } else {
                         MockResponse(body = """{"owner_user_id":"user-2"}""")
@@ -343,6 +352,23 @@ class HandoverFunnelRunTest {
                 oursSaw.count { it.second.contains(code) },
             )
         }
+
+    @Test
+    fun `an emailed code asked for after the proof is sent, and nothing reads as refused`() = runTest {
+        wantsEmailToo = true
+        val scope = scope()
+        val outcome = attemptHandover(
+            scope,
+            proofFor(scope, HandoverConfirmation.Kind.REPROVE),
+            code = code,
+            alreadyOpen = true,
+        )
+        assertEquals(
+            HandoverOutcome.NeedsCode(HandoverConfirmation.Kind.EMAIL, refused = false),
+            outcome,
+        )
+        assertEquals(1, oursSaw.count { it.first == "/v1/company/ownership/confirm-code" })
+    }
 
     @Test
     fun `an emailed code IS ours to check, and goes to our server`() = runTest {

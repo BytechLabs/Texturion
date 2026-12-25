@@ -3368,6 +3368,18 @@ means a token minted before GoTrue emitted the claim. That is why an absent
 claim is admitted rather than rejected: failing those closed would sign out
 every existing customer to defend against something nobody can do.
 
+**A session Supabase Auth no longer has is over too.** Changing or resetting a
+password ends a person's other sessions inside Supabase Auth, which never writes to
+our table. The same round trip now looks the session up there, by its key, and a
+session that is gone gets the same `401`. A job that runs every five minutes closes
+its device row, its alerts registration and its phone line (D130). No client has to
+do anything for this to happen.
+
+**Alerts ask the same question when they are sent.** A phone or browser gets a
+workspace's alerts only while its own sign-in could open that workspace, second step
+included. A device that registered before finishing the second step gets them as soon
+as it finishes.
+
 **Push dies with the device, not with the person.** `device_push_tokens` and
 `push_subscriptions` gained a `session_id`. Before this, the only available
 granularity was "delete every registration this person has" — so "sign my old
@@ -3385,9 +3397,11 @@ part that matters.
 **An owner sees the workspace, and sees less of it.** Self-service alone would
 leave the only person who can act — the owner, who knows the tech quit —
 depending on the person who left. So `GET /v1/members/sessions` exists, and it
-returns which app, roughly where, and when last active: enough to recognise a
+returns which app, which region, and when last active: enough to recognise a
 phone that has not been near the business in three weeks, and not enough to
-read the crew's browsing setup. An admin cannot sign the **owner** out; that is
+read the crew's browsing setup. It reaches no further than the workspace: signing
+out somebody who also works elsewhere closes this workspace to their current
+sign-ins and leaves the other one alone. They are told by email. An admin cannot sign the **owner** out; that is
 not a security control, it is a hostage situation.
 
 ---
@@ -7790,6 +7804,15 @@ the order is fixed and not negotiable: somebody who HOLDS a factor is asked for 
 and is never offered the email. A fallback available to everybody makes the weaker
 mechanism the effective one for everybody, including whoever stole the session.
 
+An authenticator added during the current sign-in does not count as holding one yet,
+because it says nothing about who signed in. Somebody whose only authenticator is
+that new gets the emailed code. Somebody who also has an older one uses that, or the
+new one and the emailed code. The account holder is emailed whenever one is added.
+
+Deleting an account belongs to no workspace, so there is no emailed code to ask for.
+It asks for a sign-in within the last ten minutes, or an authenticator from before
+this sign-in proved within the last five.
+
 **Codes are scoped to one action, and the database enforces it.** A code minted to
 hand the business over must not close it instead; those are opposite decisions, and
 one code that satisfied both would let a stolen code do the other. The scope lives in
@@ -11125,7 +11148,7 @@ Closing the business's account existed only on the website, so an owner who runs
 
 Signing up and resetting a password both ended in a link, and a link opens the website. Somebody who started on a phone was left on the website's front page with the app still waiting. A reset link did that even on the website when it was opened in another browser. Nobody with two-factor turned on could reset their password at all, and signing up with an email that already had an account promised an email that was never sent.
 
-- **The email carries a six-digit code**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The sixth digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
+- **The email carries an eight-digit code that works for 10 minutes**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The last digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
 - **The person never has to know which step they were on.** Signing in with an email that was never confirmed sends a new code and asks for it. The email typed on one screen is already there on the next.
 - **A reset code signs them in, then asks for the new password once.** "Not now" is fine, because they are in. The password they already had counts as an answer. Two-factor is asked for first when it is on.
 - **An email that has an account is told so at sign-up.** Supabase only hides this in an answer our screens ignored, and waiting for an email that isn't coming is worse for the person than what hiding it protects.
