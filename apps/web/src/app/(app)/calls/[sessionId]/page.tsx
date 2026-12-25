@@ -1,4 +1,7 @@
+import { notFound } from "next/navigation";
+
 import { CallDetail } from "@/components/calls/call-detail";
+import { isUuid } from "@/lib/uuid";
 
 export const metadata = {
   title: "Call",
@@ -25,5 +28,6 @@ export default async function CallPage({
   params: Promise<{ sessionId: string }>;
 }) {
   const { sessionId } = await params;
+  if (!isUuid(sessionId)) notFound();
   return <CallDetail sessionId={sessionId} />;
 }

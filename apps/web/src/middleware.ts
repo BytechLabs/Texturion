@@ -9,6 +9,7 @@ import {
   isAuthPage,
   isTransientAuthBlip,
 } from "@/lib/auth/redirects";
+import { SWITCH_ACCOUNT_PATH } from "@/lib/auth/email-link";
 import { AUTH_LOCALE_COOKIE, AUTH_LOCALE_HEADER, authLocale } from "@/i18n/auth-locale";
 import { decideBlogRoute, decideHostRedirect } from "@/lib/hosts";
 import {
@@ -71,6 +72,7 @@ export async function middleware(request: NextRequest) {
   const localizedAuth =
     isAuthPage(pathname) ||
     pathname === "/update-password" ||
+    pathname === SWITCH_ACCOUNT_PATH ||
     pathname.startsWith("/invite/") ||
     pathname === "/onboarding" ||
     pathname.startsWith("/onboarding/");

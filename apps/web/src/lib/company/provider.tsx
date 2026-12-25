@@ -23,6 +23,7 @@ import { LocaleProvider, useT } from "@/i18n/provider";
 import { meCompanyQueryOptions, useMe } from "@/lib/api/me";
 import type { ClosedWorkspace, MemberRole, Membership } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/use-session-ready";
+import { uuidOrNull } from "@/lib/uuid";
 
 import {
   readCompanyCookie,
@@ -31,9 +32,6 @@ import {
 } from "./cookie";
 
 const API_ORIGIN = new URL(publicEnv.NEXT_PUBLIC_API_URL).origin;
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Set by LandingGate on the first app screen of a browser session (D23). */
 export const LANDED_KEY = "jt-landed";
@@ -138,12 +136,17 @@ export function CompanyProvider({
   );
   const activeId = resolveActiveCompanyId(memberships, chosen);
 
+  // The next person to sign in on this tab must not start from this one's data.
+  useEffect(() => {
+    if (sessionState === "signed-out") queryClient.clear();
+  }, [sessionState, queryClient]);
+
   // The hydrated /v1/me for the remembered workspace starts beside the plain
   // one, so RealtimeProvider and useCompany join it instead of waiting for
   // /v1/me first. A stale cookie's refusal is ignored: the effect below
   // rewrites the cookie and this follows it. No retry override: the query is
   // shared, and the last observer to render sets the retries of its refetches.
-  const rememberedId = chosen !== null && UUID_RE.test(chosen) ? chosen : null;
+  const rememberedId = uuidOrNull(chosen);
   const workspaceId = activeId ?? rememberedId;
   const hydrated = useQuery({
     ...meCompanyQueryOptions(queryClient, workspaceId ?? ""),

@@ -1,5 +1,6 @@
 import { publicEnv } from "@/env";
-import { getAccessToken } from "@/lib/supabase/browser";
+import { leaveEndedSession } from "@/lib/auth/end-session";
+import { getAccessToken, renewAccessToken } from "@/lib/supabase/browser";
 
 import { createApiClient } from './core';
 
@@ -7,6 +8,8 @@ export { type RequestOptions } from './core';
 export const apiFetch = createApiClient({
   baseUrl: publicEnv.NEXT_PUBLIC_API_URL,
   getAccessToken,
+  renewAccessToken: (refused) => renewAccessToken(refused),
+  onSessionEnded: () => void leaveEndedSession(),
 });
 
 /**

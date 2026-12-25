@@ -50,6 +50,43 @@ export interface PresenceEntry {
 }
 
 /**
+ * The entries of a channel's presence state that can be used, from
+ * `{ [key]: entry[] }`.
+ *
+ * Every field was typed in by somebody else's client, so an entry of the wrong
+ * shape is dropped, and so is one whose user is not the key its connection
+ * joined under. The key is the client's choice as well: Realtime's policies see
+ * the topic and never the key, so this keeps one connection to one person but
+ * cannot prove who that is. Take the name from the member list, not from here.
+ */
+export function readPresenceState(state: unknown): PresenceEntry[] {
+  if (typeof state !== "object" || state === null) return [];
+  return Object.entries(state).flatMap(([key, entries]) =>
+    Array.isArray(entries) ? entries.flatMap((entry) => readEntry(key, entry)) : [],
+  );
+}
+
+function readEntry(key: string, value: unknown): PresenceEntry[] {
+  if (typeof value !== "object" || value === null) return [];
+  const entry = value as Record<string, unknown>;
+  if (
+    entry.user_id !== key ||
+    typeof entry.display_name !== "string" ||
+    typeof entry.conversation_id !== "string" ||
+    !Number.isFinite(entry.at)
+  ) {
+    return [];
+  }
+  return [{
+    user_id: key,
+    display_name: entry.display_name,
+    conversation_id: entry.conversation_id,
+    at: entry.at as number,
+    typing: entry.typing === true,
+  }];
+}
+
+/**
  * How long a heartbeat is believed.
  *
  * Presence also disappears when the socket drops, so this is the backstop for

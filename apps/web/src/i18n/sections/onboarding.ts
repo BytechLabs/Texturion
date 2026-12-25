@@ -288,6 +288,16 @@ export const onboardingEn = {
   newToLoonext: "New to Loonext?",
   createAccount: "Create an account",
   useDifferentAccount: "Use a different account",
+  signedOutElsewhere: "This device was signed out. Log in again to continue.",
+  switchAccountTitle: "Open this link?",
+  switchAccountBody:
+    "You're signed in as {email}. This link signs in to its own account, so " +
+    "opening it signs you out here.",
+  switchAccountBodyNoEmail:
+    "You're already signed in. This link signs in to its own account, so " +
+    "opening it signs you out here.",
+  switchAccountContinue: "Sign out and open the link",
+  switchAccountStay: "Stay signed in",
   oauthFailed:
     "We couldn't finish signing you in with that provider. Try again, or use " +
     "your email and password below.",
@@ -884,6 +894,17 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   newToLoonext: "Nouveau sur Loonext ?",
   createAccount: "Créer un compte",
   useDifferentAccount: "Utiliser un autre compte",
+  signedOutElsewhere:
+    "Cet appareil a été déconnecté. Reconnectez-vous pour continuer.",
+  switchAccountTitle: "Ouvrir ce lien ?",
+  switchAccountBody:
+    "Vous êtes connecté en tant que {email}. Ce lien ouvre son propre compte, " +
+    "donc l'ouvrir vous déconnecte ici.",
+  switchAccountBodyNoEmail:
+    "Vous êtes déjà connecté. Ce lien ouvre son propre compte, donc l'ouvrir " +
+    "vous déconnecte ici.",
+  switchAccountContinue: "Se déconnecter et ouvrir le lien",
+  switchAccountStay: "Rester connecté",
   oauthFailed:
     "Nous n'avons pas pu terminer votre connexion avec ce fournisseur. " +
     "Réessayez, ou utilisez votre courriel et votre mot de passe ci-dessous.",

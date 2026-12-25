@@ -36,10 +36,12 @@
  * the residual token then expires on its own rather than being cut short. Saying
  * that plainly because it is the one case this does not fully fix.
  */
+import { closeComposerDrafts } from "@/lib/messaging/composer-drafts";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 import { releasePushOnThisDevice } from "../push/release";
-import { whileEndingSessionHere } from "./use-session-ready";
+import { hasSupabaseSessionCookie } from "./redirects";
+import { isEndingSessionHere, whileEndingSessionHere } from "./use-session-ready";
 
 /**
  * How long sign-out will wait for the revoke.
@@ -57,6 +59,14 @@ export async function endSessionOnThisDevice(
   /** Active workspace, for the X-Company-Id header. Null skips the push half. */
   companyId: string | null,
 ): ReturnType<ReturnType<typeof getSupabaseBrowser>["auth"]["signOut"]> {
+  // From the first step, so that requests the revoke below cuts off are not
+  // taken for a session ended from elsewhere.
+  return whileEndingSessionHere(() => endSession(companyId));
+}
+
+async function endSession(
+  companyId: string | null,
+): ReturnType<ReturnType<typeof getSupabaseBrowser>["auth"]["signOut"]> {
   // Push first, because it is the one whose API call needs a company header and
   // whose failure mode is self-repairing.
   await releasePushOnThisDevice(companyId);
@@ -69,7 +79,47 @@ export async function endSessionOnThisDevice(
   // tell somebody their sign-out did not land, and `signOut()` can also throw on
   // a network failure. Catching either here would put those two back where they
   // were before — still signed in, with nothing on screen saying so.
-  return whileEndingSessionHere(() => getSupabaseBrowser().auth.signOut({ scope: "local" }));
+  const result = await getSupabaseBrowser().auth.signOut({ scope: "local" });
+  if (!result.error) closeComposerDrafts();
+  return result;
+}
+
+let leaving = false;
+
+/**
+ * The API has said this session is over: it was signed out from another device
+ * or by an owner. Loading the sign-in page as a new document drops everything
+ * this tab holds in memory with it.
+ */
+export async function leaveEndedSession(): Promise<void> {
+  if (leaving || isEndingSessionHere()) return;
+  leaving = true;
+  closeComposerDrafts();
+  await whileEndingSessionHere(async () => {
+    const supabase = getSupabaseBrowser();
+    try {
+      await supabase.removeAllChannels();
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {
+      /* The cookies below still go. */
+    }
+    // signOut keeps the session when its own request is lost, and the
+    // middleware would then send the sign-in page straight back here.
+    forgetSessionCookies();
+    const { pathname, search } = window.location;
+    window.location.replace(
+      `/login?${new URLSearchParams({ reason: "signed-out", next: pathname + search })}`,
+    );
+  });
+}
+
+function forgetSessionCookies(): void {
+  for (const cookie of document.cookie.split("; ")) {
+    const name = cookie.split("=", 1)[0] ?? "";
+    if (hasSupabaseSessionCookie([name])) {
+      document.cookie = `${name}=; Max-Age=0; Path=/; Secure`;
+    }
+  }
 }
 
 async function revokeThisSession(): Promise<void> {

@@ -356,14 +356,22 @@ describe("CallsView filters", () => {
 it("retries a transfer wake once when the initial leg is recent", async () => {
   vi.useFakeTimers();
   const transferId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  state.search = `call=sess-abc-123&transfer=${transferId}`;
+  const sessionId = "428c31b6-7af4-4bcb-b7f5-5013ef9657c1";
+  state.search = `call=${sessionId}&transfer=${transferId}`;
   state.softphoneReady = true;
   ringMe.mockResolvedValue({ rang: false, reason: "recent_leg" });
   mount(<CallsView />);
 
-  expect(ringMe).toHaveBeenCalledExactlyOnceWith({ sessionId: "sess-abc-123", transferId });
+  expect(ringMe).toHaveBeenCalledExactlyOnceWith({ sessionId, transferId });
   await vi.advanceTimersByTimeAsync(12_000);
   expect(ringMe).toHaveBeenCalledTimes(2);
+});
+
+it("asks for no ring when the link carries something other than a call id", () => {
+  state.search = "call=..%2F..%2Fsettings&transfer=x";
+  state.softphoneReady = true;
+  mount(<CallsView />);
+  expect(ringMe).not.toHaveBeenCalled();
 });
 
 /**
