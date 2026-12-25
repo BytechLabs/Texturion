@@ -40,6 +40,11 @@ const DIR = "supabase/tests";
  */
 const SUITES = [
   "schema",
+  "sign_in_checks",
+  "text_enablement_claims",
+  "calendar_shares_and_follows_people",
+  "deleted_files",
+  "contact_and_author_access",
   "api_functions",
   "messaging",
   "provisioning",
@@ -248,11 +253,7 @@ const SUITES = [
   "booked_visits",
   "visits_with_nobody",
   "visit_texts",
-  "deleted_files",
-  "contact_and_author_access",
-  "calendar_shares_and_follows_people",
-  "text_enablement_claims",
-  "sign_in_checks",
+  "visit_notices",
 ];
 
 const args = process.argv.slice(2);

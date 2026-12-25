@@ -50,6 +50,7 @@ import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { retryInterruptedSends } from "./messaging/retry-interrupted";
 import { notifyDueTasksJob } from "./tasks/due-notice";
 import { notifyOverdueTasksJob } from "./tasks/overdue-notice";
+import { notifyVisitsJob } from "./tasks/visit-notice";
 import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { runCalendarSyncJob } from "./calendar/worker";
 import { app, CRON_JOBS } from "./index";
@@ -546,6 +547,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runDailySummary,
       notifyDueTasksJob,
       notifyOverdueTasksJob,
+      notifyVisitsJob,
       runTaskRepeatsJob,
       reconcileNumbers,
       retryCampaignAssignments,
