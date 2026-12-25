@@ -13,6 +13,7 @@ import { browserTimezone, formatTimestamp } from "@/lib/format/time";
 
 import { dayKey, mondayOf, shiftDay, todayInZone } from "./day-keys";
 import { showBookingCorrection } from "./task-correction-toast";
+import type { RepeatUnit } from "./task-planning";
 
 /** Two weeks are loaded, so a booking can run into the next one. */
 export const LOADED_DAYS = 14;
@@ -90,6 +91,8 @@ export interface BookingChange {
   texts?: string[];
   /** Do the same to the visits after this one, for a task that repeats. */
   later?: boolean;
+  /** Make the task repeat from this visit. Without a unit, only in Undo: the task stops and is due when it was before. */
+  repeat?: { task_id: string; unit?: RepeatUnit; every?: number; due_on?: string | null; due_at?: string | null };
 }
 
 interface SavedBookings {
@@ -146,6 +149,8 @@ export interface BookingChoice {
   text?: boolean;
   /** Whether the visits after this one change too. */
   later?: boolean;
+  /** How often the task happens again, when that was chosen here. */
+  repeat?: { unit: RepeatUnit; every: number };
 }
 
 function minutesOf(time: string): number {
@@ -212,10 +217,11 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing: Pla
       return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
     });
   });
-  const { text, later } = choice;
+  const { text, later, repeat } = choice;
   return {
     save, remove: spare.map((booking) => booking.id),
     ...(later && { later }),
+    ...(repeat && { repeat: { task_id: choice.taskId, unit: repeat.unit, every: repeat.every } }),
     ...(text !== undefined && { reminders: [{ task_id: choice.taskId, on: text }], texts: text ? [choice.taskId] : [] }),
   };
 }

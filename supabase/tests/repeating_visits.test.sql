@@ -35,6 +35,7 @@ declare
   task uuid := gen_random_uuid();
   busy uuid := gen_random_uuid();
   yearly uuid := gen_random_uuid();
+  weekly_clean uuid := gen_random_uuid();
   block uuid := gen_random_uuid();
   -- A Tuesday two weeks out, so every occurrence is ahead of now.
   tue date := date_trunc('week', now() at time zone 'America/Toronto')::date + 15;
@@ -134,6 +135,25 @@ begin
   perform public.hand_over_bookings(company, mia, sam);
   perform pg_temp.want('RV-8 handed over', (select string_agg(distinct w ->> 'assignee_id', ',') || ' ' || (s.assignee_ids = array[sam])
     from public.task_series s, jsonb_array_elements(s.visits) w where s.id = series group by s.assignee_ids), sam || ' true');
+
+  -- RV-10  A booking can make its task repeat. It counts from the visit when the task was due before it, or never.
+  insert into public.tasks(id, company_id, created_by_user_id, title, due_on) values (weekly_clean, company, owner_id, 'Clean the clinic', tue - 6);
+  result := public.api_planner_save_with_repeat(company, owner_id, pg_temp.booking(block, weekly_clean, sam, at_nine + interval '1 day'),
+    '[]', '[]', '[]', false, jsonb_build_object('task_id', weekly_clean, 'unit', 'week', 'every', 2));
+  select series_id into series from public.tasks where id = weekly_clean;
+  perform pg_temp.want('RV-10', pg_temp.booked(series), format('1: Sam %s 09:00, 2: Sam %s 09:00', tue + 1, tue + 15));
+  perform pg_temp.want('RV-10 answer', concat_ws(' ', result ->> 'outcome', result ->> 'repeated', result #>> '{repeat_undo,due_on}'),
+    format('ok true %s', tue - 6));
+  perform pg_temp.want('RV-10 due', (select due_on::text from public.tasks where id = weekly_clean), (tue + 1)::text);
+
+  -- Undo takes away the visit, the repeat and the day it was given.
+  result := public.api_planner_save_with_repeat(company, owner_id,
+    pg_temp.booking(block, weekly_clean, sam, at_nine + interval '1 day', true), '[]', '[]', '[]', false, result -> 'repeat_undo');
+  perform pg_temp.want('RV-10 undone', result ->> 'outcome', 'ok');
+  if pg_temp.booked(series) is not null or exists (select 1 from public.tasks
+      where id = weekly_clean and (series_id is not null or due_on is distinct from tue - 6))
+    or exists (select 1 from public.task_schedule_blocks where task_id = weekly_clean)
+  then raise exception 'RV-10 FAILED: Undo left something behind'; end if;
 
   -- RV-9  The Planner knows which tasks repeat.
   if (select bool_or((t ->> 'repeats')::boolean) from jsonb_array_elements(

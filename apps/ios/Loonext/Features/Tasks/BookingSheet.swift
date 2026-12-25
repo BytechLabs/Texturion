@@ -25,6 +25,7 @@ struct BookingSheet: View {
     /// Nil until someone turns it on or off.
     @State private var textsCustomer: Bool?
     @State private var changesLater = false
+    @State private var repeats: TaskRepeatChoice?
     @State private var search = ""
     @State private var saving = false
     @State private var failure: String?
@@ -68,6 +69,7 @@ struct BookingSheet: View {
     private var customer: CustomerText? {
         task?.customerToText(on: dates, start: times.start, editing: start.booking)
     }
+    private var alreadyRepeats: Bool { task?.repeats == true }
     private var ready: Bool {
         let loaded = week.days
         return taskId != nil && !dates.isEmpty && dates.allSatisfy(loaded.contains) && times.start != times.end
@@ -82,8 +84,9 @@ struct BookingSheet: View {
                         if week.people.count > 1 { whoSection }
                         daysSection
                         timesSection
+                        if !alreadyRepeats { repeatSection }
                         if let customer { customerToggle(customer) }
-                        if start.booking != nil, task?.repeats == true { laterToggle }
+                        if start.booking != nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
                         links
                     }
@@ -264,6 +267,21 @@ struct BookingSheet: View {
         }
     }
 
+    // MARK: - Repeating
+
+    private var repeatSection: some View {
+        section("contactsTasks.repeat") {
+            SelectField(options: repeatOptions, selected: repeats, label: text("contactsTasks.repeat"), fillsWidth: true) {
+                repeats = $0
+            }
+        }
+    }
+
+    private var repeatOptions: [SelectOption<TaskRepeatChoice?>] {
+        [SelectOption(nil, title: text("contactsTasks.repeatEndsNever"))]
+            + TaskRepeatChoice.allCases.map { SelectOption($0, title: text($0.labelKey)) }
+    }
+
     // MARK: - Texting the customer
 
     private func customerToggle(_ customer: CustomerText) -> some View {
@@ -316,7 +334,8 @@ struct BookingSheet: View {
         guard let taskId else { return }
         let choice = BookingChoice(
             taskId: taskId, assigneeIds: people, dates: dates.sorted(), times: times,
-            text: customer.map { textsCustomer ?? $0.on }, later: changesLater
+            text: customer.map { textsCustomer ?? $0.on }, later: changesLater,
+            repeats: alreadyRepeats ? nil : repeats
         )
         saving = true
         Task {

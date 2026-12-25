@@ -370,6 +370,22 @@ class PlannerTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a task can be made to repeat where it is booked`() {
+        show()
+        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        waitFor("Repeat")
+        compose.onNodeWithText("Never").performScrollTo().performClick()
+        waitFor("Every 2 weeks")
+        compose.onNodeWithText("Every week").performClick()
+        shoot("planner-repeat")
+        compose.onNodeWithText("Book").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(BookingRepeat("paint", "week", 1), change(0).repeat)
+    }
+
+    @Test
     fun `a task can be booked weeks ahead`() {
         val later = days.map { LocalDate.parse(it).plusDays(14).toString() }
         laterWeek = week.copy(days = later, bookings = emptyList(), people = week.people.map { it.copy(days = later.associateWith { open }) })

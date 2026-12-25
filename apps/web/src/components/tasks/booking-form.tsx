@@ -10,11 +10,15 @@ import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTit
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
 
 import { BookingDaysGrid } from "./booking-days-grid";
 import { addMinutes, customerToText, minutesBetween, nextWorkingDay, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
+import { USUAL_REPEATS } from "./task-planning";
+
+const NEVER = "never";
 
 export interface BookingStart {
   taskId?: string;
@@ -60,6 +64,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
   const [text, setText] = useState<boolean>();
   const [later, setLater] = useState(false);
+  const [repeatKey, setRepeatKey] = useState<string>(NEVER);
   const several = adding || likelyPeople(week, start).length > 1;
 
   const task = week.tasks.find((candidate) => candidate.id === taskId);
@@ -67,6 +72,8 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const everyBooking = week.bookings.filter((booking) => booking.task_id === taskId);
   const chosen = week.people.filter((person) => people.includes(person.id));
   const customer = customerToText(task, dates, times.start, editing);
+  /** A task that already repeats says how on its own page. */
+  const repeat = task?.repeats ? undefined : USUAL_REPEATS.find(({ label }) => label === repeatKey);
   const visit = editing ? visitOf(week, editing) : [];
   const loaded = dates.every((date) => week.days.includes(date));
   const ready = loaded && taskId !== "" && dates.length > 0 && times.start !== "" && times.end !== "" &&
@@ -80,7 +87,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined, ...(later && { later }) }, week);
+        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined, ...(later && { later }), ...(repeat && { repeat }) }, week);
       }}>
         {!start.taskId && !editing && (
           <div className="space-y-1.5">
@@ -143,6 +150,14 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               onChange={(event) => setTypedTimes({ start: times.start, end: event.target.value })} />
           </div>
         </div>
+        {!task?.repeats && (
+          <div className="space-y-1.5">
+            <Label htmlFor="booking-repeat">{t("tasks.repeat")}</Label>
+            <SimpleSelect id="booking-repeat" value={repeatKey} onValueChange={setRepeatKey} options={[
+              { value: NEVER, label: t("tasks.repeatEndsNever") }, ...USUAL_REPEATS.map(({ label }) => ({ value: label, label: t(label) })),
+            ]} />
+          </div>
+        )}
         {customer && (
           <label className="flex min-h-9 items-center gap-2 text-sm">
             <Checkbox checked={text ?? customer.on} onCheckedChange={(checked) => setText(checked === true)} />

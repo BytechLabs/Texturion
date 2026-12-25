@@ -43,6 +43,11 @@ const saveRequest = range.extend({
   texts: z.array(id).max(200).default([]),
   /** Do the same to the visits after this one, for a task that repeats. */
   later: z.boolean().default(false),
+  /** Make this task repeat from these visits. Undo sends it without a unit, with the due day the task had. */
+  repeat: z.object({
+    task_id: id, unit: z.enum(["day", "week", "month", "year"]).optional(), every: z.number().int().min(1).max(365).default(1),
+    due_on: date.nullish(), due_at: z.iso.datetime({ offset: true }).nullish(),
+  }).optional(),
 });
 
 /** The text telling a customer their visit changed. It waits 10 minutes, so it can be edited or stopped. */
@@ -61,6 +66,8 @@ interface SavedBookings {
   stopped_texts?: string[];
   /** Every time the task repeats is now booked like this. */
   repeated?: boolean;
+  /** Set when this made the task repeat: what Undo sends back. */
+  repeat_undo?: { task_id: string; due_on: string | null; due_at: string | null };
   /** What that did to the ones already there. */
   later?: {
     tasks: { id: string; title: string; conversation_id: string | null; assignee_ids: string[] }[];
@@ -190,11 +197,16 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
       .in("task_id", taskIds).order("added_at")
       .then((result) => unwrap<{ task_id: string; user_id: string }[]>(result, "people on booked tasks")),
   ]);
-  const { outcome, correction, text, stopped_texts, repeated = false, later: after = { tasks: [], removed: [], added: [] } } =
-    unwrap<SavedBookings>(await db.rpc("api_planner_save_repeating", {
-      p_company_id: companyId, p_actor_id: c.get("userId"), p_blocks: changes, p_crews: body.assignees,
-      p_reminders: body.reminders, p_texts: texts, p_later: body.later,
-    }), "save bookings");
+  if (body.repeat && !known.has(body.repeat.task_id)) throw refusal("not_found");
+  const saving = {
+    p_company_id: companyId, p_actor_id: c.get("userId"), p_blocks: changes, p_crews: body.assignees,
+    p_reminders: body.reminders, p_texts: texts, p_later: body.later,
+  };
+  const {
+    outcome, correction, text, stopped_texts, repeated = false, repeat_undo, later: after = { tasks: [], removed: [], added: [] },
+  } = unwrap<SavedBookings>(await (body.repeat
+    ? db.rpc("api_planner_save_with_repeat", { ...saving, p_repeat: body.repeat })
+    : db.rpc("api_planner_save_repeating", saving)), "save bookings");
   if (Object.hasOwn(PUBLISH_ISSUES, outcome)) throw refusal(outcome as keyof typeof PUBLISH_ISSUES);
   if (outcome !== "ok") throw new Error("Unexpected booking outcome.");
 
@@ -229,7 +241,8 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
     undo: {
       ...undoBookings({ ...plan, blocks: [...plan.blocks, ...after.removed.map((row) => asPlanned(row))] },
         [...changes, ...after.removed, ...after.added.map((added) => ({ id: added }))]),
-      later: repeated,
+      later: repeated && !repeat_undo,
+      ...(repeat_undo && { repeat: repeat_undo }),
       assignees: [
         ...taskIds.map((task_id) => ({
           task_id, assignee_ids: crews.filter((crew) => crew.task_id === task_id).map((crew) => crew.user_id),

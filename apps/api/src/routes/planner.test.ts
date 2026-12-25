@@ -126,6 +126,31 @@ describe("booking a visit", () => {
     });
   });
 
+  it("makes the task repeat from the visit, and Undo takes that back too", async () => {
+    const sb = supabaseStub(env);
+    const repeat_undo = { task_id: TASK_ID, due_on: null, due_at: null };
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
+    sb.on("GET", "/rest/v1/task_assignees", () => []);
+    sb.on("GET", "/rest/v1/conversations", () => []);
+    sb.on("POST", "/rest/v1/rpc/api_planner_save_with_repeat", () => ({ outcome: "ok", repeated: true, repeat_undo }));
+    stubFetch(jwksRoute(auth), sb.route);
+    const token = await auth.token();
+    const send = (repeat: object) => apiRequest(app, env, token, "/v1/planner/bookings", {
+      method: "PUT", companyId: COMPANY_ID,
+      body: {
+        day: "2027-01-07", days: 1, repeat,
+        save: [{ task_id: TASK_ID, assignee_id: MEMBER_ID, date: "2027-01-07", start: "09:00", end: "11:00" }],
+      },
+    });
+    const saved = await send({ task_id: TASK_ID, unit: "week", every: 2 });
+    await expect(saved.json()).resolves.toMatchObject({ repeated: true, undo: { later: false, repeat: repeat_undo } });
+    expect(sb.find("POST", "/rest/v1/rpc/api_planner_save_with_repeat")[0].body)
+      .toMatchObject({ p_repeat: { task_id: TASK_ID, unit: "week", every: 2 }, p_later: false });
+    const unknown = await send({ task_id: MEMBER_ID, unit: "week" });
+    expect(unknown.status).toBe(404);
+  });
+
   it("shows where a day's visits would go, and refuses a day that has passed", async () => {
     const sb = supabaseStub(env);
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));

@@ -353,4 +353,14 @@ final class PlannerDataTests: XCTestCase {
             BookingChange(save: [bookings[0]], remove: [], reminders: [ReminderChoice(task_id: "t1", on: false)])
         )
     }
+
+    func testABookingCanMakeItsTaskRepeat() throws {
+        let change = BookingChange(repeat: BookingRepeat(task_id: "t1", unit: "week", every: 2))
+        let sent = try JSONEncoder().encode(BookingsRequest(day: "2026-12-28", task: nil, change: change))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        let rule = try XCTUnwrap(body["repeat"] as? [String: Any])
+        XCTAssertEqual(rule["unit"] as? String, "week")
+        XCTAssertEqual(rule["every"] as? Int, 2)
+        XCTAssertNil(rule["due_on"])
+    }
 }

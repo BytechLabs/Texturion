@@ -135,6 +135,17 @@ struct BookingChange: Codable, Equatable, Sendable {
     var texts: [String]? = nil
     /// Do the same to the visits after this one, for a task that repeats.
     var later: Bool? = nil
+    var `repeat`: BookingRepeat? = nil
+}
+
+/// Makes a task repeat from its visit. Without a unit it is what Undo sends back:
+/// the task stops repeating and is due when it was before.
+struct BookingRepeat: Codable, Equatable, Sendable {
+    let task_id: String
+    var unit: String? = nil
+    var every: Int? = nil
+    var due_on: String? = nil
+    var due_at: String? = nil
 }
 
 struct BookingsRequest: Encodable, Sendable {
@@ -147,6 +158,7 @@ struct BookingsRequest: Encodable, Sendable {
     let reminders: [ReminderChoice]?
     let texts: [String]?
     let later: Bool?
+    let `repeat`: BookingRepeat?
 
     init(day: String, task: String?, change: BookingChange) {
         self.day = day
@@ -157,6 +169,7 @@ struct BookingsRequest: Encodable, Sendable {
         reminders = change.reminders
         texts = change.texts
         later = change.later
+        `repeat` = change.repeat
     }
 }
 
@@ -233,6 +246,8 @@ struct BookingChoice: Sendable {
     var text: Bool? = nil
     /// Whether the visits after this one change too.
     var later = false
+    /// How often the task happens again, when that was chosen here.
+    var repeats: TaskRepeatChoice? = nil
 }
 
 /// One visit of a day being moved, where it lands.
@@ -502,6 +517,9 @@ extension PlannerWeek {
         }
         change.remove = spare.map(\.id)
         if choice.later { change.later = true }
+        if let rule = choice.repeats?.draft {
+            change.repeat = BookingRepeat(task_id: choice.taskId, unit: rule.unit, every: rule.every)
+        }
         if let on = choice.text {
             change.reminders = [ReminderChoice(task_id: choice.taskId, on: on)]
             change.texts = on ? [choice.taskId] : []

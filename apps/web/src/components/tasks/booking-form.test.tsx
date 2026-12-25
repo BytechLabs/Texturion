@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "@/components/ui/dialog";
+import { chooseOption } from "@/test/simple-select-driver";
 
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
@@ -161,6 +162,18 @@ describe("booking a task", () => {
     expect(onRemove).toHaveBeenLastCalledWith([week.bookings[0]], false);
     press("Remove all 2");
     expect(onRemove).toHaveBeenLastCalledWith(week.bookings, false);
+  });
+
+  it("makes the task repeat from the visit, unless it already does", () => {
+    const { onBook } = open({ booking: week.bookings[0] });
+    chooseOption(screen.getByLabelText("Repeat"), "tasks.everyTwoWeeks");
+    press("Save");
+    expect(onBook).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: "paint", repeat: expect.objectContaining({ unit: "week", every: 2 }) as unknown }), expect.anything(),
+    );
+    cleanup();
+    open({ taskId: "paint" }, null, true);
+    expect(screen.queryByLabelText("Repeat")).toBeNull();
   });
 
   it("changes the visits after this one only when asked, and only for a task that repeats", () => {

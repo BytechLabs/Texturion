@@ -109,6 +109,20 @@ internal data class BookingChange(
     val texts: List<String>? = null,
     /** Do the same to the visits after this one, for a task that repeats. */
     val later: Boolean? = null,
+    val repeat: BookingRepeat? = null,
+)
+
+/**
+ * Makes a task repeat from its visit. Without a unit it is what Undo sends back:
+ * the task stops repeating and is due when it was before.
+ */
+@Serializable
+internal data class BookingRepeat(
+    val task_id: String,
+    val unit: String? = null,
+    val every: Int? = null,
+    val due_on: String? = null,
+    val due_at: String? = null,
 )
 
 /** The customer who will be told they are booked, and when. */
@@ -157,6 +171,7 @@ private data class SaveBookings(
     val reminders: List<TaskReminder>?,
     val texts: List<String>?,
     val later: Boolean?,
+    val repeat: BookingRepeat?,
 )
 
 /** One visit of a day being moved, where it lands. */
@@ -239,6 +254,8 @@ internal data class BookingChoice(
     val text: Boolean? = null,
     /** Whether the visits after this one change too. */
     val later: Boolean = false,
+    /** How often the task happens again, when that was chosen here. */
+    val repeat: UsualRepeat? = null,
 )
 
 /** Reads and saves weeks. [task] is always among the tasks read, booked or not. */
@@ -254,7 +271,7 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         "/v1/planner/bookings",
         SaveBookings(
             monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees, change.reminders,
-            change.texts, change.later,
+            change.texts, change.later, change.repeat,
         ),
         companyId,
     )
@@ -434,6 +451,7 @@ internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: List<PlannerB
         reminders = choice.text?.let { listOf(TaskReminder(choice.taskId, it)) },
         texts = choice.text?.let { on -> if (on) listOf(choice.taskId) else emptyList() },
         later = choice.later.takeIf { it },
+        repeat = choice.repeat?.let { BookingRepeat(choice.taskId, it.unit, it.every) },
     )
 }
 

@@ -11540,3 +11540,12 @@ A task that waits for a day took a sheet of its own: open it, look at the day an
 - It keeps to hours, days off, closed days and the drive between visits. A workspace that never set hours gets 8 to 5, and a visit without a length two hours.
 - What has no room in the two weeks shown is counted, not squeezed in.
 - Customers whose texts are on are told, as when one visit is booked, and that can be switched off for all of them.
+
+## D238 - a task is made to repeat where it is booked
+
+Repeat was only on the task itself. Somebody booking a weekly clean looks for it in the booking, found nothing, and booked every week by hand.
+
+- **The booking has "Repeat"**, with Never and the five usual ones. Every visit after it is booked too, as D229 says. Anything rarer is still set on the task.
+- It isn't shown for a task that already repeats. There the choice is whether the later visits change too.
+- The repeat counts from the visit when the task has no due day, or one that has passed by then.
+- Undo takes back the visits, the repeat and the due day together.
