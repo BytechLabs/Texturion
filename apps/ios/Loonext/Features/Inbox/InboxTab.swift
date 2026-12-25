@@ -1770,7 +1770,6 @@ private struct InboxControlsRow: View {
                 selected: selected,
                 label: AppStrings.translate(appLocale, "inbox.statusTablistAria"),
                 showsDetail: false,
-                usesMenu: true,
                 onSelect: onSelect
             )
             if !dynamicTypeSize.isAccessibilitySize {
@@ -1948,7 +1947,7 @@ private struct ConversationListPane: View {
                             systemImage: closed ? "arrow.uturn.backward" : "checkmark"
                         )
                     }
-                    .tint(BrandColor.olive)
+                    .tint(BrandColor.swipeDone)
                 }
                 Button {
                     Haptics.tap()
@@ -2030,7 +2029,7 @@ private struct ConversationRow: View {
                         if let until = row.snoozed_until, isSnoozed(until) {
                             Text(
                                 row.snooze_note.map {
-                                    "\(snoozeReturnLabel(until, locale: appLocale)) · \($0)"
+                                    "\(snoozeReturnLabel(until, locale: appLocale)), \($0)"
                                 } ?? snoozeReturnLabel(until, locale: appLocale)
                             )
                                 .font(.golos(10, weight: .bold))
@@ -3220,6 +3219,7 @@ private struct SaveViewSheet: View {
                             AppStrings.translate(appLocale, "inbox.viewShareToggle"),
                             isOn: $shared
                         )
+                        .tint(BrandColor.accentMark)
                     } footer: {
                         Text(AppStrings.translate(appLocale, "inbox.viewShareNote"))
                     }

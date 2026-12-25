@@ -76,8 +76,8 @@ describe(doneBadgeLabel, () => {
       done_at: "2026-07-02T14:14:00Z",
       done_by_user_id: "u1",
     };
-    expect(doneBadgeLabel(message, () => "Sam")).toMatch(/^Done · Sam · /);
-    expect(doneBadgeLabel(message, () => undefined)).toMatch(/^Done · /);
+    expect(doneBadgeLabel(message, () => "Sam")).toMatch(/^Done by Sam, /);
+    expect(doneBadgeLabel(message, () => undefined)).toMatch(/^Done, /);
     expect(doneBadgeLabel(message, () => undefined)).not.toContain("Sam");
   });
 

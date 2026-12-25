@@ -101,11 +101,11 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertEqual("Voicemail", callOutcomeLabel(call(outcome: "voicemail")))
         XCTAssertEqual("Answered", callOutcomeLabel(call(outcome: "answered")))
         XCTAssertEqual(
-            "Answered · 4m 32s",
+            "Answered, 4m 32s",
             callOutcomeLabel(call(outcome: "answered", forwardSeconds: 272))
         )
         XCTAssertEqual(
-            "You called · 58s",
+            "You called, 58s",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "outbound",
@@ -133,20 +133,20 @@ final class CallsLogicTests: XCTestCase {
         voicemail.ended_reason = "no_answer_in_time"
         let answered = call(outcome: "answered", forwardSeconds: 66, answeredByName: "Sam")
 
-        XCTAssertEqual("Manqué · L'appelant a raccroché", callOutcomeLabel(missed, locale: locale))
-        XCTAssertEqual("Message vocal · Personne n'a répondu à temps", callOutcomeLabel(voicemail, locale: locale))
+        XCTAssertEqual("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale: locale))
+        XCTAssertEqual("Message vocal. Personne n'a répondu à temps", callOutcomeLabel(voicemail, locale: locale))
         voicemail.routing = "after_hours"
-        XCTAssertEqual("Message vocal · Hors des heures, personne de garde", callOutcomeLabel(voicemail, locale: locale))
-        XCTAssertEqual("Répondu par Sam · 1 min 6 s", callOutcomeLabel(answered, locale: locale))
+        XCTAssertEqual("Message vocal. Hors des heures, personne de garde", callOutcomeLabel(voicemail, locale: locale))
+        XCTAssertEqual("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale: locale))
         XCTAssertEqual("Appel en cours…", callOutcomeLabel(call(direction: "outbound"), locale: locale))
-        XCTAssertEqual("Answered by Sam · 1m 6s", callOutcomeLabel(answered, locale: "en"))
+        XCTAssertEqual("Answered by Sam, 1m 6s", callOutcomeLabel(answered, locale: "en"))
     }
 
     func testAnsweredCallNamesTheActingPlacerOrAnswerer() {
         // #191: name the placer of an outbound call and the answerer of an
         // inbound one, mirroring the web's callOutcomeLabel exactly.
         XCTAssertEqual(
-            "Sam called · 3m 12s",
+            "Sam called, 3m 12s",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "outbound",
@@ -155,7 +155,7 @@ final class CallsLogicTests: XCTestCase {
             ))
         )
         XCTAssertEqual(
-            "Answered by Sam · 4m 32s",
+            "Answered by Sam, 4m 32s",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "inbound",
@@ -235,7 +235,7 @@ final class CallsLogicTests: XCTestCase {
         }
         var voicemail = call(outcome: "voicemail")
         voicemail.routing = "after_hours"
-        XCTAssertEqual(callOutcomeLabel(voicemail), "Voicemail · After hours, nobody on call")
+        XCTAssertEqual(callOutcomeLabel(voicemail), "Voicemail. After hours, nobody on call")
         var rang = call(outcome: "missed")
         rang.routing = "rang"
         XCTAssertEqual(callOutcomeLabel(rang), "Missed")
@@ -266,11 +266,11 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertNil(callEndReason("a_reason_from_the_future"))
         var missed = call(outcome: "missed")
         missed.ended_reason = "caller_hung_up"
-        XCTAssertEqual(callOutcomeLabel(missed), "Missed · The caller hung up")
+        XCTAssertEqual(callOutcomeLabel(missed), "Missed. The caller hung up")
         var voicemail = call(outcome: "voicemail")
         voicemail.routing = "after_hours"
         voicemail.ended_reason = "caller_hung_up"
-        XCTAssertEqual(callOutcomeLabel(voicemail), "Voicemail · After hours, nobody on call")
+        XCTAssertEqual(callOutcomeLabel(voicemail), "Voicemail. After hours, nobody on call")
     }
 
     func testDurationsFormatLikeTheWeb() {

@@ -59,7 +59,7 @@ export function LeadSourceNameForm({
         <Button type="submit" size="sm" disabled={isSaving || name.trim() === ""}>
           {submitLabel}
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
           {t("common.cancel")}
         </Button>
       </div>

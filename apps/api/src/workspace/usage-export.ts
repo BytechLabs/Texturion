@@ -258,7 +258,7 @@ export function renderUsageDocument(args: {
 </head>
 <body>
 <h1>Usage</h1>
-<p class="meta">${escapeHtml(period)} · produced ${escapeHtml(args.generatedAt)}</p>
+<p class="meta">${escapeHtml(period)}, produced ${escapeHtml(args.generatedAt)}</p>
 <p class="note-box">This is what we measured. It is not a copy of the Stripe
 invoice and the two are not expected to match line for line — see what is not
 on this document, below.</p>

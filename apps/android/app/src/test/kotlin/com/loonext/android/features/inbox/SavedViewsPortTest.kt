@@ -192,7 +192,7 @@ class SavedViewsPortTest {
             snoozedOnly = false,
             awaitingOnly = false,
         )
-        assertEquals("Open · Unread", suggestViewName(filtered, locale))
+        assertEquals("Open, Unread", suggestViewName(filtered, locale))
         // Law 6: no em or en dash in rendered copy.
         assertFalse(suggestViewName(filtered, locale).contains("—"))
         assertFalse(suggestViewName(filtered, locale).contains("–"))

@@ -241,15 +241,15 @@ private fun callSentence(item: ActivityItem, locale: String?): String {
     val parts = mutableListOf(say(locale, "activity.callLine", "direction" to direction, "outcome" to outcome))
     val talked = payload.number("talk_seconds")?.toInt() ?: 0
     if (talked > 0) parts += say(locale, "activity.callTalked", "duration" to formatCallDuration(talked, locale))
-    callEndReason(payload.text("ended_reason"), locale)?.let { parts += it }
-    return parts.joinToString(" · ")
+    return withWhy(parts.joinToString(", "), callEndReason(payload.text("ended_reason"), locale))
 }
 
 /** #725: why the call went to voicemail, from the machine or from the arrival route. */
 private fun voicemailCause(cause: String?, locale: String?): String? =
     callEndReason(cause, locale) ?: callRoutingReason(cause, locale)
 
-private fun withWhy(text: String, why: String?): String = if (why != null) "$text · $why" else text
+/** The reason is a sentence of its own, so it follows a full stop. */
+private fun withWhy(text: String, why: String?): String = if (why != null) "$text. $why" else text
 
 /** #725: a step on a call's own timeline, or null when the kind is not one. */
 private fun callStepSentence(
@@ -283,8 +283,7 @@ private fun callStepSentence(
             val seconds = payload.number("seconds")?.toInt() ?: 0
             val parts = mutableListOf(say(locale, "activity.stepEnded"))
             if (seconds > 0) parts += say(locale, "activity.stepLasted", "duration" to formatCallDuration(seconds, locale))
-            callEndReason(payload.text("reason"), locale)?.let { parts += it }
-            parts.joinToString(" · ")
+            withWhy(parts.joinToString(", "), callEndReason(payload.text("reason"), locale))
         }
         else -> null
     }
@@ -344,7 +343,7 @@ fun activityLine(
             } else {
                 val which = messageAutomationName(payload.text("automation"), locale)
                 val sent = say(locale, "activity.textOutAutomated")
-                line(if (which != null) "$sent · $which" else sent, ActivityIcon.TEXT)
+                line(withWhy(sent, which), ActivityIcon.TEXT)
             }
         }
         "scheduled_queued" -> line(say(locale, "activity.scheduledQueued"), ActivityIcon.CLOCK)

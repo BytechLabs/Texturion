@@ -327,7 +327,7 @@ export function CalendarConnectionsCard() {
                           ) : (
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
                               onClick={() => setConfirmingDisconnect(connection.id)}
                             >

@@ -1359,7 +1359,7 @@ internal fun ContactRow(
                     contact.business_name,
                     formatPhone(contact.phone_e164),
                     contact.last_activity_at?.let { time(it) },
-                ).joinToString(" · ")
+                ).joinToString(", ")
             }
             Text(
                 meta.visible,
@@ -2310,7 +2310,7 @@ private fun ImportReportSheet(report: ImportReport, onDismiss: () -> Unit) {
                     t("contactsTasks.importImported", "count" to "${result.imported}"),
                     t("contactsTasks.importUpdated", "count" to "${result.updated}"),
                     t("contactsTasks.importSkipped", "count" to "${result.skipped}"),
-                ).joinToString(" · "),
+                ).joinToString(", "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),

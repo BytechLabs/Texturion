@@ -69,7 +69,7 @@ struct SignedAudioAttachment: View {
                     .font(.golos(12.5, weight: .medium))
                     .foregroundStyle(BrandColor.ink)
                 ProgressView(value: min(max(progress, 0), 1))
-                    .tint(BrandColor.olive)
+                    .tint(BrandColor.accentMark)
                     .frame(height: 2)
                 let size = formatBytes(attachment.size_bytes)
                 if !size.isEmpty {

@@ -161,7 +161,7 @@ struct SatisfactionCard: View {
                             "count": String(report.answered),
                         ]
                     ),
-                    color: BrandColor.olive,
+                    color: BrandColor.accentMark,
                     // #540: 26, not 18. At the smaller size a 4.6-out-of-5 arc
                     // and a closed circle are indistinguishable, so the mark
                     // carried nothing — it read as an icon that happened to be
