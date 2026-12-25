@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { keys } from "@/lib/api/keys";
 import { useTask } from "@/lib/api/tasks";
-import type { TaskAttachmentItem, TaskDetail } from "@/lib/api/types";
+import type { TaskAttachmentItem } from "@/lib/api/types";
 import { ShareJobPhotos } from "./share-job-photos";
 
 /** D222: the customer gets their photos in one press, and the link can be turned off on any visit. */
@@ -33,7 +33,7 @@ function show(over: Record<string, unknown> = {}) {
     attachments: [photo("note")],
     photo_share: null,
     ...over,
-  } as unknown as TaskDetail);
+  });
   function Shown() {
     const { data } = useTask("t-1");
     return data ? <ShareJobPhotos task={data} /> : null;
