@@ -209,7 +209,7 @@ internal class NewTaskState(val start: NewTaskStart) {
             due = pickedDue.let { if (it == null) parsedDue ?: suggestion?.due else it.value },
             // Your own id is empty until your profile loads.
             assigneeIds = pickedPeople?.map { it.ifEmpty { context.selfUserId } }?.filter(String::isNotEmpty)
-                ?: parsed.assignees.map { it.userId }.ifEmpty { null }
+                ?: parsed.assignee?.let { listOf(it.userId) }
                 ?: context.selfUserId.ifEmpty { null }?.let(::listOf),
             priority = pickedPriority ?: parsed.priority ?: TaskPriority.NORMAL,
             labels = parsedLabels + addedLabels,

@@ -618,12 +618,12 @@ private let settingsMoreOwnershipFr: [String: String] = [
     "settingsMore.aTeammateCapital": "Un coéquipier",
     "settingsMore.acceptOwnership": "Accepter la propriété",
     "settingsMore.askTakeOver": "Demander à reprendre",
-    "settingsMore.backupCleared": "Propriétaire suppléant retiré.",
-    "settingsMore.backupOwner": "Propriétaire suppléant",
+    "settingsMore.backupCleared": "Propriétaire de relève retiré.",
+    "settingsMore.backupOwner": "Propriétaire de relève",
     "settingsMore.backupOwnerExplain":
         "Si vous perdez l'accès, seule cette personne peut demander à reprendre l'espace "
         + "de travail. Vous avez une semaine pour l'arrêter.",
-    "settingsMore.backupSet": "{name} est votre propriétaire suppléant.",
+    "settingsMore.backupSet": "{name} est votre propriétaire de relève.",
     "settingsMore.chooseTeammate": "Choisir un coéquipier",
     "settingsMore.claimAsked": "Demande envoyée. Le propriétaire a 7 jours pour l'arrêter.",
     "settingsMore.claimBody":
@@ -665,6 +665,9 @@ private let settingsMoreRegistrationEn: [String: String] = [
     "settingsMore.regDraftLine": "Not sent yet",
     "settingsMore.regWaitsForBusiness": "Carriers read these once your business is approved",
     "settingsMore.regInReview": "In review",
+    "settingsMore.regSuspended": "Stopped by the carriers",
+    "settingsMore.regSuspendedDetail": "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+    "settingsMore.regSuspendedReason": "What they told us: {reason}",
     "settingsMore.regApprovedOn": "Approved {date}. You can text US customers.",
     "settingsMore.regLive": "US texting is live.",
     "settingsMore.regDeactivated":
@@ -703,6 +706,9 @@ private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.regWaitsForBusiness":
         "Les opérateurs les lisent une fois votre entreprise approuvée",
     "settingsMore.regInReview": "En révision",
+    "settingsMore.regSuspended": "Arrêtée par les fournisseurs",
+    "settingsMore.regSuspendedDetail": "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+    "settingsMore.regSuspendedReason": "Leur explication : {reason}",
     "settingsMore.regApprovedOn": "Approuvée le {date}. Vous pouvez texter vos clients américains.",
     "settingsMore.regLive": "Les textos américains sont en service.",
     "settingsMore.regDeactivated":
@@ -796,7 +802,7 @@ private let settingsMoreNotificationsFr: [String: String] = [
         + "toujours. Si l'adresse comporte une faute, corrigez-la d'abord dans "
         + "votre compte, puis demandez-nous de réessayer.",
     "settingsMore.emailComplainedBody":
-        "Cette adresse a signalé nos courriels comme indésirables, alors nous "
+        "Cette adresse a signalé nos courriels comme pourriel, alors nous "
         + "avons cessé définitivement d'y écrire. Les notifications poussées "
         + "fonctionnent toujours. Pour recevoir des courriels de nouveau, "
         + "changez l'adresse de votre compte.",

@@ -623,7 +623,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // -------------------------------------------------------------------------
   newTask: "Nouvelle tâche",
   newTaskTitleLabel: "Que faut-il faire ?",
-  newTaskTitlePlaceholder: "Réparer l'évier de Maria demain à 9h",
+  newTaskTitlePlaceholder: "Réparer l'évier de Maria",
   newTaskInThisConversation: "Liée à cette conversation",
   newTaskCreate: "Créer la tâche",
   newTaskCreating: "Création…",

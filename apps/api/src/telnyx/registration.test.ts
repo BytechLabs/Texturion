@@ -22,6 +22,9 @@ vi.mock("../observability/capture", async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
 );
 
+const pushNumberNotice = vi.hoisted(() => vi.fn(async (..._: unknown[]) => undefined));
+vi.mock("../notifications/number-notice", () => ({ pushNumberNotice }));
+
 const COMPANY_ID = "11111111-1111-4111-8111-111111111111";
 const OWNER_ID = "22222222-2222-4222-8222-222222222222";
 
@@ -767,6 +770,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
   });
 
   it("campaign REJECTED → rejected + email with the reason", async () => {
+    pushNumberNotice.mockClear();
     const { env, rest, emails } = setup();
     seedRows(rest, {}, { status: "pending", telnyx_id: "camp-1" });
     await handle10dlcEvent(
@@ -781,6 +785,9 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
     expect(campaign.status).toBe("rejected");
     expect(campaign.rejection_reason).toContain("does not describe opt-in");
     expect(emails).toHaveLength(1);
+    expect(pushNumberNotice.mock.calls.map((call) => call[2])).toEqual([
+      { companyId: COMPANY_ID, kind: "registrationRejected" },
+    ]);
   });
 
   it("10dlc.phone_number.update ADDED / FAILED updates the assignment ledger", async () => {

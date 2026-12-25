@@ -10445,7 +10445,7 @@ probe `messages`.
 
 **Filters, sort, views.** The task list takes `contact_id` (the task's own link or any of the customer's conversations), `created_by` (`me` or a user), `source=text|call|none`, `has_attachments` (the D28 union as a column) and `has_references` (referenced from somewhere the caller may see), on top of the due range, and sorts by due, created, updated or priority. The bulk route takes the same filter names through the same code, so "select all matching" still means what the list showed. Saved task views hold them on the existing `saved_views` schema (surface `tasks`), plus `group`, a view-only key for how the board groups its columns (status, assignee or priority) that no list request carries. "Mine" is stored as the saver's own id because the tasks allow-list has no assigned-to-me key; Today and This week chips are not stored because they mean another window tomorrow. The current filters are already in the web URL, so sharing a view is sharing the link. Grouped by assignee or priority, the board is sections of cards: a card is not dragged between people, since that would be a reassignment.
 
-**Quick add.** One line (`Fix furnace @rehman tomorrow 9am #urgent`) is parsed by `packages/shared/src/quick-add.ts` and ported to Kotlin and Swift against shared vectors. It takes one teammate, a date and time in the typing member's zone, a priority word and workspace labels; anything it is not sure of stays in the title, and a preview shows what was understood before anything is saved. Dates and times are read in English and French (D217).
+**Quick add.** One line (`Fix furnace @rehman tomorrow 9am #urgent`) is parsed by `packages/shared/src/quick-add.ts` and ported to Kotlin and Swift against shared vectors. It takes one teammate, a date and time in the typing member's zone, a priority word and workspace labels; anything it is not sure of stays in the title, and a preview shows what was understood before anything is saved. Dates and times are read in English.
 
 **Not built.** No reference chip inside a task's address or title. Bulk actions do not edit links. Today and This week are not saved in a view. The board does not drag between assignee or priority columns.
 
@@ -11344,15 +11344,15 @@ Alerts only looked at due dates, so a visit booked in the Planner reminded nobod
 - Moving a visit or changing who goes starts this over.
 - Both follow the person's notification choices, quiet hours, and the setting that keeps content off lock screens.
 
-## D220 - a task's title is read in French too, and nothing in it is cut in half (amends D156)
+## D220 - a number that waits on somebody says so on their phone (amends D16)
 
-**Decision.** The New task title is read in English and French at once, whatever language the app is in, because a crew in Quebec types both. The rules are at the top of `packages/shared/src/quick-add.ts`, with ports in Kotlin and Swift and the same vectors for all three.
+A rejected US registration, a stopped one, a missing code or a stuck transfer was an English email. Nothing in the phone apps said so, and texting could stay off for days.
 
-**A task has one date.** "Tuesday to Thursday" is due on the last day, since that is when it is late, and the words stay in the title, since the field cannot hold them. "9am to 11am" is due at the first time and stays too. Booking the days in Planner was not chosen: a booking can text the customer (D210), and a title is too thin to send a text on.
-
-**People.** Everybody named with `@` gets the task. "Send Mike and Jose to ..." gives it to them without the `@`, when both are teammates and the words after them say they are going somewhere. "Send Mike the invoice" does not. A name anywhere else stays a word, since it is often the customer's.
-
-**What it will not guess.** "2h" on its own is how long something takes, so it is a time only after "à" or beside a date. "At 12 Oak St" is an address. A shortened French weekday is left alone: "sam" is a person and "mar" is March. "12/11" is two different days depending on who wrote it.
+- Each of those emails now goes with a push, in the reader's language, to the people who manage numbers. So does a transfer's date, texting that arrives late after a transfer, and somebody asking to take a number away.
+- `GET /v1/company` and `/v1/me` answer `needs_you` for those people: the one thing to do first, and the number it is about. A registration comes before a single number, because it stops every US text.
+- All three apps show it at the top of every page with one button to the place it is fixed. The rest of the crew isn't asked to do what they can't.
+- A stopped registration reads as stopped, not as in review. We take it up with the carriers, so nobody is told to send it again.
+- The waiting card steps aside while something waits on the reader.
 
 ## D221 - a booked visit is an event in Google and Outlook too (amends D137, D183)
 

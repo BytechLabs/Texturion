@@ -119,9 +119,9 @@ class TaskReferenceVectorsTest {
             val got = parseQuickAdd(line, ctx)
             assertEquals("$label: title", case.str("title"), got.title)
             assertEquals(
-                "$label: assignees",
-                case.getValue("assignee_user_ids").jsonArray.map { it.jsonPrimitive.content },
-                got.assignees.map { it.userId },
+                "$label: assignee",
+                case.getValue("assignee_user_id").let { if (it is JsonNull) null else it.jsonPrimitive.content },
+                got.assignee?.userId,
             )
             assertEquals(
                 "$label: due_at",

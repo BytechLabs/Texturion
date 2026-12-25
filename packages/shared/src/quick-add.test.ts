@@ -32,7 +32,7 @@ describe("the example line", () => {
   it("reads title, person, time and priority", () => {
     const r = parseQuickAdd("Fix furnace @rehman tomorrow 9am #urgent", ctx());
     expect(r.title).toBe("Fix furnace");
-    expect(r.assignees[0]?.userId).toBe(U1);
+    expect(r.assignee?.userId).toBe(U1);
     expect(r.dueAt).toBe("2026-11-12T14:00:00.000Z");
     expect(r.dueHasTime).toBe(true);
     expect(r.priority).toBe("urgent");
@@ -45,7 +45,7 @@ describe("the example line", () => {
 
   it("is just a title when nothing in it means anything", () => {
     const r = parseQuickAdd("Order the part", ctx());
-    expect(r).toMatchObject({ title: "Order the part", assignees: [], dueAt: null, priority: null, labels: [] });
+    expect(r).toMatchObject({ title: "Order the part", assignee: null, dueAt: null, priority: null, labels: [] });
     expect(r.understood).toEqual([]);
   });
 
@@ -197,102 +197,6 @@ describe("times", () => {
   });
 });
 
-describe("French", () => {
-  it("days", () => {
-    expect(due("x demain")).toBe("2026-11-12T14:00:00.000Z");
-    expect(due("x après-demain")).toBe("2026-11-13T14:00:00.000Z");
-    expect(due("x vendredi")).toBe("2026-11-13T14:00:00.000Z");
-    expect(due("x vendredi prochain")).toBe("2026-11-20T14:00:00.000Z");
-    expect(due("x la semaine prochaine")).toBe("2026-11-16T14:00:00.000Z");
-    expect(due("x le 1er décembre")).toBe("2026-12-01T14:00:00.000Z");
-    expect(due("x dans 2 heures")).toBe("2026-11-11T17:30:00.000Z");
-    expect(due("x ce soir")).toBe("2026-11-11T23:00:00.000Z");
-  });
-
-  it("reads the same without its accents, and with a curly apostrophe", () => {
-    expect(due("x 3 fevrier")).toBe(due("x 3 février"));
-    expect(due("x aujourd’hui")).toBe(due("x today"));
-  });
-
-  it("times beside a date or after à", () => {
-    expect(due("x demain 9h")).toBe("2026-11-12T14:00:00.000Z");
-    expect(due("x demain à 14 h 30")).toBe("2026-11-12T19:30:00.000Z");
-    expect(due("x à 14h")).toBe("2026-11-11T19:00:00.000Z");
-    expect(due("x demain à 2h")).toBe("2026-11-12T19:00:00.000Z");
-  });
-
-  it("a length of time is not a time", () => {
-    expect(parseQuickAdd("Réserver 2h pour Dana", ctx())).toMatchObject({ title: "Réserver 2h pour Dana", dueAt: null });
-  });
-
-  it("a short word for a weekday is somebody's name", () => {
-    expect(parseQuickAdd("Appeler sam", ctx())).toMatchObject({ title: "Appeler sam", dueAt: null });
-  });
-});
-
-describe("a stretch of days or hours", () => {
-  it("is due on the last day and stays in the title", () => {
-    expect(parseQuickAdd("Paint the hall Tuesday to Thursday", ctx())).toMatchObject({
-      title: "Paint the hall Tuesday to Thursday",
-      dueOn: "2026-11-19",
-      dueHasTime: false,
-    });
-    expect(parseQuickAdd("Chantier du 16 au 20 novembre", ctx())).toMatchObject({
-      title: "Chantier du 16 au 20 novembre",
-      dueOn: "2026-11-20",
-    });
-  });
-
-  it("keeps the hours it was given", () => {
-    expect(parseQuickAdd("Paint 9am tuesday to thursday", ctx())).toMatchObject({
-      title: "Paint 9am tuesday to thursday",
-      dueOn: "2026-11-19",
-    });
-  });
-
-  it("of hours is due at the first one", () => {
-    const r = parseQuickAdd("Meet Dana tomorrow 2 to 4pm", ctx());
-    expect(r.title).toBe("Meet Dana 2 to 4pm");
-    expect(r.dueAt).toBe("2026-11-12T19:00:00.000Z");
-  });
-
-  it("is not made out of quantities", () => {
-    expect(parseQuickAdd("Move 3 to 4 pallets", ctx())).toMatchObject({ title: "Move 3 to 4 pallets", dueAt: null });
-  });
-});
-
-describe("the small words in front", () => {
-  it("go with the date", () => {
-    expect(parseQuickAdd("Call Dana on friday", ctx()).title).toBe("Call Dana");
-    expect(parseQuickAdd("Call Dana by 5pm", ctx()).title).toBe("Call Dana");
-  });
-
-  it("stay when they belong to the words before them", () => {
-    expect(parseQuickAdd("Turn the water on tomorrow", ctx()).title).toBe("Turn the water on");
-    expect(parseQuickAdd("Drop by friday", ctx()).title).toBe("Drop by");
-  });
-
-  it("a street number is not an hour", () => {
-    const r = parseQuickAdd("Fix the sink at 12 Oak St tomorrow", ctx());
-    expect(r.title).toBe("Fix the sink at 12 Oak St");
-    expect(r.dueHasTime).toBe(false);
-  });
-});
-
-describe("sending somebody", () => {
-  it("gives the task to them, and keeps the words", () => {
-    const r = parseQuickAdd("send Rehman and Sam to the Henderson house Tuesday to Thursday", ctx());
-    expect(r.assignees.map((m) => m.userId)).toEqual([U1, U2]);
-    expect(r.title).toBe("send Rehman and Sam to the Henderson house Tuesday to Thursday");
-    expect(r.dueOn).toBe("2026-11-19");
-  });
-
-  it("is not sending something to them, or somebody nobody knows", () => {
-    expect(parseQuickAdd("send Sam the invoice", ctx()).assignees).toEqual([]);
-    expect(parseQuickAdd("send Sam and Bob to the shop", ctx()).assignees).toEqual([]);
-  });
-});
-
 describe("whose clock", () => {
   it("is the member's zone", () => {
     expect(due("x tomorrow 9am", { timeZone: "America/Los_Angeles" })).toBe("2026-11-12T17:00:00.000Z");
@@ -323,38 +227,37 @@ describe("whose clock", () => {
 
 describe("people", () => {
   it("@me is the one typing", () => {
-    expect(parseQuickAdd("x @me", ctx({ selfUserId: U2 })).assignees[0]?.userId).toBe(U2);
+    expect(parseQuickAdd("x @me", ctx({ selfUserId: U2 })).assignee?.userId).toBe(U2);
   });
 
   it("matches a first name, whole or in part", () => {
-    expect(parseQuickAdd("x @rehman", ctx()).assignees[0]?.userId).toBe(U1);
-    expect(parseQuickAdd("x @reh", ctx()).assignees[0]?.userId).toBe(U1);
-    expect(parseQuickAdd("x @ahmad", ctx()).assignees[0]?.userId).toBe(U1);
+    expect(parseQuickAdd("x @rehman", ctx()).assignee?.userId).toBe(U1);
+    expect(parseQuickAdd("x @reh", ctx()).assignee?.userId).toBe(U1);
+    expect(parseQuickAdd("x @ahmad", ctx()).assignee?.userId).toBe(U1);
   });
 
   it("an exact first name beats a longer one", () => {
-    expect(parseQuickAdd("x @sam", ctx()).assignees[0]?.userId).toBe(U2);
-    expect(parseQuickAdd("x @samx", ctx()).assignees).toEqual([]);
-    expect(parseQuickAdd("x @samantha", ctx()).assignees[0]?.userId).toBe(U3);
+    expect(parseQuickAdd("x @sam", ctx()).assignee?.userId).toBe(U2);
+    expect(parseQuickAdd("x @samx", ctx()).assignee).toBeNull();
+    expect(parseQuickAdd("x @samantha", ctx()).assignee?.userId).toBe(U3);
   });
 
   it("an ambiguous or unknown name stays in the title and is reported", () => {
     const amb = parseQuickAdd("ask @sa", ctx());
-    expect(amb.assignees).toEqual([]);
+    expect(amb.assignee).toBeNull();
     expect(amb.title).toBe("ask @sa");
     expect(amb.ignored).toEqual(["@sa"]);
     expect(parseQuickAdd("ask @nobody", ctx()).ignored).toEqual(["@nobody"]);
   });
 
   it("ignores case and trailing punctuation", () => {
-    expect(parseQuickAdd("x @REHMAN, please", ctx()).assignees[0]?.userId).toBe(U1);
+    expect(parseQuickAdd("x @REHMAN, please", ctx()).assignee?.userId).toBe(U1);
   });
 
-  it("takes everybody named, once each, with the word between them", () => {
-    const r = parseQuickAdd("Rewire the shop @rehman and @sam @sam", ctx());
-    expect(r.assignees.map((m) => m.userId)).toEqual([U1, U2]);
-    expect(r.title).toBe("Rewire the shop");
-    expect(parseQuickAdd("x @nobody and @sam", ctx()).title).toBe("x @nobody and");
+  it("only the first person is taken", () => {
+    const r = parseQuickAdd("x @rehman @sam", ctx());
+    expect(r.assignee?.userId).toBe(U1);
+    expect(r.title).toBe("x @sam");
   });
 
   it("a lone @ is not a mention", () => {
@@ -426,7 +329,7 @@ describe("the line itself", () => {
   });
 
   it("an empty line is empty", () => {
-    expect(parseQuickAdd("", ctx())).toMatchObject({ title: "", dueAt: null, assignees: [] });
+    expect(parseQuickAdd("", ctx())).toMatchObject({ title: "", dueAt: null, assignee: null });
     expect(parseQuickAdd("   ", ctx()).title).toBe("");
   });
 

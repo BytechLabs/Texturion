@@ -16,14 +16,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -37,9 +29,7 @@
       }
     ],
     "title": "Fix furnace",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000001"
-    ],
+    "assignee_user_id": "00000000-0000-4000-8000-000000000001",
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": true,
     "priority": "urgent",
@@ -77,14 +67,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -98,7 +80,7 @@
       }
     ],
     "title": "Order the part",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -123,14 +105,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -144,7 +118,7 @@
       }
     ],
     "title": "",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -174,14 +148,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -195,7 +161,7 @@
       }
     ],
     "title": "Call back",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-11T22:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -225,14 +191,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -246,7 +204,7 @@
       }
     ],
     "title": "Call back",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-11T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -276,14 +234,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -297,7 +247,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -327,14 +277,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -348,7 +290,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-11T23:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -378,14 +320,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -399,7 +333,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T01:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -429,14 +363,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -450,7 +376,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-13T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -480,14 +406,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -501,7 +419,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-16T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -531,14 +449,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -552,7 +462,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-18T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -582,14 +492,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -603,7 +505,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-13T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -633,14 +535,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -654,7 +548,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-20T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -684,14 +578,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -705,7 +591,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-22T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -735,14 +621,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -756,7 +634,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-16T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -786,14 +664,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -807,7 +677,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-16T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -837,14 +707,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -858,7 +720,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-13T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -888,14 +750,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -909,7 +763,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-25T20:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -939,14 +793,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -960,7 +806,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-11T18:30:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -990,14 +836,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1011,7 +849,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-11T16:15:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1041,14 +879,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1062,7 +892,7 @@
       }
     ],
     "title": "x in 0 days",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -1087,14 +917,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1108,7 +930,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-12-25T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -1138,14 +960,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1159,7 +973,7 @@
       }
     ],
     "title": "x 2026-02-30",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -1184,14 +998,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1205,7 +1011,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-12-25T17:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1235,14 +1041,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1256,7 +1054,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-12-25T19:30:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1286,14 +1084,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1307,7 +1097,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-12-03T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -1337,14 +1127,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1358,7 +1140,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-12-03T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -1388,14 +1170,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1409,7 +1183,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2027-11-05T13:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -1439,14 +1213,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1460,7 +1226,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-11T22:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -1490,14 +1256,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1511,7 +1269,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2028-02-29T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -1541,14 +1299,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1562,7 +1312,7 @@
       }
     ],
     "title": "x feb 30",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -1587,14 +1337,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1608,7 +1350,7 @@
       }
     ],
     "title": "we may need parts",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -1633,14 +1375,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1654,7 +1388,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-11T22:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1684,14 +1418,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1705,7 +1431,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1735,14 +1461,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1756,7 +1474,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T05:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1786,14 +1504,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1807,7 +1517,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T17:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1837,14 +1547,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1858,7 +1560,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-13T02:30:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1888,14 +1590,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1909,7 +1603,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T19:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1939,14 +1633,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -1960,7 +1646,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T17:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -1990,14 +1676,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2011,7 +1689,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2041,14 +1719,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2062,7 +1732,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T19:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2092,14 +1762,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2113,7 +1775,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T17:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2143,14 +1805,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2164,7 +1818,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T20:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2194,14 +1848,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2215,7 +1861,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2245,14 +1891,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2266,7 +1904,7 @@
       }
     ],
     "title": "x 25:00",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -2296,14 +1934,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2317,7 +1947,7 @@
       }
     ],
     "title": "x 13pm",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -2347,14 +1977,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2368,7 +1990,7 @@
       }
     ],
     "title": "Room 9",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -2393,14 +2015,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2414,7 +2028,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T17:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2444,14 +2058,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2465,7 +2071,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T09:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2495,14 +2101,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2516,7 +2114,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T15:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2546,14 +2144,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2567,7 +2157,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-11T22:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -2597,14 +2187,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2618,7 +2200,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2027-03-15T13:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2648,14 +2230,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2669,7 +2243,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2027-03-13T14:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -2699,14 +2273,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2720,9 +2286,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000001"
-    ],
+    "assignee_user_id": "00000000-0000-4000-8000-000000000001",
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -2752,14 +2316,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2773,9 +2329,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000002"
-    ],
+    "assignee_user_id": "00000000-0000-4000-8000-000000000002",
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -2805,14 +2359,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2826,9 +2372,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000001"
-    ],
+    "assignee_user_id": "00000000-0000-4000-8000-000000000001",
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -2858,14 +2402,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2879,9 +2415,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000001"
-    ],
+    "assignee_user_id": "00000000-0000-4000-8000-000000000001",
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -2911,14 +2445,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2932,9 +2458,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000002"
-    ],
+    "assignee_user_id": "00000000-0000-4000-8000-000000000002",
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -2964,14 +2488,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -2985,7 +2501,7 @@
       }
     ],
     "title": "x @samx",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3012,14 +2528,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3033,9 +2541,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000003"
-    ],
+    "assignee_user_id": "00000000-0000-4000-8000-000000000003",
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3065,14 +2571,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3086,7 +2584,7 @@
       }
     ],
     "title": "ask @sa",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3113,14 +2611,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3134,7 +2624,7 @@
       }
     ],
     "title": "ask @nobody",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3161,14 +2651,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3182,9 +2664,7 @@
       }
     ],
     "title": "x please",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000001"
-    ],
+    "assignee_user_id": "00000000-0000-4000-8000-000000000001",
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3214,14 +2694,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3234,11 +2706,8 @@
         "name": "boiler"
       }
     ],
-    "title": "x",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000001",
-      "00000000-0000-4000-8000-000000000002"
-    ],
+    "title": "x @sam",
+    "assignee_user_id": "00000000-0000-4000-8000-000000000001",
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3247,10 +2716,6 @@
       [
         "assignee",
         "@rehman"
-      ],
-      [
-        "assignee",
-        "@sam"
       ]
     ],
     "ignored": []
@@ -3272,14 +2737,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3293,7 +2750,7 @@
       }
     ],
     "title": "meet @ the shop",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3318,14 +2775,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3339,7 +2788,7 @@
       }
     ],
     "title": "x #urgent",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": "low",
@@ -3369,14 +2818,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3390,7 +2831,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": "high",
@@ -3420,14 +2861,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3441,7 +2874,7 @@
       }
     ],
     "title": "x",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3478,14 +2911,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3499,7 +2924,7 @@
       }
     ],
     "title": "x #unknown",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3526,14 +2951,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3547,7 +2964,7 @@
       }
     ],
     "title": "item # 4",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3572,14 +2989,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3593,7 +3002,7 @@
       }
     ],
     "title": "Follow up #T-142 #contact-1a2b3c4d #conv-abcdef01",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -3623,14 +3032,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3644,7 +3045,7 @@
       }
     ],
     "title": "Fix it ,",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": false,
     "priority": null,
@@ -3674,14 +3075,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3695,7 +3088,7 @@
       }
     ],
     "title": "",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3720,14 +3113,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3741,7 +3126,7 @@
       }
     ],
     "title": "x friday 5pm",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": "2026-11-12T14:00:00.000Z",
     "due_has_time": true,
     "priority": null,
@@ -3771,14 +3156,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3792,7 +3169,7 @@
       }
     ],
     "title": "Monday's meeting and sunroom fix",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": null,
@@ -3817,14 +3194,6 @@
       {
         "userId": "00000000-0000-4000-8000-000000000003",
         "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
       }
     ],
     "labels": [
@@ -3838,7 +3207,7 @@
       }
     ],
     "title": "",
-    "assignee_user_ids": [],
+    "assignee_user_id": null,
     "due_at": null,
     "due_has_time": false,
     "priority": "urgent",
@@ -3847,3243 +3216,6 @@
       [
         "priority",
         "#urgent"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "x @rehman and @sam @sam",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "x",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000001",
-      "00000000-0000-4000-8000-000000000002"
-    ],
-    "due_at": null,
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "assignee",
-        "@rehman"
-      ],
-      [
-        "assignee",
-        "@sam"
-      ],
-      [
-        "assignee",
-        "@sam"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "send Mike and Jose to the Henderson house Tuesday to Thursday",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "send Mike and Jose to the Henderson house Tuesday to Thursday",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000004",
-      "00000000-0000-4000-8000-000000000005"
-    ],
-    "due_at": "2026-11-19T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "assignee",
-        "Mike and Jose"
-      ],
-      [
-        "due",
-        "Tuesday to Thursday"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Send Mike, José to the shop friday",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Send Mike, José to the shop",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000004",
-      "00000000-0000-4000-8000-000000000005"
-    ],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "assignee",
-        "Mike, José"
-      ],
-      [
-        "due",
-        "friday"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "send Mike the invoice",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "send Mike the invoice",
-    "assignee_user_ids": [],
-    "due_at": null,
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [],
-    "ignored": []
-  },
-  {
-    "line": "send Mike and Bob to the shop",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "send Mike and Bob to the shop",
-    "assignee_user_ids": [],
-    "due_at": null,
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [],
-    "ignored": []
-  },
-  {
-    "line": "send Mike Ross and Jose tomorrow",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "send Mike Ross and Jose",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000004",
-      "00000000-0000-4000-8000-000000000005"
-    ],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "assignee",
-        "Mike Ross and Jose"
-      ],
-      [
-        "due",
-        "tomorrow"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Envoyer Mike et Jose chez Tremblay du mardi au jeudi",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Envoyer Mike et Jose chez Tremblay du mardi au jeudi",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000004",
-      "00000000-0000-4000-8000-000000000005"
-    ],
-    "due_at": "2026-11-19T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "assignee",
-        "Mike et Jose"
-      ],
-      [
-        "due",
-        "mardi au jeudi"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Envoyez Mike à Laval demain à 9h",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Envoyez Mike à Laval",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000004"
-    ],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "assignee",
-        "Mike"
-      ],
-      [
-        "due",
-        "demain à 9h"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Réparer la fournaise demain 9h",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Réparer la fournaise",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "demain 9h"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Réparer la fournaise demain matin",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Réparer la fournaise",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "demain matin"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Appeler Marie aujourd’hui à 14 h 30",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Appeler Marie",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T19:30:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "aujourd’hui à 14 h 30"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Appeler Marie après-demain",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Appeler Marie",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "après-demain"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Appeler Marie apres demain a 8h",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Appeler Marie",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T13:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "apres demain a 8h"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Livrer le 12 novembre à midi",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Livrer",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T17:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "le 12 novembre à midi"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Livrer le 1er décembre 2026 avant 14h",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Livrer",
-    "assignee_user_ids": [],
-    "due_at": "2026-12-01T19:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "le 1er décembre 2026 avant 14h"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Inspection vendredi prochain",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Inspection",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-20T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "vendredi prochain"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Inspection ce vendredi après-midi",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Inspection",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T18:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "ce vendredi après-midi"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Inspection vendredi de 9h à 11h",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Inspection de 9h à 11h",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "vendredi 9h à 11h"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Rappeler dans 3 jours",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Rappeler",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-14T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "dans 3 jours"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Rappeler dans une heure",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Rappeler",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T16:30:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "dans une heure"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Rappeler la semaine prochaine",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Rappeler",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-16T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "la semaine prochaine"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Rappeler ce soir",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Rappeler",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T23:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "ce soir"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Rappeler ce soir à 7h",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Rappeler",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T00:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "ce soir à 7h"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Devis pour vendredi @moi #élevée",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Devis",
-    "assignee_user_ids": [
-      "00000000-0000-4000-8000-000000000001"
-    ],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": "high",
-    "label_ids": [],
-    "understood": [
-      [
-        "assignee",
-        "@moi"
-      ],
-      [
-        "priority",
-        "#élevée"
-      ],
-      [
-        "due",
-        "pour vendredi"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Devis avant lundi #haute",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Devis",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-16T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": "high",
-    "label_ids": [],
-    "understood": [
-      [
-        "priority",
-        "#haute"
-      ],
-      [
-        "due",
-        "avant lundi"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Visite mardi le 17 novembre à 10h",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Visite",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-17T15:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "mardi le 17 novembre à 10h"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Réserver 2h pour Sam",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Réserver 2h pour Sam",
-    "assignee_user_ids": [],
-    "due_at": null,
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [],
-    "ignored": []
-  },
-  {
-    "line": "Installer 2h30 de câble",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Installer 2h30 de câble",
-    "assignee_user_ids": [],
-    "due_at": null,
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [],
-    "ignored": []
-  },
-  {
-    "line": "Chantier du 16 au 20 novembre",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Chantier du 16 au 20 novembre",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-20T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "16 au 20 novembre"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Chantier du 16 novembre au 4 décembre",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Chantier du 16 novembre au 4 décembre",
-    "assignee_user_ids": [],
-    "due_at": "2026-12-04T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "16 novembre au 4 décembre"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Congé entre lundi et mercredi",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Congé entre lundi et mercredi",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-18T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "lundi et mercredi"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Call Dana on friday",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Call Dana",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "on friday"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Call Dana by 5pm",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Call Dana",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T22:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "by 5pm"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Turn the water on tomorrow",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Turn the water on",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tomorrow"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Drop by friday",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Drop by",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "friday"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Meet Dana tomorrow from 9am to 11am",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Meet Dana from 9am to 11am",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tomorrow 9am to 11am"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Meet Dana tomorrow 2 to 4pm",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Meet Dana 2 to 4pm",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T19:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tomorrow 2 to 4pm"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Meet Dana 9 to 5 tomorrow",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Meet Dana 9 to 5",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tomorrow"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Meet Dana friday 9 to 5",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Meet Dana 9 to 5",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "friday 9 to 5"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Paint the hall 9am tuesday to thursday",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Paint the hall 9am tuesday to thursday",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-19T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tuesday to thursday"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Paint the hall nov 16 to 20",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Paint the hall nov 16 to 20",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-20T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "nov 16 to 20"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Paint the hall 16 to 20 nov",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Paint the hall 16 to 20 nov",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-20T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "16 to 20 nov"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Paint the hall between monday and wednesday",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Paint the hall between monday and wednesday",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-18T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "monday and wednesday"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Paint the hall today to friday",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Paint the hall today to friday",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "today to friday"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Paint friday nov 20 at 9 am",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Paint",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-20T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "friday nov 20 at 9 am"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Paint nov 12, 2027",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Paint",
-    "assignee_user_ids": [],
-    "due_at": "2027-11-12T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "nov 12, 2027"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Invoice from nov 5 2025",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Invoice from nov 5 2025",
-    "assignee_user_ids": [],
-    "due_at": null,
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [],
-    "ignored": []
-  },
-  {
-    "line": "Fix the sink at 12 Oak St tomorrow",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix the sink at 12 Oak St",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tomorrow"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix the sink at 12 with Dana",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix the sink with Dana",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T17:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "at 12"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink tomorrow morning",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tomorrow morning"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink friday afternoon at 2",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T19:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "friday afternoon at 2"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink tomorrow evening at 7",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T00:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tomorrow evening at 7"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink this morning",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T22:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "this morning"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink the day after tomorrow",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "the day after tomorrow"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink in an hour",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T16:30:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "in an hour"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink on the 3rd of december",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-12-03T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "on the 3rd of december"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink tonight at 8",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-12T01:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tonight at 8"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Fix sink before friday noon",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Fix sink",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-13T17:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "before friday noon"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Buy a 9 inch pipe",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Buy a 9 inch pipe",
-    "assignee_user_ids": [],
-    "due_at": null,
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [],
-    "ignored": []
-  },
-  {
-    "line": "Ask Sam about the 2 pm truck",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Ask Sam about the truck",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T19:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "2 pm"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Deliver tuesday to Dana",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Deliver to Dana",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-17T14:00:00.000Z",
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "tuesday"
-      ]
-    ],
-    "ignored": []
-  },
-  {
-    "line": "Move 3 to 4 pallets",
-    "now": "2026-11-11T15:30:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Move 3 to 4 pallets",
-    "assignee_user_ids": [],
-    "due_at": null,
-    "due_has_time": false,
-    "priority": null,
-    "label_ids": [],
-    "understood": [],
-    "ignored": []
-  },
-  {
-    "line": "Rappeler ce matin",
-    "now": "2026-11-11T12:00:00Z",
-    "timeZone": "America/Toronto",
-    "selfUserId": "00000000-0000-4000-8000-000000000001",
-    "members": [
-      {
-        "userId": "00000000-0000-4000-8000-000000000001",
-        "name": "Rehman Ahmad"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000002",
-        "name": "Sam Rivera"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000003",
-        "name": "Samantha Cho"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000004",
-        "name": "Mike Ross"
-      },
-      {
-        "userId": "00000000-0000-4000-8000-000000000005",
-        "name": "José Díaz"
-      }
-    ],
-    "labels": [
-      {
-        "id": "l1",
-        "name": "warranty"
-      },
-      {
-        "id": "l2",
-        "name": "boiler"
-      }
-    ],
-    "title": "Rappeler",
-    "assignee_user_ids": [],
-    "due_at": "2026-11-11T14:00:00.000Z",
-    "due_has_time": true,
-    "priority": null,
-    "label_ids": [],
-    "understood": [
-      [
-        "due",
-        "ce matin"
       ]
     ],
     "ignored": []
