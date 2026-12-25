@@ -11303,3 +11303,10 @@ Help opened the person's mail app with a block of workspace details already in i
 - **We reply by email, and write again when something broken is fixed.** The app never says how soon: a time we miss is worse than none.
 - **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
 - **Common questions are folded**, so all five fit on one screen.
+
+## D230 - each workspace has a daily budget for calling out (amends D42)
+
+The carrier allows us a fixed amount of outbound calling a day, and every workspace shares it.
+
+- **Each workspace has a daily budget for outbound calls, at most half the carrier's shared daily limit** (`DAILY_CALL_BUDGET_CENTS`). It is far above what a busy crew dials in a day.
+- **It is checked before dialing and never ends a call.** If the count itself fails, the call goes through. People can still call in.
