@@ -127,7 +127,8 @@ struct RegistrationSteps: View {
                     domain: .registration,
                     reason: rejected.rejection_reason,
                     submissionCount: rejected.submission_count,
-                    onGoToField: { focusField = $0 }
+                    onGoToField: { focusField = $0 },
+                    helpScope: scope
                 )
             } else if let campaign = registration.campaign, campaign.status == RegistrationStatus.suspended {
                 ReadOnlyLine(text("settingsMore.regSuspendedDetail"))

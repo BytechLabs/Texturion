@@ -123,6 +123,8 @@ private enum ThreadDetailSheet: Identifiable {
     case contactPanel
     case assignee
     case tags
+    /// Writing to us about the notice of this kind.
+    case report(String)
 
     var id: String {
         switch self {
@@ -130,6 +132,7 @@ private enum ThreadDetailSheet: Identifiable {
         case .contactPanel: "contact"
         case .assignee: "assignee"
         case .tags: "tags"
+        case .report: "report"
         }
     }
 }
@@ -803,6 +806,14 @@ private struct ThreadBody: View {
                             controller.setAssignee(userId)
                         }
                     }
+                case .report(let kind):
+                    SupportMessageSheet(
+                        repo: SettingsRepository(api: graph.api, sessionStore: graph.sessionStore),
+                        companyId: companyId,
+                        title: AppStrings.translate(appLocale, "thread.reportThis"),
+                        about: kind,
+                        showMessage: { AppRouter.shared.say($0) }
+                    )
                 case .tags:
                     TagManageSheet(
                         repo: controller.repo,
@@ -1546,31 +1557,9 @@ private struct ThreadBody: View {
         let actions: [BannerAction] = banner.map {
             bannerActions($0, fix: fix, detail: detail)
         } ?? []
-        // #253: assigned as a local for the same type-checker reason as
-        // `onScheduleSend` below — a @MainActor closure literal needs its
-        // contextual type, and this call site has exhausted the budget before.
-        // `detail.company_id` rather than a `companyId` of its own: this
-        // function has no such binding, and the conversation already carries
-        // the only workspace the report could possibly be about.
-        let reportCompanyId = detail.company_id
-        let companyName = controller.company?.name
-        let companyPlan = controller.company?.plan
+        // Assigned as a local for the same type-checker reason as `onScheduleSend` below.
         let reportBanner: @MainActor (ComposerBanner) -> Void = { banner in
-            let kind = bannerKind(banner)
-            guard let url = supportMailto(
-                companyId: reportCompanyId,
-                companyName: companyName,
-                plan: companyPlan,
-                appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-                // The SUBJECT stays English on purpose — it is the inbox's
-                // index, and one carrier suspension reported from Montreal and
-                // from Calgary has to arrive under one heading. The SITUATION
-                // is the sentence the reporter reads, so it is theirs.
-                subject: supportSubjectFor(kind),
-                situation: supportSituation(kind, appLocale),
-                recentErrors: DiagnosticsLog.recentLines()
-            ) else { return }
-            openURL(url)
+            detailSheet = .report(bannerKind(banner))
         }
         // #233: queue it instead of sending it. Withheld from a notes-only or
         // view-only member for the same reason the send path is — the API
