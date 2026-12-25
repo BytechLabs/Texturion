@@ -1,14 +1,27 @@
-/** Where an email link waits for a yes while somebody is already signed in. */
+import { z } from "zod";
+
+/** Where an email link for another account waits for a yes. */
 export const SWITCH_ACCOUNT_PATH = "/auth/switch-account";
 
-const LINK_PARAMS = ["type", "token_hash", "next"] as const;
+/** `__Host-`: only this origin can have set it. */
+export const HELD_SIGN_IN_COOKIE = "__Host-loonext-held-sign-in";
 
-/** The parts of an email link its confirmation reads, and nothing else. */
-export function emailLinkQuery(params: { get: (name: string) => string | null }): string {
-  const query = new URLSearchParams();
-  for (const name of LINK_PARAMS) {
-    const value = params.get(name);
-    if (value) query.set(name, value);
+export const HELD_SIGN_IN_SECONDS = 10 * 60;
+
+const heldSignInSchema = z.object({
+  refreshToken: z.string(),
+  /** Whose link it was. */
+  email: z.string(),
+  next: z.string(),
+});
+
+export type HeldSignIn = z.infer<typeof heldSignInSchema>;
+
+export function readHeldSignIn(cookie: string | undefined): HeldSignIn | null {
+  if (!cookie) return null;
+  try {
+    return heldSignInSchema.parse(JSON.parse(cookie));
+  } catch {
+    return null;
   }
-  return `?${query}`;
 }

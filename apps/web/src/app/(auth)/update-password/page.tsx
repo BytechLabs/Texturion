@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -39,27 +39,23 @@ function makeSchema(t: Translate) {
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
-/** The email's link carries its own proof, so it works in any browser. */
-function useEmailLink(): "none" | "checking" | "used" | "refused" {
-  const [link, setLink] = useState<"none" | "checking" | "used" | "refused">("checking");
-  const verifying = useRef<Promise<boolean>>(null);
+/**
+ * The email's link carries its own proof, so it works in any browser.
+ * /auth/confirm spends it and comes back here signed in, after asking when
+ * somebody else already is.
+ */
+function useEmailLink(): "none" | "checking" | "refused" {
+  const [link, setLink] = useState<"none" | "checking" | "refused">("checking");
 
   useEffect(() => {
-    let cancelled = false;
-    const tokenHash = new URLSearchParams(window.location.search).get("token_hash");
-    if (tokenHash === null && verifying.current === null) {
-      setLink("none");
+    const params = new URLSearchParams(window.location.search);
+    const tokenHash = params.get("token_hash");
+    if (tokenHash === null) {
+      setLink(params.get("link") === "expired" ? "refused" : "none");
       return;
     }
-    // Kept across React's second run of this effect: the proof works once.
-    verifying.current ??= getSupabaseBrowser()
-      .auth.verifyOtp({ type: "recovery", token_hash: tokenHash! })
-      .then(({ data }) => data.session !== null);
-    window.history.replaceState(null, "", window.location.pathname);
-    void verifying.current.then((signedIn) => {
-      if (!cancelled) setLink(signedIn ? "used" : "refused");
-    });
-    return () => { cancelled = true; };
+    const query = new URLSearchParams({ type: "recovery", token_hash: tokenHash });
+    window.location.replace(`/auth/confirm?${query}`);
   }, []);
 
   return link;
@@ -75,7 +71,7 @@ export default function UpdatePasswordPage() {
   /** Null until it is known whether their authenticator has to be asked first. */
   const [needsFactor, setNeedsFactor] = useState<boolean | null>(null);
 
-  const isSignedIn = link === "used" || (link === "none" && session === "ready");
+  const isSignedIn = link === "none" && session === "ready";
   useEffect(() => {
     if (!isSignedIn) return;
     void getSupabaseBrowser()

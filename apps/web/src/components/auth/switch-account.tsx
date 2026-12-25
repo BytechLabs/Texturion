@@ -10,32 +10,27 @@ import { endSessionOnThisDevice } from "@/lib/auth/end-session";
 import { readCompanyCookie } from "@/lib/company/cookie";
 
 /**
- * An email link opened in a browser where somebody is already signed in. The
- * link is only spent once they are signed out, so staying leaves it usable.
+ * An email link for one account, opened in a browser where another is signed
+ * in. /auth/confirm holds the link's session until this says yes.
  */
-export function SwitchAccount({
-  email,
-  linkHref,
-}: {
-  /** Who is signed in; null when that could not be read. */
-  email: string | null;
-  linkHref: string;
-}) {
+export function SwitchAccount({ email, linkEmail }: { email: string; linkEmail: string }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
 
-  async function openLink() {
+  async function switchAccount() {
     setBusy(true);
     try {
       const { error } = await endSessionOnThisDevice(readCompanyCookie());
       if (error) throw error;
+      const response = await fetch("/auth/confirm", { method: "POST" });
+      if (!response.ok) throw new Error(`Switching accounts answered ${response.status}`);
+      const { next } = (await response.json()) as { next: string };
+      // A full load, so nothing of the previous account stays in memory.
+      window.location.replace(next);
     } catch {
-      toast.error(t("shell.signOutFailed"));
+      toast.error(t("onboarding.switchAccountFailed"));
       setBusy(false);
-      return;
     }
-    // A full load, so nothing of the previous account stays in memory.
-    window.location.replace(linkHref);
   }
 
   return (
@@ -44,14 +39,13 @@ export function SwitchAccount({
         <h1 className="text-2xl font-semibold tracking-tight">
           {t("onboarding.switchAccountTitle")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {email
-            ? t("onboarding.switchAccountBody", { email })
-            : t("onboarding.switchAccountBodyNoEmail")}
+        <p className="text-sm break-words text-muted-foreground">
+          {t("onboarding.switchAccountLinkFor", { email: linkEmail })}
+          {email && ` ${t("onboarding.switchAccountSignedInAs", { email })}`}
         </p>
       </div>
       <div className="space-y-2">
-        <Button className="w-full" disabled={busy} onClick={() => void openLink()}>
+        <Button type="button" className="w-full" disabled={busy} onClick={() => void switchAccount()}>
           {busy ? t("shell.signingOut") : t("onboarding.switchAccountContinue")}
         </Button>
         <Button asChild variant="outline" className="w-full">

@@ -7,7 +7,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import UpdatePasswordPage from "./page";
 
 const auth = vi.hoisted(() => ({
-  verifyOtp: vi.fn(),
   updateUser: vi.fn(),
   mfa: { getAuthenticatorAssuranceLevel: vi.fn() },
 }));
@@ -70,19 +69,17 @@ it("asks for the authenticator before the password, which is refused without it"
   expect(router.replace).toHaveBeenCalledWith("/for-you");
 });
 
-it("uses the email's link once and takes it out of the address", async () => {
-  session.state = "signed-out";
-  auth.verifyOtp.mockResolvedValue({ data: { session: {} } });
+it("hands the email's link over to be opened, and shows no form for it", async () => {
+  const replace = vi.spyOn(window.location, "replace").mockImplementation(() => {});
   window.history.replaceState(null, "", "/update-password?token_hash=example");
   await open();
-  expect(auth.verifyOtp).toHaveBeenCalledExactlyOnceWith({ type: "recovery", token_hash: "example" });
-  expect(window.location.search).toBe("");
-  expect(screen.getByLabelText("New password")).toBeInstanceOf(HTMLInputElement);
+  expect(replace).toHaveBeenCalledWith("/auth/confirm?type=recovery&token_hash=example");
+  expect(screen.queryByLabelText("New password")).toBeNull();
+  replace.mockRestore();
 });
 
 it("never changes the signed-in person's password with a link that was refused", async () => {
-  auth.verifyOtp.mockResolvedValue({ data: { session: null } });
-  window.history.replaceState(null, "", "/update-password?token_hash=used");
+  window.history.replaceState(null, "", "/update-password?link=expired");
   await open();
   expect(screen.getByRole("heading").textContent).toBe("This link has expired");
   expect(screen.queryByLabelText("New password")).toBeNull();
