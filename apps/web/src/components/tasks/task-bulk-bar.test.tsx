@@ -46,6 +46,13 @@ it("selects every task on the page, and Cancel ends selecting", () => {
   expect(onSelectionChange).toHaveBeenLastCalledWith(null);
 });
 
+it("lies over the foot of the list", () => {
+  renderBar();
+  const bar = screen.getByText("1 selected").closest("[data-slot=selection-bar]");
+  expect(bar?.className).toContain("sticky bottom-2");
+  expect(bar?.className).toContain("order-last");
+});
+
 it("waits for something to be selected", () => {
   renderBar([]);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Mark done" }).disabled).toBe(true);
