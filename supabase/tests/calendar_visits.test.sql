@@ -8,7 +8,7 @@ declare
     p_company, p_user, 'google', p_watch || '@example.test', null, 'primary', 'Work', 'America/Toronto',
     'Y2lwaGVy', 'AAECAwQFBgcICQoL', 'v1', p_watch, 'resource', repeat('a', 64), now() + interval '6 days');
 begin
-  if v ->> 'outcome' <> 'connected' then raise exception 'could not connect: %', v; end if;
+  if v ->> 'outcome' is distinct from 'connected' then raise exception 'could not connect: %', v; end if;
   return (v ->> 'connection_id')::uuid;
 end $$;
 
@@ -65,7 +65,7 @@ begin
 
   -- Nothing booked: the due date is on its way and there are no visits.
   select action into v_action from public.calendar_outbox where connection_id = sams and task_id = task and state = 'queued';
-  if v_action is distinct from 'create' or pg_temp.todo(sams) <> '' then
+  if v_action is distinct from 'create' or pg_temp.todo(sams) is distinct from '' then
     raise exception 'the due date of a task nobody has booked is not going to the calendar: % / %', v_action, pg_temp.todo(sams);
   end if;
   perform pg_temp.settle(sams);
@@ -75,31 +75,31 @@ begin
   insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at) values
     (first_day, company, task, sam, now() + interval '2 days', now() + interval '2 days 4 hours'),
     (second_day, company, task, sam, now() + interval '3 days', now() + interval '3 days 4 hours');
-  if not pg_temp.due(sams) or pg_temp.todo(sams) <> 'create 1, create 2' then
+  if not pg_temp.due(sams) or pg_temp.todo(sams) is distinct from 'create 1, create 2' then
     raise exception 'booked days did not reach the calendar: %', pg_temp.todo(sams);
   end if;
-  if pg_temp.todo(hers) <> '' then raise exception 'a visit reached somebody who is not on it'; end if;
+  if pg_temp.todo(hers) is distinct from '' then raise exception 'a visit reached somebody who is not on it'; end if;
   if exists (select 1 from public.calendar_outbox where task_id = task and state in ('queued', 'leased')) then
     raise exception 'a booked task still sends its due date';
   end if;
   perform pg_temp.settle(sams);
-  if pg_temp.todo(sams) <> '' then raise exception 'visits were written twice: %', pg_temp.todo(sams); end if;
+  if pg_temp.todo(sams) is distinct from '' then raise exception 'visits were written twice: %', pg_temp.todo(sams); end if;
 
   -- Moved, renamed, given to somebody else.
   update public.task_schedule_blocks set starts_at = starts_at + interval '1 hour' where id = first_day;
-  if not pg_temp.due(sams) or pg_temp.todo(sams) <> 'update 1' then
+  if not pg_temp.due(sams) or pg_temp.todo(sams) is distinct from 'update 1' then
     raise exception 'a moved visit did not move: %', pg_temp.todo(sams);
   end if;
   perform pg_temp.settle(sams);
   update public.tasks set addr_street = '12 Oak Street' where id = task;
-  if not pg_temp.due(sams) or pg_temp.todo(sams) <> 'update 1, update 2' then
+  if not pg_temp.due(sams) or pg_temp.todo(sams) is distinct from 'update 1, update 2' then
     raise exception 'a new address did not reach the visits: %', pg_temp.todo(sams);
   end if;
   perform pg_temp.settle(sams);
   insert into public.task_assignees(company_id, task_id, user_id) values (company, task, owner_id);
   perform pg_temp.settle(hers);
   update public.task_schedule_blocks set assignee_id = owner_id where id = second_day;
-  if pg_temp.todo(sams) <> 'delete 2' or pg_temp.todo(hers) <> 'create 2' then
+  if pg_temp.todo(sams) is distinct from 'delete 2' or pg_temp.todo(hers) is distinct from 'create 2' then
     raise exception 'a visit that changed hands: % / %', pg_temp.todo(sams), pg_temp.todo(hers);
   end if;
   perform pg_temp.settle(sams);
@@ -107,28 +107,28 @@ begin
 
   -- Moved in the calendar: put back once. Our own write is not a change.
   if public.api_note_calendar_visit_changes(sams, jsonb_build_array(
-       jsonb_build_object('id', 'event-' || first_day, 'version', 'v1', 'removed', false))) <> 0 then
+       jsonb_build_object('id', 'event-' || first_day, 'version', 'v1', 'removed', false))) is distinct from 0 then
     raise exception 'our own write counted as a change';
   end if;
   if public.api_note_calendar_visit_changes(sams, jsonb_build_array(
-       jsonb_build_object('id', 'event-' || first_day, 'version', 'v2', 'removed', false))) <> 1
-     or not pg_temp.due(sams) or pg_temp.todo(sams) <> 'check 1' then
+       jsonb_build_object('id', 'event-' || first_day, 'version', 'v2', 'removed', false))) is distinct from 1
+     or not pg_temp.due(sams) or pg_temp.todo(sams) is distinct from 'check 1' then
     raise exception 'an event moved in the calendar was missed: %', pg_temp.todo(sams);
   end if;
 
   -- Deleted there: left alone until the visit changes.
   perform public.api_record_calendar_visit(event_id, provider_event_id, null, content_hash, starts_at, ends_at, true)
     from public.api_calendar_visit_changes(sams, 10);
-  if pg_temp.todo(sams) <> '' then raise exception 'a deleted event came straight back'; end if;
+  if pg_temp.todo(sams) is distinct from '' then raise exception 'a deleted event came straight back'; end if;
   update public.task_schedule_blocks set starts_at = starts_at + interval '1 hour' where id = first_day;
-  if pg_temp.todo(sams) <> 'replace 1' then
+  if pg_temp.todo(sams) is distinct from 'replace 1' then
     raise exception 'a changed visit stayed deleted: %', pg_temp.todo(sams);
   end if;
   perform pg_temp.settle(sams);
 
   -- An answer that never came back is asked for again under the same id.
   update public.calendar_visit_events set provider_event_id = null, sent_hash = null where booking_id = first_day;
-  if pg_temp.todo(sams) <> 'recover 1' then raise exception 'a lost create: %', pg_temp.todo(sams); end if;
+  if pg_temp.todo(sams) is distinct from 'recover 1' then raise exception 'a lost create: %', pg_temp.todo(sams); end if;
   perform pg_temp.settle(sams);
 
   -- Finished: visits still to come go, past ones stay.
@@ -136,7 +136,7 @@ begin
    where id = first_day;
   perform pg_temp.settle(sams);
   update public.tasks set done_at = now() where id = task;
-  if pg_temp.todo(sams) <> '' or pg_temp.todo(hers) <> 'delete 2' then
+  if pg_temp.todo(sams) is distinct from '' or pg_temp.todo(hers) is distinct from 'delete 2' then
     raise exception 'a finished task: % / %', pg_temp.todo(sams), pg_temp.todo(hers);
   end if;
   update public.tasks set done_at = null where id = task;
@@ -144,7 +144,7 @@ begin
   -- Taken off the schedule: the due date comes back.
   delete from public.task_schedule_blocks where id = first_day;
   select action into v_action from public.calendar_outbox where connection_id = sams and task_id = task and state = 'queued';
-  if pg_temp.todo(sams) <> 'delete 1' or v_action is distinct from 'create' then
+  if pg_temp.todo(sams) is distinct from 'delete 1' or v_action is distinct from 'create' then
     raise exception 'an unbooked task: % / %', pg_temp.todo(sams), v_action;
   end if;
   perform pg_temp.settle(sams);
@@ -163,7 +163,7 @@ begin
   -- Disconnecting waits for the visits to be taken out.
   perform public.api_revoke_calendar_connection(company, owner_id, hers);
   update public.webhook_subscriptions set status = 'revoked', revoked_at = now() where connection_id = hers;
-  if public.calendar_finalize_disconnected_connection(hers) or pg_temp.todo(hers) <> 'delete 2' then
+  if public.calendar_finalize_disconnected_connection(hers) or pg_temp.todo(hers) is distinct from 'delete 2' then
     raise exception 'a calendar let go of its key with visits still in it: %', pg_temp.todo(hers);
   end if;
   select * into v_claim from public.api_claim_calendar_visit_syncs('one', 1, 60);
