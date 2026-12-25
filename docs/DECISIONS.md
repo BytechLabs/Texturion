@@ -11301,6 +11301,18 @@ Help opened the person's mail app with a block of workspace details already in i
 - **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
 - **Common questions are folded**, so all five fit on one screen.
 
+## D216 - your account is one page, with your own language (amends D125, #245)
+
+Settings had a Profile page and an Account page, and nothing in either name said which one held the password, the theme or the calendar. Only Android let a person pick their own language.
+
+- **One page, Account, in four parts**: profile, signing in, calendar, and leaving. Links to the old Profile page open it.
+- **Your language is yours, on all three apps.** It changes what you see and nothing a customer gets, and it follows you to your other devices. Until you choose, the app follows the phone or the browser.
+- **Signing in is one row each for email, password and two-factor.** A form opens when its button is pressed, and only one at a time.
+- **A new calendar link asks first**, because it stops the one a calendar is already using.
+- **"Your calendar last checked" is only ever the person's calendar.** The apps open a new link once themselves to see that it works, and that look is left out.
+- **Deleting an account asks for a word in the language the person reads.**
+- **The theme is a list instead of three buttons in large text on Android**, where three words don't fit side by side.
+
 ## D217 - moving a visit moves it, with its whole crew (amends D180, D182)
 
 Opening a booked visit and pressing another day booked both days, and pressing another person sent both people. The old day had to be pressed off as well. A visit with two people was two bookings, moved one at a time. A visit that ended with the work unfinished never came back to the list to book, and nothing could be booked more than two weeks ahead.

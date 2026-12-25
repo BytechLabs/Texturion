@@ -34,7 +34,7 @@ enum SettingsGroup: String, CaseIterable, Identifiable {
         case .messages: ["hours", "templates"]
         case .phone: ["numbers", "calling", "blockedNumbers"]
         case .billing: ["usage", "billing", "payments"]
-        case .you: ["notifications", "profile", "account", "devices"]
+        case .you: ["notifications", "account", "devices"]
         case .developers: ["webhooks", "apiKeys"]
         case .support: ["history", "help", "whatsNew"]
         }
@@ -57,7 +57,7 @@ extension SettingsSection {
         case .payments: "payments"
         case .notifications: "notifications"
         case .ai: "ai"
-        case .profile: "profile"
+        case .account: "account"
         case .devices: "devices"
         case .auditLog: "history"
         case .help: "help"

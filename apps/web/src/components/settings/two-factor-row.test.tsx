@@ -5,16 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { MfaState } from "@/lib/api/mfa";
-import { TwoFactorCard } from "./two-factor-card";
+import { TwoFactorRow } from "./two-factor-row";
 
 /**
- * #314 — the two-factor card.
- *
- * The issue's devil's advocate is right that the real risk is lockout, not
- * friction, so what these pin is the anti-lockout copy: that somebody with no
- * recovery codes left is told to fix it rather than shown a statistic, and
- * that the not-enrolled state says what the setup actually involves before
- * asking for a commitment.
+ * #314 — the two-factor row. The real risk is lockout, not friction, so somebody
+ * with no recovery codes left is told to fix it rather than shown a statistic.
  */
 
 let state: MfaState = {
@@ -34,22 +29,14 @@ vi.mock("@/lib/supabase/browser", () => ({
 }));
 
 
-const render = () => renderToStaticMarkup(<TwoFactorCard />);
+const render = () => renderToStaticMarkup(<TwoFactorRow />);
 
-describe(TwoFactorCard, () => {
-  it("says what a stolen password actually costs, not that MFA is best practice", () => {
-    state = { ...state, enrolled: false };
-    // The reason to turn this on is specific to this product: somebody texting
-    // your customers as you. Generic security copy gets skipped.
-    expect(render()).toContain("texting your customers as you");
-  });
-
-  it("tells somebody what setup involves before asking them to start", () => {
+describe("the two-factor row", () => {
+  it("says what it protects against before asking somebody to start", () => {
     state = { ...state, enrolled: false };
     const html = render();
-    expect(html).toContain("authenticator app");
-    // And that backup codes are coming — the thing that makes it safe to do.
-    expect(html).toContain("backup codes");
+    expect(html).toContain("a stolen password isn&#x27;t enough");
+    expect(html).toContain("Use an authenticator app");
   });
 
   it("shows how many recovery codes are left once enrolled", () => {
@@ -96,7 +83,7 @@ describe(TwoFactorCard, () => {
  * that cannot do WebAuthn must not be offered a button that opens nothing, and
  * Safari on an old iPad in a work van is a real device.
  */
-describe("TwoFactorCard — passkeys (#473)", () => {
+describe("passkeys (#473)", () => {
   function withWebAuthn<T>(body: () => T): T {
     const had = "window" in globalThis;
     // Only what the card actually feature-tests. A fuller fake would be a fake
@@ -115,11 +102,8 @@ describe("TwoFactorCard — passkeys (#473)", () => {
   it("offers no passkey button where the browser cannot do it", () => {
     state = { factors: [], enrolled: false, recovery_codes_remaining: 0, aal: "aal1" };
     const html = render();
-    expect(html).not.toContain("Use a passkey");
-    // And the authenticator path is still fully explained, not reduced to a
-    // fallback nobody was told about.
-    expect(html).toContain("authenticator app");
-    expect(html).toContain("backup codes");
+    expect(html).not.toContain("passkey");
+    expect(html).toContain("Use an authenticator app");
   });
 
   it("leads with the passkey where the browser can, and still offers the app", () => {
@@ -127,10 +111,7 @@ describe("TwoFactorCard — passkeys (#473)", () => {
     const html = withWebAuthn(render);
     expect(html).toContain("Use a passkey");
     expect(html).toContain("Use an authenticator app");
-    // The reason, in the reader's terms: no typing, and it does not leave the
-    // device. Plus the promise that makes it safe to do at all.
     expect(html).toContain("face, fingerprint or screen lock");
-    expect(html).toContain("backup codes");
   });
 
   it("names a passkey as what is on, rather than saying authenticator app", () => {
@@ -241,7 +222,7 @@ describe("TwoFactorCard — passkeys (#473)", () => {
     // leave one factor behind, which would be two-factor still on after somebody
     // was told it was off.
     const source = readFileSync(
-      join(import.meta.dirname, "two-factor-card.tsx"),
+      join(import.meta.dirname, "two-factor-row.tsx"),
       "utf8",
     );
     const turnOff = source.slice(source.indexOf("async function turnOff"));
