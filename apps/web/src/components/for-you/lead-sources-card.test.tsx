@@ -71,7 +71,7 @@ describe("#301 where your customers come from", () => {
     reportRef.current = report();
     render(<LeadSourcesCard />);
     expect(screen.getByText(/most of the work you can account for/i).textContent)
-      .toMatch(/Truck — 30 of 40/);
+      .toMatch(/Truck, 30 of 40/);
   });
 
   it("LC-2: the unknowns are a row in the same list, not a footnote", () => {
@@ -137,7 +137,7 @@ describe("#301 where your customers come from", () => {
     // And it can carry the headline, because "most of your work came from your
     // website" is exactly the sentence #232 exists to be able to say.
     expect(screen.getByText(/most of the work you can account for/i).textContent)
-      .toMatch(/your website — 45 of 85/);
+      .toMatch(/your website, 45 of 85/);
   });
 
   it("LC-9: a website-only workspace is not told to go set sources up", () => {

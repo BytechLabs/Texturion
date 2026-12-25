@@ -58,7 +58,7 @@ export const CONTACT_IMPORT_CONSENT_REQUIRED =
  */
 export const CONTACT_IMPORT_CONSENT_REFUSED_NOTE =
   "Some of these customers have already asked this business to stop texting " +
-  "them. They were imported and their opt-out still stands — your consent " +
+  "them. They were imported and their opt-out still stands. Your consent " +
   "statement was not recorded against them.";
 
 /**
@@ -327,8 +327,8 @@ export function contactImportUndeclaredColumnsMessage(
   return (
     `file: ${undeclared.map(namedColumn).join(", ")} ` +
     `${one ? "was" : "were"} not declared. This import does not guess what a ` +
-    "column means — a do-not-contact column read as nothing texts somebody who " +
-    "asked this business to stop — so every one of the " +
+    "column means. A do-not-contact column read as nothing texts somebody who " +
+    "asked this business to stop, so every one of the " +
     `${totalColumns} column${totalColumns === 1 ? "" : "s"} in this file has to ` +
     "be either mapped to a contact field or explicitly ignored by somebody who " +
     `can see its values. Send one \`${CONTACT_IMPORT_COLUMN_FIELD}\` field per ` +
@@ -367,7 +367,7 @@ export function contactImportUndeclaredColumnsReference(
  */
 export function contactImportColumnMismatchMessage(detail: string): string {
   return (
-    `file: the column declaration does not describe this file — ${detail}. ` +
+    `file: the column declaration does not describe this file: ${detail}. ` +
     "Nothing was imported. Read the header row of the file being uploaded and " +
     `send one \`${CONTACT_IMPORT_COLUMN_FIELD}\` per column, by index.`
   );
@@ -554,7 +554,7 @@ export function contactImportUndeclaredPropertiesMessage(
     `file: ${shown.map((property) => `\`${property}\``).join(", ")}` +
     `${more > 0 ? `, and ${more} more` : ""} ` +
     `${one ? "is a property" : "are properties"} on these cards that this ` +
-    "import does not read — a name with a `;` in it is a PARAMETER on that " +
+    "import does not read. A name with a `;` in it is a PARAMETER on that " +
     "property, which is free text of its own. A `CATEGORIES:DNC`, a `NOTE` " +
     "saying they asked us to stop, and a label like `X-ABLabel=DO NOT CALL` " +
     "are the places a .vcf says do-not-text, so a property read as nothing " +
@@ -571,7 +571,7 @@ export function contactImportUndeclaredPropertiesMessage(
     // how a phone's address book carries one: there is nowhere else to type it.
     "Name, phone and version are not in that list because this import does " +
     "read them. Whatever a card puts in its name arrives as the contact's " +
-    "name — so `DO NOT CALL - asked us to stop` typed there is on screen " +
+    "name, so `DO NOT CALL - asked us to stop` typed there is on screen " +
     "beside every message to them, before anybody sends one. " +
     "Nothing was imported."
   );
@@ -743,7 +743,7 @@ export function contactImportValueCeilingNote(
 export function contactImportUnterminatedQuoteMessage(line: number): string {
   return (
     `file: a quoted value opened on line ${line} and is never closed, so ` +
-    "everything after it reads as part of that one value — the rows below it " +
+    "everything after it reads as part of that one value. The rows below it " +
     "would not be imported, and would not be reported as skipped either. Close " +
     'the quote (a literal quote inside a quoted value is doubled: "") and ' +
     "import again. Nothing was imported."
@@ -762,7 +762,7 @@ export function contactImportUnterminatedQuoteMessage(line: number): string {
 export function contactImportVCardMergedCardMessage(line: number): string {
   return (
     `file: line ${line} starts with a space, and in a .vcf a line beginning ` +
-    "with a space continues the line above it — so this card's BEGIN or END " +
+    "with a space continues the line above it, so this card's BEGIN or END " +
     "reads as part of the previous card instead of ending it. Two contacts " +
     "would be imported as one: the first card's name with the second card's " +
     "phone number. Delete the space at the start of that line and import " +
@@ -781,7 +781,7 @@ export function contactImportVCardMergedCardMessage(line: number): string {
 export function contactImportVCardNamelessPropertyMessage(line: number): string {
   return (
     `file: line ${line} has no property name before its colon, so there is ` +
-    "nothing to ask you about it — every other unread line in a .vcf can be " +
+    "nothing to ask you about it. Every other unread line in a .vcf can be " +
     "declared as ignored or as do-not-text, and this one cannot be named. It " +
     "is skipped by every reader, which means anything it says (including not " +
     "to text somebody) goes unread. Give the line a property name or remove " +
@@ -803,7 +803,7 @@ export function contactImportVCardNamelessPropertyMessage(line: number): string 
  * here the same way, and what they have in common is exactly what breaks.
  */
 export const CONTACT_IMPORT_UNREADABLE_ENCODING =
-  "file: this is not a UTF-8 text file — it still carries the zero bytes a " +
+  "file: this is not a UTF-8 text file. It still carries the zero bytes a " +
   'UTF-16 save leaves behind (Excel\'s "Unicode Text", or a spreadsheet saved ' +
   "under a .csv name). Re-save it as CSV UTF-8 and import again. Nothing was " +
   "imported.";

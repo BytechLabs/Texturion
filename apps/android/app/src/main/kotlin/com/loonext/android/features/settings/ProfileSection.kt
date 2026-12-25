@@ -419,6 +419,22 @@ private fun ChangePasswordBlock(scope: SettingsScope, authClient: SettingsAuthCl
         return
     }
 
+    suspend fun emailCode() {
+        try {
+            val session = scope.graph.api.freshSession()
+            if (session != null) {
+                authClient.requestReauthenticationNonce(session.accessToken, locale)
+                nonce = ""
+                nonceNeeded = true
+                error = null
+            } else {
+                error = AppStrings.translate(locale, "settingsMore.signedOut")
+            }
+        } catch (cause: Exception) {
+            error = cause.userMessage(locale)
+        }
+    }
+
     fun submit() {
         if (password.length < 8) {
             error = AppStrings.translate(locale, "settingsMore.passwordTooShort")
@@ -455,19 +471,13 @@ private fun ChangePasswordBlock(scope: SettingsScope, authClient: SettingsAuthCl
                 if (cause.code == REAUTHENTICATION_NEEDED && !nonceNeeded) {
                     // Stale session: GoTrue wants a fresh proof. Email the
                     // one-time code, then retry the same change with it.
-                    try {
-                        val session = scope.graph.api.freshSession()
-                        if (session != null) {
-                            authClient.requestReauthenticationNonce(session.accessToken, locale)
-                            nonceNeeded = true
-                            error = null
-                        } else {
-                            error = AppStrings.translate(locale, "settingsMore.signedOut")
-                        }
-                    } catch (nonceCause: Exception) {
-                        error = nonceCause.userMessage(locale)
-                    }
+                    emailCode()
                 } else {
+                    if (cause.code == "same_password") {
+                        // GoTrue spent the code on this attempt, so the next one asks for another.
+                        nonce = ""
+                        nonceNeeded = false
+                    }
                     error = cause.userMessage(locale)
                 }
             } catch (cause: Exception) {
@@ -518,6 +528,21 @@ private fun ChangePasswordBlock(scope: SettingsScope, authClient: SettingsAuthCl
             Text(
                 if (saving) t("common.saving") else t("settingsMore.savePassword"),
             )
+        }
+        if (nonceNeeded) {
+            SecondaryButton(
+                onClick = {
+                    saving = true
+                    coroutines.launch {
+                        emailCode()
+                        saving = false
+                    }
+                },
+                enabled = !saving,
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                Text(t("auth.codeResend"))
+            }
         }
     }
 }

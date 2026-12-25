@@ -53,7 +53,7 @@ Team invitations use Supabase Auth to create the verification link and Resend
 to deliver the message. As verified on November 19, 2026, production Supabase
 Auth allows 30 emails per hour project-wide through custom SMTP for messages it
 sends directly, such as signup confirmation and password reset. The production
-email token expiry is one hour. The local SMTP allowance is two emails per hour
+email token expiry is 10 minutes, set in `supabase/config.toml`. The local SMTP allowance is two emails per hour
 when enabled. [Supabase Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits)
 
 The Worker limits bursts to six attempts per minute per workspace and inviter.
