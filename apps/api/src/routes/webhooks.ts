@@ -263,6 +263,11 @@ webhooksRoutes.patch("/webhooks/:id", requireCapability("settings.manage"), asyn
   const isRepaired =
     body.url !== undefined && body.url !== before.url && before.disabled_reason !== null;
   const active = body.active ?? (isRepaired ? true : undefined);
+  if (active) {
+    // An address can be older than the rule that refuses it.
+    const rejected = rejectUrl(c, env, body.url ?? before.url);
+    if (rejected) return rejected;
+  }
   if (active !== undefined) {
     patch.active = active;
     if (active) {
@@ -350,11 +355,17 @@ webhooksRoutes.post(
     const db = getDb(env);
     const companyId = c.get("companyId");
     const secret = mintSecret();
+    const sealed = await sealSigningSecret(env, { companyId, endpointId: id }, secret);
 
     const updated = unwrap<unknown>(
       await db
         .from("webhook_endpoints")
-        .update(await sealSigningSecret(env, { companyId, endpointId: id }, secret))
+        .update({
+          secret: sealed.secret,
+          secret_ciphertext: sealed.secret_ciphertext,
+          secret_iv: sealed.secret_iv,
+          secret_key_version: sealed.secret_key_version,
+        })
         .eq("company_id", companyId)
         .eq("id", id)
         .select(ENDPOINT_COLUMNS)

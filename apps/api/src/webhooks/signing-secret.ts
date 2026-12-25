@@ -54,30 +54,51 @@ export async function openSigningSecret(
   );
 }
 
+type SecretRow = StoredSigningSecret & { id: string; company_id: string };
+
 /** Seals secrets stored before there was a key, and reseals those under a retired one. */
 export async function sealStoredSecrets(env: Env, db: SupabaseClient): Promise<number> {
   const keyring = credentialKeyring(env);
   if (!keyring) return 0;
-  const { data, error } = await db
-    .from("webhook_endpoints")
-    .select(`id,company_id,${SIGNING_SECRET_COLUMNS}`)
-    .or(`secret.not.is.null,secret_key_version.neq."${keyring.activeVersion}"`)
-    .limit(SEAL_BATCH);
-  if (error) throw new Error(`webhook secrets to seal could not be read: ${error.message}`);
+  const columns = `id,company_id,${SIGNING_SECRET_COLUMNS}`;
+  const reads = await Promise.all([
+    db.from("webhook_endpoints").select(columns).not("secret", "is", null).limit(SEAL_BATCH),
+    db.from("webhook_endpoints").select(columns).neq("secret_key_version", keyring.activeVersion).limit(SEAL_BATCH),
+  ]);
 
-  const rows = (data ?? []) as unknown as (StoredSigningSecret & { id: string; company_id: string })[];
-  for (const row of rows) {
-    const sealed = await sealSigningSecret(
-      env,
-      { companyId: row.company_id, endpointId: row.id },
-      await openSigningSecret(env, row),
-    );
-    const update = db.from("webhook_endpoints").update(sealed).eq("id", row.id);
-    // A secret replaced since the read above no longer matches, and is left alone.
-    const { error: sealError } = await (row.secret_ciphertext
-      ? update.eq("secret_ciphertext", row.secret_ciphertext)
-      : update.not("secret", "is", null));
-    if (sealError) throw new Error(`webhook secret could not be sealed for ${row.id}: ${sealError.message}`);
+  const failures: unknown[] = [];
+  let sealed = 0;
+  for (const { data, error } of reads) {
+    if (error) throw new Error(`webhook secrets to seal could not be read: ${error.message}`);
+    for (const row of data as unknown as SecretRow[]) {
+      try {
+        await sealStoredSecret(env, db, row);
+        sealed += 1;
+      } catch (error_) {
+        // One secret whose key is gone must not keep the others waiting.
+        failures.push(error_);
+      }
+    }
   }
-  return rows.length;
+  if (failures.length > 0) throw new AggregateError(failures, "webhook secrets could not be sealed");
+  return sealed;
+}
+
+async function sealStoredSecret(env: Env, db: SupabaseClient, row: SecretRow): Promise<void> {
+  const sealed = await sealSigningSecret(
+    env,
+    { companyId: row.company_id, endpointId: row.id },
+    await openSigningSecret(env, row),
+  );
+  const update = db.from("webhook_endpoints").update({
+    secret: sealed.secret,
+    secret_ciphertext: sealed.secret_ciphertext,
+    secret_iv: sealed.secret_iv,
+    secret_key_version: sealed.secret_key_version,
+  }).eq("id", row.id);
+  // A secret replaced since the read above no longer matches, and is left alone.
+  const { error } = await (row.secret_ciphertext
+    ? update.eq("secret_ciphertext", row.secret_ciphertext)
+    : update.not("secret", "is", null));
+  if (error) throw new Error(`webhook secret could not be sealed for ${row.id}: ${error.message}`);
 }

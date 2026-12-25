@@ -304,6 +304,13 @@ private struct ConnectionCard: View {
 
     private var name: String { endpoint.description ?? endpoint.url }
 
+    /// The rule an address broke, when that is why we stopped. Only a new address fixes it.
+    private var refusedAddressKey: String? {
+        guard !endpoint.active, let reason = endpoint.disabled_reason,
+              reason.hasPrefix("webhooks.urlError.") else { return nil }
+        return reason
+    }
+
     private func words(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
     }
@@ -377,7 +384,7 @@ private struct ConnectionCard: View {
             ReadOnlyLine(words("webhooks.failingBody"))
         case .stopped:
             StatusPill(label: words("webhooks.statusStopped"), tone: .bad)
-            ReadOnlyLine(words("webhooks.stoppedBody"))
+            ReadOnlyLine(words(refusedAddressKey ?? "webhooks.stoppedBody"))
         }
     }
 
@@ -386,15 +393,17 @@ private struct ConnectionCard: View {
             Button(words("webhooks.editAction"), action: onEdit)
                 .buttonStyle(.secondary)
                 .controlSize(.small)
-            if !endpoint.active {
+            if !endpoint.active && refusedAddressKey == nil {
                 Button(words("webhooks.resumeAction")) { setActive(true) }
                     .buttonStyle(.secondary)
                     .controlSize(.small)
             }
-            Button(words(isTesting ? "webhooks.testSending" : "webhooks.testAction"), action: sendTest)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(isTesting)
+            if refusedAddressKey == nil {
+                Button(words(isTesting ? "webhooks.testSending" : "webhooks.testAction"), action: sendTest)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .disabled(isTesting)
+            }
         }
     }
 

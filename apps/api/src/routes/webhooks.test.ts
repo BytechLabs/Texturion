@@ -272,6 +272,23 @@ describe("PATCH /v1/webhooks/:id", () => {
     expect(patch.active === true && patch.consecutive_failures === 0).toBe(turnsOn);
   });
 
+  it("doesn't turn an address back on that the rules no longer allow", async () => {
+    const sb = stubWithRole("owner");
+    sb.on("GET", "/rest/v1/webhook_endpoints", () => [
+      endpointRow({ url: "https://hooks.example.com:8443/in", active: false }),
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await token(), `/v1/webhooks/${ENDPOINT_ID}`, {
+      companyId: COMPANY_ID,
+      method: "PATCH",
+      body: { active: true },
+    });
+    expect(res.status).toBe(422);
+    expect((await res.json<{ error: { message: string } }>()).error.message).toBe("webhooks.urlError.otherPort");
+    expect(sb.find("PATCH", "/rest/v1/webhook_endpoints")).toHaveLength(0);
+  });
+
   it("stores an emptied name as no name", async () => {
     const sb = stubWithRole("owner");
     sb.on("GET", "/rest/v1/webhook_endpoints", () => [endpointRow()]);

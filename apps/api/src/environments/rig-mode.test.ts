@@ -17,7 +17,6 @@ import type { SupabaseStub } from '../test/routes-harness';
 import {
   OWNED_A,
   OWNED_B,
-  RIG_ROBOT_ORIGIN,
   RIG_SUPABASE_URL,
   RIG_TELNYX_API_BASE,
   rigEnv,
@@ -284,8 +283,11 @@ describe("live Stripe events on the rig", () => {
 });
 
 describe("customer webhooks on the rig", () => {
+  // The webhook URL rule refuses the rig's private names, so the robot has a public one.
+  const ROBOT = "https://robot-hooks.example.com";
+  const env = getEnv(rigEnv({ RIG_ROBOT_WEBHOOK_ORIGIN: ROBOT }));
+
   function world(url: string): { sb: SupabaseStub; posted: string[] } {
-    const env = getEnv(rigEnv());
     const sb = supabaseStub(env);
     sb.on("POST", "/rest/v1/rpc/api_claim_webhook_deliveries", () => [
       {
@@ -313,7 +315,6 @@ describe("customer webhooks on the rig", () => {
 
   it("go nowhere but the robot", async () => {
     const { sb, posted } = world("https://hooks.example.com/loonext");
-    const env = getEnv(rigEnv());
     const result = await deliverWebhookBatch(getDb(env), env);
     expect(posted).toEqual([]);
     expect(result).toMatchObject({ delivered: 0, failed: 1 });
@@ -322,10 +323,9 @@ describe("customer webhooks on the rig", () => {
   });
 
   it("reach the robot", async () => {
-    const { posted } = world(`${RIG_ROBOT_ORIGIN}/hooks/qa-w`);
-    const env = getEnv(rigEnv());
+    const { posted } = world(`${ROBOT}/hooks/qa-w`);
     const result = await deliverWebhookBatch(getDb(env), env);
-    expect(posted).toEqual([`${RIG_ROBOT_ORIGIN}/hooks/qa-w`]);
+    expect(posted).toEqual([`${ROBOT}/hooks/qa-w`]);
     expect(result).toMatchObject({ delivered: 1 });
   });
 });

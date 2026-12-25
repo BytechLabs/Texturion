@@ -75,6 +75,13 @@ function healthOf(endpoint: WebhookEndpoint): Health {
   return endpoint.last_success_at ? "healthy" : "never";
 }
 
+/** The rule an address broke, when that is why we stopped. Only a new address fixes it. */
+function refusedAddressKey(endpoint: WebhookEndpoint): MessageKey | null {
+  return !endpoint.active && endpoint.disabled_reason?.startsWith("webhooks.urlError.")
+    ? (endpoint.disabled_reason as MessageKey)
+    : null;
+}
+
 function toastProblem(error: unknown, t: Translate) {
   if (!(error instanceof ApiError)) {
     toast.error(t("appShell.saveFailed"));
@@ -294,6 +301,7 @@ function ConnectionCard({
 
   const health = healthOf(endpoint);
   const problem = PROBLEM_LABEL[health];
+  const refusedAddress = refusedAddressKey(endpoint);
   const name = endpoint.description ?? endpoint.url;
   const onError = (error: unknown) => toastProblem(error, t);
 
@@ -372,7 +380,7 @@ function ConnectionCard({
 
         {(health === "stopped" || health === "failing") && (
           <p className="text-sm text-muted-foreground">
-            {t(health === "stopped" ? "webhooks.stoppedBody" : "webhooks.failingBody")}
+            {t(refusedAddress ?? (health === "stopped" ? "webhooks.stoppedBody" : "webhooks.failingBody"))}
           </p>
         )}
 
@@ -380,7 +388,7 @@ function ConnectionCard({
           <Button type="button" variant="outline" size="sm" onClick={onEdit}>
             {t("webhooks.editAction")}
           </Button>
-          {!endpoint.active && (
+          {!endpoint.active && !refusedAddress && (
             <Button
               type="button"
               variant="outline"
@@ -391,16 +399,18 @@ function ConnectionCard({
               {t("webhooks.resumeAction")}
             </Button>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={runTest}
-            disabled={test.isPending}
-          >
-            <Send className="size-4" aria-hidden />
-            {test.isPending ? t("webhooks.testSending") : t("webhooks.testAction")}
-          </Button>
+          {!refusedAddress && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={runTest}
+              disabled={test.isPending}
+            >
+              <Send className="size-4" aria-hidden />
+              {test.isPending ? t("webhooks.testSending") : t("webhooks.testAction")}
+            </Button>
+          )}
         </div>
 
         {showsDeliveries && (

@@ -107,6 +107,16 @@ class DeveloperPagesTest {
     }
 
     @Test
+    fun `an address a rule refuses says which one, and offers only a new address`() {
+        val refused = connection(id = "w3", active = false, stopped = true)
+            .replace("webhooks.disabled.tooManyFailures", "webhooks.urlError.otherPort")
+        showConnections(refused)
+        waitForText("The address can't include a port number, like :8443. Use the standard https address.")
+        compose.onNodeWithText("Edit").assertIsDisplayed()
+        for (action in listOf("Turn back on", "Send a test")) compose.onNodeWithText(action).assertDoesNotExist()
+    }
+
+    @Test
     fun `a new connection can send only what was picked`() {
         server.answer(
             "POST /v1/webhooks",

@@ -17,6 +17,12 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
     "disabled_reason":"webhooks.disabled.tooManyFailures"}
     """
 
+    private let refused = """
+    {"id":"w3","url":"https://office.example.com:8443/in","description":"Office tool",\
+    "events":["task.created"],"active":false,"consecutive_failures":0,\
+    "disabled_reason":"webhooks.urlError.otherPort"}
+    """
+
     func testApiKeysInBothThemes() async throws {
         let keys = """
         {"cap":10,"live":1,"keys":[{"id":"k1","name":"Zapier","token_prefix":"lnx_4f2a91c0",\
@@ -29,7 +35,7 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
     }
 
     func testConnectionsInBothThemes() async throws {
-        let endpoints = "{\"cap\":5,\"endpoints\":[\(accounting),\(stopped)]}"
+        let endpoints = "{\"cap\":5,\"endpoints\":[\(accounting),\(stopped),\(refused)]}"
         try await picture("connections", route: "GET /v1/webhooks", answer: endpoints) { WebhooksSectionView(scope: $0) }
         try await picture("connections can't load", route: "GET /v1/webhooks") { WebhooksSectionView(scope: $0) }
     }

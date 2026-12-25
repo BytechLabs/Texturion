@@ -97,6 +97,10 @@ private fun healthOf(endpoint: WebhookEndpoint): Health = when {
     else -> Health.NEVER
 }
 
+/** The rule an address broke, when that is why we stopped. Only a new address fixes it. */
+private fun refusedAddressKey(endpoint: WebhookEndpoint): String? =
+    endpoint.disabledReason?.takeIf { !endpoint.active && it.startsWith("webhooks.urlError.") }
+
 /** Mirrors `webhookEventLabelKey` in packages/shared. */
 private fun eventLabelKey(type: String): String {
     val camel = Regex("""\.(\w)""").replace(type) { it.groupValues[1].uppercase() }
@@ -336,6 +340,7 @@ private fun ConnectionCard(
 
     val name = endpoint.description ?: endpoint.url
     val health = healthOf(endpoint)
+    val refusedAddress = refusedAddressKey(endpoint)
 
     fun run(work: suspend () -> Unit) {
         coroutineScope.launch {
@@ -380,18 +385,20 @@ private fun ConnectionCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        HealthNote(health, endpoint.lastSuccessAt)
+        HealthNote(health, endpoint.lastSuccessAt, refusedAddress)
 
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton(onClick = onEdit, compact = true) { Text(t("webhooks.editAction")) }
-                if (!endpoint.active) {
+                if (!endpoint.active && refusedAddress == null) {
                     SecondaryButton(onClick = { setActive(true) }, compact = true) {
                         Text(t("webhooks.resumeAction"))
                     }
                 }
-                SecondaryButton(onClick = ::sendTest, enabled = !isTesting, compact = true) {
-                    Text(t(if (isTesting) "webhooks.testSending" else "webhooks.testAction"))
+                if (refusedAddress == null) {
+                    SecondaryButton(onClick = ::sendTest, enabled = !isTesting, compact = true) {
+                        Text(t(if (isTesting) "webhooks.testSending" else "webhooks.testAction"))
+                    }
                 }
             }
             ConnectionMenu(name = name, isActive = endpoint.active) { action ->
@@ -441,7 +448,7 @@ private fun ConnectionCard(
 
 /** A label only when something is wrong; a working connection says when it last delivered. */
 @Composable
-private fun HealthNote(health: Health, lastSuccessAt: String?) {
+private fun HealthNote(health: Health, lastSuccessAt: String?, refusedAddress: String?) {
     val below = Modifier.padding(top = 8.dp)
     when (health) {
         Health.HEALTHY -> {
@@ -456,7 +463,7 @@ private fun HealthNote(health: Health, lastSuccessAt: String?) {
         }
         Health.STOPPED -> {
             StatusPill(t("webhooks.statusStopped"), PillTone.Bad, below)
-            ReadOnlyLine(t("webhooks.stoppedBody"), below)
+            ReadOnlyLine(t(refusedAddress ?: "webhooks.stoppedBody"), below)
         }
     }
 }

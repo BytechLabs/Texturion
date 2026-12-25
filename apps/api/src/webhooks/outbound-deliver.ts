@@ -7,7 +7,9 @@ import {
   webhookRetryDelaySeconds,
   webhookSignatureHeader,
   webhookSignaturePayload,
+  webhookUrlRejectionKey,
 } from "@loonext/shared";
+import type { WebhookUrlRejection } from "@loonext/shared";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -116,20 +118,39 @@ async function stampDelivery(
   if (error) throw new Error(`webhook delivery stamp failed for ${id}: ${error.code}`);
 }
 
-/** Counts a run towards the endpoint's failure streak, which turns it off and tells the owners. */
-async function recordOutcome(
+/**
+ * Turns off an endpoint whose address the rules no longer allow. The database writes the
+ * notification and the email, and the reason is what the connection's card shows.
+ */
+async function stopRefusedEndpoint(
   db: SupabaseClient,
   endpointId: string,
-  { delivered, failed }: { delivered: number; failed: number },
-): Promise<DeliveryTotals> {
-  const { data, error } = await db.rpc("api_record_webhook_delivery_outcome", {
+  rejection: WebhookUrlRejection,
+): Promise<number> {
+  const { data, error } = await db.rpc("api_stop_webhook_endpoint", {
     p_endpoint_id: endpointId,
-    p_succeeded: delivered > 0,
-    p_failed: failed,
-    p_disable_after: WEBHOOK_AUTO_DISABLE_AFTER_CONSECUTIVE_FAILURES,
+    p_reason: webhookUrlRejectionKey(rejection),
   });
-  if (error) throw new Error(`webhook outcome stamp failed for ${endpointId}: ${error.code}`);
-  return { delivered, failed, disabled: data === true ? 1 : 0 };
+  if (error) throw new Error(`webhook endpoint ${endpointId} could not be stopped: ${error.code}`);
+  return data === true ? 1 : 0;
+}
+
+/**
+ * Addresses saved before only the standard port was allowed. They stop now rather than at
+ * their next event, so the owner hears about it before one is missed.
+ */
+async function stopEndpointsOnOtherPorts(db: SupabaseClient, env: Env): Promise<void> {
+  const { data, error } = await db
+    .from("webhook_endpoints")
+    .select("id,url")
+    .eq("active", true)
+    .filter("url", "match", "^https://[^/?#]+:[0-9]+")
+    .limit(100);
+  if (error) throw new Error(`webhook port lookup failed: ${error.code}`);
+  for (const { id, url } of data as { id: string; url: string }[]) {
+    const rejection = webhookAddressRejection(env, url);
+    if (rejection) await stopRefusedEndpoint(db, id, rejection);
+  }
 }
 
 async function deliverEndpointGroup(
@@ -153,7 +174,8 @@ async function deliverEndpointGroup(
     for (const delivery of deliveries) {
       await stampDelivery(db, delivery.id, { status: "failed", last_error: `address not allowed (${rejection})` });
     }
-    return recordOutcome(db, endpoint.id, { delivered: 0, failed: deliveries.length });
+    const disabled = await stopRefusedEndpoint(db, endpoint.id, rejection);
+    return { delivered: 0, failed: deliveries.length, disabled };
   }
 
   const secret = await openSigningSecret(env, endpoint);
@@ -181,7 +203,14 @@ async function deliverEndpointGroup(
     }
   }
 
-  return recordOutcome(db, endpoint.id, { delivered, failed });
+  const { data, error } = await db.rpc("api_record_webhook_delivery_outcome", {
+    p_endpoint_id: endpoint.id,
+    p_succeeded: delivered > 0,
+    p_failed: failed,
+    p_disable_after: WEBHOOK_AUTO_DISABLE_AFTER_CONSECUTIVE_FAILURES,
+  });
+  if (error) throw new Error(`webhook outcome stamp failed for ${endpoint.id}: ${error.code}`);
+  return { delivered, failed, disabled: data === true ? 1 : 0 };
 }
 
 export async function deliverWebhookBatch(
@@ -189,7 +218,10 @@ export async function deliverWebhookBatch(
   env: Env,
   limit = 50,
 ): Promise<DeliveryTotals & { claimed: number }> {
-  const { data: claimed, error } = await db.rpc("api_claim_webhook_deliveries", { p_limit: limit });
+  const { data: claimed, error } = await db.rpc("api_claim_webhook_deliveries", {
+    p_limit: limit,
+    p_opens_sealed: true,
+  });
   if (error) throw new Error(`webhook delivery claim failed: ${error.message}`);
   const deliveries = (claimed ?? []) as ClaimedDelivery[];
   const totals = { claimed: deliveries.length, delivered: 0, failed: 0, disabled: 0 };
@@ -232,10 +264,16 @@ export async function deliverOutboundWebhooks(
   _now: Date = new Date(),
   db: SupabaseClient = getDb(env),
 ): Promise<number> {
+  // Neither of these may keep the deliveries from going out.
   try {
     await sealStoredSecrets(env, db);
   } catch (error) {
     void reportHandledFailure(env, "webhook-secret-seal", error);
+  }
+  try {
+    await stopEndpointsOnOtherPorts(db, env);
+  } catch (error) {
+    void reportHandledFailure(env, "webhook-address-check", error);
   }
   const { delivered, failed, disabled } = await deliverWebhookBatch(db, env, MAX_DELIVERIES_PER_TICK);
   if (delivered > 0 || failed > 0) {

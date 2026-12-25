@@ -1,4 +1,5 @@
-import { resolveLocale } from "@loonext/shared";
+import { resolveLocale, webhookUrlRejectionKey } from "@loonext/shared";
+import type { Locale } from "@loonext/shared";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -12,13 +13,31 @@ type PendingDisableNotice = { audit_id: string; company_id: string };
 const DISABLE_EMAIL_COPY = {
   en: {
     subject: "Loonext stopped sending to one of your apps",
+    refusedAddress: (host: string) => `We can't send to the address of one of your connections, so we stopped: ${host}`,
+    otherPort: "The address can't include a port number, like :8443. Change it to a standard https address and we'll start sending again.",
+    changeAddress: "Change the address and we'll start sending again.",
     body: "One of your connections kept refusing what we sent, and nothing got through for six hours, so we stopped. Everything since then has been missed. Change its address, or turn it back on once the other app works again.",
   },
   "fr-CA": {
     subject: "Loonext a arrêté d’envoyer à l’une de vos applications",
+    refusedAddress: (host: string) => `Nous ne pouvons pas envoyer à l’adresse de l’une de vos connexions, alors nous avons arrêté : ${host}`,
+    otherPort: "L’adresse ne peut pas contenir de numéro de port, comme :8443. Remplacez-la par une adresse https standard et nous recommencerons à envoyer.",
+    changeAddress: "Changez l’adresse et nous recommencerons à envoyer.",
     body: "L’une de vos connexions refusait nos envois et rien n’est passé pendant six heures, alors nous avons arrêté. Tout ce qui a suivi a été manqué. Changez son adresse, ou réactivez-la quand l’autre application fonctionnera de nouveau.",
   },
 } as const;
+
+/** What the email says: the address was refused by a rule, or it stopped answering. */
+async function noticeBody(db: SupabaseClient, notice: PendingDisableNotice, locale: Locale): Promise<string> {
+  const { data, error } = await db.from("audit_log").select("after")
+    .eq("company_id", notice.company_id).eq("id", notice.audit_id).maybeSingle();
+  if (error) throw new Error(`webhook notice reason lookup failed: ${error.code}`);
+  const { reason, url } = (data?.after ?? {}) as { reason?: string; url?: string };
+  const copy = DISABLE_EMAIL_COPY[locale];
+  if (!reason || !url) return copy.body;
+  const fix = reason === webhookUrlRejectionKey("other-port") ? copy.otherPort : copy.changeAddress;
+  return `${copy.refusedAddress(new URL(url).host)}\n\n${fix}`;
+}
 
 async function sendDisableNotice(
   db: SupabaseClient,
@@ -38,7 +57,8 @@ async function sendDisableNotice(
     const to = data.user?.email;
     if (to) {
       const locale = resolveLocale(null, company.locale);
-      const { subject, body } = DISABLE_EMAIL_COPY[locale];
+      const { subject } = DISABLE_EMAIL_COPY[locale];
+      const body = await noticeBody(db, notice, locale);
       const text = `${body}\n\n${env.APP_ORIGIN}/settings/webhooks`;
       try {
         await sendEmail(env, {
