@@ -252,9 +252,9 @@ class PlannerTest {
         waitFor("Who goes")
         compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
         waitFor("Give to Dana")
-        compose.onNodeWithText("Text the customers about the change").performScrollTo().assertIsOn().performClick()
         compose.waitUntil(10_000) { moveAsks.any { it["give_to"] == "dana" && it["person"] == "sam" } }
         compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Give to Dana").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithText("Text the customers about the change").performScrollTo().assertIsOn().performClick()
         compose.onNodeWithText("Give to Dana").performScrollTo().performClick()
         waitFor("Dana has these visits now.")
         assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
