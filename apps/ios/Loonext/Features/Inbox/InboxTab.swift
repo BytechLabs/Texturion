@@ -1422,13 +1422,21 @@ private struct InboxList: View {
                 .padding(.bottom, 12)
             }
         }
+        .selectionBar(isShown: controller.map(isSelecting) ?? false) {
+            if let controller {
+                BulkSelectionBar(controller: controller, viewer: viewer) { id in
+                    controller.markLocallyRead(id)
+                    onOpen(id, nil)
+                }
+            }
+        }
         .background(BrandColor.canvas)
         // #732: New text is the tab's one main action, the shared button;
         // hidden while global search is showing.
         .mainAction(
             systemImage: "pencil",
             label: AppStrings.translate(appLocale, "inbox.composeAria"),
-            isVisible: controller.map { !$0.searching } ?? false,
+            isVisible: controller.map { !$0.searching && !isSelecting($0) } ?? false,
             action: onCompose
         )
         .onChange(of: controller?.notice?.id) { _, _ in
@@ -1516,6 +1524,15 @@ private struct InboxList: View {
         Task { @MainActor in AppRouter.shared.inboxDestination = nil }
     }
 
+    private var viewer: RecordViewer {
+        RecordViewer(role: me.memberships.first(where: { $0.company_id == companyId })?.role)
+    }
+
+    private func isSelecting(_ controller: InboxController) -> Bool {
+        guard case .ready = controller.state else { return false }
+        return !controller.searching && !controller.bulkSelection.isEmpty
+    }
+
     @ViewBuilder
     private func listBody(_ controller: InboxController) -> some View {
         @Bindable var controller = controller
@@ -1594,9 +1611,7 @@ private struct InboxList: View {
                             onOpen(id, nil)
                         },
                         onAssign: { assignFor = $0 },
-                        viewer: RecordViewer(
-                            role: me.memberships.first(where: { $0.company_id == companyId })?.role
-                        )
+                        viewer: viewer
                     )
                 }
             }
@@ -1811,12 +1826,6 @@ private struct ConversationListPane: View {
             .background(BrandColor.canvas)
             .refreshable { await controller.refreshFirstPage() }
         } else {
-            VStack(spacing: 0) {
-            // #275: only while something is selected, and above the list so
-            // selecting a row does not shove the list under the thumb.
-            if !controller.bulkSelection.isEmpty {
-                BulkSelectionBar(controller: controller, viewer: viewer, onOpen: onOpen)
-            }
             List(selection: $selection) {
                 if !controller.pinnedRows.isEmpty {
                     Section {
@@ -1862,7 +1871,6 @@ private struct ConversationListPane: View {
             .background(BrandColor.canvas)
             // The reconnect path's first-page refetch, on demand.
             .refreshable { await controller.refreshFirstPage() }
-            }
         }
     }
 
@@ -2988,10 +2996,6 @@ private struct BulkSelectionBar: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BrandColor.cream)
         .confirmDialog(
             AppStrings.translate(
                 appLocale, "inbox.bulkDeleteTitle", ["count": String(pickedIds?.count ?? 0)]

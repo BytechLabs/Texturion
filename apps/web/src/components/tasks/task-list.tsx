@@ -78,7 +78,7 @@ export function TaskList({
   const onePerson = !showPeople || state.assignee !== undefined;
 
   return (
-    <div aria-busy={busy} className={cn("-mx-2 space-y-6 transition-opacity duration-150", busy && "opacity-60")}>
+    <div aria-busy={busy} className={cn("-mx-2 flex flex-col gap-6 transition-opacity duration-150", busy && "opacity-60")}>
       <ResultsStatus query={state.q} count={busy ? null : tasks.length} />
       {selection && (
         <TaskBulkBar tasks={tasks} selection={selection} onSelectionChange={onSelectionChange} />
@@ -100,7 +100,7 @@ export function TaskList({
       <Button
         variant="ghost"
         size="sm"
-        className="px-2 text-app-muted"
+        className="self-start px-2 text-app-muted"
         aria-expanded={state.done === true}
         onClick={() => onChange({ ...state, done: !state.done })}
       >
