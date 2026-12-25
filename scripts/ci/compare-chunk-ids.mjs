@@ -28,7 +28,7 @@ function positions(map) {
     if (!contents.has(position.content)) contents.set(position.content, contents.size);
     return JSON.stringify({ ...position, content: contents.get(position.content) });
   });
-  return [...new Set(lines)].toSorted();
+  return [...new Set(lines)].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 function comparable(code) {

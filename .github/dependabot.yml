@@ -35,6 +35,10 @@ updates:
       # morning, and a queued Dependabot run is a Monday spent waiting.
       time: "06:20"
       timezone: America/Toronto
+    # A new version waits a week, so one its publisher pulls back never gets here.
+    # Security updates are not held.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       # Security fixes travel alone and travel first.
@@ -109,6 +113,10 @@ updates:
       interval: monthly
       time: "06:40"
       timezone: America/Toronto
+    # A new version waits a week, so one its publisher pulls back never gets here.
+    # Security updates are not held.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 3
     groups:
       security-updates:
@@ -162,6 +170,10 @@ updates:
       interval: monthly
       time: "06:50"
       timezone: America/Toronto
+    # A new version waits a week, so one its publisher pulls back never gets here.
+    # Security updates are not held.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     groups:
       actions:

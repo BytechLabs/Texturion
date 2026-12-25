@@ -136,7 +136,7 @@ function flatten(map) {
       column = 0;
     }
     const values = [position.column - column];
-    column = position.column;
+    ({ column } = position);
     if (position.source !== undefined) {
       const source = indexOf(sources, position.source);
       contents[source] ??= position.content;
