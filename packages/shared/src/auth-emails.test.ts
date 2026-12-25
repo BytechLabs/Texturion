@@ -52,7 +52,7 @@ describe("the sign-in emails", () => {
     expect(settings).toMatchObject({
       mailer_otp_length: 8,
       mailer_otp_exp: 600,
-      security_update_password_require_reauthentication: true,
+      security_update_password_require_reauthentication: false,
       sessions_inactivity_timeout: 720,
       mfa_max_enrolled_factors: 4,
       password_hibp_enabled: true,

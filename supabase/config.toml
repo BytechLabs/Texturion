@@ -232,7 +232,9 @@ double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
 enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
-secure_password_change = true
+# Turn this on once every installed phone app is newer than 0.30: those ask Supabase for the code in a
+# way it doesn't answer, so changing the password from an older session would stop there.
+secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1s"
 # Number of characters used in the email OTP. The code screens on the web and in both apps send the code

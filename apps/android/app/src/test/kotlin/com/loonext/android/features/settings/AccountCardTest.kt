@@ -87,6 +87,7 @@ class AccountCardTest {
 
     @Test
     fun `an older session is asked for an emailed code, and can have another`() {
+        server.answer("GET /auth/v1/reauthenticate", "{}")
         showAccount(scope())
         compose.onNodeWithText("Change password").performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("ladder-paint-9")
@@ -101,7 +102,7 @@ class AccountCardTest {
         compose.onNodeWithText("Send a new code").performClick()
         compose.waitUntil(10_000) {
             compose.waitForIdle()
-            server.sent.count { it == "POST /auth/v1/reauthenticate {}" } == 2 && count("isn't right") == 0
+            server.asked.count { it == "GET /auth/v1/reauthenticate" } == 2 && count("isn't right") == 0
         }
 
         server.answer("PUT /auth/v1/user", "{}")

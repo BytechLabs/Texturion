@@ -27,7 +27,7 @@ const val REAUTHENTICATION_NEEDED = "reauthentication_needed"
 /**
  * The two GoTrue account operations the settings surface needs beyond
  * core/auth/SupabaseAuth (which owns sign-in/up/out/refresh): PUT
- * /auth/v1/user for email + password changes, and POST /auth/v1/reauthenticate
+ * /auth/v1/user for email + password changes, and GET /auth/v1/reauthenticate
  * for the stale-session nonce flow. Same direct-REST posture as SupabaseAuth —
  * defensive error parsing, structural codes only (never message sniffing).
  *
@@ -84,9 +84,9 @@ class SettingsAuthClient(
     /** Emails the signed-in user a one-time nonce for the retry above. */
     suspend fun requestReauthenticationNonce(accessToken: String, locale: String? = null) {
         request(
-            method = "POST",
+            method = "GET",
             path = "reauthenticate",
-            body = buildJsonObject {},
+            body = null,
             bearer = accessToken,
             locale = locale,
         )
@@ -101,7 +101,7 @@ class SettingsAuthClient(
     private suspend fun request(
         method: String,
         path: String,
-        body: JsonObject,
+        body: JsonObject?,
         bearer: String,
         locale: String? = null,
     ): String = withContext(Dispatchers.IO) {
@@ -109,7 +109,7 @@ class SettingsAuthClient(
             .url("$supabaseUrl/auth/v1/$path")
             .header("apikey", publishableKey)
             .header("Authorization", "Bearer $bearer")
-            .method(method, body.toString().toRequestBody(JSON_MEDIA))
+            .method(method, body?.toString()?.toRequestBody(JSON_MEDIA))
             .build()
         val response = try {
             client.newCall(request).await()

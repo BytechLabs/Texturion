@@ -92,7 +92,7 @@ describe("the password card", () => {
     updateUser.mockResolvedValue(refusal("weak_password"));
     open(true, []);
     save("password123");
-    expect(await screen.findByText(/has leaked online/)).toBeInstanceOf(Element);
+    await expect(screen.findByText(/has leaked online/)).resolves.toBeInstanceOf(Element);
   });
 
   it("offers a first password to somebody who only signs in with Google", () => {

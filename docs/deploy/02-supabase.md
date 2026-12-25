@@ -145,13 +145,17 @@ These are set in [`supabase/config.toml`](../../supabase/config.toml) and
 published by the same script as the emails (§8b), so change them there:
 
 - an emailed code has 8 digits and works for 10 minutes, and so do email links
-- changing the password from a session older than a day asks for an emailed code
 - a session unused for 30 days has to sign in again
 - an account holds at most 4 second steps
 - a password known from a leak is refused (set in the script: `config.toml` has
   no name for it)
 
 The 30 days and the leaked-password rule need Supabase Pro.
+
+`secure_password_change` asks for an emailed code when the password is changed
+from a session older than a day. The website and both apps handle it, but phone
+apps up to 0.30 can't ask for that code. Set it to `true` once the minimum app
+version (`minimum_version` in `app_release_policy`) is above 0.30 on both phones.
 
 ---
 

@@ -158,6 +158,17 @@ final class EmailCodeTests: XCTestCase {
         }
     }
 
+    func testChangingThePasswordAsksForACodeByEmail() async throws {
+        let client = SettingsAuthClient(
+            supabaseURL: URL(string: "https://auth.invalid")!, publishableKey: "test-key", transport: server
+        )
+        await server.answer("GET /auth/v1/reauthenticate", with: "{}")
+        try await client.requestReauthenticationNonce(accessToken: "a")
+        let sent = await server.sent
+        XCTAssertEqual(sent.map(\.route), ["GET /auth/v1/reauthenticate"])
+        XCTAssertNil(sent.last?.body)
+    }
+
     private func saveNewPassword(_ password: String) async -> PasswordSaveResult {
         await Loonext.saveNewPassword(
             password,
