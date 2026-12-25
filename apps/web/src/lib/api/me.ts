@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import type { Locale } from "@loonext/shared";
 
 import { apiFetch } from "./client";
 import { ApiError } from "./error";
@@ -26,6 +27,26 @@ export function useUpdateDisplayName() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.me });
     },
+  });
+}
+
+/** PATCH /v1/me: the language this person reads the app in. Null follows the browser. */
+export function useUpdateLocale() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (locale: Locale | null) =>
+      apiFetch<{ locale: Locale | null }>("/v1/me", { method: "PATCH", body: { locale } }),
+    // Every screen changes language at once, so it changes before the server answers.
+    onMutate: async (locale) => {
+      await queryClient.cancelQueries({ queryKey: keys.me });
+      const before = queryClient.getQueriesData<Me>({ queryKey: keys.me });
+      queryClient.setQueriesData<Me>({ queryKey: keys.me }, (me) => me && { ...me, locale });
+      return before;
+    },
+    onError: (_error, _locale, before) => {
+      for (const [key, me] of before ?? []) queryClient.setQueryData(key, me);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.me }),
   });
 }
 
