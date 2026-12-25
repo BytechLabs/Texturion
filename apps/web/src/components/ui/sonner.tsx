@@ -30,8 +30,9 @@ function Toaster(props: ToasterProps) {
       containerAriaLabel={label}
       customAriaLabel={`${label} (${TOAST_SHORTCUT.cap})`}
       // The tab bar (56px and the safe area) stays until `lg`, past the width
-      // where sonner stops counting as a phone.
-      className="toaster group [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem)] lg:[--toast-bottom:24px]"
+      // where sonner stops counting as a phone. Messages stay clear of a
+      // `SelectionBar` too, which takes three lines on a phone.
+      className="toaster group [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem)] in-[body:has([data-slot=selection-bar])]:[--toast-bottom:calc(env(safe-area-inset-bottom)+14rem)] lg:[--toast-bottom:24px] lg:in-[body:has([data-slot=selection-bar])]:[--toast-bottom:5rem]"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
