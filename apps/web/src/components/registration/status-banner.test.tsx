@@ -65,3 +65,27 @@ describe("WorkspaceStatusBanner registration read", () => {
     expect(registration).toHaveBeenLastCalledWith(false);
   });
 });
+
+describe("WorkspaceStatusBanner for a number that waits on somebody", () => {
+  it("names the number and opens the page that fixes it", () => {
+    derived.current = { kind: "none" };
+    company.current = {
+      data: { ...view, needs_you: { kind: "transfer_rejected", number: "+14155550123" } },
+    };
+    const html = renderToStaticMarkup(<WorkspaceStatusBanner />);
+    expect(html).toContain("(415) 555-0123 can&#x27;t move yet");
+    expect(html).toContain('href="/settings/numbers"');
+    expect(html).toContain("Fix it");
+  });
+
+  it("stays quiet for something this version has no words for", () => {
+    derived.current = { kind: "none" };
+    company.current = { data: { ...view, needs_you: { kind: "something_new", number: null } } };
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toBe("");
+  });
+
+  it("tells the crew the US texts stopped instead of saying they are in review", () => {
+    derived.current = { kind: "suspended" };
+    expect(renderToStaticMarkup(<WorkspaceStatusBanner />)).toContain("The carriers stopped your US texts");
+  });
+});

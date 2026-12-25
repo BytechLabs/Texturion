@@ -18,9 +18,11 @@ import {
 } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { registrationRowSubmittable } from "../../billing/registration-draft";
+import { owesUsRegistration, registrationRowSubmittable } from "../../billing/registration-draft";
 import type { RegistrationRow as RegistrationDraftRow } from "../../billing/registration-draft";
 import type { Env } from "../../env";
+import { needsYou } from "../../telnyx/needs-you";
+import type { EnablementState, NeedsYou, NumberState, TransferState } from "../../telnyx/needs-you";
 import { effectiveCnamDisplayName } from "../../telnyx/voice";
 
 import { unwrap } from "./http";
@@ -146,6 +148,8 @@ type RegistrationRow = RegistrationDraftRow & Record<string, unknown>;
 
 type RegistrationCompletionStep = "texting" | "business";
 
+type RegistrationOwner = Parameters<typeof owesUsRegistration>[0];
+
 export interface CompanyView {
   [key: string]: unknown;
   numbers: unknown[];
@@ -183,6 +187,8 @@ export interface CompanyView {
     campaign: Omit<RegistrationRow, "data"> | null;
     completion_step: RegistrationCompletionStep | null;
   };
+  /** What their texting waits on, for somebody who can do it. Null when nothing does, or for the rest of the crew. */
+  needs_you: NeedsYou | null;
 }
 
 /**
@@ -510,6 +516,9 @@ export async function loadCompanyView(
   );
   const brand = registrations.find((row) => row.kind === "brand");
   const campaign = registrations.find((row) => row.kind === "campaign");
+  const needs_you = roleHasCapability(caller.role, "numbers.manage")
+    ? await companyNeedsYou(db, companyId, company, brand, campaign, numbers as NumberState[])
+    : null;
 
   // #515: the money columns leave here only for a caller who holds
   // billing.manage. Applied LAST, to the finished payload, so a column carried
@@ -537,9 +546,48 @@ export async function loadCompanyView(
         campaign: registrationSummary(campaign),
         completion_step: registrationCompletionStep(company, brand, campaign),
       },
+      needs_you,
     },
     caller.role,
   );
+}
+
+/** Asks about transfers only while a number is still on its way in, which is rare. */
+async function companyNeedsYou(
+  db: SupabaseClient,
+  companyId: string,
+  company: Record<string, unknown>,
+  brand: RegistrationRow | undefined,
+  campaign: RegistrationRow | undefined,
+  numbers: NumberState[],
+): Promise<NeedsYou | null> {
+  if (company.subscription_status !== "active") return null;
+  const arriving = (source: string) =>
+    numbers.some((number) => number.source === source && number.status === "provisioning");
+  const [transfers, enablements] = await Promise.all([
+    arriving("ported")
+      ? db
+          .from("port_requests")
+          .select("phone_e164,status,telnyx_loa_document_id,telnyx_invoice_document_id")
+          .eq("company_id", companyId)
+          .in("status", ["draft", "exception"])
+      : null,
+    arriving("hosted")
+      ? db
+          .from("text_enablement_orders")
+          .select("phone_e164,status")
+          .eq("company_id", companyId)
+          .eq("status", "failed")
+      : null,
+  ]);
+  return needsYou({
+    owesRegistration: owesUsRegistration(company as unknown as RegistrationOwner),
+    brand: brand ?? null,
+    campaign: campaign ?? null,
+    numbers,
+    transfers: transfers ? unwrap<TransferState[]>(transfers, "port_requests lookup") : [],
+    enablements: enablements ? unwrap<EnablementState[]>(enablements, "text_enablement_orders lookup") : [],
+  });
 }
 
 function registrationCompletionStep(
@@ -547,9 +595,7 @@ function registrationCompletionStep(
   brand: RegistrationRow | undefined,
   campaign: RegistrationRow | undefined,
 ): RegistrationCompletionStep | null {
-  const owesRegistration = company.country === "US" ||
-    (company.country === "CA" && company.us_texting_enabled === true);
-  if (company.subscription_status !== "active" || !owesRegistration) return null;
+  if (company.subscription_status !== "active" || !owesUsRegistration(company as unknown as RegistrationOwner)) return null;
   if (campaign?.status === "approved") return null;
   if (!brand || !registrationRowSubmittable(brand)) return "business";
   return campaign && registrationRowSubmittable(campaign) ? null : "texting";

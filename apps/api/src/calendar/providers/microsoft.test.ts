@@ -720,6 +720,7 @@ describe("Microsoft calendar provider", () => {
     expect(JSON.parse(requireString(scrubInit.body))).toEqual({
       subject: "Loonext event removed",
       body: { contentType: "text", content: "" },
+      location: { displayName: "" },
     });
   });
 

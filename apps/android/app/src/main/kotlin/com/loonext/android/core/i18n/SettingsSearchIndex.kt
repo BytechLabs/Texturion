@@ -20,6 +20,8 @@ internal data class SettingsIndexEntry(
     val page: String?,
     val en: List<String>,
     val fr: List<String>,
+    /** "web" or "phone" when only one of them has the setting. */
+    val only: String? = null,
 ) {
     val id: String get() = "$section:$anchor"
 }
@@ -60,7 +62,7 @@ internal val SETTINGS_INDEX: List<SettingsIndexEntry> = listOf(
         listOf("Membres", "équipe", "rôles", "administrateurs", "retirer un membre", "permissions", "personnel")),
     SettingsIndexEntry("team", "ownership", null,
         listOf("Ownership", "owner", "backup owner", "transfer ownership", "hand over", "succession"),
-        listOf("Propriété", "propriétaire", "propriétaire suppléant", "transférer la propriété", "céder", "succession")),
+        listOf("Propriété", "propriétaire", "propriétaire de relève", "transférer la propriété", "céder", "succession")),
     SettingsIndexEntry("team", "require-two-factor", null,
         listOf("Require two-factor for everyone", "2fa", "mfa", "security", "two step", "authenticator"),
         listOf("Exiger la double authentification", "2fa", "mfa", "sécurité", "deux étapes")),
@@ -246,7 +248,8 @@ internal val SETTINGS_INDEX: List<SettingsIndexEntry> = listOf(
         listOf("Thème", "mode sombre", "mode clair", "apparence", "couleurs", "mode nuit")),
     SettingsIndexEntry("account", "shortcuts", null,
         listOf("Keyboard shortcuts", "hotkeys", "keys", "command palette", "shortcut"),
-        listOf("Raccourcis clavier", "touches", "palette de commandes", "raccourci")),
+        listOf("Raccourcis clavier", "touches", "palette de commandes", "raccourci"),
+        only = "web"),
     SettingsIndexEntry("account", "change-email", null,
         listOf("Email", "change email", "email address", "login email"),
         listOf("Courriel", "changer le courriel", "adresse courriel", "adresse e-mail")),
@@ -274,6 +277,14 @@ internal val SETTINGS_INDEX: List<SettingsIndexEntry> = listOf(
     SettingsIndexEntry("devices", "crew-devices", null,
         listOf("Your team's devices", "crew devices", "member sessions", "lost phone", "revoke"),
         listOf("Les appareils de votre équipe", "sessions des membres", "téléphone perdu", "révoquer")),
+    SettingsIndexEntry("devices", "app-lock", null,
+        listOf("Lock the app", "app lock", "face id", "touch id", "fingerprint", "biometrics", "passcode", "pin", "unlock", "security"),
+        listOf("Verrouiller l'application", "verrou", "verrouillage", "face id", "touch id", "empreinte", "biométrie", "code", "nip", "déverrouiller", "sécurité"),
+        only = "phone"),
+    SettingsIndexEntry("devices", "mobile-data", null,
+        listOf("Full-size photos on Wi-Fi only", "mobile data", "cellular", "data usage", "data saver", "wifi", "roaming", "photo quality"),
+        listOf("Photos en pleine résolution sur Wi-Fi seulement", "données mobiles", "données cellulaires", "forfait de données", "wifi", "itinérance", "qualité des photos"),
+        only = "phone"),
     SettingsIndexEntry("help", "help-message", null,
         listOf("Send us a message", "contact", "support", "help", "contact us", "email us", "talk to a human", "customer service", "report a problem", "feedback", "suggestion", "idea", "feature request", "response time"),
         listOf("Envoyez-nous un message", "contact", "soutien", "aide", "nous joindre", "écrivez-nous", "service à la clientèle", "signaler un problème", "commentaires", "suggestion", "idée", "demande de fonctionnalité", "temps de réponse")),

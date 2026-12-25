@@ -21,6 +21,7 @@ import {
 import { cancelPortRequest, checkPortability, hasRequiredDocuments, PortDocumentsMissingError, startPortSaga, submitPortRequest, uploadPortDocument } from '../telnyx/porting';
 import type { PortabilityResult, PortRequestRow } from '../telnyx/porting';
 import { fetchRegistrationRows } from "../telnyx/registration";
+import { numberAssignmentBlocked } from "../telnyx/registration-ledger";
 
 /**
  * Port-in routes (PORTING.md §6/§7; SPEC §7 conventions: /v1, JWT +
@@ -83,14 +84,7 @@ async function assignmentBlockedNumbers(
   companyId: string,
 ): Promise<ReadonlySet<string>> {
   const { campaign } = await fetchRegistrationRows(db, companyId);
-  const blocked = new Set<string>();
-  const raw = campaign?.data.numberAssignments;
-  if (raw !== null && raw !== undefined && typeof raw === "object" && !Array.isArray(raw)) {
-    for (const [e164, state] of Object.entries(raw as Record<string, unknown>)) {
-      if (state === "failed") blocked.add(e164);
-    }
-  }
-  return blocked;
+  return new Set(numberAssignmentBlocked(campaign?.data));
 }
 
 const NO_BLOCKED_NUMBERS: ReadonlySet<string> = new Set();

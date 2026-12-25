@@ -446,6 +446,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approved",
         "settingsMore.regRejected" to "Rejected",
         "settingsMore.regInReview" to "In review",
+        "settingsMore.regSuspended" to "Stopped by the carriers",
+        "settingsMore.regSuspendedDetail" to "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+        "settingsMore.regSuspendedReason" to "What they told us: {reason}",
         "settingsMore.regApprovedOn" to "Approved {date}. You can text US customers.",
         "settingsMore.regLive" to "US texting is live.",
         "settingsMore.regDeactivated" to
@@ -1287,7 +1290,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.emailRetrying" to "Envoi en cours…",
         "settingsMore.emailRetryAction" to "Réessayer cette adresse",
         "settingsMore.emailComplainedBody" to
-            "Cette adresse a signalé nos courriels comme indésirables, alors nous " +
+            "Cette adresse a signalé nos courriels comme pourriel, alors nous " +
             "avons cessé définitivement d'y écrire. Les notifications poussées " +
             "fonctionnent toujours. Pour recevoir des courriels de nouveau, " +
             "changez l'adresse de votre compte.",
@@ -1476,12 +1479,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.aTeammate" to "un coéquipier",
         "settingsMore.aTeammateCapital" to "Un coéquipier",
         "settingsMore.nobody" to "Personne",
-        "settingsMore.backupOwner" to "Propriétaire suppléant",
+        "settingsMore.backupOwner" to "Propriétaire de relève",
         "settingsMore.backupOwnerExplain" to
             "Si vous perdez l'accès, seule cette personne peut demander à reprendre " +
             "l'espace de travail. Vous avez une semaine pour l'arrêter.",
-        "settingsMore.backupCleared" to "Propriétaire suppléant retiré.",
-        "settingsMore.backupSet" to "{name} est votre propriétaire suppléant.",
+        "settingsMore.backupCleared" to "Propriétaire de relève retiré.",
+        "settingsMore.backupSet" to "{name} est votre propriétaire de relève.",
         "settingsMore.handOverTitle" to "Céder cet espace de travail",
         "settingsMore.newOwner" to "Nouveau propriétaire",
         "settingsMore.chooseTeammate" to "Choisir un coéquipier",
@@ -1702,6 +1705,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approuvé",
         "settingsMore.regRejected" to "Refusé",
         "settingsMore.regInReview" to "En révision",
+        "settingsMore.regSuspended" to "Arrêtée par les fournisseurs",
+        "settingsMore.regSuspendedDetail" to "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+        "settingsMore.regSuspendedReason" to "Leur explication : {reason}",
         "settingsMore.regApprovedOn" to
             "Approuvée le {date}. Vous pouvez texter vos clients américains.",
         "settingsMore.regLive" to "Les textos américains sont en service.",

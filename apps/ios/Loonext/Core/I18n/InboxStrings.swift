@@ -38,7 +38,7 @@ import Foundation
 ///
 /// Two vocabulary decisions that recur, taken from the other two clients:
 ///
-/// - **Indésirable**, not "spam", for a thread the crew has marked. It is the
+/// - **Pourriel**, not "spam", for a thread the crew has marked. It is the
 ///   word every French mailbox on this continent uses for the same action.
 /// - **Mise en veille / en veille** for a snoozed conversation: it is deferred,
 ///   not archived, and "reportée" would read as a rescheduled appointment.
@@ -550,7 +550,7 @@ enum InboxStrings {
             "inbox.chipTagNamed": "Étiquette : {name}",
             "inbox.chipUnanswered": "Sans réponse",
             "inbox.chipUnread": "Non lues",
-            "inbox.chipSpam": "Indésirables",
+            "inbox.chipSpam": "Pourriels",
             "inbox.chipSnoozed": "En veille",
             "inbox.chipClearFilters": "Effacer les filtres",
             "inbox.filterAction": "Filtrer",
@@ -586,7 +586,7 @@ enum InboxStrings {
             "inbox.rowAssignedToTitle": "Assignée à {name}",
             "inbox.rowStateUnread": "Non lue",
             "inbox.tagOverflow": "+{count}",
-            "inbox.spamLabel": "Indésirable",
+            "inbox.spamLabel": "Pourriel",
             "inbox.swipeRead": "Lue",
             "inbox.swipeUnread": "Non lue",
             "inbox.swipeReopen": "Rouvrir",
@@ -629,13 +629,13 @@ enum InboxStrings {
                 "Sélectionner tout ce qui correspond à ce filtre",
             "inbox.bulkMarkRead": "Marquer comme lues",
             "inbox.bulkClose": "Fermer",
-            "inbox.bulkSpam": "Indésirable",
+            "inbox.bulkSpam": "Pourriel",
             "inbox.bulkMarkedReadOne": "{count} conversation marquée comme lue",
             "inbox.bulkMarkedReadMany": "{count} conversations marquées comme lues",
             "inbox.bulkClosedOne": "{count} conversation fermée",
             "inbox.bulkClosedMany": "{count} conversations fermées",
-            "inbox.bulkMarkedSpamOne": "{count} conversation marquée comme indésirable",
-            "inbox.bulkMarkedSpamMany": "{count} conversations marquées comme indésirables",
+            "inbox.bulkMarkedSpamOne": "{count} conversation marquée comme pourriel",
+            "inbox.bulkMarkedSpamMany": "{count} conversations marquées comme pourriel",
             "inbox.bulkAssignedOne": "{count} conversation assignée",
             "inbox.bulkAssignedMany": "{count} conversations assignées",
             "inbox.bulkUnassignedOne": "{count} conversation désassignée",
@@ -739,7 +739,7 @@ enum InboxStrings {
             "inbox.forYouAllCaughtUp": "Vous êtes à jour.",
             "inbox.forYouWorkOne": "1 chose demande votre attention",
             "inbox.forYouWorkMany": "{count} choses demandent votre attention",
-            "inbox.forYouSectionSpamReview": "Marquées indésirables, textent encore",
+            "inbox.forYouSectionSpamReview": "Marquées comme pourriel, textent encore",
             "inbox.forYouSectionUnassigned": "Non assignées",
             "inbox.forYouSectionChaseThese": "À relancer",
             "inbox.forYouTextAlerts": "Alertes de textos",
@@ -750,8 +750,8 @@ enum InboxStrings {
             "inbox.forYouRecentCalls": "Appels récents",
             "inbox.forYouViewAllCalls": "Voir tout",
             "inbox.forYouCallsLoadFailed": "Impossible de charger les appels récents.",
-            "inbox.forYouNotSpam": "Pas indésirable",
-            "inbox.forYouStillSpam": "Toujours indésirable",
+            "inbox.forYouNotSpam": "Pas un pourriel",
+            "inbox.forYouStillSpam": "Toujours un pourriel",
             "inbox.forYouUnknownCaller": "Inconnu",
             "inbox.forYouWhyNoReply": "Aucune réponse depuis {when}",
             "inbox.forYouWhyOverdueTask": "Tâche en retard",

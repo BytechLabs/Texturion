@@ -75,6 +75,8 @@ export type RegistrationUiState =
   | { kind: "number_hosted_review" }
   | { kind: "otp_pending" }
   | { kind: "rejected"; reason: string | null }
+  /** The carriers stopped a registration they had approved. */
+  | { kind: "suspended" }
   | { kind: "registration_pending" }
   /** Campaign approved and live — banner hides; approval toast fires on the transition. */
   | { kind: "approved" };
@@ -199,6 +201,8 @@ export function deriveRegistrationUiState(
           : brand?.rejection_reason) ?? null,
     };
   }
+
+  if (campaign?.status === "suspended") return { kind: "suspended" };
 
   // §4.2: sole-prop brand submitted but not yet verified = OTP outstanding
   // (verification flips the brand to approved via refresh/webhook/poll).

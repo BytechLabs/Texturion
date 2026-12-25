@@ -169,6 +169,7 @@ struct ShellView: View {
                             VStack(spacing: 0) {
                                 twoFactorDeadlineBanner
                                 registrationSetupBanner
+                                numberNeedsYouBanner
                             }
                         }
                         .navigationBarBackButtonHidden(true)
@@ -345,7 +346,7 @@ struct ShellView: View {
                 }
                 let myRead = event.event.hasPrefix("read.") &&
                     event.payload["user_id"]?.stringValue == hydratedMe.user_id
-                if myRead || ["message.", "conversation.", "task.", "call."].contains(where: {
+                if myRead || ["message.", "conversation.", "task.", "call.", "registration.", "port."].contains(where: {
                     event.event.hasPrefix($0)
                 }) {
                     countsKey &+= 1
@@ -520,6 +521,21 @@ struct ShellView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(BrandColor.canvas)
+        }
+    }
+
+    @ViewBuilder
+    private var numberNeedsYouBanner: some View {
+        if let need = hydratedMe.company?.needs_you,
+           hydratedMe.company?.registration.completion_step == nil {
+            NumberNeedsYouBanner(need: need) {
+                if need.kind.hasPrefix("registration_") {
+                    path.append(.registration)
+                } else {
+                    pendingSettingsSection = .numbers
+                    activeSheet = .settings
+                }
+            }
         }
     }
 
@@ -772,21 +788,25 @@ struct ShellView: View {
     }
 
     /// Canvas gradient that fades content out behind the pill
-    /// (spec: 130pt tall, opaque from 72%).
+    /// (spec: 130pt tall, opaque from 72%). It starts where a tab's `selectionBar` ends,
+    /// which on a phone with a home button is lower down.
     private var bottomFade: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            LinearGradient(
-                stops: [
-                    .init(color: BrandColor.canvas.opacity(0), location: 0),
-                    .init(color: BrandColor.canvas, location: 0.72),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 130)
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    stops: [
+                        .init(color: BrandColor.canvas.opacity(0), location: 0),
+                        .init(color: BrandColor.canvas, location: 0.72),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 96 + proxy.safeAreaInsets.bottom)
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
-        .ignoresSafeArea(edges: .bottom)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .allowsHitTesting(false)
     }
 
