@@ -82,10 +82,9 @@ export async function endUnauthorizedLeg(
   leg: UnauthorizedLeg,
 ): Promise<void> {
   if (!leg.call_control_id) return;
-  const ended = hangUp(env, leg.call_control_id).then(
-    () => null,
-    (error: unknown) => ({ error }),
-  );
+  const ended = hangUp(env, leg.call_control_id)
+    .then(() => null)
+    .catch((error: unknown) => ({ error }));
   // A leg on the voice connection is one the server dialed and then refused.
   if (leg.connection_id !== env.TELNYX_VOICE_CONNECTION_ID) {
     try {

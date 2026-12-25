@@ -48,10 +48,10 @@ describe("port credentials at rest", () => {
   it("opens only in the field and transfer it was sealed for", async () => {
     const env = withKeyring();
     const stored = await sealPortCredential(env, "pin_passcode", "4321", PORT);
-    await expect(openPortCredential(env, "account_number", stored, PORT)).rejects.toThrow();
+    await expect(openPortCredential(env, "account_number", stored, PORT)).rejects.toThrow(/decrypt|operation/i);
     await expect(
       openPortCredential(env, "pin_passcode", stored, { ...PORT, portRequestId: PORT.companyId }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/decrypt|operation/i);
   });
 
   it("reads a value stored before there was a key ring", async () => {
@@ -84,7 +84,7 @@ describe("port credentials at rest", () => {
     await expect(
       openPortCredential(env, "account_number", stored, {
         companyId: PORT.companyId,
-        portRequestId: String(open.id),
+        portRequestId: open.id,
       }),
     ).resolves.toBe("ACC-1");
     await expect(sealStoredPortCredentials(env, getDb(env))).resolves.toBe(0);

@@ -435,7 +435,7 @@ describe("POST /v1/calls/browser (D43)", () => {
     sb.on("POST", "/rest/v1/rpc/api_outbound_calls_since", () => [
       { company_calls: calls, company_seconds: seconds, all_calls: calls, all_seconds: seconds },
     ]);
-    sb.on("POST", "/rest/v1/usage_alerts", () => [{ company_id: COMPANY_ID }]);
+    if (opts.today) sb.on("POST", "/rest/v1/usage_alerts", () => [{ company_id: COMPANY_ID }]);
     // D43: the endpoint atomically claims the line + mints the single-use
     // authorization via api_claim_outbound_line (true = claimed, false = busy).
     sb.on(

@@ -759,7 +759,7 @@ describe("handleCallEvent — terminal → text-back", () => {
           client_state: undefined,
         }),
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow("Telnyx 500");
     expect(hangup.calls).toHaveLength(3);
   });
 

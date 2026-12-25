@@ -746,7 +746,7 @@ async function runTextEnablementPass(
       }
       // A synchronously-successful create can already be complete.
       if (alreadyComplete) {
-        return finishHostedOrder(env, db, order, { expires_at: null });
+        return await finishHostedOrder(env, db, order, { expires_at: null });
       }
       return { kind: "return", order };
     }

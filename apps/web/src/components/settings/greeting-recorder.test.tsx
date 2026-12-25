@@ -114,7 +114,7 @@ describe(GreetingRecorder, () => {
     }));
     render(<GreetingRecorder useFor="voicemail" />);
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText(/You have 25 greetings/)).toBeTruthy();
+    expect(screen.queryByText(/You have 25 greetings/)).not.toBeNull();
   });
 
   it("records an after-hours greeting for after hours only", async () => {

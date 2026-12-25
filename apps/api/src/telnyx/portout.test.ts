@@ -150,7 +150,7 @@ describe("a port-out webhook delivered twice (#722)", () => {
         event({ portout_id: "po-old", status: "pending", phone_numbers: ["+16135551001"] }),
       );
       expect(world.sendEmail).not.toHaveBeenCalled();
-      expect(world.opsNotice).toHaveBeenCalledTimes(1);
+      expect(world.opsNotice).toHaveBeenCalledOnce();
       expect(db.numbers).toHaveLength(0);
     },
   );

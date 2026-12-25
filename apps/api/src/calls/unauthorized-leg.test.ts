@@ -68,14 +68,14 @@ describe("a call the server never placed", () => {
     ]);
     expect(w.rest.rows("member_telephony_credentials")).toHaveLength(0);
     expect(w.telnyx.callsTo("DELETE", /cred-1$/)).toHaveLength(1);
-    expect(opsNotice).toHaveBeenCalledTimes(1);
+    expect(opsNotice).toHaveBeenCalledOnce();
   });
 
   it("blames nobody when the event does not name a sign-in", async () => {
     const w = world();
     w.telnyx.on("POST", HANGUP, () => ({ data: {} }));
     await w.end({ from: "+14155550199" });
-    expect(opsNotice).toHaveBeenCalledTimes(1);
+    expect(opsNotice).toHaveBeenCalledOnce();
     expect(w.rest.rows("audit_log")).toHaveLength(0);
     expect(w.rest.rows("member_telephony_credentials")).toHaveLength(1);
   });
@@ -91,7 +91,7 @@ describe("a call the server never placed", () => {
   it("tries the hangup again, and fails the event if it never lands", async () => {
     const w = world();
     w.telnyx.on("POST", HANGUP, () => telnyxError(503, "unavailable"));
-    await expect(w.end({ from: "gencredMember1" })).rejects.toThrow();
+    await expect(w.end({ from: "gencredMember1" })).rejects.toThrow("Telnyx 503");
     expect(w.telnyx.callsTo("POST", HANGUP)).toHaveLength(3);
     // The sign-in is gone either way.
     expect(w.rest.rows("member_telephony_credentials")).toHaveLength(0);

@@ -79,7 +79,7 @@ describe("the daily call budget", () => {
     await expect(w.over("starter")).resolves.toBe(true);
     await expect(w.over("starter")).resolves.toBe(true);
     await expect(w.over("pro")).resolves.toBe(false);
-    expect(opsNotice).toHaveBeenCalledTimes(1);
+    expect(opsNotice).toHaveBeenCalledOnce();
   });
 
   it("leaves room for calls still going on", async () => {
@@ -108,7 +108,7 @@ describe("the daily call budget", () => {
     await world({ company: [1, 0], all: [123, 0] }).over();
     expect(opsNotice).not.toHaveBeenCalled();
     await world({ company: [1, 0], all: [124, 0] }).over();
-    expect(opsNotice).toHaveBeenCalledTimes(1);
+    expect(opsNotice).toHaveBeenCalledOnce();
   });
 
   it.each([

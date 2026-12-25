@@ -52,12 +52,7 @@ async function todaysCalls(
   if (error) throw new Error(`daily call total failed: ${error.message}`);
   const row = (data as CallTotals[] | null)?.[0];
   if (!row) throw new Error("daily call total returned no row");
-  return {
-    company_calls: Number(row.company_calls),
-    company_seconds: Number(row.company_seconds),
-    all_calls: Number(row.all_calls),
-    all_seconds: Number(row.all_seconds),
-  };
+  return row;
 }
 
 async function noticeSharedSpend(env: Env, cents: number): Promise<void> {
