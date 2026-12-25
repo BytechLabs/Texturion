@@ -2779,7 +2779,7 @@ private func previewMessage(
                 message: previewMessage(
                     id: "m3",
                     direction: MessageDirection.note,
-                    body: "Bring the long ladder — the gutter run is 30 ft.",
+                    body: "Bring the long ladder. The gutter run is 30 ft.",
                     status: nil
                 ),
                 authorName: "Dana Fields",

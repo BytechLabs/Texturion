@@ -32,12 +32,14 @@ import kotlin.coroutines.resumeWithException
 private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
 /** GoTrue's refusals that say what to do next, in the reader's language. */
-private val REFUSALS = mapOf(
+internal val AUTH_REFUSALS = mapOf(
     "invalid_credentials" to "auth.errInvalidCredentials",
     "user_already_exists" to "auth.errEmailTaken",
     "email_exists" to "auth.errEmailTaken",
     "weak_password" to "auth.errWeakPassword",
+    "same_password" to "auth.errSamePassword",
     "otp_expired" to "auth.errCodeRefused",
+    "reauthentication_not_valid" to "auth.errCodeRefused",
     "over_request_rate_limit" to "auth.errTooManyAttempts",
     "over_email_send_rate_limit" to "auth.errTooManyAttempts",
 )
@@ -496,7 +498,7 @@ class SupabaseAuth(
     }
 
     private fun refusal(code: String, message: String, status: Int) =
-        ApiException(code, message, status, messageKey = REFUSALS[code])
+        ApiException(code, message, status, messageKey = AUTH_REFUSALS[code])
 }
 
 /** Bridge OkHttp's callback API into coroutines with proper cancellation. */

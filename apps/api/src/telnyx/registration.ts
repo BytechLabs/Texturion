@@ -308,7 +308,7 @@ function mapBrandState(
       next: wasLive ? "suspended" : "rejected",
       reason:
         reasons ??
-        "Identity verification failed — check that the legal business name and EIN/BN match your registration documents.",
+        "Identity verification failed. Check that the legal business name and EIN/BN match your registration documents.",
     };
   }
   return { next: "pending" };
@@ -701,8 +701,8 @@ export class CampaignSubmissionCapError extends Error {
   constructor(cause: CampaignSubmitCause) {
     super(
       cause === "reactivation"
-        ? "This registration has been reactivated the maximum number of times — contact support and we'll restore US texting with you."
-        : "This registration has used all of its included carrier-review submissions — contact support and we'll finish it together.",
+        ? "This registration has been reactivated the maximum number of times. Contact support and we'll restore US texting with you."
+        : "This registration has used all of its included carrier-review submissions. Contact support and we'll finish it together.",
     );
     this.name = "CampaignSubmissionCapError";
   }
@@ -735,19 +735,19 @@ function campaignCapApproachingCopy(
       "Heads up: one texting reactivation left",
       `Hi,\n\nWe've resubmitted ${companyName}'s texting registration to US ` +
         `carriers as part of reactivating your account. Heads up: your plan ` +
-        `includes one more automatic reactivation after this one — if you ` +
+        `includes one more automatic reactivation after this one. If you ` +
         `need more, contact support and we'll sort it out together.\n\n` +
-        `Track it: ${env.APP_ORIGIN}/settings/numbers\n\n— Loonext`,
+        `Track it: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
     );
   }
   return capEmailCopy(
     "Heads up: one carrier-review submission left",
     `Hi,\n\n${companyName}'s texting registration is with US carrier review ` +
       `again. Heads up: your registration fee includes one more automatic ` +
-      `resubmission after this one — if carriers reject it again after that, ` +
+      `resubmission after this one. If carriers reject it again after that, ` +
       `we'll pause and finish it with you through support (no extra charges ` +
       `without your say-so).\n\n` +
-      `Track it: ${env.APP_ORIGIN}/settings/numbers\n\n— Loonext`,
+      `Track it: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
   );
 }
 
@@ -764,9 +764,9 @@ function campaignCapReachedCopy(
   return capEmailCopy(
     "Your US texting registration needs our help",
     `Hi,\n\n${companyName} has used all of its included ${what}, so we've ` +
-      `paused automatic resubmissions — nothing further will be charged. ` +
+      `paused automatic resubmissions. Nothing further will be charged. ` +
       `Please contact support and we'll get US texting finished together.\n\n` +
-      `Details: ${env.APP_ORIGIN}/settings/numbers\n\n— Loonext`,
+      `Details: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
   );
 }
 

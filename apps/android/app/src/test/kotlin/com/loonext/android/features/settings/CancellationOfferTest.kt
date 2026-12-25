@@ -490,7 +490,7 @@ class CancellationOfferTest {
             body.contains("stay exactly as they are"),
         )
         assertTrue(body.contains("message history comes with you"))
-        assertTrue(body.contains("a second number does not"))
+        assertTrue(body.contains("A second number does not"))
         assertTrue(body.contains("refused until you release it"))
         assertTrue(body.contains("back inside $STARTER_SEATS seats"))
     }
@@ -734,7 +734,7 @@ class CancellationOfferTest {
         assertTrue(
             "and it must say so positively, because that is the fact the reader " +
                 "cannot get anywhere else on this screen: $copy",
-            copy.contains("no deadline") && copy.contains("nothing expires"),
+            copy.contains("no deadline") && copy.contains("Nothing expires"),
         )
         assertTrue(
             "including that there is no date to be back by, which is the whole " +
