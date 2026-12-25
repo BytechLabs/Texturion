@@ -129,7 +129,7 @@ export function OffRampCard() {
           <div className="flex gap-2">
             {saved !== null && (
               <Button
-                variant="ghost"
+                variant="outline"
                 disabled={update.isPending}
                 onClick={() => {
                   setDraft("");

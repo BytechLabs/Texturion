@@ -23,7 +23,7 @@ import kotlinx.serialization.json.put
 internal const val WEEK_DAYS = 7
 
 /** Two weeks are loaded, so a booking can run into the next one. */
-private const val LOADED_DAYS = 14
+internal const val LOADED_DAYS = 14
 
 /** How long a task is booked for when nobody has said. */
 private const val USUAL_MINUTES = 120
@@ -109,6 +109,8 @@ internal data class VisitText(val recipient: String? = null, val send_at: String
 internal data class SavedBookings(
     val week: PlannerWeek,
     val undo: BookingChange,
+    /** The first problem with what was saved, on whichever day it is. */
+    val warning: PlannerWarning? = null,
     /** The text a customer will get because their visit changed. */
     val correction: BookingCorrection? = null,
     val text: VisitText? = null,
@@ -198,7 +200,7 @@ internal fun PlannerWeek.toBook(): List<PlannerTask> =
 /** Who a booking starts with: the only person there is, else whoever it was made for, else the people on the task. */
 internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
     people.singleOrNull()?.let { return listOf(it.id) }
-    if (start.booking != null) return listOfNotNull(start.booking.assignee_id)
+    if (start.booking != null) return visitOf(start.booking).mapNotNull { it.assignee_id }
     if (start.assigneeId != null) return listOf(start.assigneeId)
     val known = people.map { it.id }.toSet()
     return start.taskId?.let(::task)?.assignee_ids.orEmpty().filter { it in known }
@@ -253,27 +255,50 @@ internal fun addMinutes(time: String, minutes: Long): String = LocalTime.parse(t
 internal fun minutesBetween(start: String, end: String): Long =
     Math.floorMod(ChronoUnit.MINUTES.between(LocalTime.parse(start), LocalTime.parse(end)), DAY_MINUTES)
 
+/** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
+internal fun PlannerWeek.visitOf(booking: PlannerBooking): List<PlannerBooking> {
+    if (booking.assignee_id == null) return listOf(booking)
+    return bookings.filter {
+        it.id == booking.id || it.assignee_id != null && it.task_id == booking.task_id &&
+            it.date == booking.date && it.start == booking.start && it.end == booking.end
+    }
+}
+
+/** This week with the days of [more] added, so a booking can be made in any of them. */
+internal fun PlannerWeek.withDaysOf(more: Collection<PlannerWeek>): PlannerWeek = more.fold(this) { all, next ->
+    val known = all.bookings.map { it.id }.toSet()
+    all.copy(
+        days = (all.days + next.days).distinct(),
+        people = all.people.map { person ->
+            person.copy(days = next.people.firstOrNull { it.id == person.id }?.days.orEmpty() + person.days)
+        },
+        bookings = all.bookings + next.bookings.filter { it.id !in known },
+    )
+}
+
 /**
  * One booking per person per day. A booking already there is changed rather
  * than doubled, and one with nobody on it is filled first.
  */
-internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: PlannerBooking? = null): BookingChange {
+internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: List<PlannerBooking> = emptyList()): BookingChange {
     val going: List<String?> = choice.assigneeIds.ifEmpty { listOf(null) }
-    val stays = editing != null && editing.assignee_id in going && editing.date in choice.dates
-    var spareId = editing?.id?.takeIf { !stays }
+    val edited = editing.map { it.id }.toSet()
+    // Bookings no longer needed where they were. A person's own is used again first.
+    val spare = editing.filter { it.assignee_id !in going || it.date !in choice.dates }.toMutableList()
     val save = choice.dates.flatMap { date ->
         val sameDay = bookings.filter { it.task_id == choice.taskId && it.date == date }
-        val open = sameDay.filter { it.assignee_id == null && it.id != editing?.id }.toMutableList()
+        val open = sameDay.filter { it.assignee_id == null && it.id !in edited }.toMutableList()
         going.map { person ->
             fun isHere(booking: PlannerBooking) = booking.assignee_id == person && booking.date == date
-            val known = (editing?.takeIf(::isHere) ?: sameDay.firstOrNull(::isHere) ?: open.removeFirstOrNull())?.id
-            val id = known ?: spareId?.also { spareId = null } ?: UUID.randomUUID().toString()
+            val known = editing.firstOrNull(::isHere) ?: sameDay.firstOrNull(::isHere) ?: open.removeFirstOrNull()
+                ?: (spare.firstOrNull { it.assignee_id == person } ?: spare.firstOrNull())?.also { spare.remove(it) }
+            val id = known?.id ?: UUID.randomUUID().toString()
             PlannerBooking(id, choice.taskId, person, date, choice.start, choice.end)
         }
     }
     return BookingChange(
         save,
-        listOfNotNull(spareId),
+        spare.map { it.id },
         reminders = choice.text?.let { listOf(TaskReminder(choice.taskId, it)) },
         texts = choice.text?.let { on -> if (on) listOf(choice.taskId) else emptyList() },
     )
