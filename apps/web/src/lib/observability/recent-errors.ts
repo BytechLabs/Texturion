@@ -24,7 +24,7 @@
  * never the point: "send failed: carrier_rejected" is the diagnostic.
  */
 
-/** How many we keep. Matches SUPPORT_ERROR_LINES — more would never be sent. */
+/** How many we keep. The server puts the newest six in the message. */
 const CAPACITY = 12;
 
 interface Entry {

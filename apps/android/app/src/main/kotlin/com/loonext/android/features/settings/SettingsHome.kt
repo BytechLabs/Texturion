@@ -528,11 +528,7 @@ fun SettingsHome(
                             SettingsSection.BlockedNumbers -> BlockedNumbersSection(settingsScope)
                             SettingsSection.Devices -> DevicesSection(settingsScope)
                             SettingsSection.AuditLog -> AuditLogSection(settingsScope)
-                            SettingsSection.Help -> HelpSection(
-                                settingsScope,
-                                companyName = company.name,
-                                plan = company.plan,
-                            )
+                            SettingsSection.Help -> HelpSection(settingsScope)
 
                             SettingsSection.WhatsNew -> WhatsNewSection(
                                 settingsScope,
