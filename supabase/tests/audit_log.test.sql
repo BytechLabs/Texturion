@@ -113,8 +113,26 @@ declare
   v_company uuid := 'a1a1a1a1-a1a1-4a1a-8a1a-a1a100000001';
   v_pruned int;
 begin
+  -- A row takes the database's time, whatever the writer passes.
   insert into public.audit_log (company_id, action, target_type, occurred_at)
   values (v_company, 'settings.changed', 'company', now() - interval '400 days');
+  if exists (
+    select 1 from public.audit_log where company_id = v_company and occurred_at is distinct from now()
+  ) then
+    raise exception 'AL-3 FAILED: a writer chose the time of an audit row';
+  end if;
+
+  -- Asked for everything, retention still keeps the last 365 days.
+  v_pruned := public.api_prune_audit_log('infinity', 100);
+  if v_pruned is distinct from 0 then
+    raise exception 'AL-3 FAILED: retention removed % rows younger than 365 days', v_pruned;
+  end if;
+
+  -- Only the table's owner can write an old row, for this fixture.
+  alter table public.audit_log disable trigger audit_log_stamp_time;
+  insert into public.audit_log (company_id, action, target_type, occurred_at)
+  values (v_company, 'settings.changed', 'company', now() - interval '400 days');
+  alter table public.audit_log enable trigger audit_log_stamp_time;
 
   -- Inside the window: nothing goes.
   v_pruned := public.api_prune_audit_log(now() - interval '365 days', 100);
@@ -155,11 +173,13 @@ declare
   v_actor uuid := 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
   v_count int; v_first text; v_ts timestamptz; v_id uuid;
 begin
+  alter table public.audit_log disable trigger audit_log_stamp_time;
   insert into public.audit_log (company_id, actor_user_id, action, target_type, occurred_at) values
     (v_c, v_actor, 'number_access.changed', 'phone_number', now() - interval '3 hours'),
     (v_c, null,     'billing.plan_changed', 'company',      now() - interval '2 hours'),
     (v_c, v_actor, 'contacts.exported',     'company',      now() - interval '1 hour'),
     (v_b, v_actor, 'member.invited',        'invite',       now() - interval '1 hour');
+  alter table public.audit_log enable trigger audit_log_stamp_time;
 
   -- Newest first, and another tenant's row is never visible from here.
   select count(*) into v_count from public.api_list_audit_log(v_c, 100);

@@ -16,6 +16,8 @@ import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from '../
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
+import { openSigningSecret } from "../webhooks/signing-secret";
+import type { StoredSigningSecret } from "../webhooks/signing-secret";
 import { webhooksRoutes } from "./webhooks";
 
 const env = completeEnv();
@@ -416,10 +418,62 @@ describe("POST /v1/webhooks/:id/test", () => {
   });
 });
 
+describe("webhook secrets and test limits", () => {
+  it("stores a sealed secret when an encryption key is configured", async () => {
+    const sealedEnv = {
+      ...env,
+      CALENDAR_TOKEN_ENCRYPTION_KEYS: JSON.stringify({ v1: "A".repeat(43) }),
+      CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY: "v1",
+    };
+    const sb = stubWithRole("owner");
+    sb.on("POST", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, sealedEnv, await token(), "/v1/webhooks", {
+      companyId: COMPANY_ID,
+      method: "POST",
+      body: { url: "https://hooks.example.com/loonext", events: ["message.received"] },
+    });
+    const { secret_once: secret } = await res.json<{ secret_once: string }>();
+    const stored = sb.find("POST", "/rest/v1/webhook_endpoints")[0].body as StoredSigningSecret & { id: string };
+    expect(JSON.stringify(stored)).not.toContain(secret);
+    expect(stored.secret).toBeNull();
+    await expect(openSigningSecret(sealedEnv, { ...stored, company_id: COMPANY_ID })).resolves.toBe(secret);
+  });
+
+  it("refuses a test past the workspace's limit, before anything is sent", async () => {
+    const limit = vi.fn().mockResolvedValue({ success: false });
+    const sb = stubWithRole("owner");
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(
+      app, { ...env, WEBHOOK_TEST_RATE_LIMITER: { limit } }, await token(), `/v1/webhooks/${ENDPOINT_ID}/test`,
+      { companyId: COMPANY_ID, method: "POST" },
+    );
+    expect(res.status).toBe(429);
+    expect(limit).toHaveBeenCalledWith({ key: COMPANY_ID });
+    expect(sb.find("GET", "/rest/v1/webhook_endpoints")).toHaveLength(0);
+  });
+
+  it("refuses the hosts this deployment runs on", async () => {
+    const sb = stubWithRole("owner");
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, { ...env, API_ORIGIN: "https://api.example.net" }, await token(), "/v1/webhooks", {
+      companyId: COMPANY_ID,
+      method: "POST",
+      body: { url: "https://api.example.net/webhooks", events: ["message.received"] },
+    });
+    expect(res.status).toBe(422);
+    const body = await res.json<{ error: { message: string } }>();
+    expect(body.error.message).toBe("webhooks.urlError.ourOwnHost");
+  });
+});
+
 describe("POST /v1/webhooks/:id/test on the rig", () => {
   // A ping re-checks the URL rule, which refuses *.internal names, so the
   // robot here has a public one.
-  const ROBOT = "https://robot-hooks.example.com";
+  // It listens on one of our own Workers.
+  const ROBOT = "https://loonext-rig-edge.example.workers.dev";
   const rig = getEnv(rigEnv({ RIG_ROBOT_WEBHOOK_ORIGIN: ROBOT }));
   let rigAuth: TestAuth;
 

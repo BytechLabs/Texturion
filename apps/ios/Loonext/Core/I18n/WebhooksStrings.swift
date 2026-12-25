@@ -122,6 +122,8 @@ enum WebhooksStrings {
             "webhooks.urlError.notHttps":
                 "The address has to start with https://. With http, somebody else could "
                 + "read your customers' messages on the way.",
+            "webhooks.urlError.otherPort":
+                "The address can't include a port number, like :8443. Use the standard https address.",
             "webhooks.urlError.privateHost":
                 "That address is inside a private network, so we can't reach it from the "
                 + "internet.",
@@ -237,6 +239,8 @@ enum WebhooksStrings {
             "webhooks.urlError.notHttps":
                 "L'adresse doit commencer par https://. Avec http, quelqu'un d'autre "
                 + "pourrait lire les messages de vos clients en chemin.",
+            "webhooks.urlError.otherPort":
+                "L'adresse ne peut pas contenir de numéro de port, comme :8443. Utilisez l'adresse https standard.",
             "webhooks.urlError.privateHost":
                 "Cette adresse se trouve dans un réseau privé, alors nous ne pouvons pas la "
                 + "joindre depuis Internet.",

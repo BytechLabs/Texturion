@@ -15,6 +15,8 @@ import { restMatch, rpcMatch, stubRoute } from "../test/messaging-support";
 import { completeEnv, stubFetch } from "../test/support";
 import { deliverWebhookBatch } from "./outbound-deliver";
 import { enqueueWebhookEvent } from "./outbound";
+import { openSigningSecret, sealSigningSecret, sealStoredSecrets } from "./signing-secret";
+import type { StoredSigningSecret } from "./signing-secret";
 
 const COMPANY = "11111111-1111-4111-8111-111111111111";
 const ENDPOINT = "22222222-2222-4222-8222-222222222222";
@@ -149,8 +151,12 @@ function claimed(overrides: Partial<Record<string, unknown>> = {}) {
 function endpointRow(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     id: ENDPOINT,
+    company_id: COMPANY,
     url: URL_OK,
     secret: SECRET,
+    secret_ciphertext: null,
+    secret_iv: null,
+    secret_key_version: null,
     active: true,
     ...overrides,
   };
@@ -293,9 +299,8 @@ describe(deliverWebhookBatch, () => {
     };
     expect(body.status).toBe("pending");
     expect(body.response_status).toBe(500);
-    // The receiver's own response is safe to keep; nothing from our payload is.
-    expect(body.last_error).toContain("500");
-    expect(body.last_error).not.toContain("message_id");
+    // The status code, and nothing the receiver wrote.
+    expect(body.last_error).toBe("HTTP 500");
     const gap = new Date(body.next_attempt_at).getTime() - before;
     expect(gap).toBeGreaterThanOrEqual(29_000);
     expect(gap).toBeLessThan(45_000);
@@ -465,6 +470,98 @@ describe("#581 a paused endpoint receives nothing further", () => {
  * follow anything either way. A test that cannot tell the two apart is not a
  * guard, however much it looks like one.
  */
+describe("an address the rules no longer allow", () => {
+  it.each([
+    "https://hooks.example.com:8443/loonext",
+    "https://edge.loonext.com/hook",
+    "https://10.0.0.5/hook",
+  ])("sends nothing to %s and counts it as a failure", async (url) => {
+    const claim = stubRoute(rpcMatch(env, "api_claim_webhook_deliveries"), () => [claimed()]);
+    const endpoints = stubRoute(restMatch(env, "GET", "webhook_endpoints"), () => [endpointRow({ url })]);
+    const update = stubRoute(restMatch(env, "PATCH", "webhook_deliveries"), () => []);
+    const outcome = stubRoute(rpcMatch(env, "api_record_webhook_delivery_outcome"), () => false);
+    const receiver = stubRoute((sent) => sent.href === url, () => new Response(null, { status: 204 }));
+    stubFetch(claim.route, endpoints.route, update.route, outcome.route, receiver.route);
+
+    await expect(deliverWebhookBatch(getDb(env), env)).resolves.toMatchObject({ delivered: 0, failed: 1 });
+
+    expect(receiver.calls).toHaveLength(0);
+    expect(update.calls[0]?.body).toMatchObject({ status: "failed" });
+    // The streak is what turns the endpoint off and tells the owners.
+    expect(outcome.calls[0]?.body).toMatchObject({ p_succeeded: false, p_failed: 1 });
+  });
+});
+
+describe("a sealed signing secret", () => {
+  const sealedEnv: Env = {
+    ...completeEnv(),
+    CALENDAR_TOKEN_ENCRYPTION_KEYS: JSON.stringify({ v1: "A".repeat(43), v2: `${"B".repeat(42)}A` }),
+    CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY: "v2",
+  };
+  const owner = { companyId: COMPANY, endpointId: ENDPOINT };
+
+  it("signs a delivery with the same secret the receiver was given", async () => {
+    const sealed = await sealSigningSecret(sealedEnv, owner, SECRET);
+    expect(sealed.secret).toBeNull();
+    expect(JSON.stringify(sealed)).not.toContain(SECRET);
+
+    const claim = stubRoute(rpcMatch(sealedEnv, "api_claim_webhook_deliveries"), () => [claimed()]);
+    const endpoints = stubRoute(restMatch(sealedEnv, "GET", "webhook_endpoints"), () => [endpointRow(sealed)]);
+    const update = stubRoute(restMatch(sealedEnv, "PATCH", "webhook_deliveries"), () => []);
+    const outcome = stubRoute(rpcMatch(sealedEnv, "api_record_webhook_delivery_outcome"), () => false);
+    let isVerified = false;
+    stubFetch(claim.route, endpoints.route, update.route, outcome.route, async (url, request) => {
+      if (url.href !== URL_OK) return undefined;
+      isVerified = await verifySignature(
+        request.headers.get("loonext-signature") ?? "", await request.clone().text(), SECRET,
+      );
+      return new Response(null, { status: 204 });
+    });
+
+    await deliverWebhookBatch(getDb(sealedEnv), sealedEnv);
+    expect(isVerified).toBe(true);
+  });
+
+  it("opens only for the endpoint it was sealed for", async () => {
+    const sealed = await sealSigningSecret(sealedEnv, owner, SECRET);
+    const row = { ...sealed, id: ENDPOINT, company_id: COMPANY };
+    await expect(openSigningSecret(sealedEnv, row)).resolves.toBe(SECRET);
+    await expect(openSigningSecret(sealedEnv, { ...row, id: DELIVERY })).rejects.toThrow();
+  });
+
+  it("seals the secrets stored before there was a key, and moves the rest to the current key", async () => {
+    const retired = await sealSigningSecret(
+      { ...sealedEnv, CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY: "v1" }, { ...owner, endpointId: DELIVERY }, "whsec_old",
+    );
+    const read = stubRoute(restMatch(sealedEnv, "GET", "webhook_endpoints"), () => [
+      endpointRow(),
+      endpointRow({ id: DELIVERY, ...retired }),
+    ]);
+    const write = stubRoute(restMatch(sealedEnv, "PATCH", "webhook_endpoints"), () => []);
+    stubFetch(read.route, write.route);
+
+    await expect(sealStoredSecrets(sealedEnv, getDb(sealedEnv))).resolves.toBe(2);
+
+    const [plain, moved] = write.calls;
+    // Only a row that still holds what was read is written, and no secret is in the address.
+    expect(plain.url.searchParams.get("secret")).toBe("not.is.null");
+    expect(moved.url.searchParams.get("secret_ciphertext")).toBe(`eq.${retired.secret_ciphertext}`);
+    const written = plain.body as StoredSigningSecret;
+    expect(written).toMatchObject({ secret: null, secret_key_version: "v2" });
+    await expect(openSigningSecret(sealedEnv, { ...written, id: ENDPOINT, company_id: COMPANY })).resolves.toBe(SECRET);
+    await expect(
+      openSigningSecret(sealedEnv, { ...(moved.body as StoredSigningSecret), id: DELIVERY, company_id: COMPANY }),
+    ).resolves.toBe("whsec_old");
+  });
+
+  it("leaves everything as it is while there is no key", async () => {
+    await expect(sealStoredSecrets(env, getDb(env))).resolves.toBe(0);
+    await expect(sealSigningSecret(env, owner, SECRET)).resolves.toMatchObject({
+      secret: SECRET, secret_ciphertext: null,
+    });
+  });
+});
+
 describe("#581 a delivery is never redirected", () => {
   it("asks fetch not to follow redirects", async () => {
     const claim = stubRoute(rpcMatch(env, "api_claim_webhook_deliveries"), () => [claimed()]);

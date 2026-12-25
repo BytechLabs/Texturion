@@ -9,7 +9,7 @@ import { captureEvent, reportHandledFailure, SYSTEM_DISTINCT_ID } from "../obser
 import { emailTextFooter } from "./html";
 
 export interface SendEmailInput {
-  /** One address or several (Resend accepts both). */
+  /** One address or several. Each address gets its own message. */
   to: string | string[];
   subject: string;
   html: string;
@@ -66,7 +66,7 @@ export interface SendEmailInput {
 
 export interface SentEmail {
   /**
-   * Resend's accepted-id, or null when every recipient was suppressed and no
+   * Resend's accepted-id (the first one, for several recipients), or null when every recipient was suppressed and no
    * request was made. Null is a real outcome rather than a failure: there is
    * nothing wrong and nothing to retry (#386).
    */
@@ -86,8 +86,8 @@ export class RigResendBudgetError extends Error {
  * D142: the rig sends through its guard, which holds the only key and keeps
  * recipients to Resend's test addresses. Unset everywhere else.
  */
-function resendEndpoint(env: Env): string {
-  return `${env.RESEND_API_BASE ?? DEFAULT_RESEND_API_BASE}/emails`;
+function resendEndpoint(env: Env, path: "/emails" | "/emails/batch"): string {
+  return `${env.RESEND_API_BASE ?? DEFAULT_RESEND_API_BASE}${path}`;
 }
 
 /**
@@ -138,33 +138,38 @@ export async function sendEmail(
    * keeps deciding for itself.
    */
   const replyTo = input.replyTo ?? env.RESEND_REPLY_TO ?? SUPPORT_EMAIL;
-  const response = await fetchWithDeadline(resendEndpoint(env), {
+  const messages = deliverable.map((address) => ({
+    // #252: the critical stream, when one is configured. Unset falls back
+    // to the single sender, so an environment without the second subdomain
+    // behaves exactly as it did.
+    from:
+      input.critical === true
+        ? (env.RESEND_FROM_CRITICAL ?? env.RESEND_FROM)
+        : env.RESEND_FROM,
+    to: [address],
+    subject: input.subject,
+    html: input.html,
+    // #252: the same footer as the HTML part, appended HERE rather than by
+    // each builder. `emailLayout` frames every html body centrally and the
+    // text bodies were hand-written one by one, which is why the label
+    // existed in one MIME part and not the other. A per-builder footer is one
+    // somebody forgets on the send that matters.
+    text: input.kind === "commercial" ? input.text : input.text + emailTextFooter(input.locale),
+    reply_to: replyTo,
+    ...(input.headers === undefined ? {} : { headers: input.headers }),
+  }));
+  // One message per address, so a bounce or a spam report is about one person. The
+  // batch is a single request that Resend takes or refuses as a whole, so a retry
+  // never repeats part of it.
+  const isBatch = messages.length > 1;
+  const response = await fetchWithDeadline(resendEndpoint(env, isBatch ? "/emails/batch" : "/emails"), {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
       ...(input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : {}),
     },
-    body: JSON.stringify({
-      // #252: the critical stream, when one is configured. Unset falls back
-      // to the single sender, so an environment without the second subdomain
-      // behaves exactly as it did.
-      from:
-        input.critical === true
-          ? (env.RESEND_FROM_CRITICAL ?? env.RESEND_FROM)
-          : env.RESEND_FROM,
-      to: deliverable,
-      subject: input.subject,
-      html: input.html,
-      // #252: the same footer as the HTML part, appended HERE rather than by
-      // each builder. `emailLayout` frames every html body centrally and the
-      // text bodies were hand-written one by one, which is why the label
-      // existed in one MIME part and not the other. A per-builder footer is one
-      // somebody forgets on the send that matters.
-      text: input.kind === "commercial" ? input.text : input.text + emailTextFooter(input.locale),
-      reply_to: replyTo,
-      ...(input.headers === undefined ? {} : { headers: input.headers }),
-    }),
+    body: JSON.stringify(isBatch ? messages : messages[0]),
   }, 10_000);
 
   if (!response.ok) {
@@ -177,16 +182,19 @@ export async function sendEmail(
     );
   }
 
-  const payload = await response.json<{ id?: unknown }>();
-  if (typeof payload.id !== "string") {
+  const payload = await response.json<{ id?: unknown; data?: { id?: unknown }[] }>();
+  const id = isBatch ? payload.data?.[0]?.id : payload.id;
+  if (typeof id !== "string") {
     throw new TypeError("Resend send failed: response carried no email id.");
   }
 
   // The denominator for PostHog's bounce and complaint rates: one event per
-  // send. Never awaited, so it cannot be the reason a send is reported failed.
-  void captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {});
+  // message. Never awaited, so it cannot be the reason a send is reported failed.
+  for (const _message of messages) {
+    void captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {});
+  }
 
-  return { id: payload.id };
+  return { id };
 }
 
 

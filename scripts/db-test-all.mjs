@@ -248,6 +248,10 @@ const SUITES = [
   "booked_visits",
   "visits_with_nobody",
   "visit_texts",
+  "function_search_path",
+  "sign_up_names",
+  "webhook_secrets",
+  "storage_bucket_limits",
 ];
 
 const args = process.argv.slice(2);
