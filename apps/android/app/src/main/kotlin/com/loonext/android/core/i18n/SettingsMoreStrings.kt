@@ -266,13 +266,13 @@ object SettingsMoreStrings : AppStrings.Section {
             "and read payouts.",
         "settingsMore.opening" to "Opening…",
         "settingsMore.payouts" to "Payouts",
-        "settingsMore.payoutsOn" to "On — money reaches your bank",
+        "settingsMore.payoutsOn" to "On. Money reaches your bank",
         "settingsMore.payoutsOff" to "Stripe has not switched payouts on yet",
         "settingsMore.chargedIn" to "Charged in",
         "settingsMore.stripeDashboardNote" to
             "Refunds, receipts and payout history all live in your Stripe " +
             "dashboard. We never hold your money and we take nothing on " +
-            "top of what you charge — Stripe's own card fee is the only " +
+            "top of what you charge. Stripe's own card fee is the only " +
             "deduction.",
 
         // -- Bringing a number in from another carrier -----------------------
@@ -648,7 +648,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // translated, on any client.
         "settingsMore.sectionAi" to "Lou",
         "settingsMore.sectionAiBlurb" to "What Lou drafts and fills in for you",
-        "settingsMore.sectionDevices" to "Signed-in devices",
+        "settingsMore.sectionDevices" to "Devices",
         "settingsMore.sectionDevicesBlurb" to "Every browser and phone with access right now",
         "settingsMore.sectionHelp" to "Help",
         "settingsMore.sectionHelpBlurb" to "Get in touch when something isn't right",
@@ -1231,7 +1231,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHealthNoRate" to
             "Fewer of your texts are getting through than usual.",
         "settingsMore.numberHealthCause" to
-            "Carriers sometimes start filtering a number — often one that was " +
+            "Carriers sometimes start filtering a number, often one that was " +
             "reused from a previous business. We've been alerted and we're on it; " +
             "you don't need to do anything yet.",
 
@@ -1246,7 +1246,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "afterward. Type the number to confirm.",
         "settingsMore.releaseBodyHeld" to
             "This is a number your plan doesn't cover, and releasing it is the other way " +
-            "out of that hold — it ends the hold by giving the number up rather than " +
+            "out of that hold. It ends the hold by giving the number up rather than " +
             "by bringing it back. Customers who text it won't reach you afterward, and " +
             "you can't get the same number back. Your plan stops being over its " +
             "allowance, and what you pay doesn't change. Type the number to confirm.",
@@ -1515,14 +1515,14 @@ object SettingsMoreStrings : AppStrings.Section {
             "remboursements et consulter les versements.",
         "settingsMore.opening" to "Ouverture…",
         "settingsMore.payouts" to "Versements",
-        "settingsMore.payoutsOn" to "Activés — l'argent se rend à votre banque",
+        "settingsMore.payoutsOn" to "Activés. L'argent se rend à votre banque",
         "settingsMore.payoutsOff" to "Stripe n'a pas encore activé les versements",
         "settingsMore.chargedIn" to "Facturé en",
         "settingsMore.stripeDashboardNote" to
             "Les remboursements, les reçus et l'historique des versements se " +
             "trouvent tous dans votre tableau de bord Stripe. Nous ne gardons " +
             "jamais votre argent et nous ne prenons rien de plus que ce que vous " +
-            "facturez — les frais de carte de Stripe sont la seule retenue.",
+            "facturez. Les frais de carte de Stripe sont la seule retenue.",
 
         // -- Bringing a number in from another carrier -----------------------
         "settingsMore.stateLabel" to "État",
@@ -1914,7 +1914,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Courriel et notifications poussées pour les nouvelles conversations",
         "settingsMore.sectionAi" to "Lou",
         "settingsMore.sectionAiBlurb" to "Ce que Lou rédige et remplit pour vous",
-        "settingsMore.sectionDevices" to "Appareils connectés",
+        "settingsMore.sectionDevices" to "Appareils",
         "settingsMore.sectionDevicesBlurb" to
             "Chaque navigateur et téléphone qui a accès en ce moment",
         "settingsMore.sectionHelp" to "Aide",
@@ -2517,7 +2517,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHealthNoRate" to
             "Moins de vos textos se rendent à destination qu'à l'habitude.",
         "settingsMore.numberHealthCause" to
-            "Les fournisseurs se mettent parfois à filtrer un numéro — souvent un " +
+            "Les fournisseurs se mettent parfois à filtrer un numéro, souvent un " +
             "numéro réutilisé d'une entreprise précédente. Nous avons été avertis et " +
             "nous nous en occupons ; vous n'avez rien à faire pour le moment.",
 
@@ -2526,12 +2526,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.releaseBody" to
             "Cela abandonne le numéro pour de bon. Les clients qui le textent ne vous " +
             "joindront plus, et vous ne pouvez pas récupérer le même numéro. Cela ne " +
-            "change ni votre forfait ni ce que vous payez — un numéro est inclus, " +
+            "change ni votre forfait ni ce que vous payez. Un numéro est inclus, " +
             "alors vous pouvez en configurer un nouveau ici par la suite. Tapez le " +
             "numéro pour confirmer.",
         "settingsMore.releaseBodyHeld" to
             "Ce numéro n'est pas couvert par votre forfait, et le libérer est l'autre " +
-            "façon de sortir de cette attente — cela met fin à l'attente en " +
+            "façon de sortir de cette attente. Cela met fin à l'attente en " +
             "abandonnant le numéro plutôt qu'en le rétablissant. Les clients qui le " +
             "textent ne vous joindront plus par la suite, et vous ne pouvez pas " +
             "récupérer le même numéro. Votre forfait cesse de dépasser son allocation, " +

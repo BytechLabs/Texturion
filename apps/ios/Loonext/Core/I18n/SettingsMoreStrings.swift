@@ -1161,7 +1161,7 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionBillingBlurb": "Plan, payment, and invoices",
     "settingsMore.sectionCalling": "Calling",
     "settingsMore.sectionCallingBlurb": "Voicemail, how phones ring, screening, caller ID",
-    "settingsMore.sectionDevices": "Signed-in devices",
+    "settingsMore.sectionDevices": "Devices",
     "settingsMore.sectionDevicesBlurb": "Every browser and phone with access right now",
     "settingsMore.sectionHelp": "Help",
     "settingsMore.sectionHelpBlurb": "Get in touch when something isn't right",
@@ -1244,7 +1244,7 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionBillingBlurb": "Forfait, paiement et factures",
     "settingsMore.sectionCalling": "Appels",
     "settingsMore.sectionCallingBlurb": "Boîte vocale, sonnerie, filtrage, afficheur",
-    "settingsMore.sectionDevices": "Appareils connectés",
+    "settingsMore.sectionDevices": "Appareils",
     "settingsMore.sectionDevicesBlurb":
         "Chaque navigateur et téléphone qui a accès en ce moment",
     "settingsMore.sectionHelp": "Aide",
@@ -2232,8 +2232,8 @@ private let settingsMoreIosPortFr: [String: String] = [
         + "cette boîte de réception plutôt que dans l'ancienne.",
     "settingsMore.cutoverTextsTrail": "Les textos peuvent suivre les appels avec du retard.",
     "settingsMore.cutoverTextsTrailDetail":
-        "La voix et les textos peuvent se terminer à des moments différents "
-        + ": les textos peuvent prendre une journée de plus. Nous vous dirons "
+        "La voix et les textos peuvent se terminer à des moments différents : "
+        + "les textos peuvent prendre une journée de plus. Nous vous dirons "
         + "quand les deux seront actifs.",
     "settingsMore.submitTransfer": "Soumettre le transfert",
 ]
@@ -2331,7 +2331,7 @@ private let settingsMoreIosNumbersEn: [String: String] = [
     "settingsMore.levelNote": "View & notes only",
     "settingsMore.levelText": "Can text",
     "settingsMore.numberHealthCause":
-        "Carriers sometimes start filtering a number — often one that was "
+        "Carriers sometimes start filtering a number, often one that was "
         + "reused from a previous business. We've been alerted and we're on "
         + "it; you don't need to do anything yet.",
     "settingsMore.numberHealthNoRate": "Fewer of your texts are getting through than usual.",
@@ -2358,7 +2358,7 @@ private let settingsMoreIosNumbersFr: [String: String] = [
     "settingsMore.levelNote": "Consultation et notes seulement",
     "settingsMore.levelText": "Peut texter",
     "settingsMore.numberHealthCause":
-        "Les fournisseurs se mettent parfois à filtrer un numéro — souvent "
+        "Les fournisseurs se mettent parfois à filtrer un numéro, souvent "
         + "un numéro réutilisé d'une entreprise précédente. Nous avons été "
         + "avertis et nous nous en occupons ; vous n'avez rien à faire pour "
         + "le moment.",

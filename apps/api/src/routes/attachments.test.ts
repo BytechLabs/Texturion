@@ -1619,7 +1619,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       error: { code: string; message: string };
     }>();
     expect(body.error.code).toBe("validation_failed");
-    expect(body.error.message).toContain("attach them to a note");
+    expect(body.error.message).toContain("Attach them to a note");
     // Rejected before any owner lookup, storage, or insert work.
     expect(sb.find("GET", "/rest/v1/tasks")).toHaveLength(0);
     expect(sb.find("GET", "/rest/v1/messages")).toHaveLength(0);

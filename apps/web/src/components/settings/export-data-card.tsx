@@ -50,7 +50,7 @@ function LatestExport({ latest }: { latest: DataExport | undefined }) {
       {latest?.status === "failed" && (
         <p className="text-sm text-destructive">{t("settings.exportDataFailed")}</p>
       )}
-      <StartExport label={t("settings.exportDataAction")} variant="outline" />
+      <StartExport label={t("settings.exportDataAction")} />
     </div>
   );
 }
@@ -68,7 +68,7 @@ function ReadyExport({ row }: { row: DataExport }) {
             </a>
           </Button>
         ))}
-        <StartExport label={t("settings.exportDataAgain")} variant="ghost" />
+        <StartExport label={t("settings.exportDataAgain")} />
       </div>
       {row.completed_at && row.expires_at && (
         <p className="text-xs text-muted-foreground">
@@ -82,12 +82,12 @@ function ReadyExport({ row }: { row: DataExport }) {
   );
 }
 
-function StartExport({ label, variant }: { label: string; variant: "outline" | "ghost" }) {
+function StartExport({ label }: { label: string }) {
   const t = useT();
   const request = useRequestDataExport();
   return (
     <Button
-      variant={variant}
+      variant="outline"
       size="sm"
       disabled={request.isPending}
       onClick={() =>

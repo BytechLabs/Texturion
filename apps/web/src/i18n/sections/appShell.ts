@@ -149,7 +149,7 @@ export const appShellEn = {
   gateNoAccessToSection: "You don't have access to {section}",
   gateNoAccessToPage: "You don't have access to this page",
   gateNoAccessBody:
-    "Ask an owner or an admin if you need it — they're the ones who can " +
+    "Ask an owner or an admin if you need it. They're the ones who can " +
     "change what your role reaches.",
   gateBackToSettings: "Back to your settings",
 
@@ -244,7 +244,7 @@ export const appShellEn = {
     "need it.",
 
   // ── Settings › Signed-in devices ──────────────────────────────────────────
-  devicesTitle: "Signed-in devices",
+  devicesTitle: "Devices",
   devicesMineTitle: "Your devices",
   devicesMineLoading: "Loading your devices",
   devicesNoneSignedIn: "No devices to show.",
@@ -462,7 +462,7 @@ export const appShellEn = {
     "under.",
   templatesLoading: "Loading templates",
   templatesReadOnlyNote:
-    "Anyone can send these — type / in the composer. Only an owner or admin " +
+    "Anyone can send these. Type / in the composer. Only an owner or admin " +
     "can add or change them.",
   templatesEmpty:
     "No templates yet. Save a reply you type all the time, then insert it " +
@@ -787,7 +787,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   gateNoAccessToPage: "Vous n'avez pas accès à cette page",
   gateNoAccessBody:
     "Demandez à un propriétaire ou à un administrateur si vous en avez " +
-    "besoin — ce sont eux qui peuvent changer ce que votre rôle atteint.",
+    "besoin. Ce sont eux qui peuvent changer ce que votre rôle atteint.",
   gateBackToSettings: "Retour à vos paramètres",
 
   // ── Paramètres › Compte ───────────────────────────────────────────────────
@@ -887,7 +887,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "travail. Demandez au propriétaire si vous en avez besoin.",
 
   // ── Paramètres › Appareils connectés ──────────────────────────────────────
-  devicesTitle: "Appareils connectés",
+  devicesTitle: "Appareils",
   devicesMineTitle: "Vos appareils",
   devicesMineLoading: "Chargement de vos appareils",
   devicesNoneSignedIn: "Aucun appareil à afficher.",
@@ -1112,7 +1112,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "et les étiquettes sous lesquelles elle classe le travail.",
   templatesLoading: "Chargement des modèles",
   templatesReadOnlyNote:
-    "Tout le monde peut les envoyer — tapez / dans la zone de rédaction. Seul " +
+    "Tout le monde peut les envoyer. Tapez / dans la zone de rédaction. Seul " +
     "un propriétaire ou un administrateur peut en ajouter ou en modifier.",
   templatesEmpty:
     "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +

@@ -96,6 +96,7 @@ struct TaskDueSheet: View {
                 set: { due = TaskDue.on(due.day, sameTimeAs: $0 ? usualTime : nil) }
             )
         )
+        .tint(BrandColor.accentMark)
         .frame(minHeight: 44)
         if let at = due.at {
             DatePicker(

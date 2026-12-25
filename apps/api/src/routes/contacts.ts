@@ -540,8 +540,8 @@ export async function assertImportWithinRateLimit(
   if (!success) {
     throw new ApiError(
       "rate_limited",
-      "Too many imports in a row. Wait a minute and upload the file again — " +
-        "an import that was interrupted picks up where it left off.",
+      "Too many imports in a row. Wait a minute and upload the file again. " +
+        "An import that was interrupted picks up where it left off.",
     );
   }
 }
@@ -1207,7 +1207,7 @@ async function liveContactIds(
  */
 export const CONSENT_ATTEST_REFUSED_OPTED_OUT =
   "This customer has asked this business to stop texting them, so consent " +
-  "cannot be recorded against them — only they can lift that, by texting " +
+  "cannot be recorded against them. Only they can lift that, by texting " +
   "START from their own phone. Nothing in this edit was saved.";
 
 /**
@@ -1220,7 +1220,7 @@ export const CONSENT_ATTEST_REFUSED_OPTED_OUT =
  * to overwrite, on the same three columns, from the same product.
  */
 export const CONSENT_ATTEST_ALREADY_RECORDED =
-  "This customer's consent is already on record and it stands — recording it " +
+  "This customer's consent is already on record and it stands. Recording it " +
   "again would replace what actually happened with today's date. Nothing in " +
   "this edit was saved.";
 
@@ -1780,7 +1780,7 @@ contactsRoutes.get("/contacts/export", requireCapability("conversations.read"), 
       // apostrophe-prefixed so a spreadsheet treats it as text.
       //
       // The phone needs this MORE than the free text does, not less. Every
-      // stored number is E.164, so every one of them starts with "+", which
+      // stored number is E.164, so every one of them starts with, "+"which
       // Excel and Sheets evaluate as arithmetic: +16478923862 opened as a
       // number reads 1.6478E+10, and the country code is gone from what the
       // user sees and from anything they copy out to dial. Exporting for a
@@ -1922,7 +1922,7 @@ contactsRoutes.post("/contacts", requireCapability("conversations.note"), async 
  * The first cut took a raw `before` timestamp, which was wrong twice over. The
  * ordering is `(occurred_at, id)` but a timestamp-only predicate SKIPS the
  * second of any two entries sharing a timestamp — which a call threading a
- * message produces. And a Postgres timestamptz carries a literal `+`, which
+ * message produces. And a Postgres timestamptz carries a literal, `+`which
  * `URLComponents` does not escape and Hono decodes as a space, so every iOS
  * "Show earlier" came back 422. base64url exists to avoid exactly that.
  */

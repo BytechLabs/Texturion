@@ -72,7 +72,7 @@ function counted(and: string, counts: [count: number, one: string, many: string]
 }
 
 const EN: ThreadPushCopy = {
-  emergencyTitle: (contactName) => `EMERGENCY — ${contactName}`,
+  emergencyTitle: (contactName) => `EMERGENCY: ${contactName}`,
   snippetAttachment: "Sent an attachment",
   snippetMessage: "Sent a message",
   inboundWithheldBody: "Sent you a message",
@@ -98,7 +98,7 @@ const EN: ThreadPushCopy = {
 const FR: ThreadPushCopy = {
   // URGENCE is two characters SHORTER than EMERGENCY, so the French title
   // truncates later than the English one — nothing to shorten here.
-  emergencyTitle: (contactName) => `URGENCE — ${contactName}`,
+  emergencyTitle: (contactName) => `URGENCE : ${contactName}`,
   // "pièce jointe" is the settled house term (domain.ts sendFailureAttachment)
   // and stays as generic as the English: per #189 an MMS is not photos-only.
   snippetAttachment: "A envoyé une pièce jointe",

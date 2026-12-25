@@ -312,7 +312,7 @@ export function assertCanCharge(readiness: PayoutReadiness): void {
   throw new ApiError(
     "conflict",
     "Stripe is still checking your details. We will switch payment requests on " +
-      "as soon as it clears — there is nothing for you to do.",
+      "as soon as it clears. There is nothing for you to do.",
   );
 }
 

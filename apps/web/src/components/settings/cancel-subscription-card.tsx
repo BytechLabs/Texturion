@@ -443,7 +443,7 @@ export function CancelSubscriptionCard({
             {selectedReason !== null && (
               // A radio cannot be un-picked, and an answer given by accident
               // would otherwise be recorded as a considered one.
-              <Button variant="ghost" size="sm" onClick={() => setSelectedReason(null)}>
+              <Button variant="outline" size="sm" onClick={() => setSelectedReason(null)}>
                 {t("settings.clearAction")}
               </Button>
             )}
