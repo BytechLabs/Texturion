@@ -127,7 +127,7 @@ object DomainStrings : AppStrings.Section {
         "domain.numberAccessSelfReadOnlyOne" to "{count} is read-only",
         "domain.numberAccessSelfReadOnlyMany" to "{count} are read-only",
         "domain.numberAccessSelfNote" to
-            "{parts}. That is deliberate — somebody set it up that way, and it " +
+            "{parts}. That is deliberate. Somebody set it up that way, and it " +
             "is not the app failing. Ask an owner or admin if you need more.",
 
         // ── Making the carrier wait legible (#310) ───────────────────────────
@@ -162,7 +162,7 @@ object DomainStrings : AppStrings.Section {
             "government registration.",
         "domain.rejectRegNameFix" to
             "Use the exact legal name from your registration paperwork, " +
-            "including any Ltd, Inc or LLC — the name customers see is set " +
+            "including any Ltd, Inc or LLC; the name customers see is set " +
             "separately.",
         "domain.rejectRegAddressWhat" to
             "The business address does not match the one on your government " +
@@ -196,12 +196,12 @@ object DomainStrings : AppStrings.Section {
             "by a provider you used before.",
         "domain.rejectRegDuplicateFix" to
             "Reply to us and we will get the existing registration released or " +
-            "transferred — this is not something the form can fix.",
+            "transferred; this is not something the form can fix.",
         "domain.rejectRegEntityWhat" to
             "The business type you chose does not match how your business is " +
             "registered.",
         "domain.rejectRegEntityFix" to
-            "Choose the type that matches your paperwork — a sole trader and a " +
+            "Choose the type that matches your paperwork; a sole trader and a " +
             "limited company are registered differently.",
         "domain.rejectRegContactWhat" to
             "The carrier could not reach the contact details on the registration.",
@@ -212,11 +212,11 @@ object DomainStrings : AppStrings.Section {
             "The account number does not match the one your current provider has " +
             "on file.",
         "domain.rejectPortAccountFix" to
-            "Copy it from a recent bill from that provider — it is usually not " +
+            "Copy it from a recent bill from that provider; it is usually not " +
             "the phone number itself.",
         "domain.rejectPortPinWhat" to "The transfer PIN was missing or wrong.",
         "domain.rejectPortPinFix" to
-            "Ask your current provider for a port-out PIN — most will only give " +
+            "Ask your current provider for a port-out PIN; most will only give " +
             "it to the account holder, and it often expires within a few days.",
         "domain.rejectPortAuthWhat" to
             "The person named on the request is not authorised on the account.",
@@ -242,8 +242,8 @@ object DomainStrings : AppStrings.Section {
             "Your current provider says this number is not active on the account " +
             "we asked about.",
         "domain.rejectPortInactiveFix" to
-            "Check the number is still in service and on the account you gave us " +
-            "— a number already cancelled cannot be moved.",
+            "Check the number is still in service and on the account you gave us; " +
+            "a number already cancelled cannot be moved.",
         "domain.resubmitWaitRegistration" to
             "Most resubmissions are decided within a business day or two.",
         "domain.resubmitWaitPort" to
@@ -434,7 +434,7 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallSilenceChannelEmail" to "Emails",
         "domain.onCallSilenceWarning" to
             "You're on call right now. {what} are how a new customer nobody has " +
-            "answered reaches you, and with this off those pages go nowhere — no " +
+            "answered reaches you, and with this off those pages go nowhere. No " +
             "one else is told. Hand the shift over first if you need to be " +
             "unreachable.",
 
@@ -483,12 +483,12 @@ object DomainStrings : AppStrings.Section {
             "You can send it anyway, or pick a time in their morning.",
         "domain.scheduledQuietHoursUnknown" to
             "That time is inside this customer's quiet hours.",
-        "domain.scheduledCancelled" to "Cancelled — that text will not go out.",
+        "domain.scheduledCancelled" to "Cancelled. That text will not go out.",
         "domain.scheduledNothingWaiting" to
             "Nothing is waiting to send. Anything you schedule shows up here.",
         "domain.clockTheirTimeContact" to "their time, set on their contact",
         "domain.clockTheirTimeAreaCode" to "their time, from their area code",
-        "domain.clockWorkspaceTime" to "your workspace's time — we don't know theirs",
+        "domain.clockWorkspaceTime" to "your workspace's time, because we don't know theirs",
         "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00am",
         // #228 — the relationship line and its months.
         "domain.monthJanuary" to "January",
@@ -643,7 +643,7 @@ object DomainStrings : AppStrings.Section {
         // The part they would actually want to know, kept apart from "you will
         // have less access", which people accept easily and correctly.
         "domain.selfDowngradeUndo" to
-            " You won't be able to change it back yourself — only an owner can.",
+            " You won't be able to change it back yourself. Only an owner can.",
         "domain.selfDowngradeWarning" to "You'll lose access to {scope}.{undo}",
         // Joins two clauses in one sentence. Its own key because French and
         // English put the same word in the same place and neither has a comma.
@@ -714,7 +714,7 @@ object DomainStrings : AppStrings.Section {
         "domain.numberAccessSelfReadOnlyOne" to "{count} est en consultation seulement",
         "domain.numberAccessSelfReadOnlyMany" to "{count} sont en consultation seulement",
         "domain.numberAccessSelfNote" to
-            "{parts}. C'est voulu — quelqu'un l'a configuré ainsi, et ce n'est pas " +
+            "{parts}. C'est voulu. Quelqu'un l'a configuré ainsi, et ce n'est pas " +
             "l'application qui fait défaut. Demandez à un propriétaire ou à un " +
             "administrateur s'il vous en faut davantage.",
 
@@ -750,7 +750,7 @@ object DomainStrings : AppStrings.Section {
             "de votre inscription gouvernementale.",
         "domain.rejectRegNameFix" to
             "Utilisez la dénomination sociale exacte figurant sur vos documents " +
-            "d'inscription, y compris tout Ltd, Inc ou LLC — le nom que vos clients " +
+            "d'inscription, y compris tout Ltd, Inc ou LLC ; le nom que vos clients " +
             "voient se règle séparément.",
         "domain.rejectRegAddressWhat" to
             "L'adresse de l'entreprise ne correspond pas à celle de votre " +
@@ -787,12 +787,12 @@ object DomainStrings : AppStrings.Section {
             "probablement par un service que vous utilisiez auparavant.",
         "domain.rejectRegDuplicateFix" to
             "Répondez-nous et nous ferons libérer ou transférer l'inscription " +
-            "existante — le formulaire ne peut rien y changer.",
+            "existante ; le formulaire ne peut rien y changer.",
         "domain.rejectRegEntityWhat" to
             "Le type d'entreprise que vous avez choisi ne correspond pas à la façon " +
             "dont votre entreprise est inscrite.",
         "domain.rejectRegEntityFix" to
-            "Choisissez le type qui correspond à vos documents — une entreprise " +
+            "Choisissez le type qui correspond à vos documents ; une entreprise " +
             "individuelle et une société par actions ne s'inscrivent pas de la même " +
             "façon.",
         "domain.rejectRegContactWhat" to
@@ -805,11 +805,11 @@ object DomainStrings : AppStrings.Section {
             "Le numéro de compte ne correspond pas à celui que votre fournisseur " +
             "actuel a au dossier.",
         "domain.rejectPortAccountFix" to
-            "Copiez-le sur une facture récente de ce fournisseur — ce n'est " +
+            "Copiez-le sur une facture récente de ce fournisseur ; ce n'est " +
             "habituellement pas le numéro de téléphone lui-même.",
         "domain.rejectPortPinWhat" to "Le NIP de transfert était absent ou erroné.",
         "domain.rejectPortPinFix" to
-            "Demandez un NIP de transfert à votre fournisseur actuel — la plupart ne " +
+            "Demandez un NIP de transfert à votre fournisseur actuel ; la plupart ne " +
             "le donnent qu'au titulaire du compte, et il expire souvent en quelques " +
             "jours.",
         "domain.rejectPortAuthWhat" to
@@ -839,7 +839,7 @@ object DomainStrings : AppStrings.Section {
             "compte que nous avons cité.",
         "domain.rejectPortInactiveFix" to
             "Vérifiez que le numéro est encore en service et rattaché au compte que " +
-            "vous nous avez donné — un numéro déjà résilié ne peut pas être transféré.",
+            "vous nous avez donné ; un numéro déjà résilié ne peut pas être transféré.",
         "domain.resubmitWaitRegistration" to
             "La plupart des renvois sont tranchés en un ou deux jours ouvrables.",
         "domain.resubmitWaitPort" to
@@ -1091,14 +1091,14 @@ object DomainStrings : AppStrings.Section {
             "Vous pouvez l'envoyer quand même, ou choisir une heure le matin chez eux.",
         "domain.scheduledQuietHoursUnknown" to
             "Cette heure tombe dans les heures de silence de ce client.",
-        "domain.scheduledCancelled" to "Annulé — ce texto ne partira pas.",
+        "domain.scheduledCancelled" to "Annulé. Ce texto ne partira pas.",
         "domain.scheduledNothingWaiting" to
             "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît ici.",
         "domain.clockTheirTimeContact" to "son heure locale, définie sur sa fiche",
         "domain.clockTheirTimeAreaCode" to
             "son heure locale, d'après son indicatif régional",
         "domain.clockWorkspaceTime" to
-            "l'heure de votre espace de travail — nous ne connaissons pas la sienne",
+            "l'heure de votre espace de travail, car nous ne connaissons pas la sienne",
         "domain.scheduledPresetTomorrow" to "Demain, 8 h",
         "domain.monthJanuary" to "janvier",
         "domain.monthFebruary" to "février",
@@ -1232,7 +1232,7 @@ object DomainStrings : AppStrings.Section {
         "domain.selfDowngradeListPair" to "{first} et {last}",
         "domain.selfDowngradeMore" to "{list}, et {count} de plus",
         "domain.selfDowngradeUndo" to
-            " Vous ne pourrez pas revenir en arrière vous-même — seul un " +
+            " Vous ne pourrez pas revenir en arrière vous-même. Seul un " +
             "propriétaire le peut.",
         "domain.selfDowngradeWarning" to "Vous perdrez l'accès à {scope}.{undo}",
         "domain.and" to "et",

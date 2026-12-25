@@ -18,8 +18,8 @@ describe("provisioningWaitCopy — progressive honest wait ladder", () => {
   });
 
   it("tier 3 (you don't have to wait here) from 4 min on", () => {
-    expect(at(240_000)).toContain("you don't have to wait here");
-    expect(at(599_000)).toContain("you don't have to wait here");
+    expect(at(240_000)).toContain("You don't have to wait here");
+    expect(at(599_000)).toContain("You don't have to wait here");
   });
 
   it("a missing/unparseable created_at reads as tier 1 (never a false escalation)", () => {

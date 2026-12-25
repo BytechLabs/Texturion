@@ -212,8 +212,8 @@ ownershipRoutes.post(
           emails,
           `You are the backup owner for ${name}`,
           `${name}'s owner has named you as their backup.\n\n` +
-            `That means one thing: if they ever cannot act — they leave, they ` +
-            `lose access to their email, or worse — you can ask to take over ` +
+            `That means one thing: if they ever cannot act (they leave, they ` +
+            `lose access to their email, or worse), you can ask to take over ` +
             `the workspace. They get a week to say no, and everyone on the ` +
             `team is told. Nothing changes today.\n\n${ 
             handoverLink(env)}`,
@@ -314,7 +314,7 @@ ownershipRoutes.post(
         [
           `Your code is ${code}`,
           "It works once, for ten minutes, for this one action. If you did not " +
-            "ask for it, somebody may have your password — change it now, and " +
+            "ask for it, somebody may have your password. Change it now, and " +
             "tell the rest of the crew.",
           handoverLink(innerEnv),
         ].join("\n\n"),
@@ -406,7 +406,7 @@ ownershipRoutes.post(
       subject: `${name}: ownership has been offered to a teammate`,
       body:
         `The owner of ${name} has offered ownership of the workspace to a ` +
-        `teammate. Nothing has changed yet — it takes effect only if they ` +
+        `teammate. Nothing has changed yet. It takes effect only if they ` +
         `accept, and the owner can cancel until then.\n\n` +
         `If this is not something you expected, tell the owner now.\n\n${ 
         handoverLink(env)}`,
@@ -478,7 +478,7 @@ ownershipRoutes.post(
       subject: `Action needed: someone is asking to take over ${name}`,
       body:
         `The backup owner of ${name} has asked to take over the workspace. ` +
-        `This happens when the owner cannot act — but if the owner is fine, ` +
+        `This happens when the owner cannot act. But if the owner is fine, ` +
         `it should be stopped.\n\n` +
         `IF YOU ARE THE OWNER AND DID NOT EXPECT THIS: open the link below ` +
         `and cancel it. That takes effect immediately.\n\n` +
@@ -569,8 +569,8 @@ ownershipRoutes.post(
         `Ownership of ${name} has changed hands. The previous owner is now an ` +
         `admin and keeps working here; the new owner controls billing, ` +
         `numbers, and the spending cap.\n\n` +
-        `If this is not what you understood to be happening, say so now — ` +
-        `this is on the workspace's history and can be traced.\n\n${ 
+        `If this is not what you understood to be happening, say so now. ` +
+        `This is on the workspace's history and can be traced.\n\n${ 
         handoverLink(env)}`,
     }));
 
@@ -620,7 +620,7 @@ ownershipRoutes.post(
       subject: `${name}: the ownership handover was stopped`,
       body:
         `The handover of ${name} has been ${declined ? "declined" : "cancelled"}. ` +
-        `Nothing changed — the workspace has the same owner it had before.\n\n${ 
+        `Nothing changed. The workspace has the same owner it had before.\n\n${ 
         handoverLink(env)}`,
     }));
 

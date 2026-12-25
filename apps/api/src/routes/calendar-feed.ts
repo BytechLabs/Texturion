@@ -177,7 +177,7 @@ calendarFeedRoutes.get("/calendar/:token/schedule.ics", async (c) => {
   );
 
   const body = buildIcs({
-    name: `${reader.company_name} — my schedule`,
+    name: `${reader.company_name}, my schedule`,
     events,
   });
 

@@ -274,7 +274,7 @@ describe("too expensive, on Pro", () => {
     const {body} = offer({ reason: "too_expensive", phase: "before" })!;
     expect(body).not.toContain("stay exactly as they are");
     expect(body).toContain("message history comes with you");
-    expect(body).toContain("a second number does not");
+    expect(body).toContain("A second number does not");
     expect(body).toContain("refused until you release it");
     expect(body).toContain(`back inside ${PLAN_SEATS.starter} seats`);
   });
@@ -474,7 +474,7 @@ describe("seasonal, while paused (#277)", () => {
     // 30-day hold is not what is holding their number — the pause is, and it has
     // no clock. If this ever falls back to the unpaused copy, the first
     // assertion is the one that fires.
-    expect(paused().body).toContain("nothing expires while your plan is paused");
+    expect(paused().body).toContain("Nothing expires while your plan is paused");
     expect(paused().body).not.toContain("outruns the hold");
     expect(paused().heading).not.toBe(
       offer({ reason: "seasonal" })!.heading,
