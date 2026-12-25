@@ -28,12 +28,7 @@ class ColorLiteralLintTest {
      * decision. "Add it to the list" is how a lint stops linting, so an entry
      * has to be a claim of that kind and not a convenience.
      */
-    private val allowed = mapOf(
-        "features/auth/GoogleSignIn.kt" to
-            "Google's brand blue in their sign-in button. Their guidelines require " +
-                "the exact value, and theming it would make the button stop being " +
-                "recognisable as the thing it is",
-    )
+    private val allowed = emptyMap<String, String>()
 
     private fun mainRoot(): File {
         for (base in listOf(

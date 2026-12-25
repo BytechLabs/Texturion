@@ -66,7 +66,7 @@ internal object SemanticsAudit {
         val failures = mutableListOf<A11yFinding>()
         val root = merged.boundsInRoot
         merged.walk { node ->
-            if (node.config.contains(SemanticsProperties.InvisibleToUser) || !node.isActionable()) return@walk
+            if (node.config.contains(SemanticsProperties.InvisibleToUser) || node.isLinkInText() || !node.isActionable()) return@walk
             if (node.size.width == 0 || node.size.height == 0) {
                 failures += A11yFinding("Squeezed", node.describe(), "laid out with no room, so it cannot be seen or pressed")
                 return@walk
@@ -85,6 +85,12 @@ internal object SemanticsAudit {
         }
         return A11yReport(failures)
     }
+
+    /**
+     * TalkBack gets a link inside a sentence from the sentence, not from this node:
+     * TalkBackSemanticsTest checks that it does. WCAG 2.5.8 sets no size for one.
+     */
+    private fun SemanticsNode.isLinkInText() = config.any { it.key.name == "LinkTestMarker" }
 
     // --- SpeakableTextPresent ------------------------------------------------
 
