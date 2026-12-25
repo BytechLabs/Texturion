@@ -5,7 +5,7 @@ let reauthenticationNeededCode = "reauthentication_needed"
 
 /// The two GoTrue account operations the settings surface needs beyond
 /// Core/SupabaseAuth (which owns sign-in/up/out/refresh): PUT /auth/v1/user
-/// for email + password changes, and POST /auth/v1/reauthenticate for the
+/// for email + password changes, and GET /auth/v1/reauthenticate for the
 /// stale-session nonce flow. Same direct-REST posture as SupabaseAuth —
 /// defensive error parsing, structural codes only (never message sniffing).
 ///
@@ -51,7 +51,7 @@ struct SettingsAuthClient: Sendable {
 
     /// Emails the signed-in user a one-time nonce for the retry above.
     func requestReauthenticationNonce(accessToken: String) async throws {
-        _ = try await request(method: "POST", path: "reauthenticate", body: [:], bearer: accessToken)
+        _ = try await request(method: "GET", path: "reauthenticate", body: nil, bearer: accessToken)
     }
 
     // MARK: - Two-factor (#314)
@@ -73,7 +73,7 @@ struct SettingsAuthClient: Sendable {
     /// #228: `locale` is LAST and DEFAULTED, so the one caller outside Settings
     /// (`Features/Auth/MfaGate.swift`) is untouched and keeps the English.
     /// Threaded rather than read, because a network client has no reader — and
-    /// this particular refusal is worth threading for: `TwoFactorCard` surfaces
+    /// this particular refusal is worth threading for: `TwoFactorRow` surfaces
     /// it verbatim as `error.userMessage`, unlike `challengeFactor` below, whose
     /// message every caller in this app discards in favour of its own sentence.
     func enrollTotp(
@@ -341,6 +341,6 @@ struct SettingsAuthClient: Sendable {
                 "settingsMore.somethingWentWrongStatus",
                 ["status": String(status)]
             )
-        return ApiError(code: code, message: message, httpStatus: status)
+        return ApiError(code: code, message: message, httpStatus: status, messageKey: authRefusalKeys[code])
     }
 }

@@ -443,7 +443,7 @@ billingRoutes.post("/checkout", async (c) => {
       c,
       "conflict",
       `${PLAN_NAME[plan]} allows ${seats} members and this workspace has ` +
-        `${memberCount} — remove ${over} ` +
+        `${memberCount}. Remove ${over} ` +
         `${over === 1 ? "member" : "members"} before checking out.${alternative}`,
       {
         key: "apiRefusals.billingCheckoutSeatLimit",
@@ -854,7 +854,7 @@ billingRoutes.post("/portal", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "No billing account yet — complete checkout first.",
+      "No billing account yet. Complete checkout first.",
       { key: "apiRefusals.billingAccountRequired" },
     );
   }
@@ -948,7 +948,7 @@ billingRoutes.post("/change-plan", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "No subscription to change — complete checkout first.",
+      "No subscription to change. Complete checkout first.",
       { key: "apiRefusals.billingSubscriptionRequired" },
     );
   }
@@ -963,7 +963,7 @@ billingRoutes.post("/change-plan", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "Your subscription is canceled — resubscribe to change plans.",
+      "Your subscription is canceled. Resubscribe to change plans.",
       { key: "apiRefusals.billingResubscribeToChange" },
     );
   }
@@ -994,7 +994,7 @@ billingRoutes.post("/change-plan", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "Your plan is paused. Resume it first, then switch plans — that way you " +
+      "Your plan is paused. Resume it first, then switch plans. That way you " +
         "choose when the new plan starts billing.",
       { key: "apiRefusals.billingResumeBeforeChanging" },
     );
@@ -1069,7 +1069,7 @@ billingRoutes.post("/change-plan", async (c) => {
       );
     }
     // A credit is held per currency in Stripe, so one issued in a currency this
-    // subscription does not bill in would sit on the account unusable — the
+    // subscription does not bill in would sit on the account unusable. The
     // customer would be switched, charged in full, and told they had credit they
     // could not spend. Refused instead, because only a human can settle it.
     const collected = preview ? billingCurrencyOf(preview.currency) : null;
@@ -1081,7 +1081,7 @@ billingRoutes.post("/change-plan", async (c) => {
         `Your prepaid year was paid in ${(collected ?? "usd").toUpperCase()} and ` +
           `this workspace is now billed in ${billed.toUpperCase()}, so we can't put ` +
           `the unused part back as credit automatically. Get in touch and we'll ` +
-          `sort it out with you — you won't lose it.`,
+          `sort it out with you. You won't lose it.`,
         {
           key: "apiRefusals.billingPrepaidCurrencyMismatch",
           vars: {
@@ -1234,7 +1234,7 @@ billingRoutes.post("/change-plan", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      `Starter allows ${starterSeats} members — remove extra members before downgrading.`,
+      `Starter allows ${starterSeats} members. Remove extra members before downgrading.`,
       { key: "apiRefusals.billingDowngradeMemberLimit", vars: { seats: String(starterSeats) } },
     );
   }
@@ -1506,7 +1506,7 @@ billingRoutes.post("/prepay", async (c) => {
         break;
       }
       case "no_subscription": {
-        message = "Subscribe first — a year up front pays for a plan you already have.";
+        message = "Subscribe first. A year up front pays for a plan you already have.";
         break;
       }
       case "already_prepaid": {
@@ -1519,8 +1519,8 @@ billingRoutes.post("/prepay", async (c) => {
       }
       case "referral_month_pending": {
         message = "You have a free month from a referral waiting on your next " +
-          "bill. Paying for a year now would use it up on a $0 line — " +
-          "let it land first, then buy the year.";
+          "bill. Paying for a year now would use it up on a $0 line. " +
+          "Let it land first, then buy the year.";
         break;
       }
       default: {
@@ -1597,7 +1597,7 @@ billingRoutes.post("/prepay", async (c) => {
 function pauseRefusal(eligibility: PauseEligibility): string {
   switch (eligibility.reason) {
     case "no_subscription": {
-      return "Subscribe first — pausing holds a plan you already have.";
+      return "Subscribe first. Pausing holds a plan you already have.";
     }
     case "already_paused": {
       return "Your plan is already paused.";
@@ -1627,7 +1627,7 @@ function pauseRefusal(eligibility: PauseEligibility): string {
       // holding fee. Naming the bill it lands on is what makes waiting obvious.
       return (
         "You have a free month from a referral waiting on your next bill. " +
-        "Pausing would spend it on the hold instead of on your plan — let it " +
+        "Pausing would spend it on the hold instead of on your plan. Let it " +
         "land first, then pause."
       );
     }
@@ -1873,7 +1873,7 @@ billingRoutes.post("/pause", async (c) => {
       c,
       "conflict",
       "Your plan hasn't paused yet. If you resumed earlier today, try again " +
-        "tomorrow — you won't be charged twice for pausing.",
+        "tomorrow. You won't be charged twice for pausing.",
       { key: "apiRefusals.billingPauseMayTakeTime" },
     );
   }
@@ -1987,7 +1987,7 @@ billingRoutes.post("/resume", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "Your plan hasn't come back yet. Give it a minute and try again — you " +
+      "Your plan hasn't come back yet. Give it a minute and try again. You " +
         "won't be charged twice for resuming.",
       { key: "apiRefusals.billingResumeMayTakeTime" },
     );
@@ -2272,7 +2272,7 @@ billingRoutes.post("/held-numbers/:id/reinstate", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "Start your subscription again first — then you can bring this number back.",
+      "Start your subscription again first. Then you can bring this number back.",
       { key: "apiRefusals.billingStartBeforeRestoringNumber" },
     );
   }
@@ -2577,7 +2577,7 @@ billingRoutes.post("/modules", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "Calling is included on every plan now — there's nothing to turn on or pay for. Reload the app to see the current plan.",
+      "Calling is included on every plan now. There's nothing to turn on or pay for. Reload the app to see the current plan.",
       { key: "apiRefusals.billingCallingIncluded" },
     );
   }
@@ -2587,7 +2587,7 @@ billingRoutes.post("/modules", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "No subscription yet — complete checkout first.",
+      "No subscription yet. Complete checkout first.",
       { key: "apiRefusals.billingAddOnsRequireSubscription" },
     );
   }
@@ -2598,7 +2598,7 @@ billingRoutes.post("/modules", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      "Your subscription is canceled — resubscribe to change add-ons.",
+      "Your subscription is canceled. Resubscribe to change add-ons.",
       { key: "apiRefusals.billingResubscribeForAddOns" },
     );
   }
@@ -2653,8 +2653,8 @@ billingRoutes.post("/modules", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      `Your plan is paused. Resume it first, then turn on ${MODULE_CATALOG[requestedModule].label} — ` +
-        "that way you start paying for it on the day you can use it.",
+      `Your plan is paused. Resume it first, then turn on ${MODULE_CATALOG[requestedModule].label}. ` +
+        "That way you start paying for it on the day you can use it.",
       {
         key: "apiRefusals.billingResumeBeforeAddingModule",
         vars: {

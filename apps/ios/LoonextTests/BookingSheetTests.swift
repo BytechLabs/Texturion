@@ -48,6 +48,33 @@ final class BookingSheetTests: XCTestCase {
                 onOpenTask: { _ in }
             )
         }
+        try await keepPictures("move a day", height: 844) { _ in
+            MoveDaySheet(
+                week: week,
+                date: "2026-12-28",
+                loadWeek: { _ in week },
+                loadMove: { _ in
+                    DayMove(
+                        to: "2026-12-29",
+                        visits: [
+                            MovedVisit(
+                                task_id: "t1", title: "Swap the water heater", date: "2026-12-29", start: "09:00",
+                                end: "12:00", assignee_ids: ["Dana", "Sam"]
+                            ),
+                        ],
+                        save: [
+                            SavedBooking(
+                                id: "Dana", task_id: "t1", assignee_id: "Dana", date: "2026-12-29", start: "09:00",
+                                end: "12:00"
+                            ),
+                        ],
+                        remove: [],
+                        texts: ["t1"]
+                    )
+                },
+                onMove: { _, _ in }
+            )
+        }
     }
 
     func testTheTextAboutAMovedVisitCanBeEditedStraightAway() async throws {

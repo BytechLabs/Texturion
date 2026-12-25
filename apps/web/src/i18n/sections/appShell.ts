@@ -149,42 +149,16 @@ export const appShellEn = {
   gateNoAccessToSection: "You don't have access to {section}",
   gateNoAccessToPage: "You don't have access to this page",
   gateNoAccessBody:
-    "Ask an owner or an admin if you need it — they're the ones who can " +
+    "Ask an owner or an admin if you need it. They're the ones who can " +
     "change what your role reaches.",
   gateBackToSettings: "Back to your settings",
 
   // ── Settings › Account ────────────────────────────────────────────────────
-  accountTitle: "Account",
-  accountDescription: "How you sign in to Loonext.",
-  accountLoading: "Loading account settings",
 
   // ── Settings › Profile ────────────────────────────────────────────────────
-  profileTitle: "Profile",
-  profileDescription: "You, across this workspace.",
-  profileDisplayName: "Display name",
-  profileDisplayNameDescription:
-    "How teammates see you on assignments and notes.",
-  profileSignedInAs: "Signed in as {email}",
-  profileNameSaved: "Name saved.",
-  profileNameSaveFailed: "Couldn't save your name. Try again.",
   /* What the display-name field refuses, said under it. Declared in a zod
      schema rather than in JSX, which is why it read English after a pass that
      extracted the label directly above it. */
-  profileNameRequired: "Enter your display name.",
-  profileNameTooLong: "Keep it under {max} characters.",
-  profileTheme: "Theme",
-  profileThemeSystem: "System",
-  profileThemeLight: "Light",
-  profileThemeDark: "Dark",
-  profileThemeLoading: "Loading theme…",
-  profileShortcuts: "Keyboard shortcuts",
-  profileShortcutsDescription:
-    "Press ? on the inbox to see them. This is saved in this browser.",
-  profileSingleKey: "Single-key shortcuts",
-  profileSingleKeyHelp:
-    "Plain keys such as j, k and e act on the inbox list. Turn them off if they get in the way of speech input or assistive technology.",
-  profileSignOut: "Sign out",
-  profileSigningOut: "Signing out…",
 
   // ── Settings › Numbers ────────────────────────────────────────────────────
   numbersTitle: "Numbers",
@@ -488,7 +462,7 @@ export const appShellEn = {
     "under.",
   templatesLoading: "Loading templates",
   templatesReadOnlyNote:
-    "Anyone can send these — type / in the composer. Only an owner or admin " +
+    "Anyone can send these. Type / in the composer. Only an owner or admin " +
     "can add or change them.",
   templatesEmpty:
     "No templates yet. Save a reply you type all the time, then insert it " +
@@ -813,38 +787,12 @@ export const appShellFr: Translated<typeof appShellEn> = {
   gateNoAccessToPage: "Vous n'avez pas accès à cette page",
   gateNoAccessBody:
     "Demandez à un propriétaire ou à un administrateur si vous en avez " +
-    "besoin — ce sont eux qui peuvent changer ce que votre rôle atteint.",
+    "besoin. Ce sont eux qui peuvent changer ce que votre rôle atteint.",
   gateBackToSettings: "Retour à vos paramètres",
 
   // ── Paramètres › Compte ───────────────────────────────────────────────────
-  accountTitle: "Compte",
-  accountDescription: "Comment vous vous connectez à Loonext.",
-  accountLoading: "Chargement des paramètres du compte",
 
   // ── Paramètres › Profil ───────────────────────────────────────────────────
-  profileTitle: "Profil",
-  profileDescription: "Vous, dans cet espace de travail.",
-  profileDisplayName: "Nom affiché",
-  profileDisplayNameDescription:
-    "Comment vos collègues vous voient sur les affectations et les notes.",
-  profileSignedInAs: "Connecté avec {email}",
-  profileNameSaved: "Nom enregistré.",
-  profileNameSaveFailed: "Impossible d'enregistrer votre nom. Réessayez.",
-  profileNameRequired: "Entrez votre nom d'affichage.",
-  profileNameTooLong: "Gardez-le sous {max} caractères.",
-  profileTheme: "Thème",
-  profileThemeSystem: "Système",
-  profileThemeLight: "Clair",
-  profileThemeDark: "Sombre",
-  profileThemeLoading: "Chargement du thème…",
-  profileShortcuts: "Raccourcis clavier",
-  profileShortcutsDescription:
-    "Appuyez sur ? dans la boîte de réception pour les voir. Ce réglage est enregistré dans ce navigateur.",
-  profileSingleKey: "Raccourcis à touche unique",
-  profileSingleKeyHelp:
-    "Les touches simples comme j, k et e agissent sur la liste de la boîte de réception. Désactivez-les si elles nuisent à la saisie vocale ou à une technologie d'assistance.",
-  profileSignOut: "Se déconnecter",
-  profileSigningOut: "Déconnexion…",
 
   // ── Paramètres › Numéros ──────────────────────────────────────────────────
   numbersTitle: "Numéros",
@@ -1164,7 +1112,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "et les étiquettes sous lesquelles elle classe le travail.",
   templatesLoading: "Chargement des modèles",
   templatesReadOnlyNote:
-    "Tout le monde peut les envoyer — tapez / dans la zone de rédaction. Seul " +
+    "Tout le monde peut les envoyer. Tapez / dans la zone de rédaction. Seul " +
     "un propriétaire ou un administrateur peut en ajouter ou en modifier.",
   templatesEmpty:
     "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +

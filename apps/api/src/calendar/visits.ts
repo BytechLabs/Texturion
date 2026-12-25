@@ -1,5 +1,5 @@
 /**
- * D218 - booked visits in a connected Google or Outlook calendar.
+ * D220 - booked visits in a connected Google or Outlook calendar.
  *
  * Visits go one way, unlike a due date (D137): moving one can text the
  * customer, so that happens in Planner. The database compares the bookings with

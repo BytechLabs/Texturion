@@ -193,6 +193,53 @@ struct BookingChoice: Sendable {
     var text: Bool? = nil
 }
 
+/// One visit of a day being moved, where it lands.
+struct MovedVisit: Decodable, Equatable, Sendable {
+    let task_id: String
+    let title: String
+    let date: String
+    let start: String
+    let end: String
+    let assignee_ids: [String]
+    var warning: PlannerWarning? = nil
+}
+
+/// Where a day's visits land when the day is moved, worked out by the server.
+struct DayMove: Decodable, Equatable, Sendable {
+    let to: String
+    let visits: [MovedVisit]
+    let save: [SavedBooking]
+    let remove: [String]
+    /// Tasks whose customer is told about the change.
+    let texts: [String]
+
+    func change(textsCustomers: Bool) -> BookingChange {
+        BookingChange(
+            save: save,
+            remove: remove,
+            reminders: textsCustomers ? nil : texts.map { ReminderChoice(task_id: $0, on: false) },
+            texts: textsCustomers ? texts : nil
+        )
+    }
+}
+
+/// What the sheet asks for. Without `to`, the server picks the day.
+struct DayMoveAsk: Equatable, Sendable {
+    let from: String
+    var to: String? = nil
+    var person: String? = nil
+    var giveTo: String? = nil
+
+    var query: [String: String?] {
+        ["from": from, "to": to, "person": person, "give_to": giveTo]
+    }
+}
+
+/// The day being moved.
+struct MovingDay: Identifiable, Sendable {
+    let id: String
+}
+
 /// What the booking sheet opens on.
 struct BookingStart: Identifiable, Sendable {
     let id = UUID()
@@ -297,6 +344,11 @@ extension PlannerWeek {
 
     func bookings(for personId: String?, on date: String) -> [PlannerBooking] {
         bookings.filter { $0.assignee_id == personId && $0.date == date }
+    }
+
+    /// Visits that can still move off this day.
+    func movable(on date: String) -> [PlannerBooking] {
+        date < today ? [] : bookings.filter { $0.date == date && task($0.task_id)?.done == false }
     }
 
     /// Open tasks nobody is booked on, the soonest due first.

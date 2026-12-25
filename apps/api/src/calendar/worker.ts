@@ -107,7 +107,7 @@ export interface CalendarTaskRow {
   assigned_user_id: string | null;
   /**
    * Everyone on the task (#689 C) with no visit booked: a booked visit has its
-   * own event instead of the due date (D218). Each assignee's connection
+   * own event instead of the due date (D220). Each assignee's connection
    * mirrors it, so eligibility asks whether the member is ON the task. Absent on
    * a row read without the crew, which falls back to the first assignee.
    */
@@ -344,7 +344,7 @@ export interface CalendarWorkerDependencies {
   ): Promise<CalendarAuthorizedProvider>;
   webhookCallbackUrl?(provider: CalendarProviderName): string;
   discloseOwner?(disclosure: CalendarOwnerDisclosureRow): Promise<void>;
-  /** Booked visits (D218), which go to the calendar and never come back. */
+  /** Booked visits (D220), which go to the calendar and never come back. */
   visits?: CalendarVisitStore;
   /** The web app's origin, for the link back to each task. */
   appOrigin: string;
@@ -2353,7 +2353,7 @@ export function calendarOwnerDisclosurePayload(
       body: french
         ? "Loonext a déconnecté ce calendrier, mais n'a pas pu confirmer la suppression des anciennes données Loonext chez le fournisseur. Vérifiez ce calendrier et ses accès."
         : "Loonext disconnected this calendar but could not confirm removal of old Loonext data at the provider. Review that calendar and its access.",
-      url: `${appOrigin}/settings/profile`,
+      url: `${appOrigin}/settings/account`,
     };
   }
   return {
@@ -2367,7 +2367,7 @@ export function calendarOwnerDisclosurePayload(
       : (french
         ? "La synchronisation du calendrier n'a pas été vérifiée récemment. Les rappels restent en attente jusqu'à une nouvelle vérification."
         : "Calendar sync has not been verified recently. Reminders stay held until it is verified again."),
-    url: `${appOrigin}/settings/profile`,
+    url: `${appOrigin}/settings/account`,
   };
 }
 

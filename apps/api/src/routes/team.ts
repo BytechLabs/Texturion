@@ -1383,8 +1383,8 @@ async function promptForBackupOwner(
       `${name} has more than one person on it now, which is a good moment to ` +
       "name a backup owner.\n\n" +
       "You are the only person who can change billing, lift the spending cap, " +
-      "or manage your numbers. If you ever cannot get in — you lose access to " +
-      "your email, or worse — nobody else can do any of it, and sorting that " +
+      "or manage your numbers. If you ever cannot get in (you lose access to " +
+      "your email, or worse), nobody else can do any of it, and sorting that " +
       "out takes us weeks of verification.\n\n" +
       "Naming a backup takes ten seconds and changes nothing today. If you " +
       "are ever unreachable, that one person can ask to take over; you get a " +

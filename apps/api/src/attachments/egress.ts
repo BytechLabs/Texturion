@@ -265,7 +265,7 @@ export async function assertEgressWithinAllowance(
     throw new ApiError(
       "usage_cap_reached",
       `Your plan's ${allowanceGb} GB of file downloads for this billing period ` +
-        `is used up — downloads resume when your next period starts.`,
+        `is used up. Downloads resume when your next period starts.`,
     );
   }
 }

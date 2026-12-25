@@ -125,7 +125,7 @@ Supabase → **Authentication → Providers → Email** → set **Minimum passwo
 length** to **8**.
 
 Every client already tells the user 8 — `apps/web/src/app/(auth)/signup/page.tsx`,
-`update-password/page.tsx` and `components/settings/change-password-card.tsx` all
+`update-password/page.tsx` and `components/settings/password-row.tsx` all
 validate `z.string().min(8, "Use at least 8 characters.")`. That validation is a
 **courtesy to the person typing**, not a control: passwords are set against
 GoTrue directly, so anything that skips the form — a script, a stale build, a
@@ -138,6 +138,24 @@ project does not read that file. Both are now 8, so local and prod agree.
 This is a change nobody can be locked out by: it applies to passwords being
 **set**, and existing sessions and existing passwords are untouched. A member
 with a shorter legacy password keeps signing in until they change it.
+
+### Sign-in rules every release publishes
+
+These are set in [`supabase/config.toml`](../../supabase/config.toml) and
+published by the same script as the emails (§8b), so change them there:
+
+- an emailed code has 8 digits and works for 10 minutes, and so do email links
+- a session unused for 30 days has to sign in again
+- an account holds at most 4 second steps
+- a password known from a leak is refused (set in the script: `config.toml` has
+  no name for it)
+
+The 30 days and the leaked-password rule need Supabase Pro.
+
+`secure_password_change` asks for an emailed code when the password is changed
+from a session older than a day. The website and both apps handle it, but phone
+apps up to 0.30 can't ask for that code. Set it to `true` once the minimum app
+version (`minimum_version` in `app_release_policy`) is above 0.30 on both phones.
 
 ---
 
@@ -186,7 +204,7 @@ invitations through the Resend REST API.
 
 ### 8b. Publish the branded auth emails
 
-The five Loonext emails live in **`supabase/templates/*.html`**, with their
+The six Loonext emails live in **`supabase/templates/*.html`**, with their
 subjects in [`supabase/config.toml`](../../supabase/config.toml). The hosted
 project reads neither, so without this step it sends **Supabase's stock
 boilerplate**, and the sign-up and password screens ask for a code that email
@@ -201,7 +219,7 @@ node scripts/ops/push-auth-emails.mjs           # say what differs
 node scripts/ops/push-auth-emails.mjs --apply   # publish it
 ```
 
-Then send yourself a **password-reset** email and check it shows a six-digit
+Then send yourself a **password-reset** email and check it shows an eight-digit
 code, that the code opens **Choose a new password**, and that the From name is
 **Loonext**.
 

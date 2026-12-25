@@ -733,39 +733,20 @@ private let settingsMoreRegistrationFr: [String: String] = [
 // --------------------------------------------------------------------------
 
 private let settingsMoreProfileEn: [String: String] = [
-    "settingsMore.account": "Account",
-    "settingsMore.atLeast8": "At least 8 characters.",
-    "settingsMore.changeEmail": "Change email",
     "settingsMore.codeFromEmail": "Code from the email",
     "settingsMore.emailConfirmSent":
         "Check both inboxes. Confirmation links went to your old and new "
         + "address. Nothing changes until you confirm.",
     "settingsMore.enterNewEmail": "Enter your new email address.",
     "settingsMore.nameLength": "1 to 80 characters.",
-    "settingsMore.nameSaved": "Name saved.",
     "settingsMore.newEmail": "New email",
     "settingsMore.newPassword": "New password",
     "settingsMore.passwordTooShort": "Use at least 8 characters.",
     "settingsMore.passwordUpdated": "Password updated.",
-    "settingsMore.reauthCodeNote":
-        "To confirm it's you, we emailed you a one-time code. Enter it here "
-        + "and save again.",
-    "settingsMore.savePassword": "Save password",
-    "settingsMore.sendConfirmLinks": "Send confirmation links",
     "settingsMore.sending": "Sending…",
-    "settingsMore.signOut": "Sign out",
-    "settingsMore.signOutThisDevice": "Sign out on this device",
-    "settingsMore.signedInAs": "Signed in as {email}.",
-    "settingsMore.theme": "Theme",
-    "settingsMore.yourName": "Your name",
-    "settingsMore.yourNameDesc":
-        "Shown to teammates on messages, notes, tasks, and the members list.",
 ]
 
 private let settingsMoreProfileFr: [String: String] = [
-    "settingsMore.account": "Compte",
-    "settingsMore.atLeast8": "Au moins 8 caractères.",
-    "settingsMore.changeEmail": "Changer le courriel",
     "settingsMore.codeFromEmail": "Code reçu par courriel",
     "settingsMore.emailConfirmSent":
         "Vérifiez les deux boîtes de réception. Des liens de confirmation ont "
@@ -773,25 +754,11 @@ private let settingsMoreProfileFr: [String: String] = [
         + "change tant que vous n'avez pas confirmé.",
     "settingsMore.enterNewEmail": "Entrez votre nouvelle adresse courriel.",
     "settingsMore.nameLength": "De 1 à 80 caractères.",
-    "settingsMore.nameSaved": "Nom enregistré.",
     "settingsMore.newEmail": "Nouveau courriel",
     "settingsMore.newPassword": "Nouveau mot de passe",
     "settingsMore.passwordTooShort": "Utilisez au moins 8 caractères.",
     "settingsMore.passwordUpdated": "Mot de passe mis à jour.",
-    "settingsMore.reauthCodeNote":
-        "Pour confirmer que c'est bien vous, nous vous avons envoyé un code à "
-        + "usage unique par courriel. Entrez-le ici et enregistrez de nouveau.",
-    "settingsMore.savePassword": "Enregistrer le mot de passe",
-    "settingsMore.sendConfirmLinks": "Envoyer les liens de confirmation",
     "settingsMore.sending": "Envoi…",
-    "settingsMore.signOut": "Déconnexion",
-    "settingsMore.signOutThisDevice": "Se déconnecter sur cet appareil",
-    "settingsMore.signedInAs": "Connecté en tant que {email}.",
-    "settingsMore.theme": "Thème",
-    "settingsMore.yourName": "Votre nom",
-    "settingsMore.yourNameDesc":
-        "Affiché à vos coéquipiers sur les messages, les notes, les tâches et "
-        + "la liste des membres.",
 ]
 
 // --------------------------------------------------------------------------
@@ -1239,8 +1206,6 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionPayments": "Getting paid",
     "settingsMore.sectionPaymentsBlurb":
         "Take a deposit or a final payment straight from a conversation",
-    "settingsMore.sectionProfile": "Profile & account",
-    "settingsMore.sectionProfileBlurb": "Your name, theme, email, and password",
     "settingsMore.sectionTeam": "Team",
     "settingsMore.sectionTeamBlurb": "Who can see and answer your customers' texts",
     "settingsMore.sectionTemplates": "Templates & tags",
@@ -1331,8 +1296,6 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionPaymentsBlurb":
         "Prenez un acompte ou un paiement final directement depuis une "
         + "conversation",
-    "settingsMore.sectionProfile": "Profil et compte",
-    "settingsMore.sectionProfileBlurb": "Votre nom, le thème, le courriel et le mot de passe",
     "settingsMore.sectionTeam": "Équipe",
     "settingsMore.sectionTeamBlurb": "Qui peut voir et répondre aux textos de vos clients",
     "settingsMore.sectionTemplates": "Modèles et étiquettes",
@@ -1403,10 +1366,6 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
     "settingsMore.tfaAddPasskey": "Add a passkey",
     "settingsMore.tfaAddAuthenticator": "Add an authenticator app",
     "settingsMore.tfaUsePasskey": "Use a passkey",
-    "settingsMore.tfaPasskeyPitch":
-        "Use Face ID, Touch ID or your passcode as the second step. Nothing " +
-        "to type and nothing to lose - it stays on this iPhone. We will give " +
-        "you backup codes for the day the iPhone doesn't.",
     "settingsMore.tfaPasskeyFactorName": "Passkey on iPhone",
     "settingsMore.tfaPasskeyFailed":
         "Couldn't add a passkey. Try again, or use an authenticator app.",
@@ -1425,10 +1384,9 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
     "settingsMore.saveRecoveryCodes": "Save your recovery codes",
     "settingsMore.saveRecoveryCodesBody":
         "This is the only time you will see these. If you lose your phone, "
-        + "one of these codes is how you get back in — without them, getting "
+        + "one of these codes gets you back in. Without them, getting "
         + "back into your business number takes us weeks.",
     "settingsMore.savedThem": "I've saved them",
-    "settingsMore.setUpTwoFactor": "Set up two-factor",
     "settingsMore.sixDigitCode": "Six-digit code",
     "settingsMore.somethingWentWrongStatus": "Something went wrong ({status}).",
     "settingsMore.tfaCodeCheckFailed": "Couldn't check that code. Try again.",
@@ -1442,14 +1400,6 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
         + "requires two-factor, you will be asked to set it up again the next "
         + "time you open the app.",
     "settingsMore.turnOffTwoFactorTitle": "Turn off two-factor authentication?",
-    "settingsMore.twoFactorDesc":
-        "A code from an app, on top of your password. It is what stops a "
-        + "stolen password becoming somebody texting your customers as you.",
-    "settingsMore.twoFactorHow":
-        "You will add Loonext to an authenticator app — Google "
-        + "Authenticator, 1Password, whatever you already use — and enter the "
-        + "six-digit code it shows. We will give you backup codes for the day "
-        + "you lose the phone.",
     "settingsMore.twoFactorOff": "Two-factor authentication is off.",
     "settingsMore.graceDays": "{count} days",
     "settingsMore.graceLabel": "Time to set it up",
@@ -1487,11 +1437,6 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.tfaAddPasskey": "Ajouter une clé d'accès",
     "settingsMore.tfaAddAuthenticator": "Ajouter une application d'authentification",
     "settingsMore.tfaUsePasskey": "Utiliser une clé d'accès",
-    "settingsMore.tfaPasskeyPitch":
-        "Utilisez Face ID, Touch ID ou votre code comme deuxième étape. Rien " +
-        "à taper et rien à perdre - cela reste sur cet iPhone. Nous vous " +
-        "donnerons des codes de secours pour le jour où l'iPhone vous fera " +
-        "défaut.",
     "settingsMore.tfaPasskeyFactorName": "Clé d'accès sur iPhone",
     "settingsMore.tfaPasskeyFailed":
         "Impossible d'ajouter une clé d'accès. Réessayez, ou utilisez une " +
@@ -1514,11 +1459,10 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.saveRecoveryCodes": "Enregistrez vos codes de récupération",
     "settingsMore.saveRecoveryCodesBody":
         "C'est la seule fois où vous les verrez. Si vous perdez votre "
-        + "téléphone, l'un de ces codes est votre moyen de revenir — sans "
+        + "téléphone, un de ces codes vous permet de revenir. Sans "
         + "eux, récupérer l'accès à votre ligne d'affaires nous prend des "
         + "semaines.",
     "settingsMore.savedThem": "Je les ai enregistrés",
-    "settingsMore.setUpTwoFactor": "Configurer la double authentification",
     "settingsMore.sixDigitCode": "Code à six chiffres",
     "settingsMore.somethingWentWrongStatus": "Une erreur s'est produite ({status}).",
     "settingsMore.tfaCodeCheckFailed": "Impossible de vérifier ce code. Réessayez.",
@@ -1533,16 +1477,6 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
         + "configurer de nouveau à votre prochaine ouverture de "
         + "l'application.",
     "settingsMore.turnOffTwoFactorTitle": "Désactiver l'authentification à deux facteurs ?",
-    "settingsMore.twoFactorDesc":
-        "Un code venant d'une application, en plus de votre mot de passe. "
-        + "C'est ce qui empêche un mot de passe volé de devenir quelqu'un qui "
-        + "texte vos clients en votre nom.",
-    "settingsMore.twoFactorHow":
-        "Vous ajouterez Loonext à une application d'authentification — "
-        + "Google Authenticator, 1Password, celle que vous utilisez déjà — et "
-        + "vous entrerez le code à six chiffres qu'elle affiche. Nous vous "
-        + "donnerons des codes de secours pour le jour où vous perdrez le "
-        + "téléphone.",
     "settingsMore.twoFactorOff": "L'authentification à deux facteurs est désactivée.",
     "settingsMore.graceDays": "{count} jours",
     "settingsMore.graceLabel": "Délai pour la configurer",
@@ -2298,8 +2232,8 @@ private let settingsMoreIosPortFr: [String: String] = [
         + "cette boîte de réception plutôt que dans l'ancienne.",
     "settingsMore.cutoverTextsTrail": "Les textos peuvent suivre les appels avec du retard.",
     "settingsMore.cutoverTextsTrailDetail":
-        "La voix et les textos peuvent se terminer à des moments différents "
-        + ": les textos peuvent prendre une journée de plus. Nous vous dirons "
+        "La voix et les textos peuvent se terminer à des moments différents : "
+        + "les textos peuvent prendre une journée de plus. Nous vous dirons "
         + "quand les deux seront actifs.",
     "settingsMore.submitTransfer": "Soumettre le transfert",
 ]
@@ -2397,7 +2331,7 @@ private let settingsMoreIosNumbersEn: [String: String] = [
     "settingsMore.levelNote": "View & notes only",
     "settingsMore.levelText": "Can text",
     "settingsMore.numberHealthCause":
-        "Carriers sometimes start filtering a number — often one that was "
+        "Carriers sometimes start filtering a number, often one that was "
         + "reused from a previous business. We've been alerted and we're on "
         + "it; you don't need to do anything yet.",
     "settingsMore.numberHealthNoRate": "Fewer of your texts are getting through than usual.",
@@ -2424,7 +2358,7 @@ private let settingsMoreIosNumbersFr: [String: String] = [
     "settingsMore.levelNote": "Consultation et notes seulement",
     "settingsMore.levelText": "Peut texter",
     "settingsMore.numberHealthCause":
-        "Les fournisseurs se mettent parfois à filtrer un numéro — souvent "
+        "Les fournisseurs se mettent parfois à filtrer un numéro, souvent "
         + "un numéro réutilisé d'une entreprise précédente. Nous avons été "
         + "avertis et nous nous en occupons ; vous n'avez rien à faire pour "
         + "le moment.",

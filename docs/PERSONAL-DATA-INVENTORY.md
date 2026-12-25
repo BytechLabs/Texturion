@@ -107,8 +107,8 @@ The most sensitive category, because the person never chose us.
 | `calendar_outbox` | the same task scheduling snapshot while a provider write is pending, plus lease/error metadata. No plaintext description (#245/D137) | Completed attempts remain as operational evidence until workspace teardown; live attempts are cancelled on disconnect/replacement |
 | `calendar_reminder_replans` | task and requesting-member references plus retry/lease/error metadata for route-driven reminder replanning; no reminder body or calendar snapshot (#245/D137) | Completed attempts remain as operational evidence until workspace teardown; live attempts are cancelled when the task is cancelled or during workspace teardown |
 | `calendar_attention_notices` | Workspace and calendar link IDs for pending schedule decision pushes (#806) | Deleted when claimed for delivery. Link and workspace deletion cascade to pending notices |
-| `calendar_visit_events` | the times of a booked visit, the provider's event id and a hash of what was written, for one connected calendar (D218). No title, address or description | Until the event leaves the calendar, or the calendar is disconnected; purged with the workspace |
-| `calendar_visit_syncs` | workspace and calendar connection ids for visits waiting to be compared, plus retry and lease details (D218) | Deleted once the calendar is up to date |
+| `calendar_visit_events` | the times of a booked visit, the provider's event id and a hash of what was written, for one connected calendar (D220). No title, address or description | Until the event leaves the calendar, or the calendar is disconnected; purged with the workspace |
+| `calendar_visit_syncs` | workspace and calendar connection ids for visits waiting to be compared, plus retry and lease details (D220) | Deleted once the calendar is up to date |
 | `number_port_outs`, `text_enablement_orders` | phone numbers | Life of the workspace |
 
 Web and Android request map tiles from the OpenStreetMap Foundation. The map uses saved coordinates. Automatic lookup of contact and task street addresses is paused.

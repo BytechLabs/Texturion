@@ -174,8 +174,9 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
 
   const parsedDue = parsed.dueOn ? { day: parsed.dueOn, time: null } : (parsed.dueAt ? dueFromInstant(parsed.dueAt) : null);
   const due = pickedDue === undefined ? (parsedDue ?? suggested?.due ?? null) : pickedDue;
-  const parsedPeople = parsed.assignee ? [parsed.assignee.userId] : (me.data ? [me.data.user_id] : []);
-  const assigneeIds = pickedPeople ?? parsedPeople;
+  const mine = me.data ? [me.data.user_id] : [];
+  const parsedPeople = parsed.assignees.map((person) => person.userId);
+  const assigneeIds = pickedPeople ?? (parsedPeople.length > 0 ? parsedPeople : mine);
   const priority = pickedPriority ?? parsed.priority ?? "normal";
   const parsedLabels = parsed.labels.filter(
     (label) => !removedLabels.includes(label.name) && !labels.some((other) => other.id === label.id),
@@ -235,7 +236,7 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
         ...link,
         title: name,
         // Left out until we know who this is, so the API assigns whoever made it.
-        ...((pickedPeople ?? parsed.assignee ?? me.data) && { assignee_ids: assigneeIds }),
+        ...((pickedPeople !== undefined || assigneeIds.length > 0) && { assignee_ids: assigneeIds }),
         ...(due && dueRequest(due)),
         ...(notes.trim() !== "" && { description: notes.trim() }),
         ...(parts && { address: { ...parts, provenance: addressSource ?? "manual" } }),

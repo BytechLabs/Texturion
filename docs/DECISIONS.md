@@ -10445,7 +10445,7 @@ probe `messages`.
 
 **Filters, sort, views.** The task list takes `contact_id` (the task's own link or any of the customer's conversations), `created_by` (`me` or a user), `source=text|call|none`, `has_attachments` (the D28 union as a column) and `has_references` (referenced from somewhere the caller may see), on top of the due range, and sorts by due, created, updated or priority. The bulk route takes the same filter names through the same code, so "select all matching" still means what the list showed. Saved task views hold them on the existing `saved_views` schema (surface `tasks`), plus `group`, a view-only key for how the board groups its columns (status, assignee or priority) that no list request carries. "Mine" is stored as the saver's own id because the tasks allow-list has no assigned-to-me key; Today and This week chips are not stored because they mean another window tomorrow. The current filters are already in the web URL, so sharing a view is sharing the link. Grouped by assignee or priority, the board is sections of cards: a card is not dragged between people, since that would be a reassignment.
 
-**Quick add.** One line (`Fix furnace @rehman tomorrow 9am #urgent`) is parsed by `packages/shared/src/quick-add.ts` and ported to Kotlin and Swift against shared vectors. It takes one teammate, a date and time in the typing member's zone, a priority word and workspace labels; anything it is not sure of stays in the title, and a preview shows what was understood before anything is saved. Dates and times are read in English.
+**Quick add.** One line (`Fix furnace @rehman tomorrow 9am #urgent`) is parsed by `packages/shared/src/quick-add.ts` and ported to Kotlin and Swift against shared vectors. It takes one teammate, a date and time in the typing member's zone, a priority word and workspace labels; anything it is not sure of stays in the title, and a preview shows what was understood before anything is saved. Dates and times are read in English and French (D217).
 
 **Not built.** No reference chip inside a task's address or title. Bulk actions do not edit links. Today and This week are not saved in a view. The board does not drag between assignee or priority columns.
 
@@ -11122,7 +11122,7 @@ Closing the business's account existed only on the website, so an owner who runs
 
 Signing up and resetting a password both ended in a link, and a link opens the website. Somebody who started on a phone was left on the website's front page with the app still waiting. A reset link did that even on the website when it was opened in another browser. Nobody with two-factor turned on could reset their password at all, and signing up with an email that already had an account promised an email that was never sent.
 
-- **The email carries a six-digit code**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The sixth digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
+- **The email carries an eight-digit code that works for 10 minutes**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The last digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
 - **The person never has to know which step they were on.** Signing in with an email that was never confirmed sends a new code and asks for it. The email typed on one screen is already there on the next.
 - **A reset code signs them in, then asks for the new password once.** "Not now" is fine, because they are in. The password they already had counts as an answer. Two-factor is asked for first when it is on.
 - **An email that has an account is told so at sign-up.** Supabase only hides this in an answer our screens ignored, and waiting for an email that isn't coming is worse for the person than what hiding it protects.
@@ -11301,6 +11301,18 @@ Help opened the person's mail app with a block of workspace details already in i
 - **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
 - **Common questions are folded**, so all five fit on one screen.
 
+## D216 - your account is one page, with your own language (amends D125, #245)
+
+Settings had a Profile page and an Account page, and nothing in either name said which one held the password, the theme or the calendar. Only Android let a person pick their own language.
+
+- **One page, Account, in four parts**: profile, signing in, calendar, and leaving. Links to the old Profile page open it.
+- **Your language is yours, on all three apps.** It changes what you see and nothing a customer gets, and it follows you to your other devices. Until you choose, the app follows the phone or the browser.
+- **Signing in is one row each for email, password and two-factor.** A form opens when its button is pressed, and only one at a time.
+- **A new calendar link asks first**, because it stops the one a calendar is already using.
+- **"Your calendar last checked" is only ever the person's calendar.** The apps open a new link once themselves to see that it works, and that look is left out.
+- **Deleting an account asks for a word in the language the person reads.**
+- **The theme is a list instead of three buttons in large text on Android**, where three words don't fit side by side.
+
 ## D217 - moving a visit moves it, with its whole crew (amends D180, D182)
 
 Opening a booked visit and pressing another day booked both days, and pressing another person sent both people. The old day had to be pressed off as well. A visit with two people was two bookings, moved one at a time. A visit that ended with the work unfinished never came back to the list to book, and nothing could be booked more than two weeks ahead.
@@ -11312,7 +11324,28 @@ Opening a booked visit and pressing another day booked both days, and pressing a
 - **A task goes back to the list to book the day after its last visit**, unless it is done. The task itself offers "Book again".
 - **"Customer confirmed" is offered for a booked visit on the phones too**, as on the website.
 
-## D218 - a booked visit is an event in Google and Outlook too (amends D137, D183)
+## D218 - a whole day moves in one go, and shows where everything lands (amends D182, D217)
+
+Rain, or somebody ill, used to mean opening every visit of the day. "Move day" beside the day moves all of them: to the next working day unless another is pressed, or to another person when one person's visits are chosen.
+
+- The server works out where each visit lands and the apps show it before anything is saved. A visit keeps its time and its crew. When the time is taken it goes in the next gap that day, then on the next working day with room. The day somebody pressed counts as a working day.
+- A visit isn't put on a day its task is already on for the same person, so a job of several days grows at its end.
+- Giving somebody's day away keeps the day and the times, and leaves the rest of a crew where it is.
+- It is saved as an ordinary change to bookings, so one Undo puts all of it back.
+- Each person gets one alert, however many of their visits changed.
+- Customers who get texts about a task are told, and one switch leaves all of them alone.
+
+## D219 - a task's title is read in French too, and nothing in it is cut in half (amends D156)
+
+**Decision.** The New task title is read in English and French at once, whatever language the app is in, because a crew in Quebec types both. The rules are at the top of `packages/shared/src/quick-add.ts`, with ports in Kotlin and Swift and the same vectors for all three.
+
+**A task has one date.** "Tuesday to Thursday" is due on the last day, since that is when it is late, and the words stay in the title, since the field cannot hold them. "9am to 11am" is due at the first time and stays too. Booking the days in Planner was not chosen: a booking can text the customer (D210), and a title is too thin to send a text on.
+
+**People.** Everybody named with `@` gets the task. "Send Mike and Jose to ..." gives it to them without the `@`, when both are teammates and the words after them say they are going somewhere. "Send Mike the invoice" does not. A name anywhere else stays a word, since it is often the customer's.
+
+**What it will not guess.** "2h" on its own is how long something takes, so it is a time only after "à" or beside a date. "At 12 Oak St" is an address. A shortened French weekday is left alone: "sam" is a person and "mar" is March. "12/11" is two different days depending on who wrote it.
+
+## D220 - a booked visit is an event in Google and Outlook too (amends D137, D183)
 
 A connected calendar showed a task's due date and nothing of the days somebody was booked, so the person it belonged to saw the wrong hour or nothing at all. The subscribed feed has shown bookings since D183.
 

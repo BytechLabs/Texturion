@@ -107,20 +107,20 @@ class AuthFlowNavigationTest {
     @Test
     fun `a new account is confirmed with the code from the email`() {
         signUp()
-        compose.onNodeWithText("We sent a six-digit code to $EMAIL.").assertIsDisplayed()
+        compose.onNodeWithText("We sent a code to $EMAIL.").assertIsDisplayed()
         compose.onNodeWithText("Send a new code in", substring = true).assertIsNotEnabled()
 
         refuse("verify", 403, "otp_expired", "Token has expired or is invalid")
-        type("Six-digit code", "111111")
+        type("Code from the email", "11111111")
         awaitText("That code isn't right or has expired. Check it, or send a new one.")
-        field("Six-digit code").assertTextEquals("")
+        field("Code from the email").assertTextEquals("")
         assertFalse(signedIn())
 
         answers["verify"] = MockResponse(body = SESSION)
         // As pasted from the email, space and all.
-        type("Six-digit code", "123 456")
+        type("Code from the email", "1234 5678")
         compose.waitUntil(10_000) { compose.waitForIdle(); signedIn() }
-        assertTrue("""verify {"type":"signup","email":"$EMAIL","token":"123456"}""" in sent)
+        assertTrue("""verify {"type":"signup","email":"$EMAIL","token":"12345678"}""" in sent)
         assertFalse(manager.choosingPassword.value)
     }
 
@@ -154,7 +154,7 @@ class AuthFlowNavigationTest {
         type("Password", "synthetic-password")
         compose.onNodeWithText("Sign in").performClick()
 
-        awaitText("We sent a six-digit code to $EMAIL.")
+        awaitText("We sent a code to $EMAIL.")
         assertEquals("""resend {"type":"signup","email":"$EMAIL"}""", sent.last())
     }
 
@@ -164,10 +164,12 @@ class AuthFlowNavigationTest {
         compose.onNodeWithText("Forgot password?").performClick()
         field("Email").assertTextEquals(EMAIL)
         compose.onNodeWithText("Send code").performClick()
-        awaitText("If an account exists for $EMAIL, we sent it a six-digit code.")
+        awaitText("If an account exists for $EMAIL, we sent it a code.")
 
         answers["verify"] = MockResponse(body = SESSION)
-        type("Six-digit code", "123456")
+        // The six digits of an email sent before codes had eight.
+        type("Code from the email", "123456")
+        compose.onNodeWithText("Continue").performClick()
         compose.waitUntil(10_000) { compose.waitForIdle(); signedIn() }
         assertTrue(manager.choosingPassword.value)
         assertTrue("""verify {"type":"recovery","email":"$EMAIL","token":"123456"}""" in sent)

@@ -2,12 +2,13 @@
  * Pure logic for the credential-change flows (D18 / APP-FEATURES-V2 §1.5–1.6),
  * separated from the React form so the branching is unit-testable.
  *
- * PASSWORD CHANGE (§1.6): Supabase "Secure password change" is ON — it requires
- * reauthentication only when the session is older than 24h. Two-path handling:
+ * PASSWORD CHANGE (§1.6): with Supabase "Secure password change"
+ * (`secure_password_change` in supabase/config.toml) on, a session older than
+ * 24h has to reauthenticate. Two-path handling:
  *   - Fresh session (or OAuth-only "Set a password"): updateUser({ password })
  *     succeeds directly.
  *   - Stale session: updateUser({ password }) fails asking for reauth →
- *     reauthenticate() emails a 6-digit nonce → updateUser({ password, nonce }).
+ *     reauthenticate() emails a nonce → updateUser({ password, nonce }).
  * The client can't reliably know the session age up front, so we ATTEMPT the
  * direct update and branch on the error code (`needsReauth`); the form then
  * collects the nonce and retries. This keeps a fresh session to one click.
@@ -41,8 +42,10 @@ export function needsReauth(error: unknown): boolean {
   );
 }
 
-/** The 6-digit reauthentication nonce Supabase emails (§1.6). */
-const NONCE_PATTERN = /^\d{6}$/;
+/** Emailed codes have 8 digits. Ones sent before that change have 6. */
+export const MIN_EMAIL_CODE_LENGTH = 6;
+
+const NONCE_PATTERN = /^\d{6,8}$/;
 
 /** Trim + validate the reauth nonce the user pastes from their email. */
 export function isValidNonce(nonce: string): boolean {

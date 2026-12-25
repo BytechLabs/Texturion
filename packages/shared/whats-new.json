@@ -28,11 +28,11 @@
       "href": "/tasks/planner",
       "en": {
         "title": "A simpler Planner",
-        "body": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, press the new day and the whole crew moves."
+        "body": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day."
       },
       "fr": {
         "title": "Un planificateur plus simple",
-        "body": "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, touchez le nouveau jour et toute l’équipe suit."
+        "body": "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée."
       }
     },
     {
@@ -132,11 +132,11 @@
       "href": "/settings/team",
       "en": {
         "title": "Safer sign-in for you and your team",
-        "body": "Forgot your password? We email you a six-digit code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too."
+        "body": "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too."
       },
       "fr": {
         "title": "Une connexion plus sûre pour votre équipe",
-        "body": "Mot de passe oublié? Nous vous envoyons un code à six chiffres au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone."
+        "body": "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone."
       }
     },
     {
@@ -415,7 +415,7 @@
     {
       "id": "frenchAcrossLoonext",
       "date": "2026-11-20",
-      "href": "/settings/profile",
+      "href": "/settings/account",
       "en": {
         "title": "Use more of Loonext in Canadian French",
         "body": "Sign up, manage your account and read billing and call alerts in Canadian French. Customers can open quote and payment links in French, and callers can hear Canadian French prompts."
@@ -454,7 +454,7 @@
     {
       "id": "calendarLinkBack",
       "date": "2026-11-11",
-      "href": "/settings/profile",
+      "href": "/settings/account",
       "en": {
         "title": "Calendar events open the job",
         "body": "Every job in your Google or Outlook calendar ends with a link back to its task in Loonext, on your phone too."
@@ -558,7 +558,7 @@
     {
       "id": "calendarSync",
       "date": "2026-10-29",
-      "href": "/settings/profile",
+      "href": "/settings/account",
       "en": {
         "title": "Your jobs in Google Calendar or Outlook",
         "body": "Connect Google Calendar or Microsoft 365 and your scheduled jobs appear there. Move one in either place and it moves in both."
@@ -584,7 +584,7 @@
     {
       "id": "calendarSubscribe",
       "date": "2026-08-17",
-      "href": "/settings/profile",
+      "href": "/settings/account",
       "en": {
         "title": "Your schedule in any calendar app",
         "body": "Subscribe from Apple Calendar or any other calendar app and the jobs assigned to you show up there."
