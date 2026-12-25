@@ -9,8 +9,8 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const QUARTER_HOUR = 15 * MINUTE;
 /** When a day starts if nobody has set any hours. */
-const USUAL_START = "08:00";
-const USUAL_END = "17:00";
+export const USUAL_START = "08:00";
+export const USUAL_END = "17:00";
 const FROM_MONDAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /** A gap between two bookings shorter than this isn't offered. */
 const SHORTEST_GAP = 60 * MINUTE;
@@ -76,7 +76,7 @@ const ms = Date.parse;
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
-function wallClock(instant: number, timeZone: string) {
+export function wallClock(instant: number, timeZone: string) {
   const at = new Date(instant);
   const wall = wallClockInZone(at, timeZone);
   if (!wall) return { date: at.toISOString().slice(0, 10), time: at.toISOString().slice(11, 16) };
@@ -86,7 +86,7 @@ function wallClock(instant: number, timeZone: string) {
   };
 }
 
-function instantAt(date: string, time: string, timeZone: string): number | null {
+export function instantAt(date: string, time: string, timeZone: string): number | null {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
   return instantForWallClock({ year, month, day, hour, minute }, timeZone)?.getTime() ?? null;
@@ -117,7 +117,7 @@ export function ownShifts(
   }));
 }
 
-function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) {
+export function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) {
   const own = plan.members.find((member) => member.id === assigneeId)?.availability?.[day.date];
   return own
     ? { off: own.start === null, opens: own.start, closes: own.end }

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 
-import { billingCurrencyOf, effectiveQuoteStatus, estimateSegments, isQuoteOutstanding, QUOTE_STATUSES, quoteSms, resolveLocale, stateMachines } from '@loonext/shared';
+import { billingCurrencyOf, canRemindAboutQuote, effectiveQuoteStatus, estimateSegments, isQuoteOutstanding, QUOTE_STATUSES, quoteReminderSms, quoteSms, resolveLocale, stateMachines } from '@loonext/shared';
 import type { MemberRole, QuoteState } from '@loonext/shared';
 
 import { getDb } from "../db";
@@ -47,7 +47,10 @@ import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 const QUOTE_COLUMNS =
   "id,conversation_id,contact_id,amount_cents,currency,description," +
   "status,expires_at,sent_at,viewed_at,decided_at,decided_by_name,decline_reason,created_by,created_at,updated_at," +
-  "sending_at,message_id";
+  "sending_at,message_id,reminded_at,replaces_quote_id";
+
+/** Who it is for, so a list of quotes reads as a list of people. */
+const CONTACT_EMBED = "contact:contacts!contact_id(name,phone_e164)";
 
 const SEND_LEASE_MS = 2 * 60_000;
 
@@ -67,6 +70,9 @@ interface QuoteRow extends QuoteState {
   updated_at: string;
   sending_at: string | null;
   message_id: string | null;
+  sent_at: string | null;
+  reminded_at: string | null;
+  replaces_quote_id: string | null;
   [key: string]: unknown;
 }
 
@@ -102,7 +108,8 @@ function withEffectiveStatus(
     effective_status: status,
     allowed_actions: actions.filter((action) =>
       !(draftLocked && (action === "edit" || action === "delete")) &&
-      !(offerExpired && (action === "send" || action === "undo_acceptance"))
+      !(offerExpired && (action === "send" || action === "undo_acceptance")) &&
+      (action !== "remind" || canRemindAboutQuote(row, now))
     ),
   };
 }
@@ -133,9 +140,11 @@ const createSchema = z.object({
   description: z.string().trim().min(1).max(2000),
   /** ISO 8601. Required: a quote with no expiry binds the business forever. */
   expires_at: z.iso.datetime(),
+  /** The quote this one stands in for, withdrawn once this one is sent (D221). */
+  replaces_quote_id: z.uuid().optional(),
 });
 
-const editDraftSchema = createSchema.omit({ conversation_id: true }).partial().strict();
+const editDraftSchema = createSchema.omit({ conversation_id: true, replaces_quote_id: true }).partial().strict();
 const declineSchema = z.object({ reason: z.string().trim().min(1).max(500) });
 
 /**
@@ -156,7 +165,106 @@ async function releaseSend(db: ReturnType<typeof getDb>, companyId: string, id: 
   if (error) console.error(`quote send release failed: ${error.message}`);
 }
 
+/** The thread a quote goes into, and the number it goes out from. */
+async function loadSendView(
+  db: ReturnType<typeof getDb>,
+  companyId: string,
+  conversationId: string,
+): Promise<{ view: SendView; fromNumber: string }> {
+  const [view] = unwrap<unknown>(
+    await db
+      .from("conversations")
+      .select(
+        "id,contact_phone_e164,phone_numbers(number_e164,status)," +
+          // #228: the two rungs of the customer's language — their own
+          // setting, then the workspace's. Read here rather than derived
+          // later, because the text is composed from this one row.
+          "companies(name,locale),contacts(locale)",
+      )
+      .eq("company_id", companyId)
+      .eq("id", conversationId)
+      .limit(1),
+    "quote send conversation",
+  ) as SendView[];
+  if (!view) throw new ApiError("not_found", "no such conversation");
+  const fromNumber = view.phone_numbers.number_e164;
+  if (!fromNumber || view.phone_numbers.status !== "active") {
+    throw new ApiError("conflict", "this conversation's number can't send texts right now");
+  }
+  return { view, fromNumber };
+}
+
+/** What a quote's text says, the first one or a reminder, with a link of its own. */
+async function mintQuoteText(
+  db: ReturnType<typeof getDb>,
+  args: { appOrigin: string; companyId: string; actorUserId: string; row: QuoteRow; view: SendView },
+  compose: typeof quoteSms,
+): Promise<string> {
+  const { row, view } = args;
+  const link = await mintPublicLink(db, {
+    companyId: args.companyId,
+    purpose: "quote_view",
+    subjectType: "quote",
+    subjectId: row.id,
+    expiresAt: new Date(row.expires_at),
+    actorUserId: args.actorUserId,
+  });
+  return compose({
+    // #228: what the CUSTOMER reads, not what the crew does. A quote is the
+    // first thing many of these people ever receive from the business, and
+    // an English sentence around a French workspace's price is the version
+    // of this feature that gets forwarded to a competitor.
+    locale: resolveLocale(view.contacts?.locale ?? null, view.companies.locale ?? null),
+    businessName: view.companies.name,
+    amountCents: row.amount_cents,
+    currency: billingCurrencyOf(row.currency),
+    description: row.description,
+    // The carrier receives the live link. The app and integrations see a placeholder.
+    url: `${args.appOrigin.replace(/\/$/, "")}/q/${link.token}`,
+  });
+}
+
+/**
+ * The task each accepted quote became, and whether it has a day yet, so the
+ * quote can offer to book it. A quote with no task has nothing to book.
+ */
+async function acceptedWork(
+  db: ReturnType<typeof getDb>,
+  companyId: string,
+  rows: QuoteRow[],
+): Promise<Map<string, { id: string; booked: boolean }>> {
+  const messageIds = rows.flatMap((row) => (row.status === "accepted" ? row.message_id ?? [] : []));
+  if (messageIds.length === 0) return new Map();
+  const tasks = unwrap<{
+    id: string;
+    message_id: string;
+    due_on: string | null;
+    done_at: string | null;
+    task_schedule_blocks: { id: string }[];
+  }[]>(
+    await db
+      .from("tasks")
+      .select("id,message_id,due_on,done_at,task_schedule_blocks(id)")
+      .eq("company_id", companyId)
+      .in("message_id", messageIds)
+      .is("deleted_at", null)
+      .is("purged_at", null)
+      .order("created_at", { ascending: false }),
+    "accepted quote tasks",
+  );
+  return new Map(tasks.map((task) => [task.message_id, {
+    id: task.id,
+    booked: task.due_on !== null || task.done_at !== null || task.task_schedule_blocks.length > 0,
+  }]));
+}
+
 export const quotesRoutes = new Hono<AppEnv>();
+
+function quoteAlreadyAccepted(c: Context<AppEnv>) {
+  return errorResponse(c, "conflict", "The customer just accepted the earlier quote.", {
+    key: "apiRefusals.quoteAlreadyAccepted",
+  });
+}
 
 async function requireQuoteTextAccess(c: Context<AppEnv>) {
   const id = pathUuid(c, "id");
@@ -316,7 +424,7 @@ quotesRoutes.get("/quotes", requireCapability("conversations.read"), async (c) =
   const now = new Date();
   let query = db
     .from("quotes")
-    .select(`${QUOTE_COLUMNS},conversations!inner(phone_number_id)`, outstanding ? { count: "exact" } : undefined)
+    .select(`${QUOTE_COLUMNS},${CONTACT_EMBED},conversations!inner(phone_number_id)`, outstanding ? { count: "exact" } : undefined)
     .eq("company_id", c.get("companyId"))
     .is("conversations.deleted_at", null)
     .is("conversations.purged_at", null);
@@ -337,14 +445,21 @@ quotesRoutes.get("/quotes", requireCapability("conversations.read"), async (c) =
   const result = await query.limit(500);
   const rows = unwrap<QuoteRow[]>(result, "quotes list");
 
+  // A quote that another one took over is history, not something to act on.
+  const replaced = new Set(rows.flatMap((row) => (row.sent_at ? row.replaces_quote_id ?? [] : [])));
   const filtered = rows.filter((row: QuoteRow) => {
+    if (replaced.has(row.id)) return false;
     if (status === undefined) return true;
     if (status === "outstanding") return isQuoteOutstanding(row, now);
     return effectiveQuoteStatus(row, now) === status;
   });
 
+  const work = await acceptedWork(db, c.get("companyId"), filtered);
   return c.json({
-    data: filtered.map((row: QuoteRow) => withEffectiveStatus(row, now, c.get("role"))),
+    data: filtered.map((row: QuoteRow) => ({
+      ...withEffectiveStatus(row, now, c.get("role")),
+      task: (row.message_id && work.get(row.message_id)) ?? null,
+    })),
     ...(outstanding ? { total: result.count ?? filtered.length } : {}),
     next_cursor: null,
   });
@@ -448,6 +563,19 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
     );
   }
 
+  if (body.replaces_quote_id) {
+    const [replaced] = unwrap<{ status: string }[]>(
+      await db.from("quotes").select("status")
+        .eq("company_id", companyId).eq("conversation_id", body.conversation_id)
+        .eq("id", body.replaces_quote_id).limit(1),
+      "replaced quote lookup",
+    );
+    if (!replaced) {
+      return errorResponse(c, "not_found", "No such quote.", { key: "apiRefusals.quoteNotFound" });
+    }
+    if (replaced.status === "accepted") return quoteAlreadyAccepted(c);
+  }
+
   // The workspace's own billing currency, read once and used below.
   const [company] = unwrap<{ billing_currency: string | null }[]>(
     await db
@@ -471,6 +599,7 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
         status: "draft",
         expires_at: body.expires_at,
         created_by: c.get("userId"),
+        ...(body.replaces_quote_id ? { replaces_quote_id: body.replaces_quote_id } : {}),
       })
       .select(QUOTE_COLUMNS),
     "quote create",
@@ -536,30 +665,16 @@ quotesRoutes.post(
      * BEFORE anything is minted: a quote that cannot be sent must not leave a
      * live accept link behind, and the cheapest refusals come first.
      */
-    const [view] = unwrap<unknown>(
-      await db
-        .from("conversations")
-        .select(
-          "id,contact_phone_e164,phone_numbers(number_e164,status)," +
-            // #228: the two rungs of the customer's language — their own
-            // setting, then the workspace's. Read here rather than derived
-            // later, because the text is composed from this one row.
-            "companies(name,locale),contacts(locale)",
-        )
-        .eq("company_id", companyId)
-        .eq("id", row.conversation_id)
-        .limit(1),
-      "quote send conversation",
-    ) as SendView[];
-    if (!view) return errorResponse(c, "not_found", "no such conversation");
+    const { view, fromNumber } = await loadSendView(db, companyId, row.conversation_id);
 
-    const fromNumber = view.phone_numbers.number_e164;
-    if (!fromNumber || view.phone_numbers.status !== "active") {
-      return errorResponse(
-        c,
-        "conflict",
-        "this conversation's number can't send texts right now",
+    // The customer may have said yes to the earlier price while this one was being written.
+    if (row.replaces_quote_id) {
+      const [replaced] = unwrap<{ status: string }[]>(
+        await db.from("quotes").select("status")
+          .eq("company_id", companyId).eq("id", row.replaces_quote_id).limit(1),
+        "replaced quote lookup",
       );
+      if (replaced?.status === "accepted") return quoteAlreadyAccepted(c);
     }
 
     /*
@@ -602,34 +717,13 @@ quotesRoutes.post(
       return errorResponse(c, "conflict", "quote is no longer a draft");
     }
 
-    const viewLink = await mintPublicLink(db, {
-      companyId,
-      purpose: "quote_view",
-      subjectType: "quote",
-      subjectId: id,
-      expiresAt: new Date(row.expires_at),
-      actorUserId: c.get("userId"),
-    }).catch(async (error: unknown) => {
+    const text = await mintQuoteText(
+      db,
+      { appOrigin: env.APP_ORIGIN, companyId, actorUserId: c.get("userId"), row, view },
+      quoteSms,
+    ).catch(async (error: unknown) => {
       await releaseSend(db, companyId, id);
       throw error;
-    });
-
-    // The carrier receives the live link. The app and integrations see a placeholder.
-    const url = `${env.APP_ORIGIN.replace(/\/$/, "")}/q/${viewLink.token}`;
-    const text = quoteSms({
-      // #228: what the CUSTOMER reads, not what the crew does. A quote is the
-      // first thing many of these people ever receive from the business, and
-      // an English sentence around a French workspace's price is the version
-      // of this feature that gets forwarded to a competitor.
-      locale: resolveLocale(
-        view.contacts?.locale ?? null,
-        view.companies.locale ?? null,
-      ),
-      businessName: view.companies.name,
-      amountCents: row.amount_cents,
-      currency: billingCurrencyOf(row.currency),
-      description: row.description,
-      url,
     });
 
     /*
@@ -736,3 +830,75 @@ quotesRoutes.post(
     });
   },
 );
+
+/**
+ * Text the customer again about a quote they have not answered (D221).
+ *
+ * `reminded_at` is claimed first, so two presses are one text, and put back
+ * when nothing went out.
+ */
+quotesRoutes.post("/quotes/:id/remind", requireCapability("conversations.send"), async (c) => {
+  const { db, companyId, id } = await requireQuoteTextAccess(c);
+  const env = getEnv(c.env);
+  const [row] = unwrap<unknown>(
+    await db.from("quotes").select(QUOTE_COLUMNS).eq("company_id", companyId).eq("id", id).limit(1),
+    "quote reminder lookup",
+  ) as QuoteRow[];
+  const now = new Date();
+  const refuse = () =>
+    errorResponse(c, "conflict", "The customer doesn't need a reminder about this quote right now.", {
+      key: "apiRefusals.quoteReminderUnavailable",
+    });
+  if (!row || !canRemindAboutQuote(row, now)) return refuse();
+
+  const { view, fromNumber } = await loadSendView(db, companyId, row.conversation_id);
+  const clearance = await runPreSendGates(env, companyId, view.contact_phone_e164);
+
+  const claim = db.from("quotes").update({ reminded_at: now.toISOString() })
+    .eq("company_id", companyId).eq("id", id).in("status", ["sent", "viewed"]);
+  const claimed = unwrap<QuoteRow[]>(
+    await (row.reminded_at === null ? claim.is("reminded_at", null) : claim.eq("reminded_at", row.reminded_at))
+      .select(QUOTE_COLUMNS),
+    "quote reminder claim",
+  );
+  if (claimed.length === 0) return refuse();
+
+  const release = async () => {
+    const { error } = await db.from("quotes").update({ reminded_at: row.reminded_at })
+      .eq("company_id", companyId).eq("id", id).eq("reminded_at", now.toISOString());
+    if (error) console.error(`quote reminder release failed: ${error.message}`);
+  };
+  try {
+    const text = await mintQuoteText(
+      db,
+      { appOrigin: env.APP_ORIGIN, companyId, actorUserId: c.get("userId"), row, view },
+      quoteReminderSms,
+    );
+    const { message } = await gateOutboundSend(db, {
+      env,
+      companyId,
+      conversationId: row.conversation_id,
+      senderUserId: c.get("userId"),
+      body: text,
+      idempotencyKey: crypto.randomUUID(),
+      segmentsEstimate: estimateSegments(text).segments,
+    });
+    const dispatched = await dispatchOutbound(env, db, message, {
+      from: fromNumber,
+      to: view.contact_phone_e164,
+      text,
+      mediaUrls: [],
+      clearance,
+    });
+    if (!dispatched.telnyx_message_id) {
+      await release();
+      return errorResponse(c, "conflict", "The quote text failed. Retry it in the conversation.", {
+        key: "apiRefusals.quoteTextRetry",
+      });
+    }
+  } catch (error) {
+    await release();
+    throw error;
+  }
+  return c.json(withEffectiveStatus(claimed[0], now, c.get("role")));
+});

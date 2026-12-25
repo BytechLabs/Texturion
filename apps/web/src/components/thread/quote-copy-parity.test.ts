@@ -55,6 +55,16 @@ const SHARED_KEYS = [
   "expiresInDays",
   "needAmount",
   "needDescription",
+  "showAll",
+  "remind",
+  "reminded",
+  "change",
+  "quoteAgain",
+  "replaces",
+  "bookWork",
+  "moreActions",
+  "sendQuote",
+  "askForPayment",
 ] as const;
 
 /** Which sentences a platform is missing, named so a failure is actionable. */
@@ -77,7 +87,7 @@ describe("#287 the quote strip reads the same on all three clients", () => {
       expect(source.length, platform).toBeGreaterThan(1000);
     }
     expect(Object.keys(SOURCES)).toHaveLength(2);
-    expect(SHARED_KEYS).toHaveLength(16);
+    expect(SHARED_KEYS).toHaveLength(26);
   });
 
   it("carries every sentence in English, on both phones", () => {

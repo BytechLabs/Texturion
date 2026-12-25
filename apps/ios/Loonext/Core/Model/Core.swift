@@ -390,6 +390,12 @@ struct RegistrationPair: Codable, Sendable {
     }
 }
 
+/// Something a number waits on: `kind` names it, and `number` is nil when it is about all of them.
+struct NumberNeed: Codable, Sendable, Equatable {
+    let kind: String
+    var number: String? = nil
+}
+
 /// A weekday open/close window in 24h "HH:MM" company-local time.
 struct DayHours: Codable, Sendable, Equatable {
     let open: String
@@ -664,6 +670,8 @@ struct CompanyView: Codable, Sendable {
     @Default<DefaultEmptyList<PhoneNumberSummary>> var numbers: [PhoneNumberSummary]
     @Default<DefaultEmptyList<String>> var enabled_modules: [String]
     @Default<DefaultEmptyRegistrationPair> var registration: RegistrationPair
+    /// What its texting waits on, for somebody who can do it. Nil from an older API.
+    var needs_you: NumberNeed? = nil
     /// #689: the automatic-texts settings. Every default MATCHES the server's,
     /// so a payload from a Worker that predates them reads as the product as it
     /// was: nothing is ever decoded to false or 0 by omission.

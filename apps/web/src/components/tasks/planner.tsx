@@ -23,6 +23,7 @@ import { replaceSearch } from "@/lib/url/search-state";
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import { dayKey, mondayOf, shiftDay, todayInZone, WEEK_DAYS } from "./day-keys";
+import { MoveDayForm } from "./move-day-form";
 import { changeFor, usePlannerWeek, useSaveBookings, useSaveHours, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerWeek } from "./planner-data";
 import { DayList, ToBook, WeekGrid } from "./planner-views";
@@ -50,6 +51,7 @@ export function Planner() {
   const saveHours = useSaveHours(monday, askedTask);
   const createTask = useCreateTask(NO_CONVERSATION);
   const [form, setForm] = useState<BookingStart | null>(() => (askedTask ? { taskId: askedTask } : null));
+  const [moving, setMoving] = useState<string | null>(null);
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;
 
@@ -111,6 +113,7 @@ export function Planner() {
     canBook,
     onBook: (assigneeId: string | null, day: string) => setForm({ assigneeId, date: day }),
     onOpen: (booking: PlannerBooking) => (canBook ? setForm({ booking }) : openTask(booking.task_id)),
+    onMoveDay: setMoving,
     onHours: roleHasCapability(role, "settings.manage") ? setHoursFor : undefined,
   };
 
@@ -151,6 +154,12 @@ export function Planner() {
         {form && week && <BookingForm key={form.booking?.id ?? form.taskId ?? "new"} week={week} start={form} saving={saving || createTask.isPending}
           onBook={(choice, days) => void book(choice, days)} onRemove={remove}
           onOpenTask={(taskId) => { setForm(null); openTask(taskId); }} />}
+      </Dialog>
+      <Dialog open={moving !== null && week !== undefined} onOpenChange={(open) => { if (!open) setMoving(null); }}>
+        {moving && week && <MoveDayForm week={week} date={moving} saving={saving} onMove={(change, message) => {
+          save(change, message);
+          setMoving(null);
+        }} />}
       </Dialog>
       <Dialog open={hoursFor !== null} onOpenChange={(open) => { if (!open) setHoursFor(null); }}>
         {hoursFor && <WorkingHoursForm person={hoursFor} saving={saveHours.isPending} onSave={storeHours} />}

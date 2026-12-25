@@ -448,6 +448,7 @@ fun eventLine(
         // fell through to the generic reading below and the transcript said
         // "Payment paid" where web said nothing at all.
         in PAYMENT_EVENT_TYPES -> paymentLine(event, actor, locale)
+        in QUOTE_EVENT_TYPES -> quoteLine(event, actor, locale)
         else -> event.type.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 }
@@ -573,6 +574,38 @@ private fun paymentLine(
     } else {
         head
     }
+}
+
+/** The quote types this timeline narrates (D221). The same set as quote-line.ts and Timeline.swift. */
+val QUOTE_EVENT_TYPES = setOf(
+    "quote_sent",
+    "quote_accepted",
+    "quote_declined",
+    "quote_withdrawn",
+    "quote_acceptance_reverted",
+)
+
+private fun quoteLine(event: ConversationEvent, actor: String, locale: String?): String {
+    val by = mapOf("by" to actor)
+    val line = when (event.type) {
+        "quote_sent" -> AppStrings.translate(locale, "thread.sysQuoteSent", by)
+        "quote_accepted" -> AppStrings.translate(locale, "thread.sysQuoteAccepted")
+        // The customer from their link, or somebody here who heard it on the phone.
+        "quote_declined" ->
+            if (event.actor_user_id == null) AppStrings.translate(locale, "thread.sysQuoteDeclined")
+            else AppStrings.translate(locale, "thread.sysQuoteDeclinedBy", by)
+        "quote_withdrawn" -> AppStrings.translate(locale, "thread.sysQuoteWithdrawn", by)
+        else -> AppStrings.translate(locale, "thread.sysQuoteReopened", by)
+    }
+    // Older rows and a reopened quote carry no figure, so the line stands alone.
+    val cents = event.payloadCents("amount_cents") ?: return line
+    val description = event.payloadString("description") ?: return line
+    val money = billingCurrencyOrNull(event.payloadString("currency")) ?: BillingCurrency.USD
+    return AppStrings.translate(
+        locale,
+        "thread.sysQuoteDetail",
+        mapOf("line" to line, "amount" to formatMoney(cents, money, locale = locale), "description" to description),
+    )
 }
 
 /**

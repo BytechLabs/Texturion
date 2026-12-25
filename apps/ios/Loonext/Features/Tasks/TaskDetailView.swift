@@ -262,11 +262,9 @@ struct TaskDetailView: View {
         if !task.attachments.isEmpty {
             TaskFilesSection(
                 task: task,
-                mutations: model.mutations,
-                companyId: companyId,
+                model: model,
                 nameOf: { model.name(of: $0) },
-                onDelete: fileDeleter,
-                onError: { AppRouter.shared.say($0) }
+                canWrite: canWriteNotes
             )
         }
         if !model.links.isEmpty {
@@ -275,10 +273,9 @@ struct TaskDetailView: View {
         TaskActivitySection(model: model, me: me, onOpenConversation: onOpenConversation)
     }
 
-    private var fileDeleter: (@MainActor (TaskAttachmentItem) -> Void)? {
+    private var canWriteNotes: Bool {
         let role = me.memberships.first { $0.company_id == companyId }?.role
-        guard MemberRole.has(role, Capability.conversationsNote) else { return nil }
-        return { file in Task { await model.deleteFile(file.id) } }
+        return MemberRole.has(role, Capability.conversationsNote)
     }
 
     private var sourceOpener: (@MainActor (TaskSourceLink) -> Void)? {

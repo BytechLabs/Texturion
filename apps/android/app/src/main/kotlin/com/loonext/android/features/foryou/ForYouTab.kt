@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -61,11 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.snooze.DeferralKind
-import com.loonext.android.core.snooze.SnoozeTiming
-import com.loonext.android.core.snooze.followUpPresets
 import com.loonext.android.features.settings.formatMoney
-import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.ui.common.rememberCacheFirst
@@ -134,13 +131,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.loonext.android.core.model.SpamReviewItem
 import com.loonext.android.core.model.forYouHeadlineWork
 import com.loonext.android.core.model.spamReviewReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.time.Instant
 import java.time.ZonedDateTime
 import com.loonext.android.ui.common.asButton
 import androidx.compose.ui.semantics.stateDescription
@@ -195,6 +192,8 @@ fun ForYouTab(
      * above — this row shipped inert on both phones while web linked it.
      */
     onOpenUnanswered: () -> Unit,
+    /** Opens another workspace, once an invite to it was accepted here. */
+    onSwitchWorkspace: (companyId: String) -> Unit,
 ) {
     // Threads and notifications are ROUTES above the shell now (founder
     // mandate: nothing pushed shows the pill nav) — this tab is only ever the
@@ -233,6 +232,12 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { graph.forYouRepo.scheduleDecisions(companyId).attention }
 
+    val invites = rememberCacheFirst(
+        cache = graph.storeCache,
+        key = CacheKeys.MY_INVITES,
+        refreshKey = refreshKey,
+    ) { graph.settingsRepo.myInvites().data }
+
     // #239: the response-time report. Its own cache-first read rather than a
     // section of /v1/for-you, because it answers a different question (how are
     // we doing) from the queue (what needs doing) and it is windowed — folding
@@ -269,22 +274,8 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { QuotesRepository(graph.api).outstanding(companyId) }
 
-    /*
-     * #287 — which rows have been chased in this session.
-     *
-     * The queue returns QUOTES and a deferral lives on the CONVERSATION, so
-     * there is no field on a quote to read this back from. A second fetch per
-     * row to answer a question that only matters for the seconds after a tap
-     * would be a worse trade than forgetting it on the next cold start.
-     */
-    var chasedQuotes by remember(companyId) { mutableStateOf(emptySet<String>()) }
-    // Chasing writes a note on a thread, which read_only cannot do. The queue
-    // itself stays — the list is the report, and an observer who can see every
-    // thread should be able to see the money in them.
-    val canChase = MemberRole.has(
-        me.memberships.firstOrNull { it.company_id == companyId }?.role,
-        Capability.CONVERSATIONS_NOTE,
-    )
+    /** D221: the quote whose reminder is on its way out. */
+    var remindingQuote by remember(companyId) { mutableStateOf<String?>(null) }
 
     // #354: quoted, won, still out. Its own cache-first read for the same
     // reason as the response time above, and fixed at 30 days — the pipeline
@@ -522,8 +513,16 @@ fun ForYouTab(
                 })
                 LoadState.Loading -> null
             }
+            val waitingInvites = (invites as? LoadState.Ready)?.value.orEmpty()
             ForYouList(
                 forYou = current.value,
+                invites = if (waitingInvites.isEmpty()) null else ({
+                    WorkspaceInvitesCard(waitingInvites) { invite ->
+                        val joined = graph.settingsRepo.acceptInvite(invite.id).company_id
+                        graph.storeCache.put(CacheKeys.MY_INVITES, waitingInvites - invite)
+                        onSwitchWorkspace(joined)
+                    }
+                }),
                 linePicker = linePicker,
                 lineFiltered = selectedLine != null,
                 // #342: spam marks that do not look like spam.
@@ -542,35 +541,19 @@ fun ForYouTab(
                 // #287: money asked for and not yet answered.
                 outstandingQuotes = (outstandingQuotes as? LoadState.Ready)?.value?.data.orEmpty(),
                 outstandingQuoteTotal = (outstandingQuotes as? LoadState.Ready)?.value?.total,
-                chasedQuotes = if (canChase) chasedQuotes else null,
-                onChaseQuote = { quote, note ->
-                    /*
-                     * #293's ladder, not a fourth clock. Its own comment says
-                     * "this afternoon" is a meaningless time to chase a quote,
-                     * which is why that ladder exists — and the soonest rung on
-                     * it is three days out.
-                     *
-                     * ONE TAP, no picker. The thread's own menu re-times it for
-                     * the member who wants Friday.
-                     */
-                    val soonest = followUpPresets().firstOrNull()
-                    if (soonest != null) {
-                        chasedQuotes = chasedQuotes + quote.id
-                        coroutines.launch {
-                            val ok = runCatching {
-                                MessagingRepository(graph.api).snooze(
-                                    companyId = companyId,
-                                    conversationId = quote.conversation_id,
-                                    untilIso = Instant.ofEpochMilli(soonest.at)
-                                        .toString(),
-                                    note = note,
-                                    kind = DeferralKind.FOLLOW_UP,
-                                )
-                            }.isSuccess
-                            // Put the button back on failure. A row saying
-                            // "Chasing" with nothing scheduled is worse than one
-                            // that never claimed to.
-                            if (!ok) chasedQuotes = chasedQuotes - quote.id
+                remindingQuote = remindingQuote,
+                onRemindQuote = { quote ->
+                    remindingQuote = quote.id
+                    coroutines.launch {
+                        try {
+                            QuotesRepository(graph.api).remind(companyId, quote.id)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            snackbar.showSnackbar(failure.userMessage(locale))
+                        } finally {
+                            remindingQuote = null
+                            refreshKey += 1
                         }
                     }
                 },
@@ -636,10 +619,9 @@ internal fun ForYouList(
     /** #287: already server-filtered to unanswered — see QuotesRepository. */
     outstandingQuotes: List<Quote>,
     outstandingQuoteTotal: Int? = null,
-    /** #287: chased this session. NULL when this member cannot write a note. */
-    chasedQuotes: Set<String>?,
-    /** #287: the quote, and the note to file against its thread. */
-    onChaseQuote: (Quote, String) -> Unit,
+    /** D221: the quote whose reminder is on its way out. */
+    remindingQuote: String?,
+    onRemindQuote: (Quote) -> Unit,
     /** #239: null while it loads — the card says so rather than showing a zero. */
     responseTime: ResponseTimeReport?,
     responseDays: Int,
@@ -681,10 +663,12 @@ internal fun ForYouList(
     onAnnounce: (String) -> Unit,
     modifier: Modifier = Modifier,
     scheduleDecisions: (@Composable () -> Unit)? = null,
+    invites: (@Composable () -> Unit)? = null,
     linePicker: (@Composable () -> Unit)? = null,
     lineFiltered: Boolean = false,
 ) {
     val locale = LocalAppLocale.current
+    var allQuotes by remember { mutableStateOf(false) }
     // #306: what each section HOLDS, not how many rows came back. Counting the
     // rows meant a member 60 conversations behind read "20 things need you",
     // and the queue looked finished after twenty items — the product reassuring
@@ -741,6 +725,10 @@ internal fun ForYouList(
                     )
                 }
             }
+        }
+
+        if (invites != null) {
+            item(key = "workspace-invites") { invites() }
         }
 
         // #310: only while the carriers have it. Above the queue because during
@@ -985,9 +973,8 @@ internal fun ForYouList(
          * deliberately: a quote sent this morning needs nothing, and one sent nine
          * days ago is the one going cold.
          */
-        val waitingQuotes = outstandingQuotes
-            .sortedWith(compareBy(nullsLast()) { it.sent_at })
-            .take(OUTSTANDING_QUOTES_LIMIT)
+        val everyQuote = outstandingQuotes.sortedWith(compareBy(nullsLast()) { it.sent_at })
+        val waitingQuotes = if (allQuotes) everyQuote else everyQuote.take(OUTSTANDING_QUOTES_LIMIT)
 
         shown.forEach { entry ->
             when (entry.id) {
@@ -1089,25 +1076,20 @@ internal fun ForYouList(
                     ) {
                         waitingQuotes.forEachIndexed { index, quote ->
                             if (index > 0) RowDivider()
-                            // Built HERE rather than in the click lambda, because
-                            // `t` is @Composable and a lambda is not.
-                            //
-                            // The note is what makes the reminder actionable three
-                            // days later: "Chase this" is a chore, and "Chase the
-                            // $450 quote - replace the water heater" is a job.
-                            val amount = formatMoney(quote.amount_cents, quote.money, locale = locale)
-                            val chaseNote = t(
-                                "quotes.chaseNote",
-                                "amount" to amount,
-                                "description" to quote.description,
-                            ).take(SnoozeTiming.NOTE_MAX)
                             OutstandingQuoteRow(
                                 quote = quote,
-                                amount = amount,
+                                sending = remindingQuote == quote.id,
                                 onOpen = { onOpenConversation(quote.conversation_id) },
-                                chased = chasedQuotes?.contains(quote.id),
-                                onChase = { onChaseQuote(quote, chaseNote) },
+                                onRemind = { onRemindQuote(quote) },
                             )
+                        }
+                        if (everyQuote.size > waitingQuotes.size) {
+                            RowDivider()
+                            SecondaryButton(
+                                onClick = { allQuotes = true },
+                                compact = true,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            ) { Text(t("quotes.showAll", "count" to everyQuote.size.toString())) }
                         }
                     }
                 }
@@ -1215,67 +1197,54 @@ internal fun QueueSection(
 private const val OUTSTANDING_QUOTES_LIMIT = 6
 
 /**
- * One unanswered quote: what it is worth, what it is for, and how long it has
- * been waiting.
- *
- * The AGE, not the deadline. "Sent 9 days ago" is the fact that decides whether
- * to chase; the deadline is only the reason the row will vanish on its own.
+ * One unanswered quote: who it is for, the work, what it is worth and when it went
+ * out. "Send a reminder" texts the customer (D221).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OutstandingQuoteRow(
+internal fun OutstandingQuoteRow(
     quote: Quote,
-    amount: String,
+    sending: Boolean,
     onOpen: () -> Unit,
-    /** True once chased; NULL when this member cannot chase at all. */
-    chased: Boolean?,
-    onChase: () -> Unit,
+    onRemind: () -> Unit,
 ) {
-    Row(
+    val small = MaterialTheme.typography.bodySmall
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            amount,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-            fontWeight = FontWeight.Medium,
-        )
-        Text(
-            quote.description,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        quote.sent_at?.let { sent ->
-            Timestamp(
-                sent,
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        when (chased) {
-            null -> Unit
-            true -> Text(
-                t("quotes.chasing"),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            false -> SecondaryButton(
-                onClick = onChase,
-                compact = true,
-            ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                quote.contact?.let { contact ->
+                    Text(
+                        contact.name?.ifBlank { null } ?: formatPhone(contact.phone_e164),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(quote.description, style = small, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    t("quotes.chase"),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                 )
+                // The age, not the deadline: it decides whether to chase.
+                quote.sent_at?.let { Timestamp(it, textStyle = small, color = quiet) }
             }
+        }
+        if (quote.allowed_actions?.contains("remind") == true) {
+            SecondaryButton(onClick = onRemind, enabled = !sending, compact = true) {
+                Text(t(if (sending) "quotes.sending" else "quotes.remind"))
+            }
+        } else if (quote.reminded_at != null) {
+            Text(t("quotes.reminded"), style = small, color = quiet, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

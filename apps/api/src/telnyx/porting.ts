@@ -15,6 +15,7 @@ import type { PhoneNumberRow } from './provisioning';
 import { assignNumbersToCampaign, fetchRegistrationRows } from "./registration";
 import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
+import { pushNumberNotice } from "../notifications/number-notice";
 import { pushPortCompleted } from "../notifications/port-completed";
 import { sendEmail } from "../email/resend";
 import type { Env } from "../env";
@@ -993,6 +994,12 @@ async function applyStatusTransition(
       updated.company_id,
       portFocConfirmedCopy(updated.phone_e164, updated.foc_date, env),
     );
+    await pushNumberNotice(env, db, {
+      companyId: updated.company_id,
+      kind: "transferDate",
+      number: updated.phone_e164,
+      day: updated.foc_date,
+    });
   }
   if (next === "exception") {
     await sendPortEmail(
@@ -1005,6 +1012,11 @@ async function applyStatusTransition(
         env,
       ),
     );
+    await pushNumberNotice(env, db, {
+      companyId: updated.company_id,
+      kind: "transferRejected",
+      number: updated.phone_e164,
+    });
   }
   if (next === "cancelled") {
     // The linked number never went live — release/mark it released (§3.8).
@@ -1101,6 +1113,11 @@ async function applyMessagingTransition(
       updated.company_id,
       portMessagingExceptionCopy(updated.phone_e164),
     );
+    await pushNumberNotice(env, db, {
+      companyId: updated.company_id,
+      kind: "transferTextingLate",
+      number: updated.phone_e164,
+    });
   }
   return updated;
 }

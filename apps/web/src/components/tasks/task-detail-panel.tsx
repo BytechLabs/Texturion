@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { roleHasCapability } from "@loonext/shared";
 import { Bell, CalendarClock, Loader2, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
@@ -25,6 +26,7 @@ import {
   findCachedTaskRow,
   useAddTaskLabel,
   useDeleteTask,
+  useLabelJobPhotos,
   useRemoveTaskLabel,
   useTask,
   useTaskConfirmation,
@@ -180,6 +182,7 @@ function TaskDetailLoaded({
   const done = useTaskDone();
   const follow = useTaskFollow(task.id);
   const addLabel = useAddTaskLabel(conversationId);
+  const labelPhotos = useLabelJobPhotos(task.id);
   const removeLabel = useRemoveTaskLabel(conversationId);
 
   // #693: an edit to a repeating task asks which ones it reaches before anything is sent.
@@ -433,9 +436,15 @@ function TaskDetailLoaded({
             {task.attachments.length > 0 && (
               <section className="space-y-2">
                 <h2 className="text-sm font-semibold text-app-ink">{t("tasks.attachments")}</h2>
-                <TaskAttachments items={task.attachments} names={names} />
+                <TaskAttachments
+                  items={task.attachments}
+                  names={names}
+                  onLabel={roleHasCapability(role, "conversations.note")
+                    ? (noteId, phase, was) => labelPhotos.mutate({ noteId, phase, was }, { onError: failed("tasks.photosLabelFailed") })
+                    : undefined}
+                />
                 {task.allowed_actions?.includes("share_photos") && (
-                  <ShareJobPhotos taskId={task.id} photoCount={task.attachments.filter((item) => item.kind === "image").length} />
+                  <ShareJobPhotos task={task} />
                 )}
               </section>
             )}

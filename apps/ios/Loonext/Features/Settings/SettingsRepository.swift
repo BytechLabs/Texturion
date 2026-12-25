@@ -629,7 +629,8 @@ struct SettingsRepository: Sendable {
 
     func createInvite(
         _ companyId: String,
-        email: String,
+        /// Nil makes a link to pass on instead of an email.
+        email: String?,
         role: String,
         /// #521: why this person is being added, in the inviter's own words, or
         /// nil for the invite this route has always sent. Never the empty
@@ -637,10 +638,8 @@ struct SettingsRepository: Sendable {
         /// longer way of saying nothing.
         note: String? = nil
     ) async throws -> Invite {
-        var body: [String: JSONValue] = [
-            "email": .string(email),
-            "role": .string(role),
-        ]
+        var body: [String: JSONValue] = ["role": .string(role)]
+        if let email { body["email"] = .string(email) }
         // Written only when there is one, so an invite sent without a note
         // carries exactly the body it always did.
         if let note { body["note"] = .string(note) }
@@ -651,8 +650,17 @@ struct SettingsRepository: Sendable {
         )
     }
 
-    func resendInvite(_ companyId: String, inviteId: String) async throws {
-        let _: Invite = try await api.post("/v1/invites/\(inviteId)/resend", companyId: companyId)
+    func resendInvite(_ companyId: String, inviteId: String) async throws -> Invite {
+        try await api.post("/v1/invites/\(inviteId)/resend", companyId: companyId)
+    }
+
+    /// The role somebody will join with.
+    func changeInviteRole(_ companyId: String, inviteId: String, role: String) async throws {
+        let _: Invite = try await api.patch(
+            "/v1/invites/\(inviteId)",
+            body: JSONValue.object(["role": .string(role)]),
+            companyId: companyId
+        )
     }
 
     func revokeInvite(_ companyId: String, inviteId: String) async throws {

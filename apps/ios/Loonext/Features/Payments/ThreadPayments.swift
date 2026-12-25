@@ -66,6 +66,10 @@ struct ThreadPaymentsPane: View {
     /// of a frame that may not come. Web invalidates its message query for the
     /// same reason.
     let onSent: @MainActor () -> Void
+    /// D221: an accepted quote being asked for. Set, it opens the ask filled in.
+    var prefill: Binding<PaymentPrefill?> = .constant(nil)
+    /// Whether the workspace can take money, so a quote offers to only then.
+    var onCanCharge: @MainActor (Bool) -> Void = { _ in }
 
     @Environment(\.appLocale) private var appLocale
 
@@ -160,7 +164,11 @@ struct ThreadPaymentsPane: View {
             guard tick > 0 else { return }
             Task { await model?.reloadRequests() }
         }
-        .sheet(isPresented: $asking) {
+        .onChange(of: model.map { showsAsk($0) } ?? false, initial: true) { _, canAsk in onCanCharge(canAsk) }
+        .onChange(of: prefill.wrappedValue) { _, agreed in
+            if agreed != nil { asking = true }
+        }
+        .sheet(isPresented: $asking, onDismiss: { prefill.wrappedValue = nil }) {
             if let model, let account = model.account {
                 // Hoisted into a local with an explicit type rather than written
                 // inline. A `@MainActor` function type is implicitly `@Sendable`
@@ -184,6 +192,7 @@ struct ThreadPaymentsPane: View {
                     businessName: businessName,
                     currency: account.payoutCurrency,
                     messageLocale: messageLocale,
+                    prefill: prefill.wrappedValue,
                     onSend: send,
                     onDismiss: { asking = false }
                 )
@@ -208,6 +217,20 @@ struct ThreadPaymentsPane: View {
         .buttonStyle(.secondary)
         .controlSize(.small)
     }
+}
+
+/// What an accepted quote puts in the form: the price and the work the customer
+/// agreed to. Still editable, because a deposit is often part of a quote.
+struct PaymentPrefill: Equatable, Sendable {
+    let amountCents: Int
+    let description: String
+}
+
+/// Money as somebody would type it: "450", or "450.50".
+func typedAmount(_ cents: Int) -> String {
+    cents % 100 == 0
+        ? String(cents / 100)
+        : "\(cents / 100)." + (cents % 100 < 10 ? "0" : "") + String(cents % 100)
 }
 
 // MARK: - State
@@ -519,6 +542,7 @@ private struct AskForPaymentSheet: View {
     let businessName: String?
     let currency: BillingCurrency
     let messageLocale: String
+    let prefill: PaymentPrefill?
     /// Returns the server's refusal, or nil on success.
     let onSend: @MainActor (Int, String, String) async -> String?
     let onDismiss: @MainActor () -> Void
@@ -672,6 +696,10 @@ private struct AskForPaymentSheet: View {
         // #228: the Smart Default, in the reader's language. Guarded on empty so
         // a re-appearance never overwrites what somebody has typed.
         .onAppear {
+            if let prefill, amountText.isEmpty {
+                amountText = typedAmount(prefill.amountCents)
+                description = prefill.description
+            }
             if description.isEmpty {
                 description = AppStrings.translate(messageLocale, "payments.deposit")
             }

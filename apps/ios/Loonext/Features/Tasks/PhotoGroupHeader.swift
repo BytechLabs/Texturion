@@ -28,6 +28,8 @@ struct PhotoGroupHeader: View {
     let addedByUserId: String?
     let fromCustomer: Bool
     let nameOf: (String?) -> String?
+    /// Nil when these can't be labelled: no photos among them, or a member who only reads.
+    let onLabel: (@MainActor (String?) -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -40,9 +42,9 @@ struct PhotoGroupHeader: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            if let phase {
-                Text(WorkPhase.label(phase))
+        WrappingRows(spacing: 8, lineSpacing: 4) {
+            if onLabel == nil, let phase {
+                Text(WorkPhase.label(phase, locale: appLocale))
                     .font(.golos(11.5, weight: .medium))
                     .foregroundStyle(BrandColor.ink)
                     .padding(.horizontal, 8)
@@ -55,8 +57,17 @@ struct PhotoGroupHeader: View {
             Text(absoluteTime(at))
                 .font(.golos(12))
                 .foregroundStyle(BrandColor.muted600)
-            Spacer(minLength: 0)
+            if let onLabel {
+                HStack(spacing: 6) {
+                    ForEach(WorkPhase.all, id: \.self) { option in
+                        ChoiceChip(label: WorkPhase.label(option, locale: appLocale), chosen: phase == option) {
+                            onLabel(phase == option ? nil : option)
+                        }
+                    }
+                }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 6)
     }
 }

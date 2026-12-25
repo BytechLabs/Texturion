@@ -54,6 +54,7 @@ import {
   useMembers,
   useResendInvite,
   useRevokeInvite,
+  useUpdateInviteRole,
   useUpdateMemberRole,
 } from "@/lib/api/team";
 import type { Invite, Member } from "@/lib/api/types";
@@ -246,25 +247,42 @@ function RemovedMembers({ members }: { members: Member[] }) {
   );
 }
 
-function copyInviteLink(inviteId: string, t: Translate) {
+const LINK_ROLES = ASSIGNABLE_ROLES.filter((role) => !roleHasCapability(role, "team.manage"));
+
+function copyInviteLink(link: string, t: Translate) {
   navigator.clipboard
-    .writeText(`${window.location.origin}/invite/${inviteId}`)
+    .writeText(link)
     .then(() => toast.success(t("appShell.teamInviteLinkCopied")))
     .catch(() => toast.error(t("appShell.teamInviteLinkCopyFailed")));
 }
 
-function InviteRow({ invite }: { invite: Invite }) {
+function InviteRow({
+  invite,
+  link,
+  onLink,
+}: {
+  invite: Invite;
+  /** The link, right after it was made. Nothing can read it back later. */
+  link: string | undefined;
+  onLink: (inviteId: string, link: string) => void;
+}) {
   const t = useT();
   const resend = useResendInvite();
   const revoke = useRevokeInvite();
+  const updateRole = useUpdateInviteRole();
   const busy = resend.isPending || revoke.isPending;
+  const isLink = invite.kind === "link";
+  const name = isLink ? t("appShell.teamLinkInvite") : invite.email;
   const expired = new Date(invite.expires_at).getTime() <= Date.now();
   const canResend = invite.allowed_actions?.includes("resend") ?? false;
   const canRevoke = invite.allowed_actions?.includes("revoke") ?? true;
 
   function onResend() {
     resend.mutate(invite.id, {
-      onSuccess: () => toast.success(t("appShell.teamInviteResent")),
+      onSuccess: (sent) => {
+        if (sent.link) onLink(invite.id, sent.link);
+        else toast.success(t("appShell.teamInviteResent"));
+      },
       onError: (cause) =>
         toast.error(
           cause instanceof ApiError
@@ -286,14 +304,46 @@ function InviteRow({ invite }: { invite: Invite }) {
     });
   }
 
+  function changeRole(role: AssignableRole) {
+    updateRole.mutate({ inviteId: invite.id, role }, {
+      onError: (cause) =>
+        toast.error(cause instanceof ApiError ? cause.message : t("appShell.teamInviteRoleFailed")),
+    });
+  }
+
   return (
     <div className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="min-w-0 text-sm font-medium break-words">{invite.email}</p>
+          <p className="min-w-0 text-sm font-medium break-words">{name}</p>
           {expired && <Badge variant="secondary">{t("appShell.teamInviteExpired")}</Badge>}
         </div>
-        <p className="text-sm text-muted-foreground">{roleLabels(t)[invite.role]}</p>
+        <RoleSelect
+          value={updateRole.isPending ? updateRole.variables.role : invite.role}
+          t={t}
+          roles={isLink ? LINK_ROLES : undefined}
+          ariaLabel={t("appShell.teamRoleForAria", { name })}
+          className="mt-1.5 w-40 max-w-full"
+          onValueChange={changeRole}
+          disabled={busy || updateRole.isPending}
+        />
+        {link && (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm">{t("appShell.teamLinkReady")}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                readOnly
+                value={link}
+                aria-label={t("appShell.teamLinkInvite")}
+                className="min-w-0 flex-1 basis-48"
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <Button type="button" variant="outline" onClick={() => copyInviteLink(link, t)}>
+                {t("appShell.teamCopyLink")}
+              </Button>
+            </div>
+          </div>
+        )}
         {/* #521: a note cannot be changed once it is sent, so this is the only
             place the person who wrote it can read it again. */}
         {invite.note && (
@@ -308,10 +358,10 @@ function InviteRow({ invite }: { invite: Invite }) {
           variant="outline"
           size="sm"
           disabled={busy}
-          aria-label={t("appShell.teamResendInviteAria", { email: invite.email })}
+          aria-label={isLink ? undefined : t("appShell.teamResendInviteAria", { email: name })}
           onClick={onResend}
         >
-          {t("appShell.teamResendInvite")}
+          {t(isLink ? "appShell.teamNewLink" : "appShell.teamResendInvite")}
         </Button>
       )}
       <DropdownMenu>
@@ -322,20 +372,22 @@ function InviteRow({ invite }: { invite: Invite }) {
             size="icon"
             className="-mt-1"
             disabled={busy}
-            aria-label={t("recordMenu.moreActionsFor", { name: invite.email })}
+            aria-label={t("recordMenu.moreActionsFor", { name })}
           >
             <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {!expired && (
-            <DropdownMenuItem onSelect={() => copyInviteLink(invite.id, t)}>
+          {!expired && !isLink && (
+            <DropdownMenuItem
+              onSelect={() => copyInviteLink(`${window.location.origin}/invite/${invite.id}`, t)}
+            >
               {t("appShell.teamCopyLink")}
             </DropdownMenuItem>
           )}
           {canResend && !expired && (
             <DropdownMenuItem onSelect={onResend}>
-              {t("appShell.teamResendInvite")}
+              {t(isLink ? "appShell.teamNewLink" : "appShell.teamResendInvite")}
             </DropdownMenuItem>
           )}
           {canRevoke && (
@@ -375,7 +427,8 @@ const NOTE_COUNTDOWN_FROM = 50;
  */
 function makeInviteSchema(t: Translate) {
   return z.object({
-    email: z.email(t("appShell.teamInviteEmailInvalid")),
+    /** Empty makes a link to text them instead. */
+    email: z.union([z.literal(""), z.email(t("appShell.teamInviteEmailInvalid"))]),
     role: z.enum(ASSIGNABLE_ROLES),
     /**
      * Optional the whole way down: no minimum, nothing required, and nothing
@@ -386,6 +439,9 @@ function makeInviteSchema(t: Translate) {
     note: z
       .string()
       .max(NOTE_MAX, t("appShell.teamInviteNoteTooLong", { max: NOTE_MAX })),
+  }).refine((invite) => invite.email !== "" || !roleHasCapability(invite.role, "team.manage"), {
+    path: ["email"],
+    error: t("appShell.teamAdminNeedsEmail"),
   });
 }
 type InviteValues = z.infer<ReturnType<typeof makeInviteSchema>>;
@@ -403,6 +459,8 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
   });
   const noteLeft = NOTE_MAX - form.watch("note").length;
   const [isAddingNote, setIsAddingNote] = useState(false);
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const makesLink = form.watch("email").trim() === "";
 
   if (invites.isPending || company.isPending) {
     return (
@@ -439,10 +497,15 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
     company.data.seat_limit,
   );
 
+  function showLink(inviteId: string, link: string) {
+    setLinks((shown) => ({ ...shown, [inviteId]: link }));
+  }
+
   function onSubmit(values: InviteValues) {
     createInvite.mutate(
       {
         ...values,
+        email: values.email || null,
         // Blank is no note. The server normalises whitespace to null as well,
         // but sending "" would have this client claiming somebody wrote an
         // empty string, which is a different thing from writing nothing.
@@ -452,7 +515,9 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
         onSuccess: (created) => {
           form.reset({ email: "", role: "member", note: "" });
           setIsAddingNote(false);
-          if (created.email_sent) {
+          if (created.link) {
+            showLink(created.id, created.link);
+          } else if (created.email_sent) {
             toast.success(
               t("appShell.teamInviteSent", { email: values.email }),
             );
@@ -463,7 +528,7 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
                 duration: 20_000,
                 action: {
                   label: t("appShell.teamCopyLink"),
-                  onClick: () => copyInviteLink(created.id, t),
+                  onClick: () => copyInviteLink(`${window.location.origin}/invite/${created.id}`, t),
                 },
               },
             );
@@ -515,6 +580,7 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
                     <FormControl>
                       <Input type="email" inputMode="email" autoComplete="off" {...field} />
                     </FormControl>
+                    <FormDescription>{t("appShell.teamEmailHint")}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -582,7 +648,7 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
               <Button type="submit" disabled={createInvite.isPending}>
                 {createInvite.isPending
                   ? t("appShell.teamSendingInvite")
-                  : t("appShell.teamInviteAction")}
+                  : t(makesLink ? "appShell.teamMakeLink" : "appShell.teamInviteAction")}
               </Button>
             </div>
             {form.formState.errors.root && (
@@ -600,7 +666,7 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
           </h3>
           <div className="divide-y divide-border-subtle">
             {outstanding.map((invite) => (
-              <InviteRow key={invite.id} invite={invite} />
+              <InviteRow key={invite.id} invite={invite} link={links[invite.id]} onLink={showLink} />
             ))}
           </div>
         </div>

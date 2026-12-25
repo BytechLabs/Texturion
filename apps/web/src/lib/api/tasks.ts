@@ -2,6 +2,8 @@ import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient }
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from "react";
 
+import type { WorkPhase } from "@loonext/shared";
+
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
@@ -320,32 +322,81 @@ export function usePrefetchTask(): (taskId: string) => void {
   );
 }
 
-/**
- * #294 — mint a link to this job's photos, for the customer.
- *
- * The plaintext token comes back exactly once and is never retrievable again
- * (D75), so whatever the caller does with the URL, it does it now.
- */
+/** Changes the open task's own copy, for a change whose answer says all there is to know. */
+function usePatchTaskDetail(taskId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useCallback(
+    (change: (detail: TaskDetail) => Partial<TaskDetail>) =>
+      queryClient.setQueryData<TaskDetail>(
+        keys.tasks.detail(companyId, taskId),
+        (detail) => detail && { ...detail, ...change(detail) },
+      ),
+    [companyId, queryClient, taskId],
+  );
+}
+
+/** #294: a link to the task's photos. The address is answered once and never again (D75). */
 export function useShareJobPhotos(taskId: string) {
   const companyId = useCompanyId();
+  const patch = usePatchTaskDetail(taskId);
   return useMutation({
     mutationFn: () =>
       apiFetch<{ url: string; expires_at: string }>(
         `/v1/tasks/${taskId}/photos/share`,
         { method: "POST", companyId },
       ),
+    onSuccess: ({ expires_at }) => patch(() => ({ photo_share: { expires_at } })),
   });
 }
 
-/** #294 — the customer should not be able to open it any more. */
+/** D222: texts the customer their photos. */
+export function useSendJobPhotos(taskId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  const patch = usePatchTaskDetail(taskId);
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ expires_at: string }>(`/v1/tasks/${taskId}/photos/send`, { method: "POST", companyId }),
+    onSuccess: ({ expires_at }) => patch(() => ({ photo_share: { expires_at } })),
+    // A text the carrier turned away keeps its link, for the retry in the conversation.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.tasks.detail(companyId, taskId), exact: true });
+    },
+  });
+}
+
+/** #294: every link to the task's photos stops opening. */
 export function useRevokeJobPhotos(taskId: string) {
   const companyId = useCompanyId();
+  const patch = usePatchTaskDetail(taskId);
   return useMutation({
     mutationFn: () =>
       apiFetch<{ revoked: number }>(`/v1/tasks/${taskId}/photos/share`, {
         method: "DELETE",
         companyId,
       }),
+    onSuccess: () => patch(() => ({ photo_share: null })),
+  });
+}
+
+/** D222: says whether one visit's photos are before or after. The label shows at once. */
+export function useLabelJobPhotos(taskId: string) {
+  const companyId = useCompanyId();
+  const patch = usePatchTaskDetail(taskId);
+  const show = (noteId: string, phase: WorkPhase | null) =>
+    patch(({ attachments }) => ({
+      attachments: attachments.map((item) => item.note_id === noteId ? { ...item, work_phase: phase } : item),
+    }));
+  return useMutation({
+    mutationFn: ({ noteId, phase }: { noteId: string; phase: WorkPhase | null; was: WorkPhase | null }) =>
+      apiFetch<{ work_phase: WorkPhase | null }>(`/v1/tasks/${taskId}/photos/${noteId}`, {
+        method: "PATCH",
+        companyId,
+        body: { work_phase: phase },
+      }),
+    onMutate: ({ noteId, phase }) => show(noteId, phase),
+    onError: (_error, { noteId, was }) => show(noteId, was),
   });
 }
 

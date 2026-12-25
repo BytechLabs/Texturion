@@ -169,6 +169,7 @@ struct ShellView: View {
                             VStack(spacing: 0) {
                                 twoFactorDeadlineBanner
                                 registrationSetupBanner
+                                numberNeedsYouBanner
                             }
                         }
                         .navigationBarBackButtonHidden(true)
@@ -345,7 +346,7 @@ struct ShellView: View {
                 }
                 let myRead = event.event.hasPrefix("read.") &&
                     event.payload["user_id"]?.stringValue == hydratedMe.user_id
-                if myRead || ["message.", "conversation.", "task.", "call."].contains(where: {
+                if myRead || ["message.", "conversation.", "task.", "call.", "registration.", "port."].contains(where: {
                     event.event.hasPrefix($0)
                 }) {
                     countsKey &+= 1
@@ -524,6 +525,21 @@ struct ShellView: View {
     }
 
     @ViewBuilder
+    private var numberNeedsYouBanner: some View {
+        if let need = hydratedMe.company?.needs_you,
+           hydratedMe.company?.registration.completion_step == nil {
+            NumberNeedsYouBanner(need: need) {
+                if need.kind.hasPrefix("registration_") {
+                    path.append(.registration)
+                } else {
+                    pendingSettingsSection = .numbers
+                    activeSheet = .settings
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private var twoFactorDeadlineBanner: some View {
         if let company = hydratedMe.company, let setup = company.mfa_setup,
            let graceUntil = setup.grace_until, !setup.enrolled {
@@ -581,7 +597,8 @@ struct ShellView: View {
                     // bell's dot and the sheet's count can never disagree.
                     readState: notifReadState,
                     onOpenNotifications: { activeSheet = .notifications },
-                    onOpenCalls: { AppRouter.shared.openCalls = true }
+                    onOpenCalls: { AppRouter.shared.openCalls = true },
+                    onSwitchWorkspace: { root.switchWorkspace($0) }
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
                 .toolbar(.hidden, for: .tabBar)

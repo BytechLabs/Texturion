@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,13 @@ data class PaymentAsk(
     val currency: BillingCurrency,
 )
 
+/** What an accepted quote puts in the form: the price and the work the customer agreed to. */
+data class PaymentPrefill(val amountCents: Int, val description: String)
+
+/** Money as somebody would type it: "450", or "450.50". */
+internal fun typedAmount(cents: Int): String =
+    if (cents % 100 == 0) (cents / 100).toString() else "%d.%02d".format(java.util.Locale.ROOT, cents / 100, cents % 100)
+
 /**
  * #224 — "that'll be $250 for the deposit", asked in the thread.
  *
@@ -116,6 +124,9 @@ fun AskForPayment(
      */
     onAsk: suspend (PaymentAsk) -> Boolean,
     modifier: Modifier = Modifier,
+    /** Opens the form with these in it, still editable: a deposit is often part of a quote. */
+    prefill: PaymentPrefill? = null,
+    onPrefillUsed: () -> Unit = {},
 ) {
     // Not a disabled button. A workspace that cannot charge sees no control at
     // all, and the owner is told why on the settings screen that can fix it.
@@ -139,6 +150,14 @@ fun AskForPayment(
     // the server dedupes them on this key; a fresh key per tap would send the
     // customer two bills.
     var idempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
+
+    LaunchedEffect(prefill) {
+        val agreed = prefill ?: return@LaunchedEffect
+        amount = typedAmount(agreed.amountCents)
+        description = agreed.description.take(Payments.DESCRIPTION_MAX)
+        open = true
+        onPrefillUsed()
+    }
 
     if (!open) {
         SecondaryButton(
