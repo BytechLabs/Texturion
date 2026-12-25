@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
@@ -95,11 +96,13 @@ internal fun TaskList(
     onRetry: () -> Unit,
     actions: TaskRowActions,
     modifier: Modifier = Modifier,
+    /** How much of the foot of the list the selection bar covers. */
+    barHeight: Dp = 0.dp,
 ) {
     val groups = remember(tasks, now) { groupTasks(tasks, now) }
     var opened by remember { mutableStateOf(emptySet<TaskGroup>()) }
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = maxOf(96.dp, barHeight))) {
         if (tasks.isEmpty()) item(key = "empty") { EmptyTasks(onShowAll) }
         for ((group, rows) in groups) {
             val shown = if (group in opened) rows else rows.take(GROUP_PREVIEW)

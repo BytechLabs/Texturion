@@ -53,7 +53,7 @@ final class ContactSelectionTests: XCTestCase {
         let tag = try JSONDecoder().decode(Tag.self, from: Data(#"{"id":"tag_1","name":"VIP","color":null}"#.utf8))
         let picked = [try contact("1", "Dana Whitcomb"), try contact("2", "Priya Nair")]
         try await keepPictures("contacts selected", height: 140) { server in
-            VStack(spacing: 0) {
+            Color.clear.selectionBar(isShown: true) {
                 ContactSelectionBar(
                     mutations: self.mutations(server),
                     deletion: RecordDeletionRepository(api: self.mutations(server).api),
@@ -72,7 +72,6 @@ final class ContactSelectionTests: XCTestCase {
                     onChanged: {},
                     onNotice: { _, _ in }
                 )
-                Spacer()
             }
             .background(BrandColor.canvas)
         }
