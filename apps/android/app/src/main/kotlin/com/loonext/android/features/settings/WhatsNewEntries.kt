@@ -3,16 +3,16 @@ package com.loonext.android.features.settings
 
 /** Newest first, the newest 12. */
 val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
+    WhatsNewEntry("2026-12-24", "whatsNew.tasksOneListTitle", "whatsNew.tasksOneListBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.plannerOneWeekTitle", "whatsNew.plannerOneWeekBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.bookedVisitsReachCustomersTitle", "whatsNew.bookedVisitsReachCustomersBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.leadSourcesCardTitle", "whatsNew.leadSourcesCardBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.setupInTheAppTitle", "whatsNew.setupInTheAppBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.moreOnThePhoneTitle", "whatsNew.moreOnThePhoneBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.teamJoinAndLeaveTitle", "whatsNew.teamJoinAndLeaveBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.exportRecordsTitle", "whatsNew.exportRecordsBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.prepaidYearOnPhonesTitle", "whatsNew.prepaidYearOnPhonesBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.emailCodesTitle", "whatsNew.emailCodesBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.closeWorkspaceOnPhonesTitle", "whatsNew.closeWorkspaceOnPhonesBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.exportTaskListTitle", "whatsNew.exportTaskListBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.exportTextsAndCallsTitle", "whatsNew.exportTextsAndCallsBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.exportOneZipTitle", "whatsNew.exportOneZipBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.auditLogEverywhereTitle", "whatsNew.auditLogEverywhereBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.leadSourcesCardTitle", "whatsNew.leadSourcesCardBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.requireTwoFactorTitle", "whatsNew.requireTwoFactorBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.severalContactsTitle", "whatsNew.severalContactsBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.filesOnThePhoneTitle", "whatsNew.filesOnThePhoneBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.inboxOnThePhoneTitle", "whatsNew.inboxOnThePhoneBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.closeWorkspaceOnPhonesTitle", "whatsNew.closeWorkspaceOnPhonesBody"),
 )
