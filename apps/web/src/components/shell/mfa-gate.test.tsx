@@ -49,7 +49,7 @@ function renderGate() {
 }
 
 async function setUpWithAnAuthenticator() {
-  fireEvent.click(await screen.findByRole("button", { name: "Set up two-factor" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use an authenticator app" }));
   fireEvent.change(await screen.findByLabelText("Six-digit code"), {
     target: { value: "123456" },
   });
@@ -111,14 +111,14 @@ describe(MfaGate, () => {
       { id: "in-use", status: "verified" },
     ];
     renderGate();
-    fireEvent.click(await screen.findByRole("button", { name: "Set up two-factor" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use an authenticator app" }));
     await screen.findByLabelText("Six-digit code");
     expect(unenroll.mock.calls).toEqual([[{ factorId: "unfinished" }]]);
   });
 
   it("links to no page, because every page is behind the wall", async () => {
     renderGate();
-    await screen.findByRole("button", { name: "Set up two-factor" });
+    await screen.findByRole("button", { name: "Use an authenticator app" });
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 });
