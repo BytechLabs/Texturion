@@ -588,7 +588,10 @@ its own dashboard.
   sends no alert for them, so the PostHog rule above does.
 - **GitHub.** Actions emails the user who last changed a scheduled workflow
   when its run fails, and the person who triggered any other run (**Settings →
-  Notifications → Actions**, "only notify for failed workflows"). Dependabot
+  Notifications → Actions**, "only notify for failed workflows"). `ops.yml`
+  runs `scripts/ops/verify-backup-posture.mjs --newest` every morning, so that
+  email also comes when production's newest database backup failed, is missing,
+  is over 30 hours old or could not be read. Dependabot
   alerts and security updates are on, and dependency review fails a pull
   request that adds a high-severity advisory.
 - **Crashes.** PostHog error tracking on every client, plus Google Play
@@ -630,9 +633,8 @@ What that leaves uncovered, plainly:
 - **Call capacity.** Telnyx offers no API or alert for concurrent call legs;
   a refused leg shows as an exception from the call path. The Operations
   dashboard counts our own open calls, not the legs Telnyx allows.
-- **Backups and the Postgres image.** No alert when Supabase backups stop and
-  no notice when it changes its Postgres image: the Backups page is read by
-  hand, and `scripts/pin-postgres-image.mjs` re-pins when Supabase
+- **The Postgres image.** No notice when Supabase changes its Postgres image:
+  `scripts/pin-postgres-image.mjs` re-pins when Supabase
   announces an upgrade.
 - **Deployments.** Cloudflare has no notification for a Worker deployed
   outside `ship.yml`, so the rig's guard is attested only when the rig runs.

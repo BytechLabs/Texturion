@@ -12,6 +12,10 @@ name: Ops
 # Per-workspace overrides and `--list` are not offered: both print workspace
 # ids, and this log is public.
 #
+# ONE SCHEDULED CHECK: `backups` reads production's backup list every morning and
+# fails when the newest one is missing, failed or old. GitHub emails a failed
+# scheduled run to whoever last changed the schedule (docs/MONITORING.md).
+#
 # NO set-agent-diag-password ACTION. The agent_diag password is set by
 # scripts/ops/set-agent-diag-password.mjs on the machine that uses it, which
 # sends the database only a SCRAM verifier. Run here, the password would be
@@ -31,6 +35,9 @@ name: Ops
 # control: a dispatch from another branch runs that branch's copy of this
 # file, so the check below only stops an honest mistake.
 on:
+  schedule:
+    # Off the hour: scheduled runs queue on it.
+    - cron: "23 13 * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -63,19 +70,73 @@ on:
 permissions:
   contents: read
 
-# One production write at a time, and none cancelled half-way.
+# One production write at a time, and none cancelled half-way. The schedule has
+# a group of its own: a queued run replaces the one already waiting, and that
+# must never be a flag change.
 concurrency:
-  group: ops
+  group: ops-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
-  set-flag:
-    name: Set a feature flag
-    if: inputs.action == 'set-flag'
+  backups:
+    name: The newest database backup
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     environment: production-ops
     timeout-minutes: 10
     steps:
+      # Before every other step, so nothing prints the address ahead of the mask.
+      - name: Keep the project's address out of this public log
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: |
+          host="${SUPABASE_URL#*://}"
+          host="${host%%/*}"
+          if [ -z "$host" ]; then
+            echo "SUPABASE_URL is not set in the production-ops environment" >&2
+            exit 1
+          fi
+          echo "::add-mask::$host"
+          echo "::add-mask::${host%%.*}"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # No install: the script uses fetch and nothing else.
+      - name: Check it
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          host="${SUPABASE_URL#*://}"
+          SUPABASE_PROJECT_REF="${host%%.*}" node scripts/ops/verify-backup-posture.mjs --newest
+
+  set-flag:
+    name: Set a feature flag
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'set-flag'
+    runs-on: ubuntu-latest
+    environment: production-ops
+    timeout-minutes: 10
+    steps:
+      # Before every other step, so nothing prints the address ahead of the mask.
+      - name: Keep the project's address out of this public log
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: |
+          host="${SUPABASE_URL#*://}"
+          host="${host%%/*}"
+          if [ -z "$host" ]; then
+            echo "SUPABASE_URL is not set in the production-ops environment" >&2
+            exit 1
+          fi
+          echo "::add-mask::$host"
+          echo "::add-mask::${host%%.*}"
+
       - name: Refuse anything but main
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
@@ -90,19 +151,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-
-      - name: Keep the project's address out of this public log
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-        run: |
-          host="${SUPABASE_URL#*://}"
-          host="${host%%/*}"
-          if [ -z "$host" ]; then
-            echo "SUPABASE_URL is not set in the production-ops environment" >&2
-            exit 1
-          fi
-          echo "::add-mask::$host"
-          echo "::add-mask::${host%%.*}"
 
       # set-flag.mjs reads any argument starting with "--" as its own flag, so
       # a key or note of "--apply" or "--list" would write with apply unticked
