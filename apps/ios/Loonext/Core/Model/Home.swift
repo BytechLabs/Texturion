@@ -19,7 +19,27 @@ struct ForYouWaiting: Codable, Sendable {
     var last_message: ConversationSnippet? = nil
 }
 
-struct ForYouTask: Codable, Sendable {
+/// A visit somebody else is going to.
+struct TeammateVisit: Codable, Sendable {
+    let name: String?
+    let starts_at: String
+}
+
+/// What a For you row says about a task.
+protocol QueuedTask: Sendable {
+    var title: String { get }
+    var due_at: String? { get }
+    /// The day alone, when no time was given.
+    var due_on: String? { get }
+    var scheduled_at: String? { get }
+    var teammate_visit: TeammateVisit? { get }
+    var overdue: Bool { get }
+    var calendar_hold: Bool? { get }
+    var customer: String? { get }
+    var address: String? { get }
+}
+
+struct ForYouTask: Codable, QueuedTask {
     let task_id: String
     let title: String
     /// Nil for a standalone task with no conversation (#689).
@@ -28,10 +48,15 @@ struct ForYouTask: Codable, Sendable {
     let message_id: String?
     let assigned_user_id: String?
     let due_at: String?
+    var due_on: String? = nil
     /// When this member is next booked on it in Planner.
     var scheduled_at: String? = nil
+    /// The next visit somebody else is going to, when this member has none.
+    var teammate_visit: TeammateVisit? = nil
     @Default<DefaultFalse> var overdue: Bool
     var calendar_hold: Bool?
+    var customer: String? = nil
+    var address: String? = nil
 }
 
 struct ForYouTriageConversation: Codable, Sendable {
@@ -43,16 +68,22 @@ struct ForYouTriageConversation: Codable, Sendable {
     var last_message: ConversationSnippet? = nil
 }
 
-struct ForYouTriageTask: Codable, Sendable {
+struct ForYouTriageTask: Codable, QueuedTask {
     let task_id: String
     let title: String
     let conversation_id: String?
     /// Nil for a task promoted from a call (D64), or a standalone one.
     let message_id: String?
     let due_at: String?
+    var due_on: String? = nil
     /// The next visit booked for it, before anybody is going.
     var scheduled_at: String? = nil
     @Default<DefaultFalse> var overdue: Bool
+    var customer: String? = nil
+    var address: String? = nil
+
+    var teammate_visit: TeammateVisit? { nil }
+    var calendar_hold: Bool? { nil }
 }
 
 /// #293 — one follow-up reminder that has come DUE.

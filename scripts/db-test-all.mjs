@@ -211,6 +211,7 @@ const SUITES = [
   // #689 D: who follows a task, the 60-second push collapse, and the overdue re-arm.
   "task_notifications",
   // #698: the stored per-conversation unread state equals the computed answer.
+  "for_you_tasks",
   "for_you_unread",
   // Who For you lists: customers who need an answer, and nobody else.
   "for_you_needs_answer",

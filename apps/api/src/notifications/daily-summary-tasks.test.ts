@@ -46,6 +46,19 @@ describe(tasksNeedingToday, () => {
     ).toBe(3);
   });
 
+  it("counts what is due today at no particular time", () => {
+    expect(
+      tasksNeedingToday(
+        [
+          { overdue: false, due_on: "2026-08-05" },
+          { overdue: false, due_on: "2026-08-06" },
+        ],
+        TORONTO,
+        "2026-08-05",
+      ),
+    ).toBe(1);
+  });
+
   it("counts a task they are booked on today, once, whatever its due date", () => {
     expect(
       tasksNeedingToday(

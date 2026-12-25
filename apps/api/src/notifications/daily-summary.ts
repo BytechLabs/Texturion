@@ -82,19 +82,27 @@ export function localClock(
   }
 }
 
+/** What a `my_tasks` row says about when the task happens. */
+interface TaskDates {
+  overdue?: boolean;
+  due_at?: string | null;
+  due_on?: string | null;
+  scheduled_at?: string | null;
+}
+
 /**
  * #689 D: how many of this member's open tasks are overdue, due or scheduled by
  * the end of THEIR day. `my_tasks` is every open task assigned to them, dated or
  * not, so its total is not "due"; an undated to-do is not due today.
  */
 export function tasksNeedingToday(
-  rows: { overdue?: boolean; due_at?: string | null; scheduled_at?: string | null }[],
+  rows: TaskDates[],
   timezone: string,
   today: string,
 ): number {
   let count = 0;
   for (const row of rows) {
-    if (row.overdue === true) {
+    if (row.overdue === true || (row.due_on && row.due_on <= today)) {
       count += 1;
       continue;
     }
@@ -177,8 +185,7 @@ export async function runDailySummary(
         p_company_id: row.company_id,
         p_user_id: row.user_id,
         p_now: now.toISOString(),
-        // Enough to count today's tasks: the RPC orders overdue first, then by due
-        // time, so every task that counts sits at the front.
+        // Enough to count today's tasks: the RPC puts the soonest first.
         p_limit: SUMMARY_TASK_ROWS,
         p_hidden_number_ids: access.hiddenNumberIds,
       });
@@ -186,7 +193,7 @@ export async function runDailySummary(
 
       const result = forYou as {
         totals?: Record<string, number>;
-        my_tasks?: { overdue?: boolean; due_at?: string | null; scheduled_at?: string | null }[];
+        my_tasks?: TaskDates[];
       } | null;
       const counts = {
         waiting: result?.totals?.waiting_on_you ?? 0,

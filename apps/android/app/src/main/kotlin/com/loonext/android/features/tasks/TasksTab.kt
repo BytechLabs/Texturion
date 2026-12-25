@@ -180,7 +180,7 @@ fun TasksTab(
         val moved = listOf(task.copy(done = isDone))
         show(TaskStatus.OPEN) { rows -> rows.filterNot { it.id == task.id } + moved.filterNot { isDone } }
         show(TaskStatus.DONE) { rows -> moved.filter { isDone } + rows.filterNot { it.id == task.id } }
-        return save { mutations.setTaskDone(companyId, task, isDone) }
+        return save { mutations.setTaskDone(companyId, task.id, task.message_id, isDone) }
     }
 
     fun toggleDone(task: Task, isDone: Boolean) {

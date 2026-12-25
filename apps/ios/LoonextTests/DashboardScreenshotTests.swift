@@ -339,7 +339,13 @@ final class DashboardScreenshotTests: XCTestCase {
                 "task_id":"task-overdue","title":"Confirm the expansion tank is in stock",
                 "conversation_id":"conv-maria","message_id":"message-maria",
                 "assigned_user_id":"user-dana",
-                "due_at":"\(wireDate(secondsAgo: 2 * 60 * 60))","overdue":true
+                "due_at":"\(wireDate(secondsAgo: 2 * 60 * 60))","overdue":true,
+                "customer":"Maria Alvarez","address":"14 Birch Lane"
+              },{
+                "task_id":"task-visit","title":"Fit the new kitchen faucet",
+                "conversation_id":"conv-maria","message_id":null,"assigned_user_id":"user-dana",
+                "due_at":null,"overdue":false,"customer":"Priya Natarajan","address":"88 Alder St",
+                "teammate_visit":{"name":"Sam","starts_at":"\(wireDate(secondsAgo: -24 * 60 * 60))"}
               }],
               "triage":{
                 "conversations":[{
@@ -355,13 +361,14 @@ final class DashboardScreenshotTests: XCTestCase {
                 "tasks":[{
                   "task_id":"task-unassigned","title":"Price the main-line repair",
                   "conversation_id":"conv-unassigned-task","message_id":"message-unassigned-task",
-                  "due_at":"\(wireDate(secondsAgo: -24 * 60 * 60))","overdue":false
+                  "due_at":"\(wireDate(secondsAgo: -24 * 60 * 60))","overdue":false,
+                  "customer":null,"address":"9 Mill Rd"
                 }]
               },
               "totals":{
-                "waiting_on_you":1,"my_tasks":1,
+                "waiting_on_you":1,"my_tasks":2,
                 "triage_conversations":1,"triage_tasks":1,"follow_ups":1,
-                "distinct_work":5
+                "distinct_work":6
               }
             }
             """
@@ -490,6 +497,7 @@ final class DashboardScreenshotTests: XCTestCase {
             pipeline: pipeline,
             leadSources: leadSources,
             onOpenConversation: { _ in },
+            onTaskDone: { _ in },
             readState: readState,
             onOpenNotifications: {},
             onOpenCalls: {},

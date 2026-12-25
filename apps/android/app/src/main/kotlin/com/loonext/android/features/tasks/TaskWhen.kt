@@ -36,21 +36,26 @@ private val SOONEST_FIRST = compareBy<ListedTask>(
 
 /** While a visit is still to come, it is the task's date. */
 internal fun hasVisitAhead(task: Task, now: ZonedDateTime): Boolean {
-    val visit = parseInstant(task.scheduled_at)?.atZone(now.zone) ?: return false
-    return visit.toLocalDate() >= now.toLocalDate()
+    val visit = visitWhen(task.scheduled_at, now) ?: return false
+    return visit.day >= now.toLocalDate()
 }
+
+private fun timed(iso: String?, now: ZonedDateTime, booked: Boolean): TaskWhen? =
+    parseInstant(iso)?.atZone(now.zone)?.let { TaskWhen(it.toLocalDate(), it, booked) }
+
+internal fun visitWhen(startsAt: String?, now: ZonedDateTime): TaskWhen? = timed(startsAt, now, booked = true)
 
 /** A booking still to come wins over the due date, which wins over a visit that has passed. */
-internal fun taskWhen(task: Task, now: ZonedDateTime): TaskWhen? {
-    fun timed(iso: String?, booked: Boolean) =
-        parseInstant(iso)?.atZone(now.zone)?.let { TaskWhen(it.toLocalDate(), it, booked) }
-
-    val booking = timed(task.scheduled_at, booked = true)
-    if (hasVisitAhead(task, now)) return booking
-    return task.due_on?.let { TaskWhen(LocalDate.parse(it), at = null, booked = false) }
-        ?: timed(task.due_at, booked = false)
+internal fun taskWhen(scheduledAt: String?, dueOn: String?, dueAt: String?, now: ZonedDateTime): TaskWhen? {
+    val booking = visitWhen(scheduledAt, now)
+    if (booking != null && booking.day >= now.toLocalDate()) return booking
+    return dueOn?.let { TaskWhen(LocalDate.parse(it), at = null, booked = false) }
+        ?: timed(dueAt, now, booked = false)
         ?: booking
 }
+
+internal fun taskWhen(task: Task, now: ZonedDateTime): TaskWhen? =
+    taskWhen(task.scheduled_at, task.due_on, task.due_at, now)
 
 internal fun isOverdue(task: Task, now: ZonedDateTime): Boolean {
     if (task.done) return false

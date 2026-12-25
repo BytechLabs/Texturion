@@ -117,11 +117,11 @@ class TimestampGuardTest {
      * T-5  no unlisted file draws a compact time it does not speak.
      * T-6  the compact roster is closed and gives a reason for each file.
      */
-    private val compactCalls = Regex("""(?<!fun )\b(?:relativeTime|formatDue)\(""")
+    private val compactCalls = Regex("""(?<!fun )\brelativeTime\(""")
     private val labelCalls = Regex("""TimestampFormat\.label\(""")
     private val spokenCalls = Regex("""\bspokenTimeOf\(""")
 
-    /** Compact draws in [text]: relativeTime, formatDue, and a TimestampFormat.label that is not LONG. */
+    /** Compact draws in [text]: relativeTime, and a TimestampFormat.label that is not LONG. */
     private fun compactDraws(text: String): Int =
         compactCalls.findAll(text).count() +
             labelCalls.findAll(text).count { text.substring(it.range.first, minOf(text.length, it.range.first + 220)).let { call -> "Style.LONG" !in call } }
@@ -129,7 +129,6 @@ class TimestampGuardTest {
     private val compactRoster = mapOf(
         "ui/common/Ui.kt" to "Defines relativeTime and timedText, which draw the compact label and build its spoken twin.",
         "ui/common/Timestamp.kt" to "The Timestamp composable: draws the compact label and speaks it with clearAndSetSemantics.",
-        "features/tasks/TaskFormat.kt" to "Defines formatDue and timedDue, which draw the due label and build its spoken twin.",
     )
 
     private val compactFiles: List<Triple<String, Int, Int>> by lazy {

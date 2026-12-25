@@ -19,21 +19,45 @@ data class ForYouWaiting(
     val last_message: ConversationSnippet? = null,
 )
 
+/** A visit somebody else is going to. */
+@Serializable
+data class TeammateVisit(val name: String? = null, val starts_at: String)
+
+/** What a For you row says about a task. */
+interface QueuedTask {
+    val title: String
+    val due_at: String?
+
+    /** The day alone, when no time was given. */
+    val due_on: String?
+    val scheduled_at: String?
+    val overdue: Boolean
+    val customer: String?
+    val address: String?
+    val teammate_visit: TeammateVisit? get() = null
+    val calendar_hold: Boolean get() = false
+}
+
 @Serializable
 data class ForYouTask(
     val task_id: String,
-    val title: String,
+    override val title: String,
     /** Null for a standalone task with no conversation (#689). */
     val conversation_id: String? = null,
     /** Null for a task promoted from a call (D64), or a standalone one. */
     val message_id: String? = null,
     val assigned_user_id: String? = null,
-    val due_at: String? = null,
+    override val due_at: String? = null,
+    override val due_on: String? = null,
     /** When this member is next booked on it in Planner. */
-    val scheduled_at: String? = null,
-    val overdue: Boolean = false,
-    val calendar_hold: Boolean = false,
-)
+    override val scheduled_at: String? = null,
+    /** The next visit somebody else is going to, when this member has none. */
+    override val teammate_visit: TeammateVisit? = null,
+    override val overdue: Boolean = false,
+    override val calendar_hold: Boolean = false,
+    override val customer: String? = null,
+    override val address: String? = null,
+) : QueuedTask
 
 /**
  * #342 — one spam-marked thread whose activity does not look like spam.
@@ -94,15 +118,18 @@ data class ForYouTriageConversation(
 @Serializable
 data class ForYouTriageTask(
     val task_id: String,
-    val title: String,
+    override val title: String,
     val conversation_id: String? = null,
     /** Null for a task promoted from a call (D64), or a standalone one. */
     val message_id: String? = null,
-    val due_at: String? = null,
+    override val due_at: String? = null,
+    override val due_on: String? = null,
     /** The next visit booked for it, before anybody is going. */
-    val scheduled_at: String? = null,
-    val overdue: Boolean = false,
-)
+    override val scheduled_at: String? = null,
+    override val overdue: Boolean = false,
+    override val customer: String? = null,
+    override val address: String? = null,
+) : QueuedTask
 
 /**
  * #293 — one follow-up reminder that has come DUE.

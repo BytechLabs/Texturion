@@ -1,23 +1,9 @@
-import { DEFAULT_LOCALE } from "@loonext/shared";
-
-import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 import type { Task, TaskSourceCall, TaskSourceMessage } from "@/lib/api/types";
 import { threadHref } from "@/lib/inbox/thread-href";
 import { formatPhone } from "@/lib/format/phone";
-import { formatTimestamp } from "@/lib/format/time";
 
 import { dayKey } from "./day-keys";
-
-/**
- * #228: English, for a caller that has not been extracted yet.
- *
- * It reads the CATALOGUE rather than a literal, so there is only ever one place
- * "Today" is written down. Built once at module load — `formatDue` runs per row
- * in four views, and rebuilding the lookup on every call would make a copy
- * change into a render cost.
- */
-const EN = makeTranslate(DEFAULT_LOCALE);
 
 /**
  * Shared task display helpers. A task is quiet chrome (stone) except its title;
@@ -31,20 +17,6 @@ export function isOverdue(task: Task, now: Date = new Date()): boolean {
   if (task.done) return false;
   if (task.due_on) return task.due_on < dayKey(now);
   return task.due_at !== null && new Date(task.due_at).getTime() < now.getTime();
-}
-
-/**
- * The due label for a string context, from the shared timestamp rule: "3:42 PM",
- * "Tomorrow 3:42 PM", "Jul 8, 3:42 PM". Null due → "" (the caller renders
- * nothing). A chip draws `<Timestamp>` instead, so it can be hovered.
- *
- * `t` defaults to English so a call site outside the tasks slice keeps
- * compiling and keeps saying exactly what it said before. Pass the reader's own
- * `t` to get their language.
- */
-export function formatDue(dueAt: string | null, t: Translate = EN): string {
-  if (dueAt === null) return "";
-  return formatTimestamp(dueAt, { style: "long", t });
 }
 
 /**

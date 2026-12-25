@@ -302,8 +302,7 @@ enum InboxStrings {
             "inbox.forYouWhyOverdueTask": "Overdue task",
             "inbox.forYouWhyOverdueSince": "Overdue since {when}",
             "inbox.forYouNewLead": "New lead",
-            "inbox.forYouWhyDue": "Due {when}",
-            "inbox.forYouWhyOpenTask": "Open task",
+            "inbox.forYouTeammateVisit": "{name} is booked {when}",
 
             // --- Response time and satisfaction detail toggles ---------------------------------
             "inbox.responseDetails": "Details",
@@ -771,8 +770,7 @@ enum InboxStrings {
             "inbox.forYouWhyOverdueTask": "Tâche en retard",
             "inbox.forYouWhyOverdueSince": "En retard, échéance {when}",
             "inbox.forYouNewLead": "Nouveau",
-            "inbox.forYouWhyDue": "Échéance {when}",
-            "inbox.forYouWhyOpenTask": "Tâche ouverte",
+            "inbox.forYouTeammateVisit": "{name} y va {when}",
 
             // --- Response time and satisfaction detail toggles ---------------------------------
             "inbox.responseDetails": "Détails",

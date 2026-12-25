@@ -11217,3 +11217,13 @@ Somebody invited to a crew got a tour of four screens before they could answer a
 - **It carries the offer to turn on notifications**, with "Not now" beside it. Where that is already answered there is one button, "Start working".
 - **"Not now" is an answer.** The separate notification question doesn't follow it, on that launch or a later one.
 - **A line is added only by removing one.** Three facts are what somebody reads on their first morning.
+
+## D209 - For you says when, who for and where (amends D183)
+
+The first screen everybody opens said "Open task" under most of a crew's work. It only knew the reader's own bookings and due times, so a visit a teammate was booked on looked like nothing was planned, and a task due on a day with no time had no date, was never late and was left out of the daily summary. The phones drew a circle to tick beside each task, and pressing it did nothing.
+
+- **A task's row says its next visit, else when it is due.** The reader's own visit comes first. A visit somebody else is going to names them: "Sam is booked tomorrow 8 AM".
+- **A due day counts like a due time.** It is late the day after, by the workspace's clock, on this screen, in "Waiting on you" and in the daily summary.
+- **The customer and the street address follow**, unless the task belongs to a number the reader can't see.
+- **Nothing planned says nothing.** "Open task" told nobody anything.
+- **My tasks can be ticked off there on every client, with Undo.** An unassigned task has no circle, because the thing to do with it is give it to somebody.

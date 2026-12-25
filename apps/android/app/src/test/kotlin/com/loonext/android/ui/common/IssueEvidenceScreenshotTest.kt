@@ -439,6 +439,7 @@ class IssueEvidenceScreenshotTest {
             me = previewMe(),
             onOpenConversation = {},
             onOpenTask = {},
+            onTaskDone = {},
             onOpenCalls = {},
             onOpenNotifications = {},
             onOpenContacts = {},

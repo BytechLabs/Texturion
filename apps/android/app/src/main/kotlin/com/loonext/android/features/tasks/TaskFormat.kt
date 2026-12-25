@@ -1,12 +1,10 @@
 package com.loonext.android.features.tasks
 
 import com.loonext.android.core.time.parseServerTime
-import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import com.loonext.android.core.time.TimestampFormat
 
 /**
  * Pure task display/encoding helpers — the Kotlin siblings of the web's
@@ -29,35 +27,6 @@ fun parseInstant(iso: String?): Instant? {
     if (iso == null) return null
     return parseServerTime(iso)
         ?: runCatching { LocalDateTime.parse(iso).atZone(ZoneId.systemDefault()).toInstant() }.getOrNull()
-}
-
-/**
- * A short human due label for a chip/cell, from the shared timestamp rule:
- * "3:00 PM" today, "Tomorrow", "Sat", "Jul 8", "Jul 8, 2027". Null/unparseable due → "" (the caller renders nothing).
- */
-fun formatDue(
-    dueAt: String?,
-    clock: Clock = Clock.systemDefaultZone(),
-    locale: String? = null,
-): String {
-    return TimestampFormat.label(dueAt, TimestampFormat.Style.SHORT, locale, clock.instant(), clock.zone)
-}
-
-/** A line with a due label in it, drawn by [formatDue] and spoken in full: see [timedText]. */
-@androidx.compose.runtime.Composable
-inline fun timedDue(
-    locale: String,
-    build: (due: (String?) -> String) -> String,
-): com.loonext.android.ui.common.TimedText =
-    com.loonext.android.ui.common.timedText(locale, label = { formatDue(it, locale = locale) }) { due -> build(due) }
-
-/** "today 3:00 PM" / "Jul 8 9:00 AM" for a due-set activity line. */
-fun dueSentenceTime(
-    iso: String,
-    clock: Clock = Clock.systemDefaultZone(),
-    locale: String? = null,
-): String {
-    return TimestampFormat.label(iso, TimestampFormat.Style.LONG, locale, clock.instant(), clock.zone)
 }
 
 /**
