@@ -171,6 +171,7 @@ private struct ThreadBody: View {
     @State private var hasJobToday = false
     @State private var newTask: NewTaskContext?
     @State private var quoteDraftOpen = false
+    @State private var paymentFormOpen = false
     // D221: an accepted quote leads to its booking and to being paid.
     @State private var bookingTask: BookingTask?
     @State private var paymentPrefill: PaymentPrefill?
@@ -622,16 +623,8 @@ private struct ThreadBody: View {
                         onUpdate: controller.updateScheduled,
                         onCancel: controller.cancelScheduled
                     )
-                    // #224: what this thread is owed, what it was paid, and the ask.
-                    // Directly above the composer for the same reason the scheduled
-                    // strip is — it is STATE, not history, and it changes without
-                    // anybody here doing anything: a customer pays, a bank pulls a
-                    // payment back, a link expires. Below the scheduled strip
-                    // because a text that has not gone yet is about to leave this
-                    // phone, and a bill that was already sent is not.
-                    //
-                    // Draws nothing on almost every thread, and nothing at all for a
-                    // notes-only viewer.
+                    // D239: the payments and quotes that still need somebody, in one
+                    // line. Nothing at all for a notes-only viewer.
                     ThreadPaymentsPane(
                         api: graph.api,
                         companyId: detail.company_id,
@@ -655,30 +648,29 @@ private struct ThreadBody: View {
                         // disagree with it.
                         onSent: { controller.refreshAfterReconnect() },
                         prefill: $paymentPrefill,
+                        asking: $paymentFormOpen,
                         onCanCharge: { canCharge = $0 }
-                    )
-                    // #287: beside the payment strip because they are the same kind
-                    // of thing — state that changes without anybody here doing
-                    // anything. Never on a note: a note goes to the crew, a quote
-                    // goes to the customer.
-                    ThreadQuotesPane(
-                        api: graph.api,
-                        companyId: detail.company_id,
-                        conversationId: detail.id,
-                        // A booked task ends the offer to book it.
-                        quoteChangedTick: controller.quoteChangedTick + controller.taskChangedTick,
-                        role: viewerRole,
-                        viewerLevel: detail.viewer_level,
-                        draftOpen: Binding(
-                            get: { quoteDraftOpen && composer.mode == .text },
-                            set: { quoteDraftOpen = $0 }
-                        ),
-                        currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
-                        onBook: { bookingTask = BookingTask(id: $0) },
-                        onAskForPayment: canCharge != nil ? { askForPayment($0) } : nil,
-                        canCharge: canCharge == true,
-                        onSent: { controller.refreshAfterReconnect() }
-                    )
+                    ) { payments in
+                        ThreadQuotesPane(
+                            api: graph.api,
+                            companyId: detail.company_id,
+                            conversationId: detail.id,
+                            // A booked task ends the offer to book it.
+                            quoteChangedTick: controller.quoteChangedTick + controller.taskChangedTick,
+                            role: viewerRole,
+                            viewerLevel: detail.viewer_level,
+                            draftOpen: Binding(
+                                get: { quoteDraftOpen && composer.mode == .text },
+                                set: { quoteDraftOpen = $0 }
+                            ),
+                            currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
+                            onBook: { bookingTask = BookingTask(id: $0) },
+                            onAskForPayment: canCharge != nil ? { askForPayment($0) } : nil,
+                            canCharge: canCharge == true,
+                            onSent: { controller.refreshAfterReconnect() },
+                            payments: payments
+                        )
+                    }
                 }
 
                 // #716: Lou's catch-up offer, one line beside the input.
@@ -1672,6 +1664,13 @@ private struct ThreadBody: View {
         } else {
             onNewQuote = nil
         }
+        // The form draws once the workspace's own answer is in, so the menu waits for it too.
+        let onAskForPayment: (@MainActor () -> Void)?
+        if detail.viewer_level == "text", !viewerReadOnly, canCharge != nil {
+            onAskForPayment = { @MainActor in paymentFormOpen = true }
+        } else {
+            onAskForPayment = nil
+        }
         let onSetTheirTimezone: (@MainActor () -> Void)?
         if viewerReadOnly {
             onSetTheirTimezone = nil
@@ -1785,6 +1784,8 @@ private struct ThreadBody: View {
             // #690: `#` in a note points at a task, contact or conversation.
             searchReferences: referenceSearchClosure(graph: graph, companyId: detail.company_id),
             onNewQuote: onNewQuote,
+            onAskForPayment: onAskForPayment,
+            canCharge: canCharge == true,
             onSetTheirTimezone: onSetTheirTimezone
         )
         return pane.confirmDialog(

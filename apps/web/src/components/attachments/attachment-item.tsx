@@ -2,7 +2,6 @@
 
 import { LoadError } from "@/components/ui/load-error";
 import {
-  Download,
   FileText,
   ImageOff,
   MoreHorizontal,
@@ -359,14 +358,6 @@ function FileAttachmentRow({
           <Timestamp at={attachment.created_at} style="short" />
         </span>
       </span>
-      <Download
-        className={cn(
-          "size-4 shrink-0 text-muted-foreground",
-          !href && "opacity-40",
-        )}
-        strokeWidth={1.75}
-        aria-hidden
-      />
     </>
   );
 

@@ -189,7 +189,7 @@ describe("#725 an automated text is not the owner's", () => {
   });
 });
 
-describe("foldMoney", () => {
+describe("payments and quotes in the conversation", () => {
   const about = (type: ConversationEvent["type"], at: string, payload: Record<string, unknown>) => ({ ...evt(at, type), payload });
   const asked = about("payment_requested", "2026-07-01T10:00:00Z", { payment_request_id: "p1" });
   const paid = about("payment_paid", "2026-07-01T11:00:00Z", { payment_request_id: "p1" });

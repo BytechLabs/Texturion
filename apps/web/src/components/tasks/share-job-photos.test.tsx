@@ -63,9 +63,12 @@ describe("giving a customer their photos", () => {
   it("texts them in one press, then says until when the link works", async () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Text the photos to Maria" }));
-    await screen.findByText("The photo link works until Aug 8, 2026.");
+    await screen.findByText("Shared until Aug 8, 2026");
     expect(apiFetch).toHaveBeenCalledWith("/v1/tasks/t-1/photos/send", { method: "POST", companyId: "c-1" });
     expect(toast.success).toHaveBeenCalledWith("Photos sent.");
+    expect(screen.queryByRole("button", { name: "Text the photos to Maria" })).toBeNull();
+    choose("Text the photos to Maria");
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
   });
 
   it("offers only the link when there is no conversation to text in", () => {
@@ -81,7 +84,7 @@ describe("giving a customer their photos", () => {
   it("turns off a link somebody made on an earlier visit", async () => {
     show({ photo_share: { expires_at: UNTIL } });
     choose("Stop sharing");
-    await waitFor(() => expect(screen.queryByText(/The photo link works/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Shared until/)).toBeNull());
     expect(apiFetch).toHaveBeenCalledWith("/v1/tasks/t-1/photos/share", { method: "DELETE", companyId: "c-1" });
   });
 

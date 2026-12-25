@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, MoreHorizontal, Send } from "lucide-react";
+import { CircleCheck, Link2, MoreHorizontal, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -15,9 +15,10 @@ import { formatCalendarDate } from "@/lib/format/time";
 /**
  * #294, D222: gives the customer a page with the photos of their work.
  *
- * One press texts it to them, and the rest is behind the dots. A task without a
- * conversation has nobody to text, so its one press copies the link. While a link is
- * live the task says so, and the dots can turn it off. A failed text leaves no link behind; the server takes it back.
+ * One press texts it to them. A task without a conversation has nobody to text, so
+ * its one press copies the link. Once they have it, the button's place says so, and
+ * sending again is behind the dots with the rest. A failed text leaves no link
+ * behind; the server takes it back.
  */
 export function ShareJobPhotos({ task }: { task: TaskDetail }) {
   const t = useT();
@@ -47,7 +48,8 @@ export function ShareJobPhotos({ task }: { task: TaskDetail }) {
   };
 
   const name = task.contact?.name;
-  const sendLabel = name ? t("tasks.sendPhotosTo", { name }) : t("tasks.sendPhotosToCustomer");
+  const sendTo = name ? t("tasks.sendPhotosTo", { name }) : t("tasks.sendPhotosToCustomer");
+  const sendLabel = send.isPending ? t("tasks.photosSending") : sendTo;
   const live = task.photo_share;
   const busy = send.isPending || share.isPending || revoke.isPending;
 
@@ -60,28 +62,31 @@ export function ShareJobPhotos({ task }: { task: TaskDetail }) {
     onError: () => toast.error(t("tasks.shareLinkOffFailed")),
   });
 
+  const text = () => send.mutate(undefined, {
+    onSuccess: () => toast.success(t("tasks.photosSent")),
+    onError: failed("tasks.photosSendFailed"),
+  });
+  const Icon = canText ? Send : Link2;
+
   return (
     <div className="space-y-1.5 pt-1">
       <div className="flex items-center gap-1">
-        {canText ? (
+        {live ? (
+          <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-app-muted">
+            <CircleCheck className="size-4 shrink-0 text-success" strokeWidth={1.75} aria-hidden />
+            {t("tasks.shareExpiryNote", { when: formatCalendarDate(live.expires_at, t.locale) })}
+          </p>
+        ) : (
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="h-auto min-h-8 min-w-0 shrink whitespace-normal text-left"
             disabled={busy}
-            onClick={() => send.mutate(undefined, {
-              onSuccess: () => toast.success(t("tasks.photosSent")),
-              onError: failed("tasks.photosSendFailed"),
-            })}
+            onClick={canText ? text : () => void copy()}
           >
-            <Send className="size-3.5 shrink-0" aria-hidden />
-            {send.isPending ? t("tasks.photosSending") : sendLabel}
-          </Button>
-        ) : (
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void copy()}>
-            <Link2 className="size-3.5" aria-hidden />
-            {t("tasks.shareCopy")}
+            <Icon className="size-3.5 shrink-0" aria-hidden />
+            {canText ? sendLabel : t("tasks.shareCopy")}
           </Button>
         )}
         {(canText || live) && (
@@ -91,18 +96,14 @@ export function ShareJobPhotos({ task }: { task: TaskDetail }) {
                 <MoreHorizontal strokeWidth={1.75} aria-hidden />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {canText && <DropdownMenuItem onSelect={() => void copy()}>{t("tasks.shareCopy")}</DropdownMenuItem>}
+            <DropdownMenuContent align="end">
+              {live && canText && <DropdownMenuItem onSelect={text}>{sendLabel}</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => void copy()}>{t("tasks.shareCopy")}</DropdownMenuItem>
               {live && <DropdownMenuItem onSelect={stop}>{t("tasks.shareTurnOff")}</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
       </div>
-      {live && (
-        <p className="text-[12.5px] text-app-muted">
-          {t("tasks.shareExpiryNote", { when: formatCalendarDate(live.expires_at, t.locale) })}
-        </p>
-      )}
       {uncopied && (
         <p className="text-[12.5px] text-app-muted">
           {t("tasks.shareLinkSelectToCopy")}

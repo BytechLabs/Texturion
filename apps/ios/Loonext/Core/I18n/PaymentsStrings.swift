@@ -16,19 +16,28 @@ enum PaymentsStrings {
             "payments.workDone": "Work done",
             "payments.alreadyPaid": "Already paid",
             "payments.stillOwed": "They still owe it",
-            "payments.markPaid": "Paid",
-            "payments.markPaidAria": "Mark {amount} for {description} as paid",
+            "payments.markPaid": "Mark paid",
+            "payments.paidCash": "Paid in cash",
+            "payments.paidCheque": "Paid by cheque",
+            "payments.paidTransfer": "Paid by transfer",
+            "payments.paidOther": "Paid another way",
+            "payments.openConversation": "Open the conversation",
+            "payments.owes": "{amount} owed",
+            "payments.lineIs": "{state}, {amount}",
+            "payments.cancelRequest": "Cancel the request",
+            "payments.showMore": "{count} more",
+            "payments.showLess": "Show less",
+            "payments.moreFor": "More for {what}",
             "payments.byCard": "Card",
             "payments.byCash": "Cash",
             "payments.byCheque": "Cheque",
             "payments.byTransfer": "Transfer",
             "payments.byOther": "Another way",
             "payments.markedPaid": "Marked as paid.",
-            "payments.notPaid": "Not paid",
+            "payments.notPaid": "Mark not paid",
             "payments.recorded": "{amount} recorded.",
             "payments.changeFailed": "That didn't save. Try again.",
             "payments.owedTitle": "Money you're owed",
-            "payments.owedTotal": "{amount} in total",
             "payments.amountLabel": "Amount",
             "payments.descriptionLabel": "What for",
             "payments.theyWillReceive": "They will receive:",
@@ -42,7 +51,6 @@ enum PaymentsStrings {
             "payments.refundedBack": "{amount} went back to them.",
             "payments.disputedNote":
                 "Their bank has pulled this back. Stripe has emailed you what it needs.",
-            "payments.cancelLabel": "Cancel the {amount} request for {description}",
 
             /*
              * ── When the amount is refused ────────────────────────────────────
@@ -87,7 +95,7 @@ enum PaymentsStrings {
             // #228 — the six states of a payment request, one word each.
             // Masculine singular: the badge sits beside the amount, so what it
             // describes reads as le paiement.
-            "payments.stateWaiting": "Waiting",
+            "payments.stateWaiting": "Owed",
             "payments.statePaid": "Paid",
             "payments.stateRefunded": "Refunded",
             "payments.stateDisputed": "Disputed",
@@ -124,7 +132,7 @@ enum PaymentsStrings {
              *
              * `ContactsTasksStrings` carries them, under this same `payments.`
              * prefix — `payments.opening`, `payments.whereMoneyGoes`,
-             * `payments.deposit`, `payments.goesOutAsText` and the rest. A
+             * `payments.deposit`, and the rest. A
              * second copy here would be the duplicate
              * `AppStringsTests.testNoTwoSectionsClaimTheSameKey` exists to
              * catch, so `PaymentsSection.swift` and `ThreadPayments.swift` read
@@ -139,19 +147,28 @@ enum PaymentsStrings {
             "payments.workDone": "Travaux effectués",
             "payments.alreadyPaid": "Déjà payé",
             "payments.stillOwed": "Reste à payer",
-            "payments.markPaid": "Payé",
-            "payments.markPaidAria": "Indiquer que {amount} pour {description} est payé",
+            "payments.markPaid": "Marquer payé",
+            "payments.paidCash": "Payé en argent comptant",
+            "payments.paidCheque": "Payé par chèque",
+            "payments.paidTransfer": "Payé par virement",
+            "payments.paidOther": "Payé autrement",
+            "payments.openConversation": "Ouvrir la conversation",
+            "payments.owes": "{amount} à payer",
+            "payments.lineIs": "{state}, {amount}",
+            "payments.cancelRequest": "Annuler la demande",
+            "payments.showMore": "{count} de plus",
+            "payments.showLess": "Afficher moins",
+            "payments.moreFor": "Autres actions : {what}",
             "payments.byCard": "Carte",
             "payments.byCash": "Comptant",
             "payments.byCheque": "Chèque",
             "payments.byTransfer": "Virement",
             "payments.byOther": "Autre moyen",
             "payments.markedPaid": "Indiqué comme payé.",
-            "payments.notPaid": "Pas payé",
+            "payments.notPaid": "Marquer non payé",
             "payments.recorded": "{amount} noté.",
             "payments.changeFailed": "L'enregistrement a échoué. Réessayez.",
             "payments.owedTitle": "On vous doit",
-            "payments.owedTotal": "{amount} au total",
             "payments.amountLabel": "Montant",
             "payments.descriptionLabel": "Pour quoi",
             "payments.theyWillReceive": "Le client recevra :",
@@ -165,7 +182,6 @@ enum PaymentsStrings {
             "payments.refundedBack": "{amount} leur a été remboursé.",
             "payments.disputedNote":
                 "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
-            "payments.cancelLabel": "Annuler la demande de {amount} pour {description}",
 
             // ── When the amount is refused ────────────────────────────────────
             "payments.amountTooSmall":
@@ -187,7 +203,7 @@ enum PaymentsStrings {
             "payments.payoutReadyTitle": "Prêt à encaisser des paiements",
             "payments.payoutReadyDetail": "Demandez un acompte ou un paiement final depuis n'importe quelle conversation. Cela arrive comme un texto ordinaire avec un lien, et l'argent va dans votre compte bancaire.",
             "payments.payoutActionSetUp": "Configurer les paiements",
-            "payments.stateWaiting": "En attente",
+            "payments.stateWaiting": "À payer",
             "payments.statePaid": "Payé",
             "payments.stateRefunded": "Remboursé",
             "payments.stateDisputed": "Contesté",

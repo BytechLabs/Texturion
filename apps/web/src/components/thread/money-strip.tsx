@@ -122,7 +122,7 @@ function Line({ line, first }: { line: MoneyLine; first: boolean }) {
                 <DropdownMenuItem
                   key={action.id}
                   variant={action.destructive ? "destructive" : "default"}
-                  onSelect={action.onSelect}
+                  onSelect={() => action.onSelect()}
                 >
                   {action.label}
                 </DropdownMenuItem>
@@ -138,7 +138,7 @@ function Line({ line, first }: { line: MoneyLine; first: boolean }) {
 function NextStep({ label, busy = false, actions }: NonNullable<MoneyLine["main"]>) {
   if (actions.length === 1) {
     return (
-      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={actions[0].onSelect}>
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions[0].onSelect()}>
         {label}
       </Button>
     );
@@ -153,7 +153,7 @@ function NextStep({ label, busy = false, actions }: NonNullable<MoneyLine["main"
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {actions.map((action) => (
-          <DropdownMenuItem key={action.id} onSelect={action.onSelect}>
+          <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>
             {action.short ?? action.label}
           </DropdownMenuItem>
         ))}

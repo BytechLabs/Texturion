@@ -54,7 +54,7 @@ export function MoneyRow({
             {t("payments.openConversation")}
           </DropdownMenuItem>
           {actions.map((action) => (
-            <DropdownMenuItem key={action.id} onSelect={action.onSelect}>{action.label}</DropdownMenuItem>
+            <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>{action.label}</DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>

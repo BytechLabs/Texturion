@@ -3,6 +3,29 @@ import Foundation
 // The note itself shows its files, so a line per file would only repeat it.
 private let shownOnTheNote = "note_attachment_added"
 
+/// What a line is about, when several lines can be about one thing.
+private func moneyKey(_ event: ConversationEvent) -> String? {
+    if event.type.hasPrefix("payment_") { return event.payload["payment_request_id"]?.stringValue }
+    if event.type.hasPrefix("quote_") { return event.payload["quote_id"]?.stringValue }
+    return nil
+}
+
+/// One line per payment and per quote, with the latest thing that happened to it
+/// (D239). Marking something paid and taking that back leaves the line it had
+/// before. `clusters.ts` and `Timeline.kt` fold the same way.
+func foldMoney(_ events: [ConversationEvent]) -> [ConversationEvent] {
+    var histories: [String: [ConversationEvent]] = [:]
+    for event in events.sorted(by: { $0.created_at < $1.created_at }) {
+        guard let key = moneyKey(event) else { continue }
+        var history = histories[key] ?? []
+        let undone = event.payload["reopened"]?.boolValue == true || event.type == "quote_acceptance_reverted"
+        if undone, history.count > 1 { history.removeLast() } else { history.append(event) }
+        histories[key] = history
+    }
+    let shown = Set(histories.values.compactMap { $0.last?.id })
+    return events.filter { moneyKey($0) == nil || shown.contains($0.id) }
+}
+
 func foldTapbacks(_ messages: [Message]) -> (messages: [Message], reactions: [String: String]) {
     let loaded = Set(messages.map(\.id))
     var reactions: [String: String] = [:]
@@ -138,7 +161,7 @@ func visibleEvents(
     /// stray lines floating above a gap.
     newestLoadedMessageAt: String? = nil
 ) -> [ConversationEvent] {
-    let lines = events.filter { $0.type != shownOnTheNote }
+    let lines = foldMoney(events).filter { $0.type != shownOnTheNote }
     let inWindow: [ConversationEvent]
     if allMessagesLoaded {
         inWindow = lines

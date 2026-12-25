@@ -444,11 +444,12 @@ class TaskDetailTest {
         server.answer("POST /v1/tasks/t1/photos/send", """{"expires_at":"$opensUntil"}""")
         showPhotos(""""conversation_id":"c1","contact":{"id":"k1","name":"Maria"}""")
         press("Text the photos to Maria")
-        waitForText("The photo link works until ${TimestampFormat.calendarDate(opensUntil)}.")
+        waitForText("Shared until ${TimestampFormat.calendarDate(opensUntil)}")
         waitForText("Photos sent.")
+        assertTrue(!shows("Text the photos to Maria"))
         compose.onNodeWithContentDescription("More ways to share").performClick()
         press("Stop sharing")
-        waitUntil { !shows("The photo link works until ${TimestampFormat.calendarDate(opensUntil)}.") }
+        waitUntil { !shows("Shared until ${TimestampFormat.calendarDate(opensUntil)}") }
         assertEquals(
             listOf("POST /v1/tasks/t1/photos/send {}", "DELETE /v1/tasks/t1/photos/share"),
             server.sent.toList(),
@@ -461,7 +462,7 @@ class TaskDetailTest {
         showPhotos()
         assertTrue(!shows("Text the photos to the customer"))
         press("Share link")
-        waitForText("The photo link works until")
+        waitForText("Shared until")
         val sheet = shadowOf(compose.activity).nextStartedActivity
         val shared = IntentCompat.getParcelableExtra(sheet, Intent.EXTRA_INTENT, Intent::class.java)
         assertEquals("https://x.test/photos/abc", shared?.getStringExtra(Intent.EXTRA_TEXT))
@@ -473,7 +474,7 @@ class TaskDetailTest {
         refuseWrites()
         press("Text the photos to the customer")
         waitForText("It could not be saved.")
-        assertTrue(compose.onAllNodesWithText("The photo link works", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Shared until", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

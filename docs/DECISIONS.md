@@ -11550,3 +11550,13 @@ Repeat was only on the task itself. Somebody booking a weekly clean looks for it
 - It isn't shown for a task that already repeats. There the choice is whether the later visits change too.
 - The repeat counts from the visit when the task has no due day, or one that has passed by then.
 - Undo takes back the visits, the repeat and the due day together.
+
+## D239 - money is one line with one next step
+
+Payments (D228) and quotes (D221) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
+
+- **Above the message box there is one line**, for the payment or quote that needs somebody first, with one button for its next step: book the work, mark it paid, send the draft, send a reminder. The rest is behind its three dots, and the other payments and quotes open from "2 more".
+- **On For you a row is who, what for and how much.** Pressing it offers what can be done. Three of each show, oldest first.
+- **In the conversation each payment and each quote has one line**, with the latest thing that happened. Marking something paid and undoing it leaves no line behind. This changes D221 and D228, which gave every change its own.
+- Asking for a payment and writing a quote are both in the plus menu.
+- The words say the state: "owed", "not opened yet", "opened, no answer", "accepted and booked". Each has its own icon, so colour is never the only difference.

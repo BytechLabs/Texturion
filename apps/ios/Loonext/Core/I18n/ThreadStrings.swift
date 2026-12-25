@@ -43,7 +43,7 @@ enum ThreadStrings {
             "quotes.statusDraft":
                 "Draft",
             "quotes.statusSent":
-                "Waiting",
+                "Not opened yet",
             "quotes.statusViewed":
                 "Opened, no answer",
             "quotes.statusAccepted":
@@ -65,7 +65,7 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expired",
             "quotes.outstandingTitle":
-                "Waiting on an answer",
+                "Quotes with no answer",
             "quotes.showAll": "Show all {count}",
             "quotes.remind": "Send a reminder",
             "quotes.reminded": "Reminded",
@@ -73,7 +73,8 @@ enum ThreadStrings {
             "quotes.quoteAgain": "Quote again",
             "quotes.replaces": "Sending this withdraws the quote they have now.",
             "quotes.bookWork": "Book the work",
-            "quotes.moreActions": "More for this quote",
+            "quotes.lineFor": "Quote for {amount}",
+            "quotes.booked": "Accepted and booked",
             "quotes.sendQuote": "Send quote",
             "quotes.askForPayment": "Ask for payment",
             "quotes.newQuote":
@@ -869,7 +870,7 @@ enum ThreadStrings {
             "quotes.statusDraft":
                 "Brouillon",
             "quotes.statusSent":
-                "En attente",
+                "Pas encore ouvert",
             "quotes.statusViewed":
                 "Ouvert, sans réponse",
             "quotes.statusAccepted":
@@ -891,7 +892,7 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expiré",
             "quotes.outstandingTitle":
-                "En attente d'une réponse",
+                "Devis sans réponse",
             "quotes.showAll": "Tout afficher ({count})",
             "quotes.remind": "Envoyer un rappel",
             "quotes.reminded": "Rappel envoyé",
@@ -899,7 +900,8 @@ enum ThreadStrings {
             "quotes.quoteAgain": "Refaire le devis",
             "quotes.replaces": "L'envoi de ce devis retire celui que le client a déjà.",
             "quotes.bookWork": "Planifier le travail",
-            "quotes.moreActions": "Autres actions pour ce devis",
+            "quotes.lineFor": "Devis de {amount}",
+            "quotes.booked": "Accepté et planifié",
             "quotes.sendQuote": "Envoyer le devis",
             "quotes.askForPayment": "Demander le paiement",
             "quotes.newQuote":

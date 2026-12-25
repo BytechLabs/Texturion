@@ -1281,7 +1281,7 @@ struct ForYouList: View {
     private var waitingQuotes: [Quote] {
         let everyQuote = outstandingQuotes
             .sorted { ($0.sent_at ?? "\u{FFFF}") < ($1.sent_at ?? "\u{FFFF}") }
-        return allQuotes ? everyQuote : Array(everyQuote.prefix(6))
+        return allQuotes ? everyQuote : Array(everyQuote.prefix(MoneyRow.shown))
     }
 
     /// #287 — the quotes nobody has answered yet, above the call history.
@@ -1299,8 +1299,7 @@ struct ForYouList: View {
         if !waitingQuotes.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHeader(
-                    label: AppStrings.translate(appLocale, "quotes.outstandingTitle"),
-                    count: outstandingQuoteTotal ?? outstandingQuotes.count
+                    label: AppStrings.translate(appLocale, "quotes.outstandingTitle")
                 )
                 PaperCard {
                     ForEach(Array(waitingQuotes.enumerated()), id: \.element.id) {
@@ -1314,16 +1313,7 @@ struct ForYouList: View {
                         )
                     }
                     if outstandingQuotes.count > waitingQuotes.count {
-                        RowDivider()
-                        Button(
-                            AppStrings.translate(
-                                appLocale, "quotes.showAll", ["count": String(outstandingQuotes.count)]
-                            )
-                        ) { allQuotes = true }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
+                        ShowAllButton(count: outstandingQuotes.count) { allQuotes = true }
                     }
                 }
             }
@@ -1386,8 +1376,7 @@ struct ForYouList: View {
     }
 }
 
-/// One unanswered quote: who it is for, the work, what it is worth and when it
-/// went out. "Send a reminder" texts the customer (D221).
+/// One unanswered quote. "Send a reminder" texts the customer (D221).
 private struct OutstandingQuoteRow: View {
     let quote: Quote
     let sending: Bool
@@ -1396,63 +1385,36 @@ private struct OutstandingQuoteRow: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var name: String? {
-        guard let contact = quote.contact else { return nil }
-        if let name = contact.name, !name.isBlank { return name }
-        return formatPhone(contact.phone_e164)
+    private var canRemind: Bool { quote.allowed_actions?.contains("remind") == true }
+
+    private var note: String? {
+        if sending { return AppStrings.translate(appLocale, "quotes.sending") }
+        guard quote.reminded_at != nil, !canRemind else { return nil }
+        return AppStrings.translate(appLocale, "quotes.reminded")
+    }
+
+    private var actions: [LineAction] {
+        let open = LineAction(
+            id: "open", label: AppStrings.translate(appLocale, "payments.openConversation"), onSelect: onTap
+        )
+        guard canRemind else { return [open] }
+        return [
+            open,
+            LineAction(id: "remind", label: AppStrings.translate(appLocale, "quotes.remind"), onSelect: onRemind),
+        ]
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let name {
-                        Text(name)
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
-                            .lineLimit(1)
-                    }
-                    Text(quote.description)
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted500)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(quote.amountLabel(locale: appLocale))
-                        .font(.golos(13, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(BrandColor.ink)
-                    // The age, not the deadline: it decides whether to chase.
-                    if let sent = quote.sent_at {
-                        Text(relativeTime(sent))
-                            .exactTime(sent)
-                            .font(.golos(11))
-                            .monospacedDigit()
-                            .foregroundStyle(BrandColor.muted500)
-                    }
-                }
-                .fixedSize(horizontal: true, vertical: false)
-            }
-            if quote.allowed_actions?.contains("remind") == true {
-                Button(
-                    AppStrings.translate(appLocale, sending ? "quotes.sending" : "quotes.remind"),
-                    action: onRemind
-                )
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(sending)
-            } else if quote.reminded_at != nil {
-                Text(AppStrings.translate(appLocale, "quotes.reminded"))
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted500)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .onTapGesture { onTap() }
+        MoneyRow(
+            contact: moneyRowName(quote.contact?.name, quote.contact?.phone_e164),
+            detail: quote.description,
+            amount: quote.amountLabel(locale: appLocale),
+            // The age, not the deadline: it decides whether to chase.
+            since: quote.sent_at,
+            note: note,
+            isBusy: sending,
+            actions: actions
+        )
     }
 }
 

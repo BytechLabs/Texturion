@@ -473,4 +473,23 @@ final class MessagingTimelineTests: XCTestCase {
             )
         }
     }
+
+    /// Money says the latest once, and taking it back leaves nothing (D239).
+    func testMoneyFoldsToItsLatestLine() {
+        func about(_ id: String, _ type: String, _ at: String, _ payload: [String: JSONValue]) -> ConversationEvent {
+            ConversationEvent(
+                id: id, conversation_id: "c1", actor_user_id: nil, type: type, payload: .object(payload), created_at: at
+            )
+        }
+        let request: [String: JSONValue] = ["payment_request_id": .string("p1")]
+        let asked = about("e1", "payment_requested", "2026-07-01T10:00:00Z", request)
+        let paid = about("e2", "payment_paid", "2026-07-01T11:00:00Z", request)
+        let back = about(
+            "e3", "payment_requested", "2026-07-01T12:00:00Z",
+            ["payment_request_id": .string("p1"), "reopened": .bool(true)]
+        )
+        let sent = about("e4", "quote_sent", "2026-07-01T09:00:00Z", ["quote_id": .string("q1")])
+        XCTAssertEqual(foldMoney([paid, asked, sent]).map(\.id), ["e2", "e4"])
+        XCTAssertEqual(foldMoney([back, paid, asked]).map(\.id), ["e1"])
+    }
 }

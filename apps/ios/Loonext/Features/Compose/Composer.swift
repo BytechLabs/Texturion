@@ -248,6 +248,10 @@ struct ThreadComposerView: View {
     /// Declared after `onScheduleSend` for the memberwise-init reason it gives.
     var searchReferences: (@MainActor (String) async -> [ReferencePick])?
     var onNewQuote: (@MainActor () -> Void)?
+    /// Opens the payment form. Nil where nobody here can ask.
+    var onAskForPayment: (@MainActor () -> Void)?
+    /// Whether a card can pay it, or it can only be written down.
+    var canCharge = false
     /// Opens the contact, where a wrong guess at their timezone is corrected.
     var onSetTheirTimezone: (@MainActor () -> Void)?
 
@@ -761,6 +765,14 @@ struct ThreadComposerView: View {
                     if let onNewQuote {
                         Button(action: onNewQuote) {
                             Label(t("quotes.newQuote"), systemImage: "doc.text")
+                        }
+                    }
+                    if let onAskForPayment {
+                        Button(action: onAskForPayment) {
+                            Label(
+                                t(canCharge ? "payments.askAction" : "payments.recordAction"),
+                                systemImage: "dollarsign.circle"
+                            )
                         }
                     }
                 } label: {

@@ -2,15 +2,6 @@ import SwiftUI
 
 /// #287 — what this thread has been quoted, and the way to quote it.
 ///
-/// ## Why a strip beside the composer rather than a bubble
-///
-/// The same reasoning #224's payment strip settled, and it applies harder here.
-/// The message carrying the quote link is already in the transcript exactly as
-/// the customer received it. What is NOT in the transcript is the STATE — sent,
-/// opened, accepted, lapsed — and three of those four change with nobody in the
-/// workspace doing anything. A bubble would have to mutate after the fact, which
-/// is the one thing a transcript must never do.
-///
 /// ## The status it renders
 ///
 /// `Quote.shownStatus`, never the stored column and never the wire's
@@ -30,7 +21,7 @@ import SwiftUI
 /// rather than saying "Send" — you cannot press it without the figure in your
 /// eye.
 ///
-/// Mirrors `apps/web/src/components/thread/quote-strip.tsx` and
+/// Mirrors `apps/web/src/components/thread/quote-lines.tsx` and
 /// `ThreadQuotes.kt`.
 
 /// Rows worth keeping above the composer: live, or decided in the last week.
@@ -200,6 +191,8 @@ struct ThreadQuotesPane: View {
     var canCharge = true
     /// A sent quote goes out as an ordinary text the transcript does not know of.
     let onSent: () -> Void
+    /// The payments' lines, drawn with these (D239).
+    let payments: [MoneyLine]
 
     @Environment(\.appLocale) private var appLocale
 
@@ -228,25 +221,31 @@ struct ThreadQuotesPane: View {
     /// they are here to read — and are offered no way to add or send one.
     private var canAct: Bool { canSee && role != MemberRole.readOnly }
 
-    /// The form a row opened takes the rows' place, so it stays above the keyboard.
+    /// The form takes the lines' place, so it stays above the keyboard.
+    private var showsForm: Bool { canAct && (draftOpen || openedFromRow) }
+
+    private var lines: [MoneyLine] {
+        guard canSee, let model else { return payments }
+        return payments + model.visible.map { line($0, model) }
+    }
+
     private var openedFromRow: Bool { editId != nil || revising != nil }
 
     var body: some View {
         VStack(spacing: 0) {
-            if canSee, let model, !model.visible.isEmpty || (canAct && (draftOpen || openedFromRow)) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !openedFromRow {
-                        ForEach(model.visible) { quote in row(quote, model) }
-                    }
-                    if canAct && (draftOpen || openedFromRow) { form(model) }
-                    // The API's own words on a refusal, never a paraphrase, and
-                    // never swallowed: a create or send that failed silently is
-                    // a crew member who thinks a customer has a price.
-                    InlineError(model.notice)
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 4)
+            if showsForm, let model {
+                form(model)
+                    .padding(.leading, 16)
+                    .padding(.trailing, 6)
+                    .padding(.bottom, 4)
+            } else if !lines.isEmpty {
+                MoneyStrip(lines: lines)
             }
+            // The API's own words on a refusal, never a paraphrase, and never
+            // swallowed: a send that failed silently is a crew member who
+            // thinks a customer has a price.
+            InlineError(model?.notice)
+                .padding(.horizontal, 16)
         }
         .confirmDialog(
             t("quotes.withdrawTitle"),
@@ -292,24 +291,31 @@ struct ThreadQuotesPane: View {
         }
     }
 
-    private func row(_ quote: Quote, _ model: ThreadQuotesModel) -> some View {
-        QuoteStripRow(
-            quote: quote,
+    private func line(_ quote: Quote, _ model: ThreadQuotesModel) -> MoneyLine {
+        quoteLine(
+            quote,
             canAct: canAct,
             canUndo: canUndoAcceptance(quote, now: Date()),
-            sending: model.sendingId == quote.id,
-            onSend: { Task { if await model.send(quote.id, locale: appLocale) { onSent() } } },
-            onRemind: { Task { if await model.remind(quote.id, locale: appLocale) { onSent() } } },
-            onRevise: { revise(quote) },
-            onBook: onBook,
-            onAskForPayment: askForPayment(quote),
+            isSending: model.sendingId == quote.id,
             canCharge: canCharge,
-            onWithdraw: { quoteToWithdraw = quote },
-            onUndo: { quoteToUndo = quote },
-            onDecline: { decline(quote) },
-            onEdit: { edit(quote) },
-            onDelete: { quoteToDelete = quote }
-        )
+            asksForPayment: onAskForPayment != nil,
+            locale: appLocale
+        ) { act($0, on: quote, model) }
+    }
+
+    private func act(_ step: QuoteStep, on quote: Quote, _ model: ThreadQuotesModel) {
+        switch step {
+        case .book(let taskId): onBook(taskId)
+        case .send: Task { if await model.send(quote.id, locale: appLocale) { onSent() } }
+        case .remind: Task { if await model.remind(quote.id, locale: appLocale) { onSent() } }
+        case .askForPayment: onAskForPayment?(quote)
+        case .revise: revise(quote)
+        case .edit: edit(quote)
+        case .withdraw: quoteToWithdraw = quote
+        case .decline: decline(quote)
+        case .undo: quoteToUndo = quote
+        case .delete: quoteToDelete = quote
+        }
     }
 
     private func revise(_ quote: Quote) {
@@ -329,11 +335,6 @@ struct ThreadQuotesPane: View {
         model?.notice = nil
         declineReason = ""
         quoteToDecline = quote
-    }
-
-    private func askForPayment(_ quote: Quote) -> (@MainActor () -> Void)? {
-        guard let onAskForPayment else { return nil }
-        return { onAskForPayment(quote) }
     }
 
     private func fill(from quote: Quote) {
@@ -382,6 +383,9 @@ struct ThreadQuotesPane: View {
                     .frame(maxWidth: 120)
                 TextField(t("quotes.descriptionLabel"), text: $work)
                     .textFieldStyle(.roundedBorder)
+                // A new quote keeps what was typed, in case the press was a slip.
+                CloseFormButton { if openedFromRow { closeForm() } else { draftOpen = false } }
+                    .disabled(model.busy)
             }
             // The default, said out loud rather than hidden in a field nobody
             // filled in. A price with no expiry binds the business forever.
@@ -409,13 +413,6 @@ struct ThreadQuotesPane: View {
             .disabled(model.busy)
         Button(model.busy ? t("quotes.saving") : t("quotes.saveDraft")) {
             Task { await submit(model, sendNow: false) }
-        }
-        .buttonStyle(.secondary)
-        .controlSize(.small)
-        .disabled(model.busy)
-        Button(t("common.cancel")) {
-            // A new quote keeps what was typed, in case the press was a slip.
-            if openedFromRow { closeForm() } else { draftOpen = false }
         }
         .buttonStyle(.secondary)
         .controlSize(.small)
@@ -461,133 +458,90 @@ struct ThreadQuotesPane: View {
     }
 }
 
-private struct QuoteStripRow: View {
-    let quote: Quote
-    let canAct: Bool
-    let canUndo: Bool
-    let sending: Bool
-    let onSend: @MainActor () -> Void
-    let onRemind: @MainActor () -> Void
-    let onRevise: @MainActor () -> Void
-    let onBook: @MainActor (String) -> Void
-    let onAskForPayment: (@MainActor () -> Void)?
-    let canCharge: Bool
-    let onWithdraw: @MainActor () -> Void
-    let onUndo: @MainActor () -> Void
-    let onDecline: @MainActor () -> Void
-    let onEdit: @MainActor () -> Void
-    let onDelete: @MainActor () -> Void
+/// Everything a quote's line can ask for.
+enum QuoteStep {
+    case book(String), send, remind, askForPayment, revise, edit, withdraw, decline, undo, delete
+}
 
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+/// One quote and what to do next with it, from the day it goes out to the day it is paid (D221).
+@MainActor
+func quoteLine(
+    _ quote: Quote,
+    canAct: Bool,
+    canUndo: Bool,
+    isSending: Bool,
+    canCharge: Bool,
+    asksForPayment: Bool,
+    locale: String?,
+    onStep: @escaping @MainActor (QuoteStep) -> Void
+) -> MoneyLine {
+    func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(locale, key, vars)
     }
-
-    private func allowed(_ action: String) -> Bool {
+    func allowed(_ action: String) -> Bool {
         canAct && quote.allowed_actions?.contains(action) == true
     }
-
-    private var status: String { quote.shownStatus() }
-    /// Still waiting on the customer.
-    private var open: Bool { status == QuoteStatus.sent || status == QuoteStatus.viewed }
-    private var hasMenu: Bool { allowed("withdraw") || allowed("decline") || canUndo }
-
-    // The row carries its own currency, the way a payment request does: a
-    // quote is denominated when it is written, and a workspace that later
-    // changes billing currency must not restate old prices.
-    private var money: String { quote.amountLabel(locale: appLocale) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: "doc.text")
-                    .foregroundStyle(BrandColor.muted500)
-                Text(money)
-                    .font(.golos(13, weight: .medium))
-                Text(quote.description)
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted500)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(t(QuoteStatus.keys[status] ?? "quotes.statusDraft"))
-                    .font(.golos(13))
-                    .foregroundStyle(statusTint(status))
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { actions }
-                VStack(alignment: .leading, spacing: 4) { actions }
-            }
-        }
+    func action(_ id: String, _ label: String, _ step: QuoteStep, isDestructive: Bool = false) -> LineAction {
+        LineAction(id: id, label: label, isDestructive: isDestructive) { onStep(step) }
     }
+    let status = quote.shownStatus()
+    let isOpen = status == QuoteStatus.sent || status == QuoteStatus.viewed
+    let isAccepted = status == QuoteStatus.accepted
+    let isBooked = isAccepted && quote.task?.booked == true
+    // A quote keeps the currency it was written in.
+    let money = quote.amountLabel(locale: locale)
 
-    @ViewBuilder
-    private var actions: some View {
-        nextSteps
-        if allowed("edit") {
-            Button(action: onEdit) { Image(systemName: "pencil") }
-                .accessibilityLabel(t("quotes.editDraft"))
-                .disabled(sending)
-        }
-        if allowed("delete") {
-            Button(action: onDelete) { Image(systemName: "trash") }
-                .accessibilityLabel(t("quotes.deleteDraft"))
-                .disabled(sending)
-        }
-        if hasMenu {
-            Menu {
-                if allowed("withdraw") { Button(t("quotes.withdraw"), action: onWithdraw) }
-                if allowed("decline") { Button(t("quotes.markDeclined"), action: onDecline) }
-                if canUndo { Button(t("quotes.undoAcceptance"), action: onUndo) }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(width: 38, height: 38)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(t("quotes.moreActions"))
-            .disabled(sending)
-        }
+    var next: [LineAction] = []
+    var toBook = false
+    if canAct, let task = quote.task, !task.booked {
+        toBook = true
+        next.append(action("book", t("quotes.bookWork"), .book(task.id)))
     }
-
-    @ViewBuilder
-    private var nextSteps: some View {
-        if canAct, let task = quote.task, !task.booked {
-            step(t("quotes.bookWork")) { onBook(task.id) }
-        }
-        if canAct, status == QuoteStatus.accepted, let onAskForPayment {
-            step(t(canCharge ? "quotes.askForPayment" : "payments.recordAction"), onAskForPayment)
-        }
-        if status == QuoteStatus.draft, canAct, quote.allowed_actions.allows("send") {
-            // The amount rides on the button: this is the act the customer
-            // sees, and it binds a price.
-            step(sending ? t("quotes.sending") : t("quotes.sendFor", ["amount": money]), onSend)
-        }
-        if allowed("remind") {
-            step(t(sending ? "quotes.sending" : "quotes.remind"), onRemind)
-        } else if open, quote.reminded_at != nil {
-            Text(t("quotes.reminded"))
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted500)
-        }
-        if allowed("revise") {
-            step(t(open ? "quotes.change" : "quotes.quoteAgain"), onRevise)
-        }
+    if allowed("send") { next.append(action("send", t("quotes.sendFor", ["amount": money]), .send)) }
+    if allowed("remind") { next.append(action("remind", t("quotes.remind"), .remind)) }
+    if isAccepted, canAct, asksForPayment {
+        next.append(action("ask", t(canCharge ? "quotes.askForPayment" : "payments.recordAction"), .askForPayment))
     }
+    // Nobody presses "Change" next: only quoting again is a step of its own.
+    if allowed("revise"), !isOpen { next.append(action("revise", t("quotes.quoteAgain"), .revise)) }
 
-    private func step(_ label: String, _ action: @escaping @MainActor () -> Void) -> some View {
-        Button(label, action: action)
-            .buttonStyle(.secondary)
-            .controlSize(.small)
-            .disabled(sending)
-    }
+    var rest: [LineAction] = []
+    if allowed("revise"), isOpen { rest.append(action("revise", t("quotes.change"), .revise)) }
+    if allowed("edit") { rest.append(action("edit", t("quotes.editDraft"), .edit)) }
+    if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
+    if allowed("decline") { rest.append(action("decline", t("quotes.markDeclined"), .decline)) }
+    if canUndo { rest.append(action("undo", t("quotes.undoAcceptance"), .undo)) }
+    if allowed("delete") { rest.append(action("delete", t("quotes.deleteDraft"), .delete, isDestructive: true)) }
 
-    private func statusTint(_ status: String) -> Color {
-        switch status {
-        case QuoteStatus.accepted: return BrandColor.olive
-        case QuoteStatus.expired, QuoteStatus.declined, QuoteStatus.withdrawn: return BrandColor.muted500
-        default: return BrandColor.ink
-        }
+    var state = QuoteStatus.keys[status] ?? "quotes.statusDraft"
+    if isBooked { state = "quotes.booked" }
+    if isOpen, quote.reminded_at != nil, !allowed("remind") { state = "quotes.reminded" }
+
+    return MoneyLine(
+        id: quote.id,
+        rank: toBook ? 1 : quoteRank(status, isOpen: isOpen),
+        symbol: isBooked ? "calendar.badge.checkmark" : quoteSymbol(status),
+        tone: isAccepted ? .good : .plain,
+        title: t("quotes.lineFor", ["amount": money]),
+        detail: "\(t(state)), \(quote.description)",
+        main: next.first.map { first in
+            NextStep(label: isSending ? t("quotes.sending") : first.label, actions: [first], isBusy: isSending)
+        },
+        more: Array(next.dropFirst()) + rest
+    )
+}
+
+private func quoteRank(_ status: String, isOpen: Bool) -> Int {
+    if status == QuoteStatus.draft { return 3 }
+    return isOpen ? 4 : 5
+}
+
+private func quoteSymbol(_ status: String) -> String {
+    switch status {
+    case QuoteStatus.draft: return "doc.text"
+    case QuoteStatus.sent: return "clock"
+    case QuoteStatus.viewed: return "eye"
+    case QuoteStatus.accepted: return "checkmark.circle"
+    default: return "xmark.circle"
     }
 }

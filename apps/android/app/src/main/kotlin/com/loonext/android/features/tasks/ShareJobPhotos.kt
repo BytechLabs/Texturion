@@ -1,14 +1,13 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
@@ -37,6 +36,7 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.shareText
 
+private const val SEND = "send"
 private const val LINK = "link"
 private const val STOP = "stop"
 
@@ -44,8 +44,8 @@ private const val STOP = "stop"
  * #294, D222: gives the customer a page with the photos of their work.
  *
  * One press texts it to them. A task without a conversation has nobody to text, so it
- * gets the link alone, through the phone's own share sheet. The rest is behind the dots.
- * While a link is live the task says so, and the dots can turn it off.
+ * gets the link alone, through the phone's own share sheet. Once they have it, the
+ * button's place says so, and sending again is behind the dots with the rest.
  */
 @Composable
 internal fun ShareJobPhotos(task: TaskDetail, editor: TaskEditor, modifier: Modifier = Modifier) {
@@ -65,8 +65,24 @@ internal fun ShareJobPhotos(task: TaskDetail, editor: TaskEditor, modifier: Modi
         name != null -> t("contactsTasks.jobPhotosSendTo", "name" to name)
         else -> t("contactsTasks.jobPhotosSendToCustomer")
     }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (live != null) {
+            Icon(
+                Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(IconSize.Default),
+            )
+            Text(
+                t(
+                    "contactsTasks.jobPhotosExpiry",
+                    "when" to TimestampFormat.calendarDate(live.expires_at, LocalAppLocale.current),
+                ),
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f, fill = false).padding(start = 8.dp),
+            )
+        } else {
             SecondaryButton(
                 onClick = {
                     haptics.tap()
@@ -82,38 +98,36 @@ internal fun ShareJobPhotos(task: TaskDetail, editor: TaskEditor, modifier: Modi
                 )
                 Text(words, modifier = Modifier.padding(start = 6.dp))
             }
-            val rest = listOfNotNull(
-                RecordAction(LINK, "contactsTasks.jobPhotosShare", ActionGroup.STATE).takeIf { canText },
-                RecordAction(STOP, "contactsTasks.jobPhotosTurnOff", ActionGroup.STATE).takeIf { live != null },
-            )
-            if (rest.isNotEmpty()) {
-                Box {
-                    var open by remember { mutableStateOf(false) }
-                    IconButton(onClick = { open = true }, enabled = idle) {
-                        Icon(
-                            Icons.Outlined.MoreHoriz,
-                            contentDescription = t("contactsTasks.jobPhotosMore"),
-                            modifier = Modifier.size(IconSize.Default),
-                        )
-                    }
-                    RecordMenu(
-                        expanded = open,
-                        onDismiss = { open = false },
-                        actions = rest,
-                        onSelect = { action, _ -> if (action == LINK) share() else editor.stopSharingPhotos() },
+        }
+        // Without a customer to text, the button already is the link.
+        val rest = listOfNotNull(
+            RecordAction(SEND, "contactsTasks.jobPhotosSendToCustomer", ActionGroup.STATE).takeIf { canText && live != null },
+            RecordAction(LINK, "contactsTasks.jobPhotosShare", ActionGroup.STATE).takeIf { canText || live != null },
+            RecordAction(STOP, "contactsTasks.jobPhotosTurnOff", ActionGroup.STATE).takeIf { live != null },
+        )
+        if (rest.isNotEmpty()) {
+            Box {
+                var open by remember { mutableStateOf(false) }
+                IconButton(onClick = { open = true }, enabled = idle) {
+                    Icon(
+                        Icons.Outlined.MoreHoriz,
+                        contentDescription = t("contactsTasks.jobPhotosMore"),
+                        modifier = Modifier.size(IconSize.Default),
                     )
                 }
+                RecordMenu(
+                    expanded = open,
+                    onDismiss = { open = false },
+                    actions = rest,
+                    onSelect = { action, _ ->
+                        when (action) {
+                            SEND -> editor.sendPhotos()
+                            LINK -> share()
+                            else -> editor.stopSharingPhotos()
+                        }
+                    },
+                )
             }
-        }
-        if (live != null) {
-            Text(
-                t(
-                    "contactsTasks.jobPhotosExpiry",
-                    "when" to TimestampFormat.calendarDate(live.expires_at, LocalAppLocale.current),
-                ),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

@@ -239,12 +239,18 @@ struct FieldLabel: View {
 struct SectionHeader: View {
     let label: String
     var count: Int? = nil
+    /// Said at the far end of the line, such as what the rows add up to.
+    var note: String? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             SectionLabel(label)
             if let count, count > 0 {
                 CountPill(count)
+            }
+            if let note {
+                Spacer(minLength: 8)
+                SectionLabel(note)
             }
         }
         .padding(.horizontal, 6)

@@ -327,7 +327,7 @@ enum ContactsTasksStrings {
             "contactsTasks.jobPhotosSending": "Sending…",
             "contactsTasks.jobPhotosSent": "Photos sent.",
             "contactsTasks.jobPhotosShare": "Share link",
-            "contactsTasks.jobPhotosExpiry": "The photo link works until {when}.",
+            "contactsTasks.jobPhotosExpiry": "Shared until {when}",
             "contactsTasks.jobPhotosTurnOff": "Stop sharing",
             "contactsTasks.jobPhotosMore": "More ways to share",
             "contactsTasks.jobPhotosOff": "The photo link no longer opens.",
@@ -804,9 +804,6 @@ enum ContactsTasksStrings {
             "payments.previewLabel": "What the customer receives",
             "payments.sending": "Sending…",
             "payments.yourBusiness": "Your business",
-            "payments.goesOutAsText":
-                "Goes out as a text with a secure payment link. The money lands "
-                + "in your bank account. We take nothing on top.",
 
             // Priority and labels (#693)
             "contactsTasks.priority": "Priority",
@@ -1188,7 +1185,7 @@ enum ContactsTasksStrings {
             "contactsTasks.jobPhotosSending": "Envoi…",
             "contactsTasks.jobPhotosSent": "Photos envoyées.",
             "contactsTasks.jobPhotosShare": "Partager le lien",
-            "contactsTasks.jobPhotosExpiry": "Le lien vers les photos fonctionne jusqu'au {when}.",
+            "contactsTasks.jobPhotosExpiry": "Partagées jusqu'au {when}",
             "contactsTasks.jobPhotosTurnOff": "Arrêter le partage",
             "contactsTasks.jobPhotosMore": "Autres façons de partager",
             "contactsTasks.jobPhotosOff": "Le lien vers les photos ne s'ouvre plus.",
@@ -1667,9 +1664,6 @@ enum ContactsTasksStrings {
             "payments.previewLabel": "Ce que le client reçoit",
             "payments.sending": "Envoi…",
             "payments.yourBusiness": "Votre entreprise",
-            "payments.goesOutAsText":
-                "Envoyé par texto avec un lien de paiement sécurisé. L'argent se rend "
-                + "dans votre compte bancaire. Nous ne prenons rien de plus.",
 
             // Priority and labels (#693)
             "contactsTasks.priority": "Priorité",

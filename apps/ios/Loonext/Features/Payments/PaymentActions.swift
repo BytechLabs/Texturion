@@ -78,12 +78,27 @@ final class PaymentChanger {
     }
 }
 
-/// "Paid", and the ways somebody hands over money.
+/// "Paid in cash" and the other ways, as things to press.
+func paidWays(_ locale: String?, _ onPick: @escaping @MainActor (String) -> Void) -> [LineAction] {
+    let labels = [
+        "cash": "payments.paidCash",
+        "cheque": "payments.paidCheque",
+        "transfer": "payments.paidTransfer",
+        "other": "payments.paidOther",
+    ]
+    return paidByHand.map { way in
+        LineAction(
+            id: way,
+            label: AppStrings.translate(locale, labels[way] ?? "payments.paidOther"),
+            short: AppStrings.translate(locale, paidByKey(way) ?? "payments.byOther"),
+            onSelect: { onPick(way) }
+        )
+    }
+}
+
+/// The ways somebody hands over money, behind one button.
 struct MarkPaidMenu: View {
-    /// What the button says when it isn't "Paid".
-    var label: String?
-    /// Said by VoiceOver instead, where several rows have the button.
-    var spoken: String?
+    let label: String
     /// The one main button of its form.
     var isMain = false
     let onPick: @MainActor (String) -> Void
@@ -92,16 +107,12 @@ struct MarkPaidMenu: View {
 
     private var style: CapsuleButtonStyle { isMain ? .filled : .secondary }
 
-    private var title: String { label ?? AppStrings.translate(appLocale, "payments.markPaid") }
-
     var body: some View {
         Menu {
-            ForEach(paidByHand, id: \.self) { way in
-                Button(AppStrings.translate(appLocale, paidByKey(way) ?? "payments.byOther")) { onPick(way) }
-            }
+            LineActionButtons(actions: paidWays(appLocale, onPick), isShort: true)
         } label: {
             HStack(spacing: 6) {
-                Text(title)
+                Text(label)
                 Image(systemName: "chevron.down")
                     .font(.scaled(IconSize.small, weight: .medium))
                     .accessibilityHidden(true)
@@ -109,60 +120,92 @@ struct MarkPaidMenu: View {
         }
         .menuStyle(.button)
         .buttonStyle(style)
-        .accessibilityLabel(spoken ?? title)
     }
 }
 
-/// The buttons on one amount: a reminder, how they paid, and the way back.
-struct PaymentRowActions: View {
-    let request: PaymentRequest
-    let changer: PaymentChanger
+/// Who, what for and how much. Pressing it says what can be done about it (D239).
+struct MoneyRow: View {
+    let contact: String?
+    let detail: String
+    let amount: String
+    /// When it was asked for.
+    let since: String?
+    /// What has happened since, in place of the time.
+    let note: String?
+    let isBusy: Bool
+    let actions: [LineAction]
+
+    /// A morning's worth, until somebody asks for the rest.
+    static let shown = 3
+
+    var body: some View {
+        Menu {
+            LineActionButtons(actions: actions)
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let contact {
+                        Text(contact)
+                            .font(.golos(13, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                    }
+                    Text(detail)
+                        .font(.golos(13))
+                        .foregroundStyle(BrandColor.muted500)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 4)
+                money
+                Image(systemName: "ellipsis")
+                    .font(.scaled(IconSize.small))
+                    .foregroundStyle(BrandColor.muted500)
+                    .accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isBusy)
+    }
+
+    private var money: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(amount)
+                .font(.golos(13, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(BrandColor.ink)
+            Text(note ?? since.map { relativeTime($0) } ?? "")
+                .font(.golos(11))
+                .monospacedDigit()
+                .foregroundStyle(BrandColor.muted500)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// The name on a row, or the number for somebody without one.
+func moneyRowName(_ name: String?, _ phone: String?) -> String? {
+    if let name, !name.isBlank { return name }
+    guard let phone else { return nil }
+    return formatPhone(phone)
+}
+
+/// "Show all 9" under the first few.
+struct ShowAllButton: View {
+    let count: Int
+    let onPress: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
-    }
-
-    private var isReminding: Bool { changer.remindingId == request.id }
-
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) { buttons }
-            VStack(alignment: .leading, spacing: 4) { buttons }
-        }
-        .controlSize(.small)
-        .disabled(changer.busyId != nil)
-    }
-
-    @ViewBuilder
-    private var buttons: some View {
-        if request.can("remind") || isReminding {
-            Button(t(isReminding ? "quotes.sending" : "quotes.remind")) {
-                changer.settle(request, .remind, locale: appLocale)
-            }
+        RowDivider()
+        Button(AppStrings.translate(appLocale, "quotes.showAll", ["count": String(count)])) { onPress() }
             .buttonStyle(.secondary)
-        } else if request.can("mark_paid"), request.reminded_at != nil {
-            Text(t("quotes.reminded"))
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted500)
-        }
-        if request.can("mark_paid") {
-            MarkPaidMenu(
-                spoken: t(
-                    "payments.markPaidAria",
-                    ["amount": request.amountLabel(locale: appLocale), "description": request.description]
-                )
-            ) { way in
-                changer.settle(request, .paid(way), locale: appLocale)
-            }
-        }
-        if request.can("mark_unpaid") {
-            Button(t("payments.notPaid")) {
-                changer.settle(request, .unpaid, locale: appLocale)
-            }
-            .buttonStyle(.secondary)
-        }
+            .controlSize(.small)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
     }
 }
 
@@ -175,106 +218,60 @@ struct MoneyOwedSection: View {
     @Environment(\.appLocale) private var appLocale
     @State private var showsAll = false
 
-    private static let limit = 6
-
     private var rows: [PaymentRequest] {
-        showsAll ? owed.data : Array(owed.data.prefix(Self.limit))
-    }
-
-    private var total: String {
-        let amounts = owed.totals.map { $0.label(locale: appLocale) }.joined(separator: " + ")
-        return AppStrings.translate(appLocale, "payments.owedTotal", ["amount": amounts])
+        showsAll ? owed.data : Array(owed.data.prefix(MoneyRow.shown))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(
                 label: AppStrings.translate(appLocale, "payments.owedTitle"),
-                count: owed.total
+                note: owed.totals.map { $0.label(locale: appLocale) }.joined(separator: " + ")
             )
             PaperCard {
-                Text(total)
-                    .font(.golos(15, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                ForEach(rows) { row in
-                    RowDivider()
-                    MoneyOwedRow(request: row, changer: changer) {
-                        onOpenConversation(row.conversation_id)
-                    }
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, request in
+                    if index > 0 { RowDivider() }
+                    row(request)
                 }
                 if owed.data.count > rows.count {
-                    RowDivider()
-                    showAllButton
+                    ShowAllButton(count: owed.data.count) { showsAll = true }
                 }
             }
         }
     }
 
-    private var showAllButton: some View {
-        Button(
-            AppStrings.translate(appLocale, "quotes.showAll", ["count": String(owed.data.count)])
-        ) { showsAll = true }
-            .buttonStyle(.secondary)
-            .controlSize(.small)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-    }
-}
-
-private struct MoneyOwedRow: View {
-    let request: PaymentRequest
-    let changer: PaymentChanger?
-    let onTap: @MainActor () -> Void
-
-    @Environment(\.appLocale) private var appLocale
-
-    private var name: String? {
-        guard let contact = request.contact else { return nil }
-        if let name = contact.name, !name.isBlank { return name }
-        return formatPhone(contact.phone_e164)
+    private func row(_ request: PaymentRequest) -> some View {
+        MoneyRow(
+            contact: moneyRowName(request.contact?.name, request.contact?.phone_e164),
+            detail: request.description,
+            amount: request.amountLabel(locale: appLocale),
+            since: request.created_at,
+            note: note(request),
+            isBusy: changer?.busyId == request.id,
+            actions: actions(request)
+        )
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let name {
-                        Text(name)
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
-                            .lineLimit(1)
-                    }
-                    Text(request.description)
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted500)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(request.amountLabel(locale: appLocale))
-                        .font(.golos(13, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(BrandColor.ink)
-                    Text(relativeTime(request.created_at))
-                        .exactTime(request.created_at)
-                        .font(.golos(11))
-                        .monospacedDigit()
-                        .foregroundStyle(BrandColor.muted500)
-                }
-                .fixedSize(horizontal: true, vertical: false)
-            }
-            if let changer {
-                PaymentRowActions(request: request, changer: changer)
-            }
+    private func note(_ request: PaymentRequest) -> String? {
+        if changer?.remindingId == request.id { return AppStrings.translate(appLocale, "quotes.sending") }
+        guard request.reminded_at != nil, !request.can("remind") else { return nil }
+        return AppStrings.translate(appLocale, "quotes.reminded")
+    }
+
+    private func actions(_ request: PaymentRequest) -> [LineAction] {
+        let open = LineAction(id: "open", label: AppStrings.translate(appLocale, "payments.openConversation")) {
+            onOpenConversation(request.conversation_id)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .onTapGesture { onTap() }
+        guard let changer else { return [open] }
+        var all = [open]
+        if request.can("mark_paid") {
+            all += paidWays(appLocale) { changer.settle(request, .paid($0), locale: appLocale) }
+        }
+        if request.can("remind") {
+            all.append(LineAction(id: "remind", label: AppStrings.translate(appLocale, "quotes.remind")) {
+                changer.settle(request, .remind, locale: appLocale)
+            })
+        }
+        return all
     }
 }
