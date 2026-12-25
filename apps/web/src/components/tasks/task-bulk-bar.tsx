@@ -17,27 +17,27 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/i18n/provider";
-import type { MessageKey } from "@/i18n/provider";
 import { useTags } from "@/lib/api/tags";
 import { useBulkTasks } from "@/lib/api/tasks";
 import type { BulkTasksBody } from "@/lib/api/tasks";
 import { useActiveMembers } from "@/lib/api/team";
 import type { Task } from "@/lib/api/types";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
+import type { BulkDone } from "@/lib/inbox/bulk-selection";
 import { bulkResultMessage } from "@/lib/inbox/bulk-selection";
 
 import { MAX_ASSIGNEES, toggleAssignee } from "./task-assignees";
 import { PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
 
-const BULK_VERBS = {
-  mark_done: "tasks.bulkVerbMarkedDone",
-  mark_undone: "tasks.bulkVerbMarkedNotDone",
-  assign: "tasks.bulkVerbAssigned",
-  delete: "tasks.bulkVerbDeleted",
-  set_priority: "tasks.bulkVerbUpdated",
-  add_label: "tasks.bulkVerbUpdated",
-  remove_label: "tasks.bulkVerbUpdated",
-} as const satisfies Record<BulkTasksBody["action"], MessageKey>;
+const BULK_DONE: Record<BulkTasksBody["action"], BulkDone> = {
+  mark_done: { one: "tasks.bulkMarkedDoneOne", many: "tasks.bulkMarkedDoneMany" },
+  mark_undone: { one: "tasks.bulkMarkedNotDoneOne", many: "tasks.bulkMarkedNotDoneMany" },
+  assign: { one: "tasks.bulkAssignedOne", many: "tasks.bulkAssignedMany" },
+  delete: { one: "tasks.bulkDeletedOne", many: "tasks.bulkDeletedMany" },
+  set_priority: { one: "tasks.bulkPrioritySetOne", many: "tasks.bulkPrioritySetMany" },
+  add_label: { one: "tasks.bulkLabelAddedOne", many: "tasks.bulkLabelAddedMany" },
+  remove_label: { one: "tasks.bulkLabelRemovedOne", many: "tasks.bulkLabelRemovedMany" },
+};
 
 /**
  * Pick people, then add them. Assigning here ADDS to each task's crew and takes
@@ -135,8 +135,7 @@ export function TaskBulkBar({
   function run(body: Omit<BulkTasksBody, "ids" | "filter">) {
     bulk.mutate({ ...body, ids: [...selection] }, {
       onSuccess: (result) => {
-        const noun = { one: t("tasks.bulkNounOne"), many: t("tasks.bulkNounMany") };
-        toast.success(bulkResultMessage(t(BULK_VERBS[body.action]), result, noun, t));
+        toast.success(bulkResultMessage(BULK_DONE[body.action], result, t));
         onSelectionChange(null);
       },
       onError: () => toast.error(t("tasks.bulkFailed")),

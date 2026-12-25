@@ -119,31 +119,17 @@ fun BulkSelection.idsOrNull(): List<String>? = when (this) {
  * difference is exactly what #275 says must not be swallowed.
  */
 fun bulkResultMessage(
-    verb: String,
-    verbMany: String? = null,
+    /** Catalogue keys for one thing done, and for any other number of them. */
+    one: String,
+    many: String,
     applied: Int,
     failed: Int,
     matched: Int,
     capped: Boolean,
-    /** #478: what was acted on. Defaulted so every existing call is unchanged. */
-    nounOne: String? = null,
-    nounMany: String? = null,
     locale: String = MessageLocale.EN,
 ): String {
-    val one = nounOne ?: AppStrings.translate(locale, "inbox.bulkNounOne")
-    val many = nounMany ?: AppStrings.translate(locale, "inbox.bulkNounMany")
-    val thing = if (applied == 1) one else many
-    val chosenVerb = if (applied == 1) verb else (verbMany ?: verb)
     val message = StringBuilder(
-        AppStrings.translate(
-            locale,
-            "inbox.bulkResultApplied",
-            mapOf(
-                "verb" to chosenVerb,
-                "count" to "$applied",
-                "thing" to thing,
-            ),
-        ),
+        AppStrings.translate(locale, if (applied == 1) one else many, mapOf("count" to "$applied")),
     )
     // The cap is where "it worked" and "it finished" are different answers, so
     // the remainder is named rather than left to be discovered.
