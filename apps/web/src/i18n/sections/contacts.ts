@@ -57,11 +57,11 @@ export const contactsEn = {
   // ── Consent ─────────────────────────────────────────────────────────────
   consentGroup: "Consent",
   consentTextedFirst: "Texted you first",
-  consentTextedFirstOn: "Texted you first · {date}",
+  consentTextedFirstOn: "Texted you first, {date}",
   consentCalledFirst: "Called you first",
-  consentCalledFirstOn: "Called you first · {date}",
+  consentCalledFirstOn: "Called you first, {date}",
   consentRecordedBy: "Consent recorded by {name}",
-  consentRecordedByOn: "Consent recorded by {name} · {date}",
+  consentRecordedByOn: "Consent recorded by {name}, {date}",
   consentNone: "No consent recorded yet",
   aTeammate: "a teammate",
   optedOut: "Opted out",
@@ -105,8 +105,8 @@ export const contactsEn = {
 
   // ── Where this customer came from ───────────────────────────────────────
   leadSourceGroup: "Where they came from",
-  sourceFromLine: "· the number they called",
-  sourceSaidSo: "· somebody said so",
+  sourceFromLine: "the number they called",
+  sourceSaidSo: "somebody said so",
   /** #726: the source's own value while nobody has asked. */
   sourceNotAsked: "Not asked yet. Ask them how they heard about you.",
   addLeadSource: "Add a source",
@@ -379,7 +379,7 @@ export const contactsEn = {
   vcardErrorsHeading: "These rows couldn't be imported:",
   vcardCardRow: "Card {row}:",
   vcardCardsTitle: "What's on these cards?",
-  vcardCardsCount: "{file} · {cards} cards.",
+  vcardCardsCount: "{file}, {cards} cards.",
   vcardUnreadOne: "One thing on them isn't a name or a number.",
   vcardUnreadMany: "{count} things on them aren't names or numbers.",
   vcardNoGuess:
@@ -440,7 +440,7 @@ export const contactsEn = {
   csvUnreadable: "Couldn't read that file. Save it as a CSV and retry.",
   csvColumnsTitle: "What's in your columns?",
   csvColumnsBlurb:
-    "{file} · {rows} rows · {answered} of {columns} columns answered. Nothing " +
+    "{file}, {rows} rows, {answered} of {columns} columns answered. Nothing " +
     "gets skipped unless you say so: a do-not-text column we drop by mistake " +
     "texts somebody who asked you to stop.",
   unrecognisedOne: "One column we don't recognise",
@@ -487,7 +487,7 @@ export const contactsEn = {
   previewTitle: "Check before importing",
   previewWillImport: "{count} will import",
   previewOptedOut: " ({count} marked opted out)",
-  previewSkipped: " · {count} will be skipped",
+  previewSkipped: ", {count} will be skipped",
   previewDedupeNote:
     ". Existing contacts with the same number are updated, not duplicated.",
   resultImportsOptedOut: "Imports, opted out",
@@ -534,11 +534,11 @@ export const contactsFr: Translated<typeof contactsEn> = {
   // ── Consentement ────────────────────────────────────────────────────────
   consentGroup: "Consentement",
   consentTextedFirst: "Vous a écrit en premier",
-  consentTextedFirstOn: "Vous a écrit en premier · {date}",
+  consentTextedFirstOn: "Vous a écrit en premier, {date}",
   consentCalledFirst: "Vous a appelé en premier",
-  consentCalledFirstOn: "Vous a appelé en premier · {date}",
+  consentCalledFirstOn: "Vous a appelé en premier, {date}",
   consentRecordedBy: "Consentement enregistré par {name}",
-  consentRecordedByOn: "Consentement enregistré par {name} · {date}",
+  consentRecordedByOn: "Consentement enregistré par {name}, {date}",
   consentNone: "Aucun consentement enregistré",
   aTeammate: "un membre de l'équipe",
   optedOut: "Désabonné",
@@ -583,8 +583,8 @@ export const contactsFr: Translated<typeof contactsEn> = {
 
   // ── D'où vient ce client ────────────────────────────────────────────────
   leadSourceGroup: "D'où il vient",
-  sourceFromLine: "· la ligne composée",
-  sourceSaidSo: "· quelqu'un l'a indiqué",
+  sourceFromLine: "la ligne composée",
+  sourceSaidSo: "quelqu'un l'a indiqué",
   sourceNotAsked: "Pas encore demandé. Demandez-lui comment il vous a connu.",
   addLeadSource: "Ajouter une source",
   dontKnow: "Je ne sais pas",
@@ -875,7 +875,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   vcardErrorsHeading: "Ces lignes n'ont pas pu être importées :",
   vcardCardRow: "Fiche {row} :",
   vcardCardsTitle: "Qu'y a-t-il sur ces fiches ?",
-  vcardCardsCount: "{file} · {cards} fiches.",
+  vcardCardsCount: "{file}, {cards} fiches.",
   vcardUnreadOne: "Un élément n'est ni un nom ni un numéro.",
   vcardUnreadMany: "{count} éléments ne sont ni des noms ni des numéros.",
   vcardNoGuess:
@@ -941,7 +941,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
     "Impossible de lire ce fichier. Enregistrez-le en CSV et réessayez.",
   csvColumnsTitle: "Qu'y a-t-il dans vos colonnes ?",
   csvColumnsBlurb:
-    "{file} · {rows} lignes · {answered} colonnes sur {columns} répondues. Rien " +
+    "{file}, {rows} lignes, {answered} colonnes sur {columns} répondues. Rien " +
     "n'est ignoré sans que vous le disiez : une colonne « ne pas texter » que " +
     "nous écartons par erreur, c'est un texto à quelqu'un qui vous a demandé " +
     "d'arrêter.",
@@ -996,7 +996,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   previewTitle: "Vérifiez avant d'importer",
   previewWillImport: "{count} seront importés",
   previewOptedOut: " ({count} marqués désabonnés)",
-  previewSkipped: " · {count} seront ignorés",
+  previewSkipped: ", {count} seront ignorés",
   previewDedupeNote:
     ". Les clients existants ayant le même numéro sont mis à jour, pas dupliqués.",
   resultImportsOptedOut: "Importé, désabonné",

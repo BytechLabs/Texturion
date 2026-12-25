@@ -120,7 +120,7 @@ function OngoingCallRow({
   } else if (phase === "outbound") {
     callControls = (
       <span>
-        {t("shell.outgoingCall")} · <LiveOngoingDuration since={since} />
+        {t("shell.outgoingCall")}, <LiveOngoingDuration since={since} />
       </span>
     );
   } else {
@@ -128,8 +128,7 @@ function OngoingCallRow({
       <span className="min-w-0 truncate">
         {t("shell.withMember", {
           name: memberName ?? t("shell.aTeammate"),
-        })}{" "}
-        ·{" "}
+        })},{" "}
         <LiveOngoingDuration since={since} />
       </span>
     );

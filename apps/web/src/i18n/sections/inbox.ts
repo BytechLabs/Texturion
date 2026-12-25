@@ -327,7 +327,7 @@ export const inboxEn = {
   forYouSearchAria: "Search",
   forYouWhyOverdueTask: "Overdue task",
   forYouWhyOverdueSince: "Overdue since {when}",
-  forYouWhyFollowUpNote: "{note} · asked {when}",
+  forYouWhyFollowUpNote: "{note}, asked {when}",
   forYouWhyNoReply: "No reply since {when}",
   forYouTeammateVisit: "{name} is booked {when}",
   forYouCompleteTaskAria: "Complete task: {title}",
@@ -339,7 +339,7 @@ export const inboxEn = {
   forYouRecentCalls: "Recent calls",
   forYouViewAllCalls: "View all calls",
   forYouOverflowShowing: "Showing {shown} of ",
-  forYouOverflowLabel: " · {label}",
+  forYouOverflowLabel: ", {label}",
   forYouOverflowUnassignedConversations:
     "unassigned conversations in the inbox",
   forYouOverflowAllTasks: "all tasks",
@@ -397,7 +397,7 @@ export const inboxEn = {
 
   // --- Where the customers came from (lead-sources-card.tsx) ----------------
   leadSourcesTitle: "Where your customers come from",
-  leadSourcesBreakdown: "New customers {new} · Returning customers {returning} · Your outreach {outreach}",
+  leadSourcesBreakdown: "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
   leadSourcesLeading:
     "Most of the work you can account for came from {name}, {count} of {total}.",
   leadSourcesMore: "{count} more",
@@ -409,8 +409,8 @@ export const inboxEn = {
   /** The same channel INSIDE the headline sentence, where a capital reads wrong. */
   leadSourcesWebsiteInline: "your website",
   leadSourcesUnknown: "Don't know",
-  leadSourcesFooterOne: "Last 30 days · {count} conversation",
-  leadSourcesFooterMany: "Last 30 days · {count} conversations",
+  leadSourcesFooterOne: "Last 30 days, {count} conversation",
+  leadSourcesFooterMany: "Last 30 days, {count} conversations",
 
   // --- The quote pipeline (pipeline-card.tsx) -------------------------------
   pipelineTitle: "Quotes",
@@ -447,7 +447,7 @@ export const inboxEn = {
   responseArcDown: "Down from {previous} when you started",
   responseArcUp: "Up from {previous} when you started",
   responseBaselineCollecting: "Gathering a baseline. {answered} of {required} leads answered.",
-  responseMissedCallers: "Missed callers {total} · Reached {reached} · Waiting for a reply {unreached}",
+  responseMissedCallers: "Missed callers: {total}. Reached: {reached}. Waiting for a reply: {unreached}.",
   responseNoArcTooNew:
     "Your starting point lands once you have been here a fortnight",
   responseNoArcNoLeads:
@@ -460,8 +460,8 @@ export const inboxEn = {
   responseSlowest: "Slowest 10% of answers",
   responseDuringHours: "During hours ({count})",
   responseAfterHours: "After hours ({count})",
-  responseByNumber: "{number} · {count} unanswered",
-  responseByMember: "{name} · {count} answered",
+  responseByNumber: "{number}, {count} unanswered",
+  responseByMember: "{name}, {count} answered",
   responseMemberFallback: "Member",
   responseSplitTruncated:
     "The hours split covers your most recent {limit} leads; the numbers above " +
@@ -493,7 +493,7 @@ export const inboxEn = {
   satisfactionAsked: "Asked",
   satisfactionAskedValue: "{count} in {days} days",
   satisfactionMemberFallback: "Member",
-  satisfactionByMember: "{name} · {count} answered",
+  satisfactionByMember: "{name}, {count} answered",
   satisfactionTruncated: "Showing the most recent {count} ratings.",
 
   // --- The waiting room (while-you-wait.tsx) --------------------------------
@@ -845,7 +845,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouSearchAria: "Rechercher",
   forYouWhyOverdueTask: "Tâche en retard",
   forYouWhyOverdueSince: "En retard, échéance {when}",
-  forYouWhyFollowUpNote: "{note} · demandé {when}",
+  forYouWhyFollowUpNote: "{note}, demandé {when}",
   forYouWhyNoReply: "Aucune réponse depuis {when}",
   forYouTeammateVisit: "{name} y va {when}",
   forYouCompleteTaskAria: "Terminer la tâche : {title}",
@@ -857,7 +857,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouRecentCalls: "Appels récents",
   forYouViewAllCalls: "Voir tous les appels",
   forYouOverflowShowing: "Affichage de {shown} sur ",
-  forYouOverflowLabel: " · {label}",
+  forYouOverflowLabel: ", {label}",
   forYouOverflowUnassignedConversations:
     "conversations non assignées dans la boîte de réception",
   forYouOverflowAllTasks: "toutes les tâches",
@@ -916,7 +916,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Where the customers came from -----------------------------------------
   leadSourcesTitle: "D'où viennent vos clients",
-  leadSourcesBreakdown: "Nouveaux clients {new} · Clients de retour {returning} · Vos prises de contact {outreach}",
+  leadSourcesBreakdown: "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
   leadSourcesLeading:
     "La majorité du travail que vous pouvez attribuer vient de {name}, " +
     "{count} sur {total}.",
@@ -927,8 +927,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   leadSourcesWebsite: "Votre site web",
   leadSourcesWebsiteInline: "votre site web",
   leadSourcesUnknown: "Inconnue",
-  leadSourcesFooterOne: "30 derniers jours · {count} conversation",
-  leadSourcesFooterMany: "30 derniers jours · {count} conversations",
+  leadSourcesFooterOne: "30 derniers jours, {count} conversation",
+  leadSourcesFooterMany: "30 derniers jours, {count} conversations",
 
   // --- The quote pipeline ----------------------------------------------------
   pipelineTitle: "Devis",
@@ -963,7 +963,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   responseArcDown: "En baisse depuis {previous} à vos débuts",
   responseArcUp: "En hausse depuis {previous} à vos débuts",
   responseBaselineCollecting: "Collecte des données de référence. {answered} demandes sur {required} ont reçu une réponse.",
-  responseMissedCallers: "Appels manqués de {total} personnes · {reached} jointes · {unreached} sans réponse",
+  responseMissedCallers: "Appels manqués de {total} personnes, {reached} jointes, {unreached} sans réponse",
   responseNoArcTooNew:
     "Votre point de départ sera établi après deux semaines ici",
   responseNoArcNoLeads:
@@ -977,8 +977,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   responseSlowest: "Les 10 % de réponses les plus lentes",
   responseDuringHours: "Pendant les heures ({count})",
   responseAfterHours: "Hors des heures ({count})",
-  responseByNumber: "{number} · {count} sans réponse",
-  responseByMember: "{name} · {count} avec réponse",
+  responseByNumber: "{number}, {count} sans réponse",
+  responseByMember: "{name}, {count} avec réponse",
   responseMemberFallback: "Membre",
   responseSplitTruncated:
     "La répartition par heures couvre vos {limit} clients potentiels les plus " +
@@ -1006,7 +1006,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   satisfactionAsked: "Demandées",
   satisfactionAskedValue: "{count} en {days} jours",
   satisfactionMemberFallback: "Membre",
-  satisfactionByMember: "{name} · {count} avec réponse",
+  satisfactionByMember: "{name}, {count} avec réponse",
   satisfactionTruncated: "Affichage des {count} évaluations les plus récentes.",
 
   // --- The waiting room ------------------------------------------------------

@@ -111,7 +111,7 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
         title={<h1 className="text-xl font-semibold">{who}</h1>}
         meta={
           <p className="text-sm text-muted-foreground">
-            {outcomeLine(row, t)} ·{" "}
+            {outcomeLine(row, t)},{" "}
             <Timestamp at={row.started_at} style="long" />
           </p>
         }

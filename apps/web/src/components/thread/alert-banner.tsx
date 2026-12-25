@@ -102,7 +102,7 @@ export function AlertBanner({
         {say(ALERT_BANNER_COPY.waiting)}
         {pagedName && paged !== viewerId ? (
           <span className="text-app-muted-2">
-            {" · "}
+            {", "}
             {t("thread.alertPagedFirst", { name: pagedName })}
           </span>
         ) : null}

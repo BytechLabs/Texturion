@@ -87,7 +87,7 @@ describe("PinnedStack (#716)", () => {
 
   it("shows the pin count with previews behind the disclosure", () => {
     const html = stack(pins);
-    expect(html).toContain("Pinned · 2");
+    expect(html).toContain("Pinned (2)");
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain("Gate code 4821");
     expect(html).not.toContain("Dog is friendly");

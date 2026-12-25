@@ -100,7 +100,7 @@ struct ContactPanelSheet: View {
                     .id("\(detail.contact_id)|name")
                     CopyablePhoneNumber(
                         number: detail.contact.phone_e164,
-                        label: contact?.opted_out == true ? "\(phone) · \(optedOut)" : phone
+                        label: contact?.opted_out == true ? "\(phone), \(optedOut)" : phone
                     )
                         .font(.golos(13))
                         .monospacedDigit()
