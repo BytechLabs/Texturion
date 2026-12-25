@@ -253,6 +253,13 @@ const nextConfig: NextConfig = {
         destination: "/inbox/:id",
         permanent: false,
       },
+      {
+        // Profile and Account are one page. Redirected here because this keeps
+        // the calendar sign-in's answer, which arrives in the query.
+        source: "/settings/profile",
+        destination: "/settings/account",
+        permanent: false,
+      },
     ];
   },
 };

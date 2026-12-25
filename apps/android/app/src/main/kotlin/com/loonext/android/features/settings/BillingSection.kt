@@ -349,7 +349,7 @@ private fun PortalButton(
  * the cancel button IS a step, and it makes leaving cost two taps where the
  * "Change card or see invoices" button directly above costs one. Only the optional
  * question folds ([ReasonQuestion]), which brings the exit closer. Do not copy the
- * collapse out of DeleteAccountCard into this file. The two are opposite cases.
+ * pause out of DeleteAccountRow into this file. The two are opposite cases.
  * Deleting an account cannot be undone, so a deliberate pause is a kindness
  * there; a subscription can be restarted in a minute, and the same pause here
  * is the thing the rule forbids.

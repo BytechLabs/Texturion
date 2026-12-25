@@ -11,7 +11,7 @@ final class SettingsGroupsTests: XCTestCase {
         ("messages", ["hours", "templates"]),
         ("phone", ["numbers", "calling", "blockedNumbers"]),
         ("billing", ["usage", "billing", "payments"]),
-        ("you", ["notifications", "profile", "account", "devices"]),
+        ("you", ["notifications", "account", "devices"]),
         ("developers", ["webhooks", "apiKeys"]),
         ("support", ["history", "help", "whatsNew"]),
     ]

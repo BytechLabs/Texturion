@@ -1,31 +1,22 @@
 "use client";
 
-import { CalendarSync, ChevronDown, Rss } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { useId, useState } from "react";
 import { roleHasCapability } from "@loonext/shared";
 
-import { CalendarConnectionsCard } from "@/components/settings/calendar-connections-card";
+import {
+  CalendarConnectionsCard,
+  hasCalendarConnections,
+} from "@/components/settings/calendar-connections-card";
 import { CalendarFeedCard } from "@/components/settings/calendar-feed-card";
 import { SettingsCard } from "@/components/settings/section";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
-import { useCalendarConnections } from "@/lib/api/calendar";
+import { useCalendarConnections, useCalendarFeed } from "@/lib/api/calendar";
 import { useActiveCompany } from "@/lib/company/provider";
+import { cn } from "@/lib/utils";
 
-/**
- * #744 — one Calendar section, with the choice up front.
- *
- * ## Evaluation
- *
- * Settings used to show "Two-way calendar sync" and "Your schedule in your
- * calendar" as two unrelated cards, with nothing saying which to use.
- *
- * ## Constraints
- *
- * *Chunking* — two options, each a heading plus one sentence on what it does
- * and when to pick it. The detail of each lives inside its own option.
- *
- * *Zen of Clarity* — once a calendar is connected the read-only link is an
- * alternative, not a second thing to set up, so it collapses.
- */
+/** Your tasks in the calendar you already use (#744). Bookkeepers have no tasks. */
 export function CalendarSection() {
   const { role } = useActiveCompany();
   if (!roleHasCapability(role, "conversations.read")) return null;
@@ -35,9 +26,6 @@ export function CalendarSection() {
 function CalendarSettings() {
   const t = useT();
   const view = useCalendarConnections();
-  const connected = (view.data?.connections ?? []).some(
-    (connection) => connection.status === "active",
-  );
 
   return (
     <SettingsCard
@@ -45,53 +33,43 @@ function CalendarSettings() {
       title={t("calendarFeed.sectionTitle")}
       description={t("calendarFeed.sectionDescription")}
     >
-      <div className="space-y-6">
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <h3 className="flex items-center gap-2 font-medium">
-              <CalendarSync className="size-4 shrink-0" aria-hidden />
-              {t("calendarFeed.twoWayOptionTitle")}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {t("calendarFeed.twoWayOptionPitch")}
-            </p>
-          </div>
-          <CalendarConnectionsCard />
-        </div>
-
-        <div className="border-t border-border-subtle pt-6">
-          {connected ? (
-            <details className="group">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-primary">
-                <ChevronDown
-                  className="size-4 shrink-0 transition-transform group-open:rotate-180"
-                  aria-hidden
-                />
-                {t("calendarFeed.subscribeAlternative")}
-              </summary>
-              <div className="space-y-3 pt-3">
-                <p className="text-sm text-muted-foreground">
-                  {t("calendarFeed.subscribeOptionPitch")}
-                </p>
-                <CalendarFeedCard />
-              </div>
-            </details>
-          ) : (
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <h3 className="flex items-center gap-2 font-medium">
-                  <Rss className="size-4 shrink-0" aria-hidden />
-                  {t("calendarFeed.subscribeOptionTitle")}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t("calendarFeed.subscribeOptionPitch")}
-                </p>
-              </div>
-              <CalendarFeedCard />
-            </div>
-          )}
-        </div>
+      <div className="space-y-4">
+        <CalendarConnectionsCard />
+        {!view.isLoading &&
+          (hasCalendarConnections(view) ? <CalendarLinkInstead /> : <CalendarFeedCard />)}
       </div>
     </SettingsCard>
+  );
+}
+
+/** The link is the second choice where a calendar can be connected, unless it's already in use. */
+function CalendarLinkInstead() {
+  const t = useT();
+  const id = useId();
+  const isUsed = useCalendarFeed().data?.active === true;
+  const [open, setOpen] = useState(false);
+  const isShown = isUsed || open;
+
+  return (
+    <>
+      {!isUsed && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+        >
+          {t("calendarFeed.useLink")}
+          <ChevronDown
+            className={cn("transition-transform duration-150", open && "rotate-180")}
+            aria-hidden
+          />
+        </Button>
+      )}
+      <div id={id} hidden={!isShown}>
+        {isShown && <CalendarFeedCard />}
+      </div>
+    </>
   );
 }

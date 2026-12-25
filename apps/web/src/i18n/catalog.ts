@@ -59,6 +59,7 @@ import { miscEn, miscFr } from "./sections/misc";
 import { onboardingEn, onboardingFr } from "./sections/onboarding";
 import { settingsEn, settingsFr } from "./sections/settings";
 import { settingsMoreEn, settingsMoreFr } from "./sections/settingsMore";
+import { accountEn, accountFr } from "./sections/account";
 import { activityEn, activityFr } from "./sections/activity";
 import { apiKeysEn, apiKeysFr } from "./sections/apiKeys";
 import { blockedNumbersEn, blockedNumbersFr } from "./sections/blockedNumbers";
@@ -355,6 +356,7 @@ export const EN = {
   webhooks: webhooksEn,
   apiKeys: apiKeysEn,
   blockedNumbers: blockedNumbersEn,
+  account: accountEn,
   activity: activityEn,
   recordMenu: recordMenuEn,
   calendarFeed: calendarFeedEn,
@@ -388,6 +390,7 @@ export const FR_CA: Catalog = {
   webhooks: webhooksFr,
   apiKeys: apiKeysFr,
   blockedNumbers: blockedNumbersFr,
+  account: accountFr,
   activity: activityFr,
   recordMenu: recordMenuFr,
   calendarFeed: calendarFeedFr,
