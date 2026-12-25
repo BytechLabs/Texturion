@@ -1,8 +1,7 @@
 import SwiftUI
 
-// #716: pins as one collapsed row, and Lou's catch-up as one line above the
-// composer. Neither stacks chrome above the first message: the pins are one row
-// until opened, and the catch-up offer sits beside the input.
+// #716: pins as one row, and Lou's catch-up as one line above the composer.
+// Neither stacks chrome above the first message.
 
 // MARK: - Rules
 
@@ -74,14 +73,16 @@ enum CatchUpAnswerStore {
 
 // MARK: - Pinned stack
 
-/// Remembers whether each conversation's pin list was left open.
+/// What somebody pinned, said in full words on one line (D241): an address, a gate
+/// code. Pressing it goes to the message. With several, the newest shows and the rest
+/// open under it, which each conversation remembers.
 @MainActor
 struct PinnedStack: View {
     let conversationId: String
     let pinned: [Message]
     let onJump: @MainActor (String) -> Void
 
-    @State private var expanded: Bool
+    @State private var isOpen: Bool
     @Environment(\.appLocale) private var appLocale
 
     init(
@@ -92,101 +93,77 @@ struct PinnedStack: View {
         self.conversationId = conversationId
         self.pinned = pinned
         self.onJump = onJump
-        _expanded = State(initialValue: PinsOpenStore.read(conversationId))
+        _isOpen = State(initialValue: PinsOpenStore.read(conversationId))
     }
 
-    /// A media-only pinned message is named by what it carries, not "Photo".
-    private func pinnedPreview(_ message: Message) -> String {
-        guard message.body.isBlank else { return message.body }
-        let kinds = message.attachments.map { MediaKind.of($0.content_type) }
-        guard !kinds.isEmpty else { return message.body }
-        return attachmentLabel(
-            kind: sharedMediaKind(kinds) ?? .file,
-            count: kinds.count
-        )
-    }
+    private var hasSeveral: Bool { pinned.count > 1 }
 
     var body: some View {
         if let newest = pinned.first {
-            let multiple = pinned.count > 1
-            let countLabel = AppStrings.translate(
-                appLocale, "thread.pinnedCount", ["count": String(pinned.count)]
-            )
             VStack(spacing: 0) {
-                Button {
-                    if multiple {
-                        withAnimation { expanded.toggle() }
-                        PinsOpenStore.write(expanded, conversationId: conversationId)
-                    } else {
-                        onJump(newest.id)
-                    }
-                } label: {
-                    pinCount(countLabel, multiple: multiple)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(
-                    multiple ? countLabel : AppStrings.translate(appLocale, "thread.pinnedJump")
-                )
-                .accessibilityHint(
-                    multiple ? AppStrings.translate(
-                        appLocale,
-                        expanded ? "thread.collapsePinned" : "thread.expandPinned"
-                    ) : pinnedPreview(newest)
-                )
-
-                if multiple && expanded {
+                row(newest)
+                if hasSeveral && isOpen {
                     ScrollView {
                         VStack(spacing: 0) {
-                            ForEach(pinned, id: \.id) { message in
-                                Button {
-                                    onJump(message.id)
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        Text(pinnedPreview(message))
-                                            .font(.golos(12.5))
-                                            .foregroundStyle(BrandColor.ink)
-                                            .lineLimit(1)
-                                        Spacer()
-                                        Text(bubbleTime(message.created_at))
-                                            .font(.golos(10.5))
-                                            .foregroundStyle(BrandColor.muted400)
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
+                            ForEach(pinned.dropFirst(), id: \.id) { row($0) }
                         }
                     }
-                    .frame(height: min(CGFloat(pinned.count) * 44, 176))
+                    .frame(maxHeight: 144)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 4)
+            .background(BrandColor.paper)
         }
     }
 
-    private func pinCount(_ label: String, multiple: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "pin.fill")
-                .font(.scaled(IconSize.small))
-                .foregroundStyle(BrandColor.muted700)
-            Text(label)
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.muted900)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            if multiple {
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted700)
+    private func row(_ message: Message) -> some View {
+        HStack(spacing: 0) {
+            Button { onJump(message.id) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "pin")
+                        .font(.scaled(IconSize.small))
+                        .foregroundStyle(BrandColor.muted500)
+                        .accessibilityHidden(true)
+                    Text(noteSnippet(message, locale: appLocale))
+                        .font(.golos(15))
+                        .foregroundStyle(BrandColor.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !hasSeveral {
+                        Image(systemName: "chevron.right")
+                            .font(.scaled(IconSize.small, weight: .medium))
+                            .foregroundStyle(BrandColor.muted500)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, hasSeveral ? 0 : 16)
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint(AppStrings.translate(appLocale, "thread.pinnedJump"))
+            if hasSeveral && message.id == pinned.first?.id { fold }
         }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+    }
+
+    private var fold: some View {
+        Button {
+            withAnimation { isOpen.toggle() }
+            PinsOpenStore.write(isOpen, conversationId: conversationId)
+        } label: {
+            Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                .font(.scaled(IconSize.small, weight: .medium))
+                .foregroundStyle(BrandColor.muted500)
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            isOpen
+                ? AppStrings.translate(appLocale, "thread.collapsePinned")
+                : AppStrings.translate(appLocale, "thread.pinnedCount", ["count": String(pinned.count)])
+        )
     }
 }
 

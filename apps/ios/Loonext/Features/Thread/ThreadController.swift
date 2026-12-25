@@ -34,7 +34,7 @@ final class ThreadController {
     /// The contact-field writes reuse the contacts feature's tested mutation
     /// (explicit-null clears) rather than growing a duplicate here.
     private let contacts: ContactMutations
-    private let companyId: String
+    let companyId: String
     /// Read by the make-a-task sheet so a new task defaults to its creator.
     let meUserId: String
 
@@ -108,7 +108,6 @@ final class ThreadController {
     @ObservationIgnored private var blockedSenderRevision = 0
     private(set) var company: CompanyView?
     private(set) var usage: Usage?
-    var filter = ThreadFilter()
     private(set) var notice: ThreadNotice?
 
     /// Bumps when an inbound message lands while this thread is open.
@@ -117,7 +116,7 @@ final class ThreadController {
     /// #607: bumps when a payment on THIS thread is paid, refunded or disputed.
     ///
     /// A TICK RATHER THAN THE PAYMENT ITSELF. The strip above the composer is
-    /// `ThreadPaymentsPane` and it owns the list it renders; a copy of that list
+    /// `ThreadPaymentsHost` and it owns the list it renders; a copy of that list
     /// here would be a second answer to "what is this thread owed", and the one
     /// nobody refetched would be the one on screen. So this carries no payment
     /// state at all — it is the routing hint, forwarded, and the pane turns it
@@ -130,7 +129,7 @@ final class ThreadController {
     private(set) var paymentChangedTick = 0
     private(set) var quoteChangedTick = 0
 
-    /// Goes up when a task of this conversation changes, so On my way can look again.
+    /// Goes up when a task of this conversation changes: a booked one ends its quote's offer to book it.
     private(set) var taskChangedTick = 0
 
     // MARK: Contact-panel state — loaded lazily when the sheet opens.
@@ -138,11 +137,26 @@ final class ThreadController {
     /// Prior conversations with this contact (current thread excluded).
     private(set) var otherConversations: LoadState<[ConversationListItem]>?
 
-    /// The conversation's task checklist (T5.2).
+    /// The conversation's tasks, open and done.
     private(set) var conversationTasks: LoadState<[TaskItem]>?
 
+    private var loadedNotes: [Message] = []
+
+    /// The crew's notes, newest first, whether or not the texts go back that far.
+    var notes: [Message] {
+        var seen = Set<String>()
+        return (messages.filter { $0.direction == MessageDirection.note } + loadedNotes)
+            .filter { seen.insert($0.id).inserted }
+            .sorted { $0.created_at > $1.created_at }
+    }
+
+    /// When this member last had it open before now, so what was new then stays new until they leave.
+    private(set) var seenUntil: String?
+    @ObservationIgnored private var opened = false
+
+    private(set) var eventsExhausted = false
+    private(set) var loadingEvents = false
     @ObservationIgnored private var eventsCursor: String?
-    @ObservationIgnored private var eventsExhausted = false
     @ObservationIgnored private var started = false
     @ObservationIgnored private var noticeSeq: Int64 = 0
     @ObservationIgnored private var convRefreshTask: Task<Void, Never>?
@@ -283,13 +297,20 @@ final class ThreadController {
             load = .failed(error.userMessage)
             return
         }
+        if !opened {
+            seenUntil = detail.last_read_at
+            opened = true
+        }
         showInitialDetail(detail)
+        markRead()
 
         restoreQueued()
 
         // Secondary loads — quiet failures; they gate niceties, not the thread.
         Task { try? await self.refreshEvents() }
         Task { try? await self.refreshPinned() }
+        Task { await self.refreshTasks() }
+        Task { try? await self.refreshNotes() }
         Task {
             if let page = try? await self.repo.members(companyId: self.companyId) {
                 self.members = page.data
@@ -657,6 +678,47 @@ final class ThreadController {
         }
     }
 
+    /// An older page of what happened, for its list.
+    func loadOlderEvents() {
+        if eventsExhausted || loadingEvents { return }
+        loadingEvents = true
+        Task {
+            defer { loadingEvents = false }
+            do {
+                let page = try await repo.events(
+                    companyId: companyId,
+                    conversationId: conversationId,
+                    cursor: eventsCursor
+                )
+                events = appendPage(events, page.data) { $0.id }
+                eventsCursor = page.next_cursor
+                eventsExhausted = page.next_cursor == nil
+            } catch {
+                notify(error.userMessage)
+            }
+        }
+    }
+
+    private func refreshNotes() async throws {
+        loadedNotes = try await repo.notes(companyId: companyId, conversationId: conversationId).data
+    }
+
+    func retryTasks() {
+        Task { await refreshTasks() }
+    }
+
+    private func refreshTasks() async {
+        do {
+            conversationTasks = .ready(
+                try await repo.conversationTasks(companyId: companyId, conversationId: conversationId).data
+            )
+        } catch {
+            // What was read before is still the best there is to show.
+            if case .ready? = conversationTasks { return }
+            conversationTasks = .failed(error.userMessage)
+        }
+    }
+
     private func refreshPinned() async throws {
         pinnedMessages = try await repo.pinnedMessages(
             companyId: companyId,
@@ -722,6 +784,8 @@ final class ThreadController {
                 eventsExhausted = page.next_cursor == nil
             }
             try? await refreshPinned()
+            await refreshTasks()
+            try? await refreshNotes()
             refreshGates()
             try? await refreshBlocked()
             if !scheduled.isEmpty { try? await refreshScheduled() }
@@ -742,6 +806,7 @@ final class ThreadController {
             Task {
                 try? await self.refreshMessagesFirstPage()
                 if direction == MessageDirection.inbound { self.newInboundTick += 1 }
+                if direction == MessageDirection.note { try? await self.refreshNotes() }
                 if direction == MessageDirection.inbound
                     || (direction == MessageDirection.outbound && !self.scheduled.isEmpty) {
                     try? await self.refreshScheduled()
@@ -789,6 +854,7 @@ final class ThreadController {
         case "task.changed":
             guard payloadString(event, "conversation_id") == conversationId else { return }
             taskChangedTick += 1
+            Task { await self.refreshTasks() }
             Task {
                 try? await self.refreshMessagesFirstPage()
                 try? await self.refreshEvents()
@@ -803,7 +869,7 @@ final class ThreadController {
         //
         // TWO THINGS MOVE, because a settled payment shows in two places on this
         // screen. The strip above the composer is one — `paymentChangedTick` is
-        // how it hears, since `ThreadPaymentsPane` owns that list. The timeline
+        // how it hears, since `ThreadPaymentsHost` owns that list. The timeline
         // is the other: the same insert wrote an audit row, and `refreshEvents`
         // is exactly what `task.changed` above does for the same reason.
         //
@@ -847,6 +913,8 @@ final class ThreadController {
     // MARK: - Read receipts
 
     func markRead() {
+        // Reading it first would lose what was new when it was opened.
+        guard opened else { return }
         Task {
             try? await repo.markRead(companyId: companyId, conversationId: conversationId)
         }
@@ -1040,6 +1108,7 @@ final class ThreadController {
 
     private func replaceMessage(_ updated: Message) {
         messages = messages.map { $0.id == updated.id ? updated : $0 }
+        loadedNotes = loadedNotes.map { $0.id == updated.id ? updated : $0 }
         pinnedMessages = pinnedMessages.map { $0.id == updated.id ? updated : $0 }
     }
 
@@ -1064,6 +1133,7 @@ final class ThreadController {
         Task {
             do {
                 try await tickTask(nil, message.id, turningOn)
+                if message.has_task { await refreshTasks() }
                 try? await refreshEvents()
             } catch {
                 replaceMessage(message)
@@ -1092,6 +1162,7 @@ final class ThreadController {
 
     /// Marks the text a task was just made from.
     func becameTask(_ message: Message, _ task: TaskRowPatch) {
+        retryTasks()
         replaceMessage(message.replacingPromotedTask(MessageTaskLink(id: task.id, title: task.title)))
     }
 
@@ -1293,6 +1364,7 @@ final class ThreadController {
                     includeTasks: includeTasks
                 )
                 messages = messages.filter { $0.id != message.id }
+                loadedNotes = loadedNotes.filter { $0.id != message.id }
                 pinnedMessages = pinnedMessages.filter { $0.id != message.id }
                 try? await refreshEvents()
                 notifyUndoable(
@@ -1316,6 +1388,7 @@ final class ThreadController {
                     id: messageId
                 )
                 try? await refetchLoadedWindow()
+                try? await refreshNotes()
                 try? await refreshPinned()
                 try? await refreshEvents()
                 notify(t(RecordDeletion.restoredKey(.message)))
@@ -1591,19 +1664,6 @@ final class ThreadController {
                 }
             }
         }
-        conversationTasks = .loading
-        Task {
-            do {
-                conversationTasks = .ready(
-                    try await repo.conversationTasks(
-                        companyId: companyId,
-                        conversationId: conversationId
-                    ).data
-                )
-            } catch {
-                conversationTasks = .failed(error.userMessage)
-            }
-        }
     }
 
     /// One contact field write for the sheet's auto-save (the G6 800ms clock
@@ -1644,6 +1704,14 @@ final class ThreadController {
         Task {
             do {
                 try await tickTask(task.id, task.message_id, turningOn)
+                if turningOn {
+                    notifyUndoable(t("contactsTasks.markedDone")) { [weak self] in
+                        guard let self, case .ready(let rows)? = self.conversationTasks,
+                              let now = rows.first(where: { $0.id == task.id }), now.done
+                        else { return }
+                        self.toggleTaskDone(now)
+                    }
+                }
                 try? await refreshMessagesFirstPage()
                 try? await refreshEvents()
             } catch {
@@ -1733,6 +1801,7 @@ extension ConversationDetail {
             status: status,
             is_spam: is_spam,
             assigned_user_id: assigned_user_id,
+            last_read_at: last_read_at,
             pinned_at: pinned_at,
             pinned_by_user_id: pinned_by_user_id,
             last_message_at: last_message_at,
@@ -1770,6 +1839,7 @@ extension ConversationDetail {
             status: row.status,
             is_spam: row.is_spam,
             assigned_user_id: row.assigned_user_id,
+            last_read_at: last_read_at,
             pinned_at: row.pinned_at,
             pinned_by_user_id: row.pinned_by_user_id,
             last_message_at: last_message_at,

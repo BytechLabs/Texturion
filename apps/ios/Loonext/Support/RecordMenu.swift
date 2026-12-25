@@ -14,10 +14,12 @@ import SwiftUI
 ///
 /// `exactTime` is the record's exact time with its zone (#720). A row that opens
 /// this menu on long-press cannot also pop the time's own popover from the same
-/// press, so the time is the menu's first line instead.
+/// press, so the time is the menu's first line instead. `details` is that line
+/// already written out, for a record that has more to say there than its time.
 struct RecordMenuContent: View {
     let actions: [RecordAction]
     var exactTime: String?
+    var details: String?
     let onSelect: @MainActor (_ actionId: String, _ subId: String?) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -30,6 +32,9 @@ struct RecordMenuContent: View {
     }
 
     var body: some View {
+        if let details, !groups.isEmpty {
+            Section { Text(details) }
+        }
         if let exactTime, !exactTime.isEmpty, !groups.isEmpty {
             Section {
                 Label(
@@ -110,13 +115,14 @@ func recordActionSymbol(_ id: String) -> String {
     case "reopen": return "arrow.uturn.backward"
     case "pin": return "pin"
     case "new-task", "make-task": return "checklist"
+    case "open-task": return "arrow.up.right.square"
+    case "find": return "magnifyingglass"
     case "snooze": return "moon.zzz"
     case "unsnooze": return "alarm.slash"
     case "follow-up": return "bell.and.waves.left.and.right"
     case "mute": return "bell.slash"
     case "unmute": return "bell"
     case "follow": return "bell.badge"
-    case "attachments": return "photo.on.rectangle"
     case "add-files": return "paperclip"
     case "spam": return "exclamationmark.octagon"
     case "block": return "hand.raised"
@@ -153,6 +159,7 @@ extension View {
     func recordContextMenu(
         _ actions: [RecordAction],
         exactTime: String? = nil,
+        details: String? = nil,
         onSelect: @escaping @MainActor (_ actionId: String, _ subId: String?) -> Void
     ) -> some View {
         if actions.visible.isEmpty {
@@ -160,7 +167,7 @@ extension View {
         } else {
             environment(\.recordMenuOwnsLongPress, true)
                 .contextMenu {
-                    RecordMenuContent(actions: actions, exactTime: exactTime, onSelect: onSelect)
+                    RecordMenuContent(actions: actions, exactTime: exactTime, details: details, onSelect: onSelect)
                 }
         }
     }

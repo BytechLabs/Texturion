@@ -176,17 +176,6 @@ struct ThreadComposerView: View {
     /// and whether the words changed after it was inserted (#274).
     let onSendText: @MainActor (String, [StagedPhoto], String?, Bool) -> Bool
     let onSaveNote: @MainActor (String, [StagedFile], [String], String?) -> Void
-    /// #520: does this thread have a job due TODAY? Decided by the screen, not
-    /// here — this view stays presentational, and "today" is a question about
-    /// the device's clock and the task list rather than about a draft.
-    ///
-    /// False hides the affordance entirely rather than disabling it: a control
-    /// that is present and inert still costs a reader the moment it takes to
-    /// work out why it does nothing, on a toolbar that already carries five.
-    /// Defaulted so every existing construction site is unchanged.
-    var hasJobToday: Bool = false
-    /// #520: send "on my way — about N minutes", where N is the tap.
-    var onSendOnMyWay: (@MainActor (Int) -> Void)?
     /// Who may be named on a note here. Nil withholds mentions entirely rather
     /// than opening a picker with nothing behind it.
     var loadMentionableMembers: (@MainActor () async -> [MentionableMember])?
@@ -317,10 +306,6 @@ struct ThreadComposerView: View {
 
     private var textBlocked: Bool { noteOnly || banner != nil }
 
-    /// #520: whether the ETA choices are showing. One tap opens them, the next
-    /// sends — so the prompt asks a question and the note says what answering
-    /// does.
-    @State private var choosingEta = false
     private var isNote: Bool { textBlocked || state.mode == .note }
 
     private var canSend: Bool {
@@ -366,47 +351,6 @@ struct ThreadComposerView: View {
     @ViewBuilder
     private var composerBody: some View {
         VStack(spacing: 0) {
-
-            // #520: above the box, and only when there is a job today. Not on
-            // a note — a note goes to the crew, and "on my way" is for the
-            // customer.
-            if !noteOnly, hasJobToday, let sendOnMyWay = onSendOnMyWay {
-                if choosingEta {
-                    VStack(alignment: .leading, spacing: 4) {
-                        WrappingRows(spacing: 8) {
-                            Text(t(OnMyWay.Copy.prompt))
-                                .font(.golos(13))
-                                .foregroundStyle(BrandColor.muted600)
-                            ForEach(OnMyWay.presets, id: \.self) { minutes in
-                                Button(OnMyWay.presetLabel(minutes)) {
-                                    choosingEta = false
-                                    sendOnMyWay(minutes)
-                                }
-                                .buttonStyle(.secondary)
-                                .controlSize(.small)
-                            }
-                            Button(t("common.cancel")) { choosingEta = false }
-                                .buttonStyle(.secondary)
-                                .controlSize(.small)
-                        }
-                        // What the next tap does, said before it is tapped.
-                        Text(t(OnMyWay.Copy.gatedNote))
-                            .font(.golos(11))
-                            .foregroundStyle(BrandColor.muted600)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
-                } else {
-                    Button(t(OnMyWay.Copy.action)) { choosingEta = true }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 6)
-                }
-            }
-
             // #225: above the box, below any banner. Never for a notes-only
             // member — an internal note has no recipient to wake up.
             if !noteOnly, let line = theirTimeLine(destinationClock, locale: appLocale) {
@@ -422,64 +366,7 @@ struct ThreadComposerView: View {
                 replySuggestionsRow
             }
 
-            if !isNote, !state.photos.isEmpty {
-                PhotoChipsRow(photos: state.photos) { id in
-                    state.photos.removeAll { $0.id == id }
-                }
-            }
-            if isNote, !state.files.isEmpty {
-                FileChipsRow(
-                    files: state.files,
-                    onRemove: { id in
-                        if let file = state.files.first(where: { $0.id == id }) {
-                            Task.detached { discardStagedFile(file) }
-                        }
-                        state.files.removeAll { $0.id == id }
-                    },
-                    onMarkUp: { id in
-                        guard let file = state.files.first(where: { $0.id == id }),
-                              let data = readStagedFile(file),
-                              let decoded = UIImage(data: data)
-                        else { return }
-                        // A photo the phone cannot decode is a photo it cannot mark
-                        // up: opening an empty canvas would look broken.
-                        markingUp = (file, decoded)
-                    }
-                )
-                // #294: only once there are photos to describe. A before/after choice
-                // on a text-only note is noise on the most common thing anybody does
-                // in this composer.
-                WorkPhaseRow(value: state.workPhase) { next in
-                    state.workPhase = next
-                }
-            }
-
-            // #507: above the pill, where the drafts strip sits in text mode.
-            // Only while something is actually happening — a control that
-            // announces itself when idle is furniture.
-            if isNote, wrapUpPhase != .idle {
-                wrapUpStatusLine
-            }
-
-            composerPill
-                .referencePickerSheet(
-                    isPresented: $referencePickerOpen,
-                    search: { query in await findReferences(query) }
-                ) { pick in
-                    state.onTextChange(insertingReference(into: state.text, insert: pick.insertText))
-                }
-
-            if !isNote {
-                ComposerHints(
-                    text: state.text,
-                    hasMedia: !state.photos.isEmpty,
-                    contactName: contactName,
-                    businessName: businessName,
-                    contactAddress: contactAddress,
-                    senderName: senderName,
-                    ourNumberE164: ourNumberE164
-                )
-            }
+            writingArea
         }
         // #408: two techs answering the same customer thirty seconds apart is
         // the exact confusion a shared inbox exists to eliminate, and the
@@ -599,6 +486,99 @@ struct ThreadComposerView: View {
                 cancelWrapUp()
             }
         }
+    }
+
+    /// The whole area turns yellow, so a note is never mistaken for a text (D241).
+    private var writingArea: some View {
+        VStack(spacing: 0) {
+            if isNote { noteHeading }
+
+            if !isNote, !state.photos.isEmpty {
+                PhotoChipsRow(photos: state.photos) { id in
+                    state.photos.removeAll { $0.id == id }
+                }
+            }
+            if isNote, !state.files.isEmpty {
+                FileChipsRow(
+                    files: state.files,
+                    onRemove: { id in
+                        if let file = state.files.first(where: { $0.id == id }) {
+                            Task.detached { discardStagedFile(file) }
+                        }
+                        state.files.removeAll { $0.id == id }
+                    },
+                    onMarkUp: { id in
+                        guard let file = state.files.first(where: { $0.id == id }),
+                              let data = readStagedFile(file),
+                              let decoded = UIImage(data: data)
+                        else { return }
+                        // A photo the phone cannot decode is a photo it cannot mark
+                        // up: opening an empty canvas would look broken.
+                        markingUp = (file, decoded)
+                    }
+                )
+                // #294: only once there are photos to describe. A before/after choice
+                // on a text-only note is noise on the most common thing anybody does
+                // in this composer.
+                WorkPhaseRow(value: state.workPhase) { next in
+                    state.workPhase = next
+                }
+            }
+
+            // #507: above the pill, where the drafts strip sits in text mode.
+            // Only while something is actually happening — a control that
+            // announces itself when idle is furniture.
+            if isNote, wrapUpPhase != .idle {
+                wrapUpStatusLine
+            }
+
+            composerPill
+                .referencePickerSheet(
+                    isPresented: $referencePickerOpen,
+                    search: { query in await findReferences(query) }
+                ) { pick in
+                    state.onTextChange(insertingReference(into: state.text, insert: pick.insertText))
+                }
+
+            if !isNote {
+                ComposerHints(
+                    text: state.text,
+                    hasMedia: !state.photos.isEmpty,
+                    contactName: contactName,
+                    businessName: businessName,
+                    contactAddress: contactAddress,
+                    senderName: senderName,
+                    ourNumberE164: ourNumberE164
+                )
+            }
+        }
+        .background(isNote ? BrandColor.note : Color.clear)
+        .animation(.easeInOut(duration: 0.24), value: isNote)
+    }
+
+    private var noteHeading: some View {
+        HStack(spacing: 8) {
+            Text(t("thread.noteHeading"))
+                .font(.golos(13, weight: .semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !textBlocked {
+                Button {
+                    Haptics.tap()
+                    state.mode = .text
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.scaled(IconSize.standard, weight: .medium))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t("thread.backToTexting"))
+            }
+        }
+        .foregroundStyle(BrandColor.noteInk)
+        .frame(minHeight: 44)
+        .padding(.leading, 20)
+        .padding(.trailing, 12)
     }
 
     /// Write the chosen teammate into the draft and remember WHICH teammate,
@@ -755,7 +735,7 @@ struct ThreadComposerView: View {
                     Button {
                         state.mode = .note
                     } label: {
-                        Label(t("thread.modeNote"), systemImage: "note.text")
+                        Label(t("thread.noteForTheCrew"), systemImage: "note.text")
                     }
                     Button {
                         templatePickerOpen = true
@@ -803,33 +783,15 @@ struct ThreadComposerView: View {
                 }
             } else {
                 Menu {
-                    if !textBlocked {
-                        Button {
-                            state.mode = .text
-                        } label: {
-                            Label(t("thread.modeText"), systemImage: "message")
-                        }
-                    }
                     attachmentSourceActions.disabled(state.files.count >= maxNoteFiles)
                 } label: {
-                    Group {
-                        if textBlocked {
-                            Image(systemName: "paperclip")
-                                .font(.scaled(IconSize.standard, weight: .medium))
-                        } else {
-                            HStack(spacing: 3) {
-                                Text(t("thread.modeNote"))
-                                Image(systemName: "chevron.down")
-                                    .accessibilityHidden(true)
-                            }
-                            .font(.golos(13, weight: .medium))
-                        }
-                    }
-                    .foregroundStyle(NoteAmber.ink)
-                    .frame(minWidth: 44, minHeight: 44)
+                    Image(systemName: "paperclip")
+                        .font(.scaled(IconSize.standard, weight: .medium))
+                        .foregroundStyle(BrandColor.noteInk)
+                        .frame(width: 44, height: 44)
                 }
-                .disabled(textBlocked && state.files.count >= maxNoteFiles)
-                .accessibilityLabel(t(textBlocked ? "thread.attachFilesToNote" : "thread.modeNote"))
+                .disabled(state.files.count >= maxNoteFiles)
+                .accessibilityLabel(t("thread.attachFilesToNote"))
 
                 // #507: in the pill beside the paperclip rather than behind a
                 // menu, for the same reason Lou's orb is in text mode — this is
@@ -877,14 +839,14 @@ struct ThreadComposerView: View {
                     .font(.scaled(IconSize.standard, weight: .semibold))
                     .foregroundStyle(
                         canSend
-                            ? (isNote ? NoteAmber.bg : BrandColor.onLime)
+                            ? (isNote ? BrandColor.note : BrandColor.onLime)
                             : BrandColor.muted500
                     )
                     .frame(width: 34, height: 34)
                     .background(
                         Circle().fill(
                             canSend
-                                ? (isNote ? NoteAmber.ink : BrandColor.lime)
+                                ? (isNote ? BrandColor.noteInk : BrandColor.lime)
                                 : BrandColor.insetDeep
                         )
                     )
@@ -896,18 +858,18 @@ struct ThreadComposerView: View {
         .padding(.horizontal, 6)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(isNote ? NoteAmber.bg : BrandColor.paper)
+                .fill(isNote ? BrandColor.noteField : BrandColor.paper)
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .strokeBorder(
-                            isNote ? NoteAmber.line : BrandColor.insetDeep,
+                            isNote ? BrandColor.noteInk.opacity(0.3) : BrandColor.insetDeep,
                             lineWidth: 1
                         )
                 )
         )
         .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.top, isNote ? 0 : 8)
+        .padding(.bottom, 8)
     }
 
     // MARK: - #507 wrap-up dictation
@@ -934,7 +896,7 @@ struct ThreadComposerView: View {
             } else {
                 Image(systemName: recording ? "mic.fill" : "mic")
                     .font(.scaled(IconSize.standard, weight: .medium))
-                    .foregroundStyle(recording ? BrandColor.destructive : NoteAmber.ink)
+                    .foregroundStyle(recording ? BrandColor.destructive : BrandColor.noteInk)
             }
         }
         // The paperclip's frame, so the two controls sit on one baseline

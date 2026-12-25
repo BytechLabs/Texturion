@@ -282,7 +282,7 @@ fun ThreadScreen(
         }
     }
 
-    // "Photos & files" replaces the thread in place (state-based navigation,
+    // "Photos and files" replaces the thread in place (state-based navigation,
     // like the thread itself) — back returns to the conversation.
     var galleryOpen by remember(conversationId) { mutableStateOf(false) }
     // What is open over the texts, the way back last. Kept here, so coming back

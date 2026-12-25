@@ -2,7 +2,7 @@ import XCTest
 @testable import Loonext
 
 /// Timeline assembly vectors ported 1:1 from the Android TimelineTest.kt:
-/// interleave, filters, pending rows, day dividers, and the audit-event lines.
+/// interleave, pending rows, time headings, and the audit-event lines.
 final class MessagingTimelineTests: XCTestCase {
     /// UTC calendar + a fixed "now" (2026-07-15T12:00:00Z) so Today/Yesterday
     /// stay deterministic — the Android test pins zone/today the same way.
@@ -20,7 +20,8 @@ final class MessagingTimelineTests: XCTestCase {
     private func message(
         _ id: String,
         at: String,
-        direction: String = MessageDirection.inbound
+        direction: String = MessageDirection.inbound,
+        by author: String? = nil
     ) -> Message {
         Message(
             id: id,
@@ -30,7 +31,7 @@ final class MessagingTimelineTests: XCTestCase {
             status: direction == MessageDirection.note ? nil : MessageStatus.received,
             segments: nil,
             encoding: nil,
-            sent_by_user_id: nil,
+            sent_by_user_id: author,
             error_code: nil,
             error_detail: nil,
             telnyx_message_id: nil,
@@ -66,18 +67,48 @@ final class MessagingTimelineTests: XCTestCase {
         messages: [Message],
         events: [ConversationEvent] = [],
         pending: [PendingSend] = [],
-        filter: ThreadFilter = ThreadFilter(),
-        allMessagesLoaded: Bool = true
+        allMessagesLoaded: Bool = true,
+        awayFromNewest: Bool = false
     ) -> [TimelineItem] {
         buildTimeline(
             messages: messages,
             events: events,
             pending: pending,
-            filter: filter,
             allMessagesLoaded: allMessagesLoaded,
             calendar: calendar,
-            now: now
+            now: now,
+            awayFromNewest: awayFromNewest
         )
+    }
+
+    private func call(_ id: String, at: String, _ payload: [String: JSONValue] = [:]) -> ConversationEvent {
+        ConversationEvent(
+            id: id,
+            conversation_id: "c1",
+            actor_user_id: "u1",
+            type: "call_completed",
+            payload: .object(payload),
+            created_at: at
+        )
+    }
+
+    /// The clock writes a narrow space before AM.
+    private func plain(_ label: String) -> String {
+        label.replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+
+    private func headings(_ timeline: [TimelineItem]) -> [String] {
+        timeline.compactMap { item in
+            if case let .timeHeading(label, _) = item { return plain(label) }
+            return nil
+        }
+    }
+
+    private func callTimes(_ timeline: [TimelineItem]) -> [String?] {
+        timeline.compactMap { item in
+            if case let .event(_, time) = item { return .some(time.map(plain)) }
+            return nil
+        }
     }
 
     func testReactionFoldsOntoItsLoadedTargetAndARemovalClearsIt() {
@@ -97,37 +128,30 @@ final class MessagingTimelineTests: XCTestCase {
         XCTAssertTrue(foldTapbacks([removal, reaction, target]).reactions.isEmpty)
     }
 
-    func testMessagesAndEventsInterleaveNewestFirstByCreatedAt() {
+    func testTextsAndCallsInterleaveNewestFirstUnderTheTimeTheTalkBegan() {
         let timeline = build(
             messages: [
-                message("m2", at: "2026-07-15T12:00:00Z"),
+                message("m2", at: "2026-07-15T10:40:00Z"),
                 message("m1", at: "2026-07-15T10:00:00Z"),
             ],
-            events: [event("e1", at: "2026-07-15T11:00:00Z")]
+            events: [call("e1", at: "2026-07-15T10:20:00Z")]
         )
-        XCTAssertEqual(
-            timeline.map(\.key),
-            ["m:m2", "e:e1", "m:m1", "d:2026-07-15"]
-        )
+        XCTAssertEqual(timeline.map(\.key), ["m:m2", "e:e1", "m:m1", "t:m:m1"])
+        XCTAssertEqual(callTimes(timeline), [nil])
     }
 
-    /// #718: an anchored window leaves out events newer than its newest message.
-    func testAnAnchoredWindowLeavesOutEventsNewerThanItsNewestMessage() {
-        let timeline = buildTimeline(
+    /// #718: an anchored window leaves out calls newer than its newest text.
+    func testAnAnchoredWindowLeavesOutCallsNewerThanItsNewestText() {
+        let keys = build(
             messages: [message("m1", at: "2026-07-15T10:00:00Z")],
             events: [
-                event("newer", at: "2026-07-20T10:00:00Z"),
-                event("inside", at: "2026-07-15T09:00:00Z"),
+                call("newer", at: "2026-07-20T10:00:00Z"),
+                call("inside", at: "2026-07-15T09:30:00Z"),
             ],
-            pending: [],
-            filter: ThreadFilter(),
-            allMessagesLoaded: true,
-            calendar: calendar,
-            now: now,
             awayFromNewest: true
-        )
-        XCTAssertFalse(timeline.map(\.key).contains("e:newer"))
-        XCTAssertTrue(timeline.map(\.key).contains("e:inside"))
+        ).map(\.key)
+        XCTAssertFalse(keys.contains("e:newer"))
+        XCTAssertTrue(keys.contains("e:inside"))
     }
 
     func testPendingSendsRenderNewestBottomOfAReversedList() {
@@ -146,67 +170,86 @@ final class MessagingTimelineTests: XCTestCase {
         XCTAssertEqual(timeline.first?.key, "p:p1")
     }
 
-    func testDayDividersAppendAfterEachDaysOldestItem() {
+    func testAHeadingSaysTheDayAndTheTime() {
         let timeline = build(
             messages: [
                 message("m2", at: "2026-07-15T09:00:00Z"),
                 message("m1", at: "2026-07-14T09:00:00Z"),
             ]
         )
-        XCTAssertEqual(
-            timeline.map(\.key),
-            ["m:m2", "d:2026-07-15", "m:m1", "d:2026-07-14"]
-        )
-        let labels = timeline.compactMap { item -> String? in
-            if case let .dayDivider(label, _) = item { return label }
-            return nil
-        }
-        XCTAssertEqual(labels, ["Today", "Yesterday"])
+        XCTAssertEqual(timeline.map(\.key), ["m:m2", "t:m:m2", "m:m1", "t:m:m1"])
+        XCTAssertEqual(headings(timeline), ["Today 9:00 AM", "Yesterday 9:00 AM"])
     }
 
-    func testNotesFilterHidesNoteRows() {
+    func testANewHeadingStartsAfterAnHourOfSilenceAndNotBefore() {
+        func count(_ times: [String]) -> Int {
+            headings(build(messages: times.reversed().map { message("m" + $0, at: "2026-07-15T\($0)Z") })).count
+        }
+        XCTAssertEqual(count(["10:00:00", "10:59:59"]), 1)
+        XCTAssertEqual(count(["10:00:00", "11:00:00"]), 2)
+    }
+
+    func testACallAfterASilenceSaysTheTimeItself() {
+        let timeline = build(
+            messages: [message("m1", at: "2026-07-15T08:00:00Z")],
+            events: [call("e1", at: "2026-07-15T12:00:00Z")]
+        )
+        XCTAssertEqual(timeline.map(\.key), ["e:e1", "m:m1", "t:m:m1"])
+        XCTAssertEqual(callTimes(timeline), ["Today 12:00 PM"])
+    }
+
+    func testTheNameIsDueAgainWhenSomebodyElseWritesOrTheAutomationDoes() {
+        func ours(_ id: String, _ at: String, by: String, automation: String? = nil) -> Message {
+            var text = message(id, at: "2026-07-15T\(at)Z", direction: MessageDirection.outbound, by: by)
+            text.automated = automation != nil
+            text.automation = automation
+            return text
+        }
         let timeline = build(
             messages: [
-                message("m2", at: "2026-07-15T12:00:00Z", direction: MessageDirection.note),
-                message("m1", at: "2026-07-15T10:00:00Z"),
-            ],
-            filter: ThreadFilter(notes: false)
+                ours("m5", "10:20:00", by: "u2"),
+                ours("m4", "10:03:00", by: "u2", automation: "away_reply"),
+                ours("m3", "10:02:00", by: "u2"),
+                ours("m2", "10:01:00", by: "u1"),
+                ours("m1", "10:00:00", by: "u1"),
+            ]
         )
-        XCTAssertEqual(timeline.map(\.key), ["m:m1", "d:2026-07-15"])
+        var opens: [String: Bool] = [:]
+        for case let .message(message, opensRun) in timeline { opens[message.id] = opensRun }
+        XCTAssertEqual(opens, ["m1": true, "m2": false, "m3": true, "m4": true, "m5": true])
     }
 
-    func testAFileAddedToANoteHasNoLineOfItsOwn() {
-        let shown = visibleEvents(
-            [
-                event("removed", at: "2026-07-15T11:00:00Z", type: "note_attachment_removed"),
-                event("added", at: "2026-07-15T10:00:00Z", type: "note_attachment_added"),
-            ],
-            oldestLoadedMessageAt: nil,
-            allMessagesLoaded: true
+    func testOnlyTheCallsSitAmongTheTextsAndAVoicemailsCallOnce() {
+        let quiet = ["assigned", "status_changed", "quote_sent", "payment_paid", "note_attachment_added"]
+            .map { event("e-" + $0, at: "2026-07-15T10:00:00Z", type: $0) }
+        XCTAssertEqual(eventsAmongTexts(quiet).map(\.id), [])
+        let missed = call(
+            "e1", at: "2026-07-15T10:00:00Z",
+            ["call_session_id": .string("s1"), "outcome": .string("voicemail")]
         )
-        XCTAssertEqual(shown.map(\.id), ["removed"])
+        let voicemail = call(
+            "e2", at: "2026-07-15T10:00:20Z",
+            ["call_session_id": .string("s1"), "kind": .string("voicemail")]
+        )
+        XCTAssertEqual(eventsAmongTexts([missed, voicemail]).map(\.id), ["e2"])
+        XCTAssertEqual(eventsAmongTexts([missed]).map(\.id), ["e1"], "until the voicemail is written")
+        XCTAssertEqual(
+            whatHappened([voicemail, missed, quiet[0], quiet[4]]).map(\.id),
+            ["e-assigned"],
+            "what is among the texts is not told again"
+        )
     }
 
-    func testEventsOlderThanTheLoadedMessageWindowStayHidden() {
-        let hidden = build(
-            messages: [message("m1", at: "2026-07-15T10:00:00Z")],
-            events: [event("e0", at: "2026-07-10T10:00:00Z")],
-            allMessagesLoaded: false
-        )
-        XCTAssertFalse(hidden.contains { $0.key == "e:e0" })
-
-        let loaded = build(
-            messages: [message("m1", at: "2026-07-15T10:00:00Z")],
-            events: [event("e0", at: "2026-07-10T10:00:00Z")],
-            allMessagesLoaded: true
-        )
-        XCTAssertTrue(loaded.contains { $0.key == "e:e0" })
-    }
-
-    func testTheLastEnabledFilterToggleCannotTurnOff() {
-        let onlyEvents = ThreadFilter(messages: false, notes: false, events: true)
-        XCTAssertEqual(onlyEvents.toggledEvents(), onlyEvents)
-        XCTAssertTrue(onlyEvents.toggledMessages().messages)
+    func testCallsOlderThanTheLoadedTextsStayHidden() {
+        func keys(loaded: Bool) -> [String] {
+            build(
+                messages: [message("m1", at: "2026-07-15T10:00:00Z")],
+                events: [call("e0", at: "2026-07-10T10:00:00Z")],
+                allMessagesLoaded: loaded
+            ).map(\.key)
+        }
+        XCTAssertFalse(keys(loaded: false).contains("e:e0"))
+        XCTAssertTrue(keys(loaded: true).contains("e:e0"))
     }
 
     func testEventLinesResolveActorsStatusesAndUnknownTypesSafely() {
@@ -474,22 +517,49 @@ final class MessagingTimelineTests: XCTestCase {
         }
     }
 
-    /// Money says the latest once, and taking it back leaves nothing (D239).
-    func testMoneyFoldsToItsLatestLine() {
-        func about(_ id: String, _ type: String, _ at: String, _ payload: [String: JSONValue]) -> ConversationEvent {
-            ConversationEvent(
-                id: id, conversation_id: "c1", actor_user_id: nil, type: type, payload: .object(payload), created_at: at
-            )
-        }
-        let request: [String: JSONValue] = ["payment_request_id": .string("p1")]
-        let asked = about("e1", "payment_requested", "2026-07-01T10:00:00Z", request)
-        let paid = about("e2", "payment_paid", "2026-07-01T11:00:00Z", request)
+    private func about(_ id: String, _ type: String, _ at: String, _ payload: [String: JSONValue]) -> ConversationEvent {
+        ConversationEvent(
+            id: id,
+            conversation_id: "c1",
+            actor_user_id: nil,
+            type: type,
+            payload: .object(payload),
+            created_at: "2026-07-01T\(at)Z"
+        )
+    }
+
+    func testWhatHappenedKeepsTheLatestOfEachPaymentAndQuoteOnceSomethingCameOfIt() {
+        let first: [String: JSONValue] = ["payment_request_id": .string("p1")]
+        let opened = about("e0", "status_changed", "08:00:00", ["to": .string("open")])
+        let sent = about("e1", "quote_sent", "09:00:00", ["quote_id": .string("q1")])
+        let accepted = about("e2", "quote_accepted", "09:30:00", ["quote_id": .string("q1")])
+        let asked = about("e3", "payment_requested", "10:00:00", first)
+        let other = about("e4", "payment_requested", "10:30:00", ["payment_request_id": .string("p2")])
+        let paid = about("e5", "payment_paid", "11:00:00", first)
+        XCTAssertEqual(
+            foldEvents([paid, other, asked, accepted, sent, opened]).map(\.id), ["e5", "e2", "e0"]
+        )
         let back = about(
-            "e3", "payment_requested", "2026-07-01T12:00:00Z",
+            "e6", "payment_requested", "12:00:00",
             ["payment_request_id": .string("p1"), "reopened": .bool(true)]
         )
-        let sent = about("e4", "quote_sent", "2026-07-01T09:00:00Z", ["quote_id": .string("q1")])
-        XCTAssertEqual(foldMoney([paid, asked, sent]).map(\.id), ["e2"])
-        XCTAssertEqual(foldMoney([back, paid, asked]).map(\.id), [])
+        XCTAssertEqual(foldEvents([back, paid, asked]).map(\.id), [])
+        let old = about("e7", "payment_paid", "12:00:00", [:])
+        XCTAssertEqual(foldEvents([old, old]).map(\.id), ["e7", "e7"], "a line that names nothing stays")
+    }
+
+    func testWhatHappenedKeepsTheLatestOfEachTaskAndWhoHasTheConversationNow() {
+        let task: JSONValue = .string("t1")
+        let made = about("e1", "task_created", "09:00:00", ["task_id": task])
+        let given = about("e2", "task_assigned", "09:30:00", ["task_id": task, "to_user_id": .string("u2")])
+        let nobodys = about("e3", "task_assigned", "09:40:00", ["task_id": task, "to_user_id": .null])
+        let first = about("e4", "assigned", "10:00:00", ["to": .string("u1")])
+        let second = about("e5", "assigned", "11:00:00", ["to": .string("u2")])
+        let nobody = about("e6", "assigned", "12:00:00", ["to": .null])
+        XCTAssertEqual(foldEvents([second, first, given, made]).map(\.id), ["e5", "e2"])
+        XCTAssertEqual(foldEvents([nobody, second, first, nobodys, given, made]).map(\.id), ["e1"])
+        let done = about("e7", "message_done", "09:00:00", ["message_id": .string("m1")])
+        let undone = about("e8", "message_undone", "09:01:00", ["message_id": .string("m1")])
+        XCTAssertEqual(foldEvents([undone, done]).map(\.id), [], "done and taken back")
     }
 }

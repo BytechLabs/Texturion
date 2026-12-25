@@ -124,7 +124,7 @@ class ContactFilesTest {
         shoot("customer-files")
         assertEquals(6, compose.onAllNodes(hasContentDescription("panel-", substring = true)).fetchSemanticsNodes().size)
         compose.onNodeWithText("See all photos and files").performClick()
-        waitFor("Photos & files")
+        waitFor("Photos and files")
         shoot("customer-files-all")
         assertEquals(8, compose.onAllNodes(hasContentDescription("panel-", substring = true)).fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription("Back").performClick()

@@ -9,18 +9,17 @@ import SwiftUI
  writes that down. A business that can't take cards gets only that half, and
  nothing that texts the customer.
 
- It hands its lines to `content`, which draws them with the quotes (D239).
- Mirrors apps/web/src/components/thread/payment-lines.tsx and ask-for-payment.tsx.
+ It keeps `ThreadMoneyState.payments` read, and opens the form over whatever is on
+ screen. The lines are drawn behind the line under the name (D241).
  */
 @MainActor
-struct ThreadPaymentsPane<Content: View>: View {
+struct ThreadPaymentsHost: ViewModifier {
     let api: ApiClient
     let companyId: String
     let conversationId: String
     /// This viewer's role in THIS workspace, for the capability gates below.
     let role: String?
-    /// #106: 'text' or 'note' on this conversation's number.
-    let viewerLevel: String
+    let money: ThreadMoneyState
     /// The customer's effective language, resolved from contact then workspace.
     let messageLocale: String
     /// The name the preview puts first in the SMS. Nil while the company view
@@ -31,173 +30,73 @@ struct ThreadPaymentsPane<Content: View>: View {
     let country: String?
     /// #607: `ThreadController.paymentChangedTick`, which moves when the
     /// database says a payment on this thread was paid, refunded or disputed.
-    ///
-    /// A number rather than the event, and taken from the controller rather than
-    /// read off the socket here, because the thread has exactly ONE realtime
-    /// subscription — `ThreadView` opens it and routes it into the controller.
-    /// A second subscription in this pane would be a second style of listening
-    /// on one screen, and the two would drift the first time an event was
-    /// renamed.
     let paymentChangedTick: Int
-    /// Called after a request has actually gone out.
-    ///
-    /// The ask SENDS A TEXT, so the transcript above has a message it does not
-    /// know about yet. A `message.created` broadcast will say so too, and on a
-    /// healthy socket it arrives first — but a crew watching a thread they just
-    /// billed from must not be left wondering whether it went, on the strength
-    /// of a frame that may not come. Web invalidates its message query for the
-    /// same reason.
+    /// The ask sends a text the transcript above does not know about yet.
     let onSent: @MainActor () -> Void
-    /// D221: an accepted quote being asked for. Set, it opens the ask filled in.
-    @Binding var prefill: PaymentPrefill?
-    /// The form, opened from the menu beside the message box or by `prefill`.
-    @Binding var asking: Bool
-    /// Whether the workspace can take cards, or nil before that is known.
-    let onCanCharge: @MainActor (Bool?) -> Void
-    @ViewBuilder let content: ([MoneyLine]) -> Content
 
-    @Environment(\.appLocale) private var appLocale
-
-    @State private var model: ThreadPaymentsModel?
-    @State private var changer: PaymentChanger?
-
-    /// A notes-only viewer sees none of this — the same `!noteOnly` gate the web
-    /// composer puts on both halves.
-    ///
-    /// Not merely a courtesy: the API refuses both for them anyway. But the
-    /// reason to hide it is the product one. A note goes to the crew; a bill
-    /// goes to the customer, and somebody who cannot text this customer has no
-    /// business being shown what that customer owes.
-    private var canSeeStrip: Bool { viewerLevel == "text" }
-
-    /// #315: a view-only observer may READ this thread and change nothing in it.
-    /// Both asking and calling an ask off are send-class actions, so they get
-    /// the rows and neither control.
-    private var canAct: Bool { canSeeStrip && role != MemberRole.readOnly }
-
-    var body: some View {
-        // The load task needs a container before there is anything to draw.
-        VStack(spacing: 0) { content(lines) }
-        .task(id: "\(companyId)|\(conversationId)|\(viewerLevel)|\(role ?? "")") {
-            guard canSeeStrip else {
-                model = nil
-                return
-            }
-            let created = ThreadPaymentsModel(
-                payments: PaymentsApi(api: api),
-                companyId: companyId,
-                conversationId: conversationId,
-                role: role
-            )
-            model = created
-            changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: companyId) {
-                await created.reloadRequests()
-                onSent()
-            }
-            await created.load()
-        }
-        // #215: a frame missed while this thread was backgrounded self-heals on
-        // return. This used to read "there is no realtime event for a payment,
-        // so coming back to the app is the moment the strip is most likely to be
-        // stale" — #607 gave it one, and the second half of that sentence is
-        // still true anyway: a payment is settled by a webhook we did not
-        // initiate, and a suspended app holds no socket to hear the broadcast on.
-        .resyncOnForeground {
-            Task { await model?.reloadRequests() }
-        }
-        // #607: and now it does not wait for the foreground either — the
-        // database announces a payment the moment the card clears, and this is
-        // where the strip hears it.
-        //
-        // ONE REFETCH OF THE LIST, not a patch of one row. The broadcast names
-        // the request, but there is no route that reads a single one, and the
-        // list is the shape this pane already renders — so the cheapest correct
-        // move is the read it does on load. It also keeps the API the only
-        // authority on what a row says: a payload-driven patch would have this
-        // client writing "Paid" onto a row from a hint.
-        //
-        // `reloadRequests` ASSIGNS the fetched page, so the rows stay on screen
-        // and change in place. Re-keying the `.task` above would have been the
-        // shorter diff and the wrong one: it rebuilds the model, which empties
-        // `requests`, so the strip would blank for the length of a round trip —
-        // on the single event this whole change exists to make instant.
-        .onChange(of: paymentChangedTick) { _, tick in
-            // A tick of zero is a RESET, not an event: opening a different
-            // thread builds a fresh controller whose counter starts at zero, and
-            // that drop is a change like any other. The `.task` above has just
-            // read this thread's list, so acting on it would be a second read of
-            // what is already on screen.
-            guard tick > 0 else { return }
-            Task { await model?.reloadRequests() }
-        }
-        .onChange(of: cardState, initial: true) { _, known in onCanCharge(known) }
-        .onChange(of: prefill) { _, agreed in
-            if agreed != nil { asking = true }
-        }
-        .sheet(isPresented: $asking, onDismiss: { prefill = nil }) {
-            if let model, let account = model.account {
-                // Hoisted into a local with an explicit type rather than written
-                // inline. A `@MainActor` function type is implicitly `@Sendable`
-                // and an `async` closure literal needs its contextual type to
-                // pick that up — the same trap ThreadView documents at length,
-                // and one that only CI's iOS job can see.
-                let send: @MainActor (Int, String, String) async -> String? = {
-                    cents, description, key in
-                    let refusal = await model.create(
-                        amountCents: cents,
-                        description: description,
-                        idempotencyKey: key
-                    )
-                    // Only on a real send. A refusal added no message, and
-                    // refetching the thread on every rejected amount would make
-                    // a validation error look like something happening.
-                    if refusal == nil { onSent() }
-                    return refusal
+    func body(content: Content) -> some View {
+        content
+            .task(id: "\(companyId)|\(conversationId)|\(money.canSee)|\(role ?? "")") {
+                guard money.canSee else {
+                    money.payments = nil
+                    return
                 }
-                let record: @MainActor (Int, String, String, String?) async -> String? = {
-                    cents, description, id, paidBy in
-                    let refusal = await model.record(
-                        amountCents: cents,
-                        description: description,
-                        id: id,
-                        paidBy: paidBy
-                    )
-                    if refusal == nil { onSent() }
-                    return refusal
-                }
-                AskForPaymentSheet(
-                    canCharge: model.canCharge,
-                    businessName: businessName,
-                    currency: account.connected ? account.payoutCurrency : homeCurrency,
-                    messageLocale: messageLocale,
-                    prefill: prefill,
-                    onSend: send,
-                    onRecord: record,
-                    onDismiss: { asking = false }
+                let created = ThreadPaymentsModel(
+                    payments: PaymentsApi(api: api),
+                    companyId: companyId,
+                    conversationId: conversationId,
+                    role: role
                 )
+                money.payments = created
+                money.changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: companyId) {
+                    await created.reloadRequests()
+                    onSent()
+                }
+                await created.load()
             }
+            // #215: a frame missed while this thread was backgrounded self-heals on return.
+            .resyncOnForeground {
+                Task { await money.payments?.reloadRequests() }
+            }
+            // One refetch of the list, never a patch from the broadcast's payload: the API
+            // stays the only authority on what a row says, and the rows change in place.
+            .onChange(of: paymentChangedTick) { _, tick in
+                // Zero is another thread's controller starting, not an event.
+                guard tick > 0 else { return }
+                Task { await money.payments?.reloadRequests() }
+            }
+            .sheet(isPresented: Bindable(money).isAsking, onDismiss: { money.prefill = nil }) {
+                if let model = money.payments, let account = model.account {
+                    form(model, account)
+                }
+            }
+    }
+
+    private func form(_ model: ThreadPaymentsModel, _ account: PayoutAccount) -> some View {
+        // Hoisted into locals with an explicit type rather than written inline. A
+        // `@MainActor` function type is implicitly `@Sendable` and an `async` closure
+        // literal needs its contextual type to pick that up.
+        let send: @MainActor (Int, String, String) async -> String? = { cents, description, key in
+            let refusal = await model.create(amountCents: cents, description: description, idempotencyKey: key)
+            // Only on a real send. A refusal added no message.
+            if refusal == nil { onSent() }
+            return refusal
         }
-    }
-
-    private var lines: [MoneyLine] {
-        guard canSeeStrip, let model else { return [] }
-        return model.visibleRequests.map {
-            paymentLine($0, changer: canAct ? changer : nil, locale: appLocale)
+        let record: @MainActor (Int, String, String, String?) async -> String? = { cents, description, id, paidBy in
+            let refusal = await model.record(amountCents: cents, description: description, id: id, paidBy: paidBy)
+            if refusal == nil { onSent() }
+            return refusal
         }
-    }
-
-    /// Drawn once we know which of its two halves this business gets.
-    private func showsAsk(_ model: ThreadPaymentsModel) -> Bool {
-        canAct && model.account != nil
-    }
-
-    private var cardState: Bool? {
-        guard let model, showsAsk(model) else { return nil }
-        return model.canCharge
-    }
-
-    private var homeCurrency: BillingCurrency {
-        country?.uppercased() == "CA" ? .cad : .usd
+        return AskForPaymentSheet(
+            canCharge: model.canCharge,
+            businessName: businessName,
+            currency: account.connected ? account.payoutCurrency : (country?.uppercased() == "CA" ? .cad : .usd),
+            messageLocale: messageLocale,
+            prefill: money.prefill,
+            onSend: send,
+            onRecord: record,
+            onDismiss: { money.isAsking = false }
+        )
     }
 }
 
@@ -219,10 +118,8 @@ func typedAmount(_ cents: Int) -> String {
 
 /// One thread's payment state.
 ///
-/// An observable object rather than `@State` on the view, because two surfaces
-/// read it — the strip and the ask — and a send has to move both: the new
-/// request appears on the strip, and the amount that was refused has to come
-/// back with the server's own words rather than a generic failure.
+/// An observable object rather than `@State` on the view, because the line under the
+/// name, the list behind it and the ask all read it, and a send has to move them all.
 @MainActor
 @Observable
 final class ThreadPaymentsModel {
@@ -233,6 +130,9 @@ final class ThreadPaymentsModel {
 
     private(set) var account: PayoutAccount?
     private(set) var requests: [PaymentRequest] = []
+    /// Couldn't be read, and there is nothing older to show.
+    private(set) var failed = false
+    private var isRead = false
 
     init(
         payments: PaymentsApi,
@@ -293,18 +193,16 @@ final class ThreadPaymentsModel {
         )
     }
 
-    /// The thread's requests.
-    ///
-    /// A failed read leaves the strip as it was and says nothing. This is a
-    /// secondary surface on a screen whose job is the conversation, and an error
-    /// banner about a payment list would push the messages down for a fetch
-    /// nobody asked for. The next foreground return retries.
+    /// The thread's requests. A failed read keeps what was read before.
     func reloadRequests() async {
-        guard let page = try? await payments.requests(
-            companyId: companyId,
-            conversationId: conversationId
-        ) else { return }
-        requests = page.payment_requests
+        do {
+            requests = try await payments.requests(companyId: companyId, conversationId: conversationId)
+                .payment_requests
+            isRead = true
+            failed = false
+        } catch {
+            failed = !isRead
+        }
     }
 
     /// Ask for the money. Returns the server's refusal, or nil on success.

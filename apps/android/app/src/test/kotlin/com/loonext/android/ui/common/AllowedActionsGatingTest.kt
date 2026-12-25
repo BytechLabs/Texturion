@@ -18,7 +18,7 @@ class AllowedActionsGatingTest {
             followed = false, spam = false, blocked = false,
             optOut = OptOutState(optedOut = false, carrierEnforced = false),
             viewer = RecordViewer.of(MemberRole.OWNER), hasMembers = true,
-            surface = ConversationSurface(canOpen = false, hasGallery = true, hasCatchUp = true, hasNewTask = true),
+            surface = ConversationSurface(canOpen = false, hasCatchUp = true, hasNewTask = true),
             allowedActions = allowed,
         ),
     ).visibleIds()

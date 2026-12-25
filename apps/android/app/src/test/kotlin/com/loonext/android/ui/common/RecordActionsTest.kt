@@ -34,7 +34,7 @@ class RecordActionsTest {
         blocked: Boolean? = false,
         optOut: OptOutState? = OptOutState(optedOut = false, carrierEnforced = false),
         surface: ConversationSurface = ConversationSurface(
-            canOpen = false, hasGallery = true, hasCatchUp = true, hasNewTask = true,
+            canOpen = false, hasCatchUp = true, hasNewTask = true,
         ),
     ) = conversationActions(
         ConversationActionsInput(
@@ -49,7 +49,7 @@ class RecordActionsTest {
         assertEquals(
             listOf(
                 "mark-unread", "catch-up", "assign", "close", "pin", "new-task", "snooze", "follow-up",
-                "mute", "follow", "attachments",
+                "mute", "follow",
                 "spam", "block", "delete", "opt-out",
             ),
             conversation(MemberRole.OWNER).visibleIds(),
@@ -57,13 +57,13 @@ class RecordActionsTest {
     }
 
     @Test
-    fun `an inbox row never offers a gallery, catch-up or opt-out it cannot know`() {
+    fun `an inbox row never offers a catch-up or opt-out it cannot know`() {
         val ids = conversation(
             MemberRole.OWNER,
             blocked = null,
             optOut = null,
             surface = ConversationSurface(
-                canOpen = true, hasGallery = false, hasCatchUp = false, hasNewTask = false,
+                canOpen = true, hasCatchUp = false, hasNewTask = false,
             ),
         ).visibleIds()
         assertEquals(

@@ -62,9 +62,11 @@ func timestampShape(atMs: Int64, nowMs: Int64, timeZone: TimeZone) -> TimestampS
 /// ("Tue, Nov 10, 2026, 3:42 PM EST") for a long-press and for VoiceOver.
 /// `TimestampGuardTests` fails on any other file drawing a date itself.
 enum TimestampFormat {
+    /// `clock` is `long` that never says an age, for times that are read against each other.
     enum Style {
         case short
         case long
+        case clock
     }
 
     private static func isFrench(_ locale: String?) -> Bool {
@@ -237,7 +239,7 @@ enum TimestampFormat {
         timeZone: TimeZone = .current
     ) -> String {
         let words = locale ?? UiLocaleStore.readerLocale
-        let long = style == .long
+        let long = style != .short
         let shape = timestampShape(
             atMs: Int64((date.timeIntervalSince1970 * 1000).rounded()),
             nowMs: Int64((now.timeIntervalSince1970 * 1000).rounded()),
@@ -246,9 +248,9 @@ enum TimestampFormat {
         let time = clock(date, locale: locale, timeZone: timeZone)
         switch shape.bucket {
         case .now:
-            return AppStrings.translate(words, "time.now")
+            return style == .clock ? time : AppStrings.translate(words, "time.now")
         case .minutesAgo:
-            return "\(shape.minutes)m"
+            return style == .clock ? time : "\(shape.minutes)m"
         case .today:
             return time
         case .yesterday:

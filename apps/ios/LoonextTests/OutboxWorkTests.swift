@@ -261,7 +261,7 @@ final class OutboxWorkTests: XCTestCase {
                 Spacer()
             }
             .padding(.top, 16)
-            .background(BrandColor.canvas)
+            .background(BrandColor.talk)
         }
     }
 }

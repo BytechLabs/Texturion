@@ -1,0 +1,123 @@
+import SwiftUI
+
+/// What a conversation's money needs while it is open: what was read, the forms, and
+/// the questions a line asks before it does something.
+@MainActor
+@Observable
+final class ThreadMoneyState {
+    /// #106: a notes-only member sees none of it. A note goes to the crew; a price goes
+    /// to the customer, and somebody who can't text them has no business sending one.
+    var canSee = false
+
+    var payments: ThreadPaymentsModel?
+    var changer: PaymentChanger?
+    /// The payment form is open, filled in from an accepted quote when there is one (D221).
+    var isAsking = false
+    var prefill: PaymentPrefill?
+
+    var quotes: ThreadQuotesModel?
+    let form = QuoteForm()
+    var quoteToWithdraw: Quote?
+    var quoteToUndo: Quote?
+    var quoteToDecline: Quote?
+    var quoteToDelete: Quote?
+
+    func retry() {
+        Task {
+            if payments?.failed == true { await payments?.reloadRequests() }
+            if quotes?.failed == true { await quotes?.load() }
+        }
+    }
+}
+
+/// The payments and the quotes of a conversation, most pressing first (D239, D241).
+/// The line under the name and the list behind it both read this.
+struct ThreadMoney {
+    var payments: [PaymentRequest] = []
+    var quotes: [Quote] = []
+    var lines: [MoneyLine] = []
+    /// What somebody can start, from the list's own "+".
+    var actions: [LineAction] = []
+    /// Couldn't be read, and there is nothing older to show.
+    var failed = false
+}
+
+extension ThreadMoney {
+    /// Everything a line does, in one place for the payments and the quotes.
+    @MainActor
+    init(
+        _ state: ThreadMoneyState,
+        /// #315: a view-only observer reads the money and is offered nothing.
+        canAct: Bool,
+        locale: String?,
+        /// Opens the planner with this task's booking up.
+        onBook: @escaping @MainActor (_ taskId: String) -> Void,
+        onSent: @escaping @MainActor () -> Void
+    ) {
+        guard state.canSee else { return }
+        payments = state.payments?.requests ?? []
+        quotes = state.quotes?.visible ?? []
+        failed = state.payments?.failed == true || state.quotes?.failed == true
+
+        let isAccountRead = state.payments?.account != nil
+        let canCharge = state.payments?.canCharge == true
+        let owed = (state.payments?.visibleRequests ?? []).map {
+            paymentLine($0, changer: canAct ? state.changer : nil, locale: locale)
+        }
+        let quoted = quotes.map { quote in
+            quoteLine(
+                quote,
+                canAct: canAct,
+                canUndo: canUndoAcceptance(quote, now: Date()),
+                isSending: state.quotes?.sendingId == quote.id,
+                canCharge: canCharge,
+                asksForPayment: isAccountRead,
+                locale: locale
+            ) { step in
+                state.take(step, on: quote, locale: locale, onBook: onBook, onSent: onSent)
+            }
+        }
+        lines = (owed + quoted).byRank
+
+        guard canAct else { return }
+        if state.quotes != nil {
+            actions.append(LineAction(id: "quote", label: AppStrings.translate(locale, "quotes.newQuote")) {
+                state.form.close()
+                state.form.isNew = true
+            })
+        }
+        // The form draws once the workspace's own answer is in, so the way to it waits too.
+        if isAccountRead {
+            let key = canCharge ? "payments.askAction" : "payments.recordAction"
+            actions.append(LineAction(id: "ask", label: AppStrings.translate(locale, key)) {
+                state.isAsking = true
+            })
+        }
+    }
+}
+
+private extension ThreadMoneyState {
+    func take(
+        _ step: QuoteStep,
+        on quote: Quote,
+        locale: String?,
+        onBook: @MainActor (String) -> Void,
+        onSent: @escaping @MainActor () -> Void
+    ) {
+        quotes?.notice = nil
+        switch step {
+        case .book(let taskId): onBook(taskId)
+        case .send: Task { if await quotes?.send(quote.id, locale: locale) == true { onSent() } }
+        case .remind: Task { if await quotes?.remind(quote.id, locale: locale) == true { onSent() } }
+        case .askForPayment:
+            prefill = PaymentPrefill(amountCents: quote.amount_cents, description: quote.description)
+            isAsking = true
+        case .revise: form.revise(quote)
+        case .edit: form.edit(quote)
+        case .withdraw: quoteToWithdraw = quote
+        case .decline: quoteToDecline = quote
+        case .undo: quoteToUndo = quote
+        case .delete: quoteToDelete = quote
+        }
+    }
+}

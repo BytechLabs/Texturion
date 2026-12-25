@@ -109,7 +109,6 @@ enum ThreadStrings {
             "thread.callContact": "Call {name}",
             "thread.optedOut": "Opted out",
             "thread.conversationFallback": "Conversation",
-            "thread.viewContact": "View contact",
             "thread.photo": "Photo",
             "thread.openPhoto": "Open photo",
             "thread.videoAttachment": "Video",
@@ -123,9 +122,6 @@ enum ThreadStrings {
             "thread.mediaRetry": "Didn't load. Retry",
             "thread.teammate": "Teammate",
             "thread.youSuffix": " (you)",
-            "thread.conversationOptions": "Conversation options for {name}",
-            "thread.conversationOptionsBadge":
-                "Conversation options for {name}, {badge}",
             // The iOS permission path, not Android's. One key, two true
             // sentences: a member sent to "Settings › Apps › Loonext" on an
             // iPhone is being sent somewhere that does not exist.
@@ -250,10 +246,7 @@ enum ThreadStrings {
                 + "can reply as normal.",
 
             // --- Snooze (#293) -------------------------------------------------
-            "thread.bringBack": "Bring back",
             "thread.bringBackNow": "Bring back now",
-            "thread.bringBackHint":
-                "Brings this conversation back to your inbox now",
             "thread.cancelReminder": "Cancel the reminder",
             "thread.snoozeUntil": "Snooze until",
             "thread.snoozeHint": "Hides it from your inbox until then",
@@ -272,22 +265,14 @@ enum ThreadStrings {
                 + "disappears.",
 
             // --- Pinned ----------------------------------------------------------
-            "thread.pinned": "Pinned",
             "thread.pinnedCount": "Pinned ({count})",
             "thread.pinnedJump": "Jump to pinned message",
             "thread.collapsePinned": "Collapse pinned",
-            "thread.expandPinned": "Expand pinned",
 
             // --- Timeline visibility ------------------------------------------
-            "thread.showMessages": "Show messages",
-            "thread.showNotes": "Show notes",
-            "thread.showEvents": "Show events",
-            "thread.refresh": "Refresh",
 
             // --- Message bubbles + long-press actions ---------------------------
-            "thread.internalNote": "Internal note",
             "thread.messageAuthorPrefix": "{name}:",
-            "thread.messageSenderContact": "Contact",
             // #725: what stands where a teammate's name would on an automated text.
             "thread.sentAutomatically": "Sent automatically",
             "thread.sentAutomaticallyBy": "Sent automatically: {automation}",
@@ -298,18 +283,10 @@ enum ThreadStrings {
             "thread.automationMissedCallText": "Missed-call text",
             "thread.automationJobRating": "Rating request",
             "thread.automationReminder": "Task reminder",
-            "thread.noteOnTask": "on: {title}",
             "thread.openTask": "Open task",
-            "thread.openTaskNamed": "Open task {title}",
-            "thread.reopenTaskNamed": "Reopen task {title}",
-            "thread.markTaskDoneNamed": "Mark task {title} done",
-            "thread.hasTask": "Has a task",
-            "thread.openTheTask": "Open the task",
-            "thread.goToMessage": "Go to that message",
             "thread.photoUnavailable": "Photo unavailable. Tap to retry.",
             "thread.copyText": "Copy text",
             "thread.done": "Done",
-            "thread.doneBy": "Done by {name}",
             "thread.retrySend": "Retry send",
             "thread.makeTask": "Make a task",
 
@@ -322,10 +299,8 @@ enum ThreadStrings {
             "thread.openContact": "Open contact",
             "thread.sectionPreferences": "Preferences",
             "thread.numberCopied": "Number copied",
-            "thread.sectionDetails": "Details",
             "thread.sectionConsent": "Consent",
             "thread.sectionLeadSource": "Where they came from",
-            "thread.sectionTasks": "Tasks in this conversation",
             "thread.sectionOtherConversations": "Other conversations",
             "thread.fieldName": "Name",
             "thread.addName": "Add a name",
@@ -340,11 +315,7 @@ enum ThreadStrings {
             "thread.leadAsk": "Not asked yet. Ask them how they heard about you.",
             "thread.addLeadSource": "Add a source",
             "thread.dontKnow": "Don't know",
-            "thread.tasksLoadFailed": "Couldn't load this conversation's tasks.",
-            "thread.noTasks": "No tasks in this conversation.",
             "thread.priorLoadFailed": "Couldn't load prior conversations.",
-            "thread.noOtherConversations":
-                "No other conversations with this contact.",
 
             // --- The catch-up card (#247) --------------------------------------------
             "thread.summaryReading": "Reading the conversation…",
@@ -365,7 +336,7 @@ enum ThreadStrings {
             "thread.cancelScheduledAria": "Cancel the message scheduled for {when}",
 
             // --- Photos & files (#165 / #317) --------------------------------------
-            "thread.photosAndFiles": "Photos & files",
+            "thread.photosAndFiles": "Photos and files",
             "thread.galleryView": "View",
             "thread.galleryImages": "Images",
             "thread.galleryFiles": "Files",
@@ -394,10 +365,8 @@ enum ThreadStrings {
             "thread.openAttachment": "Open {kind}",
 
             // --- The composer -------------------------------------------------------
-            "thread.modeText": "Text",
-            "thread.modeNote": "Note",
             "thread.textPlaceholder": "Text message",
-            "thread.notePlaceholder": "Write an internal note…",
+            "thread.notePlaceholder": "Note",
             "thread.addToMessage": "Add to message",
             "thread.attachPhoto": "Attach a photo",
             "thread.attachFile": "Attach a file",
@@ -516,6 +485,50 @@ enum ThreadStrings {
             // ── #228 pass 2: the composer, the timeline's system lines,
             //    the catch-up and the wrap-up ─────────────────────────────
             "thread.copied": "Copied.",
+            "thread.more": "More",
+            "thread.mutedUntil": "Muted until {when}",
+            "thread.mutedIndefinitely": "Muted until you unmute",
+            "thread.markDone": "Mark done",
+            "thread.markNotDone": "Mark not done",
+            "thread.makeAnotherTask": "Make another task",
+            "thread.noteFrom": "Note from {name}",
+            "thread.task": "Task",
+            "thread.openTaskAria": "Open the task: {title}",
+            "thread.taskWhen": "Task, {when}",
+            "thread.leadPaid": "Paid {amount}",
+            "thread.leadDisputed": "Disputed {amount}",
+            "thread.leadSaidYes": "Said yes to {amount}",
+            "thread.leadNotSent": "Quote for {amount}, not sent",
+            "thread.leadNoAnswer": "Quote for {amount}, no answer yet",
+            "thread.leadOwedDay": "{amount} owed for 1 day",
+            "thread.leadOwedDays": "{amount} owed for {days} days",
+            "thread.leadAndMore": "{what}, and {count} more",
+            "thread.leadWasBooked": "Was booked {when}",
+            "thread.leadWasDue": "Was due {when}",
+            "thread.showIt": "Show it",
+            "thread.addNote": "Add a note",
+            "thread.openWorkAria": "{line}. Open money, tasks and notes",
+            "thread.workMoney": "Money",
+            "thread.workTasks": "Tasks",
+            "thread.workNotes": "Notes",
+            "thread.showDone": "Show {count} done",
+            "thread.hideDone": "Hide what's done",
+            "thread.addMoneyAria": "Send a quote or ask for a payment",
+            "thread.whatHappened": "What happened",
+            "thread.nothingHappened": "Nothing yet.",
+            "thread.customerDetails": "Customer details",
+            "thread.assignedToYou": "Assigned to you",
+            "thread.doneExcerptAttachment": "an attachment",
+            "thread.doneExcerptMessage": "a message",
+            "thread.doneMarkedDone": "{by} marked {excerpt} done",
+            "thread.doneMarkedNotDone": "{by} marked {excerpt} not done",
+            "thread.pinnedOnTop": "Pinned to the top",
+            "thread.pinnedInInbox": "Pinned in the inbox",
+            "thread.noteHeading": "Note, only your crew sees it",
+            "thread.noteForTheCrew": "Note for the crew",
+            "thread.sentTheirTime": "{time} their time",
+            "thread.backToTexting": "Back to texting",
+            "thread.bannerOptedOut": "This customer is marked opted out.",
             "thread.callWithLoonext": "Call with Loonext",
             "thread.textPhoneNumber": "Text",
             "thread.selectMessageText": "Select text",
@@ -611,11 +624,7 @@ enum ThreadStrings {
             "thread.bannerOptedOutTitle": "This customer opted out",
             "thread.bannerOptedOutCarrierBody":
                 "They texted STOP, so their carrier is blocking your texts. Only "
-                + "they can undo it, by texting START to your number. Internal notes "
-                + "still work.",
-            "thread.bannerOptedOutManualBody":
-                "Someone on your team marked them opted out. If they agreed to texts "
-                + "again, remove it. Internal notes still work.",
+                + "they can undo it, by texting START to your number.",
             "thread.bannerSubscriptionTitle": "Texting is paused",
             "thread.bannerSubscriptionBody":
                 "Your subscription isn't active, so outbound texts are blocked. An "
@@ -665,8 +674,6 @@ enum ThreadStrings {
                 "Someone on this conversation asked to be left alone. That request is "
                 + "binding however it's worded, so don't reply unless you're sure it "
                 + "wasn't one. To stop texts for good, they need to text STOP.",
-            "thread.signedOut": "You're signed out.",
-            "thread.cantReachLoonext": "Can't reach Loonext. Check your connection.",
             "thread.outboxStale":
                 "Queued for over a day. The conversation may have moved on. Send "
                 + "it now, or delete it.",
@@ -716,8 +723,6 @@ enum ThreadStrings {
             "thread.sysJobRated": "They rated the work {score} out of 5",
             "thread.sysSpamMarked": "{by} marked this as spam",
             "thread.sysSpamUnmarked": "{by} marked this as not spam",
-            "thread.sysMessageDone": "{by} marked a message done",
-            "thread.sysMessageUndone": "{by} reopened a message",
             "thread.sysTaskCreated": "{by} created a task",
             "thread.sysTaskAssigned": "{by} assigned a task",
             "thread.sysTaskDueSet": "{by} set a task due date",
@@ -795,7 +800,6 @@ enum ThreadStrings {
                 + "them back on.",
             "domain.catchUpRateLimited":
                 "That was a lot of catch-ups at once. Try again in a moment.",
-            "thread.somethingWentWrongStatus": "Something went wrong ({status}).",
             "thread.summaryOfferMessages": "{count} messages",
             "thread.summaryOfferQuietDay": "quiet for a day",
             "thread.summaryOfferQuietDays": "quiet for {count} days",
@@ -937,7 +941,6 @@ enum ThreadStrings {
             "thread.callContact": "Appeler {name}",
             "thread.optedOut": "Désabonné",
             "thread.conversationFallback": "Conversation",
-            "thread.viewContact": "Voir le contact",
             "thread.photo": "Photo",
             "thread.openPhoto": "Ouvrir la photo",
             "thread.videoAttachment": "Vidéo",
@@ -951,9 +954,6 @@ enum ThreadStrings {
             "thread.mediaRetry": "Échec du chargement. Réessayer",
             "thread.teammate": "Collègue",
             "thread.youSuffix": " (vous)",
-            "thread.conversationOptions": "Options de conversation pour {name}",
-            "thread.conversationOptionsBadge":
-                "Options de conversation pour {name}, {badge}",
             "thread.micNeededForCalls":
                 "Loonext a besoin du micro pour passer des appels. "
                 + "Autorisez-le dans Réglages › Loonext.",
@@ -1078,10 +1078,7 @@ enum ThreadStrings {
                 + "pouvez répondre normalement.",
 
             // --- Snooze (#293) -------------------------------------------------
-            "thread.bringBack": "Ramener",
             "thread.bringBackNow": "Ramener maintenant",
-            "thread.bringBackHint":
-                "Ramène cette conversation dans votre boîte de réception maintenant",
             "thread.cancelReminder": "Annuler le rappel",
             "thread.snoozeUntil": "Reporter jusqu'à",
             "thread.snoozeHint": "Le retire de votre boîte jusque-là",
@@ -1100,22 +1097,14 @@ enum ThreadStrings {
                 + "rappel disparaît.",
 
             // --- Pinned ----------------------------------------------------------
-            "thread.pinned": "Épinglé",
             "thread.pinnedCount": "Épinglés ({count})",
             "thread.pinnedJump": "Aller au message épinglé",
             "thread.collapsePinned": "Réduire les épinglés",
-            "thread.expandPinned": "Développer les épinglés",
 
             // --- Timeline visibility ------------------------------------------
-            "thread.showMessages": "Afficher les textos",
-            "thread.showNotes": "Afficher les notes",
-            "thread.showEvents": "Afficher les évènements",
-            "thread.refresh": "Actualiser",
 
             // --- Message bubbles + long-press actions ---------------------------
-            "thread.internalNote": "Note interne",
             "thread.messageAuthorPrefix": "{name} :",
-            "thread.messageSenderContact": "Contact",
             "thread.sentAutomatically": "Envoyé automatiquement",
             "thread.sentAutomaticallyBy": "Envoyé automatiquement : {automation}",
             "thread.automationAwayReply": "Réponse d’absence",
@@ -1125,18 +1114,10 @@ enum ThreadStrings {
             "thread.automationMissedCallText": "Texto d’appel manqué",
             "thread.automationJobRating": "Demande d’évaluation",
             "thread.automationReminder": "Rappel de tâche",
-            "thread.noteOnTask": "sur : {title}",
             "thread.openTask": "Ouvrir la tâche",
-            "thread.openTaskNamed": "Ouvrir la tâche {title}",
-            "thread.reopenTaskNamed": "Rouvrir la tâche {title}",
-            "thread.markTaskDoneNamed": "Marquer la tâche {title} comme faite",
-            "thread.hasTask": "A une tâche",
-            "thread.openTheTask": "Ouvrir la tâche",
-            "thread.goToMessage": "Aller à ce message",
             "thread.photoUnavailable": "Photo indisponible. Touchez pour réessayer.",
             "thread.copyText": "Copier le texte",
             "thread.done": "Fait",
-            "thread.doneBy": "Fait par {name}",
             "thread.retrySend": "Renvoyer",
             "thread.makeTask": "Créer une tâche",
 
@@ -1149,10 +1130,8 @@ enum ThreadStrings {
             "thread.openContact": "Ouvrir la fiche",
             "thread.sectionPreferences": "Préférences",
             "thread.numberCopied": "Numéro copié",
-            "thread.sectionDetails": "Coordonnées",
             "thread.sectionConsent": "Consentement",
             "thread.sectionLeadSource": "D'où il vient",
-            "thread.sectionTasks": "Tâches de cette conversation",
             "thread.sectionOtherConversations": "Autres conversations",
             "thread.fieldName": "Nom",
             "thread.addName": "Ajouter un nom",
@@ -1168,13 +1147,8 @@ enum ThreadStrings {
             "thread.leadAsk": "Pas encore demandé. Demandez-lui comment il vous a connu.",
             "thread.addLeadSource": "Ajouter une source",
             "thread.dontKnow": "Je ne sais pas",
-            "thread.tasksLoadFailed":
-                "Impossible de charger les tâches de cette conversation.",
-            "thread.noTasks": "Aucune tâche dans cette conversation.",
             "thread.priorLoadFailed":
                 "Impossible de charger les conversations précédentes.",
-            "thread.noOtherConversations":
-                "Aucune autre conversation avec ce client.",
 
             // --- The catch-up card (#247) --------------------------------------------
             "thread.summaryReading": "Lecture de la conversation…",
@@ -1226,10 +1200,8 @@ enum ThreadStrings {
             "thread.openAttachment": "Ouvrir {kind}",
 
             // --- The composer -------------------------------------------------------
-            "thread.modeText": "Texto",
-            "thread.modeNote": "Note",
             "thread.textPlaceholder": "Texto",
-            "thread.notePlaceholder": "Écrire une note interne…",
+            "thread.notePlaceholder": "Note",
             "thread.addToMessage": "Ajouter au message",
             "thread.attachPhoto": "Joindre une photo",
             "thread.attachFile": "Joindre un fichier",
@@ -1352,6 +1324,50 @@ enum ThreadStrings {
             // ── #228 pass 2: the composer, the timeline's system lines,
             //    the catch-up and the wrap-up ─────────────────────────────
             "thread.copied": "Copié.",
+            "thread.more": "Plus",
+            "thread.mutedUntil": "En sourdine jusqu'à {when}",
+            "thread.mutedIndefinitely": "En sourdine jusqu'à ce que vous les réactiviez",
+            "thread.markDone": "Marquer comme fait",
+            "thread.markNotDone": "Marquer comme non fait",
+            "thread.makeAnotherTask": "Créer une autre tâche",
+            "thread.noteFrom": "Note de {name}",
+            "thread.task": "Tâche",
+            "thread.openTaskAria": "Ouvrir la tâche : {title}",
+            "thread.taskWhen": "Tâche, {when}",
+            "thread.leadPaid": "{amount} payés",
+            "thread.leadDisputed": "{amount} contestés",
+            "thread.leadSaidYes": "A dit oui à {amount}",
+            "thread.leadNotSent": "Devis de {amount}, pas envoyé",
+            "thread.leadNoAnswer": "Devis de {amount}, sans réponse",
+            "thread.leadOwedDay": "{amount} dus depuis 1 jour",
+            "thread.leadOwedDays": "{amount} dus depuis {days} jours",
+            "thread.leadAndMore": "{what}, et {count} de plus",
+            "thread.leadWasBooked": "Était prévu {when}",
+            "thread.leadWasDue": "Était à faire {when}",
+            "thread.showIt": "Voir",
+            "thread.addNote": "Ajouter une note",
+            "thread.openWorkAria": "{line}. Ouvrir l'argent, les tâches et les notes",
+            "thread.workMoney": "Argent",
+            "thread.workTasks": "Tâches",
+            "thread.workNotes": "Notes",
+            "thread.showDone": "Afficher les terminées ({count})",
+            "thread.hideDone": "Masquer les terminées",
+            "thread.addMoneyAria": "Envoyer un devis ou demander un paiement",
+            "thread.whatHappened": "Ce qui s'est passé",
+            "thread.nothingHappened": "Rien pour l'instant.",
+            "thread.customerDetails": "Détails du client",
+            "thread.assignedToYou": "Assignée à vous",
+            "thread.doneExcerptAttachment": "une pièce jointe",
+            "thread.doneExcerptMessage": "un message",
+            "thread.doneMarkedDone": "{by} a marqué {excerpt} comme fait",
+            "thread.doneMarkedNotDone": "{by} a marqué {excerpt} comme non fait",
+            "thread.pinnedOnTop": "Épinglé en haut",
+            "thread.pinnedInInbox": "Épinglée dans la boîte de réception",
+            "thread.noteHeading": "Note, visible par votre équipe seulement",
+            "thread.noteForTheCrew": "Note pour l'équipe",
+            "thread.sentTheirTime": "{time} chez le client",
+            "thread.backToTexting": "Revenir au texto",
+            "thread.bannerOptedOut": "Ce client est marqué comme désabonné.",
             "thread.callWithLoonext": "Appeler avec Loonext",
             "thread.textPhoneNumber": "Texter",
             "thread.selectMessageText": "Sélectionner le texte",
@@ -1457,12 +1473,7 @@ enum ThreadStrings {
             "thread.bannerOptedOutTitle": "Ce client s'est désabonné",
             "thread.bannerOptedOutCarrierBody":
                 "Il a texté STOP : son fournisseur bloque vos textos. Lui seul peut "
-                + "annuler ce blocage, en textant START à votre numéro. Les notes "
-                + "internes fonctionnent toujours.",
-            "thread.bannerOptedOutManualBody":
-                "Quelqu'un de votre équipe l'a marqué comme désabonné. S'il accepte de "
-                + "nouveau les textos, retirez-le. Les notes internes fonctionnent "
-                + "toujours.",
+                + "annuler ce blocage, en textant START à votre numéro.",
             "thread.bannerSubscriptionTitle": "Les textos sont en pause",
             "thread.bannerSubscriptionBody":
                 "Votre abonnement n'est pas actif : les textos sortants sont "
@@ -1529,9 +1540,6 @@ enum ThreadStrings {
                 + "formulation : ne répondez pas à moins d'être certain qu'il ne "
                 + "s'agissait pas de cela. Pour arrêter les textos définitivement, le "
                 + "client doit texter STOP.",
-            "thread.signedOut": "Vous êtes déconnecté.",
-            "thread.cantReachLoonext":
-                "Impossible de joindre Loonext. Vérifiez votre connexion.",
             "thread.outboxStale":
                 "En file d'attente depuis plus d'une journée. La conversation a "
                 + "peut-être évolué. Envoyez-le maintenant, ou supprimez-le.",
@@ -1582,8 +1590,6 @@ enum ThreadStrings {
             "thread.sysJobRated": "Le client a noté le travail {score} sur 5",
             "thread.sysSpamMarked": "{by} a marqué ceci comme pourriel",
             "thread.sysSpamUnmarked": "{by} a marqué ceci comme non pourriel",
-            "thread.sysMessageDone": "{by} a marqué un message comme fait",
-            "thread.sysMessageUndone": "{by} a rouvert un message",
             "thread.sysTaskCreated": "{by} a créé une tâche",
             "thread.sysTaskAssigned": "{by} a assigné une tâche",
             "thread.sysTaskDueSet": "{by} a fixé l'échéance d'une tâche",
@@ -1663,7 +1669,6 @@ enum ThreadStrings {
             "domain.catchUpRateLimited":
                 "Cela fait beaucoup de rattrapages d'un coup. Réessayez dans un "
                 + "moment.",
-            "thread.somethingWentWrongStatus": "Une erreur s'est produite ({status}).",
             "thread.summaryOfferMessages": "{count} messages",
             "thread.summaryOfferQuietDay": "silencieuse depuis un jour",
             "thread.summaryOfferQuietDays": "silencieuse depuis {count} jours",

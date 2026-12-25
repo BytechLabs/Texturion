@@ -251,7 +251,6 @@ object ThreadStrings : AppStrings.Section {
             "can reply as normal.",
 
         // --- Snooze (#293) ----------------------------------------------------
-        "thread.bringBack" to "Bring back",
         "thread.bringBackNow" to "Bring back now",
         "thread.cancelReminder" to "Cancel the reminder",
         "thread.snoozeUntil" to "Snooze until",
@@ -263,7 +262,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.whyOptional" to "Why? (optional)",
 
         // --- Pinned ------------------------------------------------------------
-        "thread.pinned" to "Pinned",
         "thread.pinnedCount" to "Pinned ({count})",
         "thread.pinnedJump" to "Jump to pinned message",
         "thread.collapse" to "Collapse",
@@ -1092,7 +1090,6 @@ object ThreadStrings : AppStrings.Section {
             "pouvez répondre normalement.",
 
         // --- Snooze (#293) ----------------------------------------------------
-        "thread.bringBack" to "Ramener",
         "thread.bringBackNow" to "Ramener maintenant",
         "thread.cancelReminder" to "Annuler le rappel",
         "thread.snoozeUntil" to "Reporter jusqu'à",
@@ -1104,7 +1101,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.whyOptional" to "Pourquoi ? (facultatif)",
 
         // --- Pinned ------------------------------------------------------------
-        "thread.pinned" to "Épinglé",
         "thread.pinnedCount" to "Épinglés ({count})",
         "thread.pinnedJump" to "Aller au message épinglé",
         "thread.collapse" to "Réduire",

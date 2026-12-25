@@ -90,6 +90,7 @@ struct TaskAddLabel: View {
 /// The ring that says whether a task is done.
 struct TaskDoneRing: View {
     let isDone: Bool
+    var outline = BrandColor.muted500
 
     var body: some View {
         ZStack {
@@ -99,7 +100,7 @@ struct TaskDoneRing: View {
                     .font(.scaled(IconSize.small, weight: .bold))
                     .foregroundStyle(BrandColor.onLime)
             } else {
-                Circle().strokeBorder(BrandColor.muted500, lineWidth: 1.5)
+                Circle().strokeBorder(outline, lineWidth: 1.5)
             }
         }
         .frame(width: 22, height: 22)

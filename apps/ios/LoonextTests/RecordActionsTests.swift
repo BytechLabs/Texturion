@@ -19,7 +19,7 @@ final class RecordActionsTests: XCTestCase {
         blocked: Bool? = false,
         optOut: OptOutState? = OptOutState(optedOut: false, carrierEnforced: false),
         surface: ConversationSurface = ConversationSurface(
-            canOpen: false, hasGallery: true, hasCatchUp: true, hasNewTask: true
+            canOpen: false, hasCatchUp: true, hasNewTask: true
         )
     ) -> [RecordAction] {
         conversationActions(
@@ -45,19 +45,19 @@ final class RecordActionsTests: XCTestCase {
             conversation(MemberRole.owner).visibleIds,
             [
                 "mark-unread", "catch-up", "assign", "close", "pin", "new-task", "snooze",
-                "follow-up", "mute", "follow", "attachments",
+                "follow-up", "mute", "follow",
                 "spam", "block", "delete", "opt-out",
             ]
         )
     }
 
-    func testAnInboxRowNeverOffersAGalleryCatchUpOrOptOutItCannotKnow() {
+    func testAnInboxRowNeverOffersACatchUpOrOptOutItCannotKnow() {
         let ids = conversation(
             MemberRole.owner,
             blocked: nil,
             optOut: nil,
             surface: ConversationSurface(
-                canOpen: true, hasGallery: false, hasCatchUp: false, hasNewTask: false
+                canOpen: true, hasCatchUp: false, hasNewTask: false
             )
         ).visibleIds
         XCTAssertEqual(
@@ -142,7 +142,7 @@ final class RecordActionsTests: XCTestCase {
             },
             [
                 "mark-unread,catch-up,assign", "status", "pin,new-task", "deferral",
-                "mute,follow", "attachments", "spam,block,delete,opt-out",
+                "mute,follow", "spam,block,delete,opt-out",
             ]
         )
     }

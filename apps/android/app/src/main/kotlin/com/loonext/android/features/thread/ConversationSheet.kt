@@ -122,7 +122,6 @@ internal fun ConversationSheet(
             hasMembers = members.isNotEmpty(),
             surface = ConversationSurface(
                 canOpen = false,
-                hasGallery = false,
                 hasCatchUp = onCatchUp != null,
                 hasNewTask = true,
             ),

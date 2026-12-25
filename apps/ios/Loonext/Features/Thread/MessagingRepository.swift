@@ -146,6 +146,15 @@ struct MessagingRepository: Sendable {
     }
 
     /// The COMPLETE pinned-message set, pinned_at DESC (banner endpoint).
+    /// The crew's notes alone, newest first, however far back they are (D241).
+    func notes(companyId: String, conversationId: String) async throws -> Page<Message> {
+        try await api.get(
+            "/v1/conversations/\(conversationId)/messages",
+            query: ["only": "notes"],
+            companyId: companyId
+        )
+    }
+
     func pinnedMessages(companyId: String, conversationId: String) async throws -> Page<Message> {
         try await api.get("/v1/conversations/\(conversationId)/pinned", companyId: companyId)
     }

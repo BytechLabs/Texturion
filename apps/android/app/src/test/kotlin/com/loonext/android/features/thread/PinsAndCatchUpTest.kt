@@ -111,7 +111,7 @@ class PinsAndCatchUpTest {
                 unread = false, closed = false, pinned = false, deferred = false, muted = false,
                 followed = false, spam = false, blocked = false, optOut = null,
                 viewer = RecordViewer(canWrite = true, canDelete = true), hasMembers = true,
-                surface = ConversationSurface(canOpen = false, hasGallery = true, hasCatchUp = catchUp, hasNewTask = true),
+                surface = ConversationSurface(canOpen = false, hasCatchUp = catchUp, hasNewTask = true),
             ),
         ).visibleIds()
         assertTrue("catch-up" in ids(catchUp = true))

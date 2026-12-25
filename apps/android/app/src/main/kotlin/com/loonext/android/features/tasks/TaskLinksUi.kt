@@ -86,12 +86,6 @@ fun LinkedTasksList(
     companyId: String,
     owner: LinkedOwner,
     onOpenTask: ((taskId: String) -> Unit)?,
-    /**
-     * #717: tasks a list beside this one already shows, so none appears twice.
-     * Passing it also means this list is a continuation of that one, so it
-     * says nothing at all rather than "none" when nothing is left.
-     */
-    shownElsewhere: Set<String>? = null,
     /** #740: show this many rows, then "Show all". Null shows every row. */
     limit: Int? = null,
 ) {
@@ -112,11 +106,11 @@ fun LinkedTasksList(
             failed = true
         }
     }
-    val loaded = tasks?.filter { shownElsewhere == null || it.id !in shownElsewhere }
+    val loaded = tasks
     when {
         failed -> MutedLine(t("taskLinks.linkedFailed"))
         loaded == null -> Unit
-        loaded.isEmpty() -> if (shownElsewhere == null) MutedLine(t("taskLinks.linkedNone"))
+        loaded.isEmpty() -> MutedLine(t("taskLinks.linkedNone"))
         else -> Column {
             (if (limit == null || showAll) loaded else loaded.take(limit)).forEach { task ->
                 TaskLinkRow(

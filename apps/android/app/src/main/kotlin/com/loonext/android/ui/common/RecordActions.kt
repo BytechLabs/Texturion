@@ -108,7 +108,6 @@ object ConversationActionId {
     const val UNMUTE = "unmute"
     const val MUTE = "mute"
     const val FOLLOW = "follow"
-    const val ATTACHMENTS = "attachments"
     const val SPAM = "spam"
     const val UNBLOCK = "unblock"
     const val BLOCK = "block"
@@ -120,10 +119,9 @@ object ConversationActionId {
 
 data class OptOutState(val optedOut: Boolean, val carrierEnforced: Boolean)
 
-/** What this surface can offer at all: an inbox row has no gallery, the thread has no "open". */
+/** What this surface can offer at all: an inbox row has no catch-up, the thread has no "open". */
 data class ConversationSurface(
     val canOpen: Boolean,
-    val hasGallery: Boolean,
     val hasCatchUp: Boolean,
     /** Phones only: a task can start from the conversation sheet. */
     val hasNewTask: Boolean,
@@ -224,11 +222,6 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
         RecordAction(
             ConversationActionId.FOLLOW, "recordMenu.follow", ActionGroup.ALERTS,
             checked = input.followed,
-        ),
-
-        RecordAction(
-            ConversationActionId.ATTACHMENTS, "recordMenu.attachments", ActionGroup.ATTACHMENTS,
-            allowed = surface.hasGallery,
         ),
 
         RecordAction(

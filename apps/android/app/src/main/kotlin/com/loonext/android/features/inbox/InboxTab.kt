@@ -1377,7 +1377,6 @@ private class InboxController(
                 hasMembers = people.isNotEmpty(),
                 surface = ConversationSurface(
                     canOpen = true,
-                    hasGallery = false,
                     hasCatchUp = false,
                     hasNewTask = false,
                 ),

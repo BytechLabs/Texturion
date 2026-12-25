@@ -45,7 +45,6 @@ final class NoteFilesTests: XCTestCase {
                 MessageBubble(
                     message: message,
                     authorName: "Sam Okafor",
-                    doneByName: nil,
                     onOpenFile: { _ in },
                     mintAttachmentUrl: { _, _ in "https://files.example/walkthrough.m4a" },
                     actions: MessageBubbleActions(
@@ -63,7 +62,7 @@ final class NoteFilesTests: XCTestCase {
                 Spacer()
             }
             .padding(.top, 16)
-            .background(BrandColor.canvas)
+            .background(BrandColor.talk)
         }
     }
 

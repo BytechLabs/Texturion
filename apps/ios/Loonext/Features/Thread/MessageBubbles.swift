@@ -25,20 +25,51 @@ struct MessageBubbleActions {
     var onCall: (@MainActor () -> Void)? = nil
 }
 
-/// One message bubble: inbound paper left, outbound ink right, internal note
-/// a cream well centered ("Paper & Olive", screens 21/30). Long-press opens
-/// the standard iOS context menu with copy / done / pin / retry / make-a-task
-/// (the Android action sheet's twin).
+/// Room left on the side a text doesn't belong to.
+let otherSide: CGFloat = 52
+
+/// Which corner is tight says who is speaking; a note has none, because it is nobody's side.
+func speechShape(_ direction: String) -> UnevenRoundedRectangle {
+    let round: CGFloat = 18
+    let tight: CGFloat = 5
+    return UnevenRoundedRectangle(
+        topLeadingRadius: round,
+        bottomLeadingRadius: direction == MessageDirection.inbound ? tight : round,
+        bottomTrailingRadius: direction == MessageDirection.outbound ? tight : round,
+        topTrailingRadius: round,
+        style: .continuous
+    )
+}
+
+/// The task a text became, or the one a note is on.
+func taskLink(of message: Message) -> MessageTaskLink? {
+    message.promoted_task ?? message.promoted_tasks?.first ?? message.task
+}
+
+/// One message (D241): theirs on the left in green, ours on the right in ink, and a
+/// note for the crew across the middle in yellow. It says its words and at most one
+/// line under them; everything else is in the menu that a hold opens. A done message
+/// is crossed out, with a check.
+///
+/// Mirrors `apps/web/src/components/thread/message-bubble.tsx`.
 struct MessageBubble: View {
     let message: Message
-    let authorName: String?
-    let doneByName: String?
+    /// The customer, the teammate who wrote it, or the automation.
+    let authorName: String
+    /// The first of somebody else's in a row says whose they are.
+    var namesSender = false
+    /// The newest one says whether it arrived.
+    var showsArrival = false
+    /// The task it became, once the tasks are read.
+    var task: WorkTask?
+    /// The customer's own zone, when it is known.
+    var theirZone: TimeZone?
     let onOpenFile: @MainActor (AttachmentSummary) -> Void
     /// #240: (attachmentId, variant) — see AttachmentMedia.
     let mintAttachmentUrl: @MainActor (String, String) async throws -> String
     let actions: MessageBubbleActions
-    var onSelectPhone: (@MainActor (String) -> Void)? = nil
-    var reaction: String? = nil
+    var onSelectPhone: (@MainActor (String) -> Void)?
+    var reaction: String?
     var isGettingFiles = false
 
     @State private var selectingText = false
@@ -47,181 +78,179 @@ struct MessageBubble: View {
     private var outbound: Bool { message.direction == MessageDirection.outbound }
     private var note: Bool { message.direction == MessageDirection.note }
     private var done: Bool { message.done_at != nil }
-
-    private var noteByline: String {
-        let author = authorName ?? AppStrings.translate(appLocale, "thread.internalNote")
-        guard message.edited_at != nil else { return author }
-        return author + ", " + AppStrings.translate(appLocale, "contactsTasks.commentEdited")
-    }
+    private var failed: Bool { outbound && message.status == MessageStatus.failed }
 
     var body: some View {
-        VStack(alignment: horizontalAlignment, spacing: 2) {
-            accessibleBubble
-                // #712: the long-press menu is the message's one action list.
-                .recordContextMenu(
-                    messageActions(
-                        message,
-                        viewer: RecordViewer(
-                            canWrite: actions.onAddFiles != nil,
-                            canDelete: actions.onDelete != nil
+        VStack(alignment: outbound ? .trailing : .leading, spacing: 3) {
+            if namesSender {
+                // Read out with the words below, so it isn't a stop of its own.
+                Text(authorName)
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted500)
+                    .padding(.horizontal, 4)
+                    .accessibilityHidden(true)
+            }
+            HStack(spacing: 6) {
+                if done && outbound { doneCheck }
+                said
+                    .opacity(done ? 0.65 : 1)
+                    // #712: the long-press menu is the message's one action list.
+                    .recordContextMenu(
+                        messageActions(
+                            message,
+                            viewer: RecordViewer(
+                                canWrite: actions.onAddFiles != nil,
+                                canDelete: actions.onDelete != nil
+                            ),
+                            canEdit: actions.onEdit != nil,
+                            fileSources: NoteFileSource.available
                         ),
-                        canEdit: actions.onEdit != nil,
-                        fileSources: NoteFileSource.available
-                    ),
-                    exactTime: bubbleExactTime,
-                    onSelect: perform
-                )
+                        details: messageDetails(
+                            message, authorName: authorName, theirZone: theirZone, locale: appLocale
+                        ),
+                        onSelect: perform
+                    )
+                if done && !outbound { doneCheck }
+            }
+            .padding(.leading, outbound ? otherSide : 0)
+            .padding(.trailing, outbound || note ? 0 : otherSide)
             if let reaction {
                 Text(reaction)
                     .font(.golos(12))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(.regularMaterial, in: Capsule())
+                    .background(BrandColor.paper, in: Capsule())
             }
-            MessageMetaLine(
-                message: message,
-                authorName: authorName,
-                doneByName: doneByName,
-                onRetry: actions.onRetry,
-                onOpenTask: actions.onOpenTask,
-                onSendAgain: actions.onSendAgain,
-                onCall: actions.onCall
-            )
+            lineUnder
         }
-        .frame(maxWidth: .infinity, alignment: frameAlignment)
+        .frame(maxWidth: .infinity, alignment: outbound ? .trailing : .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 3)
-        .sheet(isPresented: $selectingText) {
-            NavigationStack {
-                SelectableMessageText(text: message.body)
-                    .padding(16)
-                    .navigationTitle(AppStrings.translate(appLocale, "thread.selectMessageText"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        SheetDismissAction(placement: .confirmationAction) {
-                            Button(AppStrings.translate(appLocale, "common.close")) {
-                                selectingText = false
-                            }
+        .sheet(isPresented: $selectingText) { textToSelect }
+    }
+
+    /// At most one: why it didn't go, that it arrived, or the task it became.
+    @ViewBuilder
+    private var lineUnder: some View {
+        let unsent = failed || (outbound && message.status == MessageStatus.queued)
+        let made = done || task?.task.done == true ? nil : taskLink(of: message)
+        if unsent || (showsArrival && made == nil) {
+            DeliveryLine(message: message, actions: actions)
+        } else if let made {
+            TaskWords(link: made, planned: task, isOurs: outbound, onOpen: actions.onOpenTask)
+        }
+    }
+
+    private var doneCheck: some View {
+        Image(systemName: "checkmark.circle")
+            .font(.scaled(IconSize.standard))
+            .foregroundStyle(BrandColor.muted500)
+            .accessibilityLabel(AppStrings.translate(appLocale, "thread.done"))
+    }
+
+    private var textToSelect: some View {
+        NavigationStack {
+            SelectableMessageText(text: message.body)
+                .padding(16)
+                .navigationTitle(AppStrings.translate(appLocale, "thread.selectMessageText"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    SheetDismissAction(placement: .confirmationAction) {
+                        Button(AppStrings.translate(appLocale, "common.close")) {
+                            selectingText = false
                         }
                     }
-            }
+                }
         }
     }
 
-    private var horizontalAlignment: HorizontalAlignment {
-        if note { return .center }
-        return outbound ? .trailing : .leading
+    /// Whose words they are, for a reader who can't see the colour or the side.
+    private var from: String {
+        AppStrings.translate(
+            appLocale, note ? "thread.noteFrom" : "thread.messageAuthorPrefix", ["name": authorName]
+        )
     }
 
-    private var frameAlignment: Alignment {
-        if note { return .center }
-        return outbound ? .trailing : .leading
+    private var hasPhoneLinks: Bool {
+        !note && onSelectPhone != nil && !MessagePhones.find(in: message.body).isEmpty
     }
 
-    private var authorPrefix: String {
-        let name = authorName
-            ?? AppStrings.translate(appLocale, outbound ? "inbox.teammateFallback" : "thread.messageSenderContact")
-        return AppStrings.translate(appLocale, "thread.messageAuthorPrefix", ["name": name])
-    }
-
+    /// The words, with a text's files above them. A note's are inside the card, so an
+    /// internal photo never looks like one the customer got.
     @ViewBuilder
-    private var accessibleBubble: some View {
-        let text = note ? AttributedString("") : phoneBody
-        let hasPhoneLinks = text.runs.contains { $0.link != nil }
-        let content = bubble(text: text, hasPhoneLinks: hasPhoneLinks)
-        if !note && !hasPhoneLinks && message.attachments.isEmpty {
-            content.accessibilityElement(children: .combine)
-        } else if !note && (hasPhoneLinks || message.body.isBlank) {
-            content
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text(authorPrefix))
+    private var said: some View {
+        if note {
+            card
         } else {
-            content
+            let content = VStack(alignment: outbound ? .trailing : .leading, spacing: 4) {
+                media
+                if !message.body.isBlank { words }
+            }
+            if !hasPhoneLinks && message.attachments.isEmpty {
+                content.accessibilityElement(children: .combine)
+            } else {
+                content.accessibilityElement(children: .contain).accessibilityLabel(Text(from))
+            }
         }
     }
 
-    private func bubble(text: AttributedString, hasPhoneLinks: Bool) -> some View {
+    private var words: some View {
+        Text(phoneBody)
+            .font(.golos(16))
+            .lineSpacing(3)
+            .foregroundStyle(ink)
+            .tint(ink)
+            .strikethrough(done)
+            .environment(\.openURL, OpenURLAction { url in
+                guard url.scheme == "loonext-message-phone", url.host == "dial",
+                      let onSelectPhone,
+                      let number = Nanp.normalize(String(url.path.dropFirst()))
+                else { return .discarded }
+                MainActor.assumeIsolated { onSelectPhone(number) }
+                return .handled
+            })
+            .accessibilityLabel("\(from) \(message.body)", isEnabled: !hasPhoneLinks)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(fill, in: speechShape(message.direction))
+            .overlay { if failed { notDelivered } }
+            .contentShape(.contextMenuPreview, speechShape(message.direction))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var notDelivered: some View {
+        speechShape(message.direction)
+            .strokeBorder(
+                BrandColor.destructive.opacity(0.6),
+                style: StrokeStyle(lineWidth: 2, dash: [6, 4])
+            )
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if note {
-                HStack(spacing: 4) {
-                    Image(systemName: "lock")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .foregroundStyle(BrandColor.muted700)
-                    Text(noteByline)
-                    .font(.golos(11, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted700)
-                }
-            }
-
-            if !note { media }
-
+            Text(from)
+                .font(.golos(13, weight: .semibold))
+                .foregroundStyle(BrandColor.noteInk)
             if !message.body.isBlank {
-                if note {
-                    // #690: only an internal note draws references as chips. A
-                    // text to or from a customer is shown exactly as written.
-                    ReferencedText(
-                        text: message.body,
-                        font: .golos(14),
-                        color: bodyColor,
-                        strikethrough: done
-                    )
-                } else {
-                    Text(text)
-                        .font(.golos(14))
-                        .foregroundStyle(bodyColor)
-                        .tint(bodyColor)
-                        .strikethrough(done)
-                        .environment(\.openURL, OpenURLAction { url in
-                            guard url.scheme == "loonext-message-phone", url.host == "dial",
-                                  let onSelectPhone,
-                                  let number = Nanp.normalize(String(url.path.dropFirst()))
-                            else { return .discarded }
-                            MainActor.assumeIsolated { onSelectPhone(number) }
-                            return .handled
-                        })
-                        .accessibilityLabel("\(authorPrefix) \(message.body)", isEnabled: !hasPhoneLinks)
-                }
+                // #690: only an internal note draws references as chips. A
+                // text to or from a customer is shown exactly as written.
+                ReferencedText(
+                    text: message.body, font: .golos(16), color: BrandColor.noteInk, strikethrough: done
+                )
+                .lineSpacing(3)
             }
-
-            if note {
-                media
-                if isGettingFiles {
-                    Text(AppStrings.translate(appLocale, "thread.addingFiles"))
-                        .font(.golos(12))
-                        .foregroundStyle(BrandColor.muted700)
-                }
-                if let taskLink = message.task ?? message.promoted_task {
-                    Button {
-                        actions.onOpenTask(taskLink.id)
-                    } label: {
-                        Text(
-                            AppStrings.translate(
-                                appLocale,
-                                "thread.noteOnTask",
-                                ["title": taskLink.title]
-                            )
-                        )
-                        .font(.golos(12, weight: .medium))
-                        .underline()
-                        .foregroundStyle(BrandColor.ink)
-                        .padding(.top, 2)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(
-                        AppStrings.translate(
-                            appLocale,
-                            "thread.openTaskNamed",
-                            ["title": taskLink.title]
-                        )
-                    )
-                }
+            media
+            if isGettingFiles {
+                Text(AppStrings.translate(appLocale, "thread.addingFiles"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.noteInk)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(bubbleBackground)
-        .frame(maxWidth: note ? 340 : 300, alignment: .leading)
+        .padding(.vertical, 10)
+        .background(BrandColor.note, in: speechShape(message.direction))
+        .contentShape(.contextMenuPreview, speechShape(message.direction))
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -291,42 +320,14 @@ struct MessageBubble: View {
         }
     }
 
-    private var bodyColor: Color {
-        if note { return BrandColor.ink }
-        return outbound ? BrandColor.canvas : BrandColor.ink
+    private var fill: Color {
+        // They never got it, so it isn't one of ours in the talk.
+        if failed { return BrandColor.paper }
+        return outbound ? BrandColor.ink : BrandColor.bubbleIn
     }
 
-    @ViewBuilder
-    private var bubbleBackground: some View {
-        if note {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(BrandColor.cream)
-        } else if outbound {
-            UnevenRoundedRectangle(
-                topLeadingRadius: 20,
-                bottomLeadingRadius: 20,
-                bottomTrailingRadius: 6,
-                topTrailingRadius: 20,
-                style: .continuous
-            )
-            .fill(BrandColor.ink)
-        } else {
-            UnevenRoundedRectangle(
-                topLeadingRadius: 20,
-                bottomLeadingRadius: 6,
-                bottomTrailingRadius: 20,
-                topTrailingRadius: 20,
-                style: .continuous
-            )
-            .fill(BrandColor.paper)
-            .shadow(color: BrandColor.inkFixed.opacity(0.05), radius: 2, y: 1)
-        }
-    }
-
-    /// #720: the exact time with its zone; the quiet line under a bubble shows only the clock.
-    private var bubbleExactTime: String? {
-        let exact = TimestampFormat.exact(message.created_at, locale: appLocale)
-        return exact.isEmpty ? nil : exact
+    private var ink: Color {
+        outbound && !failed ? BrandColor.paper : BrandColor.ink
     }
 
     /// Runs one action from the menu. The ids are `MessageActionId`'s.
@@ -354,8 +355,11 @@ struct MessageBubble: View {
             Haptics.confirm()
             actions.onRetry()
         case MessageActionId.makeTask:
-            Haptics.confirm()
+            Haptics.tap()
             actions.onMakeTask()
+        case MessageActionId.openTask:
+            Haptics.tap()
+            if let made = taskLink(of: message) { actions.onOpenTask(made.id) }
         case MessageActionId.addFiles:
             Haptics.tap()
             if let source = choice.flatMap(NoteFileSource.init(rawValue:)) { actions.onAddFiles?(source) }
@@ -387,127 +391,103 @@ private struct SelectableMessageText: UIViewRepresentable {
     }
 }
 
-/// The quiet line under a bubble: time · delivery state · done · pin · task.
-private struct MessageMetaLine: View {
-    let message: Message
-    /// The teammate who sent this, for an outbound message in a shared inbox.
-    let authorName: String?
-    let doneByName: String?
-    let onRetry: @MainActor () -> Void
-    let onOpenTask: @MainActor (String) -> Void
-    let onSendAgain: (@MainActor () -> Void)?
-    let onCall: (@MainActor () -> Void)?
+/// Who, when and whether it arrived: what a text leaves out, said in its menu (D241).
+func messageDetails(_ message: Message, authorName: String, theirZone: TimeZone?, locale: String?) -> String {
+    let at = parseWireTimestamp(message.created_at)
+    var parts = [authorName, TimestampFormat.label(message.created_at, style: .clock, locale: locale)]
+    if let at, let theirZone, theirZone.secondsFromGMT(for: at) != TimeZone.current.secondsFromGMT(for: at) {
+        let time = TimestampFormat.clock(at, locale: locale, timeZone: theirZone)
+        parts.append(AppStrings.translate(locale, "thread.sentTheirTime", ["time": time]))
+    }
+    if message.direction == MessageDirection.outbound, message.status == MessageStatus.delivered {
+        parts.append(AppStrings.translate(locale, "thread.delivered"))
+    }
+    if message.edited_at != nil {
+        parts.append(AppStrings.translate(locale, "contactsTasks.commentEdited"))
+    }
+    return parts.joined(separator: ", ")
+}
+
+/// The one line under a text that is a task: when it is, and the way to open it. Gone once it is done.
+private struct TaskWords: View {
+    let link: MessageTaskLink
+    let planned: WorkTask?
+    let isOurs: Bool
+    let onOpen: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
 
-    /// The stone task indicator (shared by the plain and tappable arms so the
-    /// visual is identical whether or not a link id resolved).
-    private var taskIcon: some View {
-        Image(systemName: "checklist")
-            .font(.scaled(IconSize.small))
-            .foregroundStyle(BrandColor.muted300)
-    }
-
-    private var timeAndDelivery: String {
-        var parts: [String] = []
-        parts.append(bubbleTime(message.created_at))
-        if message.direction == MessageDirection.outbound,
-           let delivery = deliveryLabel(message, locale: appLocale) {
-            parts.append(delivery)
-        }
-        return parts.joined(separator: ", ")
-    }
-
-    private func failureButton(_ key: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button(action: action) {
-            Text(AppStrings.translate(appLocale, key))
-                .font(.golos(10.5, weight: .bold))
-                .foregroundStyle(BrandColor.destructive)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(BrandColor.destructiveContainer, in: Capsule())
-        }
-        .buttonStyle(.plain)
+    private var words: String {
+        guard let when = planned?.when else { return AppStrings.translate(appLocale, "thread.task") }
+        let day = formatWhen(when, now: Date(), underHeading: false, locale: appLocale)
+        return AppStrings.translate(appLocale, "thread.taskWhen", ["when": day])
     }
 
     var body: some View {
-        let failed = message.status == MessageStatus.failed
-        // #241: the reason, not the vendor code it was derived from.
-        let optedOut = failed
-            && failureReasonOf(message.error_reason, message.error_code) == .optOut
-        let timeAndStatus = timeAndDelivery
-        let name = message.direction == MessageDirection.outbound
-            ? authorName.map { "\($0), " } ?? ""
-            : ""
+        Button {
+            onOpen(link.id)
+        } label: {
+            // Right under the text it belongs to; the rest of the room a thumb needs is the gap to the next one.
+            Text(words)
+                .font(.golos(13))
+                .foregroundStyle(planned?.isLate == true ? BrandColor.overdueAmber : BrandColor.muted500)
+                .padding(.horizontal, 4)
+                .frame(minWidth: 48, minHeight: 44, alignment: isOurs ? .topTrailing : .topLeading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(AppStrings.translate(appLocale, "thread.openTaskAria", ["title": link.title]))
+    }
+}
+
+/// Whether the last text arrived, or why one didn't and the one thing to do about it.
+private struct DeliveryLine: View {
+    let message: Message
+    let actions: MessageBubbleActions
+
+    @Environment(\.appLocale) private var appLocale
+
+    private struct FollowUp {
+        let key: String
+        let act: @MainActor () -> Void
+    }
+
+    private var failed: Bool { message.status == MessageStatus.failed }
+
+    private var followUp: FollowUp? {
         let action = failed && !message.automated
             ? sendFailureAction(message.error_reason, message.error_code)
             : nil
+        if action == .call, let call = actions.onCall {
+            return FollowUp(key: "thread.callThemInstead", act: call)
+        }
+        if action == .sendAgain, let sendAgain = actions.onSendAgain,
+           message.error_code != "send_interrupted", !message.body.isBlank {
+            return FollowUp(key: "thread.sendAgain", act: sendAgain)
+        }
+        return message.retryable ? FollowUp(key: "thread.retry", act: actions.onRetry) : nil
+    }
 
-        HStack(spacing: 6) {
-            if message.pinned_at != nil {
-                Image(systemName: "pin.fill")
-                    .font(.scaled(IconSize.small))
-                    .foregroundStyle(BrandColor.muted300)
-                    .accessibilityLabel(
-                        AppStrings.translate(appLocale, "thread.pinned")
-                    )
+    var body: some View {
+        if let label = deliveryLabel(message, locale: appLocale) {
+            // At a large text size the button goes under the words, so it is never squeezed out.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { row(label) }
+                VStack(alignment: .trailing, spacing: 6) { row(label) }
             }
-            if let links = message.promoted_tasks, links.count > 1 {
-                Menu {
-                    ForEach(links, id: \.id) { link in
-                        Button(link.title) { onOpenTask(link.id) }
-                    }
-                } label: {
-                    taskIcon.padding(6)
-                }
-                .accessibilityLabel(AppStrings.translate(appLocale, "thread.tasksFromSource"))
-            } else if message.has_task || message.promoted_task != nil {
-                if let taskId = message.linkedTaskId {
-                    Button {
-                        onOpenTask(taskId)
-                    } label: {
-                        // Pad the 10pt glyph to a ~22pt hit target (a bare icon
-                        // is far under the 44pt HIG minimum); negative margin
-                        // keeps the visual footprint unchanged. Mirrors Android.
-                        taskIcon
-                            .padding(6)
-                            .contentShape(Rectangle())
-                            .padding(-6)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(
-                        AppStrings.translate(appLocale, "thread.openTask")
-                    )
-                } else {
-                    taskIcon.accessibilityLabel(
-                        AppStrings.translate(appLocale, "thread.hasTask")
-                    )
-                }
-            }
-            Text(name + timeAndStatus)
-                .font(.golos(10.5))
-                .accessibilityLabel(Text(timeAndStatus))
-                .foregroundStyle(
-                    failed && !optedOut
-                        ? AnyShapeStyle(BrandColor.destructive)
-                        : AnyShapeStyle(BrandColor.muted300)
-                )
-            if action == .call, let onCall {
-                failureButton("thread.callThemInstead", action: onCall)
-            } else if action == .sendAgain, let onSendAgain,
-                      message.error_code != "send_interrupted", !message.body.isBlank {
-                failureButton("thread.sendAgain", action: onSendAgain)
-            } else if message.retryable {
-                failureButton("thread.retry", action: onRetry)
-            }
-            if message.done_at != nil {
-                Text(
-                    doneByName.map { AppStrings.translate(appLocale, "thread.doneBy", ["name": $0]) }
-                        ?? AppStrings.translate(appLocale, "thread.done")
-                )
-                .font(.golos(10.5))
-                .foregroundStyle(BrandColor.muted300)
-            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ label: String) -> some View {
+        Text(label)
+            .font(.golos(13))
+            .foregroundStyle(failed ? BrandColor.destructive : BrandColor.muted500)
+        if let followUp {
+            Button(AppStrings.translate(appLocale, followUp.key), action: followUp.act)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
         }
     }
 }
@@ -540,11 +520,10 @@ struct PendingBubble: View {
     var body: some View {
         if let note = pending.note {
             WaitingNoteText(note: note, onRetry: onSendNow, onDelete: onDeleteNote)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .frame(maxWidth: 340)
-                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(BrandColor.note, in: speechShape(MessageDirection.note))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 3)
         } else {
@@ -553,7 +532,7 @@ struct PendingBubble: View {
     }
 
     private var textBubble: some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        VStack(alignment: .trailing, spacing: 3) {
             VStack(alignment: .leading, spacing: 2) {
                 if pending.mediaCount > 0 {
                     Text(
@@ -565,28 +544,19 @@ struct PendingBubble: View {
                                 ["count": String(pending.mediaCount)]
                             )
                     )
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.canvas)
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.paper)
                 }
                 if !pending.body.isBlank {
                     Text(pending.body)
-                        .font(.golos(14))
-                        .foregroundStyle(BrandColor.canvas)
+                        .font(.golos(16))
+                        .lineSpacing(3)
+                        .foregroundStyle(BrandColor.paper)
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .background(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: 20,
-                    bottomLeadingRadius: 20,
-                    bottomTrailingRadius: 6,
-                    topTrailingRadius: 20,
-                    style: .continuous
-                )
-                .fill(BrandColor.ink.opacity(0.65))
-            )
-            .frame(maxWidth: 300, alignment: .leading)
+            .padding(.vertical, 10)
+            .background(BrandColor.ink.opacity(0.85), in: speechShape(MessageDirection.outbound))
             .fixedSize(horizontal: false, vertical: true)
 
             // #234: three states, three sentences. A queued message must never
@@ -595,9 +565,9 @@ struct PendingBubble: View {
             // person only discovers when the customer says nobody got back to
             // them.
             Text(statusLine)
-                .font(.golos(10.5))
+                .font(.golos(13))
                 .foregroundStyle(
-                    pending.blockedReason != nil ? BrandColor.destructive : BrandColor.muted300
+                    pending.blockedReason != nil ? BrandColor.destructive : BrandColor.muted500
                 )
 
             if isWaiting {
@@ -622,88 +592,25 @@ struct PendingBubble: View {
                 .padding(.top, 1)
             }
         }
+        .padding(.leading, otherSide)
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal, 16)
         .padding(.vertical, 3)
     }
 }
 
-/// Centered system event line ("Dana moved this to Closed").
-///
-/// #465: a line that NAMES something the reader can go to (a task, the message
-/// a done line quotes) takes them there. The rest state has to say so on its
-/// own — there is no hover on a phone — so the sentence carries a dotted
-/// underline. Lines that name nothing stay exactly as quiet as they were, and
-/// stay plain `Text` so VoiceOver does not announce a button that isn't one.
-struct EventLine: View {
-    let text: String
-    let timeIso: String
-    /// A transcribed voicemail's words, shown under the line. Nil otherwise.
-    var transcript: String?
-    var voicemailIntake: VoicemailIntake? = nil
-    /// Where this line goes, if anywhere. Nil leaves the line inert.
-    var onTap: (@MainActor () -> Void)?
-    /// Read out in place of the bare sentence, so the target is spoken too.
-    var tapLabel: String?
-    /// An action beside the line, e.g. "Make a task" on an answered call (D64).
-    var trailing: AnyView?
-    @Environment(\.appLocale) private var appLocale
-
-    // `.underline` is a Text modifier and must be applied while this is still
-    // a Text — after `.foregroundStyle` it no longer is.
-    private var sentence: some View {
-        Text("\(text), \(bubbleTime(timeIso))")
-            .underline(onTap != nil, pattern: .dot)
-            .font(.golos(11))
-            .foregroundStyle(BrandColor.muted400)
-    }
-
-    var body: some View {
-        VStack(spacing: 3) {
-            HStack(spacing: 4) {
-                if let onTap {
-                    Button(action: onTap) {
-                        sentence
-                            .padding(.vertical, 8)
-                            .contentShape(Rectangle())
-                    }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(tapLabel ?? text)
-                        .accessibilityAddTraits(.isButton)
-                } else {
-                    sentence
-                }
-                if let trailing { trailing }
-            }
-            let intake = voicemailIntake?.localisedLines(appLocale) ?? []
-            if !intake.isEmpty { VoicemailIntakeSummary(lines: intake) }
-            // The voicemail's words, right where the message is. Without them
-            // this line only says a voicemail exists, which still leaves the
-            // reader having to go and play it.
-            if let transcript {
-                VoicemailTranscript(text: transcript)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24)
-        .padding(.vertical, 6)
-    }
-}
-
-/// Centered day label ("Today"). Screens 21/30 drop the hairlines; the label
-/// alone carries the break.
-struct DayDividerLine: View {
+/// When a stretch of talk began: "Today 8:27 AM".
+struct TimeHeadingLine: View {
     let label: String
 
     var body: some View {
         Text(label)
-            .font(.golos(12, weight: .semibold))
-            .foregroundStyle(BrandColor.muted300)
+            .font(.golos(13))
+            .foregroundStyle(BrandColor.muted500)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -802,8 +709,7 @@ struct SignedAttachmentImage: View {
 
 #if DEBUG
 /// A thread as a screen reader meets it: an inbound text, a delivered reply, a
-/// failed one with its retry control, an internal note, two timeline events (one
-/// a link) and a queued send. Drawn from the shipping views so the #238 audit
+/// failed one with its retry control, an internal note, a call and a queued send. Drawn from the shipping views so the #238 audit
 /// inspects what customers get.
 @MainActor
 func threadTimelineFixture() -> some View {
@@ -815,11 +721,10 @@ func threadTimelineFixture() -> some View {
         onCopied: {},
         onOpenTask: { _ in }
     )
-    func bubble(_ message: Message, author: String? = nil) -> MessageBubble {
+    func bubble(_ message: Message, author: String) -> MessageBubble {
         MessageBubble(
             message: message,
             authorName: author,
-            doneByName: nil,
             onOpenFile: { _ in },
             mintAttachmentUrl: { _, _ in throw URLError(.badURL) },
             actions: actions
@@ -827,7 +732,7 @@ func threadTimelineFixture() -> some View {
     }
     return ScrollView {
         VStack(spacing: 0) {
-            DayDividerLine(label: "Today")
+            TimeHeadingLine(label: "Today 8:00 AM")
             bubble(
                 fixtureMessage("m1", MessageDirection.inbound, "Can you come by Tuesday morning?", status: MessageStatus.received),
                 author: "Maria"
@@ -835,13 +740,7 @@ func threadTimelineFixture() -> some View {
             bubble(fixtureMessage("m2", MessageDirection.outbound, "Yes, 9am works.", status: MessageStatus.delivered), author: "Dana")
             bubble(fixtureMessage("m3", MessageDirection.outbound, "On my way.", status: MessageStatus.failed), author: "Dana")
             bubble(fixtureMessage("m4", MessageDirection.note, "Gate code is 4411."), author: "Dana")
-            EventLine(text: "assigned to Dana", timeIso: "2026-07-15T12:00:00Z")
-            EventLine(
-                text: "Missed call",
-                timeIso: "2026-07-15T12:01:00Z",
-                onTap: {},
-                tapLabel: "open the call"
-            )
+            CallPill(sentence: "Missed call", time: nil, isMissed: true) {}
             PendingBubble(
                 pending: PendingSend(
                     localId: "p1",
@@ -855,7 +754,7 @@ func threadTimelineFixture() -> some View {
         }
         .padding(.vertical, 8)
     }
-    .background(BrandColor.canvas)
+    .background(BrandColor.talk)
 }
 
 /// Built by decoding, the way the app gets messages: the memberwise

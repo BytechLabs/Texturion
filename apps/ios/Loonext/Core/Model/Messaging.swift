@@ -324,6 +324,8 @@ struct ConversationDetail: Codable, Sendable {
     let status: String
     let is_spam: Bool
     let assigned_user_id: String?
+    /// When this member last had it open. Nil when they never did.
+    var last_read_at: String? = nil
     let pinned_at: String?
     let pinned_by_user_id: String?
     let last_message_at: String

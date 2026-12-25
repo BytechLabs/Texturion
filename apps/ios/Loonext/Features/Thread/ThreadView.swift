@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// One conversation: header (identity → contact panel, Call, status,
-/// assignee, overflow) → interleaved timeline (newest-first,
-/// flipped scroll so index 0 is the bottom) → composer or gate banner.
-/// State-based detail screen — callers own the "which conversation is open"
+/// One conversation (D241): who it is with, the one line that says what they need, what
+/// was said (newest-first, flipped scroll so index 0 is the bottom), and the box to
+/// answer in. State-based detail screen — callers own the "which conversation is open"
 /// state, mirroring the Android ThreadScreen.
 @MainActor
 struct ThreadView: View {
@@ -38,6 +37,7 @@ struct ThreadView: View {
                     onShareConsumed: onShareConsumed,
                     onBack: onBack
                 )
+                .id(controller.conversationId)
             } else {
                 CenteredLoading()
             }
@@ -117,11 +117,9 @@ struct ThreadActionCards<Content: View>: View {
     }
 }
 
-/// The loaded thread — split out so the controller is non-optional inside.
 /// The chained detail sheets off the thread header (#186 item 3). One
-/// `.sheet(item:)` swaps between them in place, so the conversation card's
-/// "View contact" / "Assign" rows can open the next sheet without the
-/// dismiss-then-present flicker two separate presentations would cause.
+/// `.sheet(item:)` swaps between them in place, so a row can open the next sheet
+/// without the dismiss-then-present flicker two separate presentations would cause.
 private enum ThreadDetailSheet: Identifiable {
     case conversation
     case contactPanel
@@ -139,6 +137,24 @@ private enum ThreadDetailSheet: Identifiable {
         case .report: "report"
         }
     }
+}
+
+/// What can cover the texts (D241): what the line under the name stands for, and the
+/// list of what happened.
+private enum ThreadPanel: Hashable {
+    case work, history
+}
+
+/// What every bubble of one conversation is drawn with.
+private struct BubbleLook {
+    let names: [String: String]
+    let contactName: String
+    let reactions: [String: String]
+    let allowFailureActions: Bool
+    /// The newest text, when it is ours.
+    let arrivalId: String?
+    let tasks: [String: WorkTask]
+    let theirZone: TimeZone?
 }
 
 private struct MessagePhoneSelection: Identifiable {
@@ -159,23 +175,14 @@ private struct ThreadBody: View {
     let onShareConsumed: @MainActor () -> Void
     let onBack: @MainActor () -> Void
 
-    /// #520: is a visit or a task of this conversation today?
-    ///
-    /// Asked here rather than in the composer, which stays presentational —
-    /// and "today" is the DEVICE's day, because the person tapping is standing
-    /// somewhere and means their today, not the workspace's.
-    ///
-    /// A failed read leaves it false, so the affordance simply does not
-    /// appear. Offering it and having the send find no job would be worse than
-    /// not offering it at all.
-    @State private var hasJobToday = false
+    /// What is open over the texts, the way back last.
+    @State private var panels: [ThreadPanel] = []
+    @State private var moneyState = ThreadMoneyState()
+    @State private var workState = ThreadWorkState()
+    @State private var hasFiles = false
     @State private var newTask: NewTaskContext?
-    @State private var quoteDraftOpen = false
-    @State private var paymentFormOpen = false
     // D221: an accepted quote leads to its booking and to being paid.
     @State private var bookingTask: BookingTask?
-    @State private var paymentPrefill: PaymentPrefill?
-    @State private var canCharge: Bool?
 
     private struct BookingTask: Identifiable {
         let id: String
@@ -213,6 +220,7 @@ private struct ThreadBody: View {
     @State private var afterMessagePhoneDismiss: (@MainActor () -> Void)?
     @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     private var canLinkPhones: Bool {
         guard let detail = controller.conversation else { return false }
@@ -222,11 +230,6 @@ private struct ThreadBody: View {
     private var canContactPhone: Bool {
         controller.conversation?.viewer_level == "text" &&
             me.memberships.first { $0.company_id == companyId }?.role != MemberRole.readOnly
-    }
-
-    /// Opens the ask with what the quote says.
-    private func askForPayment(_ quote: Quote) {
-        paymentPrefill = PaymentPrefill(amountCents: quote.amount_cents, description: quote.description)
     }
 
     var body: some View {
@@ -461,234 +464,352 @@ private struct ThreadBody: View {
         }
     }
 
+    // MARK: - What the customer needs
+
+    /// #224: this viewer's role in THIS workspace.
+    ///
+    /// `first(where:)` spelled out rather than `.first { … }`: Swift has BOTH a `first`
+    /// property and a `first(where:)` method, and a closure whose type cannot be inferred
+    /// on the spot resolves to the property.
+    private func viewerRole(_ detail: ConversationDetail) -> String? {
+        me.memberships.first(where: { $0.company_id == detail.company_id })?.role
+    }
+
+    private func readMoney(_ detail: ConversationDetail) -> ThreadMoney {
+        ThreadMoney(
+            moneyState,
+            canAct: viewerRole(detail) != MemberRole.readOnly,
+            locale: appLocale,
+            onBook: { bookingTask = BookingTask(id: $0) },
+            // The ask went out as an ordinary text, which the transcript has not seen.
+            onSent: { controller.refreshAfterReconnect() }
+        )
+    }
+
+    private func readWork(
+        _ detail: ConversationDetail, money: ThreadMoney, names: [String: String]
+    ) -> ThreadWork {
+        ThreadWork(
+            workState,
+            controller: controller,
+            money: money,
+            viewer: WorkViewer(
+                userId: me.user_id,
+                memberNames: names,
+                canWrite: canWriteConversations,
+                canText: canContactPhone && composerBanner(detail) == nil
+            ),
+            locale: appLocale,
+            onShowNote: { jump(to: $0) }
+        )
+    }
+
+    private func open(_ panel: ThreadPanel) {
+        guard panels.last != panel else { return }
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
+        )
+        panels.append(panel)
+    }
+
+    /// To a message, from what covers them: it gives way to it.
+    private func jump(to messageId: String) {
+        panels = []
+        findTarget = messageId
+    }
+
+    private func newQuote() {
+        moneyState.form.close()
+        moneyState.form.isNew = true
+    }
+
+    private func panelBody(
+        _ panel: ThreadPanel, detail: ConversationDetail, money: ThreadMoney, work: ThreadWork,
+        names: [String: String], contactName: String
+    ) -> some View {
+        ScrollView {
+            Group {
+                switch panel {
+                case .work:
+                    WorkPanel(
+                        work: work,
+                        money: money,
+                        memberNames: names,
+                        canWrite: canWriteConversations,
+                        hasFiles: hasFiles,
+                        onRetryMoney: { moneyState.retry() },
+                        actions: panelActions(contactName: contactName)
+                    ) {
+                        if moneyState.form.isOpen, let quotes = moneyState.quotes {
+                            QuoteFormView(
+                                model: quotes,
+                                form: moneyState.form,
+                                currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
+                                onSent: { controller.refreshAfterReconnect() }
+                            )
+                        }
+                    }
+                case .history:
+                    ThreadHistory(
+                        controller: controller,
+                        memberNames: names,
+                        contactName: contactName,
+                        tasks: work.tasks,
+                        onOpenTask: { AppRouter.shared.openTaskId = $0 },
+                        onOpenMessage: { jump(to: $0) }
+                    )
+                }
+            }
+            .padding(.bottom, 24)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(BrandColor.paper)
+    }
+
+    private func panelActions(contactName: String) -> WorkPanelActions {
+        WorkPanelActions(
+            onRetryTasks: { controller.retryTasks() },
+            onTaskDone: { controller.toggleTaskDone($0) },
+            onNewTask: {
+                newTask = NewTaskContext(
+                    conversationId: controller.conversationId, contactName: contactName
+                )
+            },
+            onOpenTask: { AppRouter.shared.openTaskId = $0 },
+            onAddNote: {
+                panels = []
+                composer.mode = .note
+            },
+            onOpenNote: { jump(to: $0) },
+            onOpenGallery: { galleryOpen = true },
+            onOpenHistory: { open(.history) }
+        )
+    }
+
+    // MARK: - The conversation
+
     @ViewBuilder
     private var loaded: some View {
         if let detail = controller.conversation {
             let names = memberNames(controller.members, locale: appLocale)
             let contactName = detail.contact.name ?? formatPhone(detail.contact.phone_e164)
-            // #224: this viewer's role in THIS workspace. Resolved here rather
-            // than inside the payments pane so the pane stays presentational,
-            // and resolved the same way `composerPane` and the settings index
-            // already do it — a second reading of "who is this" is a second
-            // answer waiting to disagree.
-            //
-            // `first(where:)` spelled out rather than `.first { … }`, for the
-            // reason `composerPane` records further down: Swift has BOTH a
-            // `first` property and a `first(where:)` method, and a closure whose
-            // type cannot be inferred on the spot resolves to the property.
-            let viewerRole = me.memberships
-                .first(where: { $0.company_id == detail.company_id })?.role
-
-            VStack(spacing: 0) {
-                ThreadHeader(
-                    controller: controller,
-                    detail: detail,
-                    contactName: contactName,
-                    phoneLabel: formatPhone(detail.contact.phone_e164),
-                    meUserId: me.user_id,
-                    calling: placingCall,
-                    onBack: onBack,
-                    onOpenSheet: { detailSheet = .conversation },
-                    onFind: { findOpen = true },
-                    onCall: { startCall(detail: detail, contactName: contactName) }
-                )
-
-                if findOpen ?? (findQuery?.isBlank == false) {
-                    ThreadFindBar(
-                        initialQuery: findQuery ?? "",
-                        initialMessage: highlightMessageId,
-                        find: { query in
-                            try await MessagingRepository(api: graph.api)
-                                .findMessages(companyId: companyId, conversationId: detail.id, query: query)
-                        },
-                        onJump: { findTarget = $0 },
-                        onClose: {
-                            findOpen = false
-                            findTarget = nil
-                        }
+            let money = readMoney(detail)
+            let work = readWork(detail, money: money, names: names)
+            let shown = withPresence(
+                screen(detail, money: money, work: work, names: names, contactName: contactName)
+            )
+            // With no line under the name, the rest is reached from the customer.
+            let sheeted = withSheets(
+                shown, detail: detail, contactName: contactName, showsMore: work.lead == nil
+            )
+            withMoney(withDialogs(sheeted, contactName: contactName), detail: detail)
+                .onChange(of: detail.viewer_level, initial: true) { _, level in
+                    moneyState.canSee = level == "text"
+                }
+                .onChange(of: moneyState.form.isOpen) { _, isOpen in
+                    if isOpen { open(.work) }
+                }
+                .task { await workState.keepTime() }
+                .task(id: controller.newestMessageId) {
+                    guard !hasFiles else { return }
+                    let page = try? await controller.repo.gallery(
+                        companyId: detail.company_id, scope: .conversation(detail.id), limit: 1
                     )
-                    .task(id: findTarget) {
-                        guard let target = findTarget else { return }
-                        let loaded = await controller.ensureMessageLoaded(target)
-                        guard !Task.isCancelled else { return }
-                        if loaded {
-                            controller.filter = ThreadFilter()
-                            jumpToMessageId = target
-                            flashMessageId = target
-                        }
+                    hasFiles = page?.data.isEmpty == false
+                }
+        }
+    }
+
+    private func screen(
+        _ detail: ConversationDetail, money: ThreadMoney, work: ThreadWork,
+        names: [String: String], contactName: String
+    ) -> some View {
+        var call: (@MainActor () -> Void)?
+        if detail.viewer_level == "text" {
+            call = { startCall(detail: detail, contactName: contactName) }
+        }
+        return VStack(spacing: 0) {
+            ThreadHeader(
+                controller: controller,
+                detail: detail,
+                contactName: contactName,
+                meUserId: me.user_id,
+                isCalling: placingCall,
+                onBack: { if panels.isEmpty { onBack() } else { panels.removeLast() } },
+                onOpenDetails: { detailSheet = .contactPanel },
+                onCall: call,
+                onOpenMenu: { detailSheet = .conversation }
+            )
+            if panels.isEmpty, let lead = work.lead {
+                WorkBar(lead: lead) { open(.work) }
+            }
+            ZStack {
+                // What a panel covers stays as it was: the place in the
+                // talk and a half-typed text.
+                talk(detail, work: work, names: names, contactName: contactName)
+                    .accessibilityHidden(!panels.isEmpty)
+                ForEach(panels, id: \.self) { panel in
+                    panelBody(
+                        panel, detail: detail, money: money, work: work,
+                        names: names, contactName: contactName
+                    )
+                    .accessibilityHidden(panel != panels.last)
+                }
+            }
+        }
+        .animation(reducesMotion ? nil : .snappy, value: work.lead?.id)
+    }
+
+    private func withMoney(_ screen: some View, detail: ConversationDetail) -> some View {
+        screen
+            .modifier(
+                ThreadPaymentsHost(
+                    api: graph.api,
+                    companyId: detail.company_id,
+                    conversationId: detail.id,
+                    role: viewerRole(detail),
+                    money: moneyState,
+                    messageLocale: MessageLocale.resolve(
+                        contact: detail.contact.locale,
+                        company: controller.company?.locale
+                    ),
+                    businessName: controller.company?.name,
+                    country: controller.company?.country,
+                    // #607: the controller is the thread's only realtime listener, so a
+                    // `payment.updated` naming this conversation is handed on as a tick.
+                    paymentChangedTick: controller.paymentChangedTick,
+                    onSent: { controller.refreshAfterReconnect() }
+                )
+            )
+            .modifier(
+                ThreadQuotesHost(
+                    api: graph.api,
+                    companyId: detail.company_id,
+                    conversationId: detail.id,
+                    // A booked task ends the offer to book it.
+                    quoteChangedTick: controller.quoteChangedTick + controller.taskChangedTick,
+                    onNotice: { controller.notifyExternally($0) },
+                    money: moneyState
+                )
+            )
+    }
+
+    /// Everything that was said, what is about to be, and the box to answer in.
+    private func talk(
+        _ detail: ConversationDetail, work: ThreadWork, names: [String: String], contactName: String
+    ) -> some View {
+        VStack(spacing: 0) {
+            if findOpen ?? (findQuery?.isBlank == false) {
+                ThreadFindBar(
+                    initialQuery: findQuery ?? "",
+                    initialMessage: highlightMessageId,
+                    find: { query in
+                        try await MessagingRepository(api: graph.api)
+                            .findMessages(companyId: companyId, conversationId: detail.id, query: query)
+                    },
+                    onJump: { findTarget = $0 },
+                    onClose: {
+                        findOpen = false
                         findTarget = nil
                     }
-                }
-
-                // #250: the classifier's only visible effect. It suppressed
-                // a push and nothing else, so without this the thread simply
-                // went quiet for a reason nobody could see. Above the snooze
-                // banner: "is this even a customer" outranks "when does this
-                // come back".
-                if detail.spam_suspected_at != nil {
-                    SpamSuspectedBanner(
-                        reasons: (detail.spam_signals ?? []).map(\.why),
-                        // Clearing it PATCHes the thread, which read_only
-                        // cannot do. The reasons stay readable either way.
-                        canAct: me.memberships
-                            .first { $0.company_id == detail.company_id }?.role
-                            != MemberRole.readOnly,
-                        onNotSpam: { controller.clearSpamSuspicion() }
-                    )
-                }
-
-                // #293: a deferred thread says so IN PLACE, with a one-tap
-                // way back. The alternative is opening a thread you snoozed,
-                // seeing nothing, and finding it gone from the inbox again an
-                // hour later — a state the app knew about and did not mention.
-                if let until = detail.snoozed_until, isSnoozed(until) {
-                    let label = snoozeReturnLabel(
-                        until, lead: .of(detail.snooze_kind), locale: appLocale
-                    )
-                    SnoozedBanner(label: label) {
-                        controller.unsnooze()
-                    }
-                }
-
-                if !controller.pinnedMessages.isEmpty {
-                    PinnedStack(
-                        conversationId: controller.conversationId,
-                        pinned: pinsNewestFirst(controller.pinnedMessages)
-                    ) { messageId in
-                        Task {
-                            if await controller.ensureMessageLoaded(messageId) {
-                                jumpToMessageId = messageId
-                            }
-                        }
-                    }
-                    .id(controller.conversationId)
-                }
-
-                // #247: the catch-up, LAST in the banner stack and immediately
-                // above the stream it summarises. Every banner above it is a
-                // fact about the conversation — is this a customer, is this
-                // deferred, what did somebody pin — and those outrank one
-                // machine's reading of the thread. Nothing here reorders or
-                // hides anything: it sits on top of the inbox, and the inbox is
-                // still the inbox.
-                ThreadSummaryCard(
-                    offer: controller.catchUpOffer,
-                    state: controller.catchUp,
-                    onAsk: { controller.askForCatchUp() },
-                    onOpenMessage: { messageId in
-                        // The pinned banner's exact path: load the message if it
-                        // is beyond the first page, then jump. A cited line that
-                        // scrolled to nothing would break the one promise this
-                        // card makes.
-                        controller.reportCatchUpOpened()
-                        Task {
-                            if await controller.ensureMessageLoaded(messageId) {
-                                jumpToMessageId = messageId
-                            }
-                        }
-                    },
-                    onHide: { controller.hideCatchUp() }
                 )
-
-                timelinePane(
-                    names: names,
-                    contactName: contactName,
-                    allowFailureActions: canContactPhone && controller.threadOptedOut != true
-                )
-
-                presenceStrip(detail: detail)
-                ThreadActionCards {
-                    // #233: what this thread is about to say. Above the composer
-                    // and below the transcript, because a scheduled message is not
-                    // a message — it has no delivery status and may never become
-                    // one, and putting it in the history would mean a reader has to
-                    // check a badge before believing anything above the fold
-                    // actually went. Rendered outside the banner branch so a HELD
-                    // text still says why: a banner means something is wrong with
-                    // sending, which is exactly when a queued text is stuck and
-                    // most needs saying out loud.
-                    // #244: above the scheduled strip, because this is the only
-                    // thing on the screen with a clock running on it — somebody is
-                    // waiting for a callback, and if nobody claims it the alert
-                    // widens to the whole crew.
-                    AlertBanner(
-                        alert: detail.open_alert,
-                        viewerId: me.user_id
-                    ) { id in
-                        controller.acknowledgeAlert(id)
-                    }
-                    ScheduledStrip(
-                        rows: controller.scheduled,
-                        clock: detail.destination_clock,
-                        onUpdate: controller.updateScheduled,
-                        onCancel: controller.cancelScheduled
-                    )
-                    // D239: the payments and quotes that still need somebody, in one
-                    // line. Nothing at all for a notes-only viewer.
-                    ThreadPaymentsPane(
-                        api: graph.api,
-                        companyId: detail.company_id,
-                        conversationId: detail.id,
-                        role: viewerRole,
-                        viewerLevel: detail.viewer_level,
-                        messageLocale: MessageLocale.resolve(
-                            contact: detail.contact.locale,
-                            company: controller.company?.locale
-                        ),
-                        businessName: controller.company?.name,
-                        country: controller.company?.country,
-                        // #607: the strip's live wire. The controller is the thread's
-                        // only realtime listener, so a `payment.updated` naming this
-                        // conversation arrives there and is handed down as a tick —
-                        // which the pane turns into one refetch of its list.
-                        paymentChangedTick: controller.paymentChangedTick,
-                        // The ask sends an ordinary text, so the transcript has a
-                        // message it has not seen. The same catch-up the socket
-                        // re-JOIN runs, rather than a second refetch path that could
-                        // disagree with it.
-                        onSent: { controller.refreshAfterReconnect() },
-                        prefill: $paymentPrefill,
-                        asking: $paymentFormOpen,
-                        onCanCharge: { canCharge = $0 }
-                    ) { payments in
-                        ThreadQuotesPane(
-                            api: graph.api,
-                            companyId: detail.company_id,
-                            conversationId: detail.id,
-                            // A booked task ends the offer to book it.
-                            quoteChangedTick: controller.quoteChangedTick + controller.taskChangedTick,
-                            role: viewerRole,
-                            viewerLevel: detail.viewer_level,
-                            draftOpen: Binding(
-                                get: { quoteDraftOpen && composer.mode == .text },
-                                set: { quoteDraftOpen = $0 }
-                            ),
-                            currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
-                            onBook: { bookingTask = BookingTask(id: $0) },
-                            onAskForPayment: canCharge != nil ? { askForPayment($0) } : nil,
-                            canCharge: canCharge == true,
-                            onSent: { controller.refreshAfterReconnect() },
-                            payments: payments
-                        )
-                    }
-                }
-
-                // #716: Lou's catch-up offer, one line beside the input.
-                // Answering it (Recap or Not now) hides it until somebody else
-                // sends something newer; the conversation sheet keeps Catch me up.
-                if catchUpHintShown(
-                    offered: controller.catchUpOffer.isOffered,
-                    recapOpen: !controller.catchUp.isIdle,
-                    newestFromOthersId: controller.newestFromOthersId,
-                    answeredId: controller.catchUpAnsweredId
-                ) {
-                    CatchUpHint(
-                        onRecap: { controller.catchMeUp() },
-                        onNotNow: { controller.answerCatchUp() }
-                    )
-                }
-                composerPane(detail: detail)
             }
+
+            // #250: the classifier's only visible effect. It suppressed a push and nothing
+            // else, so without this the thread simply went quiet for a reason nobody could see.
+            if detail.spam_suspected_at != nil {
+                SpamSuspectedBanner(
+                    reasons: (detail.spam_signals ?? []).map(\.why),
+                    // Clearing it PATCHes the thread, which read_only cannot do. The
+                    // reasons stay readable either way.
+                    canAct: viewerRole(detail) != MemberRole.readOnly,
+                    onNotSpam: { controller.clearSpamSuspicion() }
+                )
+            }
+
+            if !controller.pinnedMessages.isEmpty {
+                PinnedStack(
+                    conversationId: controller.conversationId,
+                    pinned: pinsNewestFirst(controller.pinnedMessages)
+                ) { jump(to: $0) }
+                    .id(controller.conversationId)
+            }
+
+            // #247: the catch-up, LAST in the banner stack and immediately above the
+            // stream it summarises. Every banner above it is a fact about the
+            // conversation, and those outrank one machine's reading of it.
+            ThreadSummaryCard(
+                offer: controller.catchUpOffer,
+                state: controller.catchUp,
+                onAsk: { controller.askForCatchUp() },
+                onOpenMessage: { messageId in
+                    // A cited line that scrolled to nothing would break the one promise
+                    // this card makes, so it loads the message first like every jump.
+                    controller.reportCatchUpOpened()
+                    jump(to: messageId)
+                },
+                onHide: { controller.hideCatchUp() }
+            )
+
+            timelinePane(
+                detail: detail,
+                tasks: work.tasks,
+                names: names,
+                contactName: contactName,
+                allowFailureActions: canContactPhone && controller.threadOptedOut != true
+            )
+
+            presenceStrip(detail: detail)
+            ThreadActionCards {
+                // #244: above the scheduled strip, because this is the only thing on the
+                // screen with a clock running on it — somebody is waiting for a callback,
+                // and if nobody claims it the alert widens to the whole crew.
+                AlertBanner(alert: detail.open_alert, viewerId: me.user_id) { id in
+                    controller.acknowledgeAlert(id)
+                }
+                // #233: what this thread is about to say. Below the transcript, because a
+                // scheduled message is not a message: it has no delivery status and may
+                // never become one. Shown whatever banner is up, because a HELD text has
+                // to say why.
+                ScheduledStrip(
+                    rows: controller.scheduled,
+                    clock: detail.destination_clock,
+                    onUpdate: controller.updateScheduled,
+                    onCancel: controller.cancelScheduled
+                )
+            }
+
+            // #716: Lou's catch-up offer, one line beside the input. Answering it (Recap
+            // or Not now) hides it until somebody else sends something newer; the
+            // conversation menu keeps Catch me up.
+            if catchUpHintShown(
+                offered: controller.catchUpOffer.isOffered,
+                recapOpen: !controller.catchUp.isIdle,
+                newestFromOthersId: controller.newestFromOthersId,
+                answeredId: controller.catchUpAnsweredId
+            ) {
+                CatchUpHint(
+                    onRecap: { controller.catchMeUp() },
+                    onNotNow: { controller.answerCatchUp() }
+                )
+            }
+            composerPane(detail: detail)
+        }
+        .background(BrandColor.talk)
+        .task(id: findTarget) {
+            guard let target = findTarget else { return }
+            let isLoaded = await controller.ensureMessageLoaded(target)
+            guard !Task.isCancelled else { return }
+            if isLoaded {
+                jumpToMessageId = target
+                flashMessageId = target
+            }
+            findTarget = nil
+        }
+    }
+
+    private func withPresence(_ screen: some View) -> some View {
+        screen
         // #302: presence for as long as this thread is on screen.
         .task(id: controller.conversationId) {
             guard let detail = controller.conversation else { return }
@@ -723,29 +844,24 @@ private struct ThreadBody: View {
                 presenceNow = Date().timeIntervalSince1970
             }
         }
-        // #520: a failed read leaves On my way as it was, hidden to begin with.
-        .task(id: "\(controller.conversationId):\(controller.taskChangedTick)") {
-            guard
-                let companyId = controller.conversation?.company_id,
-                let page = try? await graph.tasksApi.list(
-                    companyId: companyId,
-                    filters: TaskListFilters(status: "open", conversationId: controller.conversationId)
-                )
-            else { return }
-            let now = Date()
-            hasJobToday = page.data.contains { taskWhen($0, now: now)?.day == taskDateKey(now) }
-        }
+    }
+
+    private func withSheets(
+        _ screen: some View, detail: ConversationDetail, contactName: String, showsMore: Bool
+    ) -> some View {
+        screen
             .sheet(item: $detailSheet) { which in
                 switch which {
                 case .conversation:
                     ConversationSheet(
                         controller: controller,
                         detail: detail,
-                        contactName: contactName,
-                        onOpenContactPanel: { detailSheet = .contactPanel },
+                        onFind: {
+                            detailSheet = nil
+                            panels = []
+                            findOpen = true
+                        },
                         onAssign: { detailSheet = .assignee },
-                        onManageTags: { detailSheet = .tags },
-                        onOpenGallery: { detailSheet = nil; galleryOpen = true },
                         onNewTask: {
                             detailSheet = nil
                             newTask = NewTaskContext(
@@ -762,45 +878,12 @@ private struct ThreadBody: View {
                         onOptOut: { detailSheet = nil; confirmOptOut = true },
                         onRevokeOptOut: { detailSheet = nil; confirmRevoke = true },
                         onBlock: { detailSheet = nil; confirmBlock = true },
-                        onRefresh: { detailSheet = nil; controller.refreshAfterReconnect() },
                         onDismiss: { detailSheet = nil },
                         onDeleteConversation: deleteConversationAction(),
                         canWrite: canWriteConversations
                     )
                 case .contactPanel:
-                    ContactPanelSheet(
-                        graph: graph,
-                        companyId: companyId,
-                        controller: controller,
-                        members: controller.members,
-                        onOpenConversation: { conversationId in
-                            detailSheet = nil
-                            // The shell pushes the thread ABOVE the current one.
-                            AppRouter.shared.openConversationId = conversationId
-                        },
-                        onOpenTask: { taskId in
-                            // #217: dismiss the panel, then push the task detail
-                            // ABOVE this thread (the shell's openTaskId route).
-                            detailSheet = nil
-                            AppRouter.shared.openTaskId = taskId
-                        },
-                        onOpenContact: { contactId in
-                            // #465: the panel holds a copy of the contact's
-                            // fields; the contact SCREEN holds its history, its
-                            // calls and every conversation. Same dismiss-then-
-                            // push route the two rows above use.
-                            detailSheet = nil
-                            AppRouter.shared.openContactId = contactId
-                        },
-                        onCall: {
-                            detailSheet = nil
-                            startCall(detail: detail, contactName: contactName)
-                        },
-                        calling: placingCall,
-                        canAddLeadSource: canAddLeadSource(
-                            role: me.memberships.first(where: { $0.company_id == companyId })?.role
-                        )
-                    )
+                    contactPanel(detail, showsMore: showsMore)
                 case .assignee:
                     AssigneePickerSheet(
                         members: controller.members,
@@ -826,7 +909,7 @@ private struct ThreadBody: View {
                         companyId: detail.company_id,
                         attached: detail.tags,
                         mayCreate: controller.company?.tags_locked != true
-                            || MemberRole.has(viewerRole, Capability.settingsManage),
+                            || MemberRole.has(viewerRole(detail), Capability.settingsManage),
                         onAttach: { controller.attachTag($0) },
                         onDetach: { controller.detachTag($0) }
                     )
@@ -846,6 +929,47 @@ private struct ThreadBody: View {
                     onBack: { galleryOpen = false }
                 )
             }
+    }
+
+    private func contactPanel(_ detail: ConversationDetail, showsMore: Bool) -> some View {
+        var gallery: (@MainActor () -> Void)?
+        var history: (@MainActor () -> Void)?
+        if showsMore {
+            history = {
+                detailSheet = nil
+                open(.history)
+            }
+            if hasFiles {
+                gallery = {
+                    detailSheet = nil
+                    galleryOpen = true
+                }
+            }
+        }
+        return ContactPanelSheet(
+            controller: controller,
+            members: controller.members,
+            onOpenConversation: { conversationId in
+                detailSheet = nil
+                // The shell pushes the thread ABOVE the current one.
+                AppRouter.shared.openConversationId = conversationId
+            },
+            onOpenContact: { contactId in
+                // #465: the panel holds a copy of the contact's fields; the
+                // contact SCREEN holds its history, its calls and every
+                // conversation.
+                detailSheet = nil
+                AppRouter.shared.openContactId = contactId
+            },
+            onManageTags: { detailSheet = .tags },
+            onOpenGallery: gallery,
+            onOpenHistory: history,
+            canAddLeadSource: canAddLeadSource(role: viewerRole(detail))
+        )
+    }
+
+    private func withDialogs(_ screen: some View, contactName: String) -> some View {
+        screen
             .confirmDialog(
                 AppStrings.translate(appLocale, "thread.optOutTitle"),
                 isPresented: $confirmOptOut,
@@ -910,14 +1034,19 @@ private struct ThreadBody: View {
                 onProblem: { controller.notifyExternally($0) }
             )
             .newTaskSheet($newTask, graph: graph, companyId: companyId) { made in
-                if let message = newTask?.message { controller.becameTask(message, made) }
+                if let message = newTask?.message {
+                    controller.becameTask(message, made)
+                } else {
+                    controller.retryTasks()
+                }
             }
-        }
     }
 
     // MARK: - Timeline
 
     private func timelinePane(
+        detail: ConversationDetail,
+        tasks: [WorkTask],
         names: [String: String],
         contactName: String,
         allowFailureActions: Bool
@@ -927,12 +1056,22 @@ private struct ThreadBody: View {
             messages: messages,
             events: controller.events,
             pending: controller.pendingSends,
-            filter: controller.filter,
             allMessagesLoaded: controller.allMessagesLoaded,
             calendar: .current,
             now: Date(),
             locale: appLocale,
             awayFromNewest: controller.awayFromNewest
+        )
+        // Only the last text says whether it arrived, and only when it is ours.
+        let newest = messages.first { $0.direction != MessageDirection.note }
+        let look = BubbleLook(
+            names: names,
+            contactName: contactName,
+            reactions: reactions,
+            allowFailureActions: allowFailureActions,
+            arrivalId: newest?.direction == MessageDirection.outbound ? newest?.id : nil,
+            tasks: Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
+            theirZone: theirZone(detail)
         )
         return ZStack(alignment: .bottom) {
             if timeline.isEmpty {
@@ -946,10 +1085,7 @@ private struct ThreadBody: View {
                         LazyVStack(spacing: 0) {
                             ForEach(Array(timeline.enumerated()), id: \.element.key) { index, item in
                                 let flashed = isFlashed(item)
-                                itemView(
-                                    item, names: names, contactName: contactName,
-                                    reactions: reactions, allowFailureActions: allowFailureActions
-                                )
+                                itemView(item, look)
                                     // Search-result flash on the matched message
                                     // (#186 item 2) — a brief lime wash.
                                     .background(
@@ -1094,90 +1230,31 @@ private struct ThreadBody: View {
         if index == 0 { isAtBottom = false }
     }
 
-    /// #465: what tapping this timeline line does, or nil to leave it inert.
-    ///
-    /// A task line opens that task above the thread (the shell's `openTaskId`
-    /// route, the same target every other task affordance uses). A done line
-    /// goes to the message it quotes, loading older pages first if the message
-    /// is behind the current window — a jump that silently does nothing reads
-    /// as a broken line, which is worse than one that was never tappable.
-    private func eventTapAction(
-        for event: ConversationEvent
-    ) -> (@MainActor () -> Void)? {
-        guard let target = eventTarget(of: event) else { return nil }
-        switch target {
-        case .openTask(let taskId):
-            return { AppRouter.shared.openTaskId = taskId }
-        case .jumpToMessage(let messageId):
-            return {
-                Task { @MainActor in
-                    if await controller.ensureMessageLoaded(messageId) {
-                        jumpToMessageId = messageId
-                        flashMessageId = messageId
-                    }
-                }
-            }
-        }
-    }
-
-    /// VoiceOver reads the sentence AND where it goes; the dotted underline
-    /// that carries that for sighted readers is invisible to it.
-    private func eventTapLabel(
-        for event: ConversationEvent,
-        sentence: String
-    ) -> String? {
-        guard let target = eventTarget(of: event) else { return nil }
-        // The sentence is the event line's, which is composed elsewhere; only
-        // the destination is ours to translate, so it is appended rather than
-        // interpolated into a catalogue string that would then have to carry
-        // somebody else's grammar.
-        switch target {
-        case .openTask:
-            return "\(sentence). "
-                + AppStrings.translate(appLocale, "thread.openTheTask")
-        case .jumpToMessage:
-            return "\(sentence). "
-                + AppStrings.translate(appLocale, "thread.goToMessage")
-        }
-    }
-
     /// True when this timeline item is the search-highlight target currently
     /// flashing (#186 item 2).
     private func isFlashed(_ item: TimelineItem) -> Bool {
-        guard let flashMessageId, case .message(let message) = item else { return false }
+        guard let flashMessageId, case .message(let message, _) = item else { return false }
         return message.id == flashMessageId
     }
 
-    /// The name under a bubble. #101: a teammate's, so a shared inbox shows who
-    /// already answered; #725: an automated text names its automation instead.
-    private func bubbleAuthorName(_ message: Message, names: [String: String]) -> String? {
-        if message.direction == MessageDirection.note {
-            return message.sent_by_user_id.flatMap { names[$0] }
-                ?? AppStrings.translate(appLocale, "thread.internalNote")
-        }
-        if message.direction == MessageDirection.outbound {
-            return messageSenderLabel(message, names: names, locale: appLocale)
-        }
-        return nil
+    /// Their own clock, when we know it better than by guessing it is ours.
+    private func theirZone(_ detail: ConversationDetail) -> TimeZone? {
+        guard let clock = detail.destination_clock, clock.rung != "company" else { return nil }
+        return TimeZone(identifier: clock.timezone)
+    }
+
+    private func author(of message: Message, _ look: BubbleLook) -> String {
+        if message.direction == MessageDirection.inbound { return look.contactName }
+        // #725: an automated text names its automation, never the owner it was sent in the name of.
+        return messageSenderLabel(message, names: look.names, locale: appLocale)
+            ?? AppStrings.translate(appLocale, "thread.teammate")
     }
 
     @ViewBuilder
-    private func itemView(
-        _ item: TimelineItem,
-        names: [String: String],
-        contactName: String,
-        reactions: [String: String],
-        allowFailureActions: Bool
-    ) -> some View {
+    private func itemView(_ item: TimelineItem, _ look: BubbleLook) -> some View {
         switch item {
-        case .message(let message):
-            messageBubble(
-                message,
-                names: names,
-                contactName: contactName,
-                reaction: reactions[message.id],
-                allowFailureActions: allowFailureActions
-            )
+        case .message(let message, let opensRun):
+            messageBubble(message, opensRun: opensRun, look)
         case .pending(let pending):
             PendingBubble(
                 pending: pending,
@@ -1185,65 +1262,46 @@ private struct ThreadBody: View {
                 onDelete: { confirmDiscardQueued = pending },
                 onDeleteNote: { controller.discardQueued(pending.localId) }
             )
-        case .event(let event):
-            // #465: an event that names a task or a message goes there. A done
-            // line whose message is older than the loaded window still works:
-            // the jump goes through `ensureMessageLoaded`, the same path the
-            // search highlight uses, rather than a presence check that would
-            // silently do nothing.
-            let sentence = eventLine(
-                event,
-                memberNames: names,
-                contactName: contactName,
-                locale: appLocale
+        case .event(let event, let time):
+            CallLine(
+                graph: graph,
+                companyId: companyId,
+                event: event,
+                time: time,
+                memberNames: look.names,
+                contactName: look.contactName
             )
-            EventLine(
-                text: sentence,
-                timeIso: event.created_at,
-                transcript: voicemailTranscript(of: event),
-                voicemailIntake: event.voicemail_intake,
-                onTap: eventTapAction(for: event),
-                tapLabel: eventTapLabel(for: event, sentence: sentence),
-                trailing: callTaskTrailing(for: event)
-            )
-        case .dayDivider(let label, _):
-            DayDividerLine(label: label)
+        case .timeHeading(let label, _):
+            TimeHeadingLine(label: label)
         }
     }
 
-    private func messageBubble(
-        _ message: Message,
-        names: [String: String],
-        contactName: String,
-        reaction: String?,
-        allowFailureActions: Bool
-    ) -> MessageBubble {
-        // #101 shared-inbox attribution: in a shared inbox the first question
-        // about an outbound text is who already answered this customer, so
-        // sends carry the teammate's name like the web.
-        let authorName: String? = message.direction == MessageDirection.inbound
-            ? contactName
-            : bubbleAuthorName(message, names: names)
-        let doneByName: String? = message.done_by_user_id.flatMap { names[$0] }
+    private func messageBubble(_ message: Message, opensRun: Bool, _ look: BubbleLook) -> MessageBubble {
         var onSelectPhone: (@MainActor (String) -> Void)?
         if canLinkPhones {
             onSelectPhone = { messagePhone = MessagePhoneSelection(number: $0) }
         }
+        let isMine = !message.automated && message.sent_by_user_id == me.user_id
         return MessageBubble(
             message: message,
-            authorName: authorName,
-            doneByName: doneByName,
+            authorName: author(of: message, look),
+            // #101: the first question about a text of ours is who already answered,
+            // asked once for each run.
+            namesSender: opensRun && message.direction == MessageDirection.outbound && !isMine,
+            showsArrival: message.id == look.arrivalId,
+            task: taskLink(of: message).flatMap { look.tasks[$0.id] },
+            theirZone: look.theirZone,
             onOpenFile: { openFile($0) },
             mintAttachmentUrl: {
                 try await controller.mintAttachmentUrl($0, variant: $1)
             },
             actions: messageActions(
                 for: message,
-                contactName: contactName,
-                allowFailureActions: allowFailureActions
+                contactName: look.contactName,
+                allowFailureActions: look.allowFailureActions
             ),
             onSelectPhone: onSelectPhone,
-            reaction: reaction,
+            reaction: look.reactions[message.id],
             isGettingFiles: controller.notesGettingFiles.contains(message.id)
         )
     }
@@ -1304,24 +1362,6 @@ private struct ThreadBody: View {
         }
         composer.mode = .text
         composer.onTextChange(body)
-    }
-
-    private func callTaskTrailing(for event: ConversationEvent) -> AnyView? {
-        let session = answeredCallSessionId(of: event)
-        guard session != nil || event.voicemail_task != nil,
-              let companyId = controller.conversation?.company_id
-        else { return nil }
-        let customerName = controller.conversation?.contact.name.flatMap { $0.isBlank ? nil : $0 }
-        return AnyView(
-            CallTaskButton(
-                graph: graph,
-                companyId: companyId,
-                conversationId: event.conversation_id,
-                callerName: customerName ?? callLineCaller(of: event, locale: appLocale),
-                sessionId: session,
-                voicemailDraft: event.voicemail_task
-            )
-        )
     }
 
     private func openFile(_ attachment: AttachmentSummary, requested: Bool = false) {
@@ -1537,13 +1577,8 @@ private struct ThreadBody: View {
         }
     }
 
-    private func composerPane(detail: ConversationDetail) -> some View {
-        // #315: a view-only observer may read this thread and change nothing
-        // in it. Resolved from the membership, the same way the settings index
-        // does it.
-        let role = me.memberships.first { $0.company_id == detail.company_id }?.role
-        let viewerReadOnly = role == MemberRole.readOnly
-        let banner = selectComposerBanner(
+    private func composerBanner(_ detail: ConversationDetail) -> ComposerBanner? {
+        selectComposerBanner(
             contactOptedOut: controller.threadOptedOut == true,
             contactOptOutSource: controller.threadOptOutSource,
             subscriptionStatus: controller.company?.subscription_status
@@ -1560,8 +1595,15 @@ private struct ThreadBody: View {
             // #363: the reader's own level on THIS number — the one banner
             // about them rather than about the conversation.
             viewerLevel: detail.viewer_level,
-            viewerReadOnly: viewerReadOnly
+            viewerReadOnly: viewerRole(detail) == MemberRole.readOnly
         )
+    }
+
+    private func composerPane(detail: ConversationDetail) -> some View {
+        // #315: a view-only observer may read this thread and change nothing in it.
+        let role = viewerRole(detail)
+        let viewerReadOnly = role == MemberRole.readOnly
+        let banner = composerBanner(detail)
         let fix: BannerFix? = banner.flatMap {
             bannerFix($0, role: role, capMultiplier: controller.company?.overageCapMultiplier)
         }
@@ -1660,14 +1702,14 @@ private struct ThreadBody: View {
         )
         let onNewQuote: (@MainActor () -> Void)?
         if detail.viewer_level == "text", !viewerReadOnly {
-            onNewQuote = { @MainActor in quoteDraftOpen = true }
+            onNewQuote = { @MainActor in newQuote() }
         } else {
             onNewQuote = nil
         }
         // The form draws once the workspace's own answer is in, so the menu waits for it too.
         let onAskForPayment: (@MainActor () -> Void)?
-        if detail.viewer_level == "text", !viewerReadOnly, canCharge != nil {
-            onAskForPayment = { @MainActor in paymentFormOpen = true }
+        if detail.viewer_level == "text", !viewerReadOnly, moneyState.payments?.account != nil {
+            onAskForPayment = { @MainActor in moneyState.isAsking = true }
         } else {
             onAskForPayment = nil
         }
@@ -1722,25 +1764,6 @@ private struct ThreadBody: View {
                     composer.restore(body: body, photos: [], files: files, picked: picked)
                 }
             },
-            hasJobToday: hasJobToday,
-            onSendOnMyWay: { minutes in
-                // The ORDINARY send path: the opt-out gate, quiet hours and
-                // number access all apply. Being fast is not a reason for an
-                // exemption, and the server's refusal is what gets shown.
-                controller.sendText(
-                    body: OnMyWay.text(
-                        minutes,
-                        // The CUSTOMER's language, not the crew's: this is the
-                        // one body composed on the client rather than by the
-                        // server, so the resolution happens here.
-                        template: OnMyWay.bodyFor(
-                            contact: detail.contact.locale,
-                            company: controller.company?.locale
-                        )
-                    ),
-                    photos: []
-                )
-            },
             loadMentionableMembers: { await controller.mentionableMembers() },
             onNotice: { controller.notifyExternally($0) },
             duplicateReply: duplicateReply,
@@ -1785,7 +1808,7 @@ private struct ThreadBody: View {
             searchReferences: referenceSearchClosure(graph: graph, companyId: detail.company_id),
             onNewQuote: onNewQuote,
             onAskForPayment: onAskForPayment,
-            canCharge: canCharge == true,
+            canCharge: moneyState.payments?.canCharge == true,
             onSetTheirTimezone: onSetTheirTimezone
         )
         return pane.confirmDialog(
@@ -1799,8 +1822,6 @@ private struct ThreadBody: View {
         }
     }
 }
-
-// MARK: - Header
 
 private struct PendingMessageDeletion: Identifiable {
     let message: Message
@@ -1843,721 +1864,6 @@ private struct ThreadDeleteAlertsModifier: ViewModifier {
             ) {
                 controller.deleteConversation()
             }
-    }
-}
-
-/// The paper pill header (#186 item 3): back · avatar · name (+ the #505
-/// repeat-customer chip) + status line · ink call circle. The avatar / name /
-/// status line all open the conversation info sheet (a bottom-sheet CARD, not a
-/// scatter of menus) — assign, pin, gallery, spam, opt-out, and timeline
-/// visibility live there, with the full contact panel one tap deeper. The
-/// Android ThreadHeader + ConversationSheet twin.
-@MainActor
-private struct ThreadHeader: View {
-    @Bindable var controller: ThreadController
-    let detail: ConversationDetail
-    let contactName: String
-    let phoneLabel: String
-    let meUserId: String
-    let calling: Bool
-    let onBack: @MainActor () -> Void
-    let onOpenSheet: @MainActor () -> Void
-    let onFind: @MainActor () -> Void
-    let onCall: @MainActor () -> Void
-
-    @Environment(\.appLocale) private var appLocale
-
-    private var assigneeName: String? {
-        guard let memberId = detail.assigned_user_id else { return nil }
-        if let name = controller.members.first(where: { $0.user_id == memberId })?.display_name,
-           !name.isBlank {
-            return name
-        }
-        return AppStrings.translate(appLocale, "thread.teammate")
-    }
-
-    private var subtitle: String {
-        var parts = statusLabel(detail.status, locale: appLocale)
-        let trailing = assigneeName ?? phoneLabel
-        parts += ", \(trailing)"
-        if controller.threadOptedOut == true {
-            parts += ", " + AppStrings.translate(appLocale, "thread.optedOut")
-        }
-        if controller.blockedSender != nil {
-            parts += ", " + AppStrings.translate(appLocale, "thread.blockedBadge")
-        }
-        if detail.muted == true {
-            parts += ", " + AppStrings.translate(appLocale, "thread.mutedBadge")
-        }
-        return parts
-    }
-
-    /// #505: "7 conversations", or nil for a first-time caller.
-    ///
-    /// Read off `controller.contact` — the same number-access-filtered record
-    /// (#106/D88) this header already asks for `opted_out`, fetched once on
-    /// open. The conversation's own `detail.contact` cannot answer this: it is
-    /// a `ConversationDetailContact`, which carries no counts. Nil until that
-    /// read lands, so the chip simply arrives with the header's other late
-    /// facts rather than being a second thing that flickers.
-    private var repeatBadge: String? {
-        contactRepeatBadge(controller.contact?.conversation_count, locale: appLocale)
-    }
-
-    /// VoiceOver hears the chip too.
-    ///
-    /// An `accessibilityLabel` on a Button REPLACES its children's text, so a
-    /// chip left out of this string is a signal that does not exist at all for
-    /// a screen-reader user — which is the same complaint #505 opened with, one
-    /// surface further in.
-    private var identityLabel: String {
-        guard let badge = repeatBadge else {
-            return AppStrings.translate(
-                appLocale, "thread.conversationOptions", ["name": contactName]
-            )
-        }
-        return AppStrings.translate(
-            appLocale,
-            "thread.conversationOptionsBadge",
-            ["name": contactName, "badge": badge]
-        )
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button(action: onBack) {
-                Image(systemName: "chevron.backward")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(width: 36, height: 36)
-            }
-            .accessibilityLabel(AppStrings.translate(appLocale, "common.back"))
-
-            // Avatar + name + status line all open the conversation info sheet.
-            Button(action: onOpenSheet) {
-                HStack(spacing: 8) {
-                    InitialsAvatar(name: contactName, size: 38)
-
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 6) {
-                            Text(contactName)
-                                .font(.golos(14.5, weight: .semibold))
-                                .foregroundStyle(BrandColor.ink)
-                                .lineLimit(1)
-                            // #505: the repeat-customer signal where the reply
-                            // actually gets written, instead of only inside a
-                            // panel that defaults closed. The contacts list's
-                            // "Opted out" chip verbatim — a quiet grey capsule
-                            // beside a name is vocabulary this app already has,
-                            // and a second one would only be a second thing to
-                            // learn. Subordinate to the name by every measure:
-                            // 10pt against 14.5, muted against ink.
-                            if let badge = repeatBadge {
-                                DsChip(
-                                    text: badge,
-                                    container: BrandColor.insetDeep,
-                                    content: BrandColor.muted700
-                                )
-                                // The NAME yields first when both cannot fit.
-                                // This row is tighter than the contacts list's
-                                // — a back chevron, a 38pt avatar and a 44pt
-                                // call circle are already spending the width —
-                                // and a chip clipped to "7 conve…" says less
-                                // than a clipped name does. The chip is
-                                // intrinsically small, so nothing else in the
-                                // header moves for it.
-                                .layoutPriority(1)
-                            }
-                        }
-                        HStack(spacing: 5) {
-                            Circle()
-                                .fill(BrandColor.lime)
-                                .frame(width: 6, height: 6)
-                            if let assigneeName {
-                                InitialsAvatar(name: assigneeName, size: 18, memberId: detail.assigned_user_id)
-                                    .accessibilityHidden(true)
-                            }
-                            Text(subtitle)
-                                .font(.golos(11))
-                                .foregroundStyle(BrandColor.muted500)
-                                .lineLimit(1)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(identityLabel)
-
-            // #565: the thread an urgent notification opens has to say it is
-            // one. OUTSIDE the identity button, for two reasons: that button's
-            // `accessibilityLabel` REPLACES its children, so a mark inside it
-            // would not exist for a screen reader at all — the very complaint
-            // #505 opened with — and out here it cannot be clipped by a long
-            // name. Android places it in the same spot. It clears when the
-            // thread is closed, same as the inbox row, from the same rule.
-            if isConversationFlaggedUrgent(
-                emergencyAt: detail.emergency_at,
-                closedAt: detail.closed_at
-            ) {
-                UrgentBadge()
-            }
-
-            Button(action: onFind) {
-                Image(systemName: "magnifyingglass")
-                    .font(.scaled(IconSize.standard, weight: .medium))
-                    .frame(width: 40, height: 44)
-            }
-            .accessibilityLabel(AppStrings.translate(appLocale, "thread.findInThread"))
-
-            if detail.viewer_level == "text" {
-                Button(action: onCall) {
-                    if calling {
-                        ProgressView()
-                            .controlSize(.small)
-                            .frame(width: 44, height: 44)
-                    } else {
-                        Image(systemName: "phone")
-                            .font(.scaled(IconSize.standard, weight: .medium))
-                            .foregroundStyle(BrandColor.canvas)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(BrandColor.ink))
-                    }
-                }
-                .disabled(calling || controller.threadOptedOut == true)
-                .accessibilityLabel(
-                    AppStrings.translate(
-                        appLocale, "thread.callContact", ["name": contactName]
-                    )
-                )
-            }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .padding(.horizontal, 14)
-        .padding(.top, 4)
-    }
-}
-
-/// The conversation info sheet (#186 item 3) — a bottom-sheet CARD, the web/
-/// Android `ConversationSheet` twin: contact identity (→ full contact panel one
-/// tap deeper), the four status pills, the assign / pin / gallery / spam /
-/// opt-out actions (plus iOS's manual Refresh), and the timeline-visibility
-/// toggles. Every action either mutates through the controller and dismisses,
-/// or opens the next surface in place.
-@MainActor
-private struct ConversationSheet: View {
-    @Bindable var controller: ThreadController
-    let detail: ConversationDetail
-    let contactName: String
-    let onOpenContactPanel: @MainActor () -> Void
-    let onAssign: @MainActor () -> Void
-    let onManageTags: @MainActor () -> Void
-    let onOpenGallery: @MainActor () -> Void
-    let onNewTask: @MainActor () -> Void
-    /// #712: leave the thread unread, then leave it.
-    let onMarkUnread: @MainActor () -> Void
-    /// #716: nil when the thread does not offer a catch-up, which hides the row.
-    let onCatchUp: (@MainActor () -> Void)?
-    let onOptOut: @MainActor () -> Void
-    let onRevokeOptOut: @MainActor () -> Void
-    let onBlock: @MainActor () -> Void
-    let onRefresh: @MainActor () -> Void
-    let onDismiss: @MainActor () -> Void
-    /// #691: nil when this member may not delete, which hides the row.
-    let onDeleteConversation: (@MainActor () -> Void)?
-    /// `conversations.note`: status, assignment, pin, spam and block.
-    let canWrite: Bool
-
-    /// #293: the custom-date sheet, owned here rather than inside the row, so
-    /// dismissing the actions sheet cannot take the picker with it. The value
-    /// is WHICH ladder it is completing; nil is closed.
-    @State private var snoozePickerKind: DeferralKind?
-
-    /// #694: the mute durations are open in the sheet.
-    @State private var choosingMute = false
-
-    @Environment(\.appLocale) private var appLocale
-
-    private let statuses = [
-        ConversationStatus.new,
-        ConversationStatus.open,
-        ConversationStatus.waiting,
-        ConversationStatus.closed,
-    ]
-
-    private var assigneeLabel: String {
-        let name = controller.members
-            .first { $0.user_id == detail.assigned_user_id }?
-            .display_name
-        guard let name, !name.isBlank else {
-            return AppStrings.translate(appLocale, "thread.assignToEllipsis")
-        }
-        return AppStrings.translate(
-            appLocale, "thread.assignedTo", ["name": name]
-        )
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                identityRow
-                ThreadTagsRow(
-                    tags: detail.tags,
-                    onManage: onManageTags,
-                    onRemove: { controller.detachTag($0) }
-                )
-                // #712: the sheet draws the conversation's one action list, in its order.
-                // Close and reopen are the status pills; snooze, unsnooze and follow-up are
-                // the deferral card; everything else is a row.
-                ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                    blockView(block)
-                }
-                refreshCard
-                timelineCard
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
-        }
-        .background(BrandColor.canvas)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-    }
-
-    /// Identity → full contact panel (the one-tap-deeper contact info).
-    private var identityRow: some View {
-        Button(action: onOpenContactPanel) {
-            HStack(spacing: 11) {
-                InitialsAvatar(name: contactName, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(contactName)
-                        .font(.golos(14, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .lineLimit(1)
-                    Text(formatPhone(detail.contact.phone_e164))
-                        .font(.golos(11.5))
-                        .monospacedDigit()
-                        .foregroundStyle(BrandColor.muted500)
-                }
-                Spacer(minLength: 8)
-                Text(AppStrings.translate(appLocale, "thread.viewContact"))
-                    .font(.golos(11.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-            }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 12)
-            .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .phoneNumberCopyOnHold(detail.contact.phone_e164)
-    }
-
-    private var statusSection: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            SectionLabel(AppStrings.translate(appLocale, "thread.statusHeading"))
-                .padding(.leading, 6)
-            statusControl
-        }
-    }
-
-    private var statusControl: some View {
-        // #722: a move the server would refuse is not offered.
-        let offered = statuses.filter { status in
-            status == detail.status
-                || detail.allowed_actions.allows(
-                    ConversationAllowed.statusMove(from: detail.status, to: status)
-                )
-        }
-        let options = offered.map { status in
-            SegmentedOption(status, title: statusLabel(status, locale: appLocale))
-        }
-        return SegmentedControl(
-            options: options,
-            selected: detail.status,
-            size: .compact,
-            fill: false
-        ) { next in
-            if detail.status != next { controller.setStatus(next) }
-            onDismiss()
-        }
-    }
-
-    /// The conversation's one action list for this thread. The thread being open IS
-    /// the read state, so leaving it unread is the one choice.
-    private var actions: [RecordAction] {
-        conversationActions(
-            ConversationActionsInput(
-                unread: false,
-                closed: detail.status == ConversationStatus.closed,
-                pinned: detail.pinned_at != nil,
-                deferred: detail.snoozed_until.map { isSnoozed($0) } ?? false,
-                muted: detail.muted == true,
-                followed: detail.followed == true,
-                spam: detail.is_spam,
-                blocked: controller.blockedSender != nil,
-                optOut: controller.threadOptedOut.map {
-                    OptOutState(
-                        optedOut: $0,
-                        carrierEnforced: isCarrierEnforcedOptOut(controller.threadOptOutSource)
-                    )
-                },
-                viewer: RecordViewer(canWrite: canWrite, canDelete: onDeleteConversation != nil),
-                hasMembers: !controller.members.isEmpty,
-                surface: ConversationSurface(
-                    canOpen: false,
-                    hasGallery: true,
-                    hasCatchUp: onCatchUp != nil,
-                    hasNewTask: true
-                ),
-                allowedActions: detail.allowed_actions
-            )
-        )
-    }
-
-    private var blocks: [ConversationSheetBlock] {
-        conversationSheetBlocks(actions)
-    }
-
-    @ViewBuilder
-    private func blockView(_ block: ConversationSheetBlock) -> some View {
-        switch block {
-        case .status:
-            statusSection
-        case .deferral:
-            snoozeCard
-        case .rows(let rows):
-            VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, action in
-                    if index > 0 { RowDivider() }
-                    actionRow(action)
-                }
-            }
-            .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-    }
-
-    /// One row of the list. Pinned, followed and spam are STATES, drawn and named as
-    /// such (#465): a trailing mark means state, and the label names the state.
-    @ViewBuilder
-    private func actionRow(_ action: RecordAction) -> some View {
-        let label = AppStrings.translate(appLocale, action.labelKey)
-        let symbol = recordActionSymbol(action.id)
-        switch action.id {
-        case ConversationActionId.markRead, ConversationActionId.markUnread:
-            sheetRow(label, icon: symbol, action: onMarkUnread)
-        case ConversationActionId.assign:
-            sheetRow(assigneeLabel, icon: symbol, action: onAssign)
-        case ConversationActionId.pin:
-            toggleRow(label, icon: symbol, on: action.checked == true) {
-                controller.toggleConversationPin()
-                onDismiss()
-            }
-        case ConversationActionId.catchUp:
-            sheetRow(label, icon: symbol) { onCatchUp?() }
-        case ConversationActionId.newTask:
-            sheetRow(label, icon: symbol, action: onNewTask)
-        // #694: mute and follow are this member's own. Mute opens the durations in place
-        // rather than a second sheet. #710: Mute reads like Snooze, so its row says what
-        // it keeps and what it drops.
-        case ConversationActionId.unmute:
-            sheetRow(label, icon: symbol) {
-                controller.unmute()
-                onDismiss()
-            }
-        case ConversationActionId.mute:
-            sheetRow(
-                label,
-                icon: symbol,
-                supporting: AppStrings.translate(appLocale, "thread.muteHint")
-            ) {
-                choosingMute.toggle()
-            }
-            if choosingMute {
-                ForEach(recordMuteChoices) { choice in
-                    sheetRow(
-                        AppStrings.translate(appLocale, choice.labelKey ?? choice.id),
-                        icon: "clock"
-                    ) {
-                        controller.mute(choice.id)
-                        onDismiss()
-                    }
-                }
-            }
-        case ConversationActionId.follow:
-            toggleRow(label, icon: symbol, on: action.checked == true) {
-                controller.setFollowed(detail.followed != true)
-                onDismiss()
-            }
-        case ConversationActionId.attachments:
-            sheetRow(label, icon: symbol, action: onOpenGallery)
-        case ConversationActionId.spam:
-            toggleRow(label, icon: symbol, on: action.checked == true) {
-                controller.setSpam(!detail.is_spam)
-                onDismiss()
-            }
-        // #696: a block sends this number's future texts and calls straight to spam.
-        // Unblocking needs no confirmation: it only lets the next one through.
-        case ConversationActionId.unblock:
-            sheetRow(label, icon: symbol) {
-                controller.unblockNumber()
-                onDismiss()
-            }
-        case ConversationActionId.block:
-            sheetRow(label, icon: symbol, action: onBlock)
-        case ConversationActionId.delete:
-            if let onDeleteConversation {
-                sheetRow(label, icon: symbol, action: onDeleteConversation)
-            }
-        // #407: a STOP the customer sent is a CARRIER block, and only they can lift it.
-        // So the row becomes a note, which the customer acts on, not an undo we cannot
-        // honour.
-        case ConversationActionId.carrierStop:
-            sheetNote(label)
-        case ConversationActionId.optIn:
-            sheetRow(label, icon: symbol, action: onRevokeOptOut)
-        case ConversationActionId.optOut:
-            sheetRow(label, icon: symbol, action: onOptOut)
-        default:
-            EmptyView()
-        }
-    }
-
-    /// The manual refresh is this screen's own utility, not an action on the record,
-    /// so it stays out of the shared list.
-    private var refreshCard: some View {
-        VStack(spacing: 0) {
-            sheetRow(
-                AppStrings.translate(appLocale, "thread.refresh"),
-                icon: "arrow.clockwise"
-            ) { onRefresh() }
-        }
-        .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    /// #293 — "needs attention, but on Thursday".
-    ///
-    /// Its own card rather than a row in `actionsCard`, because deferring is a
-    /// CHOICE (which "later") not a toggle, and four presets folded into that
-    /// list would bury the actions that are one tap each.
-    ///
-    /// Chunking: at most four presets, and the ladder SHRINKS as the day goes —
-    /// at 4pm there is no "This afternoon" to offer, so it is not offered. A
-    /// disabled row is a worse answer than a shorter list. Once deferred the
-    /// card collapses to a single "Bring back now", because at that point there
-    /// is exactly one thing a person wants from it.
-    @ViewBuilder
-    private var snoozeCard: some View {
-        let isFollowUp = detail.snooze_kind == DeferralKind.followUp.rawValue
-        VStack(spacing: 0) {
-            if let until = detail.snoozed_until, isSnoozed(until) {
-                sheetNote(
-                    snoozeReturnLabel(until, lead: .of(detail.snooze_kind), locale: appLocale)
-                )
-                RowDivider()
-                sheetRow(
-                    AppStrings.translate(
-                        appLocale,
-                        isFollowUp
-                            ? "thread.cancelReminder"
-                            : "thread.bringBackNow"
-                    ),
-                    icon: "alarm.slash"
-                ) {
-                    controller.unsnooze()
-                    onDismiss()
-                }
-            } else {
-                sheetNote(
-                    AppStrings.translate(appLocale, "thread.snoozeUntil"),
-                    hint: AppStrings.translate(appLocale, "thread.snoozeHint")
-                )
-                ForEach(snoozePresets(locale: appLocale)) { preset in
-                    RowDivider()
-                    sheetRow(preset.label, trailing: presetClock(preset.at)) {
-                        controller.snooze(untilISO: snoozeInstantISO(preset.at))
-                        onDismiss()
-                    }
-                }
-                RowDivider()
-                sheetRow(
-                    AppStrings.translate(appLocale, "thread.pickADate"),
-                    icon: "calendar"
-                ) { snoozePickerKind = .snooze }
-
-                // #293: a SECOND ladder, not a second label on the first.
-                // "This afternoon" is a sensible time to pick a thread back up
-                // and a meaningless time to chase a quote — one ladder for both
-                // would put three useless options in front of whichever job you
-                // were actually doing.
-                sheetNote(
-                    AppStrings.translate(appLocale, "thread.remindMeToChase")
-                )
-                ForEach(followUpPresets(locale: appLocale)) { preset in
-                    RowDivider()
-                    sheetRow(preset.label, trailing: presetClock(preset.at)) {
-                        controller.snooze(
-                            untilISO: snoozeInstantISO(preset.at),
-                            kind: .followUp
-                        )
-                        onDismiss()
-                    }
-                }
-                RowDivider()
-                sheetRow(
-                    AppStrings.translate(appLocale, "thread.pickADate"),
-                    icon: "calendar"
-                ) { snoozePickerKind = .followUp }
-            }
-        }
-        .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .sheet(item: $snoozePickerKind) { kind in
-            SnoozeDatePicker(kind: kind) { picked, note in
-                snoozePickerKind = nil
-                controller.snooze(
-                    untilISO: snoozeInstantISO(picked),
-                    note: note,
-                    kind: kind
-                )
-                onDismiss()
-            }
-        }
-    }
-
-    private func presetClock(_ date: Date) -> String {
-        TimestampFormat.clock(date)
-    }
-
-    private var timelineCard: some View {
-        VStack(spacing: 0) {
-            toggleRow(
-                AppStrings.translate(appLocale, "thread.showMessages"),
-                icon: "bubble.left",
-                on: controller.filter.messages
-            ) {
-                controller.filter = controller.filter.toggledMessages()
-            }
-            RowDivider()
-            toggleRow(
-                AppStrings.translate(appLocale, "thread.showNotes"),
-                icon: "lock",
-                on: controller.filter.notes
-            ) {
-                controller.filter = controller.filter.toggledNotes()
-            }
-            RowDivider()
-            toggleRow(
-                AppStrings.translate(appLocale, "thread.showEvents"),
-                icon: "info.circle",
-                on: controller.filter.events
-            ) {
-                controller.filter = controller.filter.toggledEvents()
-            }
-        }
-        .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    /// A row that says something rather than doing something (#407).
-    ///
-    /// Deliberately NOT a disabled `sheetRow`: a greyed-out row still reads as
-    /// an action somebody could earn, and the whole point here is that this one
-    /// is not ours to take at all. Same metrics as its tappable sibling so the
-    /// sheet keeps its rhythm; muted, smaller and wrapping so it never reads as
-    /// pressable.
-    ///
-    /// #710: `hint` is a second, quieter line saying what the section does.
-    private func sheetNote(_ text: String, hint: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(text)
-                .font(.golos(11.5))
-                .foregroundStyle(BrandColor.muted500)
-            if let hint {
-                Text(hint)
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted500)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
-    }
-
-    /// #465: these rows were text-only, so assign, pin and spam all read as one
-    /// undifferentiated list. The icon is the fastest way to find the row you
-    /// came for. `icon` is optional because the snooze presets are a list of
-    /// times, where eight identical clock glyphs would be noise, not help.
-    private func sheetRow(
-        _ label: String,
-        icon: String? = nil,
-        trailing: String? = nil,
-        supporting: String? = nil,
-        action: @escaping @MainActor () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.scaled(IconSize.standard, weight: .regular))
-                        .foregroundStyle(BrandColor.muted500)
-                        .frame(width: 20, alignment: .leading)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label)
-                        .font(.golos(13.5, weight: .medium))
-                        .foregroundStyle(BrandColor.ink)
-                    if let supporting {
-                        Text(supporting)
-                            .font(.golos(11))
-                            .foregroundStyle(BrandColor.muted500)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let trailing {
-                    Text(trailing)
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.muted500)
-                }
-            }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 13)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func toggleRow(
-        _ label: String,
-        icon: String? = nil,
-        on: Bool,
-        action: @escaping @MainActor () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.scaled(IconSize.standard, weight: .regular))
-                        .foregroundStyle(on ? BrandColor.olive : BrandColor.muted500)
-                        .frame(width: 20, alignment: .leading)
-                }
-                Text(label)
-                    .font(.golos(13.5, weight: .medium))
-                    .foregroundStyle(BrandColor.ink)
-                Spacer()
-                // #465: the box is drawn in BOTH states. A bare checkmark that
-                // appears only when on leaves an unchecked row pixel-identical
-                // to the plain action rows around it, which is the complaint.
-                Image(systemName: on ? "checkmark.square.fill" : "square")
-                    .font(.scaled(IconSize.standard, weight: .regular))
-                    .foregroundStyle(on ? BrandColor.olive : BrandColor.muted400)
-            }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 13)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -2627,169 +1933,8 @@ struct AssigneePickerSheet: View {
     }
 }
 
-/// #293 — "Back Thursday, 8:00 AM · Bring back". One line, the same shape as
-/// the pinned banner so a second in-thread status strip does not invent a
-/// second visual language, and the whole strip is the tap target: at this point
-/// there is exactly one thing a person wants from it.
-@MainActor
-private struct SnoozedBanner: View {
-    let label: String
-    let onBringBack: @MainActor () -> Void
-
-    @Environment(\.appLocale) private var appLocale
-
-    var body: some View {
-        Button(action: onBringBack) {
-            HStack(spacing: 8) {
-                Image(systemName: "clock")
-                    .font(.scaled(IconSize.small))
-                    .foregroundStyle(BrandColor.muted700)
-                Text(label)
-                    .font(.golos(11.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted900)
-                Spacer()
-                Text(AppStrings.translate(appLocale, "thread.bringBack"))
-                    .font(.golos(11.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(
-                BrandColor.inset,
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 5)
-        .accessibilityHint(
-            AppStrings.translate(appLocale, "thread.bringBackHint")
-        )
-    }
-}
-
 // MARK: - Previews
 
-private func previewMessage(
-    id: String,
-    direction: String,
-    body: String,
-    status: String?,
-    doneAt: String? = nil
-) -> Message {
-    Message(
-        id: id,
-        conversation_id: "c1",
-        direction: direction,
-        body: body,
-        status: status,
-        segments: 1,
-        encoding: "gsm7",
-        sent_by_user_id: direction == MessageDirection.inbound ? nil : "u1",
-        error_code: nil,
-        error_detail: nil,
-        telnyx_message_id: nil,
-        done_at: doneAt,
-        done_by_user_id: doneAt == nil ? nil : "u1",
-        pinned_at: nil,
-        pinned_by_user_id: nil,
-        created_at: "2026-07-15T15:04:00Z",
-        attachments: [],
-        has_task: false,
-        promoted_task: nil,
-        task_id: nil,
-        task: nil
-    )
-}
-
 #Preview("Thread timeline") {
-    let actions = MessageBubbleActions(
-        onToggleDone: {},
-        onTogglePin: {},
-        onRetry: {},
-        onMakeTask: {},
-        onCopied: {},
-        onOpenTask: { _ in }
-    )
-    // #607 A3: what the thread says when a deposit clears. Rendered THROUGH
-    // `eventLine` rather than typed, so the only preview anybody can open on a
-    // Mac shows the shipped sentence and cannot drift from it. Hoisted out of
-    // the `ViewBuilder` below because a construction this size inline is how a
-    // body stops type-checking in reasonable time.
-    let paidLine = eventLine(
-        ConversationEvent(
-            id: "ev-paid",
-            conversation_id: "c1",
-            actor_user_id: nil,
-            type: "payment_paid",
-            payload: .object([
-                "payment_request_id": .string("pr1"),
-                "amount_cents": .number(25_000),
-                "currency": .string("usd"),
-                "description": .string("Deposit"),
-            ]),
-            created_at: "2026-07-15T15:12:00Z"
-        ),
-        memberNames: [:],
-        contactName: "Marco Alvarez"
-    )
-    return ScrollView {
-        VStack(spacing: 0) {
-            PinnedStack(
-                conversationId: "preview",
-                pinned: [
-                    previewMessage(
-                        id: "m0",
-                        direction: MessageDirection.inbound,
-                        body: "Gate code is 4482",
-                        status: MessageStatus.received
-                    ),
-                ],
-                onJump: { _ in }
-            )
-            DayDividerLine(label: "Today")
-            MessageBubble(
-                message: previewMessage(
-                    id: "m1",
-                    direction: MessageDirection.inbound,
-                    body: "Can you come by Tuesday morning?",
-                    status: MessageStatus.received
-                ),
-                authorName: nil,
-                doneByName: nil,
-                onOpenFile: { _ in },
-                mintAttachmentUrl: { _, _ in "" },
-                actions: actions
-            )
-            MessageBubble(
-                message: previewMessage(
-                    id: "m2",
-                    direction: MessageDirection.outbound,
-                    body: "Tuesday at 9 works. See you then!",
-                    status: MessageStatus.delivered
-                ),
-                authorName: nil,
-                doneByName: nil,
-                onOpenFile: { _ in },
-                mintAttachmentUrl: { _, _ in "" },
-                actions: actions
-            )
-            MessageBubble(
-                message: previewMessage(
-                    id: "m3",
-                    direction: MessageDirection.note,
-                    body: "Bring the long ladder. The gutter run is 30 ft.",
-                    status: nil
-                ),
-                authorName: "Dana Fields",
-                doneByName: nil,
-                onOpenFile: { _ in },
-                mintAttachmentUrl: { _, _ in "" },
-                actions: actions
-            )
-            EventLine(text: "Dana Fields moved this to Waiting", timeIso: "2026-07-15T15:10:00Z")
-            EventLine(text: paidLine, timeIso: "2026-07-15T15:12:00Z")
-        }
-    }
+    threadTimelineFixture()
 }
