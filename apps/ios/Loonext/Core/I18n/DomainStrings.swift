@@ -934,7 +934,7 @@ enum DomainStrings {
             "domain.clockTheirTimeContact": "son heure locale, définie sur sa fiche",
             "domain.clockTheirTimeAreaCode": "son heure locale, d'après son indicatif régional",
             "domain.clockWorkspaceTime":
-                "l'heure de votre espace de travail. Nous ne connaissons pas la "
+                "l'heure de votre espace de travail, car nous ne connaissons pas la "
                 + "sienne",
             "domain.scheduledPresetTomorrow": "Demain, 8 h",
             "domain.monthJanuary": "janvier",

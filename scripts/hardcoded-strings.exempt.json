@@ -256,7 +256,7 @@
         "Nothing was imported. Read the header row of the file being uploaded and ",
         "Name, phone and version are not in that list because this import does ",
         "(yes/no, 1/0, or x on the rows to block) and import again.",
-        "file: the column declaration does not describe this file — ${detail}.",
+        "file: the column declaration does not describe this file: ${detail}.",
         "send one \\`${CONTACT_IMPORT_COLUMN_FIELD}\\` per column, by index."
       ]
     },
