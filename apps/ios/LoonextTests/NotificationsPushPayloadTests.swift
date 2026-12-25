@@ -557,6 +557,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
         )
     }
 
+    @MainActor
     func testEveryNotificationButtonAsksForThePhoneToBeUnlocked() {
         let actions = pushActionCategories().flatMap(\.actions)
         XCTAssertFalse(actions.isEmpty)

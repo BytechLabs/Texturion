@@ -114,7 +114,9 @@ policy under **"What stays on your phone"** rather than only here.
 | The Supabase session | iOS Keychain (this-device-only); Android app-private DataStore | Yes, by definition |
 | Render cache: recent conversations, contacts, list rows | Android `storeCache` (memory) | Yes |
 | Per-workspace unread counts | Android `NotificationsReadState`; iOS `NotificationsReadState` | Yes |
-| Offline outbox: message text + attached photo bytes | Android DataStore + `filesDir/outbox-media`; iOS UserDefaults + `Application Support/Outbox` | Yes, rows and photo files |
+| Offline outbox: message text + attached photo bytes | Android DataStore + `filesDir/outbox-media`; iOS `Application Support/Outbox`, left out of device backups | Yes, rows and photo files |
+| Texts and notes typed but not sent (iPhone) | iOS `Application Support/ComposerDrafts`, left out of device backups | Yes |
+| Notifications already shown (iPhone) | iOS Notification Center | Yes, and the phone stops being sent more |
 | Android Connected-Apps account ("Call/Text with Loonext" rows) | System `AccountManager` | Yes, the account is removed |
 | The phone's own address book | Never copied. Read and searched in place | N/A, nothing is stored |
 
