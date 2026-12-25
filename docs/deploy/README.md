@@ -94,13 +94,13 @@ zod schemas ever disagree again.
 - **wrangler** (bundled as a dev dependency — `^4.106.0` in `apps/api/package.json:37`,
   `^4.148.0` in `apps/web/package.json:69`, the floor the OpenNext adapter declares as a
   peer; invoke via `pnpm --filter … exec wrangler`).
-- **Supabase CLI** (`supabase/setup-cli@v1` in CI — `.github/workflows/ship.yml` → the `backend` job's `supabase/setup-cli` step).
+- **Supabase CLI** (CI and the deploy install the version in `.github/scripts/install-tool.sh`).
 - **Stripe CLI** (optional, for testing webhooks locally).
 - A **Linux or WSL** shell for the web deploy — the OpenNext Cloudflare build must
   run on Linux/WSL (`SPEC.md:88,96`), so run the `loonext-web` deploy from CI or WSL,
   not native Windows.
 - `pnpm install --frozen-lockfile` from the repo root before any deploy
-  (`.github/workflows/ship.yml` → the `backend` job's `supabase/setup-cli` step).
+  (`.github/workflows/ship.yml` → the `backend` job's `Install` step).
 
 ### The three secret surfaces — do not conflate them
 
