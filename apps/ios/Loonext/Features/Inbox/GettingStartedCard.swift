@@ -343,7 +343,7 @@ struct GettingStartedCard: View {
     private var progressBar: some View {
         let done = steps.filter(\.done).count
         return ProgressView(value: Double(done), total: Double(max(steps.count, 1)))
-            .tint(BrandColor.olive)
+            .tint(BrandColor.accentMark)
             .padding(.horizontal, 15)
             .padding(.top, 10)
             .accessibilityLabel(

@@ -120,41 +120,26 @@ struct AuditLogSectionView: View {
     private var filterRows: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                filterBox {
-                    SelectField(
-                        options: whoOptions, selected: filters.actor, label: t("settingsMore.auditPerson")
-                    ) { filters.actor = $0 }
-                }
-                filterBox {
-                    SelectField(
-                        options: kindOptions, selected: filters.kind, label: t("settingsMore.auditChange")
-                    ) { filters.kind = $0 }
-                }
+                SelectField(
+                    options: whoOptions, selected: filters.actor, label: t("settingsMore.auditPerson"), fillsWidth: true
+                ) { filters.actor = $0 }
+                SelectField(
+                    options: kindOptions, selected: filters.kind, label: t("settingsMore.auditChange"), fillsWidth: true
+                ) { filters.kind = $0 }
             }
             HStack(spacing: 8) {
-                filterBox {
-                    SelectField(
-                        options: periodOptions, selected: filters.period, label: t("settingsMore.auditWhen")
-                    ) { filters.period = $0 }
+                SelectField(
+                    options: periodOptions, selected: filters.period, label: t("settingsMore.auditWhen"),
+                    fillsWidth: true
+                ) { filters.period = $0 }
+                Button { export() } label: {
+                    Text(t(exporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv"))
+                        .frame(maxWidth: .infinity)
                 }
-                filterBox {
-                    Button(t(exporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv")) { export() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                        .disabled(!canExport)
-                }
+                .buttonStyle(.secondary)
+                .disabled(!canExport)
             }
         }
-    }
-
-    private func filterBox<Field: View>(@ViewBuilder _ field: () -> Field) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return field()
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(BrandColor.paper, in: shape)
-            .overlay(shape.strokeBorder(BrandColor.insetDeep, lineWidth: 1))
     }
 
     private var whoOptions: [SelectOption<String?>] {

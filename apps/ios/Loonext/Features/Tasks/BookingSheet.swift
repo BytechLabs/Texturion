@@ -289,6 +289,7 @@ struct BookingSheet: View {
                 ?? text("contactsTasks.planTextCustomer"),
             isOn: Binding(get: { textsCustomer ?? customer.on }, set: { textsCustomer = $0 })
         )
+        .tint(BrandColor.accentMark)
         .font(.golos(15))
         .foregroundStyle(BrandColor.ink)
         .frame(minHeight: 44)
