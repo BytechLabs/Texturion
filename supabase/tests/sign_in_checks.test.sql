@@ -116,8 +116,13 @@ declare
 begin
   v := public.api_sign_member_out(v_first, '51000000-0000-4000-8000-0000000000e2');
   if v ->> 'outcome' is distinct from 'signed_out'
+     or v ->> 'sessions' is distinct from '1' or v ->> 'devices' is distinct from '2'
      or v -> 'voice_credentials' is distinct from '["cred-first"]'::jsonb then
     raise exception 'SI-2 FAILED: unexpected answer: %', v;
+  end if;
+  v := public.api_sign_member_out(v_first, '51000000-0000-4000-8000-0000000000e2');
+  if v ->> 'sessions' is distinct from '0' or v ->> 'devices' is distinct from '0' then
+    raise exception 'SI-2 FAILED: a second press counted sign-ins already ended: %', v;
   end if;
   if not exists (select 1 from auth.sessions where id = v_phone)
      or not exists (select 1 from public.member_telephony_credentials where company_id = v_second) then
@@ -180,10 +185,22 @@ begin
     raise exception 'SI-3 FAILED: one added during this sign-in was not recognised';
   end if;
 
+  -- Setting it up started long ago, and nobody has seen it working until now.
   insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
   values ('51000000-0000-4000-8000-0000000000f3', v_owner, 'old', 'totp', 'verified', now() - interval '1 year', now());
+  if public.second_factor_timing(v_owner, v_session) is distinct from 'during' then
+    raise exception 'SI-3 FAILED: one finished during this sign-in was taken for an old one';
+  end if;
+  insert into public.second_factor_notices (factor_id, seen_at, claimed_at)
+  values ('51000000-0000-4000-8000-0000000000f3', now() - interval '1 year', now());
+
+  update auth.sessions set factor_id = '51000000-0000-4000-8000-0000000000f2' where id = v_session;
   if public.second_factor_timing(v_owner, v_session) is distinct from 'both' then
-    raise exception 'SI-3 FAILED: an old and a new one should read as both';
+    raise exception 'SI-3 FAILED: using the new one of two should read as both';
+  end if;
+  update auth.sessions set factor_id = '51000000-0000-4000-8000-0000000000f3' where id = v_session;
+  if public.second_factor_timing(v_owner, v_session) is distinct from 'before' then
+    raise exception 'SI-3 FAILED: using the old one of two should read as before';
   end if;
 
   delete from auth.mfa_factors where id = '51000000-0000-4000-8000-0000000000f2';
@@ -200,7 +217,9 @@ do $$
 declare
   v_factor uuid := '51000000-0000-4000-8000-0000000000f3';
   v_email text;
+  v_seen timestamptz;
 begin
+  delete from public.second_factor_notices where factor_id = v_factor;
   select n.email into v_email from public.claim_second_factor_notices(1000) n where n.factor_id = v_factor;
   if v_email is distinct from 'signin-owner@test.local' then
     raise exception 'SI-4 FAILED: the new authenticator was not claimed: %', v_email;
@@ -208,9 +227,19 @@ begin
   if exists (select 1 from public.claim_second_factor_notices(1000)) then
     raise exception 'SI-4 FAILED: somebody is told twice';
   end if;
+  update public.second_factor_notices set seen_at = now() - interval '1 hour' where factor_id = v_factor;
   perform public.release_second_factor_notice(v_factor);
   if not exists (select 1 from public.claim_second_factor_notices(1000) n where n.factor_id = v_factor) then
     raise exception 'SI-4 FAILED: a failed send is never retried';
+  end if;
+  select seen_at into v_seen from public.second_factor_notices where factor_id = v_factor;
+  if v_seen is distinct from now() - interval '1 hour' then
+    raise exception 'SI-4 FAILED: a retry forgot when the authenticator was first seen';
+  end if;
+  update public.second_factor_notices set seen_at = now() - interval '2 days' where factor_id = v_factor;
+  perform public.release_second_factor_notice(v_factor);
+  if exists (select 1 from public.claim_second_factor_notices(1000)) then
+    raise exception 'SI-4 FAILED: an address that keeps refusing is written to forever';
   end if;
   delete from auth.mfa_factors where id = v_factor;
   perform public.claim_second_factor_notices(1000);
@@ -218,6 +247,67 @@ begin
     raise exception 'SI-4 FAILED: a removed authenticator is still remembered';
   end if;
   raise notice 'SI-4 PASSED: a new authenticator is announced once';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- SI-5. A sign-in Supabase Auth ended loses its alerts and its phone line, once.
+-- ---------------------------------------------------------------------------
+insert into auth.users (id, email) values
+  ('51000000-0000-4000-8000-00000000000c', 'signin-other@test.local');
+insert into auth.sessions (id, user_id, created_at, updated_at) values
+  ('51000000-0000-4000-8000-0000000000d5', '51000000-0000-4000-8000-00000000000c', now(), now()),
+  ('51000000-0000-4000-8000-0000000000d6', '51000000-0000-4000-8000-00000000000c', now(), now());
+insert into public.user_sessions (session_id, user_id, client) values
+  ('51000000-0000-4000-8000-0000000000d5', '51000000-0000-4000-8000-00000000000c', 'ios'),
+  ('51000000-0000-4000-8000-0000000000d6', '51000000-0000-4000-8000-00000000000c', 'web');
+insert into public.device_push_tokens (user_id, platform, token, session_id) values
+  ('51000000-0000-4000-8000-00000000000c', 'ios', 'signin-ended', '51000000-0000-4000-8000-0000000000d5'),
+  ('51000000-0000-4000-8000-00000000000c', 'ios', 'signin-kept', '51000000-0000-4000-8000-0000000000d6');
+insert into public.member_telephony_credentials (company_id, user_id, telnyx_credential_id, sip_username) values
+  ('51000000-0000-4000-8000-0000000000c1', '51000000-0000-4000-8000-00000000000c', 'cred-shared', 'shared'),
+  ('51000000-0000-4000-8000-0000000000c1', '51000000-0000-4000-8000-00000000000a', 'cred-bystander', 'bystander');
+
+do $$
+declare
+  v_other uuid := '51000000-0000-4000-8000-00000000000c';
+  v_ended uuid := '51000000-0000-4000-8000-0000000000d5';
+  v jsonb;
+begin
+  v := public.api_close_ended_sessions();
+  if v ->> 'sessions' is distinct from '0' or v -> 'voice_credentials' is distinct from '[]'::jsonb then
+    raise exception 'SI-5 FAILED: a live sign-in was closed: %', v;
+  end if;
+
+  delete from auth.sessions where id = v_ended;
+  v := public.api_close_ended_sessions();
+  if v ->> 'sessions' is distinct from '1'
+     or v -> 'voice_credentials' is distinct from '["cred-shared"]'::jsonb then
+    raise exception 'SI-5 FAILED: unexpected answer: %', v;
+  end if;
+  if exists (select 1 from public.device_push_tokens where token = 'signin-ended')
+     or not exists (select 1 from public.device_push_tokens where token = 'signin-kept') then
+    raise exception 'SI-5 FAILED: the wrong phone lost its alerts';
+  end if;
+  if (select revoked_at from public.user_sessions where session_id = v_ended) is null then
+    raise exception 'SI-5 FAILED: the ended sign-in still looks open';
+  end if;
+
+  -- The person's other device has a new line by now, and keeps it.
+  insert into public.member_telephony_credentials (company_id, user_id, telnyx_credential_id, sip_username)
+  values ('51000000-0000-4000-8000-0000000000c1', v_other, 'cred-again', 'again');
+  v := public.api_close_ended_sessions();
+  if v -> 'voice_credentials' is distinct from '[]'::jsonb then
+    raise exception 'SI-5 FAILED: a line was taken twice: %', v;
+  end if;
+
+  -- A device last heard from before the line was made never had it.
+  insert into public.user_sessions (session_id, user_id, client, last_seen_at)
+  values ('51000000-0000-4000-8000-0000000000d7', v_other, 'ios', now() - interval '3 days');
+  v := public.api_close_ended_sessions();
+  if v ->> 'sessions' is distinct from '1' or v -> 'voice_credentials' is distinct from '[]'::jsonb then
+    raise exception 'SI-5 FAILED: an old device took a newer line with it: %', v;
+  end if;
+  raise notice 'SI-5 PASSED: an ended sign-in leaves nothing behind';
 end $$;
 
 rollback;

@@ -777,10 +777,8 @@ describe("#537 — proving it is you before the business moves", () => {
           body: { member_id: PARTNER_MEMBER_ID, confirmation_code: code },
         },
       );
-      if (error) {
-        expect(res.status).toBe(403);
-        await expect(res.json()).resolves.toMatchObject({ error: { code: error } });
-      }
+      const body = await res.json<{ error?: { code: string } }>();
+      expect(body.error?.code).toBe(error);
       expect(sb.find("POST", "/rest/v1/rpc/api_offer_ownership")).toHaveLength(error ? 0 : 1);
     },
   );

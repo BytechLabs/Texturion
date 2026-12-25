@@ -89,7 +89,8 @@ export async function requireActionConfirmation(
 ): Promise<Response | null> {
   // An authenticator added during this sign-in proves nothing about who started it,
   // so it does not stand in for the emailed code. Somebody who also holds an older
-  // one is asked for both: adding a second must not swap the first for an email.
+  // one can use that, or the new one and the emailed code: adding a second must not
+  // swap the first for an email alone.
   const timing = (await hasVerifiedFactor(c)) ? await secondFactorTiming(c) : "none";
   if (timing === "before" || timing === "both") {
     /**

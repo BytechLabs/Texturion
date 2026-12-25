@@ -474,10 +474,10 @@ describe("POST /v1/members/:id/sessions/revoke", () => {
   function revokeStub(
     role: string,
     target: { user_id: string; role: string },
-    signOut: Record<string, unknown> = { outcome: "only_workspace" },
+    signOut?: Record<string, unknown>,
   ) {
     const sb = stub([], role);
-    sb.on("POST", "/rest/v1/rpc/api_sign_member_out", () => signOut);
+    sb.on("POST", "/rest/v1/rpc/api_sign_member_out", () => signOut ?? { outcome: "only_workspace" });
     sb.on("GET", "/rest/v1/companies", () => [
       { name: "Founder Plumbing", owner_user_id: auth.subject },
     ]);
@@ -557,6 +557,25 @@ describe("POST /v1/members/:id/sessions/revoke", () => {
       p_member_id: OTHER_MEMBER_ID,
     });
     expect(sb.find("POST", "/rest/v1/rpc/api_revoke_sessions")).toHaveLength(0);
+  });
+
+  it("writes no email when nobody was signed in", async () => {
+    const sb = revokeStub(
+      "admin",
+      { user_id: OTHER_USER_ID, role: "member" },
+      { outcome: "signed_out", sessions: 0, devices: 0, voice_credentials: [] },
+    );
+    stubFetch(jwksRoute(auth), sb.route, mailbox().route);
+
+    const res = await apiRequest(
+      app,
+      env,
+      await auth.token(),
+      `/v1/members/${OTHER_MEMBER_ID}/sessions/revoke`,
+      { method: "POST", companyId: COMPANY_ID, body: {} },
+    );
+    expect(res.status).toBe(200);
+    expect(sb.find("GET", /^\/auth\/v1\/admin\/users\//)).toHaveLength(0);
   });
 
   it("refuses an admin signing the OWNER out of their own business", async () => {

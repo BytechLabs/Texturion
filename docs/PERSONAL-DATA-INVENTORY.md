@@ -126,7 +126,7 @@ Web and Android request map tiles from the OpenStreetMap Foundation. The map use
 | `member_telephony_credentials` | SIP username | Life of the membership |
 | `notification_prefs`, `notification_reads`, `notification_read_items` | per-user settings and read state | Life of the membership |
 | `mfa_recovery_codes` | hashed codes only | Life of the account |
-| `second_factor_notices` | the id of an authenticator whose owner has been emailed about it | Until the authenticator is removed |
+| `second_factor_notices` | the id of an authenticator, when it was first seen working and when its owner was emailed about it | Until the authenticator is removed |
 | `mfa_recovery_attempts` | attempt counts for the brute-force floor | Rolling window |
 | `audit_log` | actor, **actor IP**, action | **12 months** (#231), then pruned |
 | `on_call_shifts` | **which member was holding the phone, and when** (#244) — a record of one person's working hours, which is employment data rather than a preference | Life of the workspace; deleted with the member |

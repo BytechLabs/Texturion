@@ -23,9 +23,10 @@ import type { Context } from "hono";
 import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
-import { requireCapability, resolveMfaStepUp } from "../auth/company";
+import { requireCapability } from "../auth/company";
 import { revokeSessions } from "../auth/revoke-sessions";
 import { requireActionConfirmation } from "../auth/confirm-action";
+import { requireStepUpForEnrolled } from "../auth/step-up";
 import { collectHeldInvoices, restartClosedPlan, stopClosedPlan } from "../billing/closed-plan";
 import type { HeldCharge, ReopenedPlan } from "../billing/closed-plan";
 import { billedExtraQuantity, claimNumberAllowance } from "../billing/number-allowance";
@@ -159,8 +160,9 @@ workspaceClosureRoutes.delete("/company", requireCapability("workspace.own"), as
  * The owner changes their mind before the erasure. Everybody can sign in again, the numbers
  * are the business's own again, and a month already paid for carries on.
  *
- * It asks for no emailed code. It asks for the second factor as opening the workspace
- * does, because it starts the plan again and stops the deletion.
+ * It asks for no emailed code. Somebody who has an authenticator finishes signing in
+ * with it first, because this starts the plan again and stops the deletion. Setting one
+ * up for a workspace that requires it waits until the workspace is open.
  */
 workspaceClosureRoutes.post("/company/reopen", async (c) => {
   const header = z.uuid().safeParse(c.req.header("X-Company-Id"));
@@ -188,8 +190,8 @@ workspaceClosureRoutes.post("/company/reopen", async (c) => {
     });
   }
   const company = membership.companies;
-  const stepUp = await resolveMfaStepUp(c, companyId);
-  if (stepUp) return errorResponse(c, stepUp.code, stepUp.message);
+  const stepUp = await requireStepUpForEnrolled(c, "reopening the workspace");
+  if (stepUp) return stepUp;
   if (company.deleted_at === null) {
     return c.json({ plan_running: company.subscription_status === "active" });
   }

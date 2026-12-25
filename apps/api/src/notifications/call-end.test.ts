@@ -85,6 +85,10 @@ describe("notifyCallEnd — caps gating (§9.2)", () => {
     // subscription got exactly one send.
     expect(capsFilter).toContain("call_end");
     expect(sends).toBe(1);
+    // And only a device whose sign-in opens this workspace.
+    expect(
+      sb.find("GET", "/rest/v1/push_subscriptions")[0].url.searchParams.get("push_workspaces"),
+    ).toBe(`cs.{${COMPANY_ID}}`);
   });
 
   it("a pre-v3 subscription (no caps) receives NOTHING — the fleet-ghost gate", async () => {

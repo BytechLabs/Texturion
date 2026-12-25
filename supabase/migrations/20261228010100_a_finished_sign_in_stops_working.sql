@@ -39,7 +39,7 @@ begin
     v_client := 'unknown';
   end if;
 
-  -- A header is attacker-controlled and this column feeds a CHECK. Anything
+  -- A header is whatever the caller sent and this column feeds a CHECK. Anything
   -- unparseable becomes NULL — "we do not know" — rather than failing the
   -- request, because a malformed version must never cost somebody their
   -- session.

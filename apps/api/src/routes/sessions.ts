@@ -71,17 +71,12 @@ interface SessionRow {
  * Every client ended a session by calling GoTrue `/logout` directly, which
  * deletes the auth session and nothing else — so `user_sessions.revoked_at`
  * stayed null and `member_telephony_credentials` was never swept, both of which
- * happen only inside `api_revoke_sessions`. Since `api_authorize_request`
- * authorizes on `revoked_at is null` and never checks that the GoTrue session
- * still exists, a captured access token kept full read and send for the rest of
- * its life AFTER the user pressed Sign out.
+ * happen only inside `api_revoke_sessions`. A session GoTrue has ended is refused
+ * on its next request now, but its phone line is only taken at once from here.
  *
  * It was invisible too: `api_list_user_sessions` inner-joins `auth.sessions`,
  * which `/logout` had just deleted, so the row that needed killing was missing
- * from Settings → Devices. A remedy existed — sign back in, revoke `{others}` —
- * and nobody could find it. That is what makes this worth a schema change rather
- * than a note: it defeated the exact instruction we would give somebody
- * mid-incident, against a guarantee the migration states in its own header.
+ * from Settings → Devices.
  *
  * The docblock here used to say there is deliberately no "sign out of
  * everything including this browser", and that reasoning still holds for the
@@ -301,7 +296,8 @@ sessionsRoutes.post(
       },
     });
 
-    if (!isSelf) announceSignedOut(c, member.user_id);
+    // Nothing to tell somebody who was not signed in.
+    if (!isSelf && result.sessions > 0) announceSignedOut(c, member.user_id);
 
     return c.json(result);
   },

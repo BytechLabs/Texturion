@@ -1,5 +1,5 @@
-import type { getDb } from "../db";
-import type { getEnv } from "../env";
+import { getDb } from "../db";
+import type { Env, getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import { TelnyxApiError, telnyxRequest } from "../telnyx/client";
 
@@ -128,6 +128,22 @@ export async function revokeSessions(
     devices: (result?.devices ?? 0),
     voice,
   };
+}
+
+/**
+ * Finish the sign-ins Supabase Auth ended by itself, as a password change does to
+ * every other device. They are already refused; this takes their alerts and the phone
+ * line they could still be ringing on.
+ */
+export async function closeEndedSessions(env: Env): Promise<void> {
+  const { data, error } = await getDb(env).rpc("api_close_ended_sessions");
+  if (error) throw new Error(`closing ended sessions failed: ${error.message}`);
+  const result = data as { voice_credentials?: string[] } | null;
+  await releaseTelnyxCredentials(
+    env,
+    result?.voice_credentials ?? [],
+    "a sign-in that ended at Supabase Auth",
+  );
 }
 
 /**

@@ -63,8 +63,9 @@ export async function hasVerifiedFactor(c: Context<AppEnv>): Promise<boolean> {
 }
 
 /**
- * Whether this person's authenticators were set up before this sign-in began.
- * One added since proves only that somebody already had the session.
+ * Whether this person's authenticator was set up before this sign-in began. One added
+ * since proves only that somebody already had the session. "both" is somebody who has
+ * an older one and used a new one.
  */
 export type SecondFactorTiming = "none" | "before" | "during" | "both";
 

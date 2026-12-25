@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { MfaChallenge } from "@/components/auth/mfa-challenge";
+import { GateSignOut } from "@/components/shell/gate-escape";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 import { useReopenWorkspace } from "@/lib/api/companies";
@@ -46,6 +48,19 @@ export default function ClosedWorkspacePage() {
 
   if (me.isError) return <StepError onRetry={() => void me.refetch()} />;
   if (closed.length === 0 || (hasNoWorkspace && invites.isPending)) return <StepLoading />;
+
+  // Reopening waits for the second sign-in step, then carries on by itself.
+  if (reopen.error instanceof ApiError && reopen.error.code === "mfa_challenge_required") {
+    const waiting = closed.find((workspace) => workspace.company_id === reopen.variables);
+    return (
+      <div className="pt-9">
+        <MfaChallenge
+          onVerified={() => (waiting ? open(waiting) : reopen.reset())}
+          footer={<GateSignOut />}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-10 pt-9">

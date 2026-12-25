@@ -8,6 +8,7 @@ import { sweepDeletedAttachments } from "./attachments/sweep";
 import { companyContext } from "./auth/company";
 import { jwtAuth } from "./auth/jwt";
 import { sendSecondFactorNotices } from "./auth/account-notices";
+import { closeEndedSessions } from "./auth/revoke-sessions";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { runGraceJob } from "./billing/grace";
 import { sweepUncreditedConversions } from "./billing/prepay";
@@ -685,6 +686,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:customer-erasure", processCustomerErasures),
     job("job:webhook-disable-emails", runWebhookDisableEmails),
     job("job:second-factor-notices", sendSecondFactorNotices),
+    job("job:close-ended-sessions", closeEndedSessions),
     job("job:deliver-state-transitions", deliverStateTransitions),
     // #243: a slow receiver chosen by a customer must not delay recovery jobs.
     job("job:deliver-outbound-webhooks", deliverOutboundWebhooks),
