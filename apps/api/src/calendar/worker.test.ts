@@ -2802,7 +2802,7 @@ describe("calendar sync worker", () => {
         clock: () => clock,
       });
 
-      expect(revokeGrant).toHaveBeenCalledTimes(1);
+      expect(revokeGrant).toHaveBeenCalledOnce();
       expect(db.commitPull).toHaveBeenCalled();
     });
   });

@@ -6,7 +6,6 @@ import type { Env } from "../env";
 import { hashToken } from "../public-links/tokens";
 import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from '../test/support';
-import type { FetchRoute } from '../test/support';
 import { calendarPublicRoutes } from "./calendar-oauth";
 
 const CONNECTION_ID = "cccccccc-1111-4222-8333-444444444444";

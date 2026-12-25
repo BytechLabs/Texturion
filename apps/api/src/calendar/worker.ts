@@ -390,7 +390,7 @@ export interface CalendarWorkerDependencies {
   now?: Date;
   workerId?: string;
   /** Milliseconds now, for the run's time budget. */
-  clock?(): number;
+  clock?: () => number;
 }
 
 class CalendarPullPausedError extends Error {
@@ -1931,7 +1931,7 @@ export async function drainCalendarSync(
     LEASE_SECONDS,
   );
   // Calendars that did not finish last time go last, behind everyone else's.
-  const inOrder = [...pulls].sort(
+  const inOrder = pulls.toSorted(
     (a, b) =>
       Number(a.last_error_code === PULL_PAUSED) -
       Number(b.last_error_code === PULL_PAUSED),

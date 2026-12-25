@@ -54,7 +54,7 @@ calendarPublicRoutes.get("/calendar/oauth/:provider/callback", (c) => {
     calendar_state: state,
     calendar_code: code,
   });
-  return c.redirect(`${settings}?calendar=finish#${handover}`, 303);
+  return c.redirect(`${settings}?calendar=finish#${handover.toString()}`, 303);
 });
 
 /** Too many notices from one address. Both providers send a refused one again. */

@@ -295,7 +295,7 @@ describe("calendar connection management", () => {
 
   describe("finishing a connection", () => {
     const STATE = "S".repeat(43);
-    async function finish(role: "member" | "read_only", take: object, body: object = { state: STATE, code: "provider-code" }) {
+    async function finish(role: "member" | "read_only", take: object, body?: object) {
       const env = configuredEnv();
       const sb = supabaseStub(env);
       sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, role));
@@ -306,7 +306,7 @@ describe("calendar connection management", () => {
         env,
         await auth.token(),
         "/v1/calendar/connections/google/finish",
-        { method: "POST", companyId: COMPANY_ID, body },
+        { method: "POST", companyId: COMPANY_ID, body: body ?? { state: STATE, code: "provider-code" } },
       );
       return { response, taken: sb.find("POST", "/rest/v1/rpc/api_take_calendar_oauth_state") };
     }
