@@ -28,10 +28,9 @@ import java.time.format.DateTimeFormatter
  * "POST /v1/messages/send 500 internal_error" is.
  */
 object RecentErrors {
-    /** Matches SUPPORT_ERROR_LINES headroom; more would never be sent. */
     private const val CAPACITY = 12
 
-    /** Mirror of packages/shared SUPPORT_ERROR_LINES. */
+    /** As many as the server puts in a message to us. */
     private const val REPORTED_LINES = 6
 
     private val lock = Any()
@@ -69,8 +68,7 @@ object RecentErrors {
     }
 
     /**
-     * Newest first, capped for a mailto body — the failure that made somebody
-     * write in is the one they hit last.
+     * Newest first: the failure that made somebody write in is the one they hit last.
      */
     fun recentLines(): List<String> = synchronized(lock) {
         ring.toList().asReversed().take(REPORTED_LINES)
