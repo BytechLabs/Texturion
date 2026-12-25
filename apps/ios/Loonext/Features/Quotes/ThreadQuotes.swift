@@ -300,29 +300,40 @@ struct ThreadQuotesPane: View {
             sending: model.sendingId == quote.id,
             onSend: { Task { if await model.send(quote.id, locale: appLocale) { onSent() } } },
             onRemind: { Task { if await model.remind(quote.id, locale: appLocale) { onSent() } } },
-            onRevise: {
-                revising = RevisedQuote(
-                    id: quote.id,
-                    open: Quotes.isOutstanding(status: quote.status, expiresAt: quote.expires_at)
-                )
-                fill(from: quote)
-            },
+            onRevise: { revise(quote) },
             onBook: onBook,
-            onAskForPayment: onAskForPayment.map { ask in { ask(quote) } },
+            onAskForPayment: askForPayment(quote),
             canCharge: canCharge,
             onWithdraw: { quoteToWithdraw = quote },
             onUndo: { quoteToUndo = quote },
-            onDecline: {
-                model.notice = nil
-                declineReason = ""
-                quoteToDecline = quote
-            },
-            onEdit: {
-                editId = quote.id
-                fill(from: quote)
-            },
+            onDecline: { decline(quote) },
+            onEdit: { edit(quote) },
             onDelete: { quoteToDelete = quote }
         )
+    }
+
+    private func revise(_ quote: Quote) {
+        revising = RevisedQuote(
+            id: quote.id,
+            open: Quotes.isOutstanding(status: quote.status, expiresAt: quote.expires_at)
+        )
+        fill(from: quote)
+    }
+
+    private func edit(_ quote: Quote) {
+        editId = quote.id
+        fill(from: quote)
+    }
+
+    private func decline(_ quote: Quote) {
+        model?.notice = nil
+        declineReason = ""
+        quoteToDecline = quote
+    }
+
+    private func askForPayment(_ quote: Quote) -> (@MainActor () -> Void)? {
+        guard let onAskForPayment else { return nil }
+        return { onAskForPayment(quote) }
     }
 
     private func fill(from quote: Quote) {
