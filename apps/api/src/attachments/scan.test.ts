@@ -328,7 +328,7 @@ describe("PDF names and object streams", () => {
     expect(scanPdf(pdf(`${lock} 1 0 obj << /Type /EmbeddedFile >> endobj`)).reason).toBe("pdf_locked");
   });
 
-  it("stays quick on a large file made to be slow", () => {
+  it("stays quick on a large file full of half-written parts", () => {
     for (const piece of ["/F(", "1 0 obj <<", "9", ">>stream\n", "/AA ", "% ", "/ID [(", "/Encrypt 1 0 R 1 0 obj <<"]) {
       const started = Date.now();
       scanPdf(enc.encode(`%PDF-1.7\n/JS /AA /Encrypt ${piece.repeat(6_000_000 / piece.length)}`));
