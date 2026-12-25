@@ -151,16 +151,15 @@ the bug we would otherwise never hear about.
 
 The mechanics are already laid out for you, and deliberately so:
 
-1. Every in-product report arrives with a subject built by `supportSubjectFor`
-   (`packages/shared/src/support.ts`), so all the reporters of one failure share
-   an exact subject line — `Problem: the carrier suspended our US registration`.
-   Search the inbox for it and you have everybody, not just whoever you
-   remember.
-2. Each report carries the workspace id and the app build it came from, so you
-   can tell who is already on a build that has the fix and who has to update.
-3. Reply on the original thread. There is no ticket id to quote because there
-   are no tickets — #253 chose a mailto precisely so no queue, vendor or SLA
-   exists, and the email thread IS the record.
+1. Every message sent from Help or from a notice lands in the support inbox. One
+   sent from a notice has that notice's name as its subject, such as
+   `Problem: registration suspended`, so one search finds everybody who reported
+   that failure. The rest read `Message from <workspace>`.
+2. Each one carries the workspace and the app build it came from, so you can tell
+   who is already on a build that has the fix and who has to update.
+3. Reply to the message: the reply goes to the person who sent it. There is no
+   ticket id to quote because there are no tickets, and the email thread is the
+   record.
 
 This step is written down here rather than left to memory because the product
 now promises it out loud: the Help screen on all three clients says we write

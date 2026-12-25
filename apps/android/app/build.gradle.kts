@@ -246,6 +246,8 @@ android {
         // merged manifest and the real resource table. Without this the Compose
         // test rule cannot launch its host activity at all.
         unitTests.isIncludeAndroidResources = true
+        // The suite shares one process and has outgrown Gradle's default of 512 MB.
+        unitTests.all { it.maxHeapSize = "2g" }
     }
 }
 

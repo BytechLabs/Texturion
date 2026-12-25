@@ -523,18 +523,11 @@ export type { ApiKeyScope } from "./api-keys";
 
 export {
   SUPPORT_EMAIL,
-  SUPPORT_ERROR_LINES,
   SUPPORT_FIX_PROMISE_KEY,
-  SUPPORT_RESPONSE_TIME_KEY,
+  SUPPORT_MESSAGE_MAX,
   SUPPORT_TOPICS,
-  feedbackMailto,
-  supportBody,
-  supportMailto,
-  supportSituationKey,
-  type SayKey,
-  supportSubjectFor,
 } from "./support";
-export type { SupportContext, SupportTopic } from "./support";
+export type { SayKey, SupportTopic } from "./support";
 
 export {
   looksLikeOptOut,

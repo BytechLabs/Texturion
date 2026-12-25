@@ -61,11 +61,6 @@ import Foundation
 ///                                   English. The keys exist below in both
 ///                                   languages; finishing this is a change to
 ///                                   those two test files.
-///   the `HelpSection.swift` mirrors `supportTopics`, `supportFixPromise` and
-///                                   `supportResponseTime` — a parity test pins
-///                                   each against another client, and
-///                                   `settings.offerMissingBody` interpolates
-///                                   them rather than forking them.
 ///   `emergencySafetyLine`,          each pinned word for word elsewhere.
 ///   `ContactFields.Copy`
 enum SettingsStrings {
@@ -93,11 +88,9 @@ private func settingsStringsFolded(_ parts: [[String: String]]) -> [String: Stri
 }
 
 private let settingsStringsEnglish: [String: String] = settingsStringsFolded([
-    settingsAiEn,
     settingsClosedDatesEn,
     settingsContactFieldsEn,
     settingsLeaveEn,
-    settingsHelpEn,
     settingsDeleteAccountEn,
     settingsEmergencyEn,
     settingsDevicesEn,
@@ -111,11 +104,9 @@ private let settingsStringsEnglish: [String: String] = settingsStringsFolded([
 ])
 
 private let settingsStringsFrench: [String: String] = settingsStringsFolded([
-    settingsAiFr,
     settingsClosedDatesFr,
     settingsContactFieldsFr,
     settingsLeaveFr,
-    settingsHelpFr,
     settingsDeleteAccountFr,
     settingsEmergencyFr,
     settingsDevicesFr,
@@ -127,142 +118,6 @@ private let settingsStringsFrench: [String: String] = settingsStringsFolded([
     settingsSignInFr,
     settingsCoreFr,
 ])
-
-// ---------------------------------------------------------------------------
-// Settings → AI (#214, #247, #367, #507)
-// ---------------------------------------------------------------------------
-
-/// The thresholds ride in as `{messages}` and `{days}` rather than being spelled
-/// out: a number in settings copy that disagrees with the rule is how somebody
-/// learns not to trust the settings screen. The French has to interpolate the
-/// same two or the sentence promises a rule with no number in it, which
-/// `AppStringsTests` checks in both languages.
-private let settingsAiEn: [String: String] = [
-    "settings.aiIntro":
-        "Let the app pre-fill task details from a message. Every suggestion is "
-        + "yours to review and edit before you save — nothing is sent or applied "
-        + "on its own.",
-    "settings.aiTaskCard": "When you make a task from a message",
-    "settings.aiSuggestAddress": "Suggest an address",
-    "settings.aiSuggestAddressHelp":
-        "Read a job location out of the message (or fall back to the contact's "
-        + "address) and pre-fill the task's address. It shows where each part came "
-        + "from; you can edit or clear it before saving.",
-    "settings.aiSuggestDue": "Suggest a due date & time",
-    "settings.aiSuggestDueHelp":
-        "Turn phrases like \"tomorrow at 2pm\" or \"next Tuesday\" into a due date "
-        + "in your workspace's timezone. Always editable before you save.",
-    "settings.aiBusinessCard": "What Lou knows about your business",
-    "settings.aiBusinessHelp":
-        "One sentence, in your words. Without it Lou will not say what your "
-        + "business does, because anything it said would be guesswork. With it, "
-        + "drafts can answer \"do you do X?\" honestly.",
-    "settings.aiBusinessPlaceholder":
-        "We paint houses and do small renovations in Calgary.",
-    "settings.aiBusinessCount": "{count} / {max}",
-    "settings.aiThreadCard": "When you open a long conversation",
-    "settings.aiCatchUp": "Let Lou catch you up",
-    "settings.aiCatchUpHelp":
-        "On a conversation of {messages} messages or more — or a shorter one nobody has "
-        + "touched in {days} days — offer a short catch-up: what they asked, what "
-        + "you said, what is still open. Lou reads the conversation to write it, "
-        + "and every line quotes a real message you can tap straight to. It is only "
-        + "ever offered, never automatic, and it changes nothing about which "
-        + "conversations you see or the order they come in.",
-    "settings.aiReplyCard": "When you reply to a customer",
-    "settings.aiDraftReplies": "Let Lou draft replies",
-    "settings.aiDraftRepliesHelp":
-        "Offer a few short replies you can edit before sending, drawn from the "
-        + "conversation so far. Start typing and they finish what you started instead.",
-    "settings.aiWrapUpCard": "After you hang up",
-    "settings.aiWrapUp": "Let Lou write down your wrap-up",
-    "settings.aiWrapUpHelp":
-        "Hold the microphone in the note box and say what was agreed — the quote, "
-        + "the promise, the next step. Lou writes your words down for you to check "
-        + "and post as an internal note. It hears only you, on your own phone, "
-        + "after the call has ended: never the call and never the customer. The "
-        + "recording is deleted as soon as the words come back, and nothing is "
-        + "posted until you post it.",
-    "settings.aiVoicemailCard": "When someone leaves a voicemail",
-    "settings.aiTranscribe": "Let Lou write voicemails down",
-    "settings.aiTranscribeHelp":
-        "Show what a voicemail says next to the recording, so you can read it "
-        + "when playing it isn't an option. The recording is always kept either way.",
-    "settings.aiVoicemailIntake": "Pull the request out of a voicemail",
-    "settings.aiVoicemailIntakeHelp":
-        "Lou reads the transcript and shows what the caller wanted and where, "
-        + "above the recording. Your greeting is untouched — if you want callers to "
-        + "say the address, ask them for it in your own greeting. Nothing books "
-        + "anything and nobody is put through a menu.",
-    "settings.aiReadOnly": "Only owners and admins can change these.",
-]
-
-private let settingsAiFr: [String: String] = [
-    "settings.aiIntro":
-        "Laissez l'application pré-remplir les détails d'une tâche à partir d'un "
-        + "texto. Chaque suggestion vous revient : vous la vérifiez et la modifiez "
-        + "avant d'enregistrer — rien n'est envoyé ni appliqué tout seul.",
-    "settings.aiTaskCard": "Quand vous créez une tâche à partir d'un texto",
-    "settings.aiSuggestAddress": "Suggérer une adresse",
-    "settings.aiSuggestAddressHelp":
-        "Repère le lieu des travaux dans le texto (ou reprend l'adresse du client) "
-        + "et pré-remplit l'adresse de la tâche. L'application indique d'où vient "
-        + "chaque élément ; vous pouvez le modifier ou l'effacer avant d'enregistrer.",
-    "settings.aiSuggestDue": "Suggérer une date et une heure d'échéance",
-    "settings.aiSuggestDueHelp":
-        "Transforme des formules comme « demain à 14 h » ou « mardi prochain » en "
-        + "date d'échéance, dans le fuseau horaire de votre espace de travail. "
-        + "Toujours modifiable avant d'enregistrer.",
-    "settings.aiBusinessCard": "Ce que Lou sait de votre entreprise",
-    "settings.aiBusinessHelp":
-        "Une phrase, dans vos mots. Sans elle, Lou ne dira pas ce que votre "
-        + "entreprise fait, parce que tout ce qu'il en dirait serait une "
-        + "supposition. Avec elle, les brouillons peuvent répondre honnêtement à "
-        + "« faites-vous ceci ? ».",
-    "settings.aiBusinessPlaceholder":
-        "Nous peignons des maisons et faisons de petites rénovations à Calgary.",
-    "settings.aiBusinessCount": "{count} / {max}",
-    "settings.aiThreadCard": "Quand vous ouvrez une longue conversation",
-    "settings.aiCatchUp": "Laisser Lou vous résumer la conversation",
-    "settings.aiCatchUpHelp":
-        "Dans une conversation de {messages} textos ou plus — ou une plus courte à "
-        + "laquelle personne n'a touché depuis {days} jours — propose un court "
-        + "résumé : ce que le client a demandé, ce que vous avez répondu, ce qui "
-        + "reste en suspens. Lou lit la conversation pour l'écrire, et chaque ligne "
-        + "cite un vrai texto que vous pouvez ouvrir d'une touche. Ce n'est jamais "
-        + "qu'une proposition, jamais automatique, et cela ne change rien aux "
-        + "conversations que vous voyez ni à leur ordre.",
-    "settings.aiReplyCard": "Quand vous répondez à un client",
-    "settings.aiDraftReplies": "Laisser Lou rédiger des réponses",
-    "settings.aiDraftRepliesHelp":
-        "Propose quelques réponses courtes que vous pouvez modifier avant "
-        + "l'envoi, tirées de la conversation jusqu'ici. Commencez à écrire et "
-        + "elles termineront plutôt ce que vous avez commencé.",
-    "settings.aiWrapUpCard": "Après avoir raccroché",
-    "settings.aiWrapUp": "Laisser Lou écrire votre compte rendu",
-    "settings.aiWrapUpHelp":
-        "Maintenez le microphone dans la boîte de note et dites ce qui a été "
-        + "convenu : le devis, la promesse, la prochaine étape. Lou met vos mots par "
-        + "écrit pour que vous les vérifiiez et les publiiez en note interne. Il "
-        + "n'entend que vous, sur votre propre téléphone, une fois l'appel terminé : "
-        + "jamais l'appel et jamais le client. L'enregistrement est supprimé dès que "
-        + "les mots reviennent, et rien n'est publié tant que vous ne le publiez pas.",
-    "settings.aiVoicemailCard": "Quand quelqu'un laisse un message vocal",
-    "settings.aiTranscribe": "Laisser Lou mettre les messages vocaux par écrit",
-    "settings.aiTranscribeHelp":
-        "Affiche le contenu d'un message vocal à côté de l'enregistrement, pour "
-        + "que vous puissiez le lire quand l'écouter n'est pas possible. "
-        + "L'enregistrement est conservé dans tous les cas.",
-    "settings.aiVoicemailIntake": "Dégager la demande d'un message vocal",
-    "settings.aiVoicemailIntakeHelp":
-        "Lou lit la transcription et affiche ce que l'appelant voulait et où, "
-        + "au-dessus de l'enregistrement. Votre message d'accueil reste intact — si "
-        + "vous voulez que les appelants donnent l'adresse, demandez-la dans votre "
-        + "propre message d'accueil. Rien n'est réservé et personne n'est renvoyé à "
-        + "un menu.",
-    "settings.aiReadOnly":
-        "Seuls les propriétaires et les administrateurs peuvent modifier ces réglages.",
-]
 
 // ---------------------------------------------------------------------------
 // Settings → Hours → closed dates (#402)
@@ -473,75 +328,6 @@ private let settingsLeaveFr: [String: String] = [
     "settings.closeWorkspaceExportFirst": "Exporter d’abord vos données",
     "settings.closeWorkspaceKeep": "Le garder",
     "settings.closeWorkspaceConfirmAction": "Fermer l'espace de travail",
-]
-
-// ---------------------------------------------------------------------------
-// Settings → Help (#382, #253, #321, #555)
-// ---------------------------------------------------------------------------
-
-/// `supportTopics`, `supportFixPromise` and the response-time sentence are NOT
-/// here. All three are hand-ported MIRRORS of `packages/shared/src/support.ts`
-/// pinned by content, and a French copy in this catalogue would be a second
-/// original for a string whose whole point is that three clients say it
-/// identically. They are named in the extraction report rather than half-moved.
-private let settingsHelpEn: [String: String] = [
-    "settings.helpEmailTitle": "Email us",
-    "settings.helpEmailIntro":
-        "Opens your mail app with your workspace details already filled in, so we "
-        + "can look it up without asking you first.",
-    "settings.helpEmailAction": "Email {email}",
-    "settings.helpWhatToSay":
-        "Say what you expected and what happened instead. If it's about a specific "
-        + "text or call, the customer's number and roughly when it happened is "
-        + "usually all we need.",
-    "settings.helpNoMailAppTitle": "If that button doesn't open anything",
-    "settings.helpNoMailAppIntro":
-        "Write to {email} from any email app and paste this in.",
-    "settings.helpIdeaTitle": "Got an idea?",
-    "settings.helpIdeaIntro":
-        "Something we don't do yet, or do in a way that doesn't fit how you work.",
-    "settings.helpIdeaAction": "Send an idea",
-    "settings.helpIdeaNote":
-        "This goes to the same place, under its own subject so it doesn't get "
-        + "triaged as a fault. Half of what's in the product came from someone "
-        + "describing their day.",
-    "settings.helpFaqTitle": "Common questions",
-    "settings.helpFaqIntro": "The things that confuse people most, answered straight.",
-    "settings.helpExpectTitle": "What to expect",
-    "settings.helpExpectIntro":
-        "An honest answer rather than a promise we'd have to break.",
-]
-
-private let settingsHelpFr: [String: String] = [
-    "settings.helpEmailTitle": "Écrivez-nous",
-    "settings.helpEmailIntro":
-        "Ouvre votre application de courriel avec les détails de votre espace de "
-        + "travail déjà remplis, pour que nous puissions le retrouver sans vous le "
-        + "demander.",
-    "settings.helpEmailAction": "Écrire à {email}",
-    "settings.helpWhatToSay":
-        "Dites ce que vous attendiez et ce qui s'est passé à la place. S'il s'agit "
-        + "d'un texto ou d'un appel précis, le numéro du client et le moment "
-        + "approximatif nous suffisent en général.",
-    "settings.helpNoMailAppTitle": "Si ce bouton n'ouvre rien",
-    "settings.helpNoMailAppIntro":
-        "Écrivez à {email} depuis n'importe quelle application de courriel et "
-        + "collez ceci.",
-    "settings.helpIdeaTitle": "Une idée ?",
-    "settings.helpIdeaIntro":
-        "Quelque chose que nous ne faisons pas encore, ou que nous faisons d'une "
-        + "façon qui ne convient pas à votre travail.",
-    "settings.helpIdeaAction": "Envoyer une idée",
-    "settings.helpIdeaNote":
-        "Cela arrive au même endroit, sous son propre objet, pour ne pas être "
-        + "traité comme une panne. La moitié de ce qui est dans le produit vient de "
-        + "quelqu'un qui nous a décrit sa journée.",
-    "settings.helpFaqTitle": "Questions fréquentes",
-    "settings.helpFaqIntro":
-        "Ce qui déroute le plus les gens, expliqué franchement.",
-    "settings.helpExpectTitle": "À quoi vous attendre",
-    "settings.helpExpectIntro":
-        "Une réponse honnête plutôt qu'une promesse que nous devrions rompre.",
 ]
 
 // ---------------------------------------------------------------------------
@@ -1622,7 +1408,7 @@ private let settingsCoreEn: [String: String] = [
     "settings.offerGetHelp": "Get help",
     "settings.offerMissingBody":
         "If the thing you needed is not here, the fastest way to change "
-            + "that is to tell us what it was. We answer {when}. {promise}",
+            + "that is to tell us what it was. {promise}",
     "settings.offerMissingHeading": "Tell us what was missing",
     "settings.offerPausedSeasonalBody":
         "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
@@ -1743,7 +1529,6 @@ private let settingsCoreEn: [String: String] = [
     "settings.wordListOr": " or ",
     "settingsMore.addressLabel": "Address",
     "settingsMore.aiNearLimit": "Close to this month's limit. It resets on the 1st.",
-    "settingsMore.aiNoOutcomes": "Nothing recorded yet about whether these got used.",
     "settingsMore.atCapBody":
         "You've reached the spending cap you set. Sending and calling are "
             + "paused until you raise the cap. Nothing bills past it.",
@@ -2093,8 +1878,7 @@ private let settingsCoreFr: [String: String] = [
     "settings.offerGetHelp": "Obtenir de l'aide",
     "settings.offerMissingBody":
         "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour "
-            + "que cela change est de nous dire ce que c'était. Nous répondons "
-            + "{when}. {promise}",
+            + "que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading": "Dites-nous ce qui manquait",
     "settings.offerPausedSeasonalBody":
         "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
@@ -2233,8 +2017,6 @@ private let settingsCoreFr: [String: String] = [
     "settings.wordListOr": " ou ",
     "settingsMore.addressLabel": "Adresse",
     "settingsMore.aiNearLimit": "Proche de la limite du mois. Elle se réinitialise le 1er.",
-    "settingsMore.aiNoOutcomes":
-        "Rien n'est encore enregistré sur l'utilisation qui en a été faite.",
     "settingsMore.atCapBody":
         "Vous avez atteint le plafond de dépenses que vous avez fixé. Les "
             + "envois et les appels sont en pause tant que vous ne l'augmentez "

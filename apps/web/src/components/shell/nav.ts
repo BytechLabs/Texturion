@@ -1,8 +1,9 @@
-import { Home, Inbox, ListChecks, PhoneIncoming, Settings, Sparkles, Users } from 'lucide-react';
+import { Home, Inbox, ListChecks, PhoneIncoming, Settings, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { MemberRole } from "@loonext/shared";
 
+import { LouIcon } from "@/components/ui/lou-icon";
 import type { MessageKey } from "@/i18n/translate";
 
 /** Role names as a person would read them. */
@@ -58,7 +59,7 @@ const CONTACTS_NAV: NavItem = {
   icon: Users,
 };
 
-const LOU_NAV: NavItem = { labelKey: "shell.navLou", href: "/lou", icon: Sparkles };
+const LOU_NAV: NavItem = { labelKey: "shell.navLou", href: "/lou", icon: LouIcon };
 
 export const PRIMARY_NAV: NavItem[] = [
   FOR_YOU_NAV,

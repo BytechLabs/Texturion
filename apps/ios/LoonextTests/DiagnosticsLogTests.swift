@@ -49,7 +49,7 @@ final class DiagnosticsLogTests: XCTestCase {
         XCTAssertEqual(entries.first?.event, "e\(DiagnosticsLog.capacity + 4)")
     }
 
-    func testTheSupportEmailCarriesTheNewestSixAsOneLineEach() {
+    func testAMessageToUsCarriesTheNewestSixAsOneLineEach() {
         for index in 0..<10 {
             DiagnosticsLog.record(.api, "request_failed", detail: "e\(index) 500")
         }

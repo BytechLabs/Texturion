@@ -274,6 +274,7 @@ internal fun PortCard(
                     focusField = field
                     fixing = true
                 },
+                helpScope = scope,
             )
         }
         if (port.bridge_number_e164 != null && port.messaging_port_status != "ported") {
