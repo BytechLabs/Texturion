@@ -136,6 +136,7 @@ internal fun RegistrationSteps(
             reason = rejected.rejection_reason,
             submissionCount = rejected.submission_count,
             onGoToField = { focusField = it },
+            helpScope = scope,
         )
     } else if (campaign?.deactivated_at != null) {
         ReadOnlyLine(t("settingsMore.regDeactivated"), Modifier.padding(top = 8.dp))

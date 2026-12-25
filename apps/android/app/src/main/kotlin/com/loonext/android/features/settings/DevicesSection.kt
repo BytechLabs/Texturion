@@ -20,6 +20,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.loonext.android.ui.common.InitialsAvatar
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,11 +70,15 @@ import kotlinx.coroutines.launch
  * that, so only they are shown it).
  */
 
+/** Enough to spot a phone that should not be there; the rest is one press away. */
+private const val DEVICES_SHOWN = 5
+
 /** Both lists, loaded together so the screen paints once. */
 private data class DevicesData(
     val mine: List<DeviceSession>,
-    /** null for a plain member — the crew list is admin+. */
+    /** null for a plain member: the team's devices are for owners and admins. */
     val crew: List<WorkspaceSession>?,
+    /** Empty for a plain member. */
     val members: List<Member>,
 )
 
@@ -87,11 +99,12 @@ fun DevicesSection(scope: SettingsScope) {
         key = CacheKeys.devices(scope.companyId),
         refreshKey = refreshKey,
     ) {
-        DevicesData(
-            mine = scope.repo.mySessions().data,
-            crew = if (canManage) scope.repo.workspaceSessions(scope.companyId).data else null,
-            members = scope.repo.members(scope.companyId).data,
-        )
+        coroutineScope {
+            val mine = async { scope.repo.mySessions().data }
+            val crew = async { if (canManage) scope.repo.workspaceSessions(scope.companyId).data else null }
+            val members = async { if (canManage) scope.repo.members(scope.companyId).data else emptyList() }
+            DevicesData(mine.await(), crew.await(), members.await())
+        }
     }
 
     when (val current = state) {
@@ -104,16 +117,12 @@ fun DevicesSection(scope: SettingsScope) {
 
         is LoadState.Ready -> {
             val data = current.value
-            // #289: this phone's own data plan, above the device list. It is
-            // the only setting on this screen that changes what the app DOES
-            // rather than what is signed in, so it goes first — a reader who
-            // came here for it should not have to scroll past a list of
-            // sessions to find it.
-            AppLockCard(scope)
-        DataUseCard(scope)
+            // What this phone itself does comes before the lists of what is
+            // signed in: somebody here for it should not scroll past them.
+            ThisPhoneCard(scope)
             MyDevicesCard(scope, data.mine, onChanged = { refreshKey++ })
             if (data.crew != null) {
-                CrewDevicesCard(
+                TeamDevicesCard(
                     scope = scope,
                     sessions = data.crew,
                     members = data.members,
@@ -144,22 +153,18 @@ private fun MyDevicesCard(
     val locale = LocalAppLocale.current
     val signedOutOne = t("settings.devicesSignedOutThatOne")
     val noOtherDevices = t("settings.devicesNothingElseSignedIn")
-    val unknownLocation = t("settings.devicesLocationUnknown")
+    var showsAll by remember { mutableStateOf(false) }
+    val shown = if (showsAll) ordered else ordered.take(DEVICES_SHOWN)
 
-    SettingsCard(
-        anchor = "my-devices",
-        title = t("settings.devicesMineTitle"),
-        description = t("settings.devicesMineIntro"),
-    ) {
+    SettingsCard(anchor = "my-devices", title = t("settings.devicesMineTitle")) {
         if (ordered.isEmpty()) {
             ReadOnlyLine(t("settings.devicesNoneSignedIn"))
         }
-        ordered.forEachIndexed { index, session ->
+        shown.forEachIndexed { index, session ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             DeviceRow(
                 client = session.client,
-                secondary = session.location ?: unknownLocation,
-                signedInAt = session.signed_in_at,
+                location = session.location,
                 lastActiveAt = session.last_active_at,
                 userAgent = session.user_agent,
                 current = session.current,
@@ -197,13 +202,16 @@ private fun MyDevicesCard(
         }
 
         if (others > 0) {
-            Spacer(Modifier.padding(top = 4.dp))
-            SecondaryButton(
-                onClick = { confirmingAll = true },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(t("settings.devicesSignOutEverywhere"))
+            Spacer(Modifier.height(4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ordered.size > shown.size) {
+                    SecondaryButton(onClick = { showsAll = true }) {
+                        Text(t("settings.devicesShowAll", "count" to ordered.size.toString()))
+                    }
+                }
+                SecondaryButton(onClick = { confirmingAll = true }, enabled = !busy) {
+                    Text(t("settings.devicesSignOutEverywhere"))
+                }
             }
         }
     }
@@ -260,71 +268,70 @@ private fun MyDevicesCard(
 }
 
 @Composable
-private fun CrewDevicesCard(
+private fun TeamDevicesCard(
     scope: SettingsScope,
     sessions: List<WorkspaceSession>,
     members: List<Member>,
     onChanged: () -> Unit,
 ) {
+    val teammates = teammatesToSignOut(members, scope.me.user_id)
+    if (teammates.isEmpty()) return
+
     val locale = LocalAppLocale.current
-    val someoneOnTheCrew = t("settings.devicesCrewMemberFallback")
     val nothingSignedIn = t("settings.devicesTheyHadNothing")
-    val nameByMember = members.associate { it.id to it.display_name.ifBlank { someoneOnTheCrew } }
-    var target by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val rows = devicesByTeammate(sessions, teammates, t("settings.devicesCrewMemberFallback"))
+    var target by remember { mutableStateOf<TeammateDevices?>(null) }
     var busy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
 
-    SettingsCard(
-        anchor = "crew-devices",
-        title = t("settings.devicesCrewTitle"),
-        description = t("settings.devicesCrewIntro"),
-    ) {
-        if (sessions.isEmpty()) {
+    SettingsCard(anchor = "crew-devices", title = t("settings.devicesCrewTitle")) {
+        if (rows.isEmpty()) {
             ReadOnlyLine(t("settings.devicesCrewNoneSignedIn"))
         }
-        sessions.forEachIndexed { index, session ->
+        rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val name = session.member_id?.let { nameByMember[it] } ?: someoneOnTheCrew
-            DeviceRow(
-                client = session.client,
-                // The person comes first here: an owner is looking for WHOSE
-                // phone, then where it is.
-                secondary = session.location?.let { "$name · $it" } ?: name,
-                signedInAt = session.signed_in_at,
-                lastActiveAt = session.last_active_at,
-                userAgent = null,
-                current = false,
-                action = {
-                    val memberId = session.member_id
-                    if (memberId != null) {
-                        SecondaryButton(
-                            onClick = { target = memberId to name },
-                            enabled = !busy,
-                            compact = true,
-                        ) {
-                            Text(
-                                t("settings.devicesSignOut"),
-                            )
-                        }
-                    }
-                },
-            )
+            val summary = timedText { time ->
+                t(
+                    if (row.count == 1) "settings.devicesCrewCountOne" else "settings.devicesCrewCount",
+                    "count" to row.count.toString(),
+                    "when" to time(row.lastActiveAt),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                InitialsAvatar(row.name, size = 36.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(row.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        summary.visible,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.spokenAs(summary),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                val spokenLabel = t("settings.devicesSignMemberOutAria", "name" to row.name)
+                SecondaryButton(
+                    onClick = { target = row },
+                    enabled = !busy,
+                    compact = true,
+                    modifier = Modifier.semantics { contentDescription = spokenLabel },
+                ) { Text(t("settings.devicesSignOut")) }
+            }
         }
     }
 
     val current = target
     if (current != null) {
-        val (memberId, name) = current
-        val count = sessions.count { it.member_id == memberId }
+        val name = current.name
         ConfirmDialog(
             title = t("settings.devicesSignMemberOutTitle", "name" to name),
-            body = if (count == 1) {
-                t("settings.devicesSignMemberOutBodyOne")
-            } else {
-                t("settings.devicesSignMemberOutBody", "count" to count.toString())
-            },
+            body = t("settings.devicesSignMemberOutBody"),
             confirmLabel = t("settings.devicesSignThemOut"),
             destructive = true,
             pending = busy,
@@ -336,7 +343,7 @@ private fun CrewDevicesCard(
                 actionError = null
                 coroutines.launch {
                     try {
-                        val result = scope.repo.revokeMemberSessions(scope.companyId, memberId)
+                        val result = scope.repo.revokeMemberSessions(scope.companyId, current.memberId)
                         target = null
                         scope.showMessage(
                             when (result.sessions) {
@@ -370,15 +377,14 @@ private fun CrewDevicesCard(
 }
 
 /**
- * One device row, built for RECOGNITION: the reader is scanning for the one
- * that is not theirs, so which app and roughly where are the headline. The
- * user agent shows only when no browser can be named from it.
+ * The person reads down the list looking for the one that is not theirs, so
+ * which app and roughly where come first. A browser is named from its user
+ * agent; the string itself tells nobody anything and never shows.
  */
 @Composable
 private fun DeviceRow(
     client: String,
-    secondary: String,
-    signedInAt: String,
+    location: String?,
     lastActiveAt: String,
     userAgent: String?,
     current: Boolean,
@@ -388,7 +394,7 @@ private fun DeviceRow(
     val browser = userAgent?.takeIf { client == SessionClient.WEB }?.let { browserOnSystem(it, locale) }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 10.dp),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             clientIcon(client),
@@ -398,11 +404,7 @@ private fun DeviceRow(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            // #540: padding first, then size — the other instance of the same
-            // slip. `.size(IconSize.Large).padding(top = 2.dp)` leaves the device glyph
-            // 18dp of height inside a 20dp box, so it draws squashed and one
-            // pixel high of where the text expects it.
-            modifier = Modifier.padding(top = 2.dp).size(IconSize.Large),
+            modifier = Modifier.size(IconSize.Large),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -413,38 +415,27 @@ private fun DeviceRow(
                 )
                 if (current) {
                     Spacer(Modifier.width(8.dp))
-                    // Said before anything else about this row: the one device
-                    // nobody should worry about.
-                    StatusPill(t("settings.devicesThisDevice"), PillTone.Positive)
+                    StatusPill(t("settings.devicesThisDevice"), PillTone.Neutral)
                 }
             }
-            Text(
-                secondary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val activity = timedText { time ->
-                t(
-                    "settings.devicesLastActive",
-                    "lastActive" to time(lastActiveAt),
-                    "signedIn" to time(signedInAt),
-                )
-            }
-            Text(
-                activity.visible,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.spokenAs(activity),
-            )
-            if (userAgent != null && browser == null) {
+            if (location != null) {
                 Text(
-                    userAgent,
-                    style = MaterialTheme.typography.labelSmall,
+                    location,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!current) {
+                val activity = timedText { time ->
+                    t("settings.devicesLastActive", "when" to time(lastActiveAt))
+                }
+                Text(
+                    activity.visible,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.spokenAs(activity),
                 )
             }
         }
@@ -453,81 +444,36 @@ private fun DeviceRow(
     }
 }
 
-/**
- * #289 — "download photos on Wi-Fi only, at minimum".
- *
- * One switch, and deliberately narrow. #240 made a thread and a gallery fetch a
- * bounded preview, so the expensive fetch left is the full-size original behind
- * a tap — which means this can wait for Wi-Fi without ever making the app look
- * broken on a job site. The supporting line says so, because a setting whose
- * blast radius is unclear is one nobody dares turn on.
- *
- * *Applying: Zen of Clarity — one control, and the sentence that makes it safe
- * to touch.*
- */
-/**
- * #330 — the lock on this phone, beside the other setting that is about THIS
- * phone rather than the workspace.
- *
- * The device this app runs on is the tech's own: bought by them, carried
- * off-shift, and a spare one lives in the truck and gets handed to whoever is
- * covering the weekend. Nothing sat between "signed in" and "signed out".
- *
- * OFF BY DEFAULT, and the switch refuses where the phone cannot enforce it. A
- * toggle that flips on a device with no fingerprint and no screen lock would
- * leave somebody believing the phone in their glovebox was protected, which is
- * worse than not offering it — so the row says what to do instead.
- *
- * *Applying: Ethical Friction, in the one place friction belongs — a deliberate
- * pause in front of somebody else's customers.*
- */
+/** What the app does on this phone only. Each is off until somebody turns it on. */
 @Composable
-private fun AppLockCard(scope: SettingsScope) {
+private fun ThisPhoneCard(scope: SettingsScope) {
     val coroutines = rememberCoroutineScope()
     val context = LocalContext.current
-    val enabled by scope.graph.prefs.appLockEnabled
-        .collectAsStateWithLifecycle(initialValue = false)
-    // Read once per composition: a person who goes to Settings and adds a screen
-    // lock comes back to a screen that has recomposed.
+    val prefs = scope.graph.prefs
+    val locale = LocalAppLocale.current
+    val isLockOn by prefs.appLockEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val isWifiOnly by prefs.wifiOnlyOriginals.collectAsStateWithLifecycle(initialValue = false)
+    // A phone with nothing to unlock it cannot hold the lock, so the switch stays off
+    // and says what to set up first (#330).
     val canLock = remember(context) { deviceCanLock(context) }
 
-    SettingsCard(
-        title = t("settings.devicesAppLockTitle"),
-        description = t("settings.devicesThisPhoneOnly"),
-    ) {
+    SettingsCard(title = t("settings.devicesThisPhone")) {
         LabeledSwitchRow(
             label = t("settings.devicesAppLockLabel"),
             supporting = if (canLock) {
                 t("settings.devicesAppLockHelp")
             } else {
-                AppLock.CANNOT_ENABLE_NOTE
+                AppLock.cannotEnableNote(locale)
             },
-            checked = enabled && canLock,
+            checked = isLockOn && canLock,
             enabled = canLock,
-            onCheckedChange = { next ->
-                coroutines.launch { scope.graph.prefs.setAppLockEnabled(next) }
-            },
+            onCheckedChange = { next -> coroutines.launch { prefs.setAppLockEnabled(next) } },
         )
-    }
-}
-
-@Composable
-private fun DataUseCard(scope: SettingsScope) {
-    val coroutines = rememberCoroutineScope()
-    val wifiOnly by scope.graph.prefs.wifiOnlyOriginals
-        .collectAsStateWithLifecycle(initialValue = false)
-
-    SettingsCard(
-        title = t("settings.devicesMobileDataTitle"),
-        description = t("settings.devicesThisPhoneOnly"),
-    ) {
         LabeledSwitchRow(
-            label = MeteredMedia.SETTING_LABEL,
-            supporting = MeteredMedia.SETTING_DESCRIPTION,
-            checked = wifiOnly,
-            onCheckedChange = { next ->
-                coroutines.launch { scope.graph.prefs.setWifiOnlyOriginals(next) }
-            },
+            label = MeteredMedia.settingLabel(locale),
+            supporting = MeteredMedia.settingDescription(locale),
+            checked = isWifiOnly,
+            onCheckedChange = { next -> coroutines.launch { prefs.setWifiOnlyOriginals(next) } },
         )
     }
 }

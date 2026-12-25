@@ -747,6 +747,10 @@ data class LeadSourceCount(
     val total: Int = 0,
 )
 
+/** The address our reply to a message goes to. */
+@Serializable
+data class SupportReceipt(val reply_to: String)
+
 /**
  * #232: the key that identifies a workspace inside its own embed snippet.
  *

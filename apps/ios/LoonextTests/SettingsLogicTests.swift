@@ -84,30 +84,17 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertEqual(usage.used, 3)
         XCTAssertEqual(usage.limit, 3)
         XCTAssertTrue(usage.full)
-        XCTAssertEqual(usage.line, "3 of 3 seats. Upgrade for more")
+        XCTAssertTrue(usage.canUpgrade)
     }
 
-    func testFullProPlanGetsNoUpgradeNudge() {
-        // Pro is the top self-serve plan.
+    func testAFullProPlanIsOfferedNoBiggerOne() {
         let usage = seatUsage(activeMembers: 15, pendingInvites: 0, plan: "pro")
         XCTAssertTrue(usage.full)
-        XCTAssertEqual(usage.line, "15 of 15 seats")
+        XCTAssertFalse(usage.canUpgrade)
     }
 
-    func testUnderCapacityReadsPlainly() {
-        XCTAssertEqual(seatUsage(activeMembers: 2, pendingInvites: 0, plan: nil).line, "2 of 3 seats")
+    func testAWorkspaceWithRoomIsNotFull() {
         XCTAssertFalse(seatUsage(activeMembers: 2, pendingInvites: 0, plan: nil).full)
-    }
-
-    func testFrenchSeatsShowTheAllowanceAndSuggestAnAvailableUpgrade() {
-        XCTAssertEqual(
-            seatUsage(activeMembers: 2, pendingInvites: 0, plan: "pro", servedLimit: 10, locale: "fr-CA").line,
-            "2 sur 10 places"
-        )
-        XCTAssertEqual(
-            seatUsage(activeMembers: 2, pendingInvites: 1, plan: "starter", locale: "fr-CA").line,
-            "3 sur 3 places. Passez au forfait supérieur pour en ajouter."
-        )
     }
 
     func testIdentityRolesUseTheReaderLanguage() {
@@ -1225,12 +1212,11 @@ final class SettingsLogicTests: XCTestCase {
         }
     }
 
-    func testMissingFeatureQuotesTheSupportConstantsRatherThanRestatingThem() {
+    func testMissingFeatureSaysWhatTheHelpPageSays() {
         guard let body = proOffer(reason: "missing_feature")?.body else {
             return XCTFail("no offer")
         }
-        XCTAssertTrue(body.contains(supportResponseTime))
-        XCTAssertTrue(body.contains(supportFixPromise))
+        XCTAssertTrue(body.contains(AppStrings.translate(nil, "settings.helpFixPromise")))
     }
 
     func testMissingFeaturePointsAtTheInProductHelpSurface() {
@@ -2449,16 +2435,16 @@ final class SettingsLogicTests: XCTestCase {
     // copy does not degrade a feature, it misprices the product on iOS.
 
     func testSeatCasesMatchTheSharedFixture() {
-        let cases: [(members: Int, invites: Int, plan: String?, served: Int?, used: Int, limit: Int, full: Bool, canUpgrade: Bool, line: String)] = [
-            (members: 1, invites: 0, plan: "starter", served: nil, used: 1, limit: 3, full: false, canUpgrade: false, line: "1 of 3 seats"),
-            (members: 2, invites: 0, plan: "pro", served: nil, used: 2, limit: 15, full: false, canUpgrade: false, line: "2 of 15 seats"),
-            (members: 2, invites: 1, plan: "starter", served: nil, used: 3, limit: 3, full: true, canUpgrade: true, line: "3 of 3 seats. Upgrade for more"),
-            (members: 3, invites: 0, plan: "starter", served: nil, used: 3, limit: 3, full: true, canUpgrade: true, line: "3 of 3 seats. Upgrade for more"),
-            (members: 15, invites: 0, plan: "pro", served: nil, used: 15, limit: 15, full: true, canUpgrade: false, line: "15 of 15 seats"),
-            (members: 3, invites: 0, plan: nil, served: nil, used: 3, limit: 3, full: true, canUpgrade: true, line: "3 of 3 seats. Upgrade for more"),
-            (members: 5, invites: 0, plan: "starter", served: nil, used: 5, limit: 3, full: true, canUpgrade: true, line: "5 of 3 seats. Upgrade for more"),
-            (members: 16, invites: 0, plan: "pro", served: 20, used: 16, limit: 20, full: false, canUpgrade: false, line: "16 of 20 seats"),
-            (members: 1, invites: 0, plan: "starter", served: 0, used: 1, limit: 3, full: false, canUpgrade: false, line: "1 of 3 seats"),
+        let cases: [(members: Int, invites: Int, plan: String?, served: Int?, used: Int, limit: Int, full: Bool, canUpgrade: Bool)] = [
+            (members: 1, invites: 0, plan: "starter", served: nil, used: 1, limit: 3, full: false, canUpgrade: false),
+            (members: 2, invites: 0, plan: "pro", served: nil, used: 2, limit: 15, full: false, canUpgrade: false),
+            (members: 2, invites: 1, plan: "starter", served: nil, used: 3, limit: 3, full: true, canUpgrade: true),
+            (members: 3, invites: 0, plan: "starter", served: nil, used: 3, limit: 3, full: true, canUpgrade: true),
+            (members: 15, invites: 0, plan: "pro", served: nil, used: 15, limit: 15, full: true, canUpgrade: false),
+            (members: 3, invites: 0, plan: nil, served: nil, used: 3, limit: 3, full: true, canUpgrade: true),
+            (members: 5, invites: 0, plan: "starter", served: nil, used: 5, limit: 3, full: true, canUpgrade: true),
+            (members: 16, invites: 0, plan: "pro", served: 20, used: 16, limit: 20, full: false, canUpgrade: false),
+            (members: 1, invites: 0, plan: "starter", served: 0, used: 1, limit: 3, full: false, canUpgrade: false),
         ]
         for c in cases {
             let usage = seatUsage(
@@ -2472,7 +2458,6 @@ final class SettingsLogicTests: XCTestCase {
             XCTAssertEqual(usage.limit, c.limit, label)
             XCTAssertEqual(usage.full, c.full, label)
             XCTAssertEqual(usage.canUpgrade, c.canUpgrade, label)
-            XCTAssertEqual(usage.line, c.line, label)
         }
     }
 

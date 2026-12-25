@@ -17,7 +17,7 @@ import TeamSettingsPage from "./page";
 // `vi.mock` is hoisted above every `const` in this file, so the spies have to
 // be created inside `vi.hoisted` — a plain `const` above the mock is still a
 // temporal-dead-zone reference by the time the factory runs.
-const { createInvite, resendInvite, updateRole, invites, members, session } = vi.hoisted(
+const { createInvite, resendInvite, updateRole, invites, company, members, session } = vi.hoisted(
   () => ({
     createInvite: vi.fn(),
     resendInvite: vi.fn(),
@@ -25,6 +25,7 @@ const { createInvite, resendInvite, updateRole, invites, members, session } = vi
     // Mutable so a test can put a pending invite in the list; the default is
     // the empty workspace every other assertion here wants.
     invites: { rows: [] as Record<string, unknown>[] },
+    company: { plan: "pro", seat_limit: 10, mfa_required_at: null },
     members: { rows: [] as Record<string, unknown>[] },
     session: { role: "owner", userId: "u1" },
   }),
@@ -62,13 +63,12 @@ vi.mock("@/lib/api/team", () => ({
     data: { conversations: 0, tasks: 0 },
   }),
 }));
+vi.mock("@/lib/api/ownership", () => ({ useOwnership: () => ({ data: undefined }) }));
 vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({
     isPending: false,
     isError: false,
-    // A limit with room in it: a full workspace disables the whole form, which
-    // would make every assertion below pass for the wrong reason.
-    data: { plan: "pro", seat_limit: 10, mfa_required_at: null },
+    data: company,
     refetch: vi.fn(),
   }),
 }));
@@ -98,6 +98,8 @@ beforeEach(() => {
   resendInvite.mockReset();
   updateRole.mockReset();
   invites.rows = [];
+  company.plan = "pro";
+  company.seat_limit = 10;
   members.rows = [OWNER];
   session.role = "owner";
   session.userId = "u1";
@@ -106,26 +108,88 @@ beforeEach(() => {
 // Testing Library's automatic cleanup requires Vitest globals.
 afterEach(cleanup);
 
-it("uses the team reader's language for seat usage", () => {
-  const view = render(
-    <LocaleProvider userLocale="fr-CA">
-      <TeamSettingsPage />
-    </LocaleProvider>,
-  );
-  expect(screen.getByText("1 sur 10 places")).toBeInstanceOf(Element);
+describe("a team with no seats left", () => {
+  beforeEach(() => {
+    company.seat_limit = 3;
+    members.rows = [OWNER, { ...OWNER, id: "m2", user_id: "u2" }, { ...OWNER, id: "m3", user_id: "u3" }];
+  });
 
-  view.rerender(
-    <LocaleProvider userLocale="en">
-      <TeamSettingsPage />
-    </LocaleProvider>,
-  );
-  expect(screen.getByText("1 of 10 seats")).toBeInstanceOf(Element);
+  it("offers a bigger plan in place of a form that would be refused", () => {
+    company.plan = "starter";
+    render(<TeamSettingsPage />);
+
+    expect(screen.getByText("All 3 seats are in use.")).toBeInstanceOf(Element);
+    expect(screen.getByRole("link", { name: "See plans" }).getAttribute("href")).toBe(
+      "/settings/billing?reason=seats",
+    );
+    expect(screen.queryByLabelText("Email")).toBeNull();
+  });
+
+  it("says what frees a seat when there is no bigger plan, in the reader's language", () => {
+    render(
+      <LocaleProvider userLocale="fr-CA">
+        <TeamSettingsPage />
+      </LocaleProvider>,
+    );
+
+    expect(screen.getByText(/annulez une invitation/)).toBeInstanceOf(Element);
+    expect(screen.queryByRole("link", { name: "Voir les forfaits" })).toBeNull();
+  });
 });
 
+describe("the members list", () => {
+  it("keeps people who left folded away until they are asked for", () => {
+    members.rows = [
+      OWNER,
+      { ...OWNER, id: "m3", user_id: "u3", role: "member", display_name: "Alex", deactivated_at: "2026-02-01T00:00:00Z" },
+    ];
+    render(<TeamSettingsPage />);
+    const fold = screen.getByRole("button", { name: "Removed teammates" });
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText("Alex").closest("[hidden]")).toBeInstanceOf(Element);
+
+    fireEvent.click(fold);
+    expect(screen.getByText("Alex").closest("[hidden]")).toBeNull();
+  });
+
+  it("gives a member who cannot manage the team no menus", () => {
+    session.role = "member";
+    session.userId = "u2";
+    members.rows = [OWNER, { ...OWNER, id: "m2", user_id: "u2", role: "member", display_name: "Sam" }];
+    render(<TeamSettingsPage />);
+
+    expect(screen.queryByRole("button", { name: /More actions/ })).toBeNull();
+    expect(screen.getByText("Only owners and admins can invite or remove teammates.")).toBeInstanceOf(Element);
+  });
+
+  it("offers no removal on the owner or on yourself", () => {
+    session.role = "admin";
+    session.userId = "u2";
+    members.rows = [
+      OWNER,
+      { ...OWNER, id: "m2", user_id: "u2", role: "admin", display_name: "Sam" },
+      { ...OWNER, id: "m3", user_id: "u3", role: "member", display_name: "Jo" },
+    ];
+    render(<TeamSettingsPage />);
+
+    expect(menuOf("Dana")).toEqual(["Numbers they can use"]);
+    expect(menuOf("Sam")).toEqual(["Numbers they can use"]);
+    expect(menuOf("Jo")).toEqual(["Numbers they can use", "Remove from team"]);
+  });
+});
+
+/** Opens the menu of [name], reads its choices and closes it again. */
+function menuOf(name: string): (string | null)[] {
+  fireEvent.keyDown(screen.getByRole("button", { name: `More actions for ${name}` }), { key: "Enter" });
+  const choices = screen.getAllByRole("menuitem").map((item) => item.textContent);
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  return choices;
+}
+
 function noteField(): HTMLTextAreaElement {
-  return screen.getByLabelText<HTMLTextAreaElement>(
-    "What to tell them (optional)",
-  );
+  const button = screen.queryByRole("button", { name: "Add a note" });
+  if (button) fireEvent.click(button);
+  return screen.getByLabelText<HTMLTextAreaElement>("Note");
 }
 
 /** A pending invite, as GET /v1/invites returns one. */
@@ -210,9 +274,8 @@ describe("the invite note (#521)", () => {
 
   it("says the note is read once on joining, and nothing about email", () => {
     render(<TeamSettingsPage />);
-    expect(
-      screen.getByText(/They see this once, when they join/),
-    ).toBeInstanceOf(Element);
+    noteField();
+    expect(screen.getByText("They see it once, when they join.")).toBeInstanceOf(Element);
     // A brand-new address is emailed by Supabase Auth from a template this
     // repo does not control, and it carries no note. Only the fallback for an
     // address that already has an account renders one, so promising the mail
@@ -251,13 +314,20 @@ describe("the invite note (#521)", () => {
     expect(document.querySelector("blockquote")).toBeNull();
   });
 
-  it("resends an expired invite with the old link disabled", () => {
+  it("asks for the note only when somebody wants to write one", () => {
+    render(<TeamSettingsPage />);
+    expect(screen.queryByLabelText("Note")).toBeNull();
+    noteField();
+    expect(screen.queryByRole("button", { name: "Add a note" })).toBeNull();
+  });
+
+  it("offers a new link in place of an expired one", () => {
     const invite = { ...pendingInvite(null), expires_at: "2000-01-01T00:00:00Z", allowed_actions: ["revoke", "resend"] };
     invites.rows = [invite];
     render(<TeamSettingsPage />);
 
-    expect(screen.getByText(/Expired/)).toBeInstanceOf(Element);
-    expect(screen.getByRole("button", { name: /Copy.*tech@example.com/i }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("Expired")).toBeInstanceOf(Element);
+    expect(menuOf("tech@example.com")).toEqual(["Cancel invite"]);
     fireEvent.click(screen.getByRole("button", { name: /Resend invite for tech@example.com/i }));
     expect(resendInvite.mock.calls[0][0]).toBe(invite.id);
   });

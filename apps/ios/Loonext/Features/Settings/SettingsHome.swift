@@ -170,7 +170,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .automaticTexts: "clock.arrow.circlepath"
         case .calling: "phone"
         case .templates: "text.bubble"
-        case .ai: "circle.hexagongrid"
+        case .ai: "circle.dotted"
         case .team: "person.2"
         case .numbers: "number"
         case .blockedNumbers: "nosign"
@@ -185,7 +185,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .profile: "person.crop.circle"
         case .devices: "laptopcomputer.and.iphone"
         case .help: "lifepreserver"
-        case .whatsNew: "sparkles"
+        case .whatsNew: "megaphone"
         case .webhooks: "powerplug"
         case .apiKeys: "key"
         }
@@ -605,9 +605,14 @@ struct SettingsHome: View {
                         onCompanyUpdated: onCompanyUpdated
                     )
                 case .ai:
-                    AiSectionView(scope: scope)
+                    LouSectionView(graph: scope.graph, companyId: scope.companyId, role: scope.role)
                 case .team:
-                    TeamSectionView(scope: scope, company: company, onRefreshCompany: refreshCompany)
+                    TeamSectionView(
+                        scope: scope,
+                        company: company,
+                        onRefreshCompany: refreshCompany,
+                        onOpenPlans: { path.append(SettingsSection.billing) }
+                    )
                 case .numbers:
                     NumbersSectionView(
                         scope: scope,
@@ -638,7 +643,7 @@ struct SettingsHome: View {
                 case .auditLog:
                     AuditLogSectionView(scope: scope)
                 case .help:
-                    HelpSectionView(scope: scope, company: company)
+                    HelpSectionView(scope: scope)
                 case .whatsNew:
                     WhatsNewSectionView(joinedAt: company.created_at)
                 case .webhooks:

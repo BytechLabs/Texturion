@@ -156,8 +156,6 @@ data class SeatUsage(
     val full: Boolean,
     /** Full AND there is a bigger self-serve plan: show the upgrade action. */
     val canUpgrade: Boolean,
-    /** The G8 seat line, e.g. "2 of 3 seats. Upgrade for more". */
-    val line: String,
 )
 
 /**
@@ -172,18 +170,11 @@ fun seatUsage(
     pendingInvites: Int,
     plan: String?,
     servedLimit: Int? = null,
-    locale: String? = null,
 ): SeatUsage {
     val limit = if (servedLimit != null && servedLimit > 0) servedLimit else seatLimit(plan)
     val used = activeMembers + pendingInvites
     val full = used >= limit
-    val canUpgrade = full && plan != "pro"
-    val line = AppStrings.translate(
-        locale,
-        if (canUpgrade) "settingsMore.seatsUsedWithUpgrade" else "settingsMore.seatsUsed",
-        mapOf("used" to used.toString(), "limit" to limit.toString()),
-    )
-    return SeatUsage(used = used, limit = limit, full = full, canUpgrade = canUpgrade, line = line)
+    return SeatUsage(used = used, limit = limit, full = full, canUpgrade = full && plan != "pro")
 }
 
 /**
@@ -1448,13 +1439,12 @@ private fun seasonalOffer(
 private fun missingFeatureOffer(locale: String? = null): CancellationOffer = CancellationOffer(
     reason = "missing_feature",
     heading = AppStrings.translate(locale, "settings.offerMissingHeading"),
-    // The two promises come from the keys the help screen reads, so the offer
+    // The promise comes from the key the help screen reads, so the offer
     // cannot promise something that screen does not — in either language.
     body = AppStrings.translate(
         locale,
         "settings.offerMissingBody",
         mapOf(
-            "when" to AppStrings.translate(locale, "settings.helpResponseTime"),
             "promise" to AppStrings.translate(locale, "settings.helpFixPromise"),
         ),
     ),
@@ -2104,9 +2094,6 @@ fun deviceClientLabel(client: String, locale: String? = null): String = AppStrin
     },
 )
 
-/** "1 device" / "3 devices" — used in three sentences that each read wrong otherwise. */
-fun deviceCountLabel(count: Int): String = if (count == 1) "1 device" else "$count devices"
-
 /**
  * The order a person reads their own device list in: the one they are holding
  * first, then everything else by most recently active.
@@ -2119,6 +2106,41 @@ fun orderMyDevices(sessions: List<DeviceSession>): List<DeviceSession> =
     sessions.sortedWith(
         compareByDescending<DeviceSession> { it.current }.thenByDescending { it.last_active_at },
     )
+
+/** What one teammate is signed in on, in one line. */
+data class TeammateDevices(
+    val memberId: String,
+    val name: String,
+    val count: Int,
+    val lastActiveAt: String,
+)
+
+/**
+ * Everybody whose devices this person may sign out: not their own, which are in
+ * their own list, and not the owner's, which the server refuses.
+ */
+fun teammatesToSignOut(members: List<Member>, viewerId: String): List<Member> = members.filter {
+    it.deactivated_at == null && it.user_id != viewerId && it.role != MemberRole.OWNER
+}
+
+/**
+ * One row per teammate, latest first, because signing somebody out signs them
+ * out on every device they have. Somebody signed in nowhere has no row.
+ */
+fun devicesByTeammate(
+    sessions: List<WorkspaceSession>,
+    teammates: List<Member>,
+    fallbackName: String,
+): List<TeammateDevices> = teammates.mapNotNull { member ->
+    val theirs = sessions.filter { it.member_id == member.id }
+    if (theirs.isEmpty()) return@mapNotNull null
+    TeammateDevices(
+        memberId = member.id,
+        name = member.display_name.ifBlank { fallbackName },
+        count = theirs.size,
+        lastActiveAt = theirs.maxOf { it.last_active_at },
+    )
+}.sortedByDescending { it.lastActiveAt }
 
 // ---------------------------------------------------------------------------
 // Ownership (#332)

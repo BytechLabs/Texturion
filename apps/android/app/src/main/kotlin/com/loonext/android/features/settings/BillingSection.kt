@@ -8,7 +8,6 @@ import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,6 +74,7 @@ import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberCsvSave
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -1113,7 +1113,7 @@ private fun StatusNotices(scope: SettingsScope, company: CompanyView, canManage:
         else -> null
     } ?: return
 
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkTheme()
     val amberBg = if (dark) BrandColor.DarkAmberBg else BrandColor.AmberBg
     val amberInk = if (dark) BrandColor.DarkAmber else BrandColor.Amber
     Column(

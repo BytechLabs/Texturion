@@ -1,5 +1,6 @@
 package com.loonext.android.features.shell
 
+import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.IconSize
 import kotlinx.coroutines.CancellationException
 import androidx.compose.animation.animateColorAsState
@@ -8,7 +9,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +34,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Inbox
@@ -86,6 +85,7 @@ import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 
 /**
  * #228: each tab carries the KEY of its name rather than the name.
@@ -308,11 +308,11 @@ fun MainShell(
                     // Both are existing tokens; no new colour was invented for
                     // this.
                     .background(
-                        if (isSystemInDarkTheme()) BrandColor.DarkRaised else BrandColor.Ink,
+                        if (isDarkTheme()) BrandColor.DarkRaised else BrandColor.Ink,
                         CircleShape,
                     )
                     .then(
-                        if (isSystemInDarkTheme()) {
+                        if (isDarkTheme()) {
                             Modifier.border(1.dp, BrandColor.DarkOutline, CircleShape)
                         } else {
                             Modifier
@@ -399,7 +399,7 @@ fun MainShell(
                         },
                     ) { selectTab(ShellTab.Tasks) }
                     NavSlot(
-                        Icons.Outlined.AutoAwesome, t(ShellTab.Lou.labelKey), tab == ShellTab.Lou,
+                        LouIcon, t(ShellTab.Lou.labelKey), tab == ShellTab.Lou,
                         modifier = Modifier.onGloballyPositioned {
                             slotCenters[ShellTab.Lou] = it.positionInParent().x + it.size.width / 2f
                         },
@@ -573,7 +573,7 @@ fun ShellContent(
             onOpenLeadSources = onOpenLeadSources,
         )
 
-        ShellTab.Lou -> LouTab(graph, companyId, me, modifier, onOpenCall)
+        ShellTab.Lou -> LouTab(graph, companyId, me, modifier)
 
         ShellTab.Tasks -> TasksTab(
             graph, companyId, me, modifier,

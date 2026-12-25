@@ -16,7 +16,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,6 +96,7 @@ import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.common.VoicemailTranscript
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import java.time.ZoneId
 import com.loonext.android.core.time.TimestampFormat
 
@@ -134,13 +134,13 @@ fun deliveryLabel(message: Message, locale: String? = null): String? =
 /** The cream internal-note well fill (dark theme falls back to raised paper). */
 @Composable
 private fun noteWellColor(): Color =
-    if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
+    if (isDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
     else BrandColor.Cream
 
 /** The lime "delivered" mark — brighter in light so it reads on paper. */
 @Composable
 private fun limeMark(): Color =
-    if (isSystemInDarkTheme()) MaterialTheme.colorScheme.tertiary else BrandColor.LimeBright
+    if (isDarkTheme()) MaterialTheme.colorScheme.tertiary else BrandColor.LimeBright
 
 /** One message bubble: inbound on paper, outbound on ink, note a cream well. */
 @Composable

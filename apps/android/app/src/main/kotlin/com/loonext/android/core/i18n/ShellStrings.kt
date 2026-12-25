@@ -68,18 +68,18 @@ object ShellStrings : AppStrings.Section {
         "shell.navMore" to "More",
         "shell.phoneLine" to "Phone line",
         "shell.allPhoneLines" to "All phone lines",
-        "shell.louOverview" to "Overview",
-        "shell.louActivity" to "Activity",
-        "shell.louOverviewDescription" to "Lou writes drafts and notes for your crew. It never texts a customer by itself.",
-        "shell.louOn" to "On",
-        "shell.louThisMonth" to "{count} this month",
+        "shell.louDescription" to "Lou writes drafts and notes for your crew. It never texts a customer by itself.",
         "shell.louLimitReached" to "This month’s limit is used up. It starts again on the 1st.",
-        "shell.louTurnOn" to "Turn on",
-        "shell.louTurnOnAria" to "Turn on: {name}",
+        "shell.louNearLimit" to "{used} of {cap} used this month.",
+        "shell.louBusinessLabel" to "What your business does",
+        "shell.louBusinessHow" to "Lou uses this in replies. Without it, Lou never says what you offer.",
+        "shell.louBusinessPlaceholder" to "For example: We paint houses in Calgary.",
+        "shell.louOwnersOnly" to "Only owners and admins can change these.",
         "shell.louReplyName" to "Draft a reply",
         "shell.louReplyHow" to "In a conversation, press “{button}”. Change anything before you send.",
         "shell.louCatchUpName" to "Catch up on a long conversation",
-        "shell.louCatchUpHow" to "Press “{button}” to see what was asked, what your crew said and what is still open.",
+        "shell.louCatchUpHow" to
+            "Press “{button}” to see what was asked, what your crew said and what is still open. Internal notes are left out.",
         "shell.louTaskName" to "Fill in a task",
         "shell.louTaskHow" to "Make a task from a message. The address and due date it mentions are filled in for you to check.",
         "shell.louTranscriptName" to "Write out a voicemail",
@@ -87,8 +87,8 @@ object ShellStrings : AppStrings.Section {
         "shell.louIntakeName" to "Pick out what a caller needs",
         "shell.louIntakeHow" to "Shows the request and the address above the voicemail, so you know both before you call back.",
         "shell.louWrapupName" to "Write down your call notes",
-        "shell.louWrapupHow" to "After a call, press the microphone in the note box and say what happened.",
-        "shell.louActivityEmpty" to "No voicemail intake yet.",
+        "shell.louWrapupHow" to
+            "After a call, press the microphone in the note box and say what happened. It records only you, never the call.",
         "shell.navCalls" to "Calls",
         "shell.navTasks" to "Tasks",
         "shell.navContacts" to "Contacts",
@@ -252,8 +252,7 @@ object ShellStrings : AppStrings.Section {
 
         // ── The app lock, when the phone cannot hold one (#330) ───────────────
         "shell.lockCannotEnable" to
-            "Set a screen lock, fingerprint or face unlock on this phone first — " +
-            "without one there is nothing for this to ask you for.",
+            "Set a screen lock, fingerprint or face unlock on this phone first.",
 
         /*
          * ── Full-size photos on metered data (#289) ───────────────────────────
@@ -270,8 +269,7 @@ object ShellStrings : AppStrings.Section {
         "shell.offline" to "You’re offline.",
         "shell.serverUnreachable" to "Can’t reach Loonext right now. Trying again.",
         "shell.wifiOnlyDescription" to
-            "Conversations and galleries always load. Only full-size photos and downloads " +
-            "wait for Wi-Fi — tap one to load it anyway.",
+            "Everything else still loads. On mobile data, tap a photo to see it full size.",
         // #721: why no phone rang, after a missed call or voicemail.
         "shell.callRoutingBlocked" to "Blocked number",
         "shell.callRoutingLineBusy" to "Number busy",
@@ -380,18 +378,19 @@ object ShellStrings : AppStrings.Section {
         "shell.navMore" to "Plus",
         "shell.phoneLine" to "Ligne téléphonique",
         "shell.allPhoneLines" to "Toutes les lignes",
-        "shell.louOverview" to "Vue d’ensemble",
-        "shell.louActivity" to "Activité",
-        "shell.louOverviewDescription" to "Lou rédige des brouillons et des notes pour votre équipe. Il n’écrit jamais à un client de lui-même.",
-        "shell.louOn" to "Activé",
-        "shell.louThisMonth" to "{count} ce mois-ci",
+        "shell.louDescription" to "Lou rédige des brouillons et des notes pour votre équipe. Il n’écrit jamais à un client de lui-même.",
         "shell.louLimitReached" to "La limite de ce mois-ci est atteinte. Le compte repart le 1er.",
-        "shell.louTurnOn" to "Activer",
-        "shell.louTurnOnAria" to "Activer : {name}",
+        "shell.louNearLimit" to "{used} sur {cap} utilisés ce mois-ci.",
+        "shell.louBusinessLabel" to "Ce que fait votre entreprise",
+        "shell.louBusinessHow" to
+            "Lou s’en sert dans ses réponses. Sans cette phrase, il ne dit jamais ce que vous offrez.",
+        "shell.louBusinessPlaceholder" to "Par exemple : Nous peignons des maisons à Calgary.",
+        "shell.louOwnersOnly" to "Seuls les propriétaires et les administrateurs peuvent modifier ces réglages.",
         "shell.louReplyName" to "Rédiger une réponse",
         "shell.louReplyHow" to "Dans une conversation, appuyez sur « {button} ». Modifiez ce que vous voulez avant d’envoyer.",
         "shell.louCatchUpName" to "Résumer une longue conversation",
-        "shell.louCatchUpHow" to "Appuyez sur « {button} » pour voir ce qui a été demandé, ce que votre équipe a répondu et ce qui reste à régler.",
+        "shell.louCatchUpHow" to
+            "Appuyez sur « {button} » pour voir ce qui a été demandé, ce que votre équipe a répondu et ce qui reste à régler. Les notes internes sont laissées de côté.",
         "shell.louTaskName" to "Remplir une tâche",
         "shell.louTaskHow" to "Créez une tâche à partir d’un message. L’adresse et la date qu’il mentionne sont remplies, à vérifier.",
         "shell.louTranscriptName" to "Transcrire un message vocal",
@@ -399,8 +398,8 @@ object ShellStrings : AppStrings.Section {
         "shell.louIntakeName" to "Dégager la demande d’un appelant",
         "shell.louIntakeHow" to "Affiche la demande et l’adresse au-dessus du message vocal, pour les connaître avant de rappeler.",
         "shell.louWrapupName" to "Noter votre appel",
-        "shell.louWrapupHow" to "Après un appel, appuyez sur le micro dans la zone de note et dites ce qui s’est passé.",
-        "shell.louActivityEmpty" to "Aucune prise en charge de message vocal pour le moment.",
+        "shell.louWrapupHow" to
+            "Après un appel, appuyez sur le micro dans la zone de note et dites ce qui s’est passé. Il n’enregistre que vous, jamais l’appel.",
         "shell.navCalls" to "Appels",
         "shell.navTasks" to "Tâches",
         "shell.navContacts" to "Contacts",
@@ -525,9 +524,8 @@ object ShellStrings : AppStrings.Section {
 
         // ── The app lock, when the phone cannot hold one (#330) ───────────────
         "shell.lockCannotEnable" to
-            "Configurez d'abord un verrouillage d'écran, une empreinte digitale " +
-            "ou la reconnaissance faciale sur ce téléphone — sans cela, il n'y a " +
-            "rien à vous demander.",
+            "Configurez d'abord un verrouillage d'écran, une empreinte digitale ou la " +
+            "reconnaissance faciale sur ce téléphone.",
 
         // ── Full-size photos on metered data (#289) ───────────────────────────
         "shell.meteredHint" to
@@ -538,9 +536,8 @@ object ShellStrings : AppStrings.Section {
         "shell.offline" to "Vous êtes hors ligne.",
         "shell.serverUnreachable" to "Impossible de joindre Loonext pour l’instant. Nouvel essai en cours.",
         "shell.wifiOnlyDescription" to
-            "Les conversations et les galeries se chargent toujours. Seules les " +
-            "photos en pleine résolution et les téléchargements attendent le " +
-            "Wi-Fi — touchez-en une pour la charger quand même.",
+            "Tout le reste se charge. Sur les données mobiles, touchez une photo pour la " +
+            "voir en pleine résolution.",
         "shell.callRoutingBlocked" to "Numéro bloqué",
         "shell.callRoutingLineBusy" to "Ligne occupée",
         "shell.callRoutingScreened" to "Filtré comme pourriel",

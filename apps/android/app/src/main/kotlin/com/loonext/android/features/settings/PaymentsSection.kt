@@ -3,7 +3,6 @@ package com.loonext.android.features.settings
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
 import com.loonext.android.ui.common.InlineError
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +45,7 @@ import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import kotlinx.coroutines.launch
 
 /**
@@ -268,7 +268,7 @@ private fun PayoutCard(
 @Composable
 private fun OutstandingRequirements(requirements: List<String>) {
     val locale = LocalAppLocale.current
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkTheme()
     val bg = if (dark) BrandColor.DarkAmberBg else BrandColor.AmberBg
     val ink = if (dark) BrandColor.DarkAmber else BrandColor.Amber
     Column(

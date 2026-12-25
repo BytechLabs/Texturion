@@ -183,11 +183,6 @@ describe("PortCard rejection guidance — #319", () => {
 
     const html = render(rejected("ACCOUNT_NUMBER_MISMATCH", 2));
     expect(html).toContain("Get help from us");
-    // The transfer subject, not the registration one — the same inbox has to be
-    // able to tell the two rejections apart.
-    expect(html).toContain(
-      encodeURIComponent("My number transfer keeps getting rejected"),
-    );
   });
 
   it("offers the jump only when the catalogue names a field to fix", () => {

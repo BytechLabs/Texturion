@@ -13,7 +13,6 @@ import android.media.MediaPlayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,6 +78,7 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.VoicemailTranscript
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -297,7 +297,7 @@ private fun ContactCallRow(
     makeTask: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
-    val coral = if (isSystemInDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
+    val coral = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
     val miss = isContactActionableMiss(call)
     Column(Modifier.fillMaxWidth()) {
         SwipeActionRow(

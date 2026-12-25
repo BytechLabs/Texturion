@@ -9,8 +9,12 @@ import SwiftUI
 ///      who is neither side of it. The colleague who knows the owner is only
 ///      on holiday is the alarm, and a takeover nobody was shown is
 ///      indistinguishable from a handover.
-///   2. Who owns it, and the backup slot (owner only).
-///   3. The two actions: hand it over, or ask to take over.
+///   2. For an owner with a team: who takes over if they lose access, and
+///      handing the workspace over.
+///   3. For the backup owner: asking to take over.
+///
+/// With none of the three it draws nothing. Who owns the place is already in
+/// the members list.
 ///
 /// Every permission is a boolean the SERVER decided. Nothing here works out
 /// for itself whether somebody may claim a business.
@@ -50,52 +54,11 @@ struct OwnershipCard: View {
             : member.display_name
     }
 
+    private var isManaging: Bool { state.isOwner && !others.isEmpty }
+
     var body: some View {
-        SettingsCard(
-            title: AppStrings.translate(appLocale, "settingsMore.ownershipTitle"), anchor: "ownership",
-            description: AppStrings.translate(appLocale, "settingsMore.ownershipDesc")
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                if let pending = state.pending {
-                    PendingHandoverNotice(
-                        pending: pending,
-                        who: name(for: pending.to_member_id),
-                        isOwner: state.isOwner,
-                        canCancel: state.canCancel,
-                        busy: busy,
-                        onAccept: { accept() },
-                        onCancel: { cancel() }
-                    )
-                }
-
-                HStack {
-                    Text(AppStrings.translate(appLocale, "settingsMore.owner"))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
-                    Spacer()
-                    Text(
-                        state.isOwner
-                            ? AppStrings.translate(appLocale, "settingsMore.you")
-                            : name(for: state.owner_member_id)
-                    )
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.ink)
-                }
-
-                if state.isOwner {
-                    Divider()
-                    backupSection
-                    if state.canOffer, !others.isEmpty {
-                        Divider()
-                        offerSection
-                    }
-                }
-
-                if state.canClaim {
-                    Divider()
-                    claimSection
-                }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            if state.pending != nil || isManaging || state.canClaim { card }
         }
         // Both of these hand a business to somebody. Neither gets a one-tap
         // path — the pause is the point, and the copy is what a person needs
@@ -129,13 +92,12 @@ struct OwnershipCard: View {
                 )
             } else {
                 ConfirmSheet(
-                    title: current.kind == HandoverKind.offer
-                        ? AppStrings.translate(
-                            appLocale,
-                            "settingsMore.handToTitle",
-                            ["name": current.who]
-                        )
-                        : AppStrings.translate(appLocale, "settingsMore.claimTitle"),
+                    title: AppStrings.translate(
+                        appLocale,
+                        current.kind == HandoverKind.offer
+                            ? "settingsMore.handOverTitle"
+                            : "settingsMore.claimTitle"
+                    ),
                     message: AppStrings.translate(
                         appLocale,
                         current.kind == HandoverKind.offer
@@ -150,14 +112,50 @@ struct OwnershipCard: View {
                     ),
                     pending: busy,
                     error: actionError,
+                    confirmEnabled: current.kind != HandoverKind.offer || offerTo != nil,
                     onConfirm: { confirm(current) },
                     onDismiss: { confirming = nil }
-                )
+                ) {
+                    if current.kind == HandoverKind.offer { newOwnerField }
+                }
             }
         }
     }
 
     // MARK: - Sections
+
+    private var card: some View {
+        SettingsCard(
+            title: AppStrings.translate(appLocale, "settingsMore.ownershipTitle"), anchor: "ownership"
+        ) {
+            VStack(alignment: .leading, spacing: 16) {
+                if let pending = state.pending {
+                    PendingHandoverNotice(
+                        pending: pending,
+                        who: name(for: pending.to_member_id),
+                        isOwner: state.isOwner,
+                        canCancel: state.canCancel,
+                        busy: busy,
+                        onAccept: { accept() },
+                        onCancel: { cancel() }
+                    )
+                }
+                if isManaging {
+                    backupSection
+                    if state.canOffer {
+                        Button(AppStrings.translate(appLocale, "settingsMore.handOverTitle")) {
+                            offerTo = others.count == 1 ? others.first : nil
+                            actionError = nil
+                            confirming = HandoverConfirm(kind: HandoverKind.offer)
+                        }
+                        .buttonStyle(.secondary)
+                        .disabled(busy)
+                    }
+                }
+                if state.canClaim { claimSection }
+            }
+        }
+    }
 
     /// "Nobody" first, then every teammate who could hold the backup. A stored backup who
     /// has since left stays in the list, so the field never goes blank.
@@ -194,78 +192,51 @@ struct OwnershipCard: View {
 
     private var backupSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(AppStrings.translate(appLocale, "settingsMore.backupOwner"))
-                    .font(.golos(13, weight: .semibold))
+                    .font(.golos(15, weight: .medium))
                     .foregroundStyle(BrandColor.ink)
-                Spacer()
-                if state.backup_member_id == nil {
-                    StatusPill(
-                        label: AppStrings.translate(appLocale, "settingsMore.nobodyNamed"),
-                        tone: .warn
-                    )
+                    .accessibilityHidden(true)
+                ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.backupOwnerExplain"))
+            }
+            SelectField(
+                options: backupOptions,
+                selected: state.backup_member_id,
+                label: AppStrings.translate(appLocale, "settingsMore.backupOwner"),
+                enabled: !busy,
+                onSelect: { id in
+                    setBackup(id.flatMap { chosen in others.first { $0.id == chosen } })
                 }
-            }
-            // Loss aversion, stated once and plainly: this is the difference
-            // between a bad week and a business nobody can run.
-            ReadOnlyLine(
-                AppStrings.translate(appLocale, "settingsMore.backupOwnerExplain")
             )
-            if others.isEmpty {
-                ReadOnlyLine(
-                    AppStrings.translate(appLocale, "settingsMore.inviteBackupFirst")
-                )
-            } else {
-                SelectField(
-                    options: backupOptions,
-                    selected: state.backup_member_id,
-                    label: AppStrings.translate(appLocale, "settingsMore.backupOwner"),
-                    enabled: !busy,
-                    onSelect: { id in
-                        setBackup(id.flatMap { chosen in others.first { $0.id == chosen } })
-                    }
-                )
-            }
         }
     }
 
-    private var offerSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(AppStrings.translate(appLocale, "settingsMore.handOverTitle"))
-                .font(.golos(13, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-            ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.handOverNote"))
+    private var newOwnerField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            FieldLabel(AppStrings.translate(appLocale, "settingsMore.newOwner"))
+                .accessibilityHidden(true)
             SelectField(
                 options: offerOptions,
                 selected: offerTo?.id,
-                label: AppStrings.translate(appLocale, "settingsMore.handOverTitle"),
+                label: AppStrings.translate(appLocale, "settingsMore.newOwner"),
                 enabled: !busy,
                 onSelect: { id in
                     offerTo = id.flatMap { chosen in others.first { $0.id == chosen } }
                 }
             )
-            Button(AppStrings.translate(appLocale, "settingsMore.handItOver")) {
-                guard let target = offerTo else { return }
-                confirming = HandoverConfirm(
-                    kind: HandoverKind.offer,
-                    who: target.display_name.isBlank
-                        ? AppStrings.translate(appLocale, "settingsMore.them")
-                        : target.display_name
-                )
-            }
-            .buttonStyle(.secondary)
-            .disabled(busy || offerTo == nil)
         }
+        .padding(.top, 16)
     }
 
     private var claimSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(AppStrings.translate(appLocale, "settingsMore.youAreBackup"))
-                .font(.golos(13, weight: .semibold))
+            Text(AppStrings.translate(appLocale, "settingsMore.claimExplain"))
+                .font(.golos(15))
                 .foregroundStyle(BrandColor.ink)
-            ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.claimExplain"))
+                .fixedSize(horizontal: false, vertical: true)
             Button(AppStrings.translate(appLocale, "settingsMore.askTakeOver")) {
-                confirming = HandoverConfirm(kind: HandoverKind.claim, who: "")
+                actionError = nil
+                confirming = HandoverConfirm(kind: HandoverKind.claim)
             }
             .buttonStyle(.secondary)
             .disabled(busy)
@@ -330,7 +301,7 @@ struct OwnershipCard: View {
                 // Accepting an offer has no confirmation sheet of its own, so there
                 // is nothing up whose face can change. Raise it.
                 if confirming == nil {
-                    confirming = HandoverConfirm(kind: pending.action, who: "")
+                    confirming = HandoverConfirm(kind: pending.action)
                 }
 
             case let .failed(message):
@@ -444,11 +415,9 @@ struct OwnershipCard: View {
     }
 }
 
-/// `.sheet(item:)` needs an Identifiable, and the recipient's name rides along
-/// so the copy cannot change under a refetch between press and read.
+/// `.sheet(item:)` needs an Identifiable.
 private struct HandoverConfirm: Identifiable {
     let kind: String
-    let who: String
     var id: String { kind }
 
     /// Does the consequences face of the sheet actually have copy for this kind?
@@ -534,26 +503,5 @@ private struct PendingHandoverNotice: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(BrandColor.amberBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-}
-
-/// A Menu's label, shaped like the bordered control it stands in for.
-private struct PickerLabel: View {
-    let text: String
-
-    var body: some View {
-        HStack {
-            Text(text)
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.ink)
-            Spacer()
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.scaled(IconSize.small))
-                .foregroundStyle(BrandColor.muted600)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
