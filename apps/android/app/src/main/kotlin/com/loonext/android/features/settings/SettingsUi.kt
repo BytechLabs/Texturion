@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -48,6 +47,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 
 /**
  * Shared settings primitives: paper cards (never shadows, never a hairline
@@ -223,7 +223,7 @@ fun StatusPill(label: String, tone: PillTone, modifier: Modifier = Modifier) {
                 MaterialTheme.colorScheme.onPrimaryContainer
 
         PillTone.Warn ->
-            if (isSystemInDarkTheme()) {
+            if (isDarkTheme()) {
                 BrandColor.DarkAmberBg to BrandColor.DarkAmber
             } else {
                 BrandColor.AmberBg to BrandColor.Amber
@@ -321,7 +321,7 @@ fun ReachNote(
                 MaterialTheme.colorScheme.onSurfaceVariant
 
         NoteTone.Warn ->
-            if (isSystemInDarkTheme()) {
+            if (isDarkTheme()) {
                 BrandColor.DarkAmberBg to BrandColor.DarkAmber
             } else {
                 BrandColor.AmberBg to BrandColor.Amber

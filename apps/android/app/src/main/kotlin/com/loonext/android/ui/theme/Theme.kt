@@ -135,8 +135,12 @@ fun LoonextTheme(
     )
 }
 
+/** Whether the app is drawn dark: what the person picked in the app, or else the phone's setting. */
+@Composable
+fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background == DarkColors.background
+
 @Composable
 internal fun assigneeTone(memberId: String): Pair<Color, Color> {
-    val tones = if (MaterialTheme.colorScheme.background == DarkColors.background) DarkAssigneeTones else LightAssigneeTones
+    val tones = if (isDarkTheme()) DarkAssigneeTones else LightAssigneeTones
     return tones[memberId.hashCode() and 3]
 }

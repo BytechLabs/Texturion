@@ -5,7 +5,6 @@ import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,7 @@ import com.loonext.android.ui.common.boundedGlyph
 import com.loonext.android.ui.common.initialsOf
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.asButton
+import com.loonext.android.ui.theme.isDarkTheme
 
 /**
  * Paper & Olive atoms shared by the call surfaces (specs 03/04/05/25/26/32):
@@ -64,7 +64,7 @@ import com.loonext.android.ui.common.asButton
 /** Spec 04/26 sit on the deep-inset wash in light; spec 32 pins near-canvas dark. */
 @Composable
 fun callScreenColor(): Color =
-    if (isSystemInDarkTheme()) {
+    if (isDarkTheme()) {
         MaterialTheme.colorScheme.background
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
