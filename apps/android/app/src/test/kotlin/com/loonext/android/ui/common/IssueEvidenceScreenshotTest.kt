@@ -1162,7 +1162,7 @@ class IssueEvidenceScreenshotTest {
     private fun teamRoles() {
         membersJson = TEAM_MEMBERS_JSON
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
-            TeamSection(settingsScope(), previewCompany(), onRefreshCompany = {})
+            TeamSection(settingsScope(), previewCompany(), onRefreshCompany = {}, onOpenPlans = {})
         }
     }
 

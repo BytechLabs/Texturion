@@ -72,14 +72,14 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 
   // Team
   entry("team", "team-invites",
-    ["Invites", "invite", "add a teammate", "add member", "invitation"],
-    ["Invitations", "inviter", "ajouter un coéquipier", "ajouter un membre"]),
+    ["Invite a teammate", "invites", "add a teammate", "add member", "invitation"],
+    ["Inviter un coéquipier", "invitations", "ajouter un coéquipier", "ajouter un membre"]),
   entry("team", "team-members",
     ["Members", "team", "crew", "roles", "admins", "remove member", "permissions", "staff"],
     ["Membres", "équipe", "rôles", "administrateurs", "retirer un membre", "permissions", "personnel"]),
   entry("team", "ownership",
-    ["Ownership", "owner", "transfer ownership", "hand over", "succession"],
-    ["Propriété", "propriétaire", "transférer la propriété", "céder", "succession"]),
+    ["Ownership", "owner", "backup owner", "transfer ownership", "hand over", "succession"],
+    ["Propriété", "propriétaire", "propriétaire suppléant", "transférer la propriété", "céder", "succession"]),
   entry("team", "require-two-factor",
     ["Require two-factor for everyone", "2fa", "mfa", "security", "two step", "authenticator"],
     ["Exiger la double authentification", "2fa", "mfa", "sécurité", "deux étapes"]),
@@ -323,8 +323,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["Your devices", "sessions", "signed in", "log out everywhere", "browsers", "phones", "sign out other devices"],
     ["Vos appareils", "sessions", "connecté", "se déconnecter partout", "navigateurs", "téléphones"]),
   entry("devices", "crew-devices",
-    ["The crew's devices", "team devices", "member sessions", "lost phone", "revoke"],
-    ["Les appareils de l'équipe", "sessions des membres", "téléphone perdu", "révoquer"]),
+    ["Your team's devices", "crew devices", "member sessions", "lost phone", "revoke"],
+    ["Les appareils de votre équipe", "sessions des membres", "téléphone perdu", "révoquer"]),
 
   // Help
   entry("help", "help-email",

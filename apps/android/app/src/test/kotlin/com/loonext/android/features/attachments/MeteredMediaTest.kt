@@ -85,7 +85,7 @@ class MeteredMediaTest {
 
     @Test
     fun `the hint names the condition and the remedy`() {
-        assertTrue(MeteredMedia.METERED_HINT.contains("mobile data"))
-        assertTrue(MeteredMedia.METERED_HINT.lowercase().contains("tap"))
+        assertTrue(MeteredMedia.meteredHint("en").contains("mobile data"))
+        assertTrue(MeteredMedia.meteredHint("en").lowercase().contains("tap"))
     }
 }

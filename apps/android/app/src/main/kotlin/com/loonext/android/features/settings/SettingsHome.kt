@@ -482,6 +482,7 @@ fun SettingsHome(
 
                             SettingsSection.Team -> TeamSection(
                                 settingsScope, company, onRefreshCompany = { refreshKey++ },
+                                onOpenPlans = { onOpenSection(SettingsSection.Billing) },
                             )
 
                             SettingsSection.Numbers -> NumbersSection(

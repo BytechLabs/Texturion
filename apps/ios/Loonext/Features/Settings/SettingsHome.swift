@@ -607,7 +607,12 @@ struct SettingsHome: View {
                 case .ai:
                     AiSectionView(scope: scope)
                 case .team:
-                    TeamSectionView(scope: scope, company: company, onRefreshCompany: refreshCompany)
+                    TeamSectionView(
+                        scope: scope,
+                        company: company,
+                        onRefreshCompany: refreshCompany,
+                        onOpenPlans: { path.append(SettingsSection.billing) }
+                    )
                 case .numbers:
                     NumbersSectionView(
                         scope: scope,

@@ -631,142 +631,97 @@ private val EMERGENCY_FR = mapOf(
 // ---------------------------------------------------------------------------
 
 /**
- * Every count sentence exists TWICE — one device and several — rather than
- * dropping a "3 devices" phrase into a shared stem. `deviceCountLabel` builds
- * that phrase in English only, so the shared-stem version would have printed an
- * English fragment in the middle of a French warning about somebody's phone.
+ * A sentence with a count in it is written twice, for one device and for more:
+ * French agrees the verb and the noun with the number.
  */
 private val DEVICES_EN = mapOf(
     "settings.devicesMineTitle" to "Your devices",
-    "settings.devicesMineIntro" to
-        "Anything signed in as you, in any workspace. Signing one out takes effect " +
-        "on its next tap.",
-    "settings.devicesNoneSignedIn" to
-        "Nothing is signed in — which cannot be true, since you are reading this. " +
-        "Pull to refresh and check again.",
-    "settings.devicesLocationUnknown" to "Location not available",
+    "settings.devicesNoneSignedIn" to "No devices to show.",
+    "settings.devicesShowAll" to "Show all {count}",
     "settings.devicesThisDevice" to "This device",
     "settings.deviceWeb" to "Web browser",
     "settings.deviceBrowserOn" to "{browser} on {system}",
     "settings.deviceAndroid" to "Android app",
     "settings.deviceIos" to "iPhone or iPad",
     "settings.deviceUnknown" to "Unrecognised device",
-    "settings.devicesLastActive" to "Last active {lastActive} · signed in {signedIn}",
+    "settings.devicesLastActive" to "Last active {when}",
     "settings.devicesSignOut" to "Sign out",
     "settings.devicesSignedOutThatOne" to "Signed that device out.",
     "settings.devicesSignOutEverywhere" to "Sign out everywhere else",
     "settings.devicesSignOutEverywhereTitle" to "Sign out everywhere else?",
     "settings.devicesSignOutEverywhereBodyOne" to
-        "1 device will stop working on the next tap, and stop receiving your " +
-        "customers' messages. You stay signed in here. Anyone who should still have " +
-        "access can sign back in.",
+        "One other device will be signed out and stop getting your customers' " +
+        "messages. You stay signed in here.",
     "settings.devicesSignOutEverywhereBody" to
-        "{count} devices will stop working on the next tap, and stop receiving your " +
-        "customers' messages. You stay signed in here. Anyone who should still have " +
-        "access can sign back in.",
+        "{count} other devices will be signed out and stop getting your customers' " +
+        "messages. You stay signed in here.",
     "settings.devicesSignThemOut" to "Sign them out",
     "settings.devicesNothingElseSignedIn" to "Nothing else was signed in.",
     "settings.devicesSignedOutOne" to "Signed out 1 device.",
     "settings.devicesSignedOutMany" to "Signed out {count} devices.",
-    "settings.devicesCrewTitle" to "The crew's devices",
-    "settings.devicesCrewIntro" to
-        "Everything signed in to this workspace. Removing someone already ends " +
-        "their access — this is for a phone that went missing while they are still " +
-        "on the team.",
-    "settings.devicesCrewNoneSignedIn" to
-        "Nobody on the crew has anything signed in right now.",
-    "settings.devicesCrewMemberFallback" to "A crew member",
+    "settings.devicesCrewTitle" to "Your team's devices",
+    "settings.devicesCrewNoneSignedIn" to "Nobody else is signed in.",
+    "settings.devicesCrewCount" to "{count} devices, last active {when}",
+    "settings.devicesCrewCountOne" to "{count} device, last active {when}",
+    "settings.devicesCrewMemberFallback" to "A teammate",
     "settings.devicesSignMemberOutTitle" to "Sign {name} out?",
-    // Byte-identical to what `deviceCountLabel(1)` used to produce in this
-    // sentence, awkward dash and all. Splitting the plural out is forced (French
-    // agrees the verb), but rewording the English while doing it would be a copy
-    // change smuggled in under an extraction.
-    "settings.devicesSignMemberOutBodyOne" to
-        "Every device they are signed in on — 1 device right now — stops working on " +
-        "its next tap and stops receiving this workspace's messages. They keep " +
-        "their seat and can sign back in; a call they are on right now is not cut off.",
+    "settings.devicesSignMemberOutAria" to "Sign out {name}",
     "settings.devicesSignMemberOutBody" to
-        "Every device they are signed in on — {count} right now — stops working on " +
-        "its next tap and stops receiving this workspace's messages. They keep " +
-        "their seat and can sign back in; a call they are on right now is not cut off.",
+        "They are signed out on every device and stop getting your customers' " +
+        "messages. They stay on the team and can sign back in.",
     "settings.devicesTheyHadNothing" to "They had nothing signed in.",
     "settings.devicesSignedMemberOutOne" to "Signed {name} out of 1 device.",
     "settings.devicesSignedMemberOutMany" to "Signed {name} out of {count} devices.",
-    "settings.devicesThisPhoneOnly" to
-        "This phone only. Your other devices keep their own answer.",
-    "settings.devicesAppLockTitle" to "Lock this app",
-    "settings.devicesAppLockLabel" to "Ask before showing the inbox",
+    "settings.devicesThisPhone" to "This phone",
+    "settings.devicesAppLockLabel" to "Lock the app",
     "settings.devicesAppLockHelp" to
-        "Your fingerprint, face or screen lock, whenever the app has been away for " +
-        "a minute. Worth it if this phone is ever handed to somebody else.",
-    "settings.devicesMobileDataTitle" to "Mobile data",
+        "Asks for your fingerprint, face or screen lock after a minute away.",
 )
 
 private val DEVICES_FR = mapOf(
     "settings.devicesMineTitle" to "Vos appareils",
-    "settings.devicesMineIntro" to
-        "Tout ce qui est connecté en votre nom, dans n'importe quel espace de " +
-        "travail. La déconnexion d'un appareil prend effet à sa prochaine touche.",
-    "settings.devicesNoneSignedIn" to
-        "Rien n'est connecté — ce qui ne peut pas être vrai, puisque vous lisez " +
-        "ceci. Tirez pour actualiser et vérifiez de nouveau.",
-    "settings.devicesLocationUnknown" to "Lieu non disponible",
+    "settings.devicesNoneSignedIn" to "Aucun appareil à afficher.",
+    "settings.devicesShowAll" to "Afficher les {count}",
     "settings.devicesThisDevice" to "Cet appareil",
     "settings.deviceWeb" to "Navigateur web",
     "settings.deviceBrowserOn" to "{browser} sur {system}",
     "settings.deviceAndroid" to "Application Android",
     "settings.deviceIos" to "iPhone ou iPad",
     "settings.deviceUnknown" to "Appareil non reconnu",
-    "settings.devicesLastActive" to
-        "Dernière activité {lastActive} · connecté {signedIn}",
+    "settings.devicesLastActive" to "Dernière activité {when}",
     "settings.devicesSignOut" to "Déconnecter",
     "settings.devicesSignedOutThatOne" to "Cet appareil a été déconnecté.",
     "settings.devicesSignOutEverywhere" to "Déconnecter partout ailleurs",
     "settings.devicesSignOutEverywhereTitle" to "Déconnecter partout ailleurs ?",
     "settings.devicesSignOutEverywhereBodyOne" to
-        "1 appareil cessera de fonctionner à la prochaine touche et cessera de " +
-        "recevoir les textos de vos clients. Vous restez connecté ici. Quiconque " +
-        "doit garder l'accès peut se reconnecter.",
+        "Un autre appareil sera déconnecté et ne recevra plus les messages de vos " +
+        "clients. Vous restez connecté ici.",
     "settings.devicesSignOutEverywhereBody" to
-        "{count} appareils cesseront de fonctionner à la prochaine touche et " +
-        "cesseront de recevoir les textos de vos clients. Vous restez connecté ici. " +
-        "Quiconque doit garder l'accès peut se reconnecter.",
+        "{count} autres appareils seront déconnectés et ne recevront plus les messages " +
+        "de vos clients. Vous restez connecté ici.",
     "settings.devicesSignThemOut" to "Les déconnecter",
     "settings.devicesNothingElseSignedIn" to "Rien d'autre n'était connecté.",
     "settings.devicesSignedOutOne" to "1 appareil déconnecté.",
     "settings.devicesSignedOutMany" to "{count} appareils déconnectés.",
-    "settings.devicesCrewTitle" to "Les appareils de l'équipe",
-    "settings.devicesCrewIntro" to
-        "Tout ce qui est connecté à cet espace de travail. Retirer quelqu'un met " +
-        "déjà fin à son accès — ceci sert au téléphone égaré d'une personne " +
-        "toujours dans l'équipe.",
-    "settings.devicesCrewNoneSignedIn" to
-        "Personne dans l'équipe n'a d'appareil connecté en ce moment.",
-    "settings.devicesCrewMemberFallback" to "Un membre de l'équipe",
+    "settings.devicesCrewTitle" to "Les appareils de votre équipe",
+    "settings.devicesCrewNoneSignedIn" to "Personne d'autre n'est connecté.",
+    "settings.devicesCrewCount" to "{count} appareils, dernière activité {when}",
+    "settings.devicesCrewCountOne" to "{count} appareil, dernière activité {when}",
+    "settings.devicesCrewMemberFallback" to "Un coéquipier",
     "settings.devicesSignMemberOutTitle" to "Déconnecter {name} ?",
-    "settings.devicesSignMemberOutBodyOne" to
-        "Chaque appareil sur lequel cette personne est connectée — 1 appareil en ce " +
-        "moment — cessera de fonctionner à sa prochaine touche et cessera de " +
-        "recevoir les textos de cet espace de travail. Elle garde sa place et peut " +
-        "se reconnecter ; un appel en cours n'est pas coupé.",
+    "settings.devicesSignMemberOutAria" to "Déconnecter {name}",
     "settings.devicesSignMemberOutBody" to
-        "Chaque appareil sur lequel cette personne est connectée — {count} en ce " +
-        "moment — cessera de fonctionner à sa prochaine touche et cessera de " +
-        "recevoir les textos de cet espace de travail. Elle garde sa place et peut " +
-        "se reconnecter ; un appel en cours n'est pas coupé.",
+        "Cette personne est déconnectée de tous ses appareils et ne reçoit plus les " +
+        "messages de vos clients. Elle reste dans l'équipe et peut se reconnecter.",
     "settings.devicesTheyHadNothing" to "Cette personne n'avait rien de connecté.",
     "settings.devicesSignedMemberOutOne" to "{name} a été déconnecté de 1 appareil.",
     "settings.devicesSignedMemberOutMany" to
         "{name} a été déconnecté de {count} appareils.",
-    "settings.devicesThisPhoneOnly" to
-        "Ce téléphone seulement. Vos autres appareils gardent leur propre réglage.",
-    "settings.devicesAppLockTitle" to "Verrouiller cette application",
-    "settings.devicesAppLockLabel" to "Demander avant d'afficher la boîte de réception",
+    "settings.devicesThisPhone" to "Ce téléphone",
+    "settings.devicesAppLockLabel" to "Verrouiller l'application",
     "settings.devicesAppLockHelp" to
-        "Votre empreinte, votre visage ou le verrouillage de l'écran, dès que " +
-        "l'application a été mise de côté une minute. Utile si ce téléphone est " +
-        "parfois remis à quelqu'un d'autre.",
-    "settings.devicesMobileDataTitle" to "Données mobiles",
+        "Demande votre empreinte, votre visage ou le verrouillage de l'écran après une " +
+        "minute d'absence.",
 )
 
 // ---------------------------------------------------------------------------

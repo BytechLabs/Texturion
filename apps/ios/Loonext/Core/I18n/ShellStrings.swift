@@ -44,7 +44,8 @@ enum ShellStrings {
             "shell.wifiOnlyLabel": "Full-size photos on Wi-Fi only",
             "shell.offline": "You’re offline.",
             "shell.serverUnreachable": "Can’t reach Loonext right now. Trying again.",
-            "shell.wifiOnlyDescription": "Conversations and galleries always load. Only full-size photos and downloads wait for Wi-Fi — tap one to load it anyway.",
+            "shell.wifiOnlyDescription":
+                "Everything else still loads. On mobile data, tap a photo to see it full size.",
             // ── The front door (#166) ─────────────────────────────────────────
             "shell.authContinueGoogle": "Continue with Google",
             "shell.authOr": "or",
@@ -301,9 +302,7 @@ enum ShellStrings {
             "shell.lockBody": "Your customers' conversations are on this phone.",
             "shell.lockAction": "Unlock",
             "shell.lockPromptSubtitle": "Your customers' conversations are on this phone",
-            "shell.lockCannotEnable":
-                "Set a passcode, Face ID or Touch ID on this phone first — without one "
-                + "there is nothing for this to ask you for.",
+            "shell.lockCannotEnable": "Set a passcode, Face ID or Touch ID on this phone first.",
             /**
              * The one word on the app-switcher card. iOS-only: Android sets
              * `FLAG_SECURE` and gets a blank from the system instead.
@@ -518,7 +517,9 @@ enum ShellStrings {
             "shell.wifiOnlyLabel": "Photos en pleine résolution sur Wi-Fi seulement",
             "shell.offline": "Vous êtes hors ligne.",
             "shell.serverUnreachable": "Impossible de joindre Loonext pour l’instant. Nouvel essai en cours.",
-            "shell.wifiOnlyDescription": "Les conversations et les galeries se chargent toujours. Seules les photos en pleine résolution et les téléchargements attendent le Wi-Fi — touchez-en une pour la charger quand même.",
+            "shell.wifiOnlyDescription":
+                "Tout le reste se charge. Sur les données mobiles, touchez une photo pour la "
+                + "voir en pleine résolution.",
             "shell.authContinueGoogle": "Continuer avec Google",
             "shell.authOr": "ou",
             "shell.authEmail": "Courriel",
@@ -754,8 +755,7 @@ enum ShellStrings {
             "shell.lockPromptSubtitle":
                 "Les conversations de vos clients sont sur ce téléphone",
             "shell.lockCannotEnable":
-                "Configurez d'abord un code d'accès, Face ID ou Touch ID sur ce téléphone — "
-                + "sans cela, il n'y a rien à vous demander.",
+                "Configurez d'abord un code d'accès, Face ID ou Touch ID sur ce téléphone.",
             "shell.lockedCover": "Verrouillé",
 
             "shell.orientationTitle": "Bienvenue chez {workspace}",
