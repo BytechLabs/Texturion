@@ -53,7 +53,11 @@ done, follow `reviewer.md` in its order, and say in the pull request that you di
 
 ## 4. Fix every "no"
 
-Remove or fold first, and move second. Don't answer a "no" by adding a label, a
+First look for what the answers have in common. A screen that keeps collecting buttons,
+sections or lines needs a better way to work, not a tidier version of the same thing:
+say what people are really doing there, and change the design that causes it.
+
+Then remove or fold first, and move second. Don't answer a "no" by adding a label, a
 heading or a hint. Then take new pictures and have them reviewed by another new
 agent. When the reviewer is wrong about a fact, say why in the pull request. Taste
 is not a fact.

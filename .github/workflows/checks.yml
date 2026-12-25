@@ -32,16 +32,21 @@ on:
   #
   # release-please pushes its branch into THIS repository, and nobody outside the
   # repository can do that. So the condition asks BOTH questions and the half that
-  # decides is the one no submitter can satisfy; the name is only kept to tell a
-  # release branch from an ordinary branch pushed by somebody with write access.
+  # decides is the one no submitter can satisfy; the name tells a release branch
+  # from an ordinary branch pushed by somebody with write access.
+  #
+  # It also asks who opened the pull request and who pushed what is being checked.
+  # Both are the workflow token when release-please did the work; a commit anybody
+  # else adds to that branch runs everything here.
   # ---------------------------------------------------------------------------
   pull_request:
   workflow_call:
 
 # #545: LEAST PRIVILEGE, declared rather than inherited. Without this block the
 # jobs below run with whatever the repository's default grant happens to be — and
-# on a `workflow_call` from main.yml that token is in scope alongside every secret,
-# while the steps run six third parties' action code and a full `pnpm install`.
+# on a `workflow_call` from main.yml that token is in scope while the steps run
+# six third parties' action code and a full `pnpm install`. main.yml passes this
+# file no secrets.
 # The repository is PUBLIC, so the blast radius of a compromised publisher is the
 # whole repo rather than a fork.
 #
@@ -95,13 +100,17 @@ jobs:
     # the name was the only test. Full reason on the `on:` block above.
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: macos-latest
     defaults:
       run:
         working-directory: apps/ios
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # The app targets iOS 26 (Liquid Glass) — Xcode 26+ is required. Runner
       # images ship several Xcodes; pick the newest 26.x and fail with the
@@ -118,7 +127,7 @@ jobs:
           xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: bash ../../.github/scripts/install-tool.sh xcodegen
 
       - name: Generate project
         run: xcodegen generate
@@ -306,21 +315,20 @@ jobs:
     # the name was the only test. Full reason on the `on:` block above.
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # pnpm is only needed to run the root db:test:ci script (docker/psql, no install).
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
-      # Pinned, not "latest": resolving "latest" costs an unauthenticated
-      # GitHub API call, and when that rate-limits the whole job dies before it
-      # runs anything (it took a deploy down on 2026-07-24). A pinned version
-      # downloads straight from the release asset. Bump it deliberately.
-      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.1 (was a BRANCH ref)
-        with:
-          version: 2.109.1
+      - name: Install the Supabase CLI
+        run: bash .github/scripts/install-tool.sh supabase
 
       # Diagnoses the host ports first and retries once. A bare `supabase start`
       # cost a whole deploy on 2026-07-30 by losing a race to bind 54322, and a
@@ -373,10 +381,14 @@ jobs:
     # the name was the only test. Full reason on the `on:` block above.
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
@@ -385,13 +397,8 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      # Pinned, not "latest": resolving "latest" costs an unauthenticated
-      # GitHub API call, and when that rate-limits the whole job dies before it
-      # runs anything (it took a deploy down on 2026-07-24). A pinned version
-      # downloads straight from the release asset. Bump it deliberately.
-      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.1 (was a BRANCH ref)
-        with:
-          version: 2.109.1
+      - name: Install the Supabase CLI
+        run: bash .github/scripts/install-tool.sh supabase
 
       # Stand up the SAME local Supabase the SQL job uses: `supabase start`
       # names the DB container supabase_db_Loonext (project_id in config.toml)
@@ -452,11 +459,14 @@ jobs:
     # the name was the only test. Full reason on the `on:` block above.
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           # The commit-message check reads the commits in the push. The default
           # depth-1 checkout has neither the base ref nor HEAD~1, so the range
           # would be unresolvable and the check would silently pass — a guard
@@ -942,10 +952,14 @@ jobs:
     # Skipped for a release-please pull request, like every job here (#493, #581).
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
@@ -987,10 +1001,14 @@ jobs:
     # Skipped for a release-please pull request, like every job here (#493, #581).
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
@@ -1012,10 +1030,14 @@ jobs:
     # Skipped for a release-please pull request, like every job here (#493, #581).
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
@@ -1048,7 +1070,9 @@ jobs:
     # Skipped for a release-please pull request, like every job here (#493, #581).
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
@@ -1057,6 +1081,7 @@ jobs:
       # parent is the base the diff is taken from.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           fetch-depth: 2
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
@@ -1112,6 +1137,8 @@ jobs:
         shard: ${{ fromJSON(needs.test-plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
@@ -1149,10 +1176,14 @@ jobs:
     if: >-
       always() && needs.test-plan.result == 'success' &&
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -1211,7 +1242,9 @@ jobs:
     # the name was the only test. Full reason on the `on:` block above.
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     env:
       # next build inlines these; web/src/env.ts fails the build if they are
@@ -1225,6 +1258,8 @@ jobs:
       NEXT_PUBLIC_API_URL: https://api.loonext.com
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
@@ -1267,24 +1302,32 @@ jobs:
       - name: Validate api Worker (wrangler deploy --dry-run)
         run: pnpm --filter @loonext/api exec wrangler deploy --dry-run --outdir=dist
 
+      - name: Install posthog-cli
+        run: bash .github/scripts/install-tool.sh posthog-cli
+
       # D146: ship.yml deploys that output as built, with --no-bundle, after
-      # `posthog-cli sourcemap inject` gives it a chunk id. The same inject runs
-      # here and the injected Worker is started, so a broken inject or a bundle
-      # that no longer loads fails here rather than in a release. Nothing is
-      # uploaded: the placeholder only gets the CLI past its credential check.
-      - name: Inject PostHog chunk ids into the api Worker and run it
+      # chunk-ids.mjs stamps it. The same stamping runs here, is compared with
+      # what posthog-cli injects into a copy, and the stamped Worker is started,
+      # so a format that moved or a bundle that no longer loads fails here rather
+      # than in a release. Nothing is uploaded: the placeholder only gets the CLI
+      # past its credential check.
+      - name: Stamp PostHog chunk ids into the api Worker and run it
         env:
           POSTHOG_CLI_API_KEY: phx_ci_placeholder
           POSTHOG_CLI_PROJECT_ID: "0"
         run: |
           dist="$PWD/apps/api/dist"
+          cp -R "$dist" "$RUNNER_TEMP/posthog-injected"
           # The CLI reads a release from a git checkout, or from GITHUB_ACTIONS and
           # GITHUB_SHA, and asks PostHog for it. With neither it injects chunk ids
           # only, and the dead host fails any lookup here instead of reaching PostHog.
           (cd "$RUNNER_TEMP" && env -u GITHUB_ACTIONS -u GITHUB_SHA \
-            npx --yes @posthog/cli@0.18.10 --host http://127.0.0.1:9 sourcemap inject --directory "$dist")
+            posthog-cli --host http://127.0.0.1:9 sourcemap inject --release-mode symbol-set \
+            --directory "$RUNNER_TEMP/posthog-injected")
+          node scripts/ci/chunk-ids.mjs --dir "$dist" --symbols "$RUNNER_TEMP/symbols" --release "$GITHUB_SHA"
+          node scripts/ci/compare-chunk-ids.mjs --ours "$RUNNER_TEMP/symbols" --theirs "$RUNNER_TEMP/posthog-injected"
           grep -q '^//# chunkId=' "$dist/index.js"
-          grep -q '"chunk_id"' "$dist/index.js.map"
+          test ! -e "$dist/index.js.map"
           pnpm --filter @loonext/api exec wrangler deploy dist/index.js --no-bundle --dry-run
           # --local: Workers AI has no local emulation and would need account credentials.
           pnpm --filter @loonext/api exec wrangler dev dist/index.js --no-bundle --local --port 8787 --ip 127.0.0.1 &
@@ -1399,10 +1442,14 @@ jobs:
     # the name was the only test. Full reason on the `on:` block above.
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
@@ -1411,12 +1458,8 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      # Pinned for the same reason the other jobs pin it: resolving "latest"
-      # costs an unauthenticated GitHub API call, and a rate limit there kills
-      # the job before it runs anything.
-      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.1 (was a BRANCH ref)
-        with:
-          version: 2.109.1
+      - name: Install the Supabase CLI
+        run: bash .github/scripts/install-tool.sh supabase
 
       - name: Start local Supabase stack
         run: sh scripts/start-supabase-ci.sh
@@ -1531,13 +1574,17 @@ jobs:
     # the name was the only test. Full reason on the `on:` block above.
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/android
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:

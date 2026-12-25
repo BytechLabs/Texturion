@@ -12,13 +12,13 @@ import { isLocalUrl } from "../../../scripts/local-supabase.mjs";
 export const STACK_READY_MS = 3 * 60_000;
 
 /**
- * The version `supabase/setup-cli` installs in CI, read from the workflow so
- * the rig and CI cannot drift apart.
+ * The version CI and the deploy install, read from the script that installs it
+ * so the rig cannot drift from them.
  */
 export function pinnedCliVersion(root = TOOLING_ROOT) {
-  const workflow = readFileSync(join(root, ".github", "workflows", "checks.yml"), "utf8");
-  const match = /supabase\/setup-cli@\S+[^\n]*\n\s*with:\s*\n\s*version:\s*([0-9]+\.[0-9]+\.[0-9]+)/.exec(workflow);
-  if (!match) throw new Error("rig: cannot find the Supabase CLI version pinned in checks.yml");
+  const installer = readFileSync(join(root, ".github", "scripts", "install-tool.sh"), "utf8");
+  const match = /^ {2}supabase\)\n {4}version=([0-9]+\.[0-9]+\.[0-9]+)$/m.exec(installer.replaceAll("\r\n", "\n"));
+  if (!match) throw new Error("rig: cannot find the Supabase CLI version pinned in install-tool.sh");
   return match[1];
 }
 

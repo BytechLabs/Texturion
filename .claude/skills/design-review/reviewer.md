@@ -77,6 +77,8 @@ wording unless they make one of the ten a no.
 - **At first glance**: one sentence on how the busiest screen feels to somebody seeing it
   for two seconds.
 - **The ten answers**, one or two lines each.
+- **The cause**: when several answers come from one thing, name it, and the one change to
+  how the screen works that would settle most of them. One or two sentences.
 - **What to change**, the most important first, at most five. Say what to remove, fold or
   move. Never suggest adding text.
 - **Smaller things**, one line each, at most five. Say which were there before.
