@@ -63,6 +63,10 @@ export type AuditAction =
   // because "when did we cut that phone off" is the question asked the moment
   // anybody wonders how long a departed tech could still read the inbox.
   | "member.sessions_revoked"
+  // A call placed with a member's softphone sign-in that never went through the
+  // app. Recorded against them because the call was ended and the sign-in
+  // removed, and an owner will ask why.
+  | "call.unregistered_placed"
   // Ownership (#332). The single most consequential event in a workspace's
   // life: the role that controls spending, numbers, and US texting changing
   // hands. Every step is recorded, not just the completion — "when was the

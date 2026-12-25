@@ -257,7 +257,7 @@ enum ApiErrorStrings {
             "apiRefusals.textEnablementUnsupportedNumber":
                 "This number isn't a US or Canadian local number we can text-enable.",
             "apiRefusals.textEnablementVerificationLimit":
-                "Too many verification attempts for this order — cancel it and start again, or contact support.",
+                "Too many tries to confirm this number. Try again tomorrow, or contact support if it still doesn't work.",
             "apiRefusals.textEnablementVerificationUnavailable":
                 "The hosted-messaging order hasn't been created yet; verification isn't available until it exists.",
             "apiRefusals.areaCodeCountryMismatch":
@@ -300,6 +300,18 @@ enum ApiErrorStrings {
                 "Texting is paused while we deal with an issue. Nothing you sent was lost.",
             "apiRefusals.paymentsNotSetUp":
                 "This workspace has not set up payments yet.",
+            "apiRefusals.callingSignInPaused":
+                "Calling is off for you for now, because calls were placed from outside Loonext. Try again tomorrow, or contact support.",
+            "apiRefusals.dailyCallLimit":
+                "You've reached today's limit for calling out. It opens again in about {hours} h. People can still call you.",
+            "apiRefusals.greetingLimit":
+                "You have {count} greetings, the most a workspace can keep. Delete one to record another.",
+            "apiRefusals.portNumberInUse":
+                "This number is already in service on Loonext, so it can't be transferred in. Contact support if it's yours.",
+            "apiRefusals.textEnablementDailyLimit":
+                "You've started texting on several numbers today. Try again tomorrow.",
+            "apiRefusals.textEnablementUnconfirmedLimit":
+                "Several numbers you asked for were never confirmed. Contact support to add another.",
             "apiRefusals.portAlreadyPending":
                 "A transfer for this number is already in progress.",
             "apiRefusals.publicTaskInvalidRepeat": "repeat: not a valid rule.",
@@ -633,7 +645,7 @@ enum ApiErrorStrings {
             "apiRefusals.textEnablementUnsupportedNumber":
                 "L’activation des textos est offerte pour les numéros locaux admissibles du Canada et des États-Unis.",
             "apiRefusals.textEnablementVerificationLimit":
-                "Vous avez atteint la limite de tentatives de vérification. Annulez la demande et recommencez, ou communiquez avec le soutien.",
+                "Trop de tentatives pour confirmer ce numéro. Réessayez demain ou communiquez avec le soutien si le problème persiste.",
             "apiRefusals.textEnablementVerificationUnavailable":
                 "Attendez la création de la demande d’activation des textos avant de vérifier le numéro.",
             "apiRefusals.areaCodeCountryMismatch":
@@ -676,6 +688,18 @@ enum ApiErrorStrings {
                 "L’envoi de textos est suspendu pendant que nous réglons un problème. Vos textos ont été conservés.",
             "apiRefusals.paymentsNotSetUp":
                 "Les paiements ne sont pas encore configurés dans cet espace de travail.",
+            "apiRefusals.callingSignInPaused":
+                "Vos appels sont désactivés pour le moment, car des appels ont été passés en dehors de Loonext. Réessayez demain ou communiquez avec le soutien.",
+            "apiRefusals.dailyCallLimit":
+                "Vous avez atteint la limite d’appels sortants pour aujourd’hui. Vous pourrez rappeler dans environ {hours} h. On peut toujours vous joindre.",
+            "apiRefusals.greetingLimit":
+                "Vous avez {count} messages d’accueil, le maximum par espace de travail. Supprimez-en un pour en enregistrer un autre.",
+            "apiRefusals.portNumberInUse":
+                "Ce numéro est déjà en service sur Loonext et ne peut pas être transféré. Communiquez avec le soutien s’il est à vous.",
+            "apiRefusals.textEnablementDailyLimit":
+                "Vous avez demandé l’activation des textos pour plusieurs numéros aujourd’hui. Réessayez demain.",
+            "apiRefusals.textEnablementUnconfirmedLimit":
+                "Plusieurs des numéros demandés n’ont jamais été confirmés. Communiquez avec le soutien pour en ajouter un autre.",
             "apiRefusals.portAlreadyPending":
                 "Un transfert est déjà en cours pour ce numéro.",
             "apiRefusals.publicTaskInvalidRepeat": "La règle de récurrence n’est pas valide.",

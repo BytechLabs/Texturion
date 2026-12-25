@@ -36,7 +36,8 @@ import { enqueueWebhookEvent } from "../webhooks/outbound";
 import type { Env } from "../env";
 import { notifyMissedCall, notifyVoicemail } from "../notifications/missed-call";
 import { captureException, errorLogText, reportHandledFailure } from "../observability/capture";
-import { isEndedCall, telnyxRequest } from "../telnyx/client";
+import { endUnauthorizedLeg } from "../calls/unauthorized-leg";
+import type { UnauthorizedLeg } from "../calls/unauthorized-leg";
 import {
   BROWSER_INBOUND_STATE,
   BROWSER_MEMBER_STATE,
@@ -88,7 +89,7 @@ export const OUTBOUND_PLACER_STATE = "op";
  *  attacker-controlled talk-time anchor can never bill an absurd amount. */
 const MAX_BILLABLE_SECONDS = 4 * 60 * 60;
 
-interface CallPayload {
+interface CallPayload extends UnauthorizedLeg {
   call_control_id?: string;
   call_session_id?: string;
   call_leg_id?: string;
@@ -390,9 +391,7 @@ export async function handleCallEvent(
     // before the outgoing gate, so a crafted brt/brc tag on a PSTN leg would
     // slip past. Check the dial target before trusting the tag at all.
     if (eventType === "call.initiated" && requiresUnauthorizedHangup(payload)) {
-      if (payload.call_control_id) {
-        await telnyxRejectLeg(env, payload.call_control_id);
-      }
+      await endUnauthorizedLeg(env, db, payload);
       return;
     }
     const state = parseTransferState(payload.client_state);
@@ -424,9 +423,7 @@ export async function handleCallEvent(
   // dismisses the sibling. Never bills, never threads.
   if (leg === "consult") {
     if (eventType === "call.initiated" && requiresUnauthorizedHangup(payload)) {
-      if (payload.call_control_id) {
-        await telnyxRejectLeg(env, payload.call_control_id);
-      }
+      await endUnauthorizedLeg(env, db, payload);
       return;
     }
     const state = parseConsultState(payload.client_state);
@@ -479,8 +476,8 @@ export async function handleCallEvent(
     // The dial-target test now lives in calls/outbound-leg-gate.ts so the
     // session Durable Object applies exactly the same rule: the bypass existed
     // because two paths needed this and only one had it.
-    if (requiresUnauthorizedHangup(payload) && payload.call_control_id) {
-      await telnyxRejectLeg(env, payload.call_control_id);
+    if (requiresUnauthorizedHangup(payload)) {
+      await endUnauthorizedLeg(env, db, payload);
     }
     return;
   }
@@ -681,7 +678,7 @@ async function resolveNumber(
     .from("phone_numbers")
     .select("id,company_id,status")
     .eq("number_e164", toE164)
-    .neq("status", "released")
+    .in("status", ["active", "suspended"])
     .limit(1);
   if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
   const row = (data ?? [])[0] as
@@ -715,24 +712,6 @@ async function outboundAnsweredAtMs(
   if (!iso) return null;
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? ms : null;
-}
-
-async function telnyxRejectLeg(
-  env: Env,
-  callControlId: string,
-): Promise<void> {
-  try {
-    await telnyxRequest(env, {
-      method: "POST",
-      path: `/v2/calls/${callControlId}/actions/hangup`,
-      body: {},
-    });
-  } catch (error) {
-    if (isEndedCall(error)) return;
-    void reportHandledFailure(env, "outbound-leg-reject-hangup", error, {
-      ids: { callControlId },
-    });
-  }
 }
 
 /** A caller number is E.164 or nothing. Telnyx delivers a non-E164 marker

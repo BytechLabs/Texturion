@@ -44,6 +44,7 @@ import {
   runMarketingContactRetentionJob,
 } from "./marketing/contact-retention";
 import { runCarrierCeilingJob } from "./billing/carrier-ceiling";
+import { runDailyCallSpendJob } from "./calls/daily-budget";
 import { retryInterruptedSends } from "./messaging/retry-interrupted";
 import { runAupSignalsJob } from "./messaging/aup-watch";
 import { runRetentionEnforceJob } from "./workspace/retention-enforce";
@@ -785,7 +786,10 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   // tomorrow") expires the moment the ceiling is hit, and a nightly sweep
   // would always arrive after that. The usage_alerts ledger, keyed on the UTC
   // day, keeps it to one warning per crew per day.
-  "25 * * * *": [job("job:carrier-ceiling", runCarrierCeilingJob)],
+  "25 * * * *": [
+    job("job:carrier-ceiling", runCarrierCeilingJob),
+    job("job:daily-call-spend", runDailyCallSpendJob),
+  ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
     // #581: the widget's proof-of-number rows. Beside the others because it is

@@ -22,7 +22,8 @@ export class CalendarConnectorNotConfiguredError extends Error {
   }
 }
 
-function parseKeyring(env: Env): CalendarEncryptionKeyring | null {
+/** The key ring for secrets kept in the database, or null when none is set. */
+export function calendarKeyring(env: Env): CalendarEncryptionKeyring | null {
   const encoded = env.CALENDAR_TOKEN_ENCRYPTION_KEYS;
   const activeVersion = env.CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY;
   if (!encoded || !activeVersion) return null;
@@ -82,7 +83,7 @@ export function calendarProviderIsConfigured(
   env: Env,
   provider: CalendarProviderName,
 ): boolean {
-  return credentials(env, provider) !== null && parseKeyring(env) !== null;
+  return credentials(env, provider) !== null && calendarKeyring(env) !== null;
 }
 
 export function getCalendarProviderConfiguration(
@@ -90,7 +91,7 @@ export function getCalendarProviderConfiguration(
   provider: CalendarProviderName,
 ): CalendarProviderConfiguration {
   const pair = credentials(env, provider);
-  const keyring = parseKeyring(env);
+  const keyring = calendarKeyring(env);
   if (!pair || !keyring) throw new CalendarConnectorNotConfiguredError(provider);
   return {
     oauth: {

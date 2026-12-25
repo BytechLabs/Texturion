@@ -38,6 +38,8 @@ interface WorldOptions {
   /** Overrides the credential-lookup responder (for the race case). */
   credentialLookup?: () => unknown[];
   tokenResponse?: () => Response;
+  /** Calls placed outside the app that were ended in the last day. */
+  endedCalls?: number;
 }
 
 function world(options: WorldOptions = {}): {
@@ -54,6 +56,9 @@ function world(options: WorldOptions = {}): {
   sb.on("GET", "/rest/v1/companies", () => [
     { subscription_status: options.subscriptionStatus ?? "active" },
   ]);
+  sb.on("GET", "/rest/v1/audit_log", () =>
+    Array.from({ length: options.endedCalls ?? 0 }, (_, id) => ({ id })),
+  );
   sb.on(
     "GET",
     "/rest/v1/member_telephony_credentials",
@@ -84,6 +89,21 @@ function world(options: WorldOptions = {}): {
 }
 
 describe("POST /v1/webrtc/token (D43)", () => {
+  it.each([
+    [2, 200],
+    [3, 429],
+  ])("after %i ended calls from outside the app answers %i", async (endedCalls, status) => {
+    const w = world({ endedCalls });
+    stubFetch(jwksRoute(auth), w.sb.route, w.create.route, w.token.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/webrtc/token", {
+      companyId: COMPANY_ID,
+      method: "POST",
+      body: {},
+    });
+    expect(res.status).toBe(status);
+    expect(w.token.calls).toHaveLength(status === 200 ? 1 : 0);
+  });
+
   it.each([
     { upstreamStatus: 503, recovers: true, expectedCalls: 2, responseStatus: 200 },
     { upstreamStatus: 503, recovers: false, expectedCalls: 2, responseStatus: 500 },

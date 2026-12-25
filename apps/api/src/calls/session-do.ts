@@ -40,6 +40,7 @@ import { callStepsBetween } from "./call-steps";
 import { createSessionRuntime } from './runtime';
 import type { AdoptionRow, SessionRuntime } from './runtime';
 import { requiresUnauthorizedHangup } from "./outbound-leg-gate";
+import type { UnauthorizedLeg } from "./unauthorized-leg";
 import {
   DIAL_BATCH_SIZE, INTENT_EXPIRY_MS, isTerminal, JOURNAL_RESUME_MS, MAX_LEGS_PER_SESSION,
   MAX_TELNYX_COMMANDS_PER_SESSION, outcomeForState, QUEUE_LATENCY_WARN_MS, reduce,
@@ -122,7 +123,7 @@ const MAX_VOICEMAIL_ATTEMPTS = 10;
 const VOICEMAIL_RETRY_MS = 30_000;
 
 /** Minimal Telnyx payload surface the DO parses. */
-interface CallPayload {
+interface CallPayload extends UnauthorizedLeg {
   call_control_id?: string;
   call_session_id?: string;
   client_state?: string | null;
@@ -1475,10 +1476,8 @@ export class CallSessionDO extends DurableObject<Env> {
           // Terminal-exempt: hang up the unauthorized / forged-part-4 / non-NANP
           // / over-cap / line-busy leg and mint NOTHING. There is no machine, so
           // nothing to journal; the leg is a live PSTN channel we must not leave
-          // ringing (the legacy telnyxRejectLeg posture).
-          if (payload.call_control_id) {
-            await this.rt.telnyx.hangup(payload.call_control_id);
-          }
+          // ringing.
+          await this.rt.endUnauthorizedLeg(payload);
           return null;
         }
         return { event: { type: "outbound-initiated", context: ctx } };
@@ -1525,9 +1524,7 @@ export class CallSessionDO extends DurableObject<Env> {
        *     `loadInitiatedContext` as before.
        */
       if (requiresUnauthorizedHangup(payload)) {
-        if (payload.call_control_id) {
-          await this.rt.telnyx.hangup(payload.call_control_id);
-        }
+        await this.rt.endUnauthorizedLeg(payload);
         return null;
       }
 

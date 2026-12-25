@@ -71,6 +71,8 @@ export interface PhoneNumberRow {
   requested_area_code: string | null;
   country: string;
   number_e164: string | null;
+  /** The number a hosted row is waiting for; it becomes number_e164 when live. */
+  requested_number_e164?: string | null;
   telnyx_phone_number_id: string | null;
   telnyx_order_id: string | null;
   provision_attempts: number;
@@ -110,7 +112,7 @@ const COMPANY_COLUMNS =
 
 const NUMBER_COLUMNS =
   "id,company_id,status,source,provisioning_key,requested_area_code,country," +
-  "number_e164,telnyx_phone_number_id,telnyx_order_id,provision_attempts," +
+  "number_e164,requested_number_e164,telnyx_phone_number_id,telnyx_order_id,provision_attempts," +
   "last_provision_error,provision_failure_reason,chosen_number_e164," +
   "created_at,updated_at";
 

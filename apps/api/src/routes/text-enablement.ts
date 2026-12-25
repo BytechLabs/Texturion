@@ -12,20 +12,17 @@
  * UI surfaces plainly. Besides the LOA + bill documents, Telnyx supports a
  * number-ownership verification step (a code sent to the number by sms/call):
  * exposed as POST /:id/verification-codes (request) and
- * POST /:id/verification-codes/verify (check). No verification state is stored
- * locally — the Telnyx order is the source of truth.
+ * POST /:id/verification-codes/verify (check). A confirmed number is recorded
+ * on the order (ownership_verified_at); an unconfirmed order expires.
  *
- * Abuse budgets (SPEC §10), two layers on the Telnyx-committing actions:
- *   - RATE: VERIFY_RATE_LIMITER, 3/min keyed on the WORKSPACE and the TARGET
- *     number — the cross-order guard (a cancel-and-recreate cycle never resets
- *     it). The workspace half is #576 (4): on the number alone the bucket
- *     belonged to the victim, so a caller working through a list of landlines
- *     got a fresh budget for every one.
- *   - LIFETIME: durable per-ORDER caps consumed by an atomic guarded
- *     increment (bump_text_enablement_counter): 10 verification-code sends
- *     and 5 resubmits per order, 409 conflict once exhausted. Per order row
- *     by design — a fresh order starts a fresh budget, and the per-number
- *     rate limiter covers the cross-order angle.
+ * Budgets (SPEC §10) on the Telnyx-committing actions:
+ *   - RATE: VERIFY_RATE_LIMITER, 3/min per workspace and target number, and
+ *     TEXT_ENABLEMENT_RATE_LIMITER, 5/min per workspace across every number.
+ *   - ORDERS: claim_text_enablement_slot admits 5 different numbers and 10
+ *     orders a day, and 20 numbers never confirmed over a workspace's lifetime.
+ *   - CODES: counted in the database per order, per number across every order
+ *     for it, and (for sends) per workspace per day.
+ *   - RESUBMITS: 5 per order (bump_text_enablement_counter).
  */
 import { lookupAreaCode, stateMachines } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -42,7 +39,7 @@ import { getEnv } from '../env';
 import type { Env } from '../env';
 import { ApiError, errorResponse } from "../http/errors";
 import { uploadPortDocument } from "../telnyx/porting";
-import { attachHostedOrderDocuments, cancelTextEnablement, deleteHostedOrder, ORDER_COLUMNS, requestHostedVerificationCodes, resumeTextEnablement, submitHostedVerificationCode } from '../telnyx/text-enablement';
+import { attachHostedOrderDocuments, cancelTextEnablement, deleteHostedOrder, expireTextEnablementOrders, ORDER_COLUMNS, requestHostedVerificationCodes, resumeTextEnablement, submitHostedVerificationCode } from '../telnyx/text-enablement';
 import type { TextEnablementOrderRow } from '../telnyx/text-enablement';
 import {
   assertBodyWithinLimit,
@@ -136,7 +133,9 @@ interface SlotResult {
     | "exists"
     | "plan_limit"
     | "sole_prop_cap"
-    | "number_taken";
+    | "number_taken"
+    | "daily_limit"
+    | "lifetime_limit";
   number: Record<string, unknown> | null;
   order: (TextEnablementOrderRow & Record<string, unknown>) | null;
   /** On plan_limit: the RPC's effective cap (included + paid), for the copy. */
@@ -230,6 +229,9 @@ textEnablementRoutes.post("/", requireCapability("numbers.manage"), async (c) =>
     );
   }
 
+  const limited = await orderRateLimit(c, env, "order", companyId);
+  if (limited) return limited;
+
   // No non-cancelled enablement may already exist for this number.
   const { data: existingByNumber, error: dupError } = await db
     .from("text_enablement_orders")
@@ -249,6 +251,11 @@ textEnablementRoutes.post("/", requireCapability("numbers.manage"), async (c) =>
       { key: "apiRefusals.textEnablementAlreadyPending" },
     );
   }
+
+  await expireTextEnablementOrders(env, {
+    phoneE164: body.phone_e164,
+    companyId,
+  });
 
   // #108/#110: text-enable a number INTO capacity the company already pays for
   // — no new charge. The RPC adds companies.paid_extra_numbers to the included
@@ -277,6 +284,8 @@ textEnablementRoutes.post("/", requireCapability("numbers.manage"), async (c) =>
         "plan_limit",
         "sole_prop_cap",
         "number_taken",
+        "daily_limit",
+        "lifetime_limit",
       ]),
       number: z.record(z.string(), z.unknown()).nullable(),
       order: z.record(z.string(), z.unknown()).nullable(),
@@ -287,13 +296,23 @@ textEnablementRoutes.post("/", requireCapability("numbers.manage"), async (c) =>
   ) as SlotResult;
 
   if (slot.outcome === "number_taken") {
-    // The phone_numbers unique index fired inside the RPC: the number is live
-    // on Loonext (this company or another) — a hosted order can't take it.
+    // The number is live on Loonext (this company or another).
+    return numberInUse(c);
+  }
+  if (slot.outcome === "daily_limit") {
+    return errorResponse(
+      c,
+      "rate_limited",
+      "You've started texting on several numbers today. Try again tomorrow.",
+      { key: "apiRefusals.textEnablementDailyLimit" },
+    );
+  }
+  if (slot.outcome === "lifetime_limit") {
     return errorResponse(
       c,
       "conflict",
-      "This number is already in service on Loonext and can't be text-enabled.",
-      { key: "apiRefusals.textEnablementNumberInUse" },
+      "Several numbers you asked for were never confirmed. Contact support to add another.",
+      { key: "apiRefusals.textEnablementUnconfirmedLimit" },
     );
   }
   if (slot.outcome === "plan_limit") {
@@ -335,6 +354,34 @@ textEnablementRoutes.post("/", requireCapability("numbers.manage"), async (c) =>
   return c.json(sanitize(slot.order as TextEnablementOrderRow, c.get("role")), 201);
 });
 
+function numberInUse(c: Context<AppEnv>): Response {
+  return errorResponse(
+    c,
+    "conflict",
+    "This number is already in service on Loonext and can't be text-enabled.",
+    { key: "apiRefusals.textEnablementNumberInUse" },
+  );
+}
+
+/** Per-workspace rate for the order actions, whatever number they are about. */
+async function orderRateLimit(
+  c: Context<AppEnv>,
+  env: Env,
+  action: "order" | "documents" | "send" | "check",
+  companyId: string,
+): Promise<Response | null> {
+  if (!env.TEXT_ENABLEMENT_RATE_LIMITER) return null;
+  const { success } = await env.TEXT_ENABLEMENT_RATE_LIMITER.limit({
+    key: `te-${action}:${companyId}`,
+  });
+  if (success) return null;
+  return errorResponse(
+    c,
+    "rate_limited",
+    "Too many requests at once. Wait a minute and try again.",
+  );
+}
+
 /** GET /v1/text-enablements — any member: list the company's enablements. */
 textEnablementRoutes.get("/", async (c) => {
   const db = getDb(getEnv(c.env));
@@ -369,6 +416,19 @@ const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 // multipart overhead. Checked from Content-Length BEFORE formData() buffers
 // the body (SPEC §10 DoS posture).
 const MAX_DOCUMENTS_BODY_BYTES = 2 * MAX_DOCUMENT_BYTES + 1024 * 1024;
+
+/** How long an order with both papers on file waits for the carrier. */
+const PAPERS_ON_FILE_DAYS = 30;
+
+/** The later of the order's own date and 30 days from when it was started. */
+function expiryWithPapers(order: TextEnablementOrderRow): string | null {
+  if (order.expires_at === null) return null;
+  const withPapers =
+    Date.parse(order.created_at) + PAPERS_ON_FILE_DAYS * 24 * 60 * 60 * 1000;
+  return new Date(
+    Math.max(withPapers, Date.parse(order.expires_at)),
+  ).toISOString();
+}
 
 /** The upload window: before the carrier review starts, or after it rejects. */
 function documentsUploadable(
@@ -416,6 +476,9 @@ textEnablementRoutes.put("/:id/documents", requireCapability("numbers.manage"), 
       "Documents can be uploaded once your subscription is active.",
     );
   }
+
+  const limited = await orderRateLimit(c, env, "documents", companyId);
+  if (limited) return limited;
 
   // Declared-size gate BEFORE formData() buffers the whole body (§10).
   assertBodyWithinLimit(c, MAX_DOCUMENTS_BODY_BYTES);
@@ -496,6 +559,13 @@ textEnablementRoutes.put("/:id/documents", requireCapability("numbers.manage"), 
     );
   }
 
+  if (
+    (patch.telnyx_loa_document_id ?? order.telnyx_loa_document_id) &&
+    (patch.telnyx_bill_document_id ?? order.telnyx_bill_document_id)
+  ) {
+    patch.expires_at = expiryWithPapers(order);
+  }
+
   const { data, error } = await db
     .from("text_enablement_orders")
     .update(patch)
@@ -563,12 +633,19 @@ textEnablementRoutes.post("/:id/resubmit", requireCapability("numbers.manage"), 
       "An active subscription is required to resubmit a text-enablement.",
     );
   }
-  const withinCap = await consumeOrderBudget(
-    db,
-    order,
-    "resubmit_count",
-    MAX_RESUBMITS,
-  );
+  const limited = await orderRateLimit(c, env, "order", companyId);
+  if (limited) return limited;
+  const { data: live, error: liveError } = await db
+    .from("phone_numbers")
+    .select("id")
+    .eq("number_e164", order.phone_e164)
+    .in("status", ["active", "suspended"])
+    .limit(1);
+  if (liveError) {
+    throw new Error(`phone_numbers lookup failed: ${liveError.message}`);
+  }
+  if ((live ?? []).length > 0) return numberInUse(c);
+  const withinCap = await consumeResubmit(db, order);
   if (!withinCap) {
     return errorResponse(
       c,
@@ -629,29 +706,65 @@ const verificationSubmitSchema = z.strictObject({
 
 /** Lifetime cap on ownership-verification code sends per order (§10). */
 export const MAX_VERIFICATION_REQUESTS = 10;
+/** The same, for one number across every order a workspace makes for it. */
+export const MAX_CODE_SENDS_PER_NUMBER = 20;
+/** Code sends a workspace gets in one UTC day, across every number. */
+export const MAX_CODE_SENDS_PER_DAY = 20;
+/** Codes a workspace may try on one order, and on one number over all orders. */
+export const MAX_CODE_CHECKS = 30;
+export const MAX_CODE_CHECKS_PER_NUMBER = 60;
 /** Lifetime cap on resubmits per order (§10). */
 export const MAX_RESUBMITS = 5;
 
-/**
- * Atomically consume one unit of a per-order lifetime budget
- * (bump_text_enablement_counter: a single guarded
- * `UPDATE ... SET counter = counter + 1 WHERE ... AND counter < cap RETURNING`
- * — a read-check-increment here would race two concurrent requests past the
- * cap). Returns false when the budget is exhausted (0 rows updated). The caps
- * are PER ORDER ROW: a cancel/recreate mints a fresh budget on purpose, and
- * the per-NUMBER rate limiter is the cross-order guard.
- */
-async function consumeOrderBudget(
+/** Take one unit of a code budget. False when any of its caps is spent. */
+async function consumeCodeBudget(
   db: SupabaseClient,
   order: TextEnablementOrderRow,
-  counter: "verification_requests" | "resubmit_count",
-  cap: number,
+  action: "send" | "check",
+): Promise<boolean> {
+  const ids = { p_order_id: order.id, p_company_id: order.company_id };
+  const { data, error } =
+    action === "send"
+      ? await db.rpc("claim_text_enablement_code_send", {
+          ...ids,
+          p_order_cap: MAX_VERIFICATION_REQUESTS,
+          p_number_cap: MAX_CODE_SENDS_PER_NUMBER,
+          p_daily_cap: MAX_CODE_SENDS_PER_DAY,
+        })
+      : await db.rpc("claim_text_enablement_code_check", {
+          ...ids,
+          p_order_cap: MAX_CODE_CHECKS,
+          p_number_cap: MAX_CODE_CHECKS_PER_NUMBER,
+        });
+  if (error) {
+    throw new Error(`code ${action} budget failed: ${error.message}`);
+  }
+  return parseWith(z.boolean(), data);
+}
+
+function codeBudgetSpent(c: Context<AppEnv>): Response {
+  return errorResponse(
+    c,
+    "conflict",
+    "Too many tries to confirm this number. Try again tomorrow, or contact support if it still doesn't work.",
+    { key: "apiRefusals.textEnablementVerificationLimit" },
+  );
+}
+
+/**
+ * Atomically consume one of the order's resubmits (bump_text_enablement_counter:
+ * a read-check-increment here would race two concurrent requests past the cap).
+ * Returns false when they are used up.
+ */
+async function consumeResubmit(
+  db: SupabaseClient,
+  order: TextEnablementOrderRow,
 ): Promise<boolean> {
   const { data, error } = await db.rpc("bump_text_enablement_counter", {
     p_order_id: order.id,
     p_company_id: order.company_id,
-    p_counter: counter,
-    p_cap: cap,
+    p_counter: "resubmit_count",
+    p_cap: MAX_RESUBMITS,
   });
   if (error) {
     throw new Error(`bump_text_enablement_counter failed: ${error.message}`);
@@ -676,8 +789,9 @@ async function consumeOrderBudget(
  * workspace could bother. Both halves are wanted — the number's bucket protects
  * the person, the workspace's bounds the sender. Absent binding (local dev/tests) → gate skipped,
  * exactly like SEND_RATE_LIMITER at the dispatch choke point. The limiter
- * bounds the RATE only; the durable per-order lifetime cap
- * (consumeOrderBudget + MAX_VERIFICATION_REQUESTS) bounds the total.
+ * bounds the RATE only; consumeCodeBudget bounds the total. The same action
+ * also passes a workspace-wide limiter first (orderRateLimit), so moving to
+ * another number does not start a new allowance.
  */
 async function verificationRateLimit(
   c: Context<AppEnv>,
@@ -686,6 +800,8 @@ async function verificationRateLimit(
   companyId: string,
   phoneE164: string,
 ): Promise<Response | null> {
+  const workspaceLimited = await orderRateLimit(c, env, action, companyId);
+  if (workspaceLimited) return workspaceLimited;
   if (!env.VERIFY_RATE_LIMITER) return null;
   const { success } = await env.VERIFY_RATE_LIMITER.limit({
     key: `te-verify-${action}:${companyId}:${phoneE164}`,
@@ -733,10 +849,8 @@ function verificationGate(
  * to send a number-ownership verification code to the number (by 'sms' or a
  * voice 'call' — the owner still controls the line on their current carrier).
  * Spec-verified vendor endpoint:
- * POST /v2/messaging_hosted_number_orders/{id}/verification_codes. Nothing
- * verification-side is stored locally — the Telnyx order is the source of
- * truth — but each send consumes one unit of the order's durable lifetime
- * budget (MAX_VERIFICATION_REQUESTS; 409 conflict once spent). The budget is
+ * POST /v2/messaging_hosted_number_orders/{id}/verification_codes. Each send
+ * takes one unit of the code budget (409 conflict once spent). The budget is
  * consumed AFTER the rate limiter (a rate-limited request never burns it) and
  * BEFORE the Telnyx call (fail-closed: a Telnyx failure still counts).
  */
@@ -760,20 +874,7 @@ textEnablementRoutes.post(
       order.phone_e164,
     );
     if (limited) return limited;
-    const withinCap = await consumeOrderBudget(
-      db,
-      order,
-      "verification_requests",
-      MAX_VERIFICATION_REQUESTS,
-    );
-    if (!withinCap) {
-      return errorResponse(
-        c,
-        "conflict",
-        "Too many verification attempts for this order — cancel it and start again, or contact support.",
-        { key: "apiRefusals.textEnablementVerificationLimit" },
-      );
-    }
+    if (!(await consumeCodeBudget(db, order, "send"))) return codeBudgetSpent(c);
 
     const { error } = await requestHostedVerificationCodes(
       env,
@@ -824,6 +925,8 @@ textEnablementRoutes.post(
     );
     if (limited) return limited;
 
+    if (!(await consumeCodeBudget(db, order, "check"))) return codeBudgetSpent(c);
+
     const outcome = await submitHostedVerificationCode(env, order, body.code);
     if (outcome === "rejected") {
       return errorResponse(
@@ -832,6 +935,17 @@ textEnablementRoutes.post(
         "That code didn't match. Request a new code and try again.",
         { key: "apiRefusals.textEnablementWrongCode" },
       );
+    }
+    const { error } = await db
+      .from("text_enablement_orders")
+      .update({
+        ownership_verified_at: new Date().toISOString(),
+        expires_at: null,
+      })
+      .eq("id", order.id)
+      .eq("company_id", order.company_id);
+    if (error) {
+      throw new Error(`text_enablement_orders update failed: ${error.message}`);
     }
     return c.json({ verified: true });
   },
@@ -855,6 +969,8 @@ textEnablementRoutes.post("/:id/cancel", requireCapability("workspace.own"), asy
       { key: "apiRefusals.textEnablementCannotCancel" },
     );
   }
+  const limited = await orderRateLimit(c, env, "order", order.company_id);
+  if (limited) return limited;
   const updated = await cancelTextEnablement(env, order);
   return c.json(sanitize(updated, c.get("role")));
 });

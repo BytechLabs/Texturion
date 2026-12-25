@@ -68,6 +68,26 @@ function additionalData(context: CalendarCredentialContext): Uint8Array {
   );
 }
 
+/**
+ * Encrypt any short secret with this key ring. `associatedData` names what the
+ * value is and whose, so it only opens in the place it was sealed for.
+ */
+export async function sealWithKeyring(
+  plaintext: string,
+  associatedData: string,
+  keyring: CalendarEncryptionKeyring,
+): Promise<SealedCalendarCredential> {
+  return seal(plaintext, encoder.encode(associatedData), keyring);
+}
+
+export async function openWithKeyring(
+  sealed: SealedCalendarCredential,
+  associatedData: string,
+  keyring: CalendarEncryptionKeyring,
+): Promise<string> {
+  return open(sealed, encoder.encode(associatedData), keyring);
+}
+
 async function importVersion(
   keyring: CalendarEncryptionKeyring,
   version: string,
@@ -87,11 +107,19 @@ export async function sealCalendarCredential(
   context: CalendarCredentialContext,
   keyring: CalendarEncryptionKeyring,
 ): Promise<SealedCalendarCredential> {
+  return seal(plaintext, additionalData(context), keyring);
+}
+
+async function seal(
+  plaintext: string,
+  associated: Uint8Array,
+  keyring: CalendarEncryptionKeyring,
+): Promise<SealedCalendarCredential> {
   if (plaintext.length === 0) throw new Error("calendar credential cannot be empty");
   const key = await importVersion(keyring, keyring.activeVersion);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: additionalData(context) },
+    { name: "AES-GCM", iv, additionalData: associated },
     key,
     encoder.encode(plaintext),
   );
@@ -108,12 +136,20 @@ export async function openCalendarCredential(
   context: CalendarCredentialContext,
   keyring: CalendarEncryptionKeyring,
 ): Promise<string> {
+  return open(sealed, additionalData(context), keyring);
+}
+
+async function open(
+  sealed: SealedCalendarCredential,
+  associated: Uint8Array,
+  keyring: CalendarEncryptionKeyring,
+): Promise<string> {
   const iv = base64urlDecode(sealed.iv);
   if (iv.byteLength !== 12) throw new Error("calendar credential IV must be 12 bytes");
   const ciphertext = base64urlDecode(sealed.ciphertext);
   const key = await importVersion(keyring, sealed.keyVersion);
   const plaintext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv, additionalData: additionalData(context) },
+    { name: "AES-GCM", iv, additionalData: associated },
     key,
     ciphertext,
   );
