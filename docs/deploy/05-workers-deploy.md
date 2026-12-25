@@ -262,8 +262,8 @@ automated web deploy builds against a missing var and fails.
   rewrites it on every push. **A red gate stops this**, which means a failing check
   also freezes the release PR — that is how production came to sit 45 migrations
   behind `main` on 2026-07-30.
-- **`ship`** (`needs: release`) runs **only when the release PR was the thing that
-  merged**, or on a manual `workflow_dispatch` with a stated reason. That is the
+- **`ship`** runs from `main`, after a green gate, and **only when the release PR was
+  the thing that merged**, or on a manual `workflow_dispatch` with a stated reason. That is the
   door for chore/docs/ci changes, which produce no release PR at all.
 
 So a green merge to `main` updates the release PR and ships nothing. **Merging that
@@ -277,14 +277,25 @@ Steps in the deploy itself (`.github/workflows/ship.yml` → the `backend` job):
 2. `pnpm install --frozen-lockfile`.
 3. `supabase link --project-ref <ref>` → `supabase db push` (**migrations first**).
 4. The API Worker: `wrangler deploy --dry-run --outdir=dist` builds it,
-   `posthog-cli sourcemap inject` and `upload` give it chunk ids and upload its
-   maps (a warning instead when `POSTHOG_CLI_TOKEN` is unset; a failed upload
-   with a bad token is an annotation, not a red job), and
+   `scripts/ci/chunk-ids.mjs` stamps it with a chunk id and sets its source map
+   aside, and
    `wrangler deploy dist/index.js --no-bundle` deploys it as built with the Git
    SHA, deployment environment, and both Stripe portal IDs as Worker variables.
-5. `pnpm --filter @loonext/web run deploy` (OpenNext build + deploy).
+5. The website: the OpenNext build, the same stamping, then the deploy.
 6. Purge the Cloudflare cache — the marketing apex is edge-cached for an hour, so
    a deploy stays hidden behind stale HTML without it.
+
+The `symbols` job then uploads both sets of source maps to PostHog. It runs apart
+from the deploy, holds no Cloudflare token, and prints a warning instead when
+`POSTHOG_CLI_TOKEN` is unset. Errors in the few minutes before it finishes show
+bundled stacks.
+
+`CLOUDFLARE_API_TOKEN` is given only to the steps that deploy, purge the cache or
+read Cloudflare. A program the lockfile does not cover is installed by
+`.github/scripts/install-tool.sh`, which checks it against a SHA-256 in that file.
+
+**Starting a deploy by hand** (Actions → Main → Run workflow) works from `main`
+only and runs the whole gate first, so it takes as long as a release does.
 
 The phone apps build in the same run (`ship.yml` → the `android` and `ios` jobs),
 alongside the backend rather than after it: a store review takes days, so there is
