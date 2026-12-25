@@ -125,6 +125,8 @@ class TaskDetailTest {
             """"labels":[{"id":"g1","name":"Warranty"}],"addr_street":"14 Birch Lane","addr_city":"Napa"""",
             """"repeat":{"kind":"schedule","unit":"month","every":1}""",
         )
+        // The crew's names come after the task.
+        waitForText("You and Sam Okafor")
         for (value in listOf("Due tomorrow", "You and Sam Okafor", "High", "Warranty", "Directions")) {
             compose.onNodeWithText(value).assertExists()
         }

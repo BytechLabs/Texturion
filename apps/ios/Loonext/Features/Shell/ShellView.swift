@@ -791,21 +791,25 @@ struct ShellView: View {
     }
 
     /// Canvas gradient that fades content out behind the pill
-    /// (spec: 130pt tall, opaque from 72%).
+    /// (spec: 130pt tall, opaque from 72%). It starts where a tab's `selectionBar` ends,
+    /// which on a phone with a home button is lower down.
     private var bottomFade: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            LinearGradient(
-                stops: [
-                    .init(color: BrandColor.canvas.opacity(0), location: 0),
-                    .init(color: BrandColor.canvas, location: 0.72),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 130)
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    stops: [
+                        .init(color: BrandColor.canvas.opacity(0), location: 0),
+                        .init(color: BrandColor.canvas, location: 0.72),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 96 + proxy.safeAreaInsets.bottom)
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
-        .ignoresSafeArea(edges: .bottom)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .allowsHitTesting(false)
     }
 
