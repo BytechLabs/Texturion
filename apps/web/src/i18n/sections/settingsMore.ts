@@ -523,8 +523,6 @@ export const settingsMoreEn = {
   rejectionCarrierSaid: "The carrier said: {reason}",
   rejectionTakeMeToIt: "Take me to it",
   rejectionGetHelp: "Get help from us",
-  rejectionMailSubjectPort: "My number transfer keeps getting rejected",
-  rejectionMailSubjectRegistration: "My registration keeps getting rejected",
 
   /* Giving a number up for good (#523) */
   releaseTitle: "Release {number}?",
@@ -1633,10 +1631,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   rejectionCarrierSaid: "Le fournisseur a dit : {reason}",
   rejectionTakeMeToIt: "Amenez-moi au champ",
   rejectionGetHelp: "Obtenir de l'aide",
-  rejectionMailSubjectPort:
-    "Mon transfert de numéro est refusé chaque fois",
-  rejectionMailSubjectRegistration:
-    "Mon inscription est refusée chaque fois",
 
   releaseTitle: "Libérer le {number} ?",
   releaseTypeToConfirm: "Tapez {number} pour confirmer",

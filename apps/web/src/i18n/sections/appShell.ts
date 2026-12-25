@@ -204,39 +204,7 @@ export const appShellEn = {
 
   // ── Settings › Help ───────────────────────────────────────────────────────
   helpTitle: "Help",
-  helpDescription:
-    "Tell us what's happening and we'll look at it. Email is the fastest way " +
-    "to reach a person.",
-  helpEmailUs: "Email us",
-  helpEmailUsDescription:
-    "Opens your mail app with your workspace details already filled in, so we " +
-    "can look it up without asking you first.",
-  helpEmailAddress: "Email {email}",
-  helpWhatToSay:
-    "Say what you expected and what happened instead. If it's about a " +
-    "specific text or call, the customer's phone number and roughly when it " +
-    "happened is usually all we need.",
-  helpNoMailApp: "If that button doesn't open anything",
-  helpNoMailAppDescription:
-    "Write to {email} from any email app and paste this in.",
-  helpIdeaTitle: "Got an idea?",
-  helpIdeaDescription:
-    "Something we don't do yet, or do in a way that doesn't fit how you work.",
-  helpSendIdea: "Send an idea",
-  helpIdeaFootnote:
-    "This goes to the same place, under its own subject so it doesn't get " +
-    "triaged as a fault. Half of what's in the product came from someone " +
-    "describing their day.",
   helpCommonQuestions: "Common questions",
-  helpCommonQuestionsDescription:
-    "The things that confuse people most, answered straight.",
-  helpWhatToExpect: "What to expect",
-  helpWhatToExpectDescription:
-    "An honest answer rather than a promise we'd have to break.",
-  helpReplyPromise:
-    "We reply {time}. We're a small team, so this is email rather than a chat " +
-    "window, and we read everything that comes in. If your texts have stopped " +
-    "arriving, say so in the subject line and we'll start there.",
 
   // ── Settings › Lou (AI) ───────────────────────────────────────────────────
 
@@ -899,43 +867,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Aide ─────────────────────────────────────────────────────
   helpTitle: "Aide",
-  helpDescription:
-    "Dites-nous ce qui se passe et nous allons regarder. Le courriel est le " +
-    "moyen le plus rapide de joindre une personne.",
-  helpEmailUs: "Écrivez-nous",
-  helpEmailUsDescription:
-    "Ouvre votre application de courriel avec les détails de votre espace de " +
-    "travail déjà remplis, pour qu'on puisse le retrouver sans vous le " +
-    "demander.",
-  helpEmailAddress: "Écrire à {email}",
-  helpWhatToSay:
-    "Dites ce que vous attendiez et ce qui est arrivé à la place. S'il s'agit " +
-    "d'un texto ou d'un appel précis, le numéro du client et le moment " +
-    "approximatif suffisent habituellement.",
-  helpNoMailApp: "Si ce bouton n'ouvre rien",
-  helpNoMailAppDescription:
-    "Écrivez à {email} depuis n'importe quelle application de courriel et " +
-    "collez ceci.",
-  helpIdeaTitle: "Une idée ?",
-  helpIdeaDescription:
-    "Quelque chose que nous ne faisons pas encore, ou que nous faisons d'une " +
-    "façon qui ne convient pas à votre méthode de travail.",
-  helpSendIdea: "Proposer une idée",
-  helpIdeaFootnote:
-    "Cela arrive au même endroit, sous son propre sujet, pour ne pas être " +
-    "traité comme une panne. La moitié de ce qui est dans le produit vient de " +
-    "quelqu'un qui a décrit sa journée.",
   helpCommonQuestions: "Questions fréquentes",
-  helpCommonQuestionsDescription:
-    "Ce qui mêle le plus de monde, expliqué franchement.",
-  helpWhatToExpect: "À quoi vous attendre",
-  helpWhatToExpectDescription:
-    "Une réponse honnête plutôt qu'une promesse que nous devrions briser.",
-  helpReplyPromise:
-    "Nous répondons {time}. Nous sommes une petite équipe, alors c'est le " +
-    "courriel plutôt qu'une fenêtre de clavardage, et nous lisons tout ce qui " +
-    "arrive. Si vos textos ont cessé d'arriver, dites-le dans l'objet et nous " +
-    "commencerons par là.",
 
   // ── Paramètres › Lou (IA) ─────────────────────────────────────────────────
 

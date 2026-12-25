@@ -282,13 +282,8 @@ func offersCallInstead(_ banner: ComposerBanner) -> Bool {
 }
 
 /// The card that stands in for the text composer (notes remain below it).
-/// #253 — the stable key for a banner, so one failure reported from three
-/// platforms lands in the support inbox under one name.
-///
-/// Mirrors the shared `ComposerBanner` kind strings exactly (web's
-/// discriminant, `supportSituation`'s keys). A key invented here would make the
-/// pattern that matters most — five reports of the same carrier suspension in
-/// one morning — invisible.
+/// The name a report about this notice reaches us under. The three apps use the same names, so
+/// one failure reported from all of them stays under one subject.
 func bannerKind(_ banner: ComposerBanner) -> String {
     switch banner {
     case .optedOut: "opted_out"

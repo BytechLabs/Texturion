@@ -30,13 +30,13 @@ package com.loonext.android.core.i18n
  */
 object SettingsStrings : AppStrings.Section {
     override val en: Map<String, String> =
-        CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN + HELP_EN +
+        CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN +
             SUPPORT_EN + DELETE_ACCOUNT_EN + EMERGENCY_EN + DEVICES_EN +
             HOURS_EN + CALLING_EN + HELD_EN + HOLD_COPY_EN + REGISTRATION_EN +
             BILLING_EN + LEAD_SOURCES_EN + SIGN_IN_EN
 
     override val frCA: Map<String, String> =
-        CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR + HELP_FR +
+        CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR +
             SUPPORT_FR + DELETE_ACCOUNT_FR + EMERGENCY_FR + DEVICES_FR +
             HOURS_FR + CALLING_FR + HELD_FR + HOLD_COPY_FR + REGISTRATION_FR +
             BILLING_FR + LEAD_SOURCES_FR + SIGN_IN_FR
@@ -248,77 +248,6 @@ private val LEAVE_FR = mapOf(
     "settings.closeWorkspaceExportFirst" to "Exporter d’abord vos données",
     "settings.closeWorkspaceKeep" to "Le garder",
     "settings.closeWorkspaceConfirmAction" to "Fermer l'espace de travail",
-)
-
-// ---------------------------------------------------------------------------
-// Settings → Help (#382, #253, #321, #555)
-// ---------------------------------------------------------------------------
-
-/**
- * The help screen's own headings. The FAQ, the fix promise and the reply
- * promise moved into [SUPPORT_EN] below, where the support pre-fill lives;
- * `SUPPORT_TOPICS` and friends in `HelpSection.kt` now READ this catalogue's
- * English rather than holding a second copy of it, so `SupportPortTest` still
- * compares the shipped sentence against `packages/shared/src/support.ts`.
- */
-private val HELP_EN = mapOf(
-    "settings.helpEmailTitle" to "Email us",
-    "settings.helpEmailIntro" to
-        "Opens your mail app with your workspace details already filled in, so we " +
-        "can look it up without asking you first.",
-    "settings.helpEmailAction" to "Email {email}",
-    "settings.helpWhatToSay" to
-        "Say what you expected and what happened instead. If it's about a specific " +
-        "text or call, the customer's number and roughly when it happened is " +
-        "usually all we need.",
-    "settings.helpNoMailAppTitle" to "If that button doesn't open anything",
-    "settings.helpNoMailAppIntro" to
-        "Write to {email} from any email app and paste this in.",
-    "settings.helpIdeaTitle" to "Got an idea?",
-    "settings.helpIdeaIntro" to
-        "Something we don't do yet, or do in a way that doesn't fit how you work.",
-    "settings.helpIdeaAction" to "Send an idea",
-    "settings.helpIdeaNote" to
-        "This goes to the same place, under its own subject so it doesn't get " +
-        "triaged as a fault. Half of what's in the product came from someone " +
-        "describing their day.",
-    "settings.helpFaqTitle" to "Common questions",
-    "settings.helpFaqIntro" to "The things that confuse people most, answered straight.",
-    "settings.helpExpectTitle" to "What to expect",
-    "settings.helpExpectIntro" to
-        "An honest answer rather than a promise we'd have to break.",
-)
-
-private val HELP_FR = mapOf(
-    "settings.helpEmailTitle" to "Écrivez-nous",
-    "settings.helpEmailIntro" to
-        "Ouvre votre application de courriel avec les détails de votre espace de " +
-        "travail déjà remplis, pour que nous puissions le retrouver sans vous le " +
-        "demander.",
-    "settings.helpEmailAction" to "Écrire à {email}",
-    "settings.helpWhatToSay" to
-        "Dites ce que vous attendiez et ce qui s'est passé à la place. S'il s'agit " +
-        "d'un texto ou d'un appel précis, le numéro du client et le moment " +
-        "approximatif nous suffisent en général.",
-    "settings.helpNoMailAppTitle" to "Si ce bouton n'ouvre rien",
-    "settings.helpNoMailAppIntro" to
-        "Écrivez à {email} depuis n'importe quelle application de courriel et " +
-        "collez ceci.",
-    "settings.helpIdeaTitle" to "Une idée ?",
-    "settings.helpIdeaIntro" to
-        "Quelque chose que nous ne faisons pas encore, ou que nous faisons d'une " +
-        "façon qui ne convient pas à votre travail.",
-    "settings.helpIdeaAction" to "Envoyer une idée",
-    "settings.helpIdeaNote" to
-        "Cela arrive au même endroit, sous son propre objet, pour ne pas être " +
-        "traité comme une panne. La moitié de ce qui est dans le produit vient de " +
-        "quelqu'un qui nous a décrit sa journée.",
-    "settings.helpFaqTitle" to "Questions fréquentes",
-    "settings.helpFaqIntro" to
-        "Ce qui déroute le plus les gens, expliqué franchement.",
-    "settings.helpExpectTitle" to "À quoi vous attendre",
-    "settings.helpExpectIntro" to
-        "Une réponse honnête plutôt qu'une promesse que nous devrions rompre.",
 )
 
 // ---------------------------------------------------------------------------
@@ -1251,7 +1180,7 @@ private val BILLING_EN = mapOf(
         "past that, sends pause right away.",
     "settings.offerComeBackOnStarter" to "Come back on Starter",
     "settings.offerGetHelp" to "Get help",
-    "settings.offerMissingBody" to "If the thing you needed is not here, the fastest way to change that is to tell us what it was. We answer {when}. {promise}",
+    "settings.offerMissingBody" to "If the thing you needed is not here, the fastest way to change that is to tell us what it was. {promise}",
     "settings.offerMissingHeading" to "Tell us what was missing",
     "settings.offerPausedSeasonalBody" to "Your number and your whole message history are held for as long as you stay paused. Nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
     "settings.offerPausedSeasonalHeading" to "Your plan is already paused, and that hold has no deadline",
@@ -1590,7 +1519,7 @@ private val BILLING_FR = mapOf(
         "avez déjà dépassé ce nombre, les envois s'arrêtent tout de suite.",
     "settings.offerComeBackOnStarter" to "Revenir sur Starter",
     "settings.offerGetHelp" to "Obtenir de l'aide",
-    "settings.offerMissingBody" to "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. Nous répondons {when}. {promise}",
+    "settings.offerMissingBody" to "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading" to "Dites-nous ce qui manquait",
     "settings.offerPausedSeasonalBody" to "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
     "settings.offerPausedSeasonalHeading" to "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
@@ -1674,73 +1603,31 @@ private val BILLING_FR = mapOf(
 // Settings → Help → the route to a human (#382, #253, #321)
 // ---------------------------------------------------------------------------
 
-/**
- * The support pre-fill and the questions it exists to make unnecessary.
- *
- * ## Two readers, two languages, one key each
- *
- * A support report is read TWICE. The person writing it reads the screen and the
- * body of the mail their phone opens; we read the subject line. So each sentence
- * is one key with two translations, and the two readers ask for it differently:
- * `supportBody` resolves it in the READER's language, and `supportSubjectFor`
- * resolves the same key against the ENGLISH table on purpose.
- *
- * The subject is the inbox's index. `supportSubjectFor` gives every reporter of
- * one failure the identical subject so a single search finds all of them, and
- * `docs/RELEASING.md` makes the reply a step of every release — that mechanism
- * is what #321's "we write back when it's fixed" promise rests on. A subject
- * line that changed with the reporter's language would split each failure into
- * two piles, and the pattern that matters most, five reports of one thing in a
- * morning, would be the one that stopped being visible.
- *
- * ## The response time is quoted, not translated
- *
- * `{time}` inside `helpReplyPromise` is `SUPPORT_RESPONSE_TIME`, the ONE
- * constant three clients and `SupportPortTest` read. Web interpolates the
- * English into its French for the same reason. It is listed as a known gap in
- * the extraction report rather than quietly forked here — a promise about how
- * fast we answer is not a sentence one client should reword alone.
- *
- * `android` in `supportBodyApp` is the platform's name and is never translated.
- */
+/** Writing to us, and the questions people write in with most. The website uses the same keys. */
 private val SUPPORT_EN = mapOf(
     // -- what the person was looking at, for the subject and the body --------
-    "settings.supportSituationRegistrationPending" to "US registration is pending approval",
-    "settings.supportSituationRegistrationSuspended" to
-        "the carrier suspended our US registration",
-    "settings.supportSituationUsTextingOff" to "US texting is off for this workspace",
-    "settings.supportSituationUsageCap" to "sending is paused at the spending cap",
-    "settings.supportSituationSubscription" to "the subscription is not active",
-    "settings.supportSituationOptedOut" to "this customer is opted out",
-    "settings.supportSituationOptOutHint" to "an opt-out was detected in the conversation",
-    "settings.supportSituationNumberAccess" to "I do not have texting access to this number",
-    "settings.supportSituationReadOnly" to "I have view-only access",
 
     // -- the subject line, always the English table --------------------------
-    "settings.supportSubjectDefault" to "Help with my Loonext workspace",
-    "settings.supportSubjectProblem" to "Problem: {situation}",
-    "settings.supportSubjectIdea" to "Idea for Loonext",
 
     // -- the body, which is printed on the screen as well --------------------
-    "settings.supportBodyLeadIn" to
-        "The details below help us look this up. Please leave them in.",
-    "settings.supportBodyWorkspace" to "Workspace: {name} ({id})",
-    "settings.supportBodyUnnamed" to "(unnamed)",
-    "settings.supportBodyPlan" to "Plan: {plan}",
-    "settings.supportBodyApp" to "App: android {version}",
-    "settings.supportBodyAppNoVersion" to "App: android",
-    "settings.supportBodyScreen" to "Screen: {situation}",
-    "settings.supportBodyErrors" to "Recent errors on this device (newest first):",
 
     // -- what to expect ------------------------------------------------------
-    "settings.helpResponseTime" to "within two business days, usually sooner",
-    "settings.helpReplyPromise" to
-        "We reply {time}. We're a small team, so this is email rather than a chat " +
-        "window, and we read everything that comes in. If your texts have stopped " +
-        "arriving, say so in the subject line and we'll start there.",
-    "settings.helpFixPromise" to
-        "If you tell us something's broken, we write back when it's fixed, not just " +
-        "when we've read it.",
+    "settings.helpFaqTitle" to "Common questions",
+    "settings.helpMessageTitle" to "Send us a message",
+    "settings.helpMessageHint" to
+        "A problem, a question or an idea. If it's about one text or call, add the " +
+        "customer's number.",
+    "settings.helpReportHint" to
+        "Add anything that helps us, such as the customer's number. You can also " +
+        "send it as it is.",
+    "settings.helpSend" to "Send message",
+    "settings.helpSending" to "Sending…",
+    "settings.helpSent" to "Message sent. We'll reply to {email}.",
+    "settings.helpReplyPromise" to "We reply by email.",
+    "settings.helpFixPromise" to "If something's broken, we write again when it's fixed.",
+    "settings.helpAttached" to
+        "Your app version and any recent errors are sent with your message.",
+    "settings.helpEmailPhoto" to "To send a photo, write to",
 
     // -- the questions the answers already existed for -----------------------
     // STOP and START are carrier keywords: a carrier matches on the literal
@@ -1764,9 +1651,10 @@ private val SUPPORT_EN = mapOf(
         "can raise it in Settings.",
     "settings.helpFaqNotGotQ" to "A customer says they never got my text. What now?",
     "settings.helpFaqNotGotA" to
-        "Check whether they ever texted STOP: a carrier opt-out blocks us and only the " +
-        "customer can lift it, by texting START. If that is not it, email us the customer's " +
-        "number and roughly when you sent it, and we can trace the message with the carrier.",
+        "Check whether they ever texted STOP: a carrier opt-out blocks us and only " +
+        "the customer can lift it, by texting START. If that is not it, send us the " +
+        "customer's number and roughly when you sent it, and we can trace the " +
+        "message with the carrier.",
     "settings.helpFaqPortQ" to "How long does moving my existing number take?",
     "settings.portTransferWindow" to
         "Your number keeps working with your current carrier during the transfer, " +
@@ -1775,51 +1663,25 @@ private val SUPPORT_EN = mapOf(
 )
 
 private val SUPPORT_FR = mapOf(
-    "settings.supportSituationRegistrationPending" to
-        "l'inscription américaine est en attente d'approbation",
-    "settings.supportSituationRegistrationSuspended" to
-        "le fournisseur a suspendu notre inscription américaine",
-    "settings.supportSituationUsTextingOff" to
-        "les textos américains sont désactivés pour cet espace de travail",
-    "settings.supportSituationUsageCap" to
-        "l'envoi est suspendu au plafond de dépenses",
-    "settings.supportSituationSubscription" to "l'abonnement n'est pas actif",
-    "settings.supportSituationOptedOut" to "ce client s'est désabonné",
-    "settings.supportSituationOptOutHint" to
-        "un désabonnement a été détecté dans la conversation",
-    "settings.supportSituationNumberAccess" to
-        "je n'ai pas accès aux textos de ce numéro",
-    "settings.supportSituationReadOnly" to "j'ai un accès en lecture seule",
-
-    // The subject line is resolved from the ENGLISH table whatever this says —
-    // see the header. These exist so the same sentence can be read in French
-    // inside the body, from one key rather than two.
-    "settings.supportSubjectDefault" to "Aide avec mon espace de travail Loonext",
-    "settings.supportSubjectProblem" to "Problème : {situation}",
-    "settings.supportSubjectIdea" to "Idée pour Loonext",
-
-    "settings.supportBodyLeadIn" to
-        "Les renseignements ci-dessous nous aident à retrouver votre dossier. " +
-        "Laissez-les dans le message.",
-    "settings.supportBodyWorkspace" to "Espace de travail : {name} ({id})",
-    "settings.supportBodyUnnamed" to "(sans nom)",
-    "settings.supportBodyPlan" to "Forfait : {plan}",
-    "settings.supportBodyApp" to "Application : android {version}",
-    "settings.supportBodyAppNoVersion" to "Application : android",
-    "settings.supportBodyScreen" to "Écran : {situation}",
-    "settings.supportBodyErrors" to
-        "Erreurs récentes sur cet appareil (les plus récentes d'abord) :",
-
-    "settings.helpResponseTime" to "dans les deux jours ouvrables, généralement plus tôt",
-    // Copied character for character from web's `appShell.helpReplyPromise`.
-    "settings.helpReplyPromise" to
-        "Nous répondons {time}. Nous sommes une petite équipe, alors c'est le " +
-        "courriel plutôt qu'une fenêtre de clavardage, et nous lisons tout ce qui " +
-        "arrive. Si vos textos ont cessé d'arriver, dites-le dans l'objet et nous " +
-        "commencerons par là.",
+    "settings.helpFaqTitle" to "Questions fréquentes",
+    "settings.helpMessageTitle" to "Envoyez-nous un message",
+    "settings.helpMessageHint" to
+        "Un problème, une question ou une idée. S'il s'agit d'un seul texto ou " +
+        "appel, ajoutez le numéro du client.",
+    "settings.helpReportHint" to
+        "Ajoutez tout ce qui peut nous aider, comme le numéro du client. Vous " +
+        "pouvez aussi l'envoyer tel quel.",
+    "settings.helpSend" to "Envoyer le message",
+    "settings.helpSending" to "Envoi…",
+    "settings.helpSent" to "Message envoyé. Nous répondrons à {email}.",
+    "settings.helpReplyPromise" to "Nous répondons par courriel.",
     "settings.helpFixPromise" to
-        "Si vous nous signalez un problème, nous vous réécrivons quand il est " +
-        "corrigé, pas seulement quand nous l'avons lu.",
+        "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est " +
+        "corrigé.",
+    "settings.helpAttached" to
+        "La version de votre application et les erreurs récentes sont envoyées avec " +
+        "votre message.",
+    "settings.helpEmailPhoto" to "Pour envoyer une photo, écrivez à",
 
     "settings.helpFaqUsSendQ" to
         "Pourquoi mon texto vers un numéro américain ne part-il pas ?",
@@ -1846,10 +1708,10 @@ private val SUPPORT_FR = mapOf(
     "settings.helpFaqNotGotQ" to
         "Un client dit qu'il n'a jamais reçu mon texto. Que faire ?",
     "settings.helpFaqNotGotA" to
-        "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le " +
-        "fournisseur nous bloque et seul le client peut le lever, en textant START. Si ce " +
-        "n'est pas cela, écrivez-nous le numéro du client et le moment approximatif " +
-        "de l'envoi, et nous pourrons retracer le message avec le fournisseur.",
+        "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le fournisseur " +
+        "nous bloque et seul le client peut le lever, en textant START. Si ce n'est " +
+        "pas cela, envoyez-nous le numéro du client et le moment approximatif de " +
+        "l'envoi, et nous pourrons retracer le message avec le fournisseur.",
     "settings.helpFaqPortQ" to
         "Combien de temps prend le transfert de mon numéro actuel ?",
     "settings.portTransferWindow" to

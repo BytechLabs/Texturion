@@ -31,7 +31,7 @@ import { PLAN_PRICE_CENTS } from "./billing-currency";
 import { CANCELLATION_GRACE_DAYS, CANCELLATION_REASON_CODES, cancellationOffer, isCancellationReasonCode, isWithinCancellationGrace, numberReleaseAt } from './cancellation-offers';
 import type { CancellationOffer, CancellationOfferInput, CancellationOfferPhase } from './cancellation-offers';
 import { PLAN_NUMBERS, PLAN_SEATS } from "./seats";
-import { SUPPORT_FIX_PROMISE_KEY, SUPPORT_RESPONSE_TIME_KEY } from "./support";
+import { SUPPORT_FIX_PROMISE_KEY } from "./support";
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
 
@@ -533,7 +533,6 @@ describe("seasonal, while paused (#277)", () => {
 describe("missing feature", () => {
   it("quotes the support constants rather than restating them", () => {
     const {body} = offer({ reason: "missing_feature" })!;
-    expect(body).toContain(say(SUPPORT_RESPONSE_TIME_KEY));
     expect(body).toContain(say(SUPPORT_FIX_PROMISE_KEY));
   });
 
