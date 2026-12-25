@@ -6,7 +6,7 @@ import { useConversationPresence } from "./presence";
 
 const { realtime } = vi.hoisted(() => ({
   realtime: {
-    state: {} as unknown,
+    state: {},
     sync: () => {},
     status: (_status: string) => {},
   },
@@ -36,7 +36,7 @@ vi.mock("@/lib/supabase/browser", () => {
   return { getSupabaseBrowser: () => ({ channel: () => channel, removeChannel: async () => "ok" }) };
 });
 
-function viewersFor(state: unknown) {
+function viewersFor(state: object) {
   const { result } = renderHook(() =>
     useConversationPresence({
       companyId: "company",

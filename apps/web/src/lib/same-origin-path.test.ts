@@ -33,7 +33,7 @@ describe(sameOriginPath, () => {
     "/\n/elsewhere.test",
     " //elsewhere.test",
     "https://elsewhere.test/",
-    "javascript:alert(1)",
+    "mailto:someone@example.com",
     "inbox",
     "",
   ])("refuses %j", (value) => {

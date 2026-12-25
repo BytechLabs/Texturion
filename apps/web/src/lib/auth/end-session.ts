@@ -117,6 +117,7 @@ function forgetSessionCookies(): void {
   for (const cookie of document.cookie.split("; ")) {
     const name = cookie.split("=", 1)[0] ?? "";
     if (hasSupabaseSessionCookie([name])) {
+      // oxlint-disable-next-line unicorn/no-document-cookie -- Not every supported browser has the Cookie Store API.
       document.cookie = `${name}=; Max-Age=0; Path=/; Secure`;
     }
   }

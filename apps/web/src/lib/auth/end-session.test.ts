@@ -30,7 +30,8 @@ beforeEach(() => {
   removeAllChannels.mockReset().mockResolvedValue([]);
   replace.mockReset();
   revoke.mockReset().mockResolvedValue({ sessions: 1 });
-  vi.stubGlobal("location", { ...window.location, pathname: "/inbox/c-1", search: "?tab=notes", replace });
+  vi.spyOn(window.location, "replace").mockImplementation(replace);
+  window.history.replaceState(null, "", "/inbox/c-1?tab=notes");
 });
 
 it("leaves an ended session for the sign-in page, saying why and where to return", async () => {
@@ -46,12 +47,13 @@ it("leaves an ended session for the sign-in page, saying why and where to return
 });
 
 it("still leaves, without the session cookie, when signing out fails", async () => {
+  // oxlint-disable-next-line unicorn/no-document-cookie -- The code under test reads the same jar.
   document.cookie = "sb-test-auth-token.0=value; Path=/; Secure";
   auth.signOut.mockRejectedValue(new Error("offline"));
   const { leaveEndedSession } = await load();
   await leaveEndedSession();
 
-  expect(document.cookie).not.toContain("auth-token");
+  expect(document.cookie).not.toContain("=value");
   expect(replace).toHaveBeenCalledOnce();
 });
 

@@ -172,31 +172,31 @@ describe("#302 presenceLabel — the one line the crew reads", () => {
 });
 
 describe(readPresenceState, () => {
-  const entry = { user_id: "u-1", display_name: "Sam", conversation_id: "c-1", at: 1000, typing: true };
+  const tracked = { user_id: "u-1", display_name: "Sam", conversation_id: "c-1", at: 1000, typing: true };
 
   it("reads every device of every person", () => {
-    const other = { ...entry, user_id: "u-2", typing: undefined };
-    expect(readPresenceState({ "u-1": [entry, { ...entry, at: 2000 }], "u-2": [other] })).toEqual([
-      entry,
-      { ...entry, at: 2000 },
+    const other = { ...tracked, user_id: "u-2", typing: undefined };
+    expect(readPresenceState({ "u-1": [tracked, { ...tracked, at: 2000 }], "u-2": [other] })).toEqual([
+      tracked,
+      { ...tracked, at: 2000 },
       { ...other, typing: false },
     ]);
   });
 
   it.each([
-    ["a name that is not text", { ...entry, display_name: 7 }],
-    ["a missing name", { ...entry, display_name: undefined }],
-    ["a conversation that is not text", { ...entry, conversation_id: {} }],
-    ["a time that is not a number", { ...entry, at: "1000" }],
-    ["a time that is not finite", { ...entry, at: Number.NaN }],
-    ["a different person from its key", { ...entry, user_id: "u-2" }],
+    ["a name that is not text", { ...tracked, display_name: 7 }],
+    ["a missing name", { ...tracked, display_name: undefined }],
+    ["a conversation that is not text", { ...tracked, conversation_id: {} }],
+    ["a time that is not a number", { ...tracked, at: "1000" }],
+    ["a time that is not finite", { ...tracked, at: Number.NaN }],
+    ["a different person from its key", { ...tracked, user_id: "u-2" }],
     ["nothing", null],
     ["text", "entry"],
   ])("drops an entry with %s and keeps the rest", (_name, bad) => {
-    expect(readPresenceState({ "u-1": [bad, entry] })).toEqual([entry]);
+    expect(readPresenceState({ "u-1": [bad, tracked] })).toEqual([tracked]);
   });
 
-  it.each([null, undefined, "x", 3, { "u-1": null }, { "u-1": entry }])("reads nothing from %j", (state) => {
+  it.each([null, undefined, "x", 3, { "u-1": null }, { "u-1": tracked }])("reads nothing from %j", (state) => {
     expect(readPresenceState(state)).toEqual([]);
   });
 });

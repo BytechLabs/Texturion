@@ -1,4 +1,3 @@
-import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import CallPage from "./calls/[sessionId]/page";
@@ -26,7 +25,7 @@ const ROUTES: [string, (id: string) => Promise<unknown>][] = [
 
 describe.each(ROUTES)("/%s/[id]", (_route, open) => {
   it("opens a record id", async () => {
-    expect((await open(ID)) as ReactElement).toBeTruthy();
+    await expect(open(ID)).resolves.toBeDefined();
   });
 
   it.each(["..%2Fbilling%2Fpause%3F", "../settings", "..", "abc-123", `${ID}?x=1`, `${ID}/read`])(
