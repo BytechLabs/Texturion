@@ -204,13 +204,13 @@ class TeamSectionTest {
         show()
         waitFor("New link".takeIf { isShown(it) } ?: "Invite link")
         press("Share a link")
-        val sheet = compose.runOnIdle { shadowOf(compose.activity).nextStartedActivity }
-            ?: run {
-                compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
-                compose.waitForIdle()
-                shadowOf(compose.activity).nextStartedActivity
-            }
-        val sent = sheet.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        var sheet: Intent? = null
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            sheet = sheet ?: shadowOf(compose.activity).nextStartedActivity
+            sheet != null
+        }
+        val sent = sheet?.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
         assertEquals("Join Plumbing on Loonext: $link", sent?.getStringExtra(Intent.EXTRA_TEXT))
         assertTrue(server.sent.first(), !server.sent.first().contains("email"))
 

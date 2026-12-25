@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -205,7 +206,10 @@ class CallDetailTest {
         show()
         openMenu()
         press("Delete call")
-        waitForText("Move to Trash")
+        // It waits to know whether a task was made from the call.
+        waitUntil {
+            compose.onAllNodes(hasText("Move to Trash") and hasClickAction() and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         press("Move to Trash")
         waitUntil { "closed" in opened }
         waitForText("Call deleted")

@@ -60,6 +60,7 @@ class NoticeGuardTest {
     }
 
     private fun deleteExceptions() = listOf(
+        undoable("features/calls/CallDetailScreen.kt", 2),
         undoable("features/calls/CallsScreen.kt", 2),
         undoable("features/tasks/Planner.kt", 2),
         undoable("features/thread/ThreadController.kt", 3),
