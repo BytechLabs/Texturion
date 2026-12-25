@@ -170,17 +170,9 @@ describe("#243 Connections copy is the same product on all three clients", () =>
   it("no sentence was left in English on a French screen", () => {
     // The failure this catches is a copy-paste: a French map that carries an
     // English value because somebody duplicated the block and translated most
-    // of it. Checked against the whole catalogue rather than a sample, and
-    // exempting only what is deliberately identical in both languages.
-    const identicalOnPurpose = new Set([
-      // A URL scheme, a placeholder, and words that are the same in Quebec
-      // French. "Pause" and "Options" are French words; "https://" is not a
-      // word at all.
-      "webhooks.urlHint",
-    ]);
+    // of it. Checked against the whole catalogue rather than a sample.
     const shared: string[] = [];
     for (const [key, english] of webMap(webhooksEn)) {
-      if (identicalOnPurpose.has(key)) continue;
       const french = webMap(webhooksFr).get(key);
       if (french === english && english.length > 12) shared.push(key);
     }

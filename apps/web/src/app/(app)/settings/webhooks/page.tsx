@@ -1,27 +1,24 @@
 "use client";
 
+import { MoreHorizontal, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  AlertTriangle,
-  Check,
-  Copy,
-  MoreHorizontal,
-  Plug,
-  Send,
-} from "lucide-react";
 
 import {
+  isWebhookEventType,
   WEBHOOK_EVENT_TYPES,
   webhookEventLabelKey,
 } from "@loonext/shared";
 import type { WebhookEventType } from "@loonext/shared";
 
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { AddAnotherButton } from "@/components/settings/add-another-button";
+import { DeveloperGuideLink } from "@/components/settings/developer-guide-link";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
-import { LoadError } from "@/components/ui/load-error";
+import { ShownOnceCard } from "@/components/settings/shown-once-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,9 +27,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
-import type { MessageKey } from "@/i18n/provider";
+import type { MessageKey, Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import {
   useCreateWebhookEndpoint,
@@ -43,206 +43,108 @@ import {
   useWebhookDeliveries,
   useWebhookEndpoints,
 } from "@/lib/api/webhooks";
-import type { WebhookEndpoint } from "@/lib/api/webhooks";
+import type { WebhookDelivery, WebhookEndpoint } from "@/lib/api/webhooks";
+import { formatTimestamp } from "@/lib/format/time";
 
 /**
- * #243 — Connections.
- *
- * ---------------------------------------------------------------------------
- * WHO THIS IS WRITTEN FOR
- *
- * Two people open this screen: the owner who was told "connect it to the
- * scheduling app", and the developer they hired. The copy is written for the
- * first — "your other apps", "address", "signing key" — because the second can
- * read anything, and the first is the one who gives up.
- *
- * ---------------------------------------------------------------------------
- * THE DESIGN DECISIONS, AND WHAT THEY COST IF REVERSED
- *
- * **The add form opens with every event already ticked.** An empty form is a
- * decision the person is not equipped to make yet — they do not know which of
- * eight events their tool needs, and eight empty boxes at the exact moment
- * somebody is trying to get started is where they stop. Subscribing to nothing
- * is also a mistake rather than a preference: the API refuses it.
- *
- * **The secret is a panel, not a toast.** It is shown once in the product's
- * whole life and a toast is dismissible by accident. It states that we cannot
- * show it again, in the same breath as showing it, because a person who learns
- * that afterwards has already lost it.
- *
- * **Rotate and Remove both confirm.** Rotation breaks a working integration the
- * instant it completes and Removal stops the flow — both are the kind of thing
- * a person does by aiming at the row below.
- *
- * **A stopped endpoint says what was LOST.** "Disabled" is a state; "everything
- * since then has been missed" is the consequence, and the consequence is what
- * makes somebody fix it.
- *
- * **The delivery log is disclosed on demand.** Most visits never open it, and
- * loading fifty rows per endpoint on every page view makes the common case pay
- * for the rare one.
- *
- * Applying: Smart Defaults, Zen of Clarity, Ethical Friction, Loss Aversion,
- * Chunking, and the no-emoji icon rule (Lucide throughout).
+ * #243 — Connections, written for the owner who was told "connect it to the
+ * scheduling app" rather than for the developer they hired.
  */
 
-/** Relative time, in the reader's own locale, without pulling a library in. */
-function useWhen() {
-  const t = useT();
-  return (iso: string | null): string => {
-    if (!iso) return "";
-    const then = new Date(iso).getTime();
-    if (!Number.isFinite(then)) return "";
-    const minutes = Math.round((then - Date.now()) / 60_000);
-    const abs = Math.abs(minutes);
-    const format = (value: number, unit: Intl.RelativeTimeFormatUnit) =>
-      new Intl.RelativeTimeFormat(t.locale, { numeric: "auto" }).format(
-        value,
-        unit,
-      );
-    if (abs < 60) return format(minutes, "minute");
-    if (abs < 60 * 24) return format(Math.round(minutes / 60), "hour");
-    return format(Math.round(minutes / (60 * 24)), "day");
-  };
-}
+const DELIVERIES_AT_FIRST = 10;
 
 type Health = "healthy" | "never" | "failing" | "paused" | "stopped";
 
-/**
- * One endpoint's state, as a single answer.
- *
- * Derived in one place rather than at each render site, because "paused by you"
- * and "we stopped sending" are the two the customer must never see confused —
- * one is their decision and the other is ours, and a screen that blames them
- * for our decision is worse than one that says nothing.
- */
-function healthOf(endpoint: WebhookEndpoint): Health {
-  if (!endpoint.active) {
-    return endpoint.disabled_reason ? "stopped" : "paused";
-  }
-  if (endpoint.consecutive_failures > 0) return "failing";
-  return endpoint.last_success_at ? "healthy" : "never";
-}
-
-const HEALTH_DOT: Record<Health, string> = {
-  healthy: "bg-emerald-500",
-  never: "bg-muted-foreground/40",
-  failing: "bg-amber-500",
-  paused: "bg-muted-foreground/40",
-  stopped: "bg-destructive",
-};
-
-const HEALTH_LABEL: Record<Health, MessageKey> = {
-  healthy: "webhooks.statusHealthy",
-  never: "webhooks.statusNeverUsed",
+const PROBLEM_LABEL: Partial<Record<Health, MessageKey>> = {
   failing: "webhooks.statusFailing",
   paused: "webhooks.statusPaused",
   stopped: "webhooks.statusStopped",
 };
 
-/** The one-time secret. Deliberately loud, and deliberately not a toast. */
-function SecretPanel({
-  secret,
-  onDone,
-}: {
-  secret: string;
-  onDone: () => void;
-}) {
-  const t = useT();
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
-      <div className="flex items-start gap-3">
-        <AlertTriangle
-          className="mt-0.5 size-4 shrink-0 text-amber-600"
-          aria-hidden
-        />
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="space-y-1">
-            <p className="text-sm font-medium">{t("webhooks.secretTitle")}</p>
-            <p className="text-sm text-muted-foreground">
-              {t("webhooks.secretBody")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="min-w-0 flex-1 overflow-x-auto rounded border bg-background px-2 py-1.5 font-mono text-xs">
-              {secret}
-            </code>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(secret);
-                setCopied(true);
-              }}
-            >
-              {copied ? (
-                <Check className="size-4" aria-hidden />
-              ) : (
-                <Copy className="size-4" aria-hidden />
-              )}
-              {copied ? t("webhooks.secretCopied") : t("webhooks.secretCopy")}
-            </Button>
-          </div>
-          <Button type="button" size="sm" onClick={onDone}>
-            {t("webhooks.secretDone")}
-          </Button>
-        </div>
-      </div>
-    </div>
+const DELIVERY_STATUS: Record<WebhookDelivery["status"], MessageKey> = {
+  pending: "webhooks.deliveryPending",
+  delivering: "webhooks.deliveryDelivering",
+  succeeded: "webhooks.deliverySucceeded",
+  failed: "webhooks.deliveryFailed",
+};
+
+/** "Paused" is the customer's decision and "stopped" is ours. */
+function healthOf(endpoint: WebhookEndpoint): Health {
+  if (!endpoint.active) return endpoint.disabled_reason ? "stopped" : "paused";
+  if (endpoint.consecutive_failures > 0) return "failing";
+  return endpoint.last_success_at ? "healthy" : "never";
+}
+
+function toastProblem(error: unknown, t: Translate) {
+  if (!(error instanceof ApiError)) {
+    toast.error(t("appShell.saveFailed"));
+    return;
+  }
+  // The API answers a refused address with the catalogue key of the reason.
+  toast.error(
+    error.message.startsWith("webhooks.") ? t(error.message as MessageKey) : error.message,
   );
 }
 
-/** The add form. Opens with everything ticked — see the header. */
-function AddForm({
-  onCancel,
+/** Adds a connection, or edits `endpoint` when there is one. */
+function ConnectionForm({
+  endpoint,
+  onClose,
   onCreated,
 }: {
-  onCancel: () => void;
+  endpoint?: WebhookEndpoint;
+  onClose: () => void;
   onCreated: (secret: string) => void;
 }) {
   const t = useT();
   const create = useCreateWebhookEndpoint();
-  const [url, setUrl] = useState("");
-  const [description, setDescription] = useState("");
-  const [events, setEvents] = useState<WebhookEventType[]>([
-    ...WEBHOOK_EVENT_TYPES,
-  ]);
+  const update = useUpdateWebhookEndpoint();
+  const wasEverything = (endpoint?.events.length ?? WEBHOOK_EVENT_TYPES.length) === WEBHOOK_EVENT_TYPES.length;
 
-  function toggle(type: WebhookEventType, on: boolean) {
-    setEvents((current) =>
-      on ? [...current, type] : current.filter((value) => value !== type),
-    );
-  }
+  const [url, setUrl] = useState(endpoint?.url ?? "");
+  const [name, setName] = useState(endpoint?.description ?? "");
+  const [sendsEverything, setSendsEverything] = useState(wasEverything);
+  const [picked, setPicked] = useState<WebhookEventType[]>(
+    wasEverything ? [] : (endpoint?.events ?? []),
+  );
 
-  async function submit() {
-    if (events.length === 0) {
-      toast.error(t("webhooks.needOneEvent"));
-      return;
-    }
+  const isSaving = create.isPending || update.isPending;
+  const canSave = url.trim() !== "" && (sendsEverything || picked.length > 0);
+
+  async function save() {
+    const input = {
+      url: url.trim(),
+      description: name.trim(),
+      events: WEBHOOK_EVENT_TYPES.filter((type) => sendsEverything || picked.includes(type)),
+    };
     try {
-      const result = await create.mutateAsync({
-        url: url.trim(),
-        events,
-        ...(description.trim() ? { description: description.trim() } : {}),
-      });
-      onCreated(result.secret_once);
+      if (!endpoint) {
+        const created = await create.mutateAsync(input);
+        onCreated(created.secret_once);
+        return;
+      }
+      const saved = await update.mutateAsync({ id: endpoint.id, ...input });
+      toast.success(
+        t(saved.endpoint.active && !endpoint.active ? "webhooks.savedAndOn" : "webhooks.saved"),
+      );
+      onClose();
     } catch (error) {
-      // The API answers with a catalogue KEY for every address rule, so the
-      // reason is said in the reader's own language rather than as "invalid
-      // URL", which tells them nothing they can act on.
-      const message =
-        error instanceof ApiError && error.message.startsWith("webhooks.")
-          ? t(error.message as MessageKey)
-          : t("appShell.saveFailed");
-      toast.error(message);
+      toastProblem(error, t);
     }
   }
 
   return (
-    <SettingsCard id="webhook-add" title={t("webhooks.addTitle")}>
-      <div className="space-y-5">
+    <SettingsCard
+      id="webhook-add"
+      title={t(endpoint ? "webhooks.editTitle" : "webhooks.addTitle")}
+    >
+      <form
+        className="space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
         <div className="space-y-2">
           <Label htmlFor="webhook-url">{t("webhooks.urlLabel")}</Label>
           <Input
@@ -253,139 +155,158 @@ function AddForm({
             inputMode="url"
             autoComplete="off"
           />
-          <p className="text-xs text-muted-foreground">
-            {t("webhooks.urlHint")}
-          </p>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="webhook-name">{t("webhooks.nameLabel")}</Label>
           <Input
             id="webhook-name"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
             placeholder={t("webhooks.namePlaceholder")}
             autoComplete="off"
           />
         </div>
 
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-medium">
-            {t("webhooks.eventsLabel")}
-          </legend>
-          <p className="text-xs text-muted-foreground">
-            {t("webhooks.eventsHint")}
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {WEBHOOK_EVENT_TYPES.map((type) => (
-              <label
-                key={type}
-                className="flex items-center gap-2 text-sm"
-                htmlFor={`webhook-event-${type}`}
-              >
-                <Checkbox
-                  id={`webhook-event-${type}`}
-                  checked={events.includes(type)}
-                  onCheckedChange={(next) => toggle(type, next === true)}
-                />
-                {t(webhookEventLabelKey(type) as MessageKey)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </div>
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="webhook-everything">{t("webhooks.sendEverything")}</Label>
+          <Switch
+            id="webhook-everything"
+            checked={sendsEverything}
+            onCheckedChange={setSendsEverything}
+          />
+        </div>
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Button
-          type="button"
-          onClick={() => void submit()}
-          disabled={create.isPending || url.trim().length === 0}
-        >
-          {create.isPending
-            ? t("webhooks.savingAction")
-            : t("webhooks.saveAction")}
-        </Button>
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          {t("webhooks.cancelAction")}
-        </Button>
-      </div>
+        {!sendsEverything && (
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-medium">{t("webhooks.eventsLabel")}</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {WEBHOOK_EVENT_TYPES.map((type) => (
+                <label
+                  key={type}
+                  className="flex items-center gap-2 text-sm"
+                  htmlFor={`webhook-event-${type}`}
+                >
+                  <Checkbox
+                    id={`webhook-event-${type}`}
+                    checked={picked.includes(type)}
+                    onCheckedChange={(next) =>
+                      setPicked((current) =>
+                        next === true
+                          ? [...current, type]
+                          : current.filter((value) => value !== type),
+                      )
+                    }
+                  />
+                  {t(webhookEventLabelKey(type) as MessageKey)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={isSaving || !canSave}>
+            {isSaving ? t("webhooks.savingAction") : t("webhooks.saveAction")}
+          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("webhooks.cancelAction")}
+          </Button>
+        </div>
+      </form>
     </SettingsCard>
   );
 }
 
-/** The delivery log, opened on demand. */
-function Deliveries({ endpointId }: { endpointId: string }) {
+function DeliveryRow({ delivery }: { delivery: WebhookDelivery }) {
   const t = useT();
-  const when = useWhen();
-  const { data, isPending } = useWebhookDeliveries(endpointId);
-
-  if (isPending) return <Skeleton className="h-24 w-full rounded-lg" />;
-  const deliveries = data?.deliveries ?? [];
-  if (deliveries.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t("webhooks.deliveriesEmpty")}
-      </p>
-    );
-  }
-
-  const STATUS: Record<string, MessageKey> = {
-    pending: "webhooks.deliveryPending",
-    delivering: "webhooks.deliveryDelivering",
-    succeeded: "webhooks.deliverySucceeded",
-    failed: "webhooks.deliveryFailed",
-  };
+  const { event_type: type, status, response_status: answer } = delivery;
+  const answered =
+    status === "succeeded" || answer === null
+      ? ""
+      : `. ${t("webhooks.deliveryAnswered", { status: answer })}`;
 
   return (
-    <ul className="divide-y rounded-lg border">
-      {deliveries.map((delivery) => (
-        <li
-          key={delivery.id}
-          className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm"
-        >
-          <span className="font-mono text-xs">{delivery.event_type}</span>
-          <span className="text-muted-foreground">
-            {t(STATUS[delivery.status] ?? "webhooks.deliveryPending")}
-            {delivery.response_status === null
-              ? ""
-              : ` · ${delivery.response_status}`}
-            {delivery.attempts > 1
-              ? ` · ${t("webhooks.deliveryAttempts", { count: delivery.attempts })}`
-              : ""}
-            {` · ${when(delivery.created_at)}`}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <li className="flex items-start justify-between gap-4 py-2.5 text-sm">
+      <div className="min-w-0">
+        <p>
+          {isWebhookEventType(type) ? t(webhookEventLabelKey(type) as MessageKey) : type}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {t(DELIVERY_STATUS[status])}
+          {answered}
+        </p>
+      </div>
+      <Timestamp at={delivery.created_at} className="shrink-0 text-xs text-muted-foreground" />
+    </li>
   );
 }
 
-function EndpointCard({ endpoint }: { endpoint: WebhookEndpoint }) {
+function Deliveries({ endpointId }: { endpointId: string }) {
   const t = useT();
-  const when = useWhen();
+  const { data, isPending, isError, refetch } = useWebhookDeliveries(endpointId);
+  const [showsAll, setShowsAll] = useState(false);
+
+  if (isError) {
+    return <LoadError variant="inline" onRetry={() => void refetch()} />;
+  }
+  if (isPending) return <Skeleton className="h-24 w-full rounded-lg" />;
+
+  const { deliveries } = data;
+  if (deliveries.length === 0) {
+    return <p className="text-sm text-muted-foreground">{t("webhooks.deliveriesEmpty")}</p>;
+  }
+  const shown = showsAll ? deliveries : deliveries.slice(0, DELIVERIES_AT_FIRST);
+  return (
+    <>
+      <ul className="divide-y divide-border-subtle">
+        {shown.map((delivery) => (
+          <DeliveryRow key={delivery.id} delivery={delivery} />
+        ))}
+      </ul>
+      {shown.length < deliveries.length && (
+        <Button type="button" variant="outline" size="sm" onClick={() => setShowsAll(true)}>
+          {t("webhooks.deliveriesMore")}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function ConnectionCard({
+  endpoint,
+  onEdit,
+  onRotated,
+}: {
+  endpoint: WebhookEndpoint;
+  onEdit: () => void;
+  onRotated: (secret: string) => void;
+}) {
+  const t = useT();
   const update = useUpdateWebhookEndpoint();
   const remove = useDeleteWebhookEndpoint();
   const rotate = useRotateWebhookSecret();
   const test = useTestWebhookEndpoint();
 
-  const [showDeliveries, setShowDeliveries] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmRotate, setConfirmRotate] = useState(false);
-  const [rotated, setRotated] = useState<string | null>(null);
+  const [showsDeliveries, setShowsDeliveries] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [isRotating, setIsRotating] = useState(false);
 
   const health = healthOf(endpoint);
+  const problem = PROBLEM_LABEL[health];
+  const name = endpoint.description ?? endpoint.url;
+  const onError = (error: unknown) => toastProblem(error, t);
 
-  async function runTest() {
-    const result = await test.mutateAsync(endpoint.id);
-    if (result.ok) {
-      toast.success(t("webhooks.testOk"));
-    } else if (result.reason === "timeout") {
-      toast.error(t("webhooks.testTimeout"));
-    } else if (result.reason === "unreachable" || result.status === null) {
-      toast.error(t("webhooks.testUnreachable"));
-    } else {
-      toast.error(t("webhooks.testRefused", { status: result.status }));
-    }
+  function runTest() {
+    test.mutate(endpoint.id, {
+      onError,
+      onSuccess: ({ ok, reason, status }) => {
+        if (ok) toast.success(t("webhooks.testOk"));
+        else if (reason === "timeout") toast.error(t("webhooks.testTimeout"));
+        else if (status === null) toast.error(t("webhooks.testUnreachable"));
+        else toast.error(t("webhooks.testRefused", { status }));
+      },
+    });
   }
 
   return (
@@ -393,35 +314,27 @@ function EndpointCard({ endpoint }: { endpoint: WebhookEndpoint }) {
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            {endpoint.description && (
-              <p className="text-sm font-medium">{endpoint.description}</p>
-            )}
-            <p className="break-all font-mono text-xs text-muted-foreground">
-              {endpoint.url}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <span
-                  className={`size-2 rounded-full ${HEALTH_DOT[health]}`}
-                  aria-hidden
-                />
-                {t(HEALTH_LABEL[health])}
-              </span>
-              <span aria-hidden>·</span>
-              <span>
-                {t("webhooks.eventsCount", { count: endpoint.events.length })}
-              </span>
-              {health === "healthy" && endpoint.last_success_at && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>
-                    {t("webhooks.lastSuccess", {
-                      when: when(endpoint.last_success_at),
-                    })}
-                  </span>
-                </>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="break-all text-sm font-medium">{name}</h2>
+              {problem && (
+                <Badge variant={health === "stopped" ? "destructive" : "secondary"}>
+                  {t(problem)}
+                </Badge>
               )}
             </div>
+            {endpoint.description && (
+              <p className="break-all font-mono text-xs text-muted-foreground">{endpoint.url}</p>
+            )}
+            {health === "healthy" && endpoint.last_success_at && (
+              <p className="text-xs text-muted-foreground">
+                {t("webhooks.lastSuccess", {
+                  when: formatTimestamp(endpoint.last_success_at, { t }),
+                })}
+              </p>
+            )}
+            {health === "never" && (
+              <p className="text-xs text-muted-foreground">{t("webhooks.statusNeverUsed")}</p>
+            )}
           </div>
 
           <DropdownMenu>
@@ -430,108 +343,110 @@ function EndpointCard({ endpoint }: { endpoint: WebhookEndpoint }) {
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={endpoint.description ?? endpoint.url}
+                className="-mt-2 -mr-2"
+                aria-label={t("recordMenu.moreActionsFor", { name })}
               >
                 <MoreHorizontal className="size-4" aria-hidden />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => setShowDeliveries((open) => !open)}
-              >
+              <DropdownMenuItem onSelect={() => setShowsDeliveries(true)}>
                 {t("webhooks.deliveriesAction")}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  update.mutate({ id: endpoint.id, active: !endpoint.active })
-                }
-              >
-                {endpoint.active
-                  ? t("webhooks.pauseAction")
-                  : t("webhooks.resumeAction")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setConfirmRotate(true)}>
+              {endpoint.active && (
+                <DropdownMenuItem
+                  onSelect={() => update.mutate({ id: endpoint.id, active: false }, { onError })}
+                >
+                  {t("webhooks.pauseAction")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => setIsRotating(true)}>
                 {t("webhooks.rotateAction")}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setConfirmDelete(true)}
-              >
+              <DropdownMenuItem variant="destructive" onSelect={() => setIsRemoving(true)}>
                 {t("webhooks.deleteAction")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
 
-        {/* What it COST, not what state it is in. */}
-        {health === "stopped" && (
-          <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
-            {t("webhooks.stoppedBody")}
-          </p>
-        )}
-        {health === "failing" && (
+        {(health === "stopped" || health === "failing") && (
           <p className="text-sm text-muted-foreground">
-            {t("webhooks.failingBody", {
-              count: endpoint.consecutive_failures,
-            })}
+            {t(health === "stopped" ? "webhooks.stoppedBody" : "webhooks.failingBody")}
           </p>
-        )}
-
-        {rotated && (
-          <SecretPanel secret={rotated} onDone={() => setRotated(null)} />
         )}
 
         <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={onEdit}>
+            {t("webhooks.editAction")}
+          </Button>
+          {!endpoint.active && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => update.mutate({ id: endpoint.id, active: true }, { onError })}
+              disabled={update.isPending}
+            >
+              {t("webhooks.resumeAction")}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => void runTest()}
+            onClick={runTest}
             disabled={test.isPending}
           >
             <Send className="size-4" aria-hidden />
-            {test.isPending
-              ? t("webhooks.testSending")
-              : t("webhooks.testAction")}
+            {test.isPending ? t("webhooks.testSending") : t("webhooks.testAction")}
           </Button>
         </div>
 
-        {showDeliveries && (
+        {showsDeliveries && (
           <div className="space-y-2">
-            <p className="text-sm font-medium">
-              {t("webhooks.deliveriesTitle")}
-            </p>
+            <div className="flex items-center justify-between gap-4">
+              <h3 className="text-sm font-medium">{t("webhooks.deliveriesTitle")}</h3>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowsDeliveries(false)}
+              >
+                {t("webhooks.deliveriesHide")}
+              </Button>
+            </div>
             <Deliveries endpointId={endpoint.id} />
           </div>
         )}
       </div>
 
-      {/* Ethical Friction: both of these break something that is working. */}
       <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
+        open={isRemoving}
+        onOpenChange={setIsRemoving}
         title={t("webhooks.deleteTitle")}
         description={t("webhooks.deleteBody", { url: endpoint.url })}
         cancelLabel={t("webhooks.keepIt")}
         confirmLabel={t("webhooks.deleteConfirm")}
         onConfirm={() => {
-          remove.mutate(endpoint.id);
-          setConfirmDelete(false);
+          remove.mutate(endpoint.id, { onError });
+          setIsRemoving(false);
         }}
       />
 
       <ConfirmDialog
-        open={confirmRotate}
-        onOpenChange={setConfirmRotate}
+        open={isRotating}
+        onOpenChange={setIsRotating}
         tone="default"
         title={t("webhooks.rotateTitle")}
         description={t("webhooks.rotateBody")}
         cancelLabel={t("webhooks.cancelAction")}
         confirmLabel={t("webhooks.rotateConfirm")}
         onConfirm={() => {
-          setConfirmRotate(false);
+          setIsRotating(false);
           rotate.mutate(endpoint.id, {
-            onSuccess: (result) => setRotated(result.secret_once),
+            onError,
+            onSuccess: (result) => onRotated(result.secret_once),
           });
         }}
       />
@@ -541,81 +456,83 @@ function EndpointCard({ endpoint }: { endpoint: WebhookEndpoint }) {
 
 export default function WebhooksPage() {
   const t = useT();
-  const { data, isPending, isError, refetch } = useWebhookEndpoints();
-  const [adding, setAdding] = useState(false);
-  const [minted, setMinted] = useState<string | null>(null);
+  const { data, isError, isPending, refetch } = useWebhookEndpoints();
+  // One form at a time: the id of the connection being edited, or "new".
+  const [openForm, setOpenForm] = useState<string | null>(null);
+  const [newSecret, setNewSecret] = useState<string | null>(null);
 
   const endpoints = data?.endpoints ?? [];
   const cap = data?.cap ?? 0;
-  const atCap = endpoints.length >= cap && cap > 0;
+  const isAtCap = endpoints.length >= cap && cap > 0;
+
+  const form = (endpoint?: WebhookEndpoint) => (
+    <ConnectionForm
+      key={endpoint?.id ?? "new"}
+      endpoint={endpoint}
+      onClose={() => setOpenForm(null)}
+      onCreated={(secret) => {
+        setOpenForm(null);
+        setNewSecret(secret);
+      }}
+    />
+  );
 
   return (
     <SettingsPage title={t("webhooks.title")} description={t("webhooks.intro")}>
       {isError ? (
-        <LoadError
-          message={t("webhooks.loadFailed")}
-          onRetry={() => void refetch()}
-        />
+        <LoadError message={t("webhooks.loadFailed")} onRetry={() => void refetch()} />
       ) : (isPending ? (
         <Skeleton className="h-40 w-full rounded-lg" />
       ) : (
         <div className="space-y-4">
-          {minted && (
-            <SecretPanel secret={minted} onDone={() => setMinted(null)} />
+          {newSecret && (
+            <ShownOnceCard
+              title={t("webhooks.secretTitle")}
+              body={t("webhooks.secretBody")}
+              secret={newSecret}
+              copyLabel={t("webhooks.secretCopy")}
+              copiedLabel={t("webhooks.secretCopied")}
+              doneLabel={t("webhooks.secretDone")}
+              onDone={() => setNewSecret(null)}
+            />
           )}
 
-          {endpoints.length === 0 && !adding ? (
+          {endpoints.map((endpoint) =>
+            openForm === endpoint.id ? (
+              form(endpoint)
+            ) : (
+              <ConnectionCard
+                key={endpoint.id}
+                endpoint={endpoint}
+                onEdit={() => setOpenForm(endpoint.id)}
+                onRotated={setNewSecret}
+              />
+            ),
+          )}
+
+          {openForm === "new" && form()}
+          {openForm !== "new" && endpoints.length === 0 && (
             <SettingsCard>
-              <div className="flex flex-col items-start gap-3">
-                <Plug className="size-5 text-muted-foreground" aria-hidden />
+              <div className="space-y-4">
                 <div className="space-y-1">
-                  <p className="text-sm font-medium">{t("webhooks.empty")}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {t("webhooks.emptyBody")}
-                  </p>
+                  <h2 className="text-sm font-medium">{t("webhooks.empty")}</h2>
+                  <p className="text-sm text-muted-foreground">{t("webhooks.emptyBody")}</p>
                 </div>
-                <Button type="button" onClick={() => setAdding(true)}>
+                <Button type="button" onClick={() => setOpenForm("new")}>
                   {t("webhooks.addAction")}
                 </Button>
               </div>
             </SettingsCard>
-          ) : (
-            <>
-              {endpoints.map((endpoint) => (
-                <EndpointCard key={endpoint.id} endpoint={endpoint} />
-              ))}
-
-              {adding ? (
-                <AddForm
-                  onCancel={() => setAdding(false)}
-                  onCreated={(secret) => {
-                    setAdding(false);
-                    setMinted(secret);
-                  }}
-                />
-              ) : (
-                <div className="space-y-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setAdding(true)}
-                    disabled={atCap}
-                  >
-                    {t("webhooks.addAction")}
-                  </Button>
-                  {atCap && (
-                    <p className="text-sm text-muted-foreground">
-                      {t("webhooks.capReached", { count: cap })}
-                    </p>
-                  )}
-                </div>
-              )}
-            </>
+          )}
+          {openForm === null && endpoints.length > 0 && (
+            <AddAnotherButton
+              label={t("webhooks.addAction")}
+              limitMessage={isAtCap ? t("webhooks.capReached", { count: cap }) : null}
+              onClick={() => setOpenForm("new")}
+            />
           )}
 
-          <p className="text-xs text-muted-foreground">
-            {t("webhooks.developerNote")}
-          </p>
+          <DeveloperGuideLink />
         </div>
       ))}
     </SettingsPage>

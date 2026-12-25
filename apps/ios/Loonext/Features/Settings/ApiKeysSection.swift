@@ -1,136 +1,7 @@
 import SwiftUI
 
-/// #243 — API keys. Parity with the web's /settings/api-keys and Android's
-/// `ApiKeysSection.kt`.
-///
-/// # Why the defaults here invert the ones next door
-///
-/// Connections opens its form with every event ticked, because subscribing to
-/// nothing is a mistake and eight empty boxes is where somebody gives up.
-///
-/// This form opens with only the READ scopes ticked, and that is the same
-/// principle reaching the opposite answer: a Smart Default is only smart when
-/// being wrong about it is cheap. Being wrong about which events you receive
-/// costs a redundant webhook. Being wrong about what a key can do costs
-/// whatever the key can do. It is still a default rather than an empty form —
-/// reading is what a first integration does.
-///
-/// # The rest
-///
-/// - **"Last used" is the headline, not the creation date.** The question this
-///   screen exists to answer is "can I safely switch this off", and that is
-///   the only fact that answers it. It is repeated inside the confirmation
-///   when the answer is "yes, recently". *Applying: Loss Aversion.*
-/// - **Revoked keys stay in the list.** "What did we turn off, and when" is an
-///   incident question a hiding list cannot answer.
-/// - **The token is a card that stays on screen, not a toast.** It exists once
-///   in the product's whole life, and on a phone a toast is gone in four
-///   seconds — usually while the person is switching to the app they meant to
-///   paste it into.
-/// - **Revoking confirms.** It breaks a live integration and cannot be undone.
-///   *Applying: Ethical Friction.*
-@MainActor
-struct ApiKeysSectionView: View {
-    let scope: SettingsScope
-
-    @State private var loaded = false
-    @State private var failed: String?
-    @State private var apiKeys: [ApiKey] = []
-    @State private var cap = 0
-    @State private var live = 0
-    @State private var creating = false
-    @State private var minted: String?
-
-    @Environment(\.appLocale) private var appLocale
-
-    private var atCap: Bool { cap > 0 && live >= cap }
-
-    private func words(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(words("apiKeys.intro"))
-                .font(.golos(13))
-                .foregroundStyle(.secondary)
-
-            if let minted {
-                ApiTokenCard(token: minted) { self.minted = nil }
-            }
-
-            if let failed {
-                LoadError(message: failed, variant: .card) { Task { await load() } }
-            } else if !loaded {
-                ListSkeleton(rows: 2, lines: 2, inset: 0)
-            } else if apiKeys.isEmpty && !creating {
-                SettingsCard(title: words("apiKeys.empty")) {
-                    Text(words("apiKeys.emptyBody"))
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                    Button(words("apiKeys.createAction")) { creating = true }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                }
-            } else {
-                ForEach(apiKeys) { key in
-                    ApiKeyCard(scope: scope, apiKey: key, onChanged: { Task { await load() } })
-                }
-
-                if creating {
-                    CreateApiKeyCard(
-                        scope: scope,
-                        onCancel: { creating = false },
-                        onCreated: { token in
-                            creating = false
-                            minted = token
-                            Task { await load() }
-                        }
-                    )
-                } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Button(words("apiKeys.createAction")) { creating = true }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                            .disabled(atCap)
-                        if atCap {
-                            Text(
-                                AppStrings.translate(
-                                    appLocale,
-                                    "apiKeys.capReached",
-                                    ["count": "\(cap)"]
-                                )
-                            )
-                            .font(.golos(12))
-                            .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-
-            Text(words("apiKeys.developerNote"))
-                .font(.golos(12))
-                .foregroundStyle(.secondary)
-        }
-        .task { await load() }
-    }
-
-    private func load() async {
-        do {
-            let list = try await scope.repo.apiKeys(scope.companyId)
-            apiKeys = list.keys
-            cap = list.cap
-            live = list.live
-            failed = nil
-            loaded = true
-        } catch {
-            if loaded { scope.showMessage(error.userMessage) } else { failed = error.userMessage }
-        }
-    }
-}
-
-/// The seven scopes, in the order the API promises them.
-let apiKeyScopeOrder = [
+/// Everything a key can be allowed to do, in the server's order.
+private let apiKeyScopes = [
     "conversations:read",
     "messages:read",
     "messages:send",
@@ -138,76 +9,127 @@ let apiKeyScopeOrder = [
     "contacts:write",
     "tasks:read",
     "tasks:write",
+    "webhooks:manage",
 ]
 
-/// The safe half, and what a first integration actually needs.
-let apiKeyDefaultScopes = Set(apiKeyScopeOrder.filter { $0.hasSuffix(":read") })
+/// Reading only: what a key can do should be chosen, and most apps only read.
+private let defaultScopes = Set(apiKeyScopes.filter { $0.hasSuffix(":read") })
 
-/// The catalogue key for a scope's human sentence. Mirrors the shared rule.
-func apiKeyScopeLabelKeyLocal(_ scope: String) -> String {
-    var camel = ""
-    var upperNext = false
-    for character in scope {
-        if character == ":" {
-            upperNext = true
-        } else if upperNext {
-            camel.append(Character(character.uppercased()))
-            upperNext = false
-        } else {
-            camel.append(character)
-        }
-    }
-    return "apiKeys.scope.\(camel)"
+/// Mirrors `apiKeyScopeLabelKey` in packages/shared.
+private func scopeLabelKey(_ scope: String) -> String {
+    let parts = scope.split(separator: ":")
+    return "apiKeys.scope.\(parts[0])\(parts.dropFirst().map(\.capitalized).joined())"
 }
 
+/// #243 — API keys. Parity with the web's /settings/api-keys and Android's `ApiKeysSection.kt`.
+/// "Last used" is the fact each card leads with, because the question here is whether a key can
+/// be switched off safely.
 @MainActor
-private struct ApiTokenCard: View {
-    let token: String
-    let onDone: () -> Void
+struct ApiKeysSectionView: View {
+    let scope: SettingsScope
 
-    @State private var copied = false
+    @State private var list: ApiKeyList?
+    @State private var failed: String?
+    @State private var isCreating = false
+    @State private var newToken: String?
+
     @Environment(\.appLocale) private var appLocale
+
+    private func words(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
 
     var body: some View {
-        SettingsCard(title: AppStrings.translate(appLocale, "apiKeys.tokenTitle")) {
-            Text(AppStrings.translate(appLocale, "apiKeys.tokenBody"))
-                .font(.golos(13))
-                .foregroundStyle(.secondary)
-            Text(token)
-                .font(.caption.monospaced())
-                .textSelection(.enabled)
-            HStack(spacing: 8) {
-                Button(
-                    AppStrings.translate(
-                        appLocale,
-                        copied ? "apiKeys.tokenCopied" : "apiKeys.tokenCopy"
-                    )
-                ) {
-                    UIPasteboard.general.string = token
-                    copied = true
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                Button(AppStrings.translate(appLocale, "apiKeys.tokenDone"), action: onDone)
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
+        VStack(alignment: .leading, spacing: 0) {
+            ReadOnlyLine(words("apiKeys.intro"))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
+
+            if let newToken {
+                ShownOnceCard(
+                    title: words("apiKeys.tokenTitle"),
+                    explanation: words("apiKeys.tokenBody"),
+                    secret: newToken,
+                    copyLabel: words("apiKeys.tokenCopy"),
+                    copiedLabel: words("apiKeys.tokenCopied"),
+                    doneLabel: words("apiKeys.tokenDone")
+                ) { self.newToken = nil }
             }
+
+            if let list {
+                keys(list)
+            } else if let failed {
+                LoadError(message: failed, variant: .card) { Task { await load() } }
+            } else {
+                ListSkeleton(rows: 2, lines: 2, inset: 16)
+            }
+
+            DeveloperGuideButton()
+        }
+        .task { await load() }
+    }
+
+    @ViewBuilder
+    private func keys(_ list: ApiKeyList) -> some View {
+        let live = list.keys.filter { $0.revoked_at == nil }
+        let switchedOff = list.keys.filter { $0.revoked_at != nil }
+
+        ForEach(live) { key in
+            ApiKeyCard(scope: scope, apiKey: key) { Task { await load() } }
+        }
+
+        if isCreating {
+            CreateApiKeyCard(
+                scope: scope,
+                onCancel: { isCreating = false },
+                onCreated: { token in
+                    isCreating = false
+                    newToken = token
+                    Task { await load() }
+                }
+            )
+        } else if live.isEmpty {
+            SettingsCard(title: words("apiKeys.empty")) {
+                Button(words("apiKeys.createAction")) { isCreating = true }
+                    .buttonStyle(.secondary)
+            }
+        } else {
+            AddAnotherButton(
+                label: words("apiKeys.createAction"),
+                limit: list.cap > 0 && live.count >= list.cap
+                    ? AppStrings.translate(appLocale, "apiKeys.capReached", ["count": "\(list.cap)"])
+                    : nil
+            ) { isCreating = true }
+        }
+
+        if !switchedOff.isEmpty { SwitchedOffKeysCard(keys: switchedOff) }
+    }
+
+    private func load() async {
+        do {
+            list = try await scope.repo.apiKeys(scope.companyId)
+            failed = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            if list == nil { failed = error.userMessage } else { scope.showMessage(error.userMessage) }
         }
     }
 }
 
 @MainActor
-private struct CreateApiKeyCard: View {
+struct CreateApiKeyCard: View {
     let scope: SettingsScope
     let onCancel: () -> Void
-    let onCreated: (String) -> Void
+    let onCreated: (_ token: String) -> Void
 
     @State private var name = ""
-    /// Smart Defaults, inverted. See the file header.
-    @State private var scopes = apiKeyDefaultScopes
-    @State private var saving = false
+    @State private var picked = defaultScopes
+    @State private var isSaving = false
 
     @Environment(\.appLocale) private var appLocale
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
 
     private func words(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
@@ -215,67 +137,60 @@ private struct CreateApiKeyCard: View {
 
     var body: some View {
         SettingsCard(title: words("apiKeys.createTitle"), anchor: "api-key-create") {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(words("apiKeys.nameLabel")).font(.golos(12, weight: .medium))
+            VStack(alignment: .leading, spacing: 14) {
                 TextField(words("apiKeys.namePlaceholder"), text: $name)
-                    .textFieldStyle(.roundedBorder)
-            }
+                    .fieldBox(words("apiKeys.nameLabel"))
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(words("apiKeys.scopesLabel")).font(.golos(12, weight: .medium))
-                Text(words("apiKeys.scopesHint"))
-                    .font(.golos(11))
-                    .foregroundStyle(.secondary)
-                ForEach(apiKeyScopeOrder, id: \.self) { scopeName in
-                    Toggle(
-                        words(apiKeyScopeLabelKeyLocal(scopeName)),
-                        isOn: Binding(
-                            get: { scopes.contains(scopeName) },
-                            set: { on in
-                                if on { scopes.insert(scopeName) } else { scopes.remove(scopeName) }
-                            }
-                        )
-                    )
-                    .font(.golos(13))
+                VStack(alignment: .leading, spacing: 0) {
+                    FieldLabel(words("apiKeys.scopesLabel"))
+                    ReadOnlyLine(words("apiKeys.scopesHint"))
+                        .padding(.vertical, 4)
+                    ForEach(apiKeyScopes, id: \.self) { key in
+                        LabeledToggleRow(label: words(scopeLabelKey(key)), isOn: picked.contains(key)) { isOn in
+                            if isOn { picked.insert(key) } else { picked.remove(key) }
+                        }
+                    }
                 }
-            }
 
-            HStack(spacing: 8) {
-                Button(words(saving ? "apiKeys.savingAction" : "apiKeys.saveAction")) {
-                    Task { await save() }
+                HStack(spacing: 8) {
+                    Button(words(isSaving ? "apiKeys.savingAction" : "apiKeys.saveAction")) {
+                        Task { await save() }
+                    }
+                    .buttonStyle(.filled)
+                    .disabled(isSaving || trimmedName.isEmpty || picked.isEmpty)
+                    Button(words("apiKeys.cancelAction"), action: onCancel)
+                        .buttonStyle(.secondary)
                 }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                Button(words("apiKeys.cancelAction"), action: onCancel)
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
             }
         }
     }
 
     private func save() async {
-        guard !scopes.isEmpty else {
-            scope.showMessage(words("apiKeys.needOneScope"))
-            return
-        }
-        saving = true
-        defer { saving = false }
+        isSaving = true
+        defer { isSaving = false }
         do {
-            let minted = try await scope.repo.createApiKey(
+            let created = try await scope.repo.createApiKey(
                 scope.companyId,
-                body: CreateApiKeyBody(
-                    name: name.trimmingCharacters(in: .whitespaces),
-                    // Ordered by the promise, not by tap order, so two
-                    // workspaces that picked the same scopes store the same
-                    // list.
-                    scopes: apiKeyScopeOrder.filter { scopes.contains($0) }
-                )
+                body: CreateApiKeyBody(name: trimmedName, scopes: apiKeyScopes.filter { picked.contains($0) })
             )
-            onCreated(minted.token_once)
+            onCreated(created.token_once)
         } catch {
             scope.showMessage(error.userMessage)
         }
+    }
+}
+
+private struct TokenPrefix: View {
+    let prefix: String
+
+    init(_ prefix: String) {
+        self.prefix = prefix
+    }
+
+    var body: some View {
+        Text("\(prefix)…")
+            .font(.caption.monospaced())
+            .foregroundStyle(BrandColor.muted600)
     }
 }
 
@@ -283,97 +198,96 @@ private struct CreateApiKeyCard: View {
 private struct ApiKeyCard: View {
     let scope: SettingsScope
     let apiKey: ApiKey
-    let onChanged: () -> Void
+    let onSwitchedOff: () -> Void
 
-    @State private var confirming = false
+    @State private var isConfirming = false
     @Environment(\.appLocale) private var appLocale
 
     private func words(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
     }
 
-    private var revoked: Bool { apiKey.revoked_at != nil }
-
     var body: some View {
         SettingsCard(title: apiKey.name) {
-            Text("\(apiKey.token_prefix)…")
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-
-            Text(statusLine.visible)
-                .spokenAs(statusLine)
-                .font(.golos(12))
-                .foregroundStyle(.secondary)
-
-            Divider()
-            ForEach(apiKey.scopes, id: \.self) { scopeName in
-                Text(words(apiKeyScopeLabelKeyLocal(scopeName)))
-                    .font(.golos(12))
-                    .foregroundStyle(.secondary)
-            }
-
-            if !revoked {
-                Button(words("apiKeys.revokeAction"), role: .destructive) {
-                    confirming = true
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    TokenPrefix(apiKey.token_prefix)
+                    ReadOnlyLine(usage.visible).spokenAs(usage)
                 }
-                .buttonStyle(.secondary(BrandColor.destructive))
-                .controlSize(.small)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(apiKey.scopes, id: \.self) { key in
+                        Text(words(scopeLabelKey(key)))
+                            .font(.golos(14))
+                            .foregroundStyle(BrandColor.ink)
+                    }
+                }
+                Button(words("apiKeys.revokeAction"), role: .destructive) { isConfirming = true }
+                    .buttonStyle(.secondary(BrandColor.destructive))
+                    .controlSize(.small)
             }
         }
-        // Ethical Friction: this breaks a live integration and cannot be undone.
         .confirmDialog(
             words("apiKeys.revokeTitle"),
-            isPresented: $confirming,
-            message: confirmBody.visible,
-            messageSpoken: confirmBody.spoken,
+            isPresented: $isConfirming,
+            message: consequence.visible,
+            messageSpoken: consequence.spoken,
             confirmLabel: words("apiKeys.revokeConfirm"),
             cancelLabel: words("apiKeys.keepIt")
         ) {
-            Task { await revoke() }
+            Task { await switchOff() }
         }
     }
 
-    private var statusLine: TimedText {
+    private var usage: TimedText {
         timedText(locale: appLocale) { time in
-            if let revokedAt = apiKey.revoked_at {
-                return AppStrings.translate(
-                    appLocale,
-                    "apiKeys.revokedOn",
-                    ["when": time(revokedAt)]
-                )
-            }
-            if let usedAt = apiKey.last_used_at {
-                return AppStrings.translate(
-                    appLocale,
-                    "apiKeys.lastUsed",
-                    ["when": time(usedAt)]
-                )
-            }
-            return words("apiKeys.neverUsed")
+            guard let at = apiKey.last_used_at else { return words("apiKeys.neverUsed") }
+            return AppStrings.translate(appLocale, "apiKeys.lastUsed", ["when": time(at)])
         }
     }
 
-    private var confirmBody: TimedText {
+    private var consequence: TimedText {
         timedText(locale: appLocale) { time in
-            var out = words("apiKeys.revokeBody")
-            if let usedAt = apiKey.last_used_at {
-                out += " "
-                out += AppStrings.translate(
-                    appLocale,
-                    "apiKeys.revokeUsedWarning",
-                    ["when": time(usedAt)]
-                )
-            }
-            return out
+            let explanation = words("apiKeys.revokeBody")
+            guard let at = apiKey.last_used_at else { return explanation }
+            return explanation + " "
+                + AppStrings.translate(appLocale, "apiKeys.revokeUsedWarning", ["when": time(at)])
         }
     }
 
-    private func revoke() async {
+    private func switchOff() async {
         do {
             try await scope.repo.revokeApiKey(scope.companyId, id: apiKey.id)
-            onChanged()
+            onSwitchedOff()
         } catch {
             scope.showMessage(error.userMessage)
+        }
+    }
+}
+
+/// Kept, because "what did we switch off, and when" gets asked after a leak.
+private struct SwitchedOffKeysCard: View {
+    let keys: [ApiKey]
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        SettingsCard(title: AppStrings.translate(appLocale, "apiKeys.revoked")) {
+            ForEach(keys) { key in
+                if key.id != keys.first?.id { RowDivider() }
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(key.name)
+                            .font(.golos(14))
+                            .foregroundStyle(BrandColor.ink)
+                        TokenPrefix(key.token_prefix)
+                    }
+                    Spacer(minLength: 0)
+                    if let at = key.revoked_at {
+                        ReadOnlyLine(relativeTime(at)).exactTime(at)
+                    }
+                }
+                .padding(.vertical, 10)
+            }
         }
     }
 }

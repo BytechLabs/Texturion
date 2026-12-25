@@ -22,54 +22,41 @@ enum ApiKeysStrings {
             "apiKeys.navApiKeysDesc": "Let another app read or update this workspace",
             "apiKeys.title": "API keys",
             "apiKeys.intro":
-                "A key lets another app work with this workspace on your behalf — read your "
-                + "customers, add tasks, or send a text. You choose what each key can do, and "
-                + "you can switch one off at any time.",
-            "apiKeys.developerNote": "Your developer will know what to do with this.",
+                "Let another app read or update this workspace. Give each app its own "
+                + "key, so you can switch one off without stopping the others.",
             "apiKeys.empty": "No keys yet.",
-            "apiKeys.emptyBody":
-                "Create one when an app needs access. Give each app its own, so turning one "
-                + "off doesn't affect the others.",
             "apiKeys.createAction": "Create a key",
             "apiKeys.capReached":
                 "You've reached the limit of {count} active keys. Switch one off to create "
                 + "another.",
             "apiKeys.loadFailed": "Couldn't load your keys. Try again.",
-            "apiKeys.scopesCount": "Can do {count} things",
             "apiKeys.lastUsed": "Last used {when}",
             "apiKeys.neverUsed": "Never used",
-            "apiKeys.createdOn": "Created {when}",
             "apiKeys.revoked": "Switched off",
-            "apiKeys.revokedOn": "Switched off {when}",
-            "apiKeys.expires": "Stops working {when}",
             "apiKeys.createTitle": "Create a key",
             "apiKeys.nameLabel": "What is this key for?",
             "apiKeys.namePlaceholder": "Scheduling tool",
             "apiKeys.scopesLabel": "What should it be able to do?",
             "apiKeys.scopesHint":
-                "Only reading is turned on to start with. Turn on anything else it actually "
-                + "needs, and nothing it doesn't — if this key ever leaks, this list is "
-                + "exactly what somebody else could do.",
-            "apiKeys.needOneScope": "Pick at least one thing this key can do.",
+                "Reading is on to start with. Turn on only what the app needs: anyone who "
+                + "gets hold of the key can do everything that's turned on.",
             "apiKeys.saveAction": "Create key",
             "apiKeys.savingAction": "Creating…",
             "apiKeys.cancelAction": "Cancel",
             "apiKeys.tokenTitle": "Copy your key now",
             "apiKeys.tokenBody":
-                "This is the only time we can show it to you. Paste it into the other app "
-                + "before you close this. If you lose it, switch this key off and create "
-                + "another — there's no way to look it up later.",
+                "We can only show it once. Paste it into the other app before you close "
+                + "this. If you lose it, switch this key off and create another.",
             "apiKeys.tokenCopy": "Copy",
             "apiKeys.tokenCopied": "Copied",
             "apiKeys.tokenDone": "I've saved it",
             "apiKeys.revokeAction": "Switch off",
             "apiKeys.revokeTitle": "Switch off this key?",
             "apiKeys.revokeBody":
-                "Whatever is using it stops working immediately, and there is no way to "
-                + "turn it back on — you'd create a new key and update the other app.",
+                "Whatever uses it stops working right away. A key can't be turned back "
+                + "on, so you would create a new one and update the other app.",
             "apiKeys.revokeUsedWarning":
-                "This key was used {when}, so something is almost certainly still relying "
-                + "on it.",
+                "It was last used {when}, so an app probably still needs it.",
             "apiKeys.revokeConfirm": "Switch it off",
             "apiKeys.keepIt": "Keep it",
             "apiKeys.scope.conversationsRead": "See conversations",
@@ -79,6 +66,7 @@ enum ApiKeysStrings {
             "apiKeys.scope.contactsWrite": "Add and update customers",
             "apiKeys.scope.tasksRead": "See tasks",
             "apiKeys.scope.tasksWrite": "Add and update tasks",
+            "apiKeys.scope.webhooksManage": "Set up its own connections",
         ],
         frCA: [
             "apiKeys.navApiKeys": "Clés API",
@@ -86,57 +74,45 @@ enum ApiKeysStrings {
                 "Permettez à une autre application de lire ou modifier cet espace",
             "apiKeys.title": "Clés API",
             "apiKeys.intro":
-                "Une clé permet à une autre application de travailler avec cet espace en "
-                + "votre nom — consulter vos clients, ajouter des tâches, ou envoyer un "
-                + "message. Vous choisissez ce que chaque clé peut faire, et vous pouvez en "
-                + "désactiver une à tout moment.",
-            "apiKeys.developerNote": "Votre développeur saura quoi en faire.",
+                "Permettez à une autre application de lire ou modifier cet espace. Donnez "
+                + "à chaque application sa propre clé, pour pouvoir en désactiver une sans "
+                + "arrêter les autres.",
             "apiKeys.empty": "Aucune clé pour l'instant.",
-            "apiKeys.emptyBody":
-                "Créez-en une quand une application a besoin d'accès. Donnez-lui la sienne, "
-                + "pour qu'en désactiver une n'affecte pas les autres.",
             "apiKeys.createAction": "Créer une clé",
             "apiKeys.capReached":
                 "Vous avez atteint la limite de {count} clés actives. Désactivez-en une "
                 + "pour en créer une autre.",
             "apiKeys.loadFailed": "Impossible de charger vos clés. Réessayez.",
-            "apiKeys.scopesCount": "Peut faire {count} choses",
             "apiKeys.lastUsed": "Dernière utilisation {when}",
             "apiKeys.neverUsed": "Jamais utilisée",
-            "apiKeys.createdOn": "Créée {when}",
-            "apiKeys.revoked": "Désactivée",
-            "apiKeys.revokedOn": "Désactivée {when}",
-            "apiKeys.expires": "Cesse de fonctionner {when}",
+            "apiKeys.revoked": "Désactivées",
             "apiKeys.createTitle": "Créer une clé",
             "apiKeys.nameLabel": "À quoi sert cette clé ?",
             "apiKeys.namePlaceholder": "Outil de planification",
             "apiKeys.scopesLabel": "Qu'est-ce qu'elle devrait pouvoir faire ?",
             "apiKeys.scopesHint":
-                "Seule la lecture est activée au départ. Activez ce dont elle a vraiment "
-                + "besoin, et rien d'autre — si cette clé est un jour dévoilée, cette liste "
-                + "est exactement ce que quelqu'un d'autre pourrait faire.",
-            "apiKeys.needOneScope": "Choisissez au moins une chose que cette clé peut faire.",
+                "La lecture est activée au départ. N'activez que ce dont l'application a "
+                + "besoin : quiconque obtient la clé peut faire tout ce qui est activé.",
             "apiKeys.saveAction": "Créer la clé",
             "apiKeys.savingAction": "Création…",
             "apiKeys.cancelAction": "Annuler",
             "apiKeys.tokenTitle": "Copiez votre clé maintenant",
             "apiKeys.tokenBody":
-                "C'est la seule fois où nous pouvons vous la montrer. Collez-la dans "
-                + "l'autre application avant de fermer. Si vous la perdez, désactivez cette "
-                + "clé et créez-en une autre — il n'y a aucun moyen de la retrouver plus "
-                + "tard.",
+                "Nous ne pouvons la montrer qu'une fois. Collez-la dans l'autre "
+                + "application avant de fermer. Si vous la perdez, désactivez cette clé et "
+                + "créez-en une autre.",
             "apiKeys.tokenCopy": "Copier",
             "apiKeys.tokenCopied": "Copiée",
             "apiKeys.tokenDone": "Je l'ai enregistrée",
             "apiKeys.revokeAction": "Désactiver",
             "apiKeys.revokeTitle": "Désactiver cette clé ?",
             "apiKeys.revokeBody":
-                "Ce qui l'utilise cesse de fonctionner immédiatement, et il n'y a aucun "
-                + "moyen de la réactiver — vous devrez créer une nouvelle clé et mettre à "
-                + "jour l'autre application.",
+                "Ce qui l'utilise cesse de fonctionner immédiatement. Une clé ne peut pas "
+                + "être réactivée : il faudrait en créer une nouvelle et mettre à jour "
+                + "l'autre application.",
             "apiKeys.revokeUsedWarning":
-                "Cette clé a été utilisée {when}, alors quelque chose s'appuie presque "
-                + "certainement encore dessus.",
+                "Dernière utilisation : {when}. Une application en a probablement encore "
+                + "besoin.",
             "apiKeys.revokeConfirm": "La désactiver",
             "apiKeys.keepIt": "La garder",
             "apiKeys.scope.conversationsRead": "Voir les conversations",
@@ -146,6 +122,7 @@ enum ApiKeysStrings {
             "apiKeys.scope.contactsWrite": "Ajouter et modifier des clients",
             "apiKeys.scope.tasksRead": "Voir les tâches",
             "apiKeys.scope.tasksWrite": "Ajouter et modifier des tâches",
+            "apiKeys.scope.webhooksManage": "Configurer ses propres connexions",
         ]
     )
 }
