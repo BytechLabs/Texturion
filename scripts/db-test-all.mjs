@@ -248,6 +248,7 @@ const SUITES = [
   "booked_visits",
   "visits_with_nobody",
   "visit_texts",
+  "visit_notices",
 ];
 
 const args = process.argv.slice(2);
