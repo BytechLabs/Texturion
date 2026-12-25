@@ -14,14 +14,9 @@ import { cn } from "@/lib/utils";
 /**
  * #236 — one signed-in device, in the shape somebody scans a security list in.
  *
- * The whole job of this row is RECOGNITION: the person reads down the list
- * looking for the one that is not theirs. So the two facts that make a device
- * recognisable — which app, and roughly where — are the headline, and
- * everything else (the exact sign-in time, the user agent) is subordinate.
- *
- * A browser is named from its user agent ("Chrome on Windows"), so two browsers
- * can be told apart. The string itself tells a plumber nothing, so it shows only
- * when no name could be read from it.
+ * The person reads down the list looking for the one that is not theirs, so
+ * which app and roughly where come first. A browser is named from its user agent
+ * ("Chrome on Windows"); the string itself tells nobody anything and never shows.
  */
 
 const CLIENT_ICON: Record<SessionClient, LucideIcon> = {
@@ -47,31 +42,26 @@ function deviceLabel(client: SessionClient, t: Translate): string {
 export function DeviceRow({
   client,
   location,
-  signedInAt,
   lastActiveAt,
   userAgent,
   current = false,
-  secondary,
   action,
 }: {
   client: SessionClient;
   location: string | null;
-  signedInAt: string;
   lastActiveAt: string;
   userAgent?: string | null;
   current?: boolean;
-  /** Overrides the location line — the workspace view names the member here. */
-  secondary?: string;
   action?: React.ReactNode;
 }) {
   const t = useT();
   const Icon = CLIENT_ICON[client] ?? CLIENT_ICON.unknown;
   const browser = client === "web" && userAgent ? browserAndSystem(userAgent) : null;
   return (
-    <div className="flex items-start gap-3 py-3.5 first:pt-0 last:pb-0">
+    <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
       <Icon
         className={cn(
-          "mt-0.5 size-5 shrink-0",
+          "size-5 shrink-0",
           current ? "text-primary" : "text-muted-foreground",
         )}
         strokeWidth={1.75}
@@ -90,21 +80,12 @@ export function DeviceRow({
             </Badge>
           )}
         </div>
-        <p className="mt-0.5 truncate text-sm text-muted-foreground">
-          {secondary ?? location ?? t("settings.deviceNoLocation")}
-        </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {t("settings.deviceLastActive", {
-            when: formatTimestamp(lastActiveAt, { style: "long", t }),
-          })}
-          {" · "}
-          {t("settings.deviceSignedIn", {
-            when: formatTimestamp(signedInAt, { style: "long", t }),
-          })}
-        </p>
-        {userAgent && !browser && (
-          <p className="mt-1 truncate text-xs text-muted-foreground">
-            {userAgent}
+        {location && <p className="truncate text-sm text-muted-foreground">{location}</p>}
+        {!current && (
+          <p className="text-sm text-muted-foreground">
+            {t("settings.deviceLastActive", {
+              when: formatTimestamp(lastActiveAt, { style: "long", t }),
+            })}
           </p>
         )}
       </div>

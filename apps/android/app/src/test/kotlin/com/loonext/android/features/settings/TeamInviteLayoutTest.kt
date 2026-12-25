@@ -28,7 +28,6 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.ui.theme.LoonextTheme
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,30 +69,22 @@ class TeamInviteLayoutTest {
             CompositionLocalProvider(LocalAppLocale provides locale, LocalDensity provides density) {
                 LoonextTheme {
                     Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
-                        InvitesCard(scope, company, emptyList(), emptyList(), onChanged = {})
+                        InvitesCard(scope, company, emptyList(), emptyList(), onChanged = {}, onOpenPlans = {})
                     }
                 }
             }
         }
 
-        compose.onNodeWithText("0 sur 15 places").assertIsDisplayed()
         compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.email"))
             .performTextInput("bookkeeper")
         compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.roleMember"))
             .performScrollTo().performClick()
         compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.roleBookkeeper"))
             .performClick()
+        compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.inviteAddNote"))
+            .performScrollTo().assertIsDisplayed()
         val invite = compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.invite"))
             .performScrollTo().assertIsDisplayed()
-        val description = compose.onNodeWithText(
-            AppStrings.translate(locale, "settingsMore.roleBookkeeperBlurb"),
-        )
-        val descriptionBottom = description.fetchSemanticsNode().boundsInRoot.bottom
-        val inviteTop = invite.fetchSemanticsNode().boundsInRoot.top
-        assertTrue(
-            "Long role descriptions need their own row above the invite action",
-            descriptionBottom <= inviteTop,
-        )
         invite.performTouchInput { click() }
         compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.enterTeammateEmail"))
             .performScrollTo().assertIsDisplayed()

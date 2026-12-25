@@ -78,24 +78,15 @@ object MeteredMedia {
      * Says the CONDITION and the REMEDY in one line, because the alternative —
      * a spinner that never resolves, or a generic "couldn't load" — is how a
      * deliberate setting gets reported as a bug.
-     *
-     * #228: [locale] defaults to English so `MeteredMediaTest` can keep asking
-     * whether this line names the condition and the remedy — a question about
-     * the English — the same way `AppLock.headline` next door is defaulted.
      */
-    fun meteredHint(locale: String = MessageLocale.EN): String =
+    fun meteredHint(locale: String): String =
         AppStrings.translate(locale, "shell.meteredHint")
 
-    fun settingLabel(locale: String = MessageLocale.EN): String =
+    fun settingLabel(locale: String): String =
         AppStrings.translate(locale, "shell.wifiOnlyLabel")
 
-    fun settingDescription(locale: String = MessageLocale.EN): String =
+    fun settingDescription(locale: String): String =
         AppStrings.translate(locale, "shell.wifiOnlyDescription")
-
-    /** The English, for the guard above and for call sites still passing none. */
-    val METERED_HINT: String get() = meteredHint()
-    val SETTING_LABEL: String get() = settingLabel()
-    val SETTING_DESCRIPTION: String get() = settingDescription()
 }
 
 /**

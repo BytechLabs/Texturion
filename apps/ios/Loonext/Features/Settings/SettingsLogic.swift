@@ -140,8 +140,6 @@ struct SeatUsage: Equatable, Sendable {
     let full: Bool
     /// Full AND there is a bigger self-serve plan: show the upgrade action.
     let canUpgrade: Bool
-    /// The G8 seat line, e.g. "2 of 3 seats. Upgrade for more".
-    let line: String
 }
 
 /// - Parameter servedLimit: the server's allowance (`CompanyView.seat_limit`).
@@ -153,19 +151,12 @@ func seatUsage(
     activeMembers: Int,
     pendingInvites: Int,
     plan: String?,
-    servedLimit: Int? = nil,
-    locale: String? = nil
+    servedLimit: Int? = nil
 ) -> SeatUsage {
     let limit = (servedLimit.map { $0 > 0 ? $0 : nil } ?? nil) ?? seatLimit(plan)
     let used = activeMembers + pendingInvites
     let full = used >= limit
-    let canUpgrade = full && plan != "pro"
-    let line = AppStrings.translate(
-        locale,
-        canUpgrade ? "settingsMore.seatsUsedWithUpgrade" : "settingsMore.seatsUsed",
-        ["used": String(used), "limit": String(limit)]
-    )
-    return SeatUsage(used: used, limit: limit, full: full, canUpgrade: canUpgrade, line: line)
+    return SeatUsage(used: used, limit: limit, full: full, canUpgrade: full && plan != "pro")
 }
 
 // MARK: - CNAM (carrier rule: 1-15 letters, digits, or spaces)
@@ -1262,14 +1253,6 @@ func deviceClientSymbol(_ client: String) -> String {
     }
 }
 
-/// "1 device" / "3 devices" — used in three sentences that each read wrong
-/// otherwise.
-func deviceCountLabel(_ count: Int, locale: String? = nil) -> String {
-    count == 1
-        ? AppStrings.translate(locale, "settings.deviceCountOne")
-        : AppStrings.translate(locale, "settings.deviceCountMany", ["count": "\(count)"])
-}
-
 /// The order a person reads their own device list in: the one they are
 /// holding first, then everything else by most recently active.
 ///
@@ -1281,6 +1264,43 @@ func orderMyDevices(_ sessions: [DeviceSession]) -> [DeviceSession] {
         if left.isCurrent != right.isCurrent { return left.isCurrent }
         return left.last_active_at > right.last_active_at
     }
+}
+
+/// What one teammate is signed in on, in one line.
+struct TeammateDevices: Identifiable, Equatable {
+    let memberId: String
+    let name: String
+    let count: Int
+    let lastActiveAt: String
+
+    var id: String { memberId }
+}
+
+/// Everybody whose devices this person may sign out: not their own, which are in
+/// their own list, and not the owner's, which the server refuses.
+func teammatesToSignOut(_ members: [Member], viewerId: String) -> [Member] {
+    members.filter {
+        $0.deactivated_at == nil && $0.user_id != viewerId && $0.role != MemberRole.owner
+    }
+}
+
+/// One row per teammate, latest first, because signing somebody out signs them out on
+/// every device they have. Somebody signed in nowhere has no row.
+func devicesByTeammate(
+    _ sessions: [WorkspaceSession], teammates: [Member], fallbackName: String
+) -> [TeammateDevices] {
+    teammates
+        .compactMap { member -> TeammateDevices? in
+            let theirs = sessions.filter { $0.member_id == member.id }
+            guard let lastActiveAt = theirs.map(\.last_active_at).max() else { return nil }
+            return TeammateDevices(
+                memberId: member.id,
+                name: member.display_name.isBlank ? fallbackName : member.display_name,
+                count: theirs.count,
+                lastActiveAt: lastActiveAt
+            )
+        }
+        .sorted { $0.lastActiveAt > $1.lastActiveAt }
 }
 
 // MARK: - Ownership (#332)

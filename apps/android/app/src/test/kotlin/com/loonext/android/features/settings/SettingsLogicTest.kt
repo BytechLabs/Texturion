@@ -89,29 +89,19 @@ class SettingsLogicTest {
         assertEquals(3, usage.used)
         assertEquals(3, usage.limit)
         assertTrue(usage.full)
-        assertEquals("3 of 3 seats. Upgrade for more", usage.line)
+        assertTrue(usage.canUpgrade)
     }
 
     @Test
-    fun `full Pro plan gets no upgrade nudge — Pro is the top self-serve plan`() {
+    fun `a full Pro plan is offered no bigger one`() {
         val usage = seatUsage(activeMembers = 15, pendingInvites = 0, plan = "pro")
         assertTrue(usage.full)
-        assertEquals("15 of 15 seats", usage.line)
+        assertFalse(usage.canUpgrade)
     }
 
     @Test
-    fun `under capacity reads plainly`() {
-        assertEquals("2 of 3 seats", seatUsage(2, 0, null).line)
+    fun `a workspace with room is not full`() {
         assertFalse(seatUsage(2, 0, null).full)
-    }
-
-    @Test
-    fun `French seats show the allowance and suggest an available upgrade`() {
-        assertEquals("2 sur 10 places", seatUsage(2, 0, "pro", servedLimit = 10, locale = "fr-CA").line)
-        assertEquals(
-            "3 sur 3 places. Passez au forfait supérieur pour en ajouter.",
-            seatUsage(2, 1, "starter", locale = "fr-CA").line,
-        )
     }
 
     // -- role-gate matrix ------------------------------------------------------
@@ -663,21 +653,20 @@ class SettingsLogicTest {
         val limit: Int,
         val full: Boolean,
         val canUpgrade: Boolean,
-        val line: String,
     )
 
     @Test
     fun `seat cases match the shared fixture`() {
         val cases = listOf(
-        SeatCase(1, 0, "starter", null, 1, 3, false, false, "1 of 3 seats"),
-        SeatCase(2, 0, "pro", null, 2, 15, false, false, "2 of 15 seats"),
-        SeatCase(2, 1, "starter", null, 3, 3, true, true, "3 of 3 seats. Upgrade for more"),
-        SeatCase(3, 0, "starter", null, 3, 3, true, true, "3 of 3 seats. Upgrade for more"),
-        SeatCase(15, 0, "pro", null, 15, 15, true, false, "15 of 15 seats"),
-        SeatCase(3, 0, null, null, 3, 3, true, true, "3 of 3 seats. Upgrade for more"),
-        SeatCase(5, 0, "starter", null, 5, 3, true, true, "5 of 3 seats. Upgrade for more"),
-        SeatCase(16, 0, "pro", 20, 16, 20, false, false, "16 of 20 seats"),
-        SeatCase(1, 0, "starter", 0, 1, 3, false, false, "1 of 3 seats"),
+        SeatCase(1, 0, "starter", null, 1, 3, false, false),
+        SeatCase(2, 0, "pro", null, 2, 15, false, false),
+        SeatCase(2, 1, "starter", null, 3, 3, true, true),
+        SeatCase(3, 0, "starter", null, 3, 3, true, true),
+        SeatCase(15, 0, "pro", null, 15, 15, true, false),
+        SeatCase(3, 0, null, null, 3, 3, true, true),
+        SeatCase(5, 0, "starter", null, 5, 3, true, true),
+        SeatCase(16, 0, "pro", 20, 16, 20, false, false),
+        SeatCase(1, 0, "starter", 0, 1, 3, false, false),
         )
         for (c in cases) {
             val usage = seatUsage(c.members, c.invites, c.plan, c.served)
@@ -686,7 +675,6 @@ class SettingsLogicTest {
             assertEquals(label, c.limit, usage.limit)
             assertEquals(label, c.full, usage.full)
             assertEquals(label, c.canUpgrade, usage.canUpgrade)
-            assertEquals(label, c.line, usage.line)
         }
     }
 }

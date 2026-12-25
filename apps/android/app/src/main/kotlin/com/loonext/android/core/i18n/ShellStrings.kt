@@ -252,8 +252,7 @@ object ShellStrings : AppStrings.Section {
 
         // ── The app lock, when the phone cannot hold one (#330) ───────────────
         "shell.lockCannotEnable" to
-            "Set a screen lock, fingerprint or face unlock on this phone first — " +
-            "without one there is nothing for this to ask you for.",
+            "Set a screen lock, fingerprint or face unlock on this phone first.",
 
         /*
          * ── Full-size photos on metered data (#289) ───────────────────────────
@@ -270,8 +269,7 @@ object ShellStrings : AppStrings.Section {
         "shell.offline" to "You’re offline.",
         "shell.serverUnreachable" to "Can’t reach Loonext right now. Trying again.",
         "shell.wifiOnlyDescription" to
-            "Conversations and galleries always load. Only full-size photos and downloads " +
-            "wait for Wi-Fi — tap one to load it anyway.",
+            "Everything else still loads. On mobile data, tap a photo to see it full size.",
         // #721: why no phone rang, after a missed call or voicemail.
         "shell.callRoutingBlocked" to "Blocked number",
         "shell.callRoutingLineBusy" to "Number busy",
@@ -525,9 +523,8 @@ object ShellStrings : AppStrings.Section {
 
         // ── The app lock, when the phone cannot hold one (#330) ───────────────
         "shell.lockCannotEnable" to
-            "Configurez d'abord un verrouillage d'écran, une empreinte digitale " +
-            "ou la reconnaissance faciale sur ce téléphone — sans cela, il n'y a " +
-            "rien à vous demander.",
+            "Configurez d'abord un verrouillage d'écran, une empreinte digitale ou la " +
+            "reconnaissance faciale sur ce téléphone.",
 
         // ── Full-size photos on metered data (#289) ───────────────────────────
         "shell.meteredHint" to
@@ -538,9 +535,8 @@ object ShellStrings : AppStrings.Section {
         "shell.offline" to "Vous êtes hors ligne.",
         "shell.serverUnreachable" to "Impossible de joindre Loonext pour l’instant. Nouvel essai en cours.",
         "shell.wifiOnlyDescription" to
-            "Les conversations et les galeries se chargent toujours. Seules les " +
-            "photos en pleine résolution et les téléchargements attendent le " +
-            "Wi-Fi — touchez-en une pour la charger quand même.",
+            "Tout le reste se charge. Sur les données mobiles, touchez une photo pour la " +
+            "voir en pleine résolution.",
         "shell.callRoutingBlocked" to "Numéro bloqué",
         "shell.callRoutingLineBusy" to "Ligne occupée",
         "shell.callRoutingScreened" to "Filtré comme pourriel",

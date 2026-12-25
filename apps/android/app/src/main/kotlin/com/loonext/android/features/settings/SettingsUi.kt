@@ -15,18 +15,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,14 +43,19 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.theme.BrandColor
 
@@ -172,6 +182,33 @@ fun ReadOnlyLine(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
+}
+
+/** Opens and closes what sits below it, for the part most people never need. */
+@Composable
+internal fun FoldButton(
+    label: String,
+    isOpen: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f)
+    SecondaryButton(
+        onClick = onToggle,
+        compact = compact,
+        modifier = modifier.semantics {
+            if (isOpen) collapse { onToggle(); true } else expand { onToggle(); true }
+        },
+    ) {
+        Text(label)
+        Spacer(Modifier.width(6.dp))
+        Icon(
+            Icons.Outlined.ExpandMore,
+            contentDescription = null,
+            modifier = Modifier.size(IconSize.Default).rotate(turn),
+        )
+    }
 }
 
 /** One setting that is on or off. Pressing anywhere on the row changes it. */

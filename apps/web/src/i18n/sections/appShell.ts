@@ -369,27 +369,19 @@ export const appShellEn = {
 
   // ── Settings › Signed-in devices ──────────────────────────────────────────
   devicesTitle: "Signed-in devices",
-  devicesDescription:
-    "Every browser and phone with access right now. Signing one out takes " +
-    "effect immediately.",
   devicesMineTitle: "Your devices",
-  devicesMineDescription: "Anything signed in as you, in any workspace.",
   devicesMineLoading: "Loading your devices",
-  devicesLostPhone: "Lost a phone, or not sure about one of these?",
-  devicesNoneSignedIn:
-    "Nothing is signed in — which cannot be true, since you are reading this. " +
-    "Refresh and check again.",
+  devicesNoneSignedIn: "No devices to show.",
+  devicesShowAll: "Show all {count}",
   devicesSignOut: "Sign out",
   devicesSignedOutOne: "Signed that device out.",
   devicesSignOutOneFailed: "Couldn't sign that device out. Try again.",
   devicesSignOutEverywhereElse: "Sign out everywhere else",
   devicesSignOutEverywhereElseTitle: "Sign out everywhere else?",
   devicesSignOutEverywhereElseBody:
-    "{subject} will stop working on their next tap, and stop receiving your " +
-    "customers' messages. You stay signed in here. Anyone who should still " +
-    "have access can sign back in with their password.",
-  devicesOneOther: "One other device",
-  devicesNOthers: "{count} other devices",
+    "{count} other devices will be signed out and stop getting your customers' messages. You stay signed in here.",
+  devicesSignOutEverywhereElseBodyOne:
+    "One other device will be signed out and stop getting your customers' messages. You stay signed in here.",
   devicesSignThemOut: "Sign them out",
   devicesNothingElseSignedIn: "Nothing else was signed in.",
   devicesSignedOutOthers: "Signed out {count} other {devices}.",
@@ -397,20 +389,16 @@ export const appShellEn = {
   /** The noun in "3 devices", so a French plural is not an appended "s". */
   deviceSingular: "device",
   devicePlural: "devices",
-  devicesCrewTitle: "The crew's devices",
-  devicesCrewDescription:
-    "Everything signed in to this workspace. Removing someone already ends " +
-    "their access — this is for a phone that went missing while they are " +
-    "still on the team.",
+  devicesCrewTitle: "Your team's devices",
   devicesCrewLoading: "Loading the crew's devices",
-  devicesCrewNoneSignedIn: "Nobody on the crew has anything signed in right now.",
-  devicesACrewMember: "A crew member",
+  devicesCrewNoneSignedIn: "Nobody else is signed in.",
+  devicesCrewCount: "{count} devices, last active {when}",
+  devicesCrewCountOne: "{count} device, last active {when}",
+  devicesACrewMember: "A teammate",
   devicesSignMemberOutTitle: "Sign {name} out?",
+  devicesSignMemberOutAria: "Sign out {name}",
   devicesSignMemberOutBody:
-    "Every device they are signed in on — {count} right now — stops working " +
-    "on its next tap and stops receiving this workspace's messages. They keep " +
-    "their seat and can sign back in; a call they are on right now is not cut " +
-    "off.",
+    "They are signed out on every device and stop getting your customers' messages. They stay on the team and can sign back in.",
   devicesSignedMemberOut: "Signed {name} out of {count} {devices}.",
   devicesTheyHadNothing: "They had nothing signed in.",
   devicesSignThemOutFailed: "Couldn't sign them out. Try again.",
@@ -506,15 +494,14 @@ export const appShellEn = {
 
   // ── Settings › Team ───────────────────────────────────────────────────────
   teamTitle: "Team",
-  teamDescription: "Who can see and answer your customers' texts.",
   teamLoading: "Loading team",
   teamMembersTitle: "Members",
   teamFallbackName: "Teammate",
   teamYouSuffix: "(you)",
-  teamJoinedAgo: "Joined {when}",
   teamRemovedAgo: "Removed {when}",
-  teamRemovedHeading: "Removed",
-  teamNumbersAction: "Numbers",
+  teamRemovedHeading: "Removed teammates",
+  teamNumbersAction: "Numbers they can use",
+  teamRemoveAction: "Remove from team",
   teamRoleForAria: "Role for {name}",
   teamRoleChangeFailed: "Couldn't change the role. Try again.",
   teamOwnersOnly: "Only owners and admins can invite or remove teammates.",
@@ -543,30 +530,27 @@ export const appShellEn = {
   countTaskMany: "tasks",
   countCharacterOne: "character",
   countCharacterMany: "characters",
-  teamInvitesTitle: "Invites",
-  teamInvitesDescription:
-    "Teammates get an email link that adds them to this workspace. If they " +
-    "already have a Loonext account, share their invite link instead.",
-  teamInviteExpired: "Expired, doesn't hold a seat",
-  teamInviteExpires: "Expires {date}",
+  teamInvitesTitle: "Invite a teammate",
+  teamPendingHeading: "Not joined yet",
+  teamInviteExpired: "Expired",
   teamCopyLink: "Copy link",
-  teamCopyInviteAria: "Copy invite link for {email}",
   teamInviteLinkCopied: "Invite link copied.",
   teamInviteLinkCopyFailed: "Couldn't copy the link.",
-  teamRevoke: "Revoke",
-  teamRevokeInviteAria: "Revoke invite for {email}",
-  teamInviteRevoked: "Invite revoked.",
+  teamRevoke: "Cancel invite",
+  teamInviteRevoked: "Invite cancelled.",
   teamResendInvite: "Resend",
   teamResendInviteAria: "Resend invite for {email}",
   teamInviteResent: "Invite resent.",
   teamInviteResendFailed: "Couldn’t resend the invite.",
-  teamInviteRevokeFailed: "Couldn't revoke the invite. Try again.",
-  teamSeatsFull: "{used} of {limit} seats. Upgrade to add more of your crew.",
-  teamSeatsUsed: "{used} of {limit} seats",
+  teamInviteRevokeFailed: "Couldn't cancel the invite. Try again.",
+  teamSeatsFull: "All {limit} seats are in use.",
+  teamSeatsFullTopPlan:
+    "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
   teamSeePlans: "See plans",
   teamEmailLabel: "Email",
   teamRoleLabel: "Role",
-  teamNoteLabel: "What to tell them (optional)",
+  teamAddNote: "Add a note",
+  teamNoteLabel: "Note",
   teamNotePlaceholder:
     "What they'll be doing, or anything they should know on day one.",
   /**
@@ -580,15 +564,13 @@ export const appShellEn = {
    * rejoin `"…" + "…"` the way it does for Kotlin and Swift, so a wrapped
    * string is not the sentence any more.
    */
-  teamNoteDescription:
-    "They see this once, when they join. You cannot change it after the invite goes out.",
+  teamNoteDescription: "They see it once, when they join.",
   teamNoteCharactersLeft: "{characters} left",
   teamInviteAction: "Invite",
   teamSendingInvite: "Sending…",
   teamInviteSent: "Invite sent to {email}.",
   teamInviteEmailFailed:
-    "The invite is saved, but we couldn't email {email} — use \"Copy link\" " +
-    "below to send it to them.",
+    "The invite is saved, but we couldn't email {email}. Send them the link yourself.",
   teamInviteSendFailed: "Couldn't send the invite. Try again.",
   /* The two things the invite form refuses, said under the field itself.
      They come out of a zod schema rather than JSX, which is why they outlived
@@ -1166,31 +1148,19 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Appareils connectés ──────────────────────────────────────
   devicesTitle: "Appareils connectés",
-  devicesDescription:
-    "Tous les navigateurs et téléphones qui ont accès en ce moment. " +
-    "Déconnecter un appareil prend effet immédiatement.",
   devicesMineTitle: "Vos appareils",
-  devicesMineDescription:
-    "Tout ce qui est connecté en votre nom, dans n'importe quel espace de " +
-    "travail.",
   devicesMineLoading: "Chargement de vos appareils",
-  devicesLostPhone:
-    "Téléphone perdu, ou vous avez un doute sur l'un d'eux ?",
-  devicesNoneSignedIn:
-    "Rien n'est connecté — ce qui ne peut pas être vrai, puisque vous lisez " +
-    "ceci. Actualisez et vérifiez de nouveau.",
+  devicesNoneSignedIn: "Aucun appareil à afficher.",
+  devicesShowAll: "Afficher les {count}",
   devicesSignOut: "Déconnecter",
   devicesSignedOutOne: "Cet appareil a été déconnecté.",
   devicesSignOutOneFailed: "Impossible de déconnecter cet appareil. Réessayez.",
   devicesSignOutEverywhereElse: "Déconnecter partout ailleurs",
   devicesSignOutEverywhereElseTitle: "Déconnecter partout ailleurs ?",
   devicesSignOutEverywhereElseBody:
-    "{subject} cesseront de fonctionner à la prochaine touche et cesseront de " +
-    "recevoir les messages de vos clients. Vous restez connecté ici. Toute " +
-    "personne qui doit garder l'accès peut se reconnecter avec son mot de " +
-    "passe.",
-  devicesOneOther: "Un autre appareil",
-  devicesNOthers: "{count} autres appareils",
+    "{count} autres appareils seront déconnectés et ne recevront plus les messages de vos clients. Vous restez connecté ici.",
+  devicesSignOutEverywhereElseBodyOne:
+    "Un autre appareil sera déconnecté et ne recevra plus les messages de vos clients. Vous restez connecté ici.",
   devicesSignThemOut: "Les déconnecter",
   devicesNothingElseSignedIn: "Rien d'autre n'était connecté.",
   devicesSignedOutOthers: "{count} autre {devices} déconnecté.",
@@ -1198,21 +1168,16 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Impossible de déconnecter les autres appareils. Réessayez.",
   deviceSingular: "appareil",
   devicePlural: "appareils",
-  devicesCrewTitle: "Les appareils de l'équipe",
-  devicesCrewDescription:
-    "Tout ce qui est connecté à cet espace de travail. Retirer quelqu'un met " +
-    "déjà fin à son accès — ceci sert à un téléphone égaré alors que la " +
-    "personne fait toujours partie de l'équipe.",
+  devicesCrewTitle: "Les appareils de votre équipe",
   devicesCrewLoading: "Chargement des appareils de l'équipe",
-  devicesCrewNoneSignedIn:
-    "Personne dans l'équipe n'a d'appareil connecté en ce moment.",
-  devicesACrewMember: "Un membre de l'équipe",
+  devicesCrewNoneSignedIn: "Personne d'autre n'est connecté.",
+  devicesCrewCount: "{count} appareils, dernière activité {when}",
+  devicesCrewCountOne: "{count} appareil, dernière activité {when}",
+  devicesACrewMember: "Un coéquipier",
   devicesSignMemberOutTitle: "Déconnecter {name} ?",
+  devicesSignMemberOutAria: "Déconnecter {name}",
   devicesSignMemberOutBody:
-    "Tous les appareils où cette personne est connectée — {count} en ce " +
-    "moment — cesseront de fonctionner à la prochaine touche et cesseront de " +
-    "recevoir les messages de cet espace de travail. Elle garde son siège et " +
-    "peut se reconnecter ; un appel en cours n'est pas coupé.",
+    "Cette personne est déconnectée de tous ses appareils et ne reçoit plus les messages de vos clients. Elle reste dans l'équipe et peut se reconnecter.",
   devicesSignedMemberOut: "{name} déconnecté de {count} {devices}.",
   devicesTheyHadNothing: "Cette personne n'avait rien de connecté.",
   devicesSignThemOutFailed: "Impossible de la déconnecter. Réessayez.",
@@ -1326,15 +1291,14 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Équipe ───────────────────────────────────────────────────
   teamTitle: "Équipe",
-  teamDescription: "Qui peut voir et répondre aux textos de vos clients.",
   teamLoading: "Chargement de l'équipe",
   teamMembersTitle: "Membres",
   teamFallbackName: "Collègue",
   teamYouSuffix: "(vous)",
-  teamJoinedAgo: "Arrivé {when}",
   teamRemovedAgo: "Retiré {when}",
-  teamRemovedHeading: "Retirés",
-  teamNumbersAction: "Numéros",
+  teamRemovedHeading: "Anciens coéquipiers",
+  teamNumbersAction: "Numéros accessibles",
+  teamRemoveAction: "Retirer de l'équipe",
   teamRoleForAria: "Rôle de {name}",
   teamRoleChangeFailed: "Impossible de changer le rôle. Réessayez.",
   teamOwnersOnly: "Seuls les propriétaires et les administrateurs peuvent inviter ou retirer des collègues.",
@@ -1367,45 +1331,36 @@ export const appShellFr: Translated<typeof appShellEn> = {
   countTaskMany: "tâches",
   countCharacterOne: "caractère",
   countCharacterMany: "caractères",
-  teamInvitesTitle: "Invitations",
-  teamInvitesDescription:
-    "Vos collègues reçoivent un lien par courriel qui les ajoute à cet espace " +
-    "de travail. S'ils ont déjà un compte Loonext, partagez plutôt leur lien " +
-    "d'invitation.",
-  teamInviteExpired: "Expirée, n'occupe pas de siège",
-  teamInviteExpires: "Expire le {date}",
+  teamInvitesTitle: "Inviter un coéquipier",
+  teamPendingHeading: "Pas encore arrivés",
+  teamInviteExpired: "Expirée",
   teamCopyLink: "Copier le lien",
-  teamCopyInviteAria: "Copier le lien d'invitation pour {email}",
   teamInviteLinkCopied: "Lien d'invitation copié.",
   teamInviteLinkCopyFailed: "Impossible de copier le lien.",
-  teamRevoke: "Révoquer",
-  teamRevokeInviteAria: "Révoquer l'invitation pour {email}",
-  teamInviteRevoked: "Invitation révoquée.",
+  teamRevoke: "Annuler l'invitation",
+  teamInviteRevoked: "Invitation annulée.",
   teamResendInvite: "Renvoyer",
   teamResendInviteAria: "Renvoyer l’invitation à {email}",
   teamInviteResent: "Invitation renvoyée.",
   teamInviteResendFailed: "Impossible de renvoyer l’invitation.",
-  teamInviteRevokeFailed: "Impossible de révoquer l'invitation. Réessayez.",
-  teamSeatsFull:
-    "{used} sièges sur {limit}. Passez à un forfait supérieur pour ajouter " +
-    "d'autres membres de votre équipe.",
-  teamSeatsUsed: "{used} sur {limit} places",
+  teamInviteRevokeFailed: "Impossible d'annuler l'invitation. Réessayez.",
+  teamSeatsFull: "Les {limit} places sont toutes occupées.",
+  teamSeatsFullTopPlan:
+    "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou annulez une invitation.",
   teamSeePlans: "Voir les forfaits",
   teamEmailLabel: "Courriel",
   teamRoleLabel: "Rôle",
-  teamNoteLabel: "Quoi lui dire (facultatif)",
+  teamAddNote: "Ajouter une note",
+  teamNoteLabel: "Note",
   teamNotePlaceholder:
     "Ce qu'elle fera, ou tout ce qu'elle devrait savoir dès le premier jour.",
-  teamNoteDescription:
-    "Elle voit ceci une fois, à son arrivée. Vous ne pouvez pas le modifier " +
-    "après l'envoi de l'invitation.",
+  teamNoteDescription: "Affichée une seule fois, à son arrivée.",
   teamNoteCharactersLeft: "{characters} restants",
   teamInviteAction: "Inviter",
   teamSendingInvite: "Envoi…",
   teamInviteSent: "Invitation envoyée à {email}.",
   teamInviteEmailFailed:
-    "L'invitation est enregistrée, mais nous n'avons pas pu écrire à " +
-    "{email} — utilisez « Copier le lien » ci-dessous pour la lui envoyer.",
+    "L'invitation est enregistrée, mais nous n'avons pas pu écrire à {email}. Envoyez-lui le lien vous-même.",
   teamInviteSendFailed: "Impossible d'envoyer l'invitation. Réessayez.",
   teamInviteEmailInvalid: "Entrez une adresse courriel valide.",
   teamInviteNoteTooLong: "Gardez la note sous {max} caractères.",

@@ -9,11 +9,6 @@ private struct TeamData {
     let ownership: Ownership
 }
 
-private func expiryDate(_ iso: String) -> String {
-    let label = TimestampFormat.label(iso, style: .long)
-    return label.isEmpty ? iso : label
-}
-
 private func isExpired(_ invite: Invite, now: Date = Date()) -> Bool {
     guard let expires = parseWireTimestamp(invite.expires_at) else { return true }
     return expires < now
@@ -54,11 +49,10 @@ private func roleBlurb(_ role: String, _ locale: String? = nil) -> String {
 }
 
 /// #746: the one role control, in the members list and in the invite form. The closed
-/// field shows the role's name; its one-line description is drawn under the field.
+/// field shows the role's name; its description is in the open list.
 private struct RoleField: View {
     let role: String
     let enabled: Bool
-    let showsDetail: Bool
     let onSelect: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -76,7 +70,7 @@ private struct RoleField: View {
             selected: role,
             label: AppStrings.translate(appLocale, "settingsMore.roleLabel"),
             enabled: enabled,
-            showsDetail: showsDetail,
+            showsDetail: false,
             onSelect: onSelect
         )
     }
@@ -99,6 +93,7 @@ struct TeamSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onRefreshCompany: @MainActor () -> Void
+    let onOpenPlans: @MainActor () -> Void
 
     @State private var state: LoadState<TeamData> = .loading
     @State private var refreshKey = 0
@@ -121,46 +116,47 @@ struct TeamSectionView: View {
                 LoadError(message: message) { refreshKey += 1 }
                     .frame(height: 200)
             case .ready(let data):
+                let isChangingHands = data.ownership.pending != nil
+                if isChangingHands { ownershipCard(data) }
                 MembersCard(scope: scope, members: data.members) { refreshKey += 1 }
-                // #332: everybody sees this, including a plain member — a
-                // handover in flight is exactly the thing a colleague is best
-                // placed to notice is wrong.
-                OwnershipCard(
-                    scope: scope,
-                    state: data.ownership,
-                    members: data.members
-                ) { refreshKey += 1 }
-                if scope.role == MemberRole.owner {
-                    RequireTwoFactorCard(scope: scope, company: company, onChanged: onRefreshCompany)
-                }
                 if canManage, let invites = data.invites {
                     InvitesCard(
                         scope: scope,
                         company: company,
                         members: data.members,
-                        invites: invites
-                    ) { refreshKey += 1 }
+                        invites: invites,
+                        onChanged: { refreshKey += 1 },
+                        onOpenPlans: onOpenPlans
+                    )
                 } else {
-                    SettingsCard(title: t("settingsMore.invites"), anchor: "team-invites") {
-                        ReadOnlyLine(t("settingsMore.onlyAdminsInvite"))
-                    }
+                    ReadOnlyLine(t("settingsMore.onlyAdminsInvite"))
+                        .padding(.horizontal, 32)
+                        .padding(.vertical, 6)
+                }
+                if !isChangingHands { ownershipCard(data) }
+                if scope.role == MemberRole.owner {
+                    RequireTwoFactorCard(scope: scope, company: company, onChanged: onRefreshCompany)
                 }
             }
         }
         .task(id: "\(scope.companyId)|\(refreshKey)") {
             if case .ready = state {} else { state = .loading }
+            let repo = scope.repo
+            let companyId = scope.companyId
+            let isManaging = canManage
+            async let members = repo.members(companyId)
+            async let invites: Page<Invite>? = try await isManaging ? repo.invites(companyId) : nil
+            async let ownership = repo.ownership(companyId)
             do {
-                let members = try await scope.repo.members(scope.companyId).data
-                let invites: [Invite]?
-                if canManage {
-                    invites = try await scope.repo.invites(scope.companyId).data
-                } else {
-                    invites = nil
-                }
-                let ownership = try await scope.repo.ownership(scope.companyId)
                 state = .ready(
-                    TeamData(members: members, invites: invites, ownership: ownership)
+                    TeamData(
+                        members: try await members.data,
+                        invites: try await invites?.data,
+                        ownership: try await ownership
+                    )
                 )
+            } catch is CancellationError {
+                return
             } catch {
                 if case .ready = state {
                     scope.showMessage(error.userMessage)
@@ -169,6 +165,12 @@ struct TeamSectionView: View {
                 }
             }
         }
+    }
+
+    /// Shown to everybody, a plain member included: a colleague is often the first to
+    /// notice a handover that is wrong (#332).
+    private func ownershipCard(_ data: TeamData) -> some View {
+        OwnershipCard(scope: scope, state: data.ownership, members: data.members) { refreshKey += 1 }
     }
 }
 
@@ -179,6 +181,8 @@ private struct MembersCard: View {
     let members: [Member]
     let onChanged: @MainActor () -> Void
 
+    @State private var showsRemoved = false
+
     @Environment(\.appLocale) private var appLocale
 
     private func t(_ key: String) -> String {
@@ -186,10 +190,7 @@ private struct MembersCard: View {
     }
 
     var body: some View {
-        SettingsCard(
-            title: t("settingsMore.members"), anchor: "team-members",
-            description: t("settingsMore.membersDesc")
-        ) {
+        SettingsCard(title: t("settingsMore.members"), anchor: "team-members") {
             let active = members.filter { $0.deactivated_at == nil }
             let removed = members.filter { $0.deactivated_at != nil }
             ForEach(Array(active.enumerated()), id: \.element.id) { index, member in
@@ -197,18 +198,46 @@ private struct MembersCard: View {
                 MemberRow(scope: scope, member: member, active: active, onChanged: onChanged)
             }
             if !removed.isEmpty {
-                Spacer().frame(height: 14)
-                Text(t("settingsMore.removedHeading"))
-                    .font(.golos(12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(removed, id: \.id) { member in
-                        MemberRow(scope: scope, member: member, active: active, onChanged: onChanged)
-                    }
+                FoldButton(label: t("settingsMore.removedHeading"), isOpen: $showsRemoved)
+                    .controlSize(.small)
+                    .padding(.top, 8)
+                if showsRemoved {
+                    ForEach(removed, id: \.id) { RemovedMemberRow(member: $0) }
                 }
-                .opacity(0.6)
             }
         }
+    }
+}
+
+/// Somebody who left. Nothing can be done to them from here.
+private struct RemovedMemberRow: View {
+    let member: Member
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    var body: some View {
+        let name = member.display_name.isBlank ? t("settingsMore.teammate") : member.display_name
+        HStack(spacing: 12) {
+            InitialsAvatar(name: name, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .font(.golos(16))
+                if let deactivatedAt = member.deactivated_at {
+                    let removed = timedText(locale: appLocale) { time in
+                        t("settingsMore.removedAgo", ["ago": time(deactivatedAt)])
+                    }
+                    Text(removed.visible)
+                        .spokenAs(removed)
+                        .font(.golos(13))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 10)
     }
 }
 
@@ -242,58 +271,42 @@ private struct MemberRow: View {
     }
 
     var body: some View {
-        // Two lines, as on Android: a phone cannot fit a name, the role field and
-        // two links side by side, and the role was squeezed to one letter per line.
-        // Who and their role on the first line; Numbers and Remove under the name.
-        HStack(alignment: .top, spacing: 12) {
+        // The role goes under the name: side by side on a phone, the name was squeezed
+        // to one letter per line.
+        HStack(spacing: 12) {
             InitialsAvatar(name: name, size: 36)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(isSelf ? t("settingsMore.nameYou", ["name": name]) : name)
-                            .font(.golos(16))
-                        let membership = timedText(locale: appLocale) { time in
-                            member.deactivated_at.map {
-                                t("settingsMore.removedAgo", ["ago": time($0)])
-                            }
-                                ?? t(
-                                    "settingsMore.joinedAgo",
-                                    ["ago": time(member.created_at)]
-                                )
-                        }
-                        Text(membership.visible)
-                        .spokenAs(membership)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(isSelf ? t("settingsMore.nameYou", ["name": name]) : name)
+                    .font(.golos(16))
+                if canChangeRole {
+                    RoleField(role: member.role, enabled: !busy) { changeRole($0) }
+                        .fixedSize()
+                } else {
+                    Text(roleLabel(member.role, appLocale))
                         .font(.golos(13))
                         .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 8)
-                    if member.role == MemberRole.owner {
-                        StatusPill(label: t("settingsMore.roleOwner"), tone: .positive)
-                    } else if canChangeRole {
-                        RoleField(role: member.role, enabled: !busy, showsDetail: false) { changeRole($0) }
-                            .fixedSize()
-                    } else {
-                        Text(roleLabel(member.role, appLocale))
-                            .font(.golos(13))
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                    }
                 }
-                if member.deactivated_at == nil || canRemove {
-                    HStack(spacing: 8) {
-                        if member.deactivated_at == nil {
-                            Button(t("settingsMore.numbersLink")) { showingAccess = true }
-                                .buttonStyle(.secondary)
-                                .controlSize(.small)
-                        }
-                        if canRemove {
-                            Button(t("settingsMore.remove")) { removing = true }
-                                .buttonStyle(.secondary)
-                                .controlSize(.small)
-                                .disabled(busy)
-                        }
+            }
+            Spacer(minLength: 8)
+            // The server tells only owners and admins who reaches which number.
+            if SettingsRoleGate.canManageTeam(scope.role) {
+                RowMenu(
+                    name: name,
+                    actions: [
+                        RecordAction(id: "numbers", labelKey: "settingsMore.numbersLink", group: .primary),
+                        RecordAction(
+                            id: "remove-member",
+                            labelKey: "settingsMore.removeFromTeam",
+                            group: .danger,
+                            allowed: canRemove,
+                            destructive: true
+                        ),
+                    ],
+                    onSelect: { action in
+                        if action == "remove-member" { removing = true } else { showingAccess = true }
                     }
-                }
+                )
+                .disabled(busy)
             }
         }
         .padding(.vertical, 10)
@@ -440,12 +453,15 @@ private struct InvitesCard: View {
     let members: [Member]
     let invites: [Invite]
     let onChanged: @MainActor () -> Void
+    let onOpenPlans: @MainActor () -> Void
 
     @State private var email = ""
     @State private var role = MemberRole.member
+    @State private var isAddingNote = false
     @State private var note = ""
     @State private var sending = false
     @State private var formError: String?
+    @FocusState private var isNoteFocused: Bool
 
     @Environment(\.appLocale) private var appLocale
 
@@ -461,8 +477,7 @@ private struct InvitesCard: View {
             // #392: the server's number wins. A client copy higher than the
             // API's tells an owner they have room and then the invite is
             // refused.
-            servedLimit: company.seat_limit,
-            locale: appLocale
+            servedLimit: company.seat_limit
         )
     }
 
@@ -476,49 +491,100 @@ private struct InvitesCard: View {
     }
 
     var body: some View {
-        SettingsCard(title: t("settingsMore.inviteTeammate"), description: seat.line) {
-            TextField(t("settingsMore.email"), text: $email)
-                .textFieldStyle(.roundedBorder)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .disabled(seat.full || sending)
-            Spacer().frame(height: 8)
-            // #521: why this person, in the owner's own words. The joining
-            // orientation already tells a new teammate what the PRODUCT is; it
-            // cannot tell them what this crew expects of them, which is what
-            // they would otherwise ask a colleague on day one.
-            //
-            // Left blank it is the invite that has always been sent: nothing
-            // below it changes and nothing blocks the button.
+        SettingsCard(title: t("settingsMore.inviteTeammate"), anchor: "team-invites") {
+            VStack(alignment: .leading, spacing: 12) {
+                if seat.full {
+                    seatsFull
+                } else {
+                    form
+                }
+                if !pending.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(t("settingsMore.pendingInvites"))
+                            .font(.golos(12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        ForEach(Array(pending.enumerated()), id: \.element.id) { index, invite in
+                            if index > 0 { Divider() }
+                            PendingInviteRow(scope: scope, invite: invite, onChanged: onChanged)
+                        }
+                    }
+                    .padding(.top, 8)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var seatsFull: some View {
+        Text(
+            t(
+                seat.canUpgrade ? "settingsMore.seatsFull" : "settingsMore.seatsFullTopPlan",
+                ["limit": String(seat.limit)]
+            )
+        )
+        .font(.golos(15))
+        .fixedSize(horizontal: false, vertical: true)
+        if seat.canUpgrade {
+            Button(t("settingsMore.seePlans")) { onOpenPlans() }
+                .buttonStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var form: some View {
+        TextField(t("settingsMore.email"), text: $email, prompt: Text(verbatim: ""))
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .disabled(sending)
+            .fieldBox(t("settingsMore.email"))
+        VStack(alignment: .leading, spacing: 4) {
+            Text(t("settingsMore.roleLabel"))
+                .font(.golos(12))
+                .foregroundStyle(BrandColor.muted600)
+                .accessibilityHidden(true)
+            RoleField(role: role, enabled: !sending) { role = $0 }
+        }
+        if isAddingNote { noteField }
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            if !isAddingNote {
+                Button(t("settingsMore.inviteAddNote")) {
+                    isAddingNote = true
+                    isNoteFocused = true
+                }
+                .buttonStyle(.secondary)
+                .disabled(sending)
+            }
+            Button(sending ? t("settingsMore.inviting") : t("settingsMore.invite")) { invite() }
+                .buttonStyle(.filled)
+                .disabled(sending || email.isBlank)
+        }
+        InlineError(formError)
+    }
+
+    private var noteField: some View {
+        VStack(alignment: .leading, spacing: 4) {
             TextField(
                 t("settingsMore.inviteNoteLabel"),
                 text: Binding(
                     get: { note },
-                    // Capped where the server caps it, so an over-long note
-                    // stops taking characters rather than coming back as a 422
-                    // with the invite unsent.
+                    // Capped where the server caps it, so an over-long note stops
+                    // taking characters rather than coming back refused.
                     set: { note = truncatedInviteNote($0) }
                 ),
+                prompt: Text(verbatim: ""),
                 axis: .vertical
             )
-            .textFieldStyle(.roundedBorder)
             .lineLimit(2 ... 4)
-            .disabled(seat.full || sending)
+            .focused($isNoteFocused)
+            .disabled(sending)
+            .fieldBox(t("settingsMore.inviteNoteLabel"))
             VStack(alignment: .leading, spacing: 2) {
-                // Said BEFORE anything is typed, because it is a fact about the
-                // writing rather than about what was written: there is no edit
-                // path, so an owner who learns this afterwards learns it too
-                // late to act on it.
                 Text(t("settingsMore.inviteNoteOneShot"))
                     .fixedSize(horizontal: false, vertical: true)
                 if noteLeft <= inviteNoteCountdownFrom {
-                    // The cap made visible at the point it starts to bite, and
-                    // the one signal a paste that got cut off leaves behind.
-                    //
-                    // Two sentences rather than one with a number glued in: the
-                    // singular is its own key so French agrees with it, which a
-                    // "{count} characters left" alone cannot do at one.
+                    // The singular is its own key so French agrees with it.
                     Text(
                         noteLeft == 1
                             ? t("settingsMore.oneCharacterLeft")
@@ -529,31 +595,6 @@ private struct InvitesCard: View {
             }
             .font(.golos(12))
             .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 4)
-            Spacer().frame(height: 8)
-            RoleField(role: role, enabled: !(seat.full || sending), showsDetail: true) { role = $0 }
-            Spacer().frame(height: 8)
-            Button(sending ? t("settingsMore.inviting") : t("settingsMore.invite")) { invite() }
-                .buttonStyle(.filled)
-                .disabled(seat.full || sending || email.isBlank)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            InlineError(formError)
-            if seat.full {
-                Spacer().frame(height: 6)
-                ReadOnlyLine(t("settingsMore.seatsFull"))
-            }
-
-            if !pending.isEmpty {
-                Spacer().frame(height: 14)
-                Text(t("settingsMore.pendingInvites"))
-                    .font(.golos(12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                ForEach(pending, id: \.id) { invite in
-                    PendingInviteRow(scope: scope, invite: invite, onChanged: onChanged)
-                    Divider()
-                }
-            }
         }
     }
 
@@ -579,17 +620,15 @@ private struct InvitesCard: View {
                 )
                 email = ""
                 note = ""
-                if invite.email_sent == false {
-                    // Android's sentence, which does not repeat the address back:
-                    // it is still in the field the person just typed, and the two
-                    // clients saying different things about the same failure is
-                    // what this pass exists to end.
-                    scope.showMessage(t("settingsMore.inviteEmailFailed"))
-                } else {
-                    scope.showMessage(
-                        t("settingsMore.inviteSentTo", ["email": trimmed])
+                isAddingNote = false
+                let notEmailed = invite.email_sent == false
+                if notEmailed { copyToClipboard(inviteLink(invite.id)) }
+                scope.showMessage(
+                    t(
+                        notEmailed ? "settingsMore.inviteEmailFailed" : "settingsMore.inviteSentTo",
+                        ["email": trimmed]
                     )
-                }
+                )
                 onChanged()
             } catch {
                 formError = error.userMessage
@@ -604,122 +643,134 @@ private struct PendingInviteRow: View {
     let invite: Invite
     let onChanged: @MainActor () -> Void
 
-    @State private var revoking = false
-    @State private var resending = false
+    @State private var busy = false
 
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+    private var canResend: Bool { invite.allowed_actions?.contains("resend") == true }
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 
     var body: some View {
         let expired = isExpired(invite)
-        VStack(alignment: .leading, spacing: 2) {
-            Text(invite.email)
-                .font(.golos(15))
-            Text(
-                t(
-                    "settingsMore.invitePending",
-                    [
-                        "role": roleLabel(invite.role, appLocale),
-                        "when": expired
-                            ? t("settingsMore.inviteExpired")
-                            : t(
-                                "settingsMore.inviteExpires",
-                                ["date": expiryDate(invite.expires_at)]
-                            ),
-                    ]
-                )
-            )
-            .font(.golos(13))
-            .foregroundStyle(.secondary)
-            // #521: what was said, shown back. There is no edit path by
-            // design, because an invite that has gone out is a thing
-            // somebody has read, so seeing it is the only way to know what
-            // it says.
-            //
-            // Ruled and in full ink, not another grey footnote. The line
-            // directly above it is bookkeeping (a role and an expiry date)
-            // and these are a colleague's own words to a person; set in the
-            // same weight and colour they read as one more field of the
-            // record. The rule is the device the emailed invitation and the
-            // joining orientation both already put around this sentence, so
-            // it is recognisably the same quotation in all three places.
-            if let note = invite.note, !note.isBlank {
-                Text(note)
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 10)
-                    // An overlay takes the height of what it sits on, so
-                    // the rule matches however many lines the note runs to.
-                    .overlay(alignment: .leading) {
-                        Capsule()
-                            .fill(BrandColor.olive)
-                            .frame(width: 3)
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                WrappingRows(spacing: 8, lineSpacing: 2) {
+                    Text(invite.email)
+                        .font(.golos(15))
+                    if expired {
+                        StatusPill(label: t("settingsMore.inviteExpired"), tone: .neutral)
                     }
-                    .padding(.top, 8)
-            }
-            WrappingRows(spacing: 8) {
-                if invite.allowed_actions?.contains("resend") == true {
-                    Button(t("settingsMore.resendInvite")) { resend() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .disabled(resending || revoking)
                 }
-                if !expired {
-                    Button(t("settingsMore.copyLink")) {
-                        copyToClipboard(inviteLink(invite.id))
-                        scope.showMessage(t("settingsMore.inviteLinkCopied"))
-                    }
+                Text(roleLabel(invite.role, appLocale))
+                    .font(.golos(13))
+                    .foregroundStyle(.secondary)
+                // #521: a note cannot be changed once it is sent, so this is the only
+                // place the person who wrote it can read it again.
+                if let note = invite.note, !note.isBlank {
+                    Text(note)
+                        .font(.golos(14))
+                        .foregroundStyle(BrandColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if expired, canResend {
+                Button(t("settingsMore.resendInvite")) { resend() }
                     .buttonStyle(.secondary)
                     .controlSize(.small)
-                }
-                // #722: no revoke where the server will not take it.
-                if invite.allowed_actions.allows("revoke") {
-                    Button(
-                        revoking ? t("settingsMore.revoking") : t("settingsMore.revoke")
-                    ) { revoke() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .disabled(revoking || resending)
-                }
+                    .disabled(busy)
             }
-            .padding(.top, 8)
+            RowMenu(
+                name: invite.email,
+                actions: [
+                    RecordAction(
+                        id: "copy-link", labelKey: "settingsMore.copyLink", group: .primary, allowed: !expired
+                    ),
+                    RecordAction(
+                        id: "resend",
+                        labelKey: "settingsMore.resendInvite",
+                        group: .primary,
+                        allowed: canResend && !expired
+                    ),
+                    // #722: no cancelling where the server will not take it.
+                    RecordAction(
+                        id: "cancel",
+                        labelKey: "settingsMore.revoke",
+                        group: .danger,
+                        allowed: invite.allowed_actions.allows("revoke"),
+                        destructive: true
+                    ),
+                ],
+                onSelect: { action in
+                    switch action {
+                    case "copy-link":
+                        copyToClipboard(inviteLink(invite.id))
+                        scope.showMessage(t("settingsMore.inviteLinkCopied"))
+                    case "resend": resend()
+                    default: cancel()
+                    }
+                }
+            )
+            .padding(.vertical, -7)
+            .disabled(busy)
         }
         .padding(.vertical, 8)
     }
 
     private func resend() {
-        resending = true
-        Task {
-            do {
-                try await scope.repo.resendInvite(scope.companyId, inviteId: invite.id)
-                scope.showMessage(t("settingsMore.inviteResent"))
-                onChanged()
-            } catch {
-                scope.showMessage(error.userMessage)
-            }
-            resending = false
+        change("settingsMore.inviteResent") {
+            try await scope.repo.resendInvite(scope.companyId, inviteId: invite.id)
         }
     }
 
-    private func revoke() {
-        revoking = true
+    private func cancel() {
+        change("settingsMore.inviteRevoked") {
+            try await scope.repo.revokeInvite(scope.companyId, inviteId: invite.id)
+        }
+    }
+
+    private func change(_ doneKey: String, _ work: @MainActor @escaping () async throws -> Void) {
+        busy = true
         Task {
             do {
-                try await scope.repo.revokeInvite(scope.companyId, inviteId: invite.id)
-                scope.showMessage(t("settingsMore.inviteRevoked"))
+                try await work()
+                scope.showMessage(t(doneKey))
                 onChanged()
             } catch {
                 scope.showMessage(error.userMessage)
             }
-            revoking = false
+            busy = false
         }
     }
 }
 
+/// The "⋯" at the end of a person's or an invite's row.
+private struct RowMenu: View {
+    let name: String
+    let actions: [RecordAction]
+    let onSelect: @MainActor (String) -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        if actions.contains(where: \.allowed) {
+            Menu {
+                RecordMenuContent(actions: actions, onSelect: { action, _ in onSelect(action) })
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .foregroundStyle(BrandColor.muted600)
+                    .frame(width: 44, height: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.moreActionsFor", ["name": name]))
+        }
+    }
+}
 
 /// #348 — what this person reaches on every number, and why.
 ///
