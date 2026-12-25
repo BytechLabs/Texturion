@@ -249,6 +249,16 @@
   --color-app-clay: var(--app-clay);
   --color-app-slate: var(--app-slate);
   --color-app-hover: var(--app-hover);
+  --color-app-thread: var(--app-thread);
+  --color-app-bubble-in: var(--app-bubble-in);
+  --color-app-note: var(--app-note);
+  --color-app-note-line: var(--app-note-line);
+  --color-app-note-field: var(--app-note-field);
+  --color-app-note-ink: var(--app-note-ink);
+  --color-app-today: var(--app-today);
+  --color-app-today-ink: var(--app-today-ink);
+  --color-app-late: var(--app-late);
+  --color-app-late-ink: var(--app-late-ink);
 
   /* Radii utilities: rounded-app-card / rounded-app-ctrl / rounded-app-bub. */
   --radius-app-card: var(--app-r-card);
@@ -689,6 +699,21 @@
 
   /* Outbound message bubble: flat petrol (no gradient). */
   --app-bubble-out: var(--app-olive-accent);
+  /* A conversation (D241): their words in green, ours in ink and the crew's
+     notes in yellow, on a ground darker than the bars around it, so who said
+     what is told by the colour before a word is read. */
+  --app-thread: #e8e8e5;
+  --app-bubble-in: #d8f5ac;
+  --app-note: #fdebb4;
+  --app-note-line: #dcbf6a;
+  --app-note-field: #fffaea;
+  --app-note-ink: #3b2f0a; /* 11.2:1 on the note */
+  /* The line under a customer's name, when it leads with today's work or with
+     something late. */
+  --app-today: #1a1a1a;
+  --app-today-ink: #fdfdfd;
+  --app-late: #fde0ca;
+  --app-late-ink: #742e04; /* 7.6:1 on it */
 
   background-color: var(--background);
   color: var(--foreground);
@@ -808,6 +833,16 @@
   --app-ava-slate: var(--app-tint);
   --app-avatar-self: var(--app-tint);
   --app-bubble-out: var(--app-olive-accent);
+  --app-thread: #0e0e0e;
+  --app-bubble-in: #33451a;
+  --app-note: #3d3215;
+  --app-note-line: #6b5826;
+  --app-note-field: #2a220e;
+  --app-note-ink: #f5e8c0;
+  --app-today: #e6e6e3;
+  --app-today-ink: #1a1a1a;
+  --app-late: #4c2811;
+  --app-late-ink: #ffd4b8;
 
   color-scheme: dark;
 }

@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationDetail } from "@/lib/api/types";
 
-import { ALL_CATEGORIES_ON } from "./thread-filter";
 import { ThreadHeader } from "./thread-header";
 
 afterEach(cleanup);
@@ -80,11 +79,8 @@ function renderHeader(extra: Record<string, unknown> = {}) {
     <ThreadHeader
       conversation={conversation(extra)}
       contact={undefined}
-      onToggleContactPanel={vi.fn()}
-      panelOpen={false}
-      onOpenGallery={vi.fn()}
-      filter={ALL_CATEGORIES_ON}
-      onFilterChange={vi.fn()}
+      onOpenPanel={vi.fn()}
+      onAddName={vi.fn()}
     />,
   );
 }
@@ -130,7 +126,7 @@ describe("ThreadHeader mute and follow", () => {
 
   it("marks a muted thread and offers Unmute instead of the durations", () => {
     renderHeader({ muted: true, muted_until: null });
-    expect(screen.getByLabelText("Muted until you unmute")).toBeInstanceOf(Element);
+    expect(screen.getByText("Muted until you unmute")).toBeInstanceOf(Element);
     openOverflow();
     expect(screen.queryByText("Mute notifications")).toBeNull();
     fireEvent.click(screen.getByText("Unmute notifications"));

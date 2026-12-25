@@ -7,6 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import { browserTimezone, formatAbsoluteDateTime, formatTimestamp, getFormatter } from '@/lib/format/time';
 import type { TimestampStyle } from '@/lib/format/time';
 import { cn } from "@/lib/utils";
@@ -31,7 +32,7 @@ export function Timestamp({
   style?: TimestampStyle;
   /** The same instant on another clock, said under the exact time when its
    * wall clock differs: the customer's, or the workspace's. */
-  elsewhere?: { timeZone: string; whose: string };
+  elsewhere?: Elsewhere;
   className?: string;
 }) {
   const t = useT();
@@ -39,13 +40,7 @@ export function Timestamp({
   const label = formatTimestamp(at, { style, t });
   if (label === "") return null;
   const exact = formatAbsoluteDateTime(at, undefined, t.locale);
-  const otherClock =
-    elsewhere && wallClock(at, elsewhere.timeZone) !== wallClock(at)
-      ? t("misc.timeElsewhere", {
-          time: formatAbsoluteDateTime(at, elsewhere.timeZone, t.locale),
-          whose: elsewhere.whose,
-        })
-      : null;
+  const theirs = elsewhere ? otherClock(at, elsewhere, t) : null;
 
   // Its own provider: a timestamp sits in rows, portals and public pages that
   // no app-level provider is guaranteed to wrap.
@@ -58,17 +53,29 @@ export function Timestamp({
           <span className="sr-only">
             {" "}
             ({exact}
-            {otherClock ? `; ${otherClock}` : ""})
+            {theirs ? `; ${theirs}` : ""})
           </span>
         </time>
       </TooltipTrigger>
       <TooltipContent>
         <span className="block">{exact}</span>
-        {otherClock && <span className="block opacity-80">{otherClock}</span>}
+        {theirs && <span className="block opacity-80">{theirs}</span>}
       </TooltipContent>
     </Tooltip>
     </TooltipProvider>
   );
+}
+
+/** Another clock to say a time on. */
+export interface Elsewhere {
+  timeZone: string;
+  whose: string;
+}
+
+/** The same instant on their clock, or null when it reads the same as ours. */
+export function otherClock(at: string, { timeZone, whose }: Elsewhere, t: Translate): string | null {
+  if (wallClock(at, timeZone) === wallClock(at)) return null;
+  return t("misc.timeElsewhere", { time: formatAbsoluteDateTime(at, timeZone, t.locale), whose });
 }
 
 /** Hours and minutes on a zone's clock, or the reader's own. */

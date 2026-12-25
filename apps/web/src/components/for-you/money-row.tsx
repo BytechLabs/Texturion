@@ -3,7 +3,7 @@
 import { Bell, Eye, MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import type { LineAction } from "@/components/thread/money-strip";
+import type { LineAction } from "@/components/thread/use-money";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
 

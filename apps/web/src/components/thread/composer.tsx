@@ -4,10 +4,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   ChevronDown,
   FileText,
-  HandCoins,
   Paperclip,
   Plus,
-  ReceiptText,
   Send as SendIcon,
   StickyNote,
   X,
@@ -23,7 +21,6 @@ import {
   formatNanpNumber,
   hasMergeFields,
   hasServerOnlyTokens,
-  roleHasCapability,
   SERVER_ONLY_TOKENS_NOTE,
 } from '@loonext/shared';
 import type { MmsMediaType,WorkPhase } from '@loonext/shared';
@@ -33,9 +30,6 @@ import {
   SendLaterDialog,
   SendLaterMenuItems,
 } from "@/components/thread/send-later-menu";
-import { AskForPayment } from "@/components/thread/ask-for-payment";
-import { OnMyWay } from "@/components/thread/on-my-way";
-import { MoneyStrip } from "@/components/thread/money-strip";
 import { scheduledQuietHour, useScheduleMessage } from "@/lib/api/scheduled-messages";
 import type { QuietHoursConfirmation } from "@/lib/api/scheduled-messages";
 import { StagedFileChips } from "@/components/attachments/staged-file-chips";
@@ -70,6 +64,7 @@ import {
   loadFailedSend,
   loadSendAttempt,
   onComposerDraftRestored,
+  onNoteRequested,
   onSendAgain,
   restoreComposerDraft,
   saveDraft,
@@ -105,7 +100,6 @@ import type { FailedAttempt } from '@/lib/api/idempotency';
 import { useMessages, useSendMessage } from '@/lib/api/messages';
 import type { OutboundMedia } from '@/lib/api/messages';
 import { useMe } from "@/lib/api/me";
-import { usePayoutAccount } from "@/lib/api/payments";
 import { useMembers } from "@/lib/api/team";
 import { isFilePaste } from "@/lib/attachments/clipboard";
 import { MMS_ACCEPT, MMS_MAX_MEDIA_ITEMS, partitionMmsFiles } from '@/lib/attachments/mms';
@@ -128,6 +122,7 @@ import { insertMention, isMentionTrigger, resolveMentions } from './mentions';
 import type { PickedMention } from './mentions';
 import { consumeComposerFocus, onComposerFocusRequest } from "@/lib/inbox/shortcuts";
 import { TemplatePicker } from "./template-picker";
+import type { MoneyAction } from "./use-money";
 import { useWrapUpRecorder } from "./use-wrap-up-recorder";
 import { WrapUpButton, WrapUpStrip } from "./wrap-up-dictation";
 import { WorkPhasePicker } from "@/components/thread/work-phase-picker";
@@ -560,42 +555,34 @@ export function useAutoGrow(value: string) {
   return ref;
 }
 
+const NO_ACTIONS: readonly MoneyAction[] = [];
+
 /**
- * The APP-LAYOUT-V2 §3 composer: a Google-Messages pill. Left → right, a single
- * fully-rounded pill (1px stone-200): a far-left `+` overflow (attach / template
- * — inline toolbar on desktop, action sheet on mobile), an auto-grow field
- * (1→6 rows), and ONE petrol send affordance derived from "field non-empty"
- * (attachment-only also enables send). There are NO up/down stepper buttons —
- * rows auto-grow from content and the segment count is a PASSIVE "Sent in N
- * parts" hint (§3.2), never a control. Cmd/Ctrl+Enter sends; Enter = newline
- * (SMS is deliberate, not chat-instant). The queued insert is the optimistic UI.
+ * The one box under a conversation: "+" for everything that can be added, the
+ * words, Lou, and Send. Cmd/Ctrl+Enter sends; Enter is a new line, because a
+ * text is deliberate. The queued insert is the optimistic UI.
  *
- * A Text/Note toggle writes internal notes (amber, POST /:id/notes). When a
- * banner replaces the text composer (`noteOnly`), notes stay available.
+ * "+" turns the box into a note for the crew (POST /:id/notes), and the whole
+ * area turns yellow until it is closed or saved (D241). When a banner replaces
+ * the text composer (`noteOnly`), notes stay available.
  *
- * D28 — files enter through messages and notes: note mode has its own attach
- * affordance (staged chips above the pill; on save the note is created first,
- * then each staged file uploads with the note id), and BOTH modes accept
- * dropped files (a quiet dashed overlay) and pasted images, validated against
- * the active mode's limits (text: #189 MMS set, 3 files ≤1 MB; note: D19 —
- * 10 files ≤25 MB).
- *
- * The pill is constrained to the same 42rem reading track as the message column
- * (§3.1) so the send affordance sits under the messages it belongs to.
+ * D28: files enter through messages and notes. Both take dropped files and
+ * pasted images, each with its own limits (text: #189 MMS set, 3 files ≤1 MB;
+ * note: D19, 10 files ≤25 MB).
  */
 export function Composer({
   conversationId,
   noteOnly = false,
+  moneyActions = NO_ACTIONS,
   threadActions,
   onTyping,
-  contactLocale,
   catchUp,
 }: {
   conversationId: string;
   noteOnly?: boolean;
+  /** The quote and the payment somebody can start from here. */
+  moneyActions?: readonly MoneyAction[];
   threadActions?: ReactNode;
-  /** #228 — the customer's language, for the one body this view composes. */
-  contactLocale?: string | null;
   /**
    * #302: called on each keystroke so teammates on this thread can see that
    * somebody is replying. Throttled by the caller — the keystroke rate is not
@@ -664,25 +651,11 @@ export function Composer({
     () => recoveredSend?.signature ?? loadFailedSend(conversationId)?.signature ?? null,
   );
   const isNote = noteOnly || mode === "note";
-  const [quoteDraftOpen, setQuoteDraftOpen] = useState(false);
-  const [paymentFormOpen, setPaymentFormOpen] = useState(false);
   const addToMessageRef = useRef<HTMLButtonElement>(null);
   // Restored from the last visit to THIS conversation. Both phone apps have
   // always kept a per-conversation draft; on web a half-typed reply died the
   // moment you opened another thread to check something.
   const [text, setText] = useState(() => recoveredSend?.body ?? loadDraft(conversationId));
-  /*
-   * #287 — the one thing the quote strip and the payment ask have to agree on.
-   *
-   * Held HERE, by the component that renders both, rather than passed sideways
-   * between siblings: an accepted quote hands its agreed figure up, and the
-   * payment form opens with it already in. Cleared the moment it is consumed,
-   * so reopening the form later does not re-seed a price from a quote the crew
-   * has moved on from.
-   */
-  const [paymentPrefill, setPaymentPrefill] = useState<
-    { amountCents: number; description: string } | null
-  >(null);
   const [attachments, setAttachments] = useState<DraftAttachment[]>(() => {
     try {
       return (recoveredSend?.media ?? []).map((item) => ({
@@ -817,6 +790,11 @@ export function Composer({
     attachments.length, conversationId, createNote.isPending, noteOnly,
     noteStage.files.length, send.isPending, t, textareaRef,
   ]);
+  useEffect(() => onNoteRequested(conversationId, () => {
+    setMode("note");
+    // On a phone the panel that asked is still giving way to the conversation.
+    setTimeout(() => textareaRef.current?.focus(), 50);
+  }), [conversationId, textareaRef]);
   // #690: `#` in a NOTE offers tasks, customers and conversations. The picker
   // below is rendered for notes only; a text to a customer never gets one.
   const noteRefs = useReferenceTrigger(() => draftRef.current.text, setText);
@@ -916,11 +894,6 @@ export function Composer({
    * yields exactly one outcome.
    */
   // #431: needed to report what a human did with Lou's draft.
-  const quoteRole = me.data?.memberships?.find(
-    (membership) => membership.company_id === companyId,
-  )?.role;
-  const canQuote = quoteRole !== undefined && roleHasCapability(quoteRole, "conversations.send");
-  const payouts = usePayoutAccount(canQuote);
   const pickedSuggestion = useRef<string | null>(null);
   /** #431: suggestions were shown and none was taken — a send now means discarded. */
   const suggestionsWereShown = useRef(false);
@@ -1476,6 +1449,9 @@ export function Composer({
     suggestions.length === 0 &&
     !suggestReplies.isPending;
 
+  const louLabel = t(text.trim() === "" ? "thread.draftWithLou" : "thread.finishWithLou");
+  const placeholder = t(isNote ? "thread.notePlaceholder" : "thread.textPlaceholder");
+
   function selectMode(next: "sms" | "note") {
     setMode(next);
     requestAnimationFrame(() => textareaRef.current?.focus());
@@ -1483,41 +1459,19 @@ export function Composer({
 
   return (
     <div
-      className="relative max-h-[55dvh] shrink-0 overflow-y-auto px-3 pb-2 pt-2 md:px-4 md:pb-4"
+      className={cn(
+        "relative max-h-[55dvh] shrink-0 overflow-y-auto border-t px-3 pb-2 pt-2 md:px-4 md:pb-3",
+        // The whole area turns yellow, so a note is never mistaken for a text (D241).
+        isNote ? "border-app-note-line bg-app-note text-app-note-ink" : "border-app-line bg-app-paper",
+      )}
       {...drop.handlers}
     >
       <DropOverlay active={drop.active} />
-      <div className="-mx-3 max-h-[min(12rem,20dvh)] has-[[data-money-open]]:max-h-[35dvh] overflow-y-auto overscroll-contain md:-mx-4 md:max-h-[min(12rem,35dvh)]">
-        {threadActions}
-        <div className="px-3 empty:hidden md:px-4">
-          {!noteOnly && (
-            <OnMyWay conversationId={conversationId} contactLocale={contactLocale} />
-          )}
-          {!noteOnly && (
-            <>
-              <MoneyStrip
-                conversationId={conversationId}
-                canQuote={canQuote}
-                quoteOpen={!isNote && quoteDraftOpen}
-                onCloseQuote={() => {
-                  setQuoteDraftOpen(false);
-                  addToMessageRef.current?.focus();
-                }}
-                paymentOpen={!isNote && paymentFormOpen}
-                onAskForPayment={setPaymentPrefill}
-              />
-              <AskForPayment
-                conversationId={conversationId}
-                contactLocale={contactLocale}
-                open={!isNote && paymentFormOpen}
-                onOpenChange={setPaymentFormOpen}
-                prefill={paymentPrefill}
-                onPrefillUsed={() => setPaymentPrefill(null)}
-              />
-            </>
-          )}
+      {threadActions && (
+        <div className="-mx-3 max-h-[min(12rem,20dvh)] overflow-y-auto overscroll-contain md:-mx-4 md:max-h-[min(12rem,35dvh)]">
+          {threadActions}
         </div>
-      </div>
+      )}
       {!isNote && (suggestions.length > 0 || suggestReplies.isPending) && (
         <ReplySuggestionChips
           suggestions={suggestions}
@@ -1619,164 +1573,96 @@ export function Composer({
           onCancel={cancelDictation}
         />
       )}
-      {/* The elevated composer CARD (mockup .composer): a white card with the
-          panel shadow + hairline, constrained to the 42rem reading track. */}
-      <div
-        className={cn(
-          "mx-auto flex max-w-[42rem] items-end gap-1 rounded-app-card border px-2 py-1.5 transition-[border-color,box-shadow]",
-          "focus-within:border-app-olive focus-within:ring-[3px] focus-within:ring-app-tint",
-          isNote
-            ? "border-app-amber-line bg-app-amber-bg"
-            : "border-app-line bg-app-paper",
-        )}
-      >
-        {!isNote && (
-          <>
-            {/* Desktop inline toolbar. */}
-            <div className="hidden items-center self-end pb-0.5 md:flex">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("thread.attachFilesAria")}
-                    onClick={openFilePicker}
-                    disabled={attachDisabled}
-                    className="rounded-full text-muted-foreground"
-                  >
-                    <Paperclip className="size-5" strokeWidth={1.75} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t("thread.attachTooltip", { count: MMS_MAX_MEDIA_ITEMS })}
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("thread.savedReplyAria")}
-                    onClick={() => setPickerOpen(true)}
-                    className="rounded-full text-muted-foreground"
-                  >
-                    <FileText className="size-5" strokeWidth={1.75} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{t("thread.savedReplyTooltip")}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={
-                      text.trim() === ""
-                        ? t("thread.draftWithLou")
-                        : t("thread.finishWithLou")
-                    }
-                    onClick={askForSuggestions}
-                    disabled={suggestReplies.isPending}
-                    // #716: the soft highlight that ties the hint to the orb.
-                    className={cn(
-                      "rounded-full text-muted-foreground transition-colors duration-150 ease-out",
-                      catchUpHinted && "bg-app-tint",
-                    )}
-                  >
-                    <AiOrb
-                      state={suggestReplies.isPending ? "thinking" : "idle"}
-                      size={18}
-                    />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {text.trim() === ""
-                    ? t("thread.draftWithLou")
-                    : t("thread.finishWithLou")}
-                </TooltipContent>
-              </Tooltip>
-            </div>
-
-            <div className="self-end pb-0.5">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    ref={addToMessageRef}
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("thread.addToMessageAria")}
-                    className="rounded-full text-muted-foreground"
-                  >
-                    <Plus className="size-5" strokeWidth={1.75} />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="start"
-                  side="top"
-                  className="w-52"
-                  // Returning focus to the trigger dismisses the saved replies picker.
-                  onCloseAutoFocus={(event) => event.preventDefault()}
-                  onEscapeKeyDown={() => requestAnimationFrame(() => addToMessageRef.current?.focus())}
+      {isNote && (
+        <div className="mx-auto flex min-h-8 max-w-[42rem] items-center justify-between gap-2 pb-1 pl-1">
+          <p className="text-[13px] font-semibold">{t("thread.noteHeading")}</p>
+          {!noteOnly && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("thread.backToTexting")}
+              onClick={() => selectMode("sms")}
+              className="rounded-full hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              <X className="size-4" strokeWidth={1.75} aria-hidden />
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="mx-auto flex max-w-[42rem] items-end gap-1.5">
+        {isNote ? (
+          <div className="flex items-center">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("thread.attachNoteFilesAria")}
+                  onClick={() => noteFileRef.current?.click()}
+                  disabled={noteAttachDisabled}
+                  className="tap-target rounded-full hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  <DropdownMenuItem
-                    onSelect={openFilePicker}
-                    disabled={attachDisabled}
-                    className="md:hidden"
-                  >
-                    <Paperclip className="size-4" strokeWidth={1.75} aria-hidden />
-                    {t("thread.attachAFile")}
+                  <Paperclip className="size-5" strokeWidth={1.75} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {t("thread.attachNoteTooltip", { count: MAX_ATTACHMENTS_PER_OWNER })}
+              </TooltipContent>
+            </Tooltip>
+            <input
+              ref={noteFileRef}
+              type="file"
+              accept={ATTACHMENT_ACCEPT}
+              multiple
+              hidden
+              onChange={onNoteFileChange}
+            />
+          </div>
+        ) : (
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={addToMessageRef}
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("thread.addToMessageAria")}
+                  className="tap-target rounded-full text-app-ink"
+                >
+                  <Plus className="size-5" strokeWidth={1.75} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                side="top"
+                className="w-56"
+                // Returning focus to the trigger dismisses the saved replies picker.
+                onCloseAutoFocus={(event) => event.preventDefault()}
+                onEscapeKeyDown={() => requestAnimationFrame(() => addToMessageRef.current?.focus())}
+              >
+                <DropdownMenuItem onSelect={() => selectMode("note")}>
+                  <StickyNote className="size-4" strokeWidth={1.75} aria-hidden />
+                  {t("thread.noteForTheCrew")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={openFilePicker} disabled={attachDisabled}>
+                  <Paperclip className="size-4" strokeWidth={1.75} aria-hidden />
+                  {t("thread.attachAFile")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setPickerOpen(true)}>
+                  <FileText className="size-4" strokeWidth={1.75} aria-hidden />
+                  {t("thread.savedReply")}
+                </DropdownMenuItem>
+                {moneyActions.map(({ id, label, icon: Icon, onSelect }) => (
+                  <DropdownMenuItem key={id} onSelect={() => onSelect()}>
+                    <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+                    {label}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setPickerOpen(true)} className="md:hidden">
-                    <FileText className="size-4" strokeWidth={1.75} aria-hidden />
-                    {t("thread.savedReply")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={askForSuggestions}
-                    disabled={suggestReplies.isPending}
-                    className="md:hidden"
-                  >
-                    <AiOrb
-                      state={suggestReplies.isPending ? "thinking" : "idle"}
-                      size={16}
-                    />
-                    {text.trim() === ""
-                      ? t("thread.draftWithLou")
-                      : t("thread.finishWithLou")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => selectMode("note")}>
-                    <StickyNote className="size-4" strokeWidth={1.75} aria-hidden />
-                    {t("thread.modeNote")}
-                  </DropdownMenuItem>
-                  {canQuote && (
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        setPaymentFormOpen(false);
-                        setQuoteDraftOpen(true);
-                      }}
-                    >
-                      <ReceiptText className="size-4" strokeWidth={1.75} aria-hidden />
-                      {t("quotes.newQuote")}
-                    </DropdownMenuItem>
-                  )}
-                  {canQuote && payouts.data && (
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        setQuoteDraftOpen(false);
-                        setPaymentFormOpen(true);
-                      }}
-                    >
-                      <HandCoins className="size-4" strokeWidth={1.75} aria-hidden />
-                      {t(payouts.data.readiness === "ready" ? "payments.askAction" : "payments.recordAction")}
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <input
               ref={fileRef}
               type="file"
@@ -1787,183 +1673,136 @@ export function Composer({
             />
           </>
         )}
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 items-end gap-1 rounded-[22px] border py-0.5 pl-2 pr-1.5 transition-[border-color,box-shadow]",
+            "focus-within:border-app-olive focus-within:ring-[3px] focus-within:ring-app-tint",
+            isNote ? "border-app-note-line bg-app-note-field focus-within:ring-app-note-line" : "border-input bg-app-paper",
+          )}
+        >
+          <textarea
+            ref={textareaRef}
+            data-composer
+            value={text}
+            onChange={(event) => {
+              const next = event.target.value;
+              setText(next);
+              if (!isNote) clearEmptyRecoveredDraft(next, attachments.length);
+              // #302: "Sam is replying…" is the single line that stops a second
+              // person mid-sentence, and it costs the person typing nothing to
+              // produce. Only for a real reply — a note goes to the crew, and
+              // nobody is racing to answer the customer with it.
+              if (!isNote && next.length > 0) onTyping?.();
+              // The picker opens from the typed text, not from a keydown: an
+              // Android soft keyboard reports every key as "Unidentified", so a
+              // keydown trigger never fired there at all. The "@" is left in the
+              // draft either way, so dismissing the picker costs nothing.
+              if (isNote && isMentionTrigger(next, event.target.selectionStart ?? next.length)) {
+                setMentionOpen(true);
+              }
+              if (isNote) {
+                noteRefs.onTyped(next, event.target.selectionStart ?? next.length);
+              }
+              // Drafts were written for what was typed a moment ago; once that
+              // changes they are stale, so they go rather than sit there
+              // offering to overwrite newer words.
+              if (suggestions.length > 0) setSuggestions([]);
+            }}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            rows={1}
+            placeholder={placeholder}
+            aria-label={isNote ? t("thread.noteAria") : t("thread.messageAria")}
+            className={cn(
+              // 16px on mobile (iOS zoom lock, §3.1); generous vertical padding.
+              "min-h-9 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[16px] leading-6 outline-none placeholder:text-muted-foreground focus-visible:ring-0 md:text-[15px]",
+            )}
+          />
 
-        {isNote && (
-          <>
-            <div className="flex items-center self-end pb-0.5">
-              {noteOnly ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("thread.attachNoteFilesAria")}
-                      onClick={() => noteFileRef.current?.click()}
-                      disabled={noteAttachDisabled}
-                      className="rounded-full text-muted-foreground"
-                    >
-                      <Paperclip className="size-5" strokeWidth={1.75} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t("thread.attachNoteTooltip", { count: MAX_ATTACHMENTS_PER_OWNER })}
-                  </TooltipContent>
-                </Tooltip>
-              ) : (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="ghost" className="tap-target rounded-full text-app-amber-ink">
-                      {t("thread.modeNote")}
-                      <ChevronDown aria-hidden />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" side="top">
-                    <DropdownMenuItem onSelect={() => selectMode("sms")}>
-                      {t("thread.modeText")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={noteAttachDisabled}
-                      onSelect={() => noteFileRef.current?.click()}
-                    >
-                      <Paperclip className="size-4" strokeWidth={1.75} aria-hidden />
-                      {t("thread.attachNoteFilesAria")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              {/* #507: dictating the wrap-up sits beside attaching a photo of
-                  it — the same cluster, the same weight, both "add what just
-                  happened to this note". */}
+          <div className="flex min-h-10 items-center gap-1">
+            {!isNote && (
+              <SegmentMeterLabel
+                text={text}
+                hasMedia={attachments.length > 0}
+                contactName={conversation.data?.contact?.name}
+                businessName={company.data?.name}
+              />
+            )}
+            {isNote ? (
+              // #507: a wrap-up is spoken as often as it is typed.
               <WrapUpButton
                 recording={recorder.recording}
                 transcribing={wrapUp.isPending}
                 onStart={startDictation}
                 onStop={() => recorder.stop()}
               />
-            </div>
-            <input
-              ref={noteFileRef}
-              type="file"
-              accept={ATTACHMENT_ACCEPT}
-              multiple
-              hidden
-              onChange={onNoteFileChange}
-            />
-          </>
-        )}
-
-        <textarea
-          ref={textareaRef}
-          data-composer
-          value={text}
-          onChange={(event) => {
-            const next = event.target.value;
-            setText(next);
-            if (!isNote) clearEmptyRecoveredDraft(next, attachments.length);
-            // #302: "Sam is replying…" is the single line that stops a second
-            // person mid-sentence, and it costs the person typing nothing to
-            // produce. Only for a real reply — a note goes to the crew, and
-            // nobody is racing to answer the customer with it.
-            if (!isNote && next.length > 0) onTyping?.();
-            // The picker opens from the typed text, not from a keydown: an
-            // Android soft keyboard reports every key as "Unidentified", so a
-            // keydown trigger never fired there at all. The "@" is left in the
-            // draft either way, so dismissing the picker costs nothing.
-            if (isNote && isMentionTrigger(next, event.target.selectionStart ?? next.length)) {
-              setMentionOpen(true);
-            }
-            if (isNote) {
-              noteRefs.onTyped(next, event.target.selectionStart ?? next.length);
-            }
-            // Drafts were written for what was typed a moment ago; once that
-            // changes they are stale, so they go rather than sit there
-            // offering to overwrite newer words.
-            if (suggestions.length > 0) setSuggestions([]);
-          }}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          rows={1}
-          placeholder={
-            isNote ? t("thread.notePlaceholder") : t("thread.textPlaceholder")
-          }
-          aria-label={isNote ? t("thread.noteAria") : t("thread.messageAria")}
-          className={cn(
-            // 16px on mobile (iOS zoom lock, §3.1); generous vertical padding.
-            "min-h-9 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[16px] leading-6 outline-none placeholder:text-muted-foreground focus-visible:ring-0 md:text-[15px]",
-          )}
-        />
-
-        <div className="flex items-center gap-2 self-end pb-1 pr-0.5">
-          {!isNote && (
-            <SegmentMeterLabel
-              text={text}
-              hasMedia={attachments.length > 0}
-              contactName={conversation.data?.contact?.name}
-              businessName={company.data?.name}
-            />
-          )}
-          {/* The single petrol control in this region (mockup .btn-primary.send)
-              — a petrol pill with the send glyph and a soft petrol shadow. Active
-              only when the field is non-empty. Notes reuse the amber accent. */}
-          {/* #233: a SPLIT pill, not a second button. Send keeps the whole
-              control when there is nothing to schedule (a note never goes to a
-              customer, so "later" is meaningless there); when there is, the
-              chevron takes a sliver of the SAME petrol pill. Two primaries side
-              by side would slow the common action down to speed up the rare
-              one. *Applying: Zen of Clarity.* */}
-          <div
-            className={cn(
-              "inline-flex h-9 items-stretch overflow-hidden rounded-app-ctrl text-[13px] font-semibold text-white transition-[background,transform] duration-150 ease-out",
-              isNote ? "bg-app-amber" : "bg-primary",
-              !canSend && "opacity-45",
-            )}
-          >
-            <button
-              type="button"
-              onClick={requestSend}
-              disabled={!canSend}
-              aria-label={
-                isNote ? t("thread.saveNoteAria") : t("thread.sendMessageAria")
-              }
-              aria-keyshortcuts="Control+Enter Meta+Enter"
-              className={cn(
-                "inline-flex items-center gap-1.5 px-3 active:translate-y-px",
-                isNote ? "hover:brightness-105" : "hover:bg-app-olive-deep",
-              )}
-            >
-              <span className="hidden sm:inline">
-                {isNote ? t("common.save") : t("thread.send")}
-              </span>
-              <SendIcon className="size-4" />
-            </button>
-            {!isNote && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
                     type="button"
-                    disabled={!canSend}
-                    aria-label={t("thread.sendLaterAria")}
-                    className="inline-flex items-center border-l border-white/25 px-1.5 hover:bg-app-olive-deep active:translate-y-px"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={louLabel}
+                    onClick={askForSuggestions}
+                    disabled={suggestReplies.isPending}
+                    // #716: the soft highlight that ties the hint to the orb.
+                    className={cn("tap-target rounded-full transition-colors duration-150 ease-out", catchUpHinted && "bg-app-tint")}
                   >
-                    <ChevronDown className="size-4" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
-                  <SendLaterMenuItems
-                    clock={conversation.data?.destination_clock ?? null}
-                    onSchedule={(sendAt) => void scheduleFor(sendAt)}
-                    onPickCustom={() => setPickTimeOpen(true)}
-                  />
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    <AiOrb state={suggestReplies.isPending ? "thinking" : "idle"} size={20} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{louLabel}</TooltipContent>
+              </Tooltip>
             )}
           </div>
         </div>
+        {/* #233: a SPLIT pill, not a second button. A note never goes to a
+            customer, so there "later" is left out. */}
+        <div
+          className={cn(
+            "mb-0.5 inline-flex h-10 shrink-0 items-stretch overflow-hidden rounded-full bg-primary text-primary-foreground",
+            !canSend && "opacity-45",
+          )}
+        >
+          <button
+            type="button"
+            onClick={requestSend}
+            disabled={!canSend}
+            aria-label={
+              isNote ? t("thread.saveNoteAria") : t("thread.sendMessageAria")
+            }
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            className={cn("inline-flex items-center active:translate-y-px", isNote ? "px-3" : "pl-3 pr-2")}
+          >
+            <SendIcon className="size-4" aria-hidden />
+          </button>
+          {!isNote && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  disabled={!canSend}
+                  aria-label={t("thread.sendLaterAria")}
+                  className="inline-flex items-center pl-1 pr-2.5 active:translate-y-px"
+                >
+                  <ChevronDown className="size-4" aria-hidden />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <SendLaterMenuItems
+                  clock={conversation.data?.destination_clock ?? null}
+                  onSchedule={(sendAt) => void scheduleFor(sendAt)}
+                  onPickCustom={() => setPickTimeOpen(true)}
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
 
-      {/* §3.1: the template picker is anchored to the pill and opens from `/`,
-          the desktop toolbar button, or the mobile `+` menu. */}
+      {/* §3.1: the template picker is anchored to the pill and opens from `/`
+          or the `+` menu. */}
       {!isNote && (
         <TemplatePicker
           open={pickerOpen}

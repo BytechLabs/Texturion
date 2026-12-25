@@ -85,20 +85,16 @@ describe("PinnedStack (#716)", () => {
       createElement(PinnedStack, { conversationId: "c1", messages, onJump: () => {} }),
     );
 
-  it("shows the pin count with previews behind the disclosure", () => {
+  it("shows the newest, with the others behind one press", () => {
     const html = stack(pins);
-    expect(html).toContain("Pinned (2)");
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain("Gate code 4821");
+    expect(html).toContain("Gate code 4821");
     expect(html).not.toContain("Dog is friendly");
+    expect(html).toContain('aria-expanded="false" aria-label="Pinned (2)"');
   });
 
-  it("offers a direct jump for a single pin", () => {
+  it("is only the words, and a jump to them, for a single pin", () => {
     const html = stack([pins[0]]);
-    expect(html).toContain('aria-label="Jump to pinned message"');
-    expect(html).toContain(">1</span>");
-    expect(html).not.toContain("Gate code 4821");
-    expect(html).toContain("Jump");
+    expect(html).toContain('aria-label="Jump to pinned message: Gate code 4821"');
     expect(html).not.toContain("aria-expanded");
   });
 

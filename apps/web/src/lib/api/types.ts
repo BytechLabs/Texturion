@@ -957,6 +957,8 @@ export interface ConversationDetail
     MemberThreadState {
   opted_out?: boolean;
   opt_out_source?: OptOutSource | null;
+  /** D241: when this member last had it open, before now. Null when they never did. */
+  last_read_at?: string | null;
   contact: ConversationDetailContact;
   tags: Tag[];
   messages: Page<Message>;

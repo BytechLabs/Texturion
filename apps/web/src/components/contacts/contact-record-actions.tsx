@@ -5,6 +5,7 @@ import {
   Eraser,
   ExternalLink,
   FileText,
+  MessageCircleOff,
   MessageSquareText,
   Phone,
   Trash2,
@@ -155,7 +156,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
     {
       id: "opt-out",
       label: t("appShell.contactOptOutAction"),
-      icon: Ban,
+      icon: MessageCircleOff,
       group: "danger",
       allowed: !input.optedOut,
       destructive: true,

@@ -14,7 +14,7 @@ import {
 } from "@loonext/shared";
 import type { QuoteStatus } from "@loonext/shared";
 
-import type { LineAction, MoneyLine } from "@/components/thread/money-strip";
+import type { LineAction, MoneyLine } from "@/components/thread/use-money";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -88,7 +88,7 @@ export function useQuoteLines({
   draftOpen: boolean;
   onCloseDraft: () => void;
   onAskForPayment: (prefill: { amountCents: number; description: string }) => void;
-}): { lines: MoneyLine[]; panel: ReactNode; formOpen: boolean } {
+}): { lines: MoneyLine[]; panel: ReactNode } {
   const t = useT();
   const router = useRouter();
   const { locale } = useLocale();
@@ -270,14 +270,17 @@ export function useQuoteLines({
       icon: iconOf(status, booked, Boolean(waiting)),
       tone: status === "accepted" ? "good" : undefined,
       title: t("quotes.lineFor", { amount: price }),
-      detail: `${t(waiting ? "quotes.reminded" : (booked ? "quotes.booked" : QUOTE_STATUS_KEYS[status]))}, ${quote.description}`,
+      detail: toBook
+        ? t(QUOTE_STATUS_KEYS[status])
+        : `${t(waiting ? "quotes.reminded" : (booked ? "quotes.booked" : QUOTE_STATUS_KEYS[status]))}, ${quote.description}`,
+      withTask: toBook !== null,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
       more: hasNext ? rest : steps,
     };
   }
 
   const panel = (
-    <div className="mx-auto w-full max-w-[42rem] px-1 empty:hidden">
+    <div className="empty:hidden">
       {textError && (
         <p role="alert" className="pb-1.5 text-[13px] text-destructive">
           {textError instanceof ApiError ? textError.message : t("common.somethingWentWrong")}
@@ -343,7 +346,7 @@ export function useQuoteLines({
       </ConfirmDialog>
 
       {showForm && (
-        <div data-quote-form data-money-open className="space-y-2 pb-3">
+        <div data-quote-form className="space-y-2 pt-2">
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-32 shrink-0">
               <Label htmlFor="quote-line-amount" className="text-[12px] text-app-muted">{t("quotes.amountLabel")}</Label>
@@ -400,7 +403,7 @@ export function useQuoteLines({
     </div>
   );
 
-  return { lines: rows.map(toLine), panel, formOpen: showForm };
+  return { lines: rows.map(toLine), panel };
 }
 
 function iconOf(status: QuoteStatus, booked: boolean, reminded: boolean): LucideIcon {

@@ -54,6 +54,8 @@ vi.mock("@/lib/api/task-links", () => ({
   useResolvedReferences: () => ({ data: [] }),
 }));
 
+vi.mock("@/components/tasks/use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask: vi.fn() }) }));
+
 afterEach(cleanup);
 
 it("shows a note's photo and file inside the note, by name", () => {
@@ -69,7 +71,6 @@ it("shows a note's photo and file inside the note, by name", () => {
           { id: "f2", file_name: "heater-spec.pdf", content_type: "application/pdf", size_bytes: 9 },
         ],
       }}
-      isLastOfCluster
       conversationId="c1"
       contactName="Maria"
       senderName="Dana"
@@ -88,7 +89,6 @@ it("describes each repeated action with that message's sender and text", () => {
     <>
       <MessageBubble
         message={message}
-        isLastOfCluster={false}
         conversationId="c1"
         contactName="Maria"
         reaction="👍"
@@ -101,15 +101,14 @@ it("describes each repeated action with that message's sender and text", () => {
           body: "Tuesday works.",
           status: "delivered",
         }}
-        isLastOfCluster
-        conversationId="c1"
+          conversationId="c1"
         contactName="Maria"
         senderName="Dana"
       />
     </>,
   );
   expect(screen.getByRole("button", {
-    name: "Mark done",
+    name: "More actions",
     description: "Maria: Is Tuesday free?",
   })).toBeInstanceOf(Element);
   expect(screen.getByRole("button", {
@@ -125,8 +124,7 @@ it("speaks the automated sender in French", () => {
     <LocaleProvider userLocale="fr-CA">
       <MessageBubble
         message={{ ...message, direction: "outbound", status: "sent", body: "À bientôt." }}
-        isLastOfCluster
-        conversationId="c1"
+          conversationId="c1"
         contactName="Maria"
         senderName="Envoyé automatiquement"
       />
@@ -136,4 +134,51 @@ it("speaks the automated sender in French", () => {
     name: "Plus d'actions",
     description: "Envoyé automatiquement : À bientôt.",
   })).toBeInstanceOf(Element);
+});
+
+const bubble = (over: Partial<Message>, props: Partial<Parameters<typeof MessageBubble>[0]> = {}) => render(
+  <MessageBubble message={{ ...message, ...over }} conversationId="c1" contactName="Maria" {...props} />,
+);
+
+it("says nothing beside a text but its words", () => {
+  const { container } = bubble({});
+  expect(screen.queryByRole("button", { name: "Task" })).toBeNull();
+  expect(container.textContent).not.toMatch(/Delivered|Task/);
+});
+
+it("says whether our text arrived only under the last thing said", () => {
+  const ours = { direction: "outbound", status: "delivered", body: "On my way." } as const;
+  bubble(ours, { senderName: "Dana" });
+  expect(screen.queryByText("Delivered")).toBeNull();
+  cleanup();
+  bubble(ours, { senderName: "Dana", showsArrival: true });
+  expect(screen.getByText("Delivered")).toBeInstanceOf(Element);
+});
+
+it("always says a text didn't go", () => {
+  bubble({ direction: "outbound", status: "failed", body: "On my way." }, { senderName: "Dana" });
+  expect(screen.getByText(/Not delivered/)).toBeInstanceOf(Element);
+});
+
+it("says a text became a task in one quiet line, until that is done", () => {
+  const promoted: Partial<Message> = { promoted_task: { id: "t1", title: "Fix the tap" } };
+  bubble(promoted);
+  expect(screen.getByRole("button", { name: "Open the task: Fix the tap" }).textContent).toBe("Task");
+  cleanup();
+  bubble({ ...promoted, done_at: "2026-11-18T10:00:00Z" });
+  expect(screen.queryByText("Task")).toBeNull();
+});
+
+it("crosses out what is done", () => {
+  const { container } = bubble({ done_at: "2026-11-18T10:00:00Z" });
+  expect(container.querySelector(".line-through")?.textContent).toBe("Is Tuesday free?");
+  expect(screen.getByRole("button", { name: "Mark not done", pressed: true })).toBeInstanceOf(Element);
+});
+
+it("names the author of a note, and of a teammate's text", () => {
+  bubble({ direction: "note", status: null }, { senderName: "Sam" });
+  expect(screen.getAllByText("Note from Sam").length).toBeGreaterThan(0);
+  cleanup();
+  bubble({ direction: "outbound", status: "sent" }, { senderName: "Sam", namesSender: true });
+  expect(screen.getByText("Sam")).toBeInstanceOf(Element);
 });

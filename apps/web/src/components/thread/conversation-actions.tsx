@@ -11,9 +11,11 @@ import {
   CalendarClock,
   CircleCheck,
   ExternalLink,
-  Images,
+  Hourglass,
   Mail,
   MailOpen,
+  MessageCircle,
+  MessageCircleOff,
   OctagonAlert,
   Pin,
   RotateCcw,
@@ -75,9 +77,8 @@ import {
  * different things for the same conversation.
  *
  * What a surface cannot offer is simply not allowed: an inbox row has no
- * gallery to open and no catch-up to run, a list row does not carry the
- * contact's opt-out state. Those three are `allowed: false` there rather than
- * a second list.
+ * catch-up to run and does not carry the contact's opt-out state. Those are
+ * `allowed: false` there rather than a second list.
  */
 export interface ConversationActionsInput {
   t: Translate;
@@ -108,7 +109,6 @@ export interface ConversationActionsInput {
   /** What this surface can offer at all. */
   surface: {
     openHref?: string;
-    hasGallery: boolean;
     hasCatchUp: boolean;
   };
   run: {
@@ -126,7 +126,6 @@ export interface ConversationActionsInput {
     toggleFollow: () => void;
     setStatus: (status: ConversationStatus) => void;
     assign: (userId: string | null) => void;
-    openGallery: () => void;
     toggleSpam: () => void;
     askBlock: () => void;
     unblock: () => void;
@@ -140,14 +139,6 @@ function CatchUpIcon() {
   return <AiOrb size={16} />;
 }
 
-/** The status each conversation action moves a thread to. */
-const STATUS_MOVES: Record<string, ConversationStatus> = {
-  mark_open: "open",
-  reopen: "open",
-  mark_waiting: "waiting",
-  close: "closed",
-};
-
 /**
  * #722: whether this member may make a status move. The server's list decides
  * where it was sent; a surface without one (a list row) falls back to the role.
@@ -158,22 +149,6 @@ export function statusMoveAllowed(
   canWrite: boolean,
 ): boolean {
   return allowed ? allowed.includes(action) : canWrite;
-}
-
-/**
- * #722: the statuses a status picker offers: the current one, and each one an
- * allowed move reaches. Without the server's list, every status for a member
- * who can write.
- */
-export function statusChoices(
-  current: ConversationStatus,
-  allowed: readonly string[] | undefined,
-  canWrite: boolean,
-): ConversationStatus[] {
-  const all: ConversationStatus[] = ["new", "open", "waiting", "closed"];
-  if (!allowed) return canWrite ? all : [current];
-  const reachable = new Set(allowed.map((action) => STATUS_MOVES[action]));
-  return all.filter((status) => status === current || reachable.has(status));
 }
 
 export function buildConversationActions(
@@ -279,9 +254,26 @@ export function buildConversationActions(
           allowed: statusMoveAllowed(state.allowedActions, "close", viewer.canWrite),
           onSelect: () => run.setStatus("closed"),
         },
+    state.status === "waiting"
+      ? {
+          id: "stop-waiting",
+          label: t("recordMenu.stopWaiting"),
+          icon: MessageCircle,
+          group: "state",
+          allowed: statusMoveAllowed(state.allowedActions, "mark_open", viewer.canWrite),
+          onSelect: () => run.setStatus("open"),
+        }
+      : {
+          id: "wait",
+          label: t("recordMenu.waitForReply"),
+          icon: Hourglass,
+          group: "state",
+          allowed: state.status !== "closed" && statusMoveAllowed(state.allowedActions, "mark_waiting", viewer.canWrite),
+          onSelect: () => run.setStatus("waiting"),
+        },
     {
       id: "pin",
-      label: t("thread.pinned"),
+      label: t("thread.pinnedInInbox"),
       icon: Pin,
       group: "state",
       allowed: viewer.canWrite,
@@ -368,16 +360,6 @@ export function buildConversationActions(
       onSelect: run.toggleFollow,
     },
 
-    // ---- attachments -------------------------------------------------------
-    {
-      id: "attachments",
-      label: t("thread.viewAttachments"),
-      icon: Images,
-      group: "attachments",
-      allowed: surface.hasGallery,
-      onSelect: run.openGallery,
-    },
-
     // ---- danger: spam, block, delete, opt-out (always last) ----------------
     {
       id: "spam",
@@ -439,7 +421,7 @@ export function buildConversationActions(
     {
       id: "opt-out",
       label: t("thread.optOutContact"),
-      icon: Ban,
+      icon: MessageCircleOff,
       group: "danger",
       allowed: input.optOut !== undefined && !input.optOut.optedOut,
       destructive: true,
@@ -472,14 +454,12 @@ export interface ConversationLike {
 /**
  * Wires a conversation's action list to the API. Returns the list, the dialogs
  * some actions open (render them OUTSIDE any menu: a Radix Dialog mounted
- * inside menu content unmounts the moment the menu closes, #293), and the
- * handlers the header's own status and assignee controls share.
+ * inside menu content unmounts the moment the menu closes, #293).
  */
 export function useConversationActions({
   conversation,
   optOut,
   openHref,
-  onOpenGallery,
   onCatchUp,
   onDeleted,
 }: {
@@ -487,7 +467,6 @@ export function useConversationActions({
   /** Absent on surfaces that do not know the contact's opt-out state. */
   optOut?: { optedOut: boolean; source: OptOutSource | null };
   openHref?: string;
-  onOpenGallery?: () => void;
   onCatchUp?: () => void;
   onDeleted?: () => void;
 }) {
@@ -672,7 +651,6 @@ export function useConversationActions({
     },
     surface: {
       openHref,
-      hasGallery: onOpenGallery !== undefined,
       hasCatchUp: onCatchUp !== undefined,
     },
     run: {
@@ -722,7 +700,6 @@ export function useConversationActions({
         ),
       setStatus,
       assign: assignTo,
-      openGallery: () => onOpenGallery?.(),
       toggleSpam,
       askBlock: () => setConfirmBlock(true),
       unblock: blockedNumber.unblock,
@@ -789,14 +766,5 @@ export function useConversationActions({
   return {
     actions,
     dialogs,
-    setStatus,
-    statusChoices: statusChoices(
-      conversation.status,
-      conversation.allowed_actions,
-      canWrite,
-    ),
-    assignTo,
-    bringBack,
-    updating: update.isPending,
   };
 }

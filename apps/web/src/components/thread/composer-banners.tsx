@@ -13,6 +13,7 @@ import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
 import { useBillingPortal } from "@/lib/api/billing";
 import { useCompany, useUpdateCompany } from "@/lib/api/companies";
+import { useRevokeOptOut } from "@/lib/api/contacts";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
@@ -112,6 +113,9 @@ export function ComposerBannerCard({
       sentence = banner.carrierBlocked
         ? t("thread.bannerOptedOutCarrier")
         : t("thread.bannerOptedOut");
+      if (!banner.carrierBlocked && thread?.contactId && role !== "read_only") {
+        action = <OptInAgain contactId={thread.contactId} conversationId={thread.conversationId} />;
+      }
       break;
     }
     case "subscription": {
@@ -244,9 +248,34 @@ export function ComposerBannerCard({
       <p className="text-sm">{sentence}</p>
       <div className="flex items-center gap-3">
         {action}
-        <ReportProblemButton about={banner.kind} label={t("thread.reportThis")} />
+        {/* An opt-out is the customer's choice, not something of ours that failed. */}
+        {banner.kind !== "opted_out" && <ReportProblemButton about={banner.kind} label={t("thread.reportThis")} />}
       </div>
     </div>
+  );
+}
+
+/** Takes back an opt-out the crew wrote down themselves. */
+function OptInAgain({ contactId, conversationId }: { contactId: string; conversationId: string }) {
+  const t = useT();
+  const { companyId } = useActiveCompany();
+  const client = useQueryClient();
+  const revoke = useRevokeOptOut();
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={revoke.isPending}
+      onClick={() => revoke.mutate(contactId, {
+        onSuccess: () => {
+          toast.success(t("contacts.optedInAgain"));
+          void client.invalidateQueries({ queryKey: keys.conversations.detail(companyId, conversationId) });
+        },
+        onError: (error) => toast.error(error instanceof ApiError ? error.message : t("contacts.optOutUpdateFailed")),
+      })}
+    >
+      {t("contacts.markOptedIn")}
+    </Button>
   );
 }
 

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { ConversationEvent, Message } from "@/lib/api/types";
 import { makeTranslate } from "@/i18n/translate";
 
-import { buildThreadItems, dayDividerLabel, foldMoney } from "./clusters";
+import { buildThreadItems, dayDividerLabel, eventsAmongTexts } from "./clusters";
+import { foldEvents } from "./fold-events";
 
 const NOW = new Date("2026-07-01T18:00:00Z");
 
@@ -107,8 +108,8 @@ describe("buildThreadItems clustering", () => {
   });
 });
 
-describe("buildThreadItems dividers", () => {
-  it("inserts a divider at each day boundary with the right label", () => {
+describe("the time headings", () => {
+  it("say the day and the time when a stretch of talk began", () => {
     const items = buildThreadItems(
       [
         msg({ created_at: "2026-06-12T10:00:00Z" }),
@@ -120,10 +121,17 @@ describe("buildThreadItems dividers", () => {
     );
     const dividers = items.filter((i) => i.kind === "divider");
     expect(dividers.map((d) => d.kind === "divider" && d.label)).toEqual([
-      "Jun 12",
-      "Yesterday",
-      "Today",
+      expect.stringMatching(/^Jun 12 \d+:00/),
+      expect.stringMatching(/^Yesterday \d+:00/),
+      expect.stringMatching(/^Today \d+:00/),
     ]);
+  });
+
+  it("start again after an hour of silence, and not before", () => {
+    const at = (time: string) => msg({ created_at: `2026-07-01T${time}Z` });
+    const kinds = (...times: string[]) => buildThreadItems(times.map(at), [], NOW).map((item) => item.kind);
+    expect(kinds("15:00:00", "15:59:59")).toEqual(["divider", "cluster", "cluster"]);
+    expect(kinds("15:00:00", "16:00:00")).toEqual(["divider", "cluster", "divider", "cluster"]);
   });
 
   it("labels other years absolutely", () => {
@@ -140,34 +148,38 @@ describe("buildThreadItems dividers", () => {
   });
 });
 
-describe("buildThreadItems events", () => {
-  it("places system lines chronologically and breaks clusters", () => {
+describe("what sits among the texts", () => {
+  const call = (at: string, payload: Record<string, unknown> = {}): ConversationEvent =>
+    ({ ...evt(at, "call_completed"), payload: { call_session_id: "s-1", outcome: "answered", ...payload } });
+
+  it("is the calls, where they happened", () => {
     const items = buildThreadItems(
-      [
-        msg({ created_at: "2026-07-01T15:00:00Z" }),
-        msg({ created_at: "2026-07-01T15:01:00Z" }),
-      ],
-      [evt("2026-07-01T15:00:30Z")],
+      [msg({ created_at: "2026-07-01T15:00:00Z" }), msg({ created_at: "2026-07-01T15:01:00Z" })],
+      [call("2026-07-01T15:00:30Z")],
       NOW,
     );
-    expect(items.map((i) => i.kind)).toEqual([
-      "divider",
-      "cluster",
-      "event",
-      "cluster",
-    ]);
+    expect(items.map((i) => i.kind)).toEqual(["divider", "cluster", "event", "cluster"]);
+    expect(items[2].kind === "event" && items[2].when).toBeNull();
   });
 
-  it("leaves out a file added to a note, which the note shows itself", () => {
-    const items = buildThreadItems(
-      [
-        msg({ created_at: "2026-07-01T15:00:00Z" }),
-        msg({ created_at: "2026-07-01T15:01:00Z" }),
-      ],
-      [{ ...evt("2026-07-01T15:00:30Z"), type: "note_attachment_added" }],
-      NOW,
-    );
-    expect(items.map((i) => i.kind)).toEqual(["divider", "cluster"]);
+  it("lets a call after a silence say the time itself", () => {
+    const items = buildThreadItems([msg({ created_at: "2026-07-01T12:00:00Z" })], [call("2026-07-01T15:00:00Z")], NOW);
+    expect(items.map((i) => i.kind)).toEqual(["divider", "cluster", "event"]);
+    expect(items[2].kind === "event" && items[2].when).toMatch(/^Today \d+:00/);
+  });
+
+  it("leaves out what nobody said", () => {
+    const quiet = (["assigned", "status_changed", "quote_sent", "payment_paid", "note_attachment_added"] as const)
+      .map((type) => evt("2026-07-01T15:00:30Z", type));
+    expect(eventsAmongTexts(quiet)).toEqual([]);
+  });
+
+  it("draws a call that ended in a voicemail once, as the voicemail", () => {
+    const missed = call("2026-07-01T15:00:00Z", { outcome: "voicemail" });
+    const voicemail = call("2026-07-01T15:00:20Z", { kind: "voicemail" });
+    expect(eventsAmongTexts([missed, voicemail])).toEqual([voicemail]);
+    // Until the voicemail itself has been written, the call still shows.
+    expect(eventsAmongTexts([missed])).toEqual([missed]);
   });
 });
 
@@ -189,7 +201,7 @@ describe("#725 an automated text is not the owner's", () => {
   });
 });
 
-describe("payments and quotes in the conversation", () => {
+describe("what happened, one line per thing", () => {
   const about = (type: ConversationEvent["type"], at: string, payload: Record<string, unknown>) => ({ ...evt(at, type), payload });
   const asked = about("payment_requested", "2026-07-01T10:00:00Z", { payment_request_id: "p1" });
   const paid = about("payment_paid", "2026-07-01T11:00:00Z", { payment_request_id: "p1" });
@@ -198,17 +210,34 @@ describe("payments and quotes in the conversation", () => {
     const sent = about("quote_sent", "2026-07-01T09:00:00Z", { quote_id: "q1" });
     const accepted = about("quote_accepted", "2026-07-01T09:30:00Z", { quote_id: "q1" });
     const other = about("payment_requested", "2026-07-01T10:30:00Z", { payment_request_id: "p2" });
-    const assigned = evt("2026-07-01T08:00:00Z");
-    expect(foldMoney([paid, other, asked, accepted, sent, assigned])).toEqual([paid, accepted, assigned]);
+    const opened = evt("2026-07-01T08:00:00Z", "status_changed");
+    expect(foldEvents([paid, other, asked, accepted, sent, opened])).toEqual([paid, accepted, opened]);
   });
 
   it("says nothing about money that is owed again", () => {
     const back = about("payment_requested", "2026-07-01T12:00:00Z", { payment_request_id: "p1", reopened: true });
-    expect(foldMoney([asked, paid, back])).toEqual([]);
+    expect(foldEvents([asked, paid, back])).toEqual([]);
+  });
+
+  it("keeps the latest of each task, and who has the conversation now", () => {
+    const made = about("task_created", "2026-07-01T09:00:00Z", { task_id: "t1" });
+    const given = about("task_assigned", "2026-07-01T09:30:00Z", { task_id: "t1", to_user_id: "u2" });
+    const nobodys = about("task_assigned", "2026-07-01T09:40:00Z", { task_id: "t1", to_user_id: null });
+    const first = about("assigned", "2026-07-01T10:00:00Z", { to: "u1" });
+    const second = about("assigned", "2026-07-01T11:00:00Z", { to: "u2" });
+    expect(foldEvents([second, first, given, made])).toEqual([second, given]);
+    const nobody = about("assigned", "2026-07-01T12:00:00Z", { to: null });
+    expect(foldEvents([nobody, second, first, nobodys, given, made])).toEqual([made]);
+  });
+
+  it("leaves no line for a text marked done and taken back", () => {
+    const done = about("message_done", "2026-07-01T09:00:00Z", { message_id: "m1" });
+    const undone = about("message_undone", "2026-07-01T09:01:00Z", { message_id: "m1" });
+    expect(foldEvents([undone, done])).toEqual([]);
   });
 
   it("keeps a line that names nothing", () => {
     const old = about("payment_paid", "2026-07-01T12:00:00Z", {});
-    expect(foldMoney([old, old])).toHaveLength(2);
+    expect(foldEvents([old, old])).toHaveLength(2);
   });
 });

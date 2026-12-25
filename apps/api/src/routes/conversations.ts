@@ -775,6 +775,7 @@ conversationsRoutes.get(
       memberPrefRows,
       alertRows,
       access,
+      readRows,
     ] = await Promise.all([
       db
         .from("conversations")
@@ -847,6 +848,14 @@ conversationsRoutes.get(
         .order("created_at", { ascending: false })
         .limit(1),
       resolveNumberAccess(db, { companyId, userId, role: c.get("role") }),
+      // D241: when the caller last had this open, so a note written since then
+      // is news to them and nothing older is.
+      db
+        .from("conversation_reads")
+        .select("last_read_at")
+        .eq("conversation_id", id)
+        .eq("user_id", userId)
+        .limit(1),
     ]);
     const [row] = unwrap<unknown>(
       conversationRows,
@@ -878,6 +887,8 @@ conversationsRoutes.get(
     const openAlerts = unwrap<
       { id: string; kind: string; on_call_user_id: string | null; created_at: string }[]
     >(alertRows, "open alert lookup");
+
+    const [lastRead] = unwrap<{ last_read_at: string }[]>(readRows, "conversation read lookup");
 
     const { contacts, conversation_tags, companies, ...conversation } = row;
     const contact = contacts as
@@ -968,6 +979,7 @@ conversationsRoutes.get(
       // #694: the caller's own mute and follow. `muted` is false once the
       // deadline has passed, so a client never shows a mute that has ended.
       ...memberState(memberPref),
+      last_read_at: lastRead?.last_read_at ?? null,
       contact: contacts,
       // Null only for a conversation with no contact row, which the schema
       // does not allow — but a thread that fails to open because the clock

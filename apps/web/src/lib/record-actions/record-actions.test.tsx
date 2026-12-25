@@ -9,7 +9,6 @@ import { buildScheduledActions } from "@/components/scheduled/scheduled-view";
 import { buildTaskActions } from "@/components/tasks/task-actions";
 import {
   buildConversationActions,
-  statusChoices,
 } from "@/components/thread/conversation-actions";
 import { buildMessageActions } from "@/components/thread/message-actions";
 import {
@@ -99,18 +98,18 @@ describe("#712 conversation", () => {
     members: [{ id: "u-1", name: "Sam", isYou: true }],
     blocked: false,
     unblocking: false,
-    surface: { openHref: "/inbox/c-1", hasGallery: false, hasCatchUp: false },
+    surface: { openHref: "/inbox/c-1", hasCatchUp: false },
     run: noopRun() as Parameters<typeof buildConversationActions>[0]["run"],
   };
   const build = (canWrite: boolean, canDelete: boolean) =>
     buildConversationActions({ ...base, viewer: { canWrite, canDelete } });
 
   expectOneList("owner on an inbox row", build(true, true), [
-    "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "snooze",
+    "open", "open-new-tab", "mark-unread", "assign", "close", "wait", "pin", "snooze",
     "follow-up", "mute", "follow", "spam", "block", "delete",
   ]);
   expectOneList("member on an inbox row (no records.delete)", build(true, false), [
-    "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "snooze",
+    "open", "open-new-tab", "mark-unread", "assign", "close", "wait", "pin", "snooze",
     "follow-up", "mute", "follow", "spam", "block",
   ]);
   expectOneList("read-only on an inbox row", build(false, false), [
@@ -120,22 +119,21 @@ describe("#712 conversation", () => {
   const header = buildConversationActions({
     ...base,
     viewer: { canWrite: true, canDelete: true },
-    surface: { hasGallery: true, hasCatchUp: true },
+    surface: { hasCatchUp: true },
     optOut: { optedOut: false, carrierEnforced: false },
   });
   expectOneList("owner in the thread header", header, [
-    "mark-unread", "catch-up", "assign", "close", "pin", "snooze", "follow-up",
-    "mute", "follow", "attachments", "spam", "block", "delete", "opt-out",
+    "mark-unread", "catch-up", "assign", "close", "wait", "pin", "snooze", "follow-up",
+    "mute", "follow", "spam", "block", "delete", "opt-out",
   ]);
 
-  it("follows the #710 grouping: state, then alerts, attachments, and the spam/block/delete group last", () => {
+  it("follows the #710 grouping: state, then alerts, and the spam/block/delete group last", () => {
     const list = actionIds(header);
     const groupOf = (id: string) => header.find((a) => a.id === id)?.group;
     expect(groupOf(list[0])).toBe("state");
     expect(groupOf(list[list.length - 1])).toBe("danger");
     expect(list.indexOf("mute")).toBeGreaterThan(list.indexOf("snooze"));
-    expect(list.indexOf("attachments")).toBeGreaterThan(list.indexOf("follow"));
-    expect(list.indexOf("spam")).toBeGreaterThan(list.indexOf("attachments"));
+    expect(list.indexOf("spam")).toBeGreaterThan(list.indexOf("follow"));
     expect(header.find((a) => a.id === "delete")?.destructive).toBe(true);
   });
 
@@ -170,16 +168,17 @@ describe("#712 conversation", () => {
     expect(withMoves("closed", [])).not.toContain("reopen");
   });
 
-  it("#722: the status picker offers the current status and each allowed move's target", () => {
-    expect(statusChoices("open", ["mark_waiting", "close"], true)).toEqual([
-      "open", "waiting", "closed",
-    ]);
-    expect(statusChoices("closed", ["reopen"], true)).toEqual(["open", "closed"]);
-    expect(statusChoices("open", [], true)).toEqual(["open"]);
-    expect(statusChoices("open", undefined, true)).toEqual([
-      "new", "open", "waiting", "closed",
-    ]);
-    expect(statusChoices("open", undefined, false)).toEqual(["open"]);
+  it("#722: offers Mark as waiting, and Mark as open once it is", () => {
+    const withMoves = (status: "open" | "waiting" | "closed", allowedActions: string[]) =>
+      actionIds(buildConversationActions({
+        ...base,
+        state: { ...base.state, status, allowedActions },
+        viewer: { canWrite: true, canDelete: false },
+      }));
+    expect(withMoves("open", ["mark_waiting", "close"])).toContain("wait");
+    expect(withMoves("waiting", ["mark_open", "close"])).toContain("stop-waiting");
+    expect(withMoves("waiting", ["mark_open", "close"])).not.toContain("wait");
+    expect(withMoves("closed", ["reopen"])).not.toContain("wait");
   });
 });
 
@@ -190,22 +189,26 @@ describe("#712 message", () => {
     completable: true,
     canEdit: false,
     canWriteNotes: true,
-    promotable: true,
+    hasTask: false,
+    details: "",
     retryable: false,
     retrying: false,
     deleting: false,
     run: noopRun() as Parameters<typeof buildMessageActions>[0]["run"],
   };
   expectOneList("owner", buildMessageActions({ ...base, canDelete: true }), [
-    "copy-text", "done", "make-task", "pin", "delete",
+    "make-task", "done", "copy-text", "pin", "delete",
   ]);
   expectOneList("member (no records.delete)", buildMessageActions({ ...base, canDelete: false }), [
-    "copy-text", "done", "make-task", "pin",
+    "make-task", "done", "copy-text", "pin",
+  ]);
+  expectOneList("a text that became a task", buildMessageActions({ ...base, hasTask: true, canDelete: false }), [
+    "open-task", "done", "copy-text", "pin",
   ]);
   expectOneList(
     "a member on the note they wrote",
     buildMessageActions({ ...base, message: { ...base.message, direction: "note" }, canEdit: true, canDelete: true }),
-    ["copy-text", "edit", "done", "make-task", "pin", "note-files", "delete"],
+    ["make-task", "done", "copy-text", "pin", "edit", "note-files", "delete"],
   );
   expectOneList(
     "owner on a failed send",
@@ -213,11 +216,10 @@ describe("#712 message", () => {
       ...base,
       message: { body: "On my way", direction: "outbound", pinned: true, done: false },
       completable: false,
-      promotable: false,
       retryable: true,
       canDelete: true,
     }),
-    ["copy-text", "retry", "pin", "delete"],
+    ["retry", "copy-text", "pin", "delete"],
   );
 
   it("names the delete for a note as a note", () => {

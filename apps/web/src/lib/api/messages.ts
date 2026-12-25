@@ -7,7 +7,7 @@ import {
 import type { MmsMediaType } from "@loonext/shared";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 
 import { useT } from "@/i18n/provider";
 import { THREAD_MESSAGE_PARAM } from "@/lib/inbox/thread-href";
@@ -22,6 +22,7 @@ import { apiFetch } from "./client";
 import { ApiError } from "./error";
 import { patchConversationLists } from "./conversations";
 import { keys } from "./keys";
+import { flattenPages, nextCursorParam } from "./pagination";
 import { refreshAfterRecordChange } from "./trash";
 import type {
   ConversationDetail,
@@ -183,6 +184,35 @@ export function useMessages(conversationId: string) {
     hasNextPage: false,
     hasPreviousPage: false,
   } as typeof query;
+}
+
+/**
+ * The crew's notes in one conversation, newest first (D241). A note just
+ * written, changed or marked done arrives in the thread, so the thread's copy
+ * wins over the one read here.
+ */
+export function useConversationNotes(conversationId: string) {
+  const companyId = useCompanyId();
+  const thread = useMessages(conversationId);
+  const query = useInfiniteQuery({
+    queryKey: keys.conversations.notes(companyId, conversationId),
+    queryFn: ({ pageParam }) =>
+      apiFetch<MessagesPage>(`/v1/conversations/${conversationId}/messages`, {
+        companyId,
+        searchParams: { only: "notes", cursor: pageParam },
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextCursorParam,
+  });
+  const notes = useMemo(() => {
+    const byId = new Map<string, Message>();
+    for (const note of flattenPages(query.data)) byId.set(note.id, note);
+    for (const message of flattenPages(thread.data)) {
+      if (message.direction === "note") byId.set(message.id, message);
+    }
+    return [...byId.values()].toSorted((a, b) => b.created_at.localeCompare(a.created_at));
+  }, [query.data, thread.data]);
+  return { ...query, notes };
 }
 
 /**

@@ -1916,6 +1916,38 @@ describe("GET /v1/conversations/:id/messages (§7)", () => {
 });
 
 /** #718: anchored loading. Message n sits at 2026-07-01T<n>:00 so ids order with time. */
+describe("GET /v1/conversations/:id/messages?only=notes", () => {
+  async function list(query: string) {
+    const messages = stubRoute(restMatch(env, "GET", "messages"), () => []);
+    stubFetch(
+      jwksRoute(auth),
+      authorizeRoute(env, { id: "11111111-0000-4000-8000-000000000011", role: "member" }),
+      stubRoute(restMatch(env, "GET", "conversations"), () => [{ id: CONVERSATION_ID }]).route,
+      messages.route,
+      stubRoute(rpcMatch(env, "member_number_levels"), () => []).route,
+    );
+    const response = await app.fetch(
+      new Request(`https://api.loonext.com/v1/conversations/${CONVERSATION_ID}/messages${query}`, {
+        headers: { Authorization: `Bearer ${await auth.token()}`, "X-Company-Id": COMPANY_ID },
+      }),
+      env,
+    );
+    return { response, messages };
+  }
+
+  it("reads the crew's notes alone", async () => {
+    const { response, messages } = await list("?only=notes");
+    expect(response.status).toBe(200);
+    expect(messages.calls[0].url.searchParams.get("direction")).toBe("eq.note");
+  });
+
+  it("reads everything without it, and refuses another word", async () => {
+    const { messages } = await list("");
+    expect(messages.calls[0].url.searchParams.get("direction")).toBeNull();
+    expect((await list("?only=calls")).response.status).toBe(422);
+  });
+});
+
 describe("GET /v1/conversations/:id/messages — anchored (#718)", () => {
   const mid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const row = (n: number) => ({

@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { formatMoney, PAID_BY_HAND, paymentRequestCancellable, paymentRequestLabel, roleHasCapability } from "@loonext/shared";
 import type { PaidByHand, PaymentRequestState } from "@loonext/shared";
 
-import type { LineAction, MoneyLine } from "@/components/thread/money-strip";
+import type { LineAction, MoneyLine } from "@/components/thread/use-money";
 import { PAID_BY_KEYS, PAID_WAY_KEYS } from "@/components/thread/payment-line";
 import { usePaymentActions } from "@/components/thread/use-payment-actions";
 import { useT } from "@/i18n/provider";

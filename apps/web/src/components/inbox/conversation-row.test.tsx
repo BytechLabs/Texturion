@@ -10,6 +10,7 @@ import type { ConversationListItem } from "@/lib/api/types";
 import { ConversationRow } from "./conversation-row";
 
 vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "company-1" }));
+vi.mock("@/components/blocked/block-number", () => ({ useBlockedNumber: () => ({ blocked: blocked.current }) }));
 vi.mock("@/components/thread/conversation-actions", () => ({
   useConversationActions: () => ({ actions: [], dialogs: null }),
 }));
@@ -17,6 +18,8 @@ vi.mock(import("./member-avatar"), async (importOriginal) => ({
   ...await importOriginal(),
   useMemberNames: () => new Map([["member-1", "Sam"]]),
 }));
+
+const blocked = vi.hoisted(() => ({ current: undefined as { id: string } | undefined }));
 
 const AT = "2026-11-01T12:00:00Z";
 const ROW: ConversationListItem = {
@@ -57,6 +60,20 @@ it.each([
 
   const link = screen.getByRole("link", { name: `${name}. (416) 555-0100` });
   expect(link.getAttribute("href")).toBe("/inbox/conversation-1");
+});
+
+it("shows a blocked number as one", () => {
+  blocked.current = { id: "b-1" };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LocaleProvider userLocale="en">
+        <ConversationRow conversation={ROW} active={false} spamView={false} />
+      </LocaleProvider>
+    </QueryClientProvider>,
+  );
+  blocked.current = undefined;
+  expect(screen.getByText("Blocked")).toBeInstanceOf(Element);
+  expect(screen.getByRole("link").getAttribute("aria-label")).toContain(", blocked");
 });
 
 it("says when a first text is due", () => {

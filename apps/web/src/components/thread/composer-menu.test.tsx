@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ReceiptText } from "lucide-react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -27,14 +28,14 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function showComposer(noteOnly = false) {
+function showComposer(props: Partial<Parameters<typeof Composer>[0]> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
   queryClient.setQueryData(keys.me, { memberships: [{ company_id: "workspace", role: "owner" }] });
 
   render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Composer conversationId="thread" noteOnly={noteOnly} />
+        <Composer conversationId="thread" {...props} />
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -45,31 +46,28 @@ async function openMenu(name: string) {
   return screen.findByRole("menu");
 }
 
-it("moves Quote and Note under Add to message and preserves the draft when switching", async () => {
-  showComposer();
-  expect(screen.queryByRole("button", { name: "Note" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "New quote" })).toBeNull();
-  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
-    target: { value: "Ready to review" },
-  });
+it("keeps what a text and a note can carry under one plus, and the text while a note is written", async () => {
+  showComposer({ moneyActions: [{ id: "quote", label: "New quote", icon: ReceiptText, onSelect: vi.fn() }] });
+  expect(screen.queryByText("New quote")).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Ready to review" } });
 
   await openMenu("Add to message");
-  expect(screen.queryByRole("menuitem", { name: "New quote" })).not.toBeNull();
-  fireEvent.click(screen.getByRole("menuitem", { name: "Note" }));
+  expect(screen.getByRole("menuitem", { name: "New quote" })).toBeInstanceOf(Element);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Note for the crew" }));
   await waitFor(() => {
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Internal note" }));
   });
+  expect(screen.getByText("Note, only your crew sees it")).toBeInstanceOf(Element);
+  expect(screen.getByRole("button", { name: "Attach files to this note" })).toBeInstanceOf(Element);
 
-  await openMenu("Note");
-  expect(screen.queryByRole("menuitem", { name: "Attach files to this note" })).not.toBeNull();
-  fireEvent.click(screen.getByRole("menuitem", { name: "Text" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to texting" }));
   const input = screen.getByRole("textbox", { name: "Message" });
   expect(input).toHaveProperty("value", "Ready to review");
   await waitFor(() => { expect(document.activeElement).toBe(input); });
 });
 
 it("provides attachments without a mode switch for a note-only member", () => {
-  showComposer(true);
+  showComposer({ noteOnly: true });
   expect(screen.queryByRole("button", { name: "Attach files to this note" })).not.toBeNull();
   expect(screen.queryByRole("button", { name: "Add to message" })).toBeNull();
   expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();

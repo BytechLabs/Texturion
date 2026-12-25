@@ -29,7 +29,7 @@
  *        per D22 — the no-op path writes none. This is also the ONE completion
  *        path for a promoted task (D17/TASKS.md T2): the handler has no
  *        task-awareness; a task's done state derives from this same done_at.
- *   GET  /v1/conversations/:id/messages   cursor list, newest-first,
+ *   GET  /v1/conversations/:id/messages   cursor list, newest-first (?only=notes: the crew's notes),
  *        (created_at, id) DESC, default 50 max 100; message objects carry
  *        `attachments: [{ id, content_type, size_bytes }]`, and a note's files
  *        carry `file_name` too.
@@ -717,6 +717,13 @@ function parseAround(c: Context): string | null {
   return parsed.data;
 }
 
+/** `?only=notes`: the crew's notes, which the apps show apart from the texts. */
+function parseOnly(c: Context): boolean {
+  const raw = c.req.query("only");
+  if (raw === undefined || raw === "notes") return raw === "notes";
+  throw new ApiError("validation_failed", "only must be notes.");
+}
+
 messageRoutes.get(
   "/conversations/:id/messages",
   requireCapability("conversations.read"),
@@ -728,6 +735,7 @@ messageRoutes.get(
     const cursor = parseCursor(c);
     const direction = parseDirection(c);
     const around = parseAround(c);
+    const notesOnly = parseOnly(c);
     const db = getDb(env);
 
     // Company-scoped existence check (§10) — 404 before listing.
@@ -757,19 +765,21 @@ messageRoutes.get(
       "id,conversation_id,direction,body,status,segments,encoding," +
       "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
       "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id," +
-      "created_at,message_attachments(id,content_type,size_bytes)";
+      "edited_at,created_at,message_attachments(id,content_type,size_bytes)";
     type Row = Record<string, unknown> & {
       id: string;
       created_at: string;
       message_attachments?: AttachmentSummary[];
     };
-    const base = () =>
-      db
+    const base = () => {
+      const all = db
         .from("messages")
         .select(MESSAGE_SELECT)
         .eq("company_id", companyId)
         .eq("conversation_id", conversationId)
         .is("deleted_at", null);
+      return notesOnly ? all.eq("direction", "note") : all;
+    };
     const cursorOf = (row: Row): string =>
       encodeCursor({ ts: row.created_at, id: row.id });
     /** Up to `count` rows strictly older than `from`, newest-first. */

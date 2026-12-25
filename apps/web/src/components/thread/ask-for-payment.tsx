@@ -188,7 +188,7 @@ export function AskForPayment({
   }
 
   return (
-    <div data-payment-form data-money-open className="mx-auto max-w-[42rem] px-1 pb-3">
+    <div data-payment-form className="pt-2">
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-32 shrink-0">
           <Label htmlFor="payment-amount" className="text-[12px] text-app-muted">

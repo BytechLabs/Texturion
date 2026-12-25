@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationDetail } from "@/lib/api/types";
 
-import { ALL_CATEGORIES_ON } from "./thread-filter";
 import { ThreadHeader } from "./thread-header";
 
 afterEach(cleanup);
@@ -73,11 +72,8 @@ function renderHeader(onCatchUp?: () => void) {
     <ThreadHeader
       conversation={CONVERSATION}
       contact={undefined}
-      onToggleContactPanel={vi.fn()}
-      panelOpen={false}
-      onOpenGallery={vi.fn()}
-      filter={ALL_CATEGORIES_ON}
-      onFilterChange={vi.fn()}
+      onOpenPanel={vi.fn()}
+      onAddName={vi.fn()}
       onCatchUp={onCatchUp}
     />,
   );

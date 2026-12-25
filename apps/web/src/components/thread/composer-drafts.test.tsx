@@ -57,7 +57,7 @@ function renderComposer(delivery?: ReactNode) {
 
 async function openNoteEditor() {
   fireEvent.keyDown(screen.getByRole("button", { name: "Add to message" }), { key: "ArrowDown" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Note" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Note for the crew" }));
 }
 
 beforeEach(() => {
@@ -81,8 +81,7 @@ it("reopens a private draft in Note mode with Save note", async () => {
   first.unmount();
 
   renderComposer();
-  const noteMenu = screen.getByRole("button", { name: "Note" });
-  expect(noteMenu.getAttribute("aria-haspopup")).toBe("menu");
+  expect(screen.getByRole("button", { name: "Back to texting" })).toBeInstanceOf(Element);
   const note = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Internal note" });
   expect(note.value).toBe("Keep the price private.");
   expect(screen.getByRole("button", { name: "Save note" })).toBeInstanceOf(Element);

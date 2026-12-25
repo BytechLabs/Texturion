@@ -751,6 +751,7 @@ describe("GET /v1/conversations/:id (embedded first message page)", () => {
       "/rest/v1/conversation_snoozes",
       "/rest/v1/conversation_member_prefs",
       "/rest/v1/alert_escalations",
+      "/rest/v1/conversation_reads",
       "/rest/v1/rpc/member_number_levels",
     ]) {
       expect(probe.together("/rest/v1/conversations", path), path).toBe(true);
@@ -759,6 +760,22 @@ describe("GET /v1/conversations/:id (embedded first message page)", () => {
     expect((await res.json<{ open_alert: unknown }>()).open_alert).toMatchObject({
       on_call_name: "Dana",
     });
+  });
+
+  it("D241: says when the caller last had it open, and that they never did", async () => {
+    const lastReadAt = "2026-07-01T09:00:00+00:00";
+    for (const [rows, expected] of [[[{ last_read_at: lastReadAt }], lastReadAt], [[], null]] as const) {
+      const sb = threadWorld([]);
+      sb.on("GET", "/rest/v1/conversation_reads", () => rows);
+      stubFetch(jwksRoute(auth), sb.route);
+
+      const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}`, {
+        companyId: COMPANY_ID,
+      });
+      await expect(res.json<Record<string, unknown>>()).resolves.toMatchObject({ last_read_at: expected });
+      const [read] = sb.find("GET", "/rest/v1/conversation_reads");
+      expect(read?.url.searchParams.get("user_id")).toBe(`eq.${auth.subject}`);
+    }
   });
 
   it("takes the workspace's clock from the row it already read", async () => {

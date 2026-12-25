@@ -3,11 +3,11 @@
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import {
   AtSign,
-  Ban,
   CheckCircle2,
   Clock,
   GitMerge,
   Link2,
+  MessageCircleOff,
   MessageSquare,
   Pencil,
   Phone,
@@ -74,7 +74,7 @@ const ICONS: Record<ActivityIcon, React.ComponentType<{ className?: string; stro
   tag: Tag,
   person: UserRound,
   link: Link2,
-  stop: Ban,
+  stop: MessageCircleOff,
   check: CheckCircle2,
   merge: GitMerge,
   trash: Trash2,

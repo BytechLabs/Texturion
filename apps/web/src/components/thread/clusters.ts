@@ -6,48 +6,32 @@ import type { ConversationEvent, Message } from "@/lib/api/types";
 import { browserTimezone, getFormatter } from "@/lib/format/time";
 
 /**
- * Pure thread-timeline builder (G5): messages group into clusters (same
- * sender within 3 minutes), day dividers split calendar days ("Today",
- * "Yesterday", "Jun 12"), and conversation events render as centered system
- * lines in chronological position. Unit-tested directly.
+ * Pure builder for the conversation (G5, D241): texts and the crew's notes group
+ * into clusters (same sender within 3 minutes), a heading says when each stretch
+ * of talk began ("Today 8:27 AM"), and the calls sit where they happened.
+ * Unit-tested directly.
  */
 
 export const CLUSTER_GAP_MS = 3 * 60_000;
 const english = makeTranslate("en");
-// The note itself shows its files, so a line per file would only repeat it.
-const SHOWN_ON_THE_NOTE = "note_attachment_added";
+/** After this long a new time heading starts, so no text needs a time of its own. */
+export const TIME_GAP_MS = 60 * 60_000;
 
-/** Nothing has come of it yet. */
-const STILL_OPEN: ReadonlySet<string> = new Set(["payment_requested", "quote_sent"]);
+/** What sits among the texts: the calls, and a file of theirs that could not be kept. The rest is behind the line under the name (D241). */
+const AMONG_THE_TEXTS: ReadonlySet<string> = new Set(["call_completed", "media_refused"]);
 
-/** What a line is about, when several lines can be about one thing. */
-function moneyKey({ type, payload }: ConversationEvent): string | null {
-  const id = type.startsWith("payment_") ? payload.payment_request_id : (type.startsWith("quote_") ? payload.quote_id : null);
+function sessionOf(event: ConversationEvent): string | null {
+  const id = event.payload.call_session_id;
   return typeof id === "string" ? id : null;
 }
 
-/**
- * One line per payment and per quote, with the latest thing that happened to
- * it (D239). Marking something paid and taking that back leaves the line it
- * had before. While somebody still owes it or hasn't answered it, the line
- * above the message box says so, and this says nothing. `Timeline.kt` and
- * `Timeline.swift` fold the same way.
- */
-export function foldMoney(events: readonly ConversationEvent[]): ConversationEvent[] {
-  const latest = new Map<string, ConversationEvent[]>();
-  for (const event of events.toSorted((a, b) => a.created_at.localeCompare(b.created_at))) {
-    const key = moneyKey(event);
-    if (key === null) continue;
-    const history = latest.get(key) ?? [];
-    const undone = event.payload.reopened === true || event.type === "quote_acceptance_reverted";
-    if (undone && history.length > 1) history.pop();
-    else history.push(event);
-    latest.set(key, history);
-  }
-  return events.filter((event) => {
-    const key = moneyKey(event);
-    return key === null || (latest.get(key)?.at(-1) === event && !STILL_OPEN.has(event.type));
-  });
+/** The events drawn among the texts. A call that ended in a voicemail is only the voicemail. */
+export function eventsAmongTexts(events: readonly ConversationEvent[]): ConversationEvent[] {
+  const voicemails = new Set(events.filter((event) => event.payload.kind === "voicemail").map(sessionOf));
+  return events.filter((event) =>
+    AMONG_THE_TEXTS.has(event.type) &&
+    !(event.payload.kind === undefined && event.payload.outcome === "voicemail" && voicemails.has(sessionOf(event))),
+  );
 }
 
 export interface DividerItem {
@@ -60,7 +44,7 @@ export interface ClusterItem {
   kind: "cluster";
   key: string;
   direction: Message["direction"];
-  /** Outbound/note author id; null for inbound (the contact). */
+  /** Who sent it; null for inbound (the contact). */
   senderUserId: string | null;
   /** #725: a machine wrote this run, so it is named for the automation, not the person. */
   automated: boolean;
@@ -71,6 +55,8 @@ export interface ClusterItem {
 export interface EventItem {
   kind: "event";
   key: string;
+  /** A call carries the time a heading would have said: one line, not two. */
+  when: string | null;
   event: ConversationEvent;
 }
 
@@ -95,18 +81,22 @@ interface Entry {
 }
 
 function senderKey(message: Message): string {
-  // Inbound is always "the contact"; outbound and notes cluster per author.
+  // Inbound is always "the contact"; our texts and notes cluster per author.
   if (message.direction === "inbound") return "inbound";
   // An automated text is written in the owner's name; it is still not theirs.
   if (message.automated) return `${message.direction}:automation:${message.automation ?? ""}`;
   return `${message.direction}:${message.sent_by_user_id ?? "system"}`;
 }
 
+function headingLabel(date: Date, now: Date, t: Translate): string {
+  const time = getFormatter(t.locale, browserTimezone(), { hour: "numeric", minute: "2-digit" }).format(date);
+  return `${dayDividerLabel(date, now, t)} ${time}`;
+}
+
 /**
  * Build the render list from chronology: `messages` and `events` may arrive
- * in any order; output is ascending (created_at, id) with dividers injected
- * at day boundaries. A system event between two messages breaks the cluster
- * (the timeline stays honest about ordering).
+ * in any order; output is ascending (created_at, id) with a heading for each
+ * new day and each long silence. A call between two texts breaks the cluster.
  */
 export function buildThreadItems(
   messages: readonly Message[],
@@ -120,7 +110,7 @@ export function buildThreadItems(
       id: message.id,
       message,
     })),
-    ...foldMoney(events).filter((event) => event.type !== SHOWN_ON_THE_NOTE).map((event) => ({
+    ...eventsAmongTexts(events).map((event) => ({
       at: Date.parse(event.created_at),
       id: event.id,
       event,
@@ -128,7 +118,7 @@ export function buildThreadItems(
   ].toSorted((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at - b.at));
 
   const items: ThreadItem[] = [];
-  let lastDay: Date | null = null;
+  let last: number | null = null;
   let cluster: ClusterItem | null = null;
   let clusterKey: string | null = null;
   let lastMessage: Message | null = null;
@@ -136,21 +126,29 @@ export function buildThreadItems(
   for (const entry of entries) {
     const date = new Date(entry.at);
 
-    if (lastDay === null || !isSameDay(date, lastDay)) {
+    const starts = last === null || entry.at - last >= TIME_GAP_MS || !isSameDay(date, last);
+    const isCall = entry.event?.type === "call_completed" && entry.event.payload.kind === undefined;
+    if (starts && !isCall) {
       items.push({
         kind: "divider",
-        key: `divider:${format(date, "yyyy-MM-dd")}`,
-        label: dayDividerLabel(date, now, t),
+        key: `divider:${entry.id}`,
+        label: headingLabel(date, now, t),
       });
-      lastDay = date;
       cluster = null;
       clusterKey = null;
       lastMessage = null;
     }
 
+    last = entry.at;
+
     if (entry.event) {
-      items.push({ kind: "event", key: `event:${entry.id}`, event: entry.event });
-      cluster = null; // an event line visually separates message runs
+      items.push({
+        kind: "event",
+        key: `event:${entry.id}`,
+        when: starts && isCall ? headingLabel(date, now, t) : null,
+        event: entry.event,
+      });
+      cluster = null;
       clusterKey = null;
       lastMessage = null;
       continue;

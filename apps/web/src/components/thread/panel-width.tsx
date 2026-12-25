@@ -1,16 +1,8 @@
 "use client";
 
-import { GripVertical, MoreHorizontal } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
 
 // Persisted side-panel width. Clamped so the thread column (min-w-0) is never
@@ -21,12 +13,13 @@ export const PANEL_MAX_WIDTH = 560;
 export const PANEL_DEFAULT_WIDTH = 300;
 export const PANEL_WIDTH_NUDGE = 16;
 export const PANEL_WIDTH_BIG_NUDGE = 64;
-/** The panel's own ⋯ menu lists these; they never live on the grip (#742). */
-export const PANEL_WIDTH_PRESETS = [
-  { width: PANEL_MIN_WIDTH, labelKey: "thread.panelWidthNarrow" },
-  { width: PANEL_DEFAULT_WIDTH, labelKey: "thread.panelWidthDefault" },
-  { width: 440, labelKey: "thread.panelWidthWide" },
-] as const;
+/** Pressing the edge without dragging it steps through these. */
+const PANEL_WIDTH_PRESETS = [PANEL_MIN_WIDTH, PANEL_DEFAULT_WIDTH, 440];
+
+/** The next width up, and back to the narrowest after the widest. */
+export function nextPanelWidth(width: number): number {
+  return PANEL_WIDTH_PRESETS.find((preset) => preset > width) ?? PANEL_MIN_WIDTH;
+}
 
 export function clampPanelWidth(px: number): number {
   // Whole CSS pixels, so drag, keys and presets share one stable value.
@@ -70,8 +63,8 @@ export function usePanelWidth() {
 /**
  * The panel's left edge. The whole edge, grip pill included, starts a drag:
  * the pill is decoration inside the separator, not a control of its own.
- * Without a drag: arrows step (Shift further, Home and End to the limits) and
- * a double-click resets; the preset widths are in {@link PanelOverflowMenu}.
+ * Without a drag (WCAG 2.5.7): a press goes to the next of three widths, and
+ * arrows step (Shift further, Home and End to the limits).
  */
 export function PanelResizeHandle({
   width,
@@ -91,18 +84,21 @@ export function PanelResizeHandle({
     const startX = event.clientX;
     const startWidth = widthRef.current;
     let latest = startWidth;
+    let dragged = false;
     const onMove = (moveEvent: PointerEvent) => {
+      dragged ||= Math.abs(moveEvent.clientX - startX) > 2;
+      if (!dragged) return;
       // The handle is on the left edge, so dragging left (clientX down) widens.
       latest = clampPanelWidth(startWidth + (startX - moveEvent.clientX));
       onResize(latest);
     };
-    const onUp = () => {
+    const onUp = (upEvent: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
-      onCommit(latest);
+      onCommit(dragged || upEvent.type === "pointercancel" ? latest : nextPanelWidth(startWidth));
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -125,7 +121,6 @@ export function PanelResizeHandle({
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A separator that arrow keys move has to take focus.
       tabIndex={0}
       onPointerDown={startResize}
-      onDoubleClick={() => onCommit(PANEL_DEFAULT_WIDTH)}
       onKeyDown={(event) => {
         const step = event.shiftKey ? PANEL_WIDTH_BIG_NUDGE : PANEL_WIDTH_NUDGE;
         // The handle is the left edge, so left widens.
@@ -156,43 +151,5 @@ export function PanelResizeHandle({
         <GripVertical className="size-3" strokeWidth={1.75} aria-hidden />
       </span>
     </div>
-  );
-}
-
-/** The panel's ⋯ menu: the no-drag way to pick a width. */
-export function PanelOverflowMenu({
-  width,
-  onCommit,
-}: {
-  width: number;
-  onCommit: (px: number) => void;
-}) {
-  const t = useT();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={t("thread.panelOptionsAria")}
-          className="tap-target grid size-8 place-items-center rounded-full text-app-muted-2 transition-colors hover:bg-app-hover hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>{t("thread.panelWidthLabel")}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={String(width)}>
-          {PANEL_WIDTH_PRESETS.map((preset) => (
-            <DropdownMenuRadioItem
-              key={preset.width}
-              value={String(preset.width)}
-              onSelect={() => onCommit(preset.width)}
-            >
-              {t(preset.labelKey)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

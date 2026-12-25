@@ -912,6 +912,8 @@ export {
   type ContactRelationshipKey,
   type SayRelationship,
 } from "./contact-relationship";
+export { conversationLead, NOTE_OUT_OF_SIGHT, QUIET_LEADS, WORK_UNDER_WAY_MINUTES } from "./conversation-lead";
+export type { Lead, LeadFacts, LeadKind } from "./conversation-lead";
 export {
   ATTRIBUTION_PARAMS,
   ATTRIBUTION_PATH_MAX,
