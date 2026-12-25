@@ -353,26 +353,12 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     why: "the same sweep, for live 10DLC campaigns still costing us money",
   },
 
-  "tasks/overdue-notice.ts::tasks": {
-    count: 1,
-    why:
-      "the overdue-task notifier, batched across all tenants like the due-soon " +
-      "one. It selects company_id so it can fan the alerts back out per workspace",
-  },
-
   "tasks/assignees.ts::task_assignees": {
     count: 1,
     why:
       "the crew of the tasks the due and overdue notifiers just read, batched " +
       "across all tenants. Keyed by task id, and the task rows carry their own " +
       "company_id to fan the notices back out",
-  },
-
-  "tasks/due-notice.ts::tasks": {
-    count: 1,
-    why:
-      "the due-task notifier, batched across all tenants. It selects " +
-      "company_id precisely so it can fan the notices back out per workspace",
   },
 
 

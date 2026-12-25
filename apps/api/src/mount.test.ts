@@ -313,6 +313,7 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     // calendar: member-owned management + public OAuth/provider callbacks
     ["GET", "/v1/calendar/connections"],
     ["POST", "/v1/calendar/connections/:provider/authorize"],
+    ["POST", "/v1/calendar/connections/:provider/finish"],
     ["DELETE", "/v1/calendar/connections/:id"],
     ["GET", "/v1/calendar/attention"],
     ["GET", "/v1/calendar/attention/:id"],

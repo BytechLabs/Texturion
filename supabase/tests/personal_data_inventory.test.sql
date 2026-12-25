@@ -147,7 +147,7 @@ declare
     'widget_verifications',
     'calendar_feed_tokens',
     -- #245: a provider account identifier and encrypted bearer/PKCE material.
-    'calendar_connections', 'oauth_states',
+    'calendar_connections', 'oauth_states', 'calendar_grant_revocations',
     -- §5 operational data with an identifier attached
     'prepayments', 'referrals',
     'email_events', 'email_suppressions', 'email_ledger', 'public_link_access',

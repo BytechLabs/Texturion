@@ -9,7 +9,7 @@ import { CalendarEventNotFoundError, CalendarFullResyncRequiredError, CalendarPr
 import type { CalendarChangeNotice, CalendarProvider, CalendarRemoteEvent } from './providers/types';
 import type { CalendarScheduleSnapshot } from "./sync";
 import { calendarAuthorizer, calendarOwnerDisclosurePayload, createCalendarSyncStore, drainCalendarSync, sendCalendarAttentionNotices } from './worker';
-import type { CalendarConnectionRow, CalendarLinkRow, CalendarOutboxRow, CalendarOwnerDisclosureRow, CalendarReminderReplanRow, CalendarSyncStore, CalendarTaskRow, CalendarWebhookSubscriptionRow } from './worker';
+import type { CalendarConnectionRow, CalendarGrantRevocationRow, CalendarLinkRow, CalendarOutboxRow, CalendarOwnerDisclosureRow, CalendarReminderReplanRow, CalendarSyncStore, CalendarTaskRow, CalendarWebhookSubscriptionRow } from './worker';
 import { completeEnv } from "../test/support";
 import type { Env } from "../env";
 
@@ -121,6 +121,17 @@ const SUBSCRIPTION: CalendarWebhookSubscriptionRow = {
   renewal_attempts: 1,
 };
 
+const GRANT: CalendarGrantRevocationRow = {
+  connection_id: CONNECTION.id,
+  company_id: CONNECTION.company_id,
+  user_id: CONNECTION.user_id,
+  provider: "google",
+  credential_ciphertext: "sealed",
+  credential_iv: "iv",
+  credential_key_version: "v1",
+  attempts: 1,
+};
+
 const TASK: CalendarTaskRow = {
   id: OUTBOX.task_id,
   company_id: CONNECTION.company_id,
@@ -203,6 +214,9 @@ function store(overrides: Partial<CalendarSyncStore> = {}): CalendarSyncStore {
     retryReminderReplan: vi.fn().mockResolvedValue({ outcome: "queued" }),
     claimWebhookRenewals: vi.fn().mockResolvedValue([]),
     claimWebhookRevocations: vi.fn().mockResolvedValue([]),
+    claimGrantRevocations: vi.fn().mockResolvedValue([]),
+    finishGrantRevocation: vi.fn().mockResolvedValue(undefined),
+    retryGrantRevocation: vi.fn().mockResolvedValue(undefined),
     claimOutbox: vi.fn().mockResolvedValue([]),
     markProviderEffectStarted: vi.fn().mockResolvedValue({ outcome: "marked" }),
     claimPulls: vi.fn().mockResolvedValue([]),
@@ -210,7 +224,7 @@ function store(overrides: Partial<CalendarSyncStore> = {}): CalendarSyncStore {
     getConnection: vi.fn().mockResolvedValue(CONNECTION),
     getTask: vi.fn().mockResolvedValue(TASK),
     getLink: vi.fn().mockResolvedValue(LINK),
-    findSyncableLink: vi.fn().mockResolvedValue(null),
+    findSyncableLinks: vi.fn().mockResolvedValue([]),
     listSyncableLinks: vi.fn().mockResolvedValue([]),
     refreshTaskReminders: vi.fn().mockResolvedValue(undefined),
     claimCredentialRefresh: vi.fn().mockResolvedValue({ outcome: "busy" }),
@@ -1603,8 +1617,8 @@ describe("calendar sync worker", () => {
     vi.mocked(calendar.getEvent).mockResolvedValue(mapped);
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn(async (_companyId, _connectionId, instanceId) =>
-        instanceId === LINK.provider_instance_id ? LINK : null,
+      findSyncableLinks: vi.fn(async (_companyId, _connectionId, instanceIds) =>
+        instanceIds.includes(LINK.provider_instance_id) ? [LINK] : [],
       ),
     });
 
@@ -1647,7 +1661,7 @@ describe("calendar sync worker", () => {
     });
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
       applyProviderEvent: vi.fn().mockResolvedValue({ outcome: "scrub_queued" }),
     });
 
@@ -1686,7 +1700,7 @@ describe("calendar sync worker", () => {
       vi.mocked(calendar.getEvent).mockResolvedValue(scheduled);
       const db = store({
         claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-        findSyncableLink: vi.fn().mockResolvedValue(recoveredLink),
+        findSyncableLinks: vi.fn().mockResolvedValue([recoveredLink]),
       });
 
       await drainCalendarSync({
@@ -1699,10 +1713,10 @@ describe("calendar sync worker", () => {
         workerId: "worker-1",
       });
 
-      expect(db.findSyncableLink).toHaveBeenCalledWith(
+      expect(db.findSyncableLinks).toHaveBeenCalledWith(
         CONNECTION.company_id,
         CONNECTION.id,
-        recoveredLink.provider_instance_id,
+        [recoveredLink.provider_instance_id],
       );
       expect(db.applyProviderEvent).toHaveBeenCalledWith({
         connection: CONNECTION,
@@ -1735,7 +1749,7 @@ describe("calendar sync worker", () => {
       vi.mocked(calendar.getEvent).mockResolvedValue(removed);
       const db = store({
         claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-        findSyncableLink: vi.fn().mockResolvedValue(link),
+        findSyncableLinks: vi.fn().mockResolvedValue([link]),
       });
 
       await drainCalendarSync({
@@ -1771,7 +1785,7 @@ describe("calendar sync worker", () => {
       vi.mocked(calendar.getEvent).mockResolvedValue(refused);
       const db = store({
         claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-        findSyncableLink: vi.fn().mockResolvedValue(link),
+        findSyncableLinks: vi.fn().mockResolvedValue([link]),
       });
 
       await drainCalendarSync({
@@ -1790,48 +1804,20 @@ describe("calendar sync worker", () => {
     },
   );
 
-  it("has the Supabase store exclude only explicitly unlinked mappings", async () => {
-    const recoveredLink: CalendarLinkRow = {
-      ...LINK,
-      link_state: "refused",
-    };
-    const query = {
-      select: vi.fn(),
-      eq: vi.fn(),
-      neq: vi.fn(),
-      maybeSingle: vi.fn(),
-    };
-    query.select.mockReturnValue(query);
-    query.eq.mockReturnValue(query);
-    query.neq.mockReturnValue(query);
-    query.maybeSingle.mockResolvedValue({ data: recoveredLink, error: null });
-    const from = vi.fn().mockReturnValue(query);
-    const db = { from } as unknown as SupabaseClient;
+  it("looks up mapped events many at a time, never one by one", async () => {
+    const rpc = vi.fn().mockResolvedValueOnce({ data: [LINK], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
+    const ids = Array.from({ length: 700 }, (_, index) => `event-${index}`);
 
-    const result = await createCalendarSyncStore(db).findSyncableLink(
-      CONNECTION.company_id,
-      CONNECTION.id,
-      LINK.provider_instance_id,
-    );
+    const result = await createCalendarSyncStore({ rpc } as unknown as SupabaseClient)
+      .findSyncableLinks(CONNECTION.company_id, CONNECTION.id, ids);
 
-    expect(result).toEqual(recoveredLink);
-    expect(from).toHaveBeenCalledWith("task_calendar_links");
-    expect(query.eq).toHaveBeenNthCalledWith(
-      1,
-      "company_id",
-      CONNECTION.company_id,
-    );
-    expect(query.eq).toHaveBeenNthCalledWith(
-      2,
-      "connection_id",
-      CONNECTION.id,
-    );
-    expect(query.eq).toHaveBeenNthCalledWith(
-      3,
-      "provider_instance_id",
-      LINK.provider_instance_id,
-    );
-    expect(query.neq).toHaveBeenCalledWith("link_state", "unlinked");
+    expect(result).toEqual([LINK]);
+    // A reply holds at most 1,000 rows, so a page is asked for in slices.
+    expect(rpc.mock.calls).toEqual([ids.slice(0, 500), ids.slice(500)].map((slice) => [
+      "api_calendar_links_for_events",
+      { p_company_id: CONNECTION.company_id, p_connection_id: CONNECTION.id, p_instance_ids: slice },
+    ]));
   });
 
   it("clears stale due dates for every timing refusal but retains them for invalid titles", async () => {
@@ -1964,7 +1950,7 @@ describe("calendar sync worker", () => {
     );
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
       listSyncableLinks: vi.fn().mockResolvedValue([LINK]),
     });
 
@@ -2093,7 +2079,7 @@ describe("calendar sync worker", () => {
     vi.mocked(calendar.getEvent).mockResolvedValue(allDay);
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
     });
 
     await drainCalendarSync({
@@ -2128,7 +2114,7 @@ describe("calendar sync worker", () => {
     const connection = { ...CONNECTION, provider: "microsoft" as const };
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([connection]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
     });
 
     await drainCalendarSync({
@@ -2167,7 +2153,7 @@ describe("calendar sync worker", () => {
     const connection = { ...CONNECTION, provider: "microsoft" as const };
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([connection]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
     });
 
     await drainCalendarSync({
@@ -2206,7 +2192,7 @@ describe("calendar sync worker", () => {
     vi.mocked(calendar.getEvent).mockResolvedValue(invalidTitle);
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
     });
 
     await drainCalendarSync({
@@ -2243,7 +2229,7 @@ describe("calendar sync worker", () => {
     vi.mocked(calendar.getEvent).mockResolvedValue(invalidTime);
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
     });
 
     await drainCalendarSync({
@@ -2284,7 +2270,7 @@ describe("calendar sync worker", () => {
     vi.mocked(calendar.getEvent).mockResolvedValue(recurring);
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
     });
 
     await drainCalendarSync({
@@ -2321,7 +2307,7 @@ describe("calendar sync worker", () => {
     vi.mocked(calendar.getEvent).mockResolvedValue(movedOutside);
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
       applyProviderEvent: vi.fn().mockResolvedValue({ outcome: "refused" }),
     });
 
@@ -2573,7 +2559,7 @@ describe("calendar sync worker", () => {
     });
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
     });
 
     await drainCalendarSync({
@@ -2607,7 +2593,7 @@ describe("calendar sync worker", () => {
     });
     const db = store({
       claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
-      findSyncableLink: vi.fn().mockResolvedValue(LINK),
+      findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
       applyProviderEvent: vi.fn().mockResolvedValue({ outcome: "not_found" }),
     });
 
@@ -2643,5 +2629,181 @@ describe("calendar sync worker", () => {
 
     expect(calendar.listChanges).not.toHaveBeenCalled();
     expect(db.retryPull).not.toHaveBeenCalled();
+  });
+
+  describe("giving a disconnected calendar's access back", () => {
+    const now = new Date("2026-08-25T12:00:00.000Z");
+    const drain = (db: CalendarSyncStore, extra: object) =>
+      drainCalendarSync({
+        store: db,
+        appOrigin: APP_ORIGIN,
+        authorize: vi.fn(),
+        workerId: "worker-1",
+        now,
+        ...extra,
+      });
+
+    it("tells the provider once and forgets the credential", async () => {
+      const db = store({ claimGrantRevocations: vi.fn().mockResolvedValue([GRANT]) });
+      const revokeGrant = vi.fn().mockResolvedValue(undefined);
+
+      const result = await drain(db, { revokeGrant });
+
+      expect(revokeGrant).toHaveBeenCalledExactlyOnceWith(GRANT);
+      expect(db.finishGrantRevocation).toHaveBeenCalledWith({ grant: GRANT, workerId: "worker-1" });
+      expect(db.retryGrantRevocation).not.toHaveBeenCalled();
+      expect(result.grants).toBe(1);
+    });
+
+    it("tries again later when the provider is down, and the rest of the run goes on", async () => {
+      const db = store({ claimGrantRevocations: vi.fn().mockResolvedValue([GRANT]) });
+
+      await drain(db, { revokeGrant: vi.fn().mockRejectedValue(new Error("503")) });
+
+      expect(db.retryGrantRevocation).toHaveBeenCalledWith({
+        grant: GRANT,
+        workerId: "worker-1",
+        availableAt: "2026-08-25T12:02:00.000Z",
+      });
+      expect(db.finishGrantRevocation).not.toHaveBeenCalled();
+      expect(db.claimPulls).toHaveBeenCalled();
+    });
+
+    it("reports and forgets a credential once the tries run out", async () => {
+      const spent = { ...GRANT, attempts: 20 };
+      const db = store({ claimGrantRevocations: vi.fn().mockResolvedValue([spent]) });
+      const reportGrantKept = vi.fn();
+      const failure = new Error("503");
+
+      await drain(db, { revokeGrant: vi.fn().mockRejectedValue(failure), reportGrantKept });
+
+      expect(reportGrantKept).toHaveBeenCalledWith(spent, failure);
+      expect(db.finishGrantRevocation).toHaveBeenCalledWith({ grant: spent, workerId: "worker-1" });
+      expect(db.retryGrantRevocation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("sharing a run between calendars", () => {
+    const other: CalendarConnectionRow = {
+      ...CONNECTION,
+      id: "connection-2",
+      company_id: "company-2",
+    };
+
+    it("pauses a calendar that takes too long and still reads the next one", async () => {
+      let clock = 0;
+      const calendar = provider();
+      vi.mocked(calendar.listChanges).mockImplementation(async () =>
+        clock === 0
+          ? { events: [changeNotice(remote(LINK.provider_instance_id))], nextPageToken: "page-2", nextCursor: null }
+          : { events: [], nextPageToken: null, nextCursor: "cursor-new" }
+      );
+      vi.mocked(calendar.getEvent).mockImplementation(async (input) => {
+        clock += 50_000;
+        return remote(input.instanceId);
+      });
+      const db = store({
+        claimPulls: vi.fn().mockResolvedValue([CONNECTION, other]),
+        findSyncableLinks: vi.fn().mockResolvedValue([LINK]),
+      });
+
+      await drainCalendarSync({
+        store: db,
+        appOrigin: APP_ORIGIN,
+        authorize: vi.fn().mockResolvedValue({ accessToken: "a", provider: calendar }),
+        workerId: "worker-1",
+        clock: () => clock,
+      });
+
+      expect(db.retryPull).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          connection: CONNECTION,
+          delaySeconds: 60,
+          errorCode: "calendar_pull_paused",
+          requiresReauth: false,
+        }),
+      );
+      expect(db.commitPull).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ connection: other }),
+      );
+    });
+
+    it("reads calendars that did not finish last time after everyone else's", async () => {
+      const calendar = provider();
+      vi.mocked(calendar.listChanges).mockResolvedValue({
+        events: [],
+        nextPageToken: null,
+        nextCursor: "cursor-new",
+      });
+      const paused = { ...CONNECTION, last_error_code: "calendar_pull_paused" };
+      const authorize = vi.fn().mockResolvedValue({ accessToken: "a", provider: calendar });
+
+      await drainCalendarSync({
+        store: store({ claimPulls: vi.fn().mockResolvedValue([paused, other]) }),
+        appOrigin: APP_ORIGIN,
+        authorize,
+        workerId: "worker-1",
+      });
+
+      expect(authorize.mock.calls.map(([connection]) => connection.id)).toEqual([
+        other.id,
+        paused.id,
+      ]);
+    });
+
+    it("does not read again what a paused run already settled", async () => {
+      const calendar = provider();
+      const settled = { ...LINK, provider_version: "etag-returned" };
+      vi.mocked(calendar.listChanges).mockResolvedValue({
+        events: [changeNotice(remote(LINK.provider_instance_id))],
+        nextPageToken: null,
+        nextCursor: "cursor-new",
+      });
+      const db = store({
+        claimPulls: vi.fn().mockResolvedValue([
+          { ...CONNECTION, last_error_code: "calendar_pull_paused" },
+        ]),
+        findSyncableLinks: vi.fn().mockResolvedValue([settled]),
+      });
+
+      await drainCalendarSync({
+        store: db,
+        appOrigin: APP_ORIGIN,
+        authorize: vi.fn().mockResolvedValue({ accessToken: "a", provider: calendar }),
+        workerId: "worker-1",
+      });
+
+      expect(calendar.getEvent).not.toHaveBeenCalled();
+      expect(db.commitPull).toHaveBeenCalled();
+    });
+
+    it("leaves time to read calendars however long the queues ahead take", async () => {
+      let clock = 0;
+      const calendar = provider();
+      vi.mocked(calendar.listChanges).mockResolvedValue({
+        events: [],
+        nextPageToken: null,
+        nextCursor: "cursor-new",
+      });
+      const revokeGrant = vi.fn(async () => {
+        clock += 80_000;
+      });
+      const db = store({
+        claimGrantRevocations: vi.fn().mockResolvedValue([GRANT, { ...GRANT, connection_id: "connection-3" }]),
+        claimPulls: vi.fn().mockResolvedValue([CONNECTION]),
+      });
+
+      await drainCalendarSync({
+        store: db,
+        appOrigin: APP_ORIGIN,
+        authorize: vi.fn().mockResolvedValue({ accessToken: "a", provider: calendar }),
+        revokeGrant,
+        workerId: "worker-1",
+        clock: () => clock,
+      });
+
+      expect(revokeGrant).toHaveBeenCalledTimes(1);
+      expect(db.commitPull).toHaveBeenCalled();
+    });
   });
 });

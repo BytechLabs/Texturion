@@ -19,6 +19,7 @@ import {
   getCalendarProviderConfiguration,
 } from "../calendar/config";
 import { finishCalendarConnection } from "../calendar/finish-connection";
+import { PULL_PAUSED } from "../calendar/liveness";
 import {
   createCalendarOauthProof,
   sealCalendarCredential,
@@ -572,7 +573,9 @@ calendarConnectionRoutes.get(
           connection.selected_calendar_name ?? connection.selected_calendar_id,
         last_verified_at: connection.last_verified_at,
         last_sync_at: connection.last_sync_completed_at,
-        last_error_key: connection.last_error_code,
+        // Still reading a large calendar is not a failure.
+        last_error_key:
+          connection.last_error_code === PULL_PAUSED ? null : connection.last_error_code,
         conflict_count: conflictCounts.get(connection.id) ?? 0,
         // #722: what this member may do to the connection now.
         allowed_actions: stateMachines.allowedActions(

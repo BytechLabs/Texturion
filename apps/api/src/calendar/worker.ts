@@ -8,7 +8,7 @@ import { reportHandledFailure } from "../observability/capture";
 import { generateToken, hashToken } from "../public-links/tokens";
 import { authorizeCalendarConnection, revokeCalendarGrant } from './authorization';
 import type { CalendarCredentialClaimResult, CalendarCredentialRefreshStore } from './authorization';
-import { CALENDAR_VERIFICATION_MAX_AGE_MS } from "./liveness";
+import { CALENDAR_VERIFICATION_MAX_AGE_MS, PULL_PAUSED } from "./liveness";
 import {
   hashCalendarDescription,
   normalizeCalendarText,
@@ -29,10 +29,9 @@ const PULL_BUDGET_MS = 45_000;
 const PULL_CONTINUE_SECONDS = 60;
 const PULL_TOO_LARGE_SECONDS = 3600;
 /** Tries before a disconnected calendar's access is left for its owner to remove at Google: about three days. */
-const GRANT_REVOCATION_ATTEMPTS = 14;
+const GRANT_REVOCATION_ATTEMPTS = 20;
 const GRANT_RETRY_MAX_SECONDS = 6 * 3600;
-/** `last_error_code` of a calendar whose read stopped partway and carries on. */
-const PULL_PAUSED = "calendar_pull_paused";
+const LINK_LOOKUP_SIZE = 500;
 const LEASE_SECONDS = 120;
 const WEBHOOK_RENEWAL_WINDOW_SECONDS = 86_400;
 const INITIAL_LOOKBACK_DAYS = 90;
@@ -2199,13 +2198,18 @@ export function createCalendarSyncStore(db: SupabaseClient): CalendarSyncStore {
     // observation must reach the apply RPC so it can converge or re-flag, so
     // this returns every link that is not unlinked.
     async findSyncableLinks(companyId, connectionId, providerInstanceIds) {
-      const { data, error } = await db.rpc("api_calendar_links_for_events", {
-        p_company_id: companyId,
-        p_connection_id: connectionId,
-        p_instance_ids: providerInstanceIds,
-      });
-      rpcError("api_calendar_links_for_events", error);
-      return (data ?? []) as CalendarLinkRow[];
+      const links: CalendarLinkRow[] = [];
+      // One link per event at most, so a slice this size always fits in one reply.
+      for (let start = 0; start < providerInstanceIds.length; start += LINK_LOOKUP_SIZE) {
+        const { data, error } = await db.rpc("api_calendar_links_for_events", {
+          p_company_id: companyId,
+          p_connection_id: connectionId,
+          p_instance_ids: providerInstanceIds.slice(start, start + LINK_LOOKUP_SIZE),
+        });
+        rpcError("api_calendar_links_for_events", error);
+        links.push(...((data ?? []) as CalendarLinkRow[]));
+      }
+      return links;
     },
     async listSyncableLinks(companyId, connectionId) {
       const links: CalendarLinkRow[] = [];

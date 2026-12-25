@@ -48,7 +48,12 @@ calendarPublicRoutes.get("/calendar/oauth/:provider/callback", (c) => {
     return c.redirect(`${settings}?calendar=failed`, 303);
   }
   // In the fragment, which browsers keep out of requests, logs and referrers.
-  const handover = new URLSearchParams({ provider, state, code });
+  // Not named "code" and "state": the app's sign-in library reads those.
+  const handover = new URLSearchParams({
+    calendar_provider: provider,
+    calendar_state: state,
+    calendar_code: code,
+  });
   return c.redirect(`${settings}?calendar=finish#${handover}`, 303);
 });
 
