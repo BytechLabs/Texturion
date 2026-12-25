@@ -696,7 +696,9 @@ conversationsRoutes.get(
     const db = getDb(getEnv(c.env));
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
     await assertNumberLevel(db, {
       companyId,
