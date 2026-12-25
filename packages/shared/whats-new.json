@@ -249,11 +249,11 @@
       "href": "/tasks/planner",
       "en": {
         "title": "Customers hear about booked visits",
-        "body": "A visit you book in Planner now sends your appointment reminders. If you move or cancel it after a reminder went out, your customer gets a text with the change."
+        "body": "A visit you book in Planner sends your appointment reminders, from the website or your phone. If you move a visit they’ve been told about, they get a text with the change, which you can edit or stop."
       },
       "fr": {
         "title": "Vos clients sont avisés des visites",
-        "body": "Une visite prévue dans Planificateur envoie maintenant vos rappels de rendez-vous. Si vous la déplacez ou l’annulez après un rappel, votre client reçoit un texto."
+        "body": "Une visite planifiée envoie vos rappels de rendez-vous, depuis le site ou votre téléphone. Si vous déplacez une visite déjà annoncée, le client reçoit un texto que vous pouvez modifier ou arrêter."
       }
     },
     {

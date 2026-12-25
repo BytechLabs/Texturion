@@ -1,0 +1,56 @@
+import SwiftUI
+import XCTest
+
+@testable import Loonext
+
+@MainActor
+final class BookingSheetTests: XCTestCase {
+    func testTheCustomersReminderIsInTheBookingSheet() async throws {
+        let days = (0 ..< 14).map { PlannerClock.shift("2026-12-21", by: $0) }
+        let workingDays = Dictionary(uniqueKeysWithValues: days.map {
+            ($0, PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00"))
+        })
+        let week = PlannerWeek(
+            today: "2026-12-24",
+            days: days,
+            people: ["Dana", "Sam"].map {
+                PlannerPerson(id: $0, name: $0, hours: [:], own_hours: false, days: workingDays)
+            },
+            tasks: [
+                PlannerTask(
+                    id: "t1", title: "Swap the water heater", due: nil, done: false, booked: false, minutes: nil,
+                    assignee_ids: ["Sam"],
+                    reminder: PlannerReminder(customer: "Maria Alvarez", on: true, from: "2026-12-24T12:00")
+                ),
+            ],
+            bookings: [],
+            more_tasks: false
+        )
+        try await keepPictures("book a visit", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(taskId: "t1", date: "2026-12-29"),
+                onBook: { _ in nil },
+                onRemove: { _ in },
+                onOpenTask: { _ in }
+            )
+        }
+    }
+
+    func testTheTextAboutAMovedVisitCanBeEditedStraightAway() async throws {
+        try await keepPictures("the customer's text", height: 460) { server in
+            BookingCorrectionSheet(
+                repository: MessagingRepository(
+                    api: AppGraph(sessionStore: signedInStore(), transport: server).api
+                ),
+                companyId: "c1",
+                notice: BookingCorrectionNotice(
+                    id: "m1",
+                    body: "Harbour Painting: your visit has moved to Tuesday, December 29 at 9 AM. "
+                        + "Reply here if that doesn't work.",
+                    recipient: "Maria Alvarez"
+                )
+            )
+        }
+    }
+}

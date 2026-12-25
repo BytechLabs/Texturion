@@ -1,16 +1,26 @@
 import SwiftUI
 
-/// The text a customer will get about a change to their visit, before it goes.
+/// The text a customer who was told the old time will get about the new one. It goes a few
+/// minutes after the change unless it's stopped here.
 struct BookingCorrectionSheet: View {
     let repository: MessagingRepository
     let companyId: String
     let notice: BookingCorrectionNotice
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
-    @State private var editing = false
-    @State private var draft = ""
+    @State private var draft: String
     @State private var saving = false
     @State private var error: String?
+
+    init(repository: MessagingRepository, companyId: String, notice: BookingCorrectionNotice) {
+        self.repository = repository
+        self.companyId = companyId
+        self.notice = notice
+        _draft = State(initialValue: notice.body)
+    }
+
+    private var changed: Bool { draft != notice.body }
 
     private func t(_ key: String, _ values: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, values)
@@ -18,61 +28,56 @@ struct BookingCorrectionSheet: View {
 
     var body: some View {
         ScrollView {
-            sheet
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    private var sheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(notice.recipient.map { t("contactsTasks.correctionQueued", ["name": $0]) }
-                 ?? t("contactsTasks.correctionQueuedAnonymous"))
-                .font(.headline)
-            if editing {
-                TextEditor(text: $draft)
-                    .frame(minHeight: 90)
-                    .accessibilityLabel(t("contactsTasks.correctionEdit"))
-            }
-            if let error { Text(error).foregroundStyle(BrandColor.destructive) }
-            HStack {
-                Button(t(editing ? "common.save" : "contactsTasks.correctionEdit")) {
-                    if editing {
-                        Task { await submit(cancel: false) }
-                    } else {
-                        draft = notice.body
-                        editing = true
+            VStack(alignment: .leading, spacing: 16) {
+                Text(notice.recipient.map { t("contactsTasks.correctionText", ["name": $0]) }
+                     ?? t("contactsTasks.correctionTextAnonymous"))
+                    .font(.golos(17, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                TextField(t("contactsTasks.correctionEdit"), text: $draft, axis: .vertical)
+                    .font(.golos(15))
+                    .lineLimit(2...10)
+                    .padding(12)
+                    .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .onChange(of: draft) { _, typed in
+                        if typed.count > ScheduledSend.bodyMax { draft = String(typed.prefix(ScheduledSend.bodyMax)) }
                     }
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(saving || (editing && (draft.isBlank || draft.count > 1600)))
-                Button(t("contactsTasks.correctionCancel"), role: .destructive) {
-                    Task { await submit(cancel: true) }
-                }
-                .buttonStyle(.secondary(BrandColor.destructive))
-                .controlSize(.small)
-                .disabled(saving)
-                Spacer()
-                Button(t("common.close")) { dismiss() }
+                InlineError(error)
+                HStack(spacing: 8) {
+                    Button(t(changed ? "common.save" : "common.close")) {
+                        if changed {
+                            finish { _ = try await repository.rescheduleMessage(companyId: companyId, id: notice.id, body: draft) }
+                        } else {
+                            dismiss()
+                        }
+                    }
+                    .buttonStyle(.filled)
+                    .disabled(draft.isBlank)
+                    Button(t("contactsTasks.correctionCancel")) {
+                        finish { try await repository.cancelScheduledMessage(companyId: companyId, id: notice.id) }
+                    }
                     .buttonStyle(.secondary)
-                    .controlSize(.small)
+                }
+                .font(.golos(15, weight: .medium))
             }
+            .padding(20)
+            .disabled(saving)
         }
-        .padding(20)
+        .background(BrandColor.canvas.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(changed || saving)
     }
 
-    private func submit(cancel: Bool) async {
+    /// Closes once `change` has gone through.
+    private func finish(_ change: @escaping @MainActor () async throws -> Void) {
         saving = true
-        defer { saving = false }
-        do {
-            if cancel {
-                try await repository.cancelScheduledMessage(companyId: companyId, id: notice.id)
-            } else {
-                _ = try await repository.rescheduleMessage(companyId: companyId, id: notice.id, body: draft)
+        Task {
+            defer { saving = false }
+            do {
+                try await change()
+                dismiss()
+            } catch {
+                self.error = error.userMessage
             }
-            dismiss()
-        } catch {
-            self.error = error.userMessage
         }
     }
 }

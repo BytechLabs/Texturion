@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +51,7 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.MemberRole
@@ -74,6 +76,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -108,6 +111,7 @@ internal fun Planner(
     var hoursFor by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sheetError by remember { mutableStateOf<String?>(null) }
+    var correction by remember { mutableStateOf<BookingCorrection?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val week = loaded?.takeIf { it.first == monday }?.second
 
@@ -156,7 +160,10 @@ internal fun Planner(
         if (before != null) show(at, before.applying(change))
         busy = true
         return try {
-            planner.save(at, change).also { show(at, it.week) }
+            planner.save(at, change).also {
+                show(at, it.week)
+                correction = it.correction
+            }
         } catch (cause: CancellationException) {
             throw cause
         } catch (_: ApiDecodeException) {
@@ -177,6 +184,8 @@ internal fun Planner(
         val saved = send(at, change) ?: return
         val ids = change.save.map { it.id }.toSet()
         val warning = saved.week.bookings.firstNotNullOfOrNull { row -> row.warning.takeIf { row.id in ids } }
+        // The sheet about the customer's text would cover Undo until its time ran out.
+        snapshotFlow { correction }.first { it == null }
         snackbar.currentSnackbarData?.dismiss()
         snackbar.showUndo(
             if (warning == null) message else "$message ${warningText(warning, locale)}.",
@@ -334,6 +343,7 @@ internal fun Planner(
             },
         )
     }
+    correction?.let { BookingCorrectionSheet(it, graph.api, companyId, onClose = { correction = null }) }
     week?.people?.firstOrNull { it.id == hoursFor }?.let { person ->
         PersonHoursSheet(
             person = person,

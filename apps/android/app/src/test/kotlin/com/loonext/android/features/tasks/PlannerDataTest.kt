@@ -116,6 +116,22 @@ class PlannerDataTest {
     }
 
     @Test
+    fun `the customer's reminder is offered while there is time to send one`() {
+        val roof = paint.copy(reminder = PlannerReminder("Maria", on = true, from = "${THU}T09:00"))
+        assertEquals("Maria", roof.reminderFor(listOf(FRI, THU), "09:01")?.customer)
+        assertEquals(null, roof.reminderFor(listOf(FRI, THU), "09:00"))
+        assertEquals(null, roof.reminderFor(emptyList(), "09:01"))
+        assertEquals(null, paint.reminderFor(listOf(FRI), "09:01"))
+    }
+
+    @Test
+    fun `the reminder is only sent when it was changed`() {
+        val choice = BookingChoice("faucet", listOf("sam"), listOf(THU), "13:00", "14:00")
+        assertEquals(null, week.changeFor(choice).reminders)
+        assertEquals(listOf(TaskReminder("faucet", on = false)), week.changeFor(choice.copy(remind = false)).reminders)
+    }
+
+    @Test
     fun `the week shows a change before the server answers`() {
         val added = PlannerBooking("b2", "paint", "dana", THU, "08:00", "17:00")
         val next = week.applying(BookingChange(listOf(added)))

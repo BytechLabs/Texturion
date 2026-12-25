@@ -201,6 +201,10 @@ class ThreadController(
     var quoteChangedTick by mutableStateOf(0)
         private set
 
+    /** Goes up when a task of this conversation changes, so On my way can look again. */
+    var taskChangedTick by mutableStateOf(0)
+        private set
+
     private data class ScheduleAttempt(val body: String, val sendAt: String, val key: String)
     private var scheduleAttempt: ScheduleAttempt? = null
 
@@ -839,6 +843,7 @@ class ThreadController(
 
             "task.changed" -> {
                 if (payloadString(event, "conversation_id") != conversationId) return
+                taskChangedTick++
                 scope.launch {
                     runCatching {
                         refreshMessagesFirstPage()

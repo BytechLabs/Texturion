@@ -15,6 +15,8 @@ struct BookingSheet: View {
     @State private var dates: [String]
     /// Nil until someone sets a time, so the usual times follow the day and the person.
     @State private var typedTimes: BookingTimes?
+    /// Nil until someone turns it on or off.
+    @State private var remind: Bool?
     @State private var search = ""
     @State private var saving = false
     @State private var failure: String?
@@ -48,6 +50,7 @@ struct BookingSheet: View {
     private var times: BookingTimes {
         typedTimes ?? week.usualTimes(task: task, assigneeId: people.first, dates: dates)
     }
+    private var reminder: PlannerReminder? { task?.reminder(for: dates, start: times.start) }
     private var ready: Bool {
         taskId != nil && !dates.isEmpty && times.start != times.end
     }
@@ -61,6 +64,7 @@ struct BookingSheet: View {
                         if week.people.count > 1 { whoSection }
                         daysSection
                         timesSection
+                        if let reminder { reminderToggle(reminder) }
                         InlineError(failure)
                         links
                     }
@@ -163,6 +167,7 @@ struct BookingSheet: View {
 
     private func choose(_ id: String) {
         taskId = id
+        remind = nil
         if start.assigneeId == nil { people = week.likelyPeople(BookingStart(taskId: id)) }
     }
 
@@ -274,6 +279,19 @@ struct BookingSheet: View {
         }
     }
 
+    // MARK: - Reminder
+
+    private func reminderToggle(_ reminder: PlannerReminder) -> some View {
+        Toggle(
+            reminder.customer.map { text("contactsTasks.planRemind", ["name": $0]) }
+                ?? text("contactsTasks.planRemindCustomer"),
+            isOn: Binding(get: { remind ?? reminder.on }, set: { remind = $0 })
+        )
+        .font(.golos(15))
+        .foregroundStyle(BrandColor.ink)
+        .frame(minHeight: 44)
+    }
+
     // MARK: - Actions
 
     private var links: some View {
@@ -300,7 +318,10 @@ struct BookingSheet: View {
 
     private func book() {
         guard let taskId else { return }
-        let choice = BookingChoice(taskId: taskId, assigneeIds: people, dates: dates.sorted(), times: times)
+        let choice = BookingChoice(
+            taskId: taskId, assigneeIds: people, dates: dates.sorted(), times: times,
+            remind: reminder == nil ? nil : remind
+        )
         saving = true
         Task {
             failure = await onBook(choice)
