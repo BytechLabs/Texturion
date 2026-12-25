@@ -72,7 +72,7 @@ export default function BlockedNumbersPage() {
                   {who
                     ? t("blockedNumbers.blockedBy", { name: who })
                     : t("blockedNumbers.blockedByUnknown")}
-                  {" · "}
+                  {", "}
                   <span className="whitespace-nowrap">
                     <Timestamp at={row.created_at} style="long" />
                   </span>

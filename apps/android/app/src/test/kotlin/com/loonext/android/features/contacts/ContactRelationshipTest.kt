@@ -22,13 +22,13 @@ class ContactRelationshipTest {
         Triple(0, null, null),
         Triple(null, null, null),
         Triple(0, "2026-03-04T10:00:00Z", null),
-        Triple(1, "2026-03-04T10:00:00Z", "Customer since March 2026 · 1 conversation"),
-        Triple(7, "2026-03-04T10:00:00Z", "Customer since March 2026 · 7 conversations"),
-        Triple(23, "2023-11-30T23:59:59Z", "Customer since November 2023 · 23 conversations"),
+        Triple(1, "2026-03-04T10:00:00Z", "Customer since March 2026, 1 conversation"),
+        Triple(7, "2026-03-04T10:00:00Z", "Customer since March 2026, 7 conversations"),
+        Triple(23, "2023-11-30T23:59:59Z", "Customer since November 2023, 23 conversations"),
         Triple(4, null, "4 conversations"),
         Triple(4, "not a timestamp", "4 conversations"),
-        Triple(2, "2026-01-01T00:00:00Z", "Customer since January 2026 · 2 conversations"),
-        Triple(2, "2026-12-31T23:59:59Z", "Customer since December 2026 · 2 conversations"),
+        Triple(2, "2026-01-01T00:00:00Z", "Customer since January 2026, 2 conversations"),
+        Triple(2, "2026-12-31T23:59:59Z", "Customer since December 2026, 2 conversations"),
     )
 
     @Test
@@ -101,13 +101,13 @@ class ContactRelationshipTest {
         // header a second identity card.
         assertEquals("7 conversations", contactRepeatBadge(7))
         assertEquals(
-            "Customer since March 2026 · 7 conversations",
+            "Customer since March 2026, 7 conversations",
             contactRelationshipLine(7, "2026-03-04T10:00:00Z"),
         )
         // And the first-timer the panel still speaks for: header silent.
         assertNull(contactRepeatBadge(1))
         assertEquals(
-            "Customer since March 2026 · 1 conversation",
+            "Customer since March 2026, 1 conversation",
             contactRelationshipLine(1, "2026-03-04T10:00:00Z"),
         )
     }

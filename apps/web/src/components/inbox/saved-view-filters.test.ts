@@ -138,10 +138,10 @@ describe("#280 viewMatchesUrl", () => {
 describe("#280 suggestViewName", () => {
   it("describes the arrangement, so the save form is never empty", () => {
     expect(suggestViewName({ status: "open", unread: true })).toBe(
-      "Open · Unread",
+      "Open, Unread",
     );
     expect(suggestViewName({ assignee: "me", status: "waiting" })).toBe(
-      "Waiting · Mine",
+      "Waiting, Mine",
     );
   });
 
@@ -157,7 +157,7 @@ describe("#280 suggestViewName", () => {
         { assignee: "none", line: TAG },
         { unassigned: "Sans attribution", line: "(514) 555-0100" },
       ),
-    ).toBe("Sans attribution · (514) 555-0100");
+    ).toBe("Sans attribution, (514) 555-0100");
   });
 
   it("suggests nothing for the unfiltered list", () => {

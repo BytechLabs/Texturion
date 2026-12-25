@@ -121,7 +121,7 @@ export function DeleteAccountCard() {
               {t("settings.deleteAccountAction")}
             </Button>
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => setExpanded(false)}
             >

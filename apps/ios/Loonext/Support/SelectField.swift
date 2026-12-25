@@ -21,10 +21,14 @@ struct SelectOption<Value: Hashable> {
 
 /// #746: the one simple select, for a short list of single choices (web: `SimpleSelect`).
 ///
-/// The closed field is the system menu picker and shows the chosen title and nothing
-/// else. A choice's `detail` is drawn in one line under the field for the chosen option,
-/// never inside the closed field, where it used to wrap. A `selected` value that is not
-/// in `options` shows an empty field, so a caller adds the stored value to `options`.
+/// The closed field is drawn like Android's: a wash of ink holding the chosen title and a
+/// chevron, so it reads as something to press. A choice's `detail` is under its title in
+/// the open list, and in one line under the field for the chosen option. A `selected`
+/// value that is not in `options` shows an empty field, so a caller adds the stored value
+/// to `options`.
+///
+/// A phone number that can be chosen can also be copied from the open list. With one
+/// number there is nothing to choose, so it is only the number.
 ///
 /// A long list found by typing (time zones, teammates) is `SearchablePicker`; a few
 /// options with consequences each are `ChoiceCards`. `SelectFieldPatternGuardTests`
@@ -38,10 +42,12 @@ struct SelectField<Value: Hashable>: View {
     /// Draw the chosen option's detail under the field. Off where the field sits in a
     /// crowded row and the detail is in the open list only.
     var showsDetail: Bool
+    var fillsWidth: Bool
     /// A header choice uses the paper icon button and speaks the selected value.
     var triggerIcon: String?
-    private let usesMenu: Bool
     let onSelect: @MainActor (Value) -> Void
+
+    @Environment(\.appLocale) private var appLocale
 
     init(
         options: [SelectOption<Value>],
@@ -49,8 +55,8 @@ struct SelectField<Value: Hashable>: View {
         label: String,
         enabled: Bool = true,
         showsDetail: Bool = true,
+        fillsWidth: Bool = false,
         triggerIcon: String? = nil,
-        usesMenu: Bool = false,
         onSelect: @escaping @MainActor (Value) -> Void
     ) {
         self.options = options
@@ -58,8 +64,8 @@ struct SelectField<Value: Hashable>: View {
         self.label = label
         self.enabled = enabled
         self.showsDetail = showsDetail
+        self.fillsWidth = fillsWidth
         self.triggerIcon = triggerIcon
-        self.usesMenu = usesMenu
         self.onSelect = onSelect
     }
 
@@ -68,18 +74,11 @@ struct SelectField<Value: Hashable>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let triggerIcon {
-                iconMenu(triggerIcon)
-            } else if options.contains(where: { $0.copyValue != nil }) {
-                HStack(spacing: 8) {
-                    CopyablePhoneNumber(number: chosen?.copyValue, label: chosen?.title ?? label, minimumHeight: 44)
-                    phoneMenu(showsSelection: false)
-                }
-            } else if usesMenu {
-                phoneMenu(showsSelection: true)
+        VStack(alignment: .leading, spacing: 4) {
+            if options.count == 1, let chosen, let number = chosen.copyValue {
+                CopyablePhoneNumber(number: number, label: chosen.title, minimumHeight: 44)
             } else {
-                picker
+                menu
             }
             if showsDetail, let detail = chosen?.detail {
                 Text(detail)
@@ -90,71 +89,73 @@ struct SelectField<Value: Hashable>: View {
         }
     }
 
-    private var selection: Binding<Value> {
-        Binding(get: { selected }, set: { next in onSelect(next) })
-    }
-
-    private var pickerOptions: some View {
-        ForEach(options.indices, id: \.self) { index in
-            Text(options[index].title)
-                .tag(options[index].value)
-                .disabled(options[index].isDisabled)
-        }
-    }
-
-    private var picker: some View {
-        Picker(label, selection: selection) { pickerOptions }
-        .pickerStyle(.menu)
-        .labelsHidden()
-        .tint(BrandColor.olive)
-        .frame(minHeight: 44, alignment: .leading)
-        .disabled(!enabled)
-        .accessibilityLabel(label)
-    }
-
-    private func iconMenu(_ systemImage: String) -> some View {
-        Menu {
-            Picker(label, selection: selection) { pickerOptions }
-                .pickerStyle(.inline)
-        } label: {
-            PaperIconButton.icon(systemImage: systemImage, foreground: BrandColor.muted700)
-                .contentShape(Circle())
-        }
-        .disabled(!enabled)
-        .accessibilityLabel(label)
-        .accessibilityValue(chosen?.title ?? "")
-    }
-
-    private func phoneMenu(showsSelection: Bool) -> some View {
+    private var menu: some View {
         Menu {
             ForEach(options.indices, id: \.self) { index in
-                let option = options[index]
-                Button {
-                    onSelect(option.value)
-                } label: {
-                    if option.value == selected {
-                        Label(option.title, systemImage: "checkmark")
-                    } else {
-                        Text(option.title)
-                    }
+                choice(options[index])
+            }
+            if let number = chosen?.copyValue {
+                Divider()
+                Button(AppStrings.translate(appLocale, "contactsTasks.copyNumber"), systemImage: "doc.on.doc") {
+                    copyPhoneNumber(number, locale: appLocale)
                 }
-                .disabled(option.isDisabled)
             }
         } label: {
-            Group {
-                if showsSelection {
-                    Label(chosen?.title ?? label, systemImage: "chevron.up.chevron.down")
-                } else {
-                    Image(systemName: "chevron.up.chevron.down")
-                }
+            if let triggerIcon {
+                PaperIconButton.icon(systemImage: triggerIcon, foreground: BrandColor.muted700)
+                    .contentShape(Circle())
+            } else {
+                SelectTrigger(text: chosen?.title ?? "", fillsWidth: fillsWidth)
             }
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
         }
-        .tint(BrandColor.olive)
-        .frame(minHeight: 44, alignment: .leading)
+        .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityLabel(label)
         .accessibilityValue(chosen?.title ?? "")
+    }
+
+    private func choice(_ option: SelectOption<Value>) -> some View {
+        Toggle(isOn: Binding(
+            get: { option.value == selected },
+            set: { _ in
+                if option.value != selected { onSelect(option.value) }
+            }
+        )) {
+            Text(option.title)
+            if let detail = option.detail {
+                Text(detail)
+            }
+        }
+        .disabled(option.isDisabled)
+    }
+}
+
+/// The closed field both `SelectField` and `SearchablePicker` draw, so they read as one
+/// control. The wash is the `.secondary` button's.
+struct SelectTrigger: View {
+    let text: String
+    var fillsWidth = false
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(text)
+                .font(.golos(15, weight: .medium))
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                .multilineTextAlignment(.leading)
+            if fillsWidth { Spacer(minLength: 0) }
+            Image(systemName: "chevron.down")
+                .font(.scaled(IconSize.small, weight: .medium))
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(BrandColor.ink)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minWidth: 44, minHeight: 44)
+        .background(BrandColor.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .contentShape(Rectangle())
+        .opacity(isEnabled ? 1 : 0.4)
     }
 }

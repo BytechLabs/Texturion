@@ -199,7 +199,7 @@ function showRingNotification(
   if (globalThis.Notification?.permission !== "granted") return;
   try {
     const note = new Notification(t("shell.incomingCall"), {
-      body: number && number !== name ? `${name} · ${number}` : name,
+      body: number && number !== name ? `${name}, ${number}` : name,
       tag: `call-${session ?? id}`,
     });
     note.addEventListener("click", () => {
