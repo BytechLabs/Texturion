@@ -93,7 +93,7 @@ import { captureUnusableModelOutput } from "../ai/output";
 import { syncTaskReminders } from "../messaging/appointment-reminders";
 import { mayHoldReference, syncReferences } from "../tasks/references";
 import { assigneeIdsSchema, MAX_ASSIGNEES, requestedAssignees } from "../tasks/assignees";
-import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, syncRemindersAfterWrite } from "../tasks/follow-ups";
+import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, notifyBulkAssignees, syncRemindersAfterWrite } from "../tasks/follow-ups";
 import type { TaskCompletion } from "../tasks/follow-ups";
 import { notifyTaskChangeSafely } from '../tasks/notify';
 import type { TaskChange } from '../tasks/notify';
@@ -2029,6 +2029,12 @@ tasksRoutes.post(
     const { completed_tasks: completed, ...response } = result;
     if (completed?.length) {
       await afterTasksCompleted(c, { companyId, userId, tasks: completed });
+    }
+    if (body.action === "assign") {
+      const people = body.assignee_ids ?? (body.target_user_id ? [body.target_user_id] : []);
+      await notifyBulkAssignees(c, {
+        companyId, actorUserId: userId, people, applied: result.applied ?? [],
+      });
     }
     return c.json(response);
   },

@@ -2249,7 +2249,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
   });
 
   it("assign forwards the people to ADD as p_target_user_ids (#689 C)", async () => {
-    const rpc = rpcStub({ ...ok, action: "assign" });
+    const rpc = rpcStub({ ...ok, action: "assign", applied: [] });
     stubFetch(jwksRoute(auth), membersRoute(), numberAccessRoute(), rpc.route);
     const response = await request("POST", "/v1/tasks/bulk", {
       action: "assign",

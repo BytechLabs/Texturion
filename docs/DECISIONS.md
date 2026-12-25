@@ -11475,3 +11475,10 @@ The Files tab on a customer read one conversation. Photos from an earlier, close
 - **Files shows everything the customer has with the business**: every conversation this person may see, and the tasks that belong to none, newest first.
 - **Photos are pictures.** The six newest, then the five newest other files, and "See all photos and files" when there is more. That opens the same gallery a conversation has.
 - A photo or video opens inside the app, and can be saved or reported from there, on all three clients.
+
+## D233 - a selection of tasks handed over tells the crew
+
+Giving somebody one task told them. Choosing six tasks and giving them all to somebody told nobody, so the boss had to text the crew as well.
+
+- **Each person gets one alert that says how many tasks are new to them**, and it opens their tasks. A task they already had is not counted, and somebody with nothing new hears nothing.
+- It follows the same rules as the alert for one task: nobody is told about what they did themselves, and quiet hours and each person's own settings hold.
