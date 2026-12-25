@@ -663,8 +663,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // Lou is the assistant's name and Loonext is the product's — neither is
         // translated, on any client.
         "settingsMore.sectionAi" to "Lou",
-        "settingsMore.sectionAiBlurb" to
-            "Loonext's assistant: drafts replies and fills in task details",
+        "settingsMore.sectionAiBlurb" to "What Lou drafts and fills in for you",
         "settingsMore.sectionProfile" to "Profile & account",
         "settingsMore.sectionProfileBlurb" to "Your name, theme, email, and password",
         "settingsMore.sectionDevices" to "Devices",
@@ -1068,8 +1067,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usedOfCap" to "{used} of {cap}",
         "settingsMore.off" to "Off",
         "settingsMore.aiNearLimit" to "Close to this month's limit. It resets on the 1st.",
-        "settingsMore.aiNoOutcomes" to
-            "Nothing recorded yet about whether these got used.",
         "settingsMore.storageReceived" to "Attachments received",
         "settingsMore.storageSent" to "Attachments sent",
         "settingsMore.storageNotes" to "Files on notes",
@@ -1963,8 +1960,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionNotificationsBlurb" to
             "Courriel et notifications poussées pour les nouvelles conversations",
         "settingsMore.sectionAi" to "Lou",
-        "settingsMore.sectionAiBlurb" to
-            "L'assistant de Loonext : rédige des réponses et remplit les détails des tâches",
+        "settingsMore.sectionAiBlurb" to "Ce que Lou rédige et remplit pour vous",
         "settingsMore.sectionProfile" to "Profil et compte",
         "settingsMore.sectionProfileBlurb" to
             "Votre nom, le thème, le courriel et le mot de passe",
@@ -2398,8 +2394,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.off" to "Désactivé",
         "settingsMore.aiNearLimit" to
             "Proche de la limite du mois. Elle se réinitialise le 1er.",
-        "settingsMore.aiNoOutcomes" to
-            "Rien n'est encore enregistré sur l'utilisation qui en a été faite.",
         "settingsMore.storageReceived" to "Pièces jointes reçues",
         "settingsMore.storageSent" to "Pièces jointes envoyées",
         "settingsMore.storageNotes" to "Fichiers dans les notes",

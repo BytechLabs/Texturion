@@ -1,247 +1,195 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CompanyAiSettings } from "@/lib/api/types";
-import AiSettingsPage from "./page";
+import { LOU_SKILLS } from "@/components/settings/lou-skills";
+import { LouPage } from "@/components/shell/lou-page";
+import { makeTranslate } from "@/i18n/translate";
+import type { AiFeatureUsage, CompanyAiSettings } from "@/lib/api/types";
+import LouSettingsPage from "./page";
 
-// This app's vitest does not set `globals`, so testing-library's automatic
-// cleanup never registers and renders stack across tests.
-afterEach(cleanup);
+const t = makeTranslate("en");
 
-const settings: CompanyAiSettings = {
+const ALL_ON: CompanyAiSettings = {
   enrich_task_address: true,
   enrich_task_due: true,
   suggest_replies: true,
   business_description: null,
   transcribe_voicemail: true,
-  voicemail_intake: false,
-  // #507: on by default, like every Lou toggle except the one that changes
-  // what a stranger hears.
+  voicemail_intake: true,
   call_wrapup: true,
-  // #247: likewise on by default — it produces something a member READS, and
-  // reaches nobody outside the workspace.
   summarize_threads: true,
 };
 
-const mutate = vi.fn();
-const role = { current: "owner" as "owner" | "admin" | "member" };
-
+const page = vi.hoisted(() => ({
+  settings: {} as Record<string, unknown>,
+  usage: {} as Record<string, unknown>,
+  role: "owner",
+  mutate: vi.fn(),
+  mutateAsync: vi.fn(),
+  toastError: vi.fn(),
+}));
 vi.mock("@/lib/api/ai-settings", () => ({
-  useAiSettings: () => ({
+  useAiSettings: () => page.settings,
+  useUpdateAiSettings: () => ({
     isPending: false,
-    isError: false,
-    data: settings,
-    refetch: vi.fn(),
+    mutate: page.mutate,
+    mutateAsync: page.mutateAsync,
   }),
-  useUpdateAiSettings: () => ({ isPending: false, mutate }),
 }));
-vi.mock("@/lib/company/provider", () => ({
-  useActiveCompany: () => ({ role: role.current }),
-}));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-
+vi.mock("@/lib/api/usage", () => ({ useUsage: () => page.usage }));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ role: page.role }) }));
+vi.mock("sonner", () => ({ toast: { error: page.toastError } }));
 
 beforeEach(() => {
-  mutate.mockReset();
-  settings.call_wrapup = true;
-  settings.summarize_threads = true;
-  role.current = "owner";
+  page.role = "owner";
+  page.usage = { data: undefined };
+  page.mutate.mockReset();
+  page.mutateAsync.mockReset().mockResolvedValue(ALL_ON);
+  page.toastError.mockReset();
 });
+afterEach(cleanup);
 
-/**
- * #507 Phase 1 — the wrap-up toggle sits with the other Lou switches and is
- * wired to the same PATCH. The round-trip matters more than the render: a
- * switch that flips visually and sends the WRONG key silently turns off some
- * other feature, and nothing about the screen would look wrong.
- */
-describe("/settings/ai — the call wrap-up toggle", () => {
-  it("renders in the on position by default", () => {
-    render(<AiSettingsPage />);
-    expect(
-      screen.getByLabelText("Let Lou write down your wrap-up"),
-    ).toHaveProperty("dataset.state", "checked");
+function show(over: Partial<CompanyAiSettings> = {}, ...ai: AiFeatureUsage[]) {
+  page.settings = { isPending: false, isError: false, data: { ...ALL_ON, ...over } };
+  if (ai.length > 0) page.usage = { data: { ai } };
+  render(<LouSettingsPage />);
+}
+
+function used(key: string, count: number): AiFeatureUsage {
+  return { key, label: key, used: count, cap: 100, enabled: true, outcomes: [], outcomesRecorded: 0 };
+}
+
+const switchFor = (key: string) => screen.getByRole("switch", { name: t(LOU_SKILLS[key].name) });
+
+describe("a skill's switch", () => {
+  it.each([
+    ["suggest_reply", { suggest_replies: false }],
+    ["thread_summary", { summarize_threads: false }],
+    ["enrich", { enrich_task_address: false, enrich_task_due: false }],
+    ["voicemail_transcript", { transcribe_voicemail: false }],
+    ["voicemail_intake", { voicemail_intake: false }],
+    ["call_wrapup", { call_wrapup: false }],
+  ])("%s turns off what it names and nothing else", (key, changes) => {
+    show();
+    fireEvent.click(switchFor(key));
+    expect(page.mutate).toHaveBeenCalledOnce();
+    expect(page.mutate.mock.calls[0][0]).toStrictEqual(changes);
   });
 
-  it("reflects a workspace that turned it off", () => {
-    settings.call_wrapup = false;
-    render(<AiSettingsPage />);
-    expect(
-      screen.getByLabelText("Let Lou write down your wrap-up"),
-    ).toHaveProperty("dataset.state", "unchecked");
-  });
-
-  it("PATCHes call_wrapup false and leaves every other setting alone", () => {
-    render(<AiSettingsPage />);
-    fireEvent.click(screen.getByLabelText("Let Lou write down your wrap-up"));
-
-    expect(mutate).toHaveBeenCalledOnce();
-    expect(mutate.mock.calls[0][0]).toEqual({
-      ...settings,
-      call_wrapup: false,
+  it("turns on writing voicemails out along with what is read from it", () => {
+    show({ transcribe_voicemail: false, voicemail_intake: false });
+    fireEvent.click(switchFor("voicemail_intake"));
+    expect(page.mutate.mock.calls[0][0]).toStrictEqual({
+      voicemail_intake: true,
+      transcribe_voicemail: true,
     });
   });
 
-  it("PATCHes it back on from off", () => {
-    settings.call_wrapup = false;
-    render(<AiSettingsPage />);
-    fireEvent.click(screen.getByLabelText("Let Lou write down your wrap-up"));
-
-    expect(mutate.mock.calls[0][0]).toMatchObject({ call_wrapup: true });
+  it("shows off for a skill that cannot run without another", () => {
+    show({ transcribe_voicemail: false, voicemail_intake: true });
+    expect(switchFor("voicemail_intake").getAttribute("aria-checked")).toBe("false");
   });
 
-  it("is read-only for a member, like every other toggle on the page", () => {
-    role.current = "member";
-    render(<AiSettingsPage />);
-    expect(
-      screen.getByLabelText("Let Lou write down your wrap-up"),
-    ).toHaveProperty("disabled", true);
-    expect(screen.getByText("Only owners and admins can change these.")).toBeInstanceOf(Element);
-  });
-});
-
-/**
- * #247 — the catch-up toggle. Same round-trip risk as every other switch here:
- * one that flips visually and PATCHes the wrong key silently turns off a
- * different feature, and nothing about the screen would look wrong.
- */
-describe("/settings/ai — the thread catch-up toggle", () => {
-  it("renders in the on position by default", () => {
-    render(<AiSettingsPage />);
-    expect(screen.getByLabelText("Let Lou catch you up")).toHaveProperty(
-      "dataset.state",
-      "checked",
-    );
+  it("says so when the change was not saved", () => {
+    show();
+    fireEvent.click(switchFor("suggest_reply"));
+    page.mutate.mock.calls[0][1].onError(new Error("offline"));
+    expect(page.toastError).toHaveBeenCalledWith(t("appShell.saveThatFailed"));
   });
 
-  it("reflects a workspace that turned it off", () => {
-    settings.summarize_threads = false;
-    render(<AiSettingsPage />);
-    expect(screen.getByLabelText("Let Lou catch you up")).toHaveProperty(
-      "dataset.state",
-      "unchecked",
-    );
-  });
-
-  it("PATCHes summarize_threads and leaves every other setting alone", () => {
-    render(<AiSettingsPage />);
-    fireEvent.click(screen.getByLabelText("Let Lou catch you up"));
-
-    expect(mutate).toHaveBeenCalledOnce();
-    expect(mutate.mock.calls[0][0]).toEqual({
-      ...settings,
-      summarize_threads: false,
-    });
-  });
-
-  it("is read-only for a member, like every other toggle on the page", () => {
-    role.current = "member";
-    render(<AiSettingsPage />);
-    expect(screen.getByLabelText("Let Lou catch you up")).toHaveProperty(
-      "disabled",
-      true,
-    );
-  });
-
-  /**
-   * The three claims this feature is only allowed to make because they are
-   * structurally true, and the ones an owner deciding whether to leave it on
-   * is actually weighing. Each is enforced elsewhere — notes never enter the
-   * prompt (the route's direction filter), nothing is sent (there is no send
-   * path), and no ordering changes (nothing writes a rank) — so this guards
-   * the promise, and those guard the behaviour.
-   */
-  it("promises what the build actually guarantees: cited, private, and no reordering", () => {
-    render(<AiSettingsPage />);
-    expect(screen.getByText(/points at the message it came from/)).toBeInstanceOf(Element);
-    expect(screen.getByText(/internal notes are never read/)).toBeInstanceOf(Element);
-    expect(screen.getByText(/inbox order never changes/)).toBeInstanceOf(Element);
-  });
-
-  /**
-   * #247 is explicit that urgency triage which hides a thread is a product that
-   * loses somebody a job. Nothing on this page may offer one — and the ranking
-   * that does exist is deterministic and lives in `api_for_you`, not here.
-   */
-  it("never offers to rank, sort, prioritise or hide anything", () => {
-    render(<AiSettingsPage />);
-    const page = (document.body.textContent ?? "").toLowerCase();
-    for (const claim of [
-      "rank",
-      "prioriti",
-      "urgen",
-      "sort your inbox",
-      "most important",
-      "hides",
-    ]) {
-      expect(page, claim).not.toContain(claim);
+  it("is read-only for a member, who is told who can change it", () => {
+    page.role = "member";
+    show();
+    for (const control of screen.getAllByRole("switch")) {
+      expect(control).toHaveProperty("disabled", true);
     }
+    expect(screen.queryByText(t("shell.louOwnersOnly"))).not.toBeNull();
   });
 });
 
-/**
- * D117 is the entire design of this feature, and the failure mode is a
- * SENTENCE, not a crash. Copy that implied Loonext listens to calls would be
- * false, would be believed, and would be caught by nothing else in this repo.
+describe("a skill's monthly limit", () => {
+  it("shows only when it is close or used up", () => {
+    show({}, used("suggest_reply", 80), used("enrich", 100), used("call_wrapup", 12));
+    expect(screen.queryByText(t("shell.louNearLimit", { used: "80", cap: "100" }))).not.toBeNull();
+    expect(screen.queryByText(t("shell.louLimitReached"))).not.toBeNull();
+    expect(document.body.textContent).not.toContain("12");
+  });
+});
+
+describe("what the business does", () => {
+  it("saves as it is typed, on its own", async () => {
+    show();
+    const field = screen.getByLabelText(t("shell.louBusinessLabel"));
+    fireEvent.change(field, { target: { value: "We paint houses. " } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(page.mutateAsync).toHaveBeenCalledOnce());
+    expect(page.mutateAsync.mock.calls[0][0]).toStrictEqual({
+      business_description: "We paint houses.",
+    });
+    await waitFor(() => expect(screen.queryByText(t("common.saved"))).not.toBeNull());
+  });
+
+  it("is left out for a member when nobody wrote it", () => {
+    page.role = "member";
+    show();
+    expect(screen.queryByLabelText(t("shell.louBusinessLabel"))).toBeNull();
+  });
+});
+
+describe("loading", () => {
+  it("offers Try again when the settings did not load", () => {
+    const refetch = vi.fn();
+    page.settings = { isPending: false, isError: true, refetch };
+    render(<LouSettingsPage />);
+    fireEvent.click(screen.getByRole("button", { name: t("common.retry") }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+});
+
+/*
+ * D117, D212: what these words may claim. Lou writes down the crew's own voice
+ * and never a call, and a catch-up never reorders or hides anything. A wrong
+ * sentence here would be believed, and no other test would catch it.
  */
-describe("/settings/ai — what the wrap-up copy is allowed to claim", () => {
-  it("says whose voice it is, and says the call has ended", () => {
-    render(<AiSettingsPage />);
-    expect(screen.getByText(/After a call ends/)).toBeInstanceOf(Element);
-    expect(
-      screen.getByText(/after the call has ended/),
-    ).toBeInstanceOf(Element);
-    expect(
-      screen.getByText(/The call itself is never recorded/),
-    ).toBeInstanceOf(Element);
-  });
-
-  it("promises the words back verbatim, not a summary", () => {
-    render(<AiSettingsPage />);
-    expect(
-      screen.getByText(/exactly as you said them/),
-    ).toBeInstanceOf(Element);
-    // A paraphrase would destroy the only thing the note exists for — settling
-    // what was quoted. Nothing here may offer one.
-    //
-    // #247 note: this is page-scoped, so it now also constrains the catch-up
-    // card below — which genuinely IS a summary. That is not an accident worth
-    // relaxing: "catch-up" is the shipped user-facing word for it everywhere
-    // (the disclosure, the feature label, THREAD_SUMMARY_ATTRIBUTION), and the
-    // one screen carrying both features is exactly where "Lou summarises your
-    // calls" would be read into the wrap-up card sitting six lines above.
-    const page = document.body.textContent ?? "";
-    expect(page).not.toContain("summarise");
-    expect(page).not.toContain("summarize");
-    expect(page).not.toContain("summary");
-  });
-
-  it("never claims to record, transcribe or listen to a call", () => {
-    render(<AiSettingsPage />);
-    const page = (document.body.textContent ?? "").toLowerCase();
+describe("what the page claims", () => {
+  it("says whose voice is recorded, and never that a call is", () => {
+    show();
+    const row = document.querySelector<HTMLElement>("#ai-wrapup")!;
+    expect(within(row).queryByText(/It records only you, never the call\./)).not.toBeNull();
+    const text = (document.body.textContent ?? "").toLowerCase();
     for (const claim of [
       "record your calls",
       "records your calls",
       "record the call",
       "records the call",
       "transcribe your calls",
-      "transcribes the call",
       "listen to your calls",
       "listens to the call",
       "record the customer",
+      "summar",
     ]) {
-      expect(page, claim).not.toContain(claim);
+      expect(text, claim).not.toContain(claim);
     }
   });
 
-  it("keeps the wrap-up next to the voicemail card, where the contrast reads", () => {
-    render(<AiSettingsPage />);
-    const page = document.body.textContent ?? "";
-    expect(page.indexOf("When someone leaves a voicemail")).toBeGreaterThan(-1);
-    expect(page.indexOf("After a call ends")).toBeGreaterThan(
-      page.indexOf("When someone leaves a voicemail"),
-    );
+  it("says a catch-up leaves internal notes out, and never offers to rank or hide", () => {
+    show();
+    const row = document.querySelector<HTMLElement>("#ai-catchup")!;
+    expect(within(row).queryByText(/Internal notes are left out\./)).not.toBeNull();
+    const text = (document.body.textContent ?? "").toLowerCase();
+    for (const claim of ["rank", "prioriti", "urgen", "sort your inbox", "most important", "hides"]) {
+      expect(text, claim).not.toContain(claim);
+    }
+  });
+});
+
+describe(LouPage, () => {
+  it("shows the same list as Settings, Lou", () => {
+    page.settings = { isPending: false, isError: false, data: ALL_ON };
+    render(<LouPage />);
+    expect(screen.getAllByRole("switch")).toHaveLength(Object.keys(LOU_SKILLS).length);
   });
 });
