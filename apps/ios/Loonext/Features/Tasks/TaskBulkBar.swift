@@ -39,8 +39,8 @@ enum TaskBulkChange: Equatable, Sendable {
         return .object(body)
     }
 
-    /// The verb in the result, for one task and for several.
-    private var verbKeys: (one: String, many: String) {
+    /// What was done, to one task and to several.
+    private var doneKeys: (one: String, many: String) {
         switch self {
         case .markDone: return ("contactsTasks.bulkMarkedDoneOne", "contactsTasks.bulkMarkedDoneMany")
         case .markNotDone: return ("contactsTasks.bulkMarkedNotDoneOne", "contactsTasks.bulkMarkedNotDoneMany")
@@ -55,14 +55,12 @@ enum TaskBulkChange: Equatable, Sendable {
 
     func message(for result: BulkTasksResult, locale: String?) -> String {
         let message = bulkResultMessage(
-            verb: AppStrings.translate(locale, verbKeys.one),
-            verbMany: AppStrings.translate(locale, verbKeys.many),
+            one: doneKeys.one,
+            many: doneKeys.many,
             applied: result.applied.count,
             failed: result.failed.count,
             matched: result.matched,
             capped: result.capped,
-            nounOne: AppStrings.translate(locale, "contactsTasks.bulkTaskOne"),
-            nounMany: AppStrings.translate(locale, "contactsTasks.bulkTaskMany"),
             locale: locale
         )
         guard result.failed.contains(where: { $0.reason == "too_many_assignees" }) else { return message }
