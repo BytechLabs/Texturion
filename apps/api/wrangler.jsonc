@@ -191,6 +191,22 @@
         "simple": { "limit": 30, "period": 60 }
       },
       {
+        // The signed-out calendar feed, per connection. High, because Google
+        // and Microsoft fetch many people's feeds from a few networks.
+        "name": "CALENDAR_FEED_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1201",
+        "simple": { "limit": 300, "period": 60 }
+      },
+      {
+        // Unsubscribe links, per connection. A mail provider sends many
+        // people's one-click requests from the same network.
+        "name": "UNSUBSCRIBE_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1202",
+        "simple": { "limit": 60, "period": 60 }
+      },
+      {
         // #513: the number picker's own limiter.
         //
         // It used to borrow VERIFY_RATE_LIMITER, which is 3 per minute. That
@@ -306,22 +322,6 @@
         "type": "ratelimit",
         "namespace_id": "1014",
         "simple": { "limit": 20, "period": 60 }
-      },
-      {
-        // The signed-out calendar feed, per connection. High, because Google
-        // and Microsoft fetch many people's feeds from a few networks.
-        "name": "CALENDAR_FEED_RATE_LIMITER",
-        "type": "ratelimit",
-        "namespace_id": "1201",
-        "simple": { "limit": 300, "period": 60 }
-      },
-      {
-        // Unsubscribe links, per connection. A mail provider sends many
-        // people's one-click requests from the same network.
-        "name": "UNSUBSCRIBE_RATE_LIMITER",
-        "type": "ratelimit",
-        "namespace_id": "1202",
-        "simple": { "limit": 60, "period": 60 }
       },
       {
         // Text enablement, keyed on workspace + action (order, documents,
