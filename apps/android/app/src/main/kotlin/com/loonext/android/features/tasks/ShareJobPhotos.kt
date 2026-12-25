@@ -1,8 +1,5 @@
 package com.loonext.android.features.tasks
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -25,6 +22,7 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.TaskDetail
+import com.loonext.android.ui.common.shareText
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
@@ -76,7 +74,7 @@ internal fun ShareJobPhotos(task: TaskDetail, editor: TaskEditor, modifier: Modi
             SecondaryButton(
                 onClick = {
                     haptics.tap()
-                    editor.linkPhotos { shareLink(context, it) }
+                    editor.linkPhotos { context.shareText(it) }
                 },
                 enabled = idle,
             ) {
@@ -102,14 +100,5 @@ internal fun ShareJobPhotos(task: TaskDetail, editor: TaskEditor, modifier: Modi
                 }
             }
         }
-    }
-}
-
-private fun shareLink(context: Context, url: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-    try {
-        context.startActivity(Intent.createChooser(send, null))
-    } catch (_: ActivityNotFoundException) {
-        // A stripped tablet can have no app that takes text.
     }
 }

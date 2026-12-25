@@ -11363,3 +11363,15 @@ A task typed by hand or made from a call keeps its files on its own comments. Th
 - Before and After are pressed beside each visit's photos, on any day. Pressing the chosen one again takes it off.
 - The task says until when a link works and has "Stop sharing", on every visit. That ends every link to its photos.
 - A new link leaves the earlier ones working, because the customer may hold one. A text that is refused leaves no link behind.
+
+## D223 - invite somebody with a link you text them (amends D185)
+
+Inviting somebody needed their email address, which a boss standing on a site rarely has. A link that went missing could not be sent again for a day, a wrong role meant cancelling and starting over, and somebody who already had a workspace never saw an invite in the phone apps.
+
+- **With the email left empty, the invite is a link.** The phones open their own share sheet with it and the website copies it. The emailed invite works as before.
+- The link is the only thing that lets somebody in, so it is shown once and we keep only its hash. It works once, for 7 days, and it can't make an admin: an admin is invited by email.
+- Whoever opens it first joins with their own email address. Somebody already on the team who opens it is told so, and the link stays good.
+- "New link" makes another at once, and the earlier one stops. An emailed invite can be sent again after 10 minutes instead of a day.
+- **The role can be changed while they haven't joined.**
+- Opening the link without an account says who is asking and for which business. Making an account from there leads back to the invitation, not to setting up a business.
+- Both phone apps show an invite from another business on For you, and joining opens that workspace.

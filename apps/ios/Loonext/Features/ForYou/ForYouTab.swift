@@ -33,9 +33,12 @@ struct ForYouTab: View {
     /// something was there to go looking for it.
     let onOpenNotifications: () -> Void
     var onOpenCalls: (() -> Void)? = nil
+    /// Opens another workspace, once an invite to it was accepted here.
+    let onSwitchWorkspace: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
     @State private var state: LoadState<ForYou> = .loading
+    @State private var invites: [Invite] = []
     @State private var loadedScope: QueueScope?
     @State private var lineSelection: QueueScope?
     @State private var showsScheduleDecisions = false
@@ -260,6 +263,12 @@ struct ForYouTab: View {
                     onSaveLayout: { next, message in saveLayout(next, message) },
                     onSaveHidden: { next in saveHidden(next) },
                     onAnnounce: { message in announce(message) },
+                    invites: invites,
+                    onJoinInvite: { invite in
+                        let joined = try await graph.meApi.acceptInvite(invite.id).company_id
+                        invites.removeAll { $0.id == invite.id }
+                        onSwitchWorkspace(joined)
+                    },
                     scheduleDecisions: ScheduleDecisionsSection(
                         api: graph.forYouApi,
                         companyId: companyId,
@@ -275,6 +284,9 @@ struct ForYouTab: View {
         }
         .task(id: "\(companyId)#\(selectedLine?.id ?? "")#\(refreshKey)") { await reload() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadSpamReview() }
+        .task(id: "\(companyId)#\(refreshKey)") {
+            if let mine = try? await graph.meApi.myInvites() { invites = mine }
+        }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadRecentCalls() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadPipeline() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadOutstandingQuotes() }
@@ -580,6 +592,8 @@ struct ForYouList: View {
     let onSaveHidden: @MainActor ([String]) -> Void
     /// #736: a spoken confirmation with nothing to save.
     let onAnnounce: @MainActor (String) -> Void
+    var invites: [Invite] = []
+    var onJoinInvite: @MainActor (Invite) async throws -> Void = { _ in }
     var scheduleDecisions: ScheduleDecisionsSection? = nil
     var showsScheduleDecisions = false
     var linePicker: PhoneLineMenu? = nil
@@ -637,14 +651,17 @@ struct ForYouList: View {
                 if let linePicker {
                     linePicker
                 }
-                // #310: only while the carriers have it. Above the queue
-                // because during the wait the queue is empty by definition —
-                // texting is what fills it, and that has not started yet.
-                WhileYouWait(
-                    company: company,
-                    onOpenContacts: onOpenContacts,
-                    onOpenSettings: onOpenSettings
-                )
+                Group {
+                    WorkspaceInvitesCard(invites: invites, onJoin: onJoinInvite)
+                    // #310: only while the carriers have it. Above the queue
+                    // because during the wait the queue is empty by definition —
+                    // texting is what fills it, and that has not started yet.
+                    WhileYouWait(
+                        company: company,
+                        onOpenContacts: onOpenContacts,
+                        onOpenSettings: onOpenSettings
+                    )
+                }
                 if let scheduleDecisions {
                     // With nothing to decide it still loads, so it takes back its gap.
                     scheduleDecisions

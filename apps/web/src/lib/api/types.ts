@@ -1873,7 +1873,9 @@ export interface MentionableMember {
 export interface Invite {
   id: string;
   company_id: string;
+  /** Empty while the invite is a link nobody has used. */
   email: string;
+  kind?: "email" | "link";
   role: Exclude<MemberRole, "owner">;
   invited_by: string;
   expires_at: string;
@@ -1901,6 +1903,8 @@ export interface Invite {
  */
 export interface CreatedInvite extends Invite {
   email_sent: boolean;
+  /** Said once, and only for a link: nothing can read it back later. */
+  link?: string;
 }
 
 /**

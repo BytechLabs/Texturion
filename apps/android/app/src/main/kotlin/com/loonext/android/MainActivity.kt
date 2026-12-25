@@ -1022,6 +1022,7 @@ private fun ReadyShell(
                     // duplicate route.
                     onOpenCalls = { tab = ShellTab.Calls },
                     onOpenCall = { push(Overlay.Call(it)) },
+                    onSwitchWorkspace = root::switchWorkspace,
                     // #508: the response-time card's unanswered row. Arms the
                     // destination BEFORE the tab switch so the inbox reads it
                     // on the composition that switch causes, and bumps the

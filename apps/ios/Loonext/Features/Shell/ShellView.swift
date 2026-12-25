@@ -597,7 +597,8 @@ struct ShellView: View {
                     // bell's dot and the sheet's count can never disagree.
                     readState: notifReadState,
                     onOpenNotifications: { activeSheet = .notifications },
-                    onOpenCalls: { AppRouter.shared.openCalls = true }
+                    onOpenCalls: { AppRouter.shared.openCalls = true },
+                    onSwitchWorkspace: { root.switchWorkspace($0) }
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
                 .toolbar(.hidden, for: .tabBar)

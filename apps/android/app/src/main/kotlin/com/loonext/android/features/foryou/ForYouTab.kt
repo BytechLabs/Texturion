@@ -192,6 +192,8 @@ fun ForYouTab(
      * above — this row shipped inert on both phones while web linked it.
      */
     onOpenUnanswered: () -> Unit,
+    /** Opens another workspace, once an invite to it was accepted here. */
+    onSwitchWorkspace: (companyId: String) -> Unit,
 ) {
     // Threads and notifications are ROUTES above the shell now (founder
     // mandate: nothing pushed shows the pill nav) — this tab is only ever the
@@ -229,6 +231,12 @@ fun ForYouTab(
         key = CacheKeys.scheduleDecisions(companyId),
         refreshKey = refreshKey,
     ) { graph.forYouRepo.scheduleDecisions(companyId).attention }
+
+    val invites = rememberCacheFirst(
+        cache = graph.storeCache,
+        key = CacheKeys.MY_INVITES,
+        refreshKey = refreshKey,
+    ) { graph.settingsRepo.myInvites().data }
 
     // #239: the response-time report. Its own cache-first read rather than a
     // section of /v1/for-you, because it answers a different question (how are
@@ -505,8 +513,16 @@ fun ForYouTab(
                 })
                 LoadState.Loading -> null
             }
+            val waitingInvites = (invites as? LoadState.Ready)?.value.orEmpty()
             ForYouList(
                 forYou = current.value,
+                invites = if (waitingInvites.isEmpty()) null else ({
+                    WorkspaceInvitesCard(waitingInvites) { invite ->
+                        val joined = graph.settingsRepo.acceptInvite(invite.id).company_id
+                        graph.storeCache.put(CacheKeys.MY_INVITES, waitingInvites - invite)
+                        onSwitchWorkspace(joined)
+                    }
+                }),
                 linePicker = linePicker,
                 lineFiltered = selectedLine != null,
                 // #342: spam marks that do not look like spam.
@@ -647,6 +663,7 @@ internal fun ForYouList(
     onAnnounce: (String) -> Unit,
     modifier: Modifier = Modifier,
     scheduleDecisions: (@Composable () -> Unit)? = null,
+    invites: (@Composable () -> Unit)? = null,
     linePicker: (@Composable () -> Unit)? = null,
     lineFiltered: Boolean = false,
 ) {
@@ -708,6 +725,10 @@ internal fun ForYouList(
                     )
                 }
             }
+        }
+
+        if (invites != null) {
+            item(key = "workspace-invites") { invites() }
         }
 
         // #310: only while the carriers have it. Above the queue because during

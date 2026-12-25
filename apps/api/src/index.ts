@@ -154,7 +154,7 @@ import {
   paymentRequestRoutes,
   publicPaymentRoutes,
 } from "./routes/payments";
-import { teamRoutes } from "./routes/team";
+import { publicInviteRoutes, teamRoutes } from "./routes/team";
 import { templatesRoutes } from "./routes/templates";
 import { textEnablementRoutes } from "./routes/text-enablement";
 import { reportsRoutes } from "./routes/reports";
@@ -337,6 +337,8 @@ app.route("/", publicJobPhotoRoutes);
 // the photo page above: mounted at the ROOT so it never passes through the /v1
 // auth middleware, rather than living under it behind an exemption.
 app.route("/", publicPaymentRoutes);
+// The page somebody opens from an invite link, before they have an account (D223).
+app.route("/", publicInviteRoutes);
 app.route("/", exportDownloadRoutes);
 app.route("/", customerDocumentPageRoutes);
 

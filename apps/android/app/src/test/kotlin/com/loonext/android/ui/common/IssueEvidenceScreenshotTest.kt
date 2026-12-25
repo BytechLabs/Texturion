@@ -1504,7 +1504,7 @@ class IssueEvidenceScreenshotTest {
         ],"next_cursor":null}"""
 
         const val INVITES_JSON = """{"data":[
-          {"id":"inv_1","company_id":"co_1","email":"alex@example.com","role":"member","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-10T00:00:00Z"},
+          {"id":"inv_1","company_id":"co_1","email":"","kind":"link","allowed_actions":["revoke","resend"],"role":"member","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-10T00:00:00Z"},
           {"id":"inv_2","company_id":"co_1","email":"books@example.com","role":"bookkeeper","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-11T00:00:00Z"}
         ],"next_cursor":null}"""
 

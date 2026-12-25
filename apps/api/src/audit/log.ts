@@ -44,6 +44,8 @@ export type AuditAction =
   | "member.invited"
   | "member.invite_revoked"
   | "member.invite_resent"
+  | "member.invite_link_made"
+  | "member.invite_role_changed"
   | "member.joined"
   | "member.role_changed"
   // #538: the member took powers off THEMSELVES. Distinct from

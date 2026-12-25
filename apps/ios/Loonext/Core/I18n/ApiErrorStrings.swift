@@ -242,6 +242,8 @@ enum ApiErrorStrings {
                 "Already a member of this company.",
             "apiRefusals.teamInviteNoLongerValid":
                 "This invite is no longer valid (accepted, revoked, or expired).",
+            "apiRefusals.teamAdminInviteNeedsEmail":
+                "An admin can only be invited by email.",
             "apiRefusals.teamInvitePlanChanged":
                 "Your plan changed. Try the invite again.",
             "apiRefusals.teamInviteScheduledSeatLimit":
@@ -626,6 +628,8 @@ enum ApiErrorStrings {
                 "Cette personne est déjà membre de cet espace de travail.",
             "apiRefusals.teamInviteNoLongerValid":
                 "Cette invitation a été acceptée ou révoquée, ou elle a expiré.",
+            "apiRefusals.teamAdminInviteNeedsEmail":
+                "Un administrateur ne peut être invité que par courriel.",
             "apiRefusals.teamInvitePlanChanged":
                 "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
             "apiRefusals.teamInviteScheduledSeatLimit":

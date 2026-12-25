@@ -783,6 +783,11 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviteEmailFailed" to
             "We couldn't email {email}. The invite link is copied, so you can send it " +
             "yourself.",
+        "settingsMore.emailOrLink" to "Leave it empty for a link you can text them.",
+        "settingsMore.adminNeedsEmail" to "Enter their email to invite an admin.",
+        "settingsMore.shareInviteLink" to "Share a link",
+        "settingsMore.newInviteLink" to "New link",
+        "settingsMore.inviteShareText" to "Join {company} on Loonext: {link}",
         "settingsMore.inviteSentTo" to "Invite sent to {email}.",
         "settingsMore.inviting" to "Inviting…",
         "settingsMore.invite" to "Invite",
@@ -2092,6 +2097,11 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inviteEmailFailed" to
             "Nous n'avons pas pu écrire à {email}. Le lien d'invitation est copié, vous " +
             "pouvez l'envoyer vous-même.",
+        "settingsMore.emailOrLink" to "Laissez vide pour un lien à envoyer par texto.",
+        "settingsMore.adminNeedsEmail" to "Entrez son courriel pour inviter un administrateur.",
+        "settingsMore.shareInviteLink" to "Partager un lien",
+        "settingsMore.newInviteLink" to "Nouveau lien",
+        "settingsMore.inviteShareText" to "Rejoignez {company} sur Loonext : {link}",
         "settingsMore.inviteSentTo" to "Invitation envoyée à {email}.",
         "settingsMore.inviting" to "Invitation…",
         "settingsMore.invite" to "Inviter",
