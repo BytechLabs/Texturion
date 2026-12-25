@@ -6,13 +6,16 @@
 
 create table public.bulk_contact_notices (
   company_id      uuid not null references public.companies(id) on delete cascade,
-  actor_user_id   uuid not null references auth.users(id) on delete cascade,
+  actor_user_id   uuid not null,
   event           text not null check (char_length(event) between 1 and 40),
   counting_since  timestamptz not null default now(),
   pending_count   bigint not null default 0,
   pending_actions integer not null default 0,
   last_sent_at    timestamptz,
-  primary key (company_id, actor_user_id, event)
+  primary key (company_id, actor_user_id, event),
+  -- Goes with the membership, so closing or erasing a workspace takes it along.
+  foreign key (company_id, actor_user_id)
+    references public.company_members(company_id, user_id) on delete cascade
 );
 
 alter table public.bulk_contact_notices enable row level security;

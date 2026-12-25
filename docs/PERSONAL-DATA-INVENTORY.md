@@ -84,7 +84,7 @@ The most sensitive category, because the person never chose us.
 | `contact_addresses` | **where a customer lives or has property** (#291), one row per address. The most sensitive field in the record after the phone number, and now plural — a property manager's forty buildings are forty addresses | Deleted with the contact (FK cascade), so erasure and export reach them through the contact they belong to |
 | `job_ratings` | **a customer's rating of a finished job** (#313), and which member it was attributed to. No free text — the answer is a digit | Same as `messages`: it is a statement by the customer about a visit to their home, so an export and an erasure both have to carry it |
 | `appointment_reminder_rules` | the workspace's own reminder wording and how far before a job it goes (#237). No customer data — the body is a template written by a member | Same as `templates`: it must be purged with the workspace, because a rule that outlives closure is the wording for a text from a business that no longer exists |
-| `attachments`, `message_attachments` | file names, and the objects in R2 | Same; soft-deleted objects reclaimed by sweep |
+| `attachments`, `message_attachments` | file names, and the objects in Storage | Same. A deleted file waits in the Trash for 30 days, then the row and the object are erased; other soft-deleted objects are reclaimed by sweep |
 | `calls` | **caller name (CNAM)**, voicemail audio path, **voicemail transcript** | Same |
 | `call_member_legs` | which member took which leg | Same |
 | `conversation_unread_basis` | two timestamps and one sender id per conversation: when the newest undeleted message arrived and who sent it, and the newest one by somebody else (#698). References and times only. No message text, no number, no name | Life of the conversation (FK cascade); purged with the workspace |
@@ -185,6 +185,7 @@ gets overlooked.
 | `webhook_subscriptions` | opaque Google/Graph subscription and resource ids plus a client-state **hash**; no event body or customer content (#245) | Renewed for the live connection, revoked on disconnect/replacement, and purged with the workspace |
 | `api_keys` | a **name** the owner typed, a **token hash**, the **user id** who created it and the one who revoked it. No contact data, and the token itself is never stored (#243) | Life of the key. A revocation is a STAMP, not a delete: "when was that turned off, and by whom" is the first question after an incident and a deleted row cannot answer it. Rows go with the workspace in the teardown — a workspace that has been erased must not leave a live token that still resolves to its id |
 | `data_exports` | a notify-email id and copies of the records listed in [Workspace export coverage](#workspace-export-coverage) | Expired exports deleted at 7 days (#378). Customer erasure revokes current copies of workspace, conversation and task data, and removes those files before the erasure receipt is completed. |
+| `bulk_contact_notices` | which member exported or deleted many contacts since the last owner email, as counts and times; no names or numbers | Life of the membership; purged with the workspace |
 | `usage_events`, `usage_alerts`, `egress_events`, `company_ai_usage`, `call_records`, `provider_costs`, `billing_disputes`, `prepayments`, `referrals` | volumes and Stripe ids; no names or bodies | Billing record |
 
 Push and ring evidence (D142) is not kept in the database. The API sends it to
@@ -274,6 +275,7 @@ workspace's egress allowance before issuing a short-lived link.
 | Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `email_events`, `email_suppressions`, `email_ledger` |
 | Short-lived access, carrier and outgoing delivery logs | `public_link_access`, `webhook_events`, `webhook_deliveries`, `webhook_disable_emails`, `state_transition_outbox` |
 | Audit metadata about downloads | `data_exports` |
+| Counts behind an email to the owner about large contact exports and deletions | `bulk_contact_notices` |
 | Provider account, billing and metering records. Usage has a separate export. | `stripe_connect_accounts`, `usage_events`, `usage_alerts`, `egress_events`, `company_ai_usage`, `call_records`, `provider_costs`, `billing_disputes`, `prepayments`, `referrals` |
 
 ## What this tells the three issues that depend on it
