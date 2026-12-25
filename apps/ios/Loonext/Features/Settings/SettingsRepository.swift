@@ -1277,13 +1277,14 @@ struct SettingsRepository: Sendable {
     /// builds its own URLRequest with the same bearer and decodes failures
     /// through the same SPEC §7 envelope.
     private func multipartPut(
-        path: String,
+        path: ApiPath,
         companyId: String,
         parts: [DocumentUpload],
         /// The READER's language, carried in from the view that started the
         /// upload. Defaulted to nil for the reason `freshAccessToken` gives.
         locale: String? = nil
     ) async throws -> Data {
+        guard let url = path.url(on: baseURL) else { throw ApiError.noSuchAddress }
         let token = try await freshAccessToken(locale: locale)
         let boundary = "loonext-\(UUID().uuidString)"
         var body = Data()
@@ -1302,7 +1303,7 @@ struct SettingsRepository: Sendable {
         }
         body.append(Data("--\(boundary)--\r\n".utf8))
 
-        var request = URLRequest(url: baseURL.appending(path: path))
+        var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(companyId, forHTTPHeaderField: "X-Company-Id")

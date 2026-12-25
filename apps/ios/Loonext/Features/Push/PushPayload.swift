@@ -110,8 +110,8 @@ struct PushContent: Sendable, Equatable {
     var isCallEnd: Bool { kind == PushKind.callEnd }
 
     /// `call` query param from the wake link (`/calls?call=<call_session_id>`).
-    var callSessionId: String? { url.flatMap { queryParam(url: $0, name: "call") } }
-    var transferId: String? { isCall ? url.flatMap { queryParam(url: $0, name: "transfer") } : nil }
+    var callSessionId: String? { url.flatMap { linkedId(url: $0, name: "call") } }
+    var transferId: String? { isCall ? url.flatMap { linkedId(url: $0, name: "transfer") } : nil }
 }
 
 /// Parse a push data map into displayable content. Every field is optional on
@@ -262,6 +262,17 @@ func queryParam(url: String, name: String) -> String? {
     return value
 }
 
+/// An id that arrived from outside the app, in a link or a notification. Every
+/// record we link to is named by a UUID, so anything else names nothing. The
+/// answer is the UUID written the way the server writes it.
+func linkedId(_ raw: String?) -> String? {
+    raw.flatMap(UUID.init(uuidString:))?.uuidString.lowercased()
+}
+
+func linkedId(url: String, name: String) -> String? {
+    linkedId(queryParam(url: url, name: name))
+}
+
 // MARK: - Routing
 
 /// A navigation request parsed from a notification tap / universal link —
@@ -308,30 +319,32 @@ func pushSettingsSection(_ slug: String?) -> SettingsSection? {
 }
 
 /// Parse a push or universal link into a route. A missing or invalid URL
-/// leaves the current screen in place.
+/// leaves the current screen in place. A link whose id is not one of ours
+/// opens the list that record would be in.
 func parsePushRoute(url: String?) -> PushRoute? {
     guard let normalized = normalizeDeepLink(url),
           let components = URLComponents(string: normalized) else { return nil }
     let segments = components.percentEncodedPath.split(separator: "/").map(String.init)
-    if segments.count >= 2, segments[0] == "inbox" || segments[0] == "conversations" {
+    if segments.count >= 2, segments[0] == "inbox" || segments[0] == "conversations",
+       let conversationId = linkedId(segments[1]) {
         // A task reminder links to the JOB over its customer's thread, so the
         // query decides what opens on top. Reading only the path left the
         // reader in the thread with the address and checklist still a search
         // away, which is what the link exists to save them.
         return .thread(
-            conversationId: segments[1],
-            taskId: queryParam(url: normalized, name: "task"),
-            messageId: queryParam(url: normalized, name: "message")
+            conversationId: conversationId,
+            taskId: linkedId(url: normalized, name: "task"),
+            messageId: linkedId(url: normalized, name: "message")
         )
     }
-    if segments.first == "inbox" {
+    if segments.first == "inbox" || segments.first == "conversations" {
         return .inbox
     }
     if segments.first == "tasks" {
-        if let taskId = queryParam(url: normalized, name: "task") { return .task(taskId: taskId) }
         // Planner and saved views have no screen of their own to land on.
-        guard segments.count >= 2, segments[1] != "planner", segments[1] != "views" else { return .tasks }
-        return .task(taskId: segments[1])
+        let fromPath = segments.count >= 2 ? segments[1] : nil
+        guard let taskId = linkedId(url: normalized, name: "task") ?? linkedId(fromPath) else { return .tasks }
+        return .task(taskId: taskId)
     }
     if segments.first == "calls" {
         // #336: a call now has an address, so `/calls/<session>` is a real link
@@ -342,9 +355,9 @@ func parsePushRoute(url: String?) -> PushRoute? {
         // Before this, `/calls/<session>` matched here and then read only the
         // query — so a permalink resolved to the empty calls list, which is
         // the dead-end tap this table exists to prevent.
-        let fromPath = segments.count >= 2 && !segments[1].isBlank ? segments[1] : nil
-        let sessionId = fromPath ?? queryParam(url: normalized, name: "call")
-        let transferId = fromPath == nil && sessionId != nil ? queryParam(url: normalized, name: "transfer") : nil
+        let fromPath = segments.count >= 2 ? linkedId(segments[1]) : nil
+        let sessionId = fromPath ?? linkedId(url: normalized, name: "call")
+        let transferId = fromPath == nil && sessionId != nil ? linkedId(url: normalized, name: "transfer") : nil
         return .calls(sessionId: sessionId, transferId: transferId)
     }
     if segments.first == "settings" {

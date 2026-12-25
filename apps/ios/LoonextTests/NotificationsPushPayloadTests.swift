@@ -174,7 +174,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
             "kind": "task_due",
             "title": "Replace the outdoor tap",
             "body": "Due in 30 min",
-            "url": "/inbox/1f0f7a5e-1111-2222-3333-444455556666?task=task-9",
+            "url": "/inbox/1f0f7a5e-1111-2222-3333-444455556666?task=70000000-0000-4000-8000-000000000009",
         ])
 
         XCTAssertEqual(content.kind, PushKind.taskDue)
@@ -182,13 +182,13 @@ final class NotificationsPushPayloadTests: XCTestCase {
 
     func testTransferWakeKeepsTheSessionTagAndExposesTheTransferId() {
         let transferId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        let url = "/calls?call=sess-abc-123&transfer=\(transferId)"
+        let url = "/calls?call=50000000-0000-4000-8000-000000000123&transfer=\(transferId)"
         let content = parsePush(["kind": "call", "title": "Transfer from Sam", "url": url])
 
-        XCTAssertEqual("call:sess-abc-123", content.tag)
-        XCTAssertEqual("sess-abc-123", content.callSessionId)
+        XCTAssertEqual("call:50000000-0000-4000-8000-000000000123", content.tag)
+        XCTAssertEqual("50000000-0000-4000-8000-000000000123", content.callSessionId)
         XCTAssertEqual(transferId, content.transferId)
-        XCTAssertEqual(.calls(sessionId: "sess-abc-123", transferId: transferId), parsePushRoute(url: url))
+        XCTAssertEqual(.calls(sessionId: "50000000-0000-4000-8000-000000000123", transferId: transferId), parsePushRoute(url: url))
     }
 
     func testCallPushIsHighUrgencyCategoryWithPerSessionTagAndSessionId() {
@@ -196,28 +196,28 @@ final class NotificationsPushPayloadTests: XCTestCase {
             "kind": "call",
             "title": "Incoming call",
             "body": "(415) 555-0134",
-            "url": "/calls?call=sess-abc-123",
+            "url": "/calls?call=50000000-0000-4000-8000-000000000123",
         ])
 
         XCTAssertTrue(content.isCall)
         XCTAssertEqual(content.category, PushCategory.incomingCalls)
-        XCTAssertEqual(content.tag, "call:sess-abc-123")
-        XCTAssertEqual(content.callSessionId, "sess-abc-123")
-        XCTAssertEqual(content.url, "\(AppConfig.appOrigin.absoluteString)/calls?call=sess-abc-123")
+        XCTAssertEqual(content.tag, "call:50000000-0000-4000-8000-000000000123")
+        XCTAssertEqual(content.callSessionId, "50000000-0000-4000-8000-000000000123")
+        XCTAssertEqual(content.url, "\(AppConfig.appOrigin.absoluteString)/calls?call=50000000-0000-4000-8000-000000000123")
     }
 
     func testTwoConcurrentCallsGetTwoDistinctTags() {
-        let first = parsePush(["kind": "call", "url": "/calls?call=sess-1"])
-        let second = parsePush(["kind": "call", "url": "/calls?call=sess-2"])
+        let first = parsePush(["kind": "call", "url": "/calls?call=50000000-0000-4000-8000-000000000001"])
+        let second = parsePush(["kind": "call", "url": "/calls?call=50000000-0000-4000-8000-000000000002"])
 
         XCTAssertNotEqual(first.tag, second.tag)
     }
 
     func testCallEndIdentifiesTheRingToClear() {
-        let push = parsePush(["kind": "call_end", "url": "/calls?call=session-2"])
+        let push = parsePush(["kind": "call_end", "url": "/calls?call=50000000-0000-4000-8000-000000000002"])
         XCTAssertTrue(push.isCallEnd)
         XCTAssertFalse(push.isCall)
-        XCTAssertEqual(push.callSessionId, "session-2")
+        XCTAssertEqual(push.callSessionId, "50000000-0000-4000-8000-000000000002")
     }
 
     func testMissedCallKindRoutesToTheMissedCallsCategory() {
@@ -225,25 +225,25 @@ final class NotificationsPushPayloadTests: XCTestCase {
             "kind": "missed_call",
             "title": "Missed call from Dana",
             "body": "We sent them a text.",
-            "url": "/inbox/conv-9",
+            "url": "/inbox/c0000000-0000-4000-8000-000000000009",
         ])
 
         XCTAssertEqual(content.category, PushCategory.missedCalls)
-        XCTAssertEqual(content.tag, "conversation:conv-9")
+        XCTAssertEqual(content.tag, "conversation:c0000000-0000-4000-8000-000000000009")
     }
 
     func testOnCallPagesAndEscalationsUseTheUrgentCategory() {
-        let page = parsePush(["kind": "missed_call", "alert_id": "alert-1", "url": "/inbox/conv-9"])
-        let escalation = parsePush(["kind": "escalation", "alert_id": "alert-1", "url": "/inbox/conv-9"])
+        let page = parsePush(["kind": "missed_call", "alert_id": "alert-1", "url": "/inbox/c0000000-0000-4000-8000-000000000009"])
+        let escalation = parsePush(["kind": "escalation", "alert_id": "alert-1", "url": "/inbox/c0000000-0000-4000-8000-000000000009"])
 
         XCTAssertEqual(page.category, PushCategory.emergency)
         XCTAssertEqual(escalation.category, PushCategory.emergency)
     }
 
     func testSavedVoicemailUsesTheCallsCategoryAndThreadTag() {
-        let content = parsePush(["kind": "voicemail", "url": "/inbox/conv-9"])
+        let content = parsePush(["kind": "voicemail", "url": "/inbox/c0000000-0000-4000-8000-000000000009"])
         XCTAssertEqual(content.category, PushCategory.missedCalls)
-        XCTAssertEqual(content.tag, "conversation:conv-9")
+        XCTAssertEqual(content.tag, "conversation:c0000000-0000-4000-8000-000000000009")
     }
 
     func testBeingHandedWorkRoutesToTheAssignmentsCategory() {
@@ -254,13 +254,13 @@ final class NotificationsPushPayloadTests: XCTestCase {
             "kind": "conversation_assigned",
             "title": "Sam assigned you a conversation",
             "body": "Dana Reyes",
-            "url": "/inbox/conv-4",
+            "url": "/inbox/c0000000-0000-4000-8000-000000000004",
         ])
         let task = parsePush([
             "kind": "task_assigned",
             "title": "Sam assigned you a task",
             "body": "Re-pipe the basement",
-            "url": "/tasks/task-2",
+            "url": "/tasks/70000000-0000-4000-8000-000000000002",
         ])
 
         XCTAssertEqual(thread.category, PushCategory.assignments)
@@ -273,7 +273,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
             "kind": "task_update",
             "title": "Dana finished a task",
             "body": "Re-pipe the basement",
-            "url": "/tasks/task-2",
+            "url": "/tasks/70000000-0000-4000-8000-000000000002",
         ])
 
         XCTAssertEqual(update.category, PushCategory.assignments)
@@ -289,7 +289,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
             "kind": "emergency",
             "title": "EMERGENCY from Maria Alvarez",
             "body": "URGENT no heat",
-            "url": "/inbox/conv-9",
+            "url": "/inbox/c0000000-0000-4000-8000-000000000009",
         ])
 
         XCTAssertEqual(content.category, PushCategory.emergency)
@@ -304,13 +304,13 @@ final class NotificationsPushPayloadTests: XCTestCase {
             "kind": "payment",
             "title": "Maria Alvarez paid $250",
             "body": "Deposit for the driveway",
-            "url": "/inbox/conv-9",
+            "url": "/inbox/c0000000-0000-4000-8000-000000000009",
         ])
         let disputed = parsePush([
             "kind": "payment",
             "title": "Maria Alvarez's bank pulled back $250",
             "body": "Deposit for the driveway",
-            "url": "/inbox/conv-9",
+            "url": "/inbox/c0000000-0000-4000-8000-000000000009",
         ])
 
         XCTAssertEqual(paid.category, PushCategory.payments)
@@ -331,7 +331,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
         let content = parsePush([
             "title": "Maria Alvarez",
             "body": "on my way?",
-            "url": "/inbox/conv-9",
+            "url": "/inbox/c0000000-0000-4000-8000-000000000009",
         ])
 
         XCTAssertEqual(content.category, PushCategory.messages)
@@ -394,8 +394,8 @@ final class NotificationsPushPayloadTests: XCTestCase {
 
     func testQueryStringsSurviveForTheCallsWakeLink() {
         XCTAssertEqual(
-            normalizeDeepLink("\(AppConfig.appOrigin.absoluteString)/calls?call=sess-1"),
-            "\(AppConfig.appOrigin.absoluteString)/calls?call=sess-1"
+            normalizeDeepLink("\(AppConfig.appOrigin.absoluteString)/calls?call=50000000-0000-4000-8000-000000000001"),
+            "\(AppConfig.appOrigin.absoluteString)/calls?call=50000000-0000-4000-8000-000000000001"
         )
     }
 
@@ -415,7 +415,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
     // MARK: - coalescingTag
 
     func testRepeatPushesForOneThreadCoalesceOnOneTag() throws {
-        let url = try XCTUnwrap(normalizeDeepLink("/inbox/conv-1"))
+        let url = try XCTUnwrap(normalizeDeepLink("/inbox/c0000000-0000-4000-8000-000000000001"))
 
         XCTAssertEqual(
             coalescingTag(kind: nil, normalizedUrl: url),
@@ -479,19 +479,19 @@ final class NotificationsPushPayloadTests: XCTestCase {
 
     func testInboxUrlsRouteToTheThread() {
         XCTAssertEqual(
-            parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/inbox/conv-1"),
-            .thread(conversationId: "conv-1")
+            parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/inbox/c0000000-0000-4000-8000-000000000001"),
+            .thread(conversationId: "c0000000-0000-4000-8000-000000000001")
         )
         XCTAssertEqual(
-            parsePushRoute(url: "/inbox/conv-1"),
-            .thread(conversationId: "conv-1")
+            parsePushRoute(url: "/inbox/c0000000-0000-4000-8000-000000000001"),
+            .thread(conversationId: "c0000000-0000-4000-8000-000000000001")
         )
     }
 
     func testLegacyConversationsUrlsRouteToTheThread() {
         XCTAssertEqual(
-            parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/conversations/conv-1"),
-            .thread(conversationId: "conv-1")
+            parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/conversations/c0000000-0000-4000-8000-000000000001"),
+            .thread(conversationId: "c0000000-0000-4000-8000-000000000001")
         )
     }
 
@@ -499,8 +499,8 @@ final class NotificationsPushPayloadTests: XCTestCase {
         // The server points reminders at /inbox/<conv>?task=<id> so one tap
         // carries the address and checklist AND the thread they are about.
         XCTAssertEqual(
-            parsePushRoute(url: "/inbox/conv-1?task=task-9"),
-            .thread(conversationId: "conv-1", taskId: "task-9")
+            parsePushRoute(url: "/inbox/c0000000-0000-4000-8000-000000000001?task=70000000-0000-4000-8000-000000000009"),
+            .thread(conversationId: "c0000000-0000-4000-8000-000000000001", taskId: "70000000-0000-4000-8000-000000000009")
         )
     }
 
@@ -509,8 +509,8 @@ final class NotificationsPushPayloadTests: XCTestCase {
         // the query param, so a permalink somebody was handed resolved to the
         // empty calls list — the dead-end tap this table exists to prevent.
         XCTAssertEqual(
-            parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/calls/sess-3"),
-            .calls(sessionId: "sess-3")
+            parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/calls/50000000-0000-4000-8000-000000000003"),
+            .calls(sessionId: "50000000-0000-4000-8000-000000000003")
         )
     }
 
@@ -518,15 +518,15 @@ final class NotificationsPushPayloadTests: XCTestCase {
         // The query form is the ring-wake link a push sends; a path segment is
         // only present when a human followed a link to one specific call.
         XCTAssertEqual(
-            parsePushRoute(url: "/calls/from-path?call=from-query"),
-            .calls(sessionId: "from-path")
+            parsePushRoute(url: "/calls/50000000-0000-4000-8000-00000000000a?call=50000000-0000-4000-8000-00000000000b"),
+            .calls(sessionId: "50000000-0000-4000-8000-00000000000a")
         )
     }
 
     func testTheWakeLinkStillWorksWithNoPathSegment() {
         XCTAssertEqual(
-            parsePushRoute(url: "/calls?call=sess-1"),
-            .calls(sessionId: "sess-1")
+            parsePushRoute(url: "/calls?call=50000000-0000-4000-8000-000000000001"),
+            .calls(sessionId: "50000000-0000-4000-8000-000000000001")
         )
         XCTAssertEqual(parsePushRoute(url: "/calls"), .calls(sessionId: nil))
     }
@@ -534,8 +534,8 @@ final class NotificationsPushPayloadTests: XCTestCase {
     func testATaskWithNoThreadBehindItOpensItsOwnPage() {
         // This used to resolve to nothing, so the tap appeared to do nothing.
         XCTAssertEqual(
-            parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/tasks/task-9"),
-            .task(taskId: "task-9")
+            parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/tasks/70000000-0000-4000-8000-000000000009"),
+            .task(taskId: "70000000-0000-4000-8000-000000000009")
         )
     }
 
@@ -543,18 +543,67 @@ final class NotificationsPushPayloadTests: XCTestCase {
         for link in ["/tasks", "/tasks?view=calendar", "/tasks?view=map&tab=open", "/tasks/planner", "/tasks/views/v1"] {
             XCTAssertEqual(parsePushRoute(url: link), .tasks, link)
         }
-        XCTAssertEqual(parsePushRoute(url: "/tasks?view=board&task=task-9"), .task(taskId: "task-9"))
+        XCTAssertEqual(parsePushRoute(url: "/tasks?view=board&task=70000000-0000-4000-8000-000000000009"), .task(taskId: "70000000-0000-4000-8000-000000000009"))
     }
 
     func testCallsUrlsRouteToCallsWithTheSession() {
         XCTAssertEqual(
-            parsePushRoute(url: "/calls?call=sess-9"),
-            .calls(sessionId: "sess-9")
+            parsePushRoute(url: "/calls?call=50000000-0000-4000-8000-000000000009"),
+            .calls(sessionId: "50000000-0000-4000-8000-000000000009")
         )
         XCTAssertEqual(
             parsePushRoute(url: "\(AppConfig.appOrigin.absoluteString)/calls"),
             .calls(sessionId: nil)
         )
+    }
+
+    func testEveryNotificationButtonAsksForThePhoneToBeUnlocked() {
+        let actions = pushActionCategories().flatMap(\.actions)
+        XCTAssertFalse(actions.isEmpty)
+        for action in actions {
+            XCTAssertTrue(action.options.contains(.authenticationRequired), action.identifier)
+        }
+    }
+
+    func testALinkWhoseIdIsNotARecordIdOpensTheListInstead() {
+        for id in ["thread", "..%2Fsettings", "..", "c0000000-0000-4000-8000-000000000001x"] {
+            XCTAssertEqual(parsePushRoute(url: "/inbox/\(id)"), .inbox, id)
+            XCTAssertEqual(parsePushRoute(url: "/conversations/\(id)"), .inbox, id)
+            XCTAssertEqual(parsePushRoute(url: "/tasks/\(id)"), .tasks, id)
+            XCTAssertEqual(parsePushRoute(url: "/tasks?task=\(id)"), .tasks, id)
+            XCTAssertEqual(parsePushRoute(url: "/calls/\(id)"), .calls(sessionId: nil), id)
+            XCTAssertEqual(parsePushRoute(url: "/calls?call=\(id)&transfer=\(id)"), .calls(sessionId: nil), id)
+        }
+    }
+
+    func testAThreadLinkDropsATaskOrMessageItCannotName() {
+        XCTAssertEqual(
+            parsePushRoute(url: "/inbox/c0000000-0000-4000-8000-000000000001?task=soon&message=../x"),
+            .thread(conversationId: "c0000000-0000-4000-8000-000000000001")
+        )
+    }
+
+    func testAnIdInCapitalsNamesTheSameRecord() {
+        XCTAssertEqual(
+            parsePushRoute(url: "/inbox/C0000000-0000-4000-8000-00000000000A"),
+            .thread(conversationId: "c0000000-0000-4000-8000-00000000000a")
+        )
+    }
+
+    func testACallPushOnlyCarriesARealSession() {
+        let push = parsePush(["kind": "call", "url": "/calls?call=../ring&transfer=../ring"])
+        XCTAssertNil(push.callSessionId)
+        XCTAssertNil(push.transferId)
+    }
+
+    func testOnlyOurOwnHttpsAddressIsALink() {
+        let page = "/inbox/c0000000-0000-4000-8000-000000000001"
+        for origin in [
+            "com.loonext.ios://app.loonext.com", "https://loonext.com", "https://app.loonext.com.example.test",
+            "https://app.loonext.com:8443",
+        ] {
+            XCTAssertNil(parsePushRoute(url: origin + page), origin)
+        }
     }
 
     func testSettingsAndForYouUrlsRouteToTheirNativeSurfaces() {

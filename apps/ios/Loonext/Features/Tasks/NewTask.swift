@@ -244,8 +244,7 @@ struct NewTaskSheet: View {
     private func readSource() async {
         guard source.isFromSource else { return }
         if findingCall, let session = source.callSessionId {
-            let escaped = session.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? session
-            if let call: CallIdRef = try? await graph.api.get("/v1/calls/\(escaped)", companyId: companyId) {
+            if let call: CallIdRef = try? await graph.api.get("/v1/calls/\(session)", companyId: companyId) {
                 callId = call.id
             }
             findingCall = false

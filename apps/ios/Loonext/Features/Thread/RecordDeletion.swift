@@ -82,7 +82,7 @@ struct RecordDeletionRepository: Sendable {
         return preview.linked_tasks
     }
 
-    private func deleteSource(_ path: String, companyId: String, includeTasks: Bool) async throws {
+    private func deleteSource(_ path: ApiPath, companyId: String, includeTasks: Bool) async throws {
         _ = try await api.raw("DELETE", path,
             query: includeTasks ? ["include_tasks": "true"] : [:], companyId: companyId)
     }

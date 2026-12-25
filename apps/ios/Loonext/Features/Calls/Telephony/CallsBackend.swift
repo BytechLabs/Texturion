@@ -206,16 +206,18 @@ struct CallsService: CallsBackend {
     }
 
     func ringMe(companyId: String, sessionId: String, noLocalLeg: Bool, transferId: String?) async throws -> RingAck {
-        let action = transferId == nil ? "ring-me" : "transfer/ring-me"
+        let path: ApiPath = transferId == nil
+            ? "/v1/calls/live/\(sessionId)/ring-me"
+            : "/v1/calls/live/\(sessionId)/transfer/ring-me"
         return try await api.post(
-            "/v1/calls/live/\(sessionId)/\(action)",
+            path,
             body: RingMeBody(no_local_leg: noLocalLeg, transfer_id: transferId),
             companyId: companyId
         )
     }
 
     func decline(companyId: String, sessionId: String?) async throws {
-        let path = sessionId.map { "/v1/calls/live/\($0)/decline" }
+        let path: ApiPath = sessionId.map { "/v1/calls/live/\($0)/decline" }
             ?? "/v1/calls/live/decline-mine"
         let _: RingAck = try await api.post(path, companyId: companyId)
     }
