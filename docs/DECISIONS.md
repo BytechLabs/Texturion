@@ -11145,7 +11145,7 @@ Closing the business's account existed only on the website, so an owner who runs
 
 Signing up and resetting a password both ended in a link, and a link opens the website. Somebody who started on a phone was left on the website's front page with the app still waiting. A reset link did that even on the website when it was opened in another browser. Nobody with two-factor turned on could reset their password at all, and signing up with an email that already had an account promised an email that was never sent.
 
-- **The email carries a six-digit code**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The sixth digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
+- **The email carries an eight-digit code that works for 10 minutes**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The last digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
 - **The person never has to know which step they were on.** Signing in with an email that was never confirmed sends a new code and asks for it. The email typed on one screen is already there on the next.
 - **A reset code signs them in, then asks for the new password once.** "Not now" is fine, because they are in. The password they already had counts as an answer. Two-factor is asked for first when it is on.
 - **An email that has an account is told so at sign-up.** Supabase only hides this in an answer our screens ignored, and waiting for an email that isn't coming is worse for the person than what hiding it protects.
