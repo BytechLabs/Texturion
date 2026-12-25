@@ -40,7 +40,7 @@ class DeepLinkTest {
             "billing" to SettingsSection.Billing,
             "notifications" to SettingsSection.Notifications,
             "numbers" to SettingsSection.Numbers,
-            "profile" to SettingsSection.Profile,
+            "profile" to SettingsSection.Account,
             "usage" to SettingsSection.Usage,
         )
         for (vector in cases) {

@@ -201,11 +201,6 @@ final class UiLocaleStore {
         UiLocale.resolve(user: userLocale, device: deviceTag, company: companyLocale)
     }
 
-    /// What the device alone would say, for the "Same as my phone" line.
-    var deviceLocale: String {
-        UiLocale.normalizeDevice(deviceTag) ?? MessageLocale.en
-    }
-
     /// Everything `/v1/me` just said. Called on every bootstrap, so a setting
     /// changed on another device corrects here without anybody signing out.
     func apply(user: String?, company: String?) {

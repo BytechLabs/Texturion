@@ -690,10 +690,6 @@ export const settingsMoreEn = {
   navPaymentsDesc: "Take a deposit or a final payment over the conversation",
   navNotifications: "Notifications",
   navNotificationsDesc: "Email and push, per person",
-  navProfile: "Profile",
-  navProfileDesc: "Your name, theme, and sign out",
-  navAccount: "Account",
-  navAccountDesc: "Email, password, and sign-in methods",
   navDevices: "Devices",
   navDevicesDesc: "What's signed in, and signing it out",
   navHistory: "Audit log",
@@ -1028,9 +1024,6 @@ export const settingsMoreEn = {
 
   /* Two-factor authentication (#314, #473) */
   tfaTitle: "Two-factor authentication",
-  tfaDescription:
-    "A code from your phone, on top of your password. It is what stops a " +
-    "stolen password becoming somebody texting your customers as you.",
   tfaAuthenticatorFactorName: "Authenticator app · {date}",
   tfaPasskeyFactorName: "Passkey · {date}",
   tfaStartFailed: "Couldn't start setup. Try again.",
@@ -1047,25 +1040,15 @@ export const settingsMoreEn = {
   tfaOn: "Two-factor authentication is on.",
   tfaCodesLeftOne: "{count} recovery code left.",
   tfaCodesLeftMany: "{count} recovery codes left.",
-  tfaNoCodesLeft: "No recovery codes left — issue a new set now.",
+  tfaNoCodesLeft: "No recovery codes left. Get a new set now.",
   /* #473 — offered only when the OTHER kind is missing, from inside the
      already-on branch. Both were unreachable before: enrolling one factor
      hid the enrolment block entirely. */
   tfaAddPasskey: "Add a passkey",
   tfaAddAuthenticator: "Add an authenticator app",
   tfaNewCodes: "New recovery codes",
-  tfaPasskeyPitch:
-    "Use your face, fingerprint or screen lock as the second step. Nothing to " +
-    "type and nothing to lose — it stays on this device. We'll give you " +
-    "backup codes for the day the device doesn't.",
   tfaUsePasskey: "Use a passkey",
   tfaUseAuthenticator: "Use an authenticator app",
-  tfaAuthenticatorPitch:
-    "You'll scan a QR code with an authenticator app — Google Authenticator, " +
-    "1Password, whatever you already use — and enter a six-digit code to " +
-    "prove it worked. We'll give you backup codes for the day you lose the " +
-    "phone.",
-  tfaSetUp: "Set up two-factor",
   tfaScanTitle: "Scan this with your authenticator app",
   tfaScanBody: "Then type the six-digit code it shows.",
   tfaQrAlt: "QR code for your authenticator app",
@@ -1074,9 +1057,7 @@ export const settingsMoreEn = {
   tfaTurnItOn: "Turn it on",
   tfaCodesTitle: "Save your recovery codes",
   tfaCodesBody:
-    "This is the only time you will see these. If you lose your phone, one of " +
-    "these codes is how you get back in — without them, getting back into " +
-    "your business number takes us weeks.",
+    "This is the only time you will see these. If you lose your phone, one of these codes gets you back in. Without them, getting back into your business number takes us weeks.",
   tfaCopy: "Copy",
   tfaCopied: "Copied.",
   tfaDownload: "Download",
@@ -1800,10 +1781,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Prenez un acompte ou le paiement final directement dans la conversation",
   navNotifications: "Notifications",
   navNotificationsDesc: "Courriel et notifications poussées, par personne",
-  navProfile: "Profil",
-  navProfileDesc: "Votre nom, votre thème et la déconnexion",
-  navAccount: "Compte",
-  navAccountDesc: "Courriel, mot de passe et méthodes de connexion",
   navDevices: "Appareils",
   navDevicesDesc: "Ce qui est connecté, et comment le déconnecter",
   navHistory: "Journal d'audit",
@@ -2171,10 +2148,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "documents et de renvoyer la demande.",
 
   tfaTitle: "Double authentification",
-  tfaDescription:
-    "Un code venant de votre téléphone, en plus de votre mot de passe. C'est " +
-    "ce qui empêche un mot de passe volé de devenir quelqu'un qui texte vos " +
-    "clients en votre nom.",
   tfaAuthenticatorFactorName: "Application d'authentification · {date}",
   tfaPasskeyFactorName: "Clé d'accès · {date}",
   tfaStartFailed: "Impossible de lancer la configuration. Réessayez.",
@@ -2195,26 +2168,12 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tfaOn: "La double authentification est activée.",
   tfaCodesLeftOne: "{count} code de récupération restant.",
   tfaCodesLeftMany: "{count} codes de récupération restants.",
-  tfaNoCodesLeft:
-    "Aucun code de récupération restant — émettez-en un nouveau lot " +
-    "maintenant.",
+  tfaNoCodesLeft: "Il ne reste aucun code de récupération. Obtenez-en de nouveaux maintenant.",
   tfaAddPasskey: "Ajouter une clé d'accès",
   tfaAddAuthenticator: "Ajouter une application d'authentification",
   tfaNewCodes: "Nouveaux codes de récupération",
-  tfaPasskeyPitch:
-    "Utilisez votre visage, votre empreinte ou le verrouillage de votre écran " +
-    "comme deuxième étape. Rien à taper et rien à perdre — cela reste sur cet " +
-    "appareil. Nous vous donnerons des codes de secours pour le jour où " +
-    "l'appareil vous fera défaut.",
   tfaUsePasskey: "Utiliser une clé d'accès",
   tfaUseAuthenticator: "Utiliser une application d'authentification",
-  tfaAuthenticatorPitch:
-    "Vous scannerez un code QR avec une application d'authentification — " +
-    "Google Authenticator, 1Password, celle que vous utilisez déjà — et vous " +
-    "entrerez un code à six chiffres pour prouver que ça fonctionne. Nous " +
-    "vous donnerons des codes de secours pour le jour où vous perdrez le " +
-    "téléphone.",
-  tfaSetUp: "Configurer la double authentification",
   tfaScanTitle: "Scannez ceci avec votre application d'authentification",
   tfaScanBody: "Tapez ensuite le code à six chiffres qu'elle affiche.",
   tfaQrAlt: "Code QR pour votre application d'authentification",
@@ -2224,9 +2183,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tfaTurnItOn: "L'activer",
   tfaCodesTitle: "Enregistrez vos codes de récupération",
   tfaCodesBody:
-    "C'est la seule fois où vous les verrez. Si vous perdez votre téléphone, " +
-    "un de ces codes est votre façon de revenir — sans eux, revenir à votre " +
-    "ligne d'entreprise nous prend des semaines.",
+    "C'est la seule fois où vous les verrez. Si vous perdez votre téléphone, un de ces codes vous permet de revenir. Sans eux, il nous faut des semaines pour vous redonner accès à votre numéro d'entreprise.",
   tfaCopy: "Copier",
   tfaCopied: "Copié.",
   tfaDownload: "Télécharger",

@@ -1,0 +1,214 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+
+import { SettingRow } from "@/components/settings/setting-row";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
+import { keys } from "@/lib/api/keys";
+import { linkedAccountsName } from "@/lib/auth/identities";
+import type { LinkedAccount } from "@/lib/auth/identities";
+import { authErrorMessage } from "@/lib/auth/messages";
+import { needsReauth, planPasswordSubmit } from "@/lib/auth/reauth";
+import { getSupabaseBrowser } from "@/lib/supabase/browser";
+
+function makeSchema(t: Translate) {
+  return z.object({
+    password: z.string().min(8, t("settings.passwordTooShort")),
+    nonce: z.string(),
+  });
+}
+type Values = z.infer<ReturnType<typeof makeSchema>>;
+
+/** Changes the password, or adds one for somebody who only signs in with Google or Apple. */
+export function PasswordRow({
+  email,
+  hasPassword,
+  linkedAccounts,
+}: {
+  email: string | null;
+  hasPassword: boolean;
+  linkedAccounts: LinkedAccount[];
+}) {
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+  const accounts = linkedAccountsName(linkedAccounts, t);
+
+  return (
+    <SettingRow
+      id="change-password"
+      label={t("account.password")}
+      hint={
+        accounts === null
+          ? undefined
+          : t(hasPassword ? "account.alsoSignsInWith" : "account.signsInWith", { accounts })
+      }
+      control={
+        !editing && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t(hasPassword ? "account.changePassword" : "account.addPassword")}
+            onClick={() => setEditing(true)}
+          >
+            {t(hasPassword ? "account.change" : "account.add")}
+          </Button>
+        )
+      }
+    >
+      {editing && (
+        <PasswordForm email={email} hasPassword={hasPassword} onClose={() => setEditing(false)} />
+      )}
+    </SettingRow>
+  );
+}
+
+/**
+ * Supabase asks for a fresh proof when the session is older than 24 hours. The change is
+ * tried first; if it asks, a six-digit code is emailed and the same change is sent again
+ * with it.
+ */
+function PasswordForm({
+  email,
+  hasPassword,
+  onClose,
+}: {
+  email: string | null;
+  hasPassword: boolean;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const [codeRequested, setCodeRequested] = useState(false);
+
+  const schema = useMemo(() => makeSchema(t), [t]);
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { password: "", nonce: "" },
+  });
+
+  async function submit(values: Values) {
+    const { auth } = getSupabaseBrowser();
+    const plan = planPasswordSubmit({ reauthRequested: codeRequested, nonce: values.nonce });
+    if (!plan) {
+      form.setError("nonce", { message: t("settings.passwordNonceRequired") });
+      return;
+    }
+
+    if (plan.kind === "update") {
+      const { error } = await auth.updateUser({ password: values.password });
+      if (!error) {
+        finish();
+        return;
+      }
+      if (!needsReauth(error)) {
+        form.setError("password", { message: authErrorMessage(error) });
+        return;
+      }
+      const { error: codeError } = await auth.reauthenticate();
+      if (codeError) {
+        form.setError("root", { message: authErrorMessage(codeError) });
+        return;
+      }
+      setCodeRequested(true);
+      return;
+    }
+
+    const { error } = await auth.updateUser({ password: values.password, nonce: plan.nonce });
+    if (error) {
+      form.setError("nonce", { message: authErrorMessage(error) });
+      return;
+    }
+    finish();
+  }
+
+  function finish() {
+    toast.success(hasPassword ? t("settings.passwordUpdated") : t("settings.passwordSet"));
+    void queryClient.invalidateQueries({ queryKey: keys.me });
+    onClose();
+  }
+
+  return (
+    <Form {...form}>
+      <form
+        // method="post" keeps the password out of the URL if the form is sent
+        // before the page's script has loaded.
+        method="post"
+        onSubmit={(event) => { void form.handleSubmit(submit)(event); }}
+        className="space-y-3 sm:max-w-md"
+        noValidate
+      >
+        {/* Password managers save the new password under this address. */}
+        <input type="text" name="username" autoComplete="username" value={email ?? ""} readOnly hidden />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("settings.passwordNewLabel")}</FormLabel>
+              <FormControl>
+                {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- Change was just pressed, and this field is what it opens. */}
+                <PasswordInput autoComplete="new-password" autoFocus {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        {codeRequested && (
+          <FormField
+            control={form.control}
+            name="nonce"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("settings.passwordCodeLabel")}</FormLabel>
+                <FormControl>
+                  <Input
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    // oxlint-disable-next-line jsx-a11y/no-autofocus -- The code is the one thing left to type.
+                    autoFocus
+                    {...field}
+                  />
+                </FormControl>
+                <FormDescription role="status">{t("settings.passwordReauthSent")}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+        {form.formState.errors.root && (
+          <p role="alert" className="text-sm text-destructive">
+            {form.formState.errors.root.message}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting
+              ? t("common.saving")
+              : t(hasPassword ? "account.changePassword" : "account.addPassword")}
+          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
