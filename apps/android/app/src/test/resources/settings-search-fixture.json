@@ -856,31 +856,11 @@
    ]
   },
   {
-   "id": "ai:ai-task",
-   "section": "ai",
-   "anchor": "ai-task",
-   "en": [
-    "When you make a task from a message",
-    "ai tasks",
-    "lou tasks",
-    "task address",
-    "due date",
-    "assistant"
-   ],
-   "fr": [
-    "Quand vous créez une tâche depuis un message",
-    "tâches ia",
-    "adresse de la tâche",
-    "date d'échéance",
-    "assistant"
-   ]
-  },
-  {
    "id": "ai:ai-business",
    "section": "ai",
    "anchor": "ai-business",
    "en": [
-    "What Lou knows about your business",
+    "What your business does",
     "lou",
     "ai",
     "business context",
@@ -890,7 +870,7 @@
     "assistant"
    ],
    "fr": [
-    "Ce que Lou sait de votre entreprise",
+    "Ce que fait votre entreprise",
     "lou",
     "ia",
     "contexte",
@@ -904,53 +884,17 @@
    "section": "ai",
    "anchor": "ai-replies",
    "en": [
-    "When you reply to a customer",
+    "Draft a reply",
     "reply drafts",
-    "draft replies",
     "suggested replies",
     "lou drafts",
     "ai"
    ],
    "fr": [
-    "Quand vous répondez à un client",
+    "Rédiger une réponse",
     "brouillons de réponse",
     "réponses suggérées",
     "ia"
-   ]
-  },
-  {
-   "id": "ai:ai-voicemail",
-   "section": "ai",
-   "anchor": "ai-voicemail",
-   "en": [
-    "When someone leaves a voicemail",
-    "voicemail summary",
-    "transcribe",
-    "ai voicemail"
-   ],
-   "fr": [
-    "Quand quelqu'un laisse un message vocal",
-    "résumé de messagerie",
-    "transcrire",
-    "ia"
-   ]
-  },
-  {
-   "id": "ai:ai-wrapup",
-   "section": "ai",
-   "anchor": "ai-wrapup",
-   "en": [
-    "After a call ends",
-    "call summary",
-    "wrap up",
-    "call notes",
-    "ai notes"
-   ],
-   "fr": [
-    "Après la fin d'un appel",
-    "résumé d'appel",
-    "notes d'appel",
-    "conclusion"
    ]
   },
   {
@@ -958,17 +902,90 @@
    "section": "ai",
    "anchor": "ai-catchup",
    "en": [
-    "When you come back to a long conversation",
-    "catch up",
+    "Catch up on a long conversation",
     "thread summary",
     "summarize",
     "recap"
    ],
    "fr": [
-    "Quand vous revenez à une longue conversation",
+    "Résumer une longue conversation",
     "rattrapage",
-    "résumé de conversation",
-    "résumer"
+    "résumé de conversation"
+   ]
+  },
+  {
+   "id": "ai:ai-task",
+   "section": "ai",
+   "anchor": "ai-task",
+   "en": [
+    "Fill in a task",
+    "ai tasks",
+    "lou tasks",
+    "task address",
+    "due date",
+    "assistant"
+   ],
+   "fr": [
+    "Remplir une tâche",
+    "tâches ia",
+    "adresse de la tâche",
+    "date d'échéance",
+    "assistant"
+   ]
+  },
+  {
+   "id": "ai:ai-voicemail",
+   "section": "ai",
+   "anchor": "ai-voicemail",
+   "en": [
+    "Write out a voicemail",
+    "transcribe",
+    "transcript",
+    "voicemail to text",
+    "ai voicemail"
+   ],
+   "fr": [
+    "Transcrire un message vocal",
+    "transcription",
+    "messagerie vocale",
+    "ia"
+   ]
+  },
+  {
+   "id": "ai:ai-intake",
+   "section": "ai",
+   "anchor": "ai-intake",
+   "en": [
+    "Pick out what a caller needs",
+    "voicemail summary",
+    "voicemail request",
+    "voicemail address"
+   ],
+   "fr": [
+    "Dégager la demande d'un appelant",
+    "résumé de messagerie",
+    "demande",
+    "adresse"
+   ]
+  },
+  {
+   "id": "ai:ai-wrapup",
+   "section": "ai",
+   "anchor": "ai-wrapup",
+   "en": [
+    "Write down your call notes",
+    "call summary",
+    "wrap up",
+    "dictate",
+    "microphone",
+    "ai notes"
+   ],
+   "fr": [
+    "Noter votre appel",
+    "résumé d'appel",
+    "notes d'appel",
+    "dicter",
+    "micro"
    ]
   },
   {
@@ -2045,7 +2062,8 @@
    "visible": "all",
    "ids": [
     "calling:voicemail",
-    "ai:ai-voicemail"
+    "ai:ai-voicemail",
+    "ai:ai-intake"
    ]
   },
   {
@@ -2070,10 +2088,10 @@
    "locale": "en",
    "visible": "all",
    "ids": [
-    "ai:ai-business",
     "usage:usage-lou",
-    "ai:ai-task",
-    "ai:ai-replies"
+    "ai:ai-business",
+    "ai:ai-replies",
+    "ai:ai-task"
    ]
   },
   {
@@ -2102,8 +2120,8 @@
    "ids": [
     "billing:pause-plan",
     "account:change-password",
-    "ai:ai-task",
     "ai:ai-business",
+    "ai:ai-task",
     "usage:usage-history",
     "account:two-factor",
     "devices:app-lock"
