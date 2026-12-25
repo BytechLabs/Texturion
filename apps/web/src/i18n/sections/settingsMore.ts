@@ -1128,6 +1128,7 @@ export const settingsMoreEn = {
     "Any number using it goes back to the written words, read aloud. Callers " +
     "hear the change on the next call.",
   greetingKeepIt: "Keep it",
+  greetingPickToDelete: "Choose one to delete",
 
   /* When the plan's own state could not be read (#277) */
   planStateUnknown:
@@ -2278,6 +2279,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Tout numéro qui l'utilise revient aux mots écrits, lus à voix haute. Les " +
     "appelants entendent le changement au prochain appel.",
   greetingKeepIt: "Le garder",
+  greetingPickToDelete: "Choisissez celui à supprimer",
 
   planStateUnknown:
     "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",

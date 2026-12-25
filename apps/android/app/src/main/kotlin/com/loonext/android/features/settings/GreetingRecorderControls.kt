@@ -32,8 +32,11 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.SelectField
+import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -125,6 +128,7 @@ internal fun GreetingRecorderControls(
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var phoneCall by remember { mutableStateOf<PhoneCall?>(null) }
+    var deleting by remember { mutableStateOf<VoicemailGreeting?>(null) }
     var callError by remember { mutableStateOf<String?>(null) }
     // The recording a call will add. Closing the window does not end the call.
     var awaitedName by remember { mutableStateOf<String?>(null) }
@@ -219,6 +223,22 @@ internal fun GreetingRecorderControls(
         }
     }
 
+    fun delete(recordingId: String) {
+        coroutines.launch {
+            pending = true
+            error = null
+            try {
+                scope.repo.deleteGreeting(scope.companyId, recordingId)
+                onRecorded()
+                scope.showMessage(message("settingsMore.deletedToast"))
+            } catch (cause: Exception) {
+                error = cause.userMessage(locale)
+            } finally {
+                pending = false
+            }
+        }
+    }
+
     fun callMe(call: PhoneCall) {
         val wantedName = call.name.trim()
         coroutines.launch {
@@ -299,10 +319,22 @@ internal fun GreetingRecorderControls(
                 }
             }
 
-            recordings.size >= MAX_GREETINGS -> Text(
-                t("apiRefusals.greetingLimit", "count" to recordings.size.toString()),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            recordings.size >= MAX_GREETINGS -> {
+                Text(
+                    t("apiRefusals.greetingLimit", "count" to recordings.size.toString()),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                SelectField<String?>(
+                    options = recordings.map {
+                        SelectOption<String?>(it.id, "${it.name} (${formatGreetingDuration(it.duration_ms)})")
+                    },
+                    selected = null,
+                    onSelect = { id -> deleting = recordings.firstOrNull { it.id == id } },
+                    enabled = !pending,
+                    placeholder = t("settingsMore.greetingPickToDelete"),
+                    fillWidth = true,
+                )
+            }
 
             else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton(onClick = ::record) {
@@ -319,6 +351,20 @@ internal fun GreetingRecorderControls(
             }
         }
         InlineError(error)
+    }
+
+    deleting?.let { recording ->
+        ConfirmDialog(
+            title = t("settingsMore.deleteGreetingTitle", "name" to recording.name),
+            body = t("settingsMore.deleteGreetingBody"),
+            confirmLabel = t("common.delete"),
+            onConfirm = {
+                deleting = null
+                delete(recording.id)
+            },
+            onDismiss = { deleting = null },
+            dismissLabel = t("settingsMore.keepIt"),
+        )
     }
 
     phoneCall?.let { call ->

@@ -839,6 +839,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "It disappears from the composer's Templates picker for the whole crew. " +
             "This can't be undone.",
         "settingsMore.keepIt" to "Keep it",
+        "settingsMore.greetingPickToDelete" to "Choose one to delete",
         "settingsMore.templateDeleted" to "Template deleted.",
 
         // -- Text-enabling a landline ----------------------------------------
@@ -2149,6 +2150,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Il disparaît du sélecteur Modèles du composeur pour toute l'équipe. " +
             "Cette action est irréversible.",
         "settingsMore.keepIt" to "Le garder",
+        "settingsMore.greetingPickToDelete" to "Choisissez celui à supprimer",
         "settingsMore.templateDeleted" to "Modèle supprimé.",
 
         // -- Text-enabling a landline ----------------------------------------
