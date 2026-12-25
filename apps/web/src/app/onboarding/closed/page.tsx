@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { MfaChallenge } from "@/components/auth/mfa-challenge";
-import { GateSignOut } from "@/components/shell/gate-escape";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 import { useReopenWorkspace } from "@/lib/api/companies";
@@ -56,7 +55,15 @@ export default function ClosedWorkspacePage() {
       <div className="pt-9">
         <MfaChallenge
           onVerified={() => (waiting ? open(waiting) : reopen.reset())}
-          footer={<GateSignOut />}
+          footer={
+            <button
+              type="button"
+              className="text-muted-foreground underline-offset-4 hover:underline"
+              onClick={() => reopen.reset()}
+            >
+              {t("common.back")}
+            </button>
+          }
         />
       </div>
     );
