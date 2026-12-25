@@ -8,6 +8,7 @@ enum TrashKind: String, Sendable {
     case call
     case voicemail
     case contact
+    case file
 }
 
 struct TrashLinkedTask: Codable, Identifiable, Sendable {

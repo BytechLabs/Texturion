@@ -545,6 +545,12 @@ const envSchema = z.object({
    */
   CONTACT_IMPORT_RATE_LIMITER: rateLimiterSchema.optional(),
 
+  /** Uploads and contact exports, one limit per member and one per workspace. */
+  ATTACHMENT_UPLOAD_MEMBER_RATE_LIMITER: rateLimiterSchema.optional(),
+  ATTACHMENT_UPLOAD_RATE_LIMITER: rateLimiterSchema.optional(),
+  CONTACT_EXPORT_MEMBER_RATE_LIMITER: rateLimiterSchema.optional(),
+  CONTACT_EXPORT_RATE_LIMITER: rateLimiterSchema.optional(),
+
   /**
    * D142: the ring-beacon relay, keyed on company + user. Each beacon becomes a
    * PostHog event, so this bounds what one looping client can send. Optional,

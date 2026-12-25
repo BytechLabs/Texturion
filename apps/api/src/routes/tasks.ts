@@ -2183,6 +2183,8 @@ interface TaskAttachmentItem {
   note_id: string | null;
   work_phase: "before" | "after" | null;
   added_by_user_id: string | null;
+  /** Who uploaded the file, and so may delete it. Null for a customer's own media. */
+  uploaded_by_user_id: string | null;
 }
 
 /** `kind` mirrors the gallery's Images | Files split (T7.3). */
@@ -2224,7 +2226,8 @@ async function loadTaskAttachments(
   }
   // Arms (b) + (c) share the generic table; each is a separate live-rows read
   // because their owner scoping differs (note ids vs task ids).
-  const genericSelect = "id,owner_id,file_name,content_type,size_bytes,created_at";
+  const genericSelect =
+    "id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id";
   interface GenericRow {
     id: string;
     owner_id: string;
@@ -2232,6 +2235,7 @@ async function loadTaskAttachments(
     content_type: string | null;
     size_bytes: number | null;
     created_at: string;
+    uploaded_by_user_id: string | null;
   }
   interface NoteRow {
     id: string;
@@ -2303,6 +2307,7 @@ async function loadTaskAttachments(
       note_id: null,
       work_phase: null,
       added_by_user_id: null,
+      uploaded_by_user_id: null,
     };
     for (const taskId of tasksByMessage.get(row.message_id) ?? []) byTask.get(taskId)?.push(attachment);
   }
@@ -2333,6 +2338,7 @@ async function loadTaskAttachments(
       note_id: note?.id ?? null,
       work_phase: note?.work_phase ?? null,
       added_by_user_id: note?.sent_by_user_id ?? null,
+      uploaded_by_user_id: row.uploaded_by_user_id,
     });
   };
 

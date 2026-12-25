@@ -77,6 +77,7 @@ enum ScheduledSend {
         // is identical, and three near-identical sentences is the drift this
         // roster exists to prevent.
         "job_no_longer_scheduled": "domain.scheduledHoldJobUnscheduled",
+        "author_lost_access": "domain.scheduledHoldAuthorLostAccess",
     ]
 
     /// Every reason, resolved, in the reader's language.

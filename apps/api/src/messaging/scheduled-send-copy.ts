@@ -127,6 +127,9 @@ const FR_CA: ScheduledDisclosureCopy = {
       "L'espace de travail a été fermé avant l'heure d'envoi prévue.",
     job_no_longer_scheduled:
       "Cette tâche n'est plus prévue, alors ce rappel n'a pas été envoyé.",
+    author_lost_access:
+      "La personne qui a programmé ceci ne peut plus texter depuis ce numéro, " +
+      "alors le message n'a pas été envoyé.",
   },
 };
 

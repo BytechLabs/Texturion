@@ -84,6 +84,7 @@ object ScheduledSend {
         // is identical, and three near-identical sentences is the drift this
         // roster exists to prevent.
         "job_no_longer_scheduled" to "domain.scheduledHoldJobUnscheduled",
+        "author_lost_access" to "domain.scheduledHoldAuthorLostAccess",
     )
 
     /** The roster, in the reader's language. */

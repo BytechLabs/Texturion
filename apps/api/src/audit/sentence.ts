@@ -254,12 +254,14 @@ const RECORDS_EN: Record<string, (name: string) => string> = {
   conversation: (name) => `the conversation with ${name}`,
   call: (name) => `a call with ${name}`,
   voicemail: (name) => `a voicemail from ${name}`,
+  file: () => "a file",
 };
 const RECORDS_FR: Record<string, (name: string) => string> = {
   message: (name) => `un message avec ${name}`,
   conversation: (name) => `la conversation avec ${name}`,
   call: (name) => `un appel avec ${name}`,
   voicemail: (name) => `un message vocal ${de(name)}`,
+  file: () => "un fichier",
 };
 
 /** "the conversation with Maria", or "a customer" for the customer's own record. */

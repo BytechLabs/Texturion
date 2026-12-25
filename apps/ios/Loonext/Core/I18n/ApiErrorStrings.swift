@@ -269,6 +269,16 @@ enum ApiErrorStrings {
             "apiRefusals.carrierOptOutNeedsStart":
                 "This customer texted STOP, so their carrier is blocking your texts. Only they can undo it, by texting START to your number.",
             "apiRefusals.contactNotFound": "No such contact.",
+            "apiRefusals.contactInTrash":
+                "This contact is in the Trash. Ask an owner or admin to restore it.",
+            "apiRefusals.fileDeleteNotYours":
+                "Only the person who added this file, or an owner or admin, can delete it.",
+            "apiRefusals.fileStorageFull":
+                "Your workspace's file storage is full. Delete files you don't need, then delete them forever from the Trash. Contact support if you need more room.",
+            "apiRefusals.uploadNeedsPlan":
+                "Adding files needs an active plan. An owner can restart it in billing.",
+            "apiRefusals.uploadsTooFast":
+                "Too many files at once. Wait a minute and add the rest.",
             "apiRefusals.contactNumberNotFound":
                 "No such contact number.",
             "apiRefusals.contactUnmergeMainNumberInUse":
@@ -645,6 +655,16 @@ enum ApiErrorStrings {
             "apiRefusals.carrierOptOutNeedsStart":
                 "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
             "apiRefusals.contactNotFound": "Ce contact est introuvable.",
+            "apiRefusals.contactInTrash":
+                "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+            "apiRefusals.fileDeleteNotYours":
+                "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
+            "apiRefusals.fileStorageFull":
+                "L'espace de stockage de vos fichiers est plein. Supprimez les fichiers inutiles, puis supprimez-les définitivement de la corbeille. Écrivez au soutien s'il vous faut plus d'espace.",
+            "apiRefusals.uploadNeedsPlan":
+                "Il faut un forfait actif pour ajouter des fichiers. Un propriétaire peut le réactiver dans la facturation.",
+            "apiRefusals.uploadsTooFast":
+                "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
             "apiRefusals.contactNumberNotFound":
                 "Ce numéro ne figure pas dans cette fiche de contact.",
             "apiRefusals.contactUnmergeMainNumberInUse":

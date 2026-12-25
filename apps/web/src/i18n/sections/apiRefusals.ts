@@ -123,6 +123,16 @@ export const apiRefusalsEn = {
   billingAlreadySubscribed: "This company already has a subscription.",
   carrierOptOutNeedsStart: "This customer texted STOP, so their carrier is blocking your texts. Only they can undo it, by texting START to your number.",
   contactNotFound: "No such contact.",
+  contactInTrash:
+    "This contact is in the Trash. Ask an owner or admin to restore it.",
+  fileDeleteNotYours:
+    "Only the person who added this file, or an owner or admin, can delete it.",
+  fileStorageFull:
+    "Your workspace's file storage is full. Delete files you don't need, then delete them forever from the Trash. Contact support if you need more room.",
+  uploadNeedsPlan:
+    "Adding files needs an active plan. An owner can restart it in billing.",
+  uploadsTooFast:
+    "Too many files at once. Wait a minute and add the rest.",
   contactNumberNotFound: "No such contact number.",
   contactUnmergeMainNumberInUse: "Choose a different main number before undoing this merge.",
   conversationNotFound: "No such conversation.",
@@ -306,6 +316,16 @@ export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
   billingAlreadySubscribed: "Cet espace de travail a déjà un abonnement.",
   carrierOptOutNeedsStart: "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
   contactNotFound: "Ce contact est introuvable.",
+  contactInTrash:
+    "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+  fileDeleteNotYours:
+    "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
+  fileStorageFull:
+    "L'espace de stockage de vos fichiers est plein. Supprimez les fichiers inutiles, puis supprimez-les définitivement de la corbeille. Écrivez au soutien s'il vous faut plus d'espace.",
+  uploadNeedsPlan:
+    "Il faut un forfait actif pour ajouter des fichiers. Un propriétaire peut le réactiver dans la facturation.",
+  uploadsTooFast:
+    "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
   contactNumberNotFound: "Ce numéro ne figure pas dans cette fiche de contact.",
   contactUnmergeMainNumberInUse: "Choisissez un autre numéro principal avant d’annuler la fusion.",
   conversationNotFound: "Cette conversation est introuvable.",

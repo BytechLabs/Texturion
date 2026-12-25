@@ -586,6 +586,29 @@ async function expireStale(
   return expired.length;
 }
 
+/**
+ * Close every waiting text whose author left the team or may no longer text from that
+ * line, and say so. Closing them here, and not only when each comes due, means the
+ * team hears about it the same minute, with time to schedule the text again.
+ */
+async function closeTextsWithoutAuthor(env: Env, db: SupabaseClient): Promise<number> {
+  const closed = unwrap<ScheduledRow[]>(
+    await db.rpc("api_close_scheduled_texts_without_author", { p_limit: SCAN_LIMIT }),
+    "close scheduled texts without their author",
+  );
+  for (const row of closed) {
+    // The row is closed and will not come back, so a failed notice must not stop the run.
+    try {
+      await disclose(env, db, row, "author_lost_access");
+    } catch (error) {
+      void reportHandledFailure(env, "scheduled-send-author-notification", error, {
+        ids: { scheduledMessageId: row.id },
+      });
+    }
+  }
+  return closed.length;
+}
+
 export async function runScheduledSendJob(
   env: Env,
   now: Date = new Date(),
@@ -594,7 +617,7 @@ export async function runScheduledSendJob(
   const summary: ScheduledSendSummary = {
     sent: 0,
     held: 0,
-    failed: 0,
+    failed: await closeTextsWithoutAuthor(env, db),
     expired: await expireStale(env, db, now),
   };
 

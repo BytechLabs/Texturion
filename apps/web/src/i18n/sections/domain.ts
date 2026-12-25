@@ -277,6 +277,8 @@ export const domainEn = {
   scheduledHoldCalendarUnverified: "Calendar sync is disconnected or has not checked in recently, so this reminder is waiting. It will send after sync is verified again.",
   scheduledHoldExpired: "The send window passed before this could go, so it was not sent. A late message is usually worse than none.",
   scheduledHoldInvalidDestination: "We cannot text this number any more, so this was not sent.",
+  scheduledHoldAuthorLostAccess:
+    "The person who scheduled this can no longer text from this number, so it was not sent.",
   scheduledHoldJobUnscheduled: "That task is no longer booked, so this reminder was not sent.",
   scheduledHoldOptedOut: "They replied STOP after you scheduled this, so it was not sent. Only they can undo that.",
   scheduledHoldRegistrationPending: "This is waiting on carrier approval for US texting. It will send once that clears.",
@@ -568,6 +570,8 @@ export const domainFr: Translated<typeof domainEn> = {
   scheduledHoldCalendarUnverified: "La synchronisation du calendrier est déconnectée ou n'a pas été vérifiée récemment, alors ce rappel est en attente. Il partira après une nouvelle vérification.",
   scheduledHoldExpired: "La fenêtre d'envoi est passée avant que ceci ne parte, alors le message n'a pas été envoyé. Un message en retard vaut habituellement moins que pas de message du tout.",
   scheduledHoldInvalidDestination: "Nous ne pouvons plus texter ce numéro, alors ceci n'a pas été envoyé.",
+  scheduledHoldAuthorLostAccess:
+    "La personne qui a programmé ceci ne peut plus texter depuis ce numéro, alors le message n'a pas été envoyé.",
   scheduledHoldJobUnscheduled: "Cette tâche n'est plus prévue, alors ce rappel n'a pas été envoyé.",
   scheduledHoldOptedOut: "Le client a répondu STOP après votre programmation, alors le message n'a pas été envoyé. Lui seul peut annuler cela.",
   scheduledHoldRegistrationPending: "Ceci attend l'approbation des fournisseurs pour les textos américains. Le message partira dès que ce sera approuvé.",

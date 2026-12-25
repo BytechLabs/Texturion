@@ -135,6 +135,14 @@ export const SCHEDULED_HOLD_REASONS = {
    */
   job_no_longer_scheduled:
     "That task is no longer booked, so this reminder was not sent.",
+
+  /**
+   * The person who wrote it left the team, or may no longer text from this line. It
+   * goes out in their name, so it does not go out without them. Terminal: a teammate
+   * who still wants it sent schedules it again as themselves.
+   */
+  author_lost_access:
+    "The person who scheduled this can no longer text from this number, so it was not sent.",
 } as const;
 
 export type ScheduledHoldReason = keyof typeof SCHEDULED_HOLD_REASONS;
@@ -180,6 +188,7 @@ export const SCHEDULED_HOLD_REASON_KEYS = {
   expired: "domain.scheduledHoldExpired",
   workspace_closed: "domain.scheduledHoldWorkspaceClosed",
   job_no_longer_scheduled: "domain.scheduledHoldJobUnscheduled",
+  author_lost_access: "domain.scheduledHoldAuthorLostAccess",
 } as const satisfies Record<ScheduledHoldReason, string>;
 
 export type ScheduledHoldReasonKey =

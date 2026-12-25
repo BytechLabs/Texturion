@@ -475,6 +475,8 @@ object DomainStrings : AppStrings.Section {
             "The workspace was closed before this was due to send.",
         "domain.scheduledHoldJobUnscheduled" to
             "That task is no longer booked, so this reminder was not sent.",
+        "domain.scheduledHoldAuthorLostAccess" to
+            "The person who scheduled this can no longer text from this number, so it was not sent.",
         "domain.scheduledPickerReassurance" to
             "You can change or cancel it any time before it goes.",
         "domain.scheduledQuietHoursChoice" to
@@ -1081,6 +1083,8 @@ object DomainStrings : AppStrings.Section {
             "L'espace de travail a été fermé avant l'heure d'envoi prévue.",
         "domain.scheduledHoldJobUnscheduled" to
             "Cette tâche n'est plus prévue, alors ce rappel n'a pas été envoyé.",
+        "domain.scheduledHoldAuthorLostAccess" to
+            "La personne qui a programmé ceci ne peut plus texter depuis ce numéro, alors le message n'a pas été envoyé.",
         "domain.scheduledPickerReassurance" to
             "Vous pouvez le modifier ou l'annuler à tout moment avant l'envoi.",
         "domain.scheduledQuietHoursChoice" to

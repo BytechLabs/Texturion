@@ -10,6 +10,7 @@ object TrashKind {
     const val CALL = "call"
     const val VOICEMAIL = "voicemail"
     const val CONTACT = "contact"
+    const val FILE = "file"
 }
 
 /** The 200 body of every DELETE: what went to the Trash. */
@@ -70,6 +71,14 @@ data class TrashItem(
     val call: TrashCallDetail? = null,
     val voicemail: TrashVoicemailDetail? = null,
     val contact: TrashContactDetail? = null,
+    val file: TrashFileDetail? = null,
+)
+
+@Serializable
+data class TrashFileDetail(
+    val contact_name: String? = null,
+    val contact_phone: String? = null,
+    val file_name: String? = null,
 )
 
 @Serializable

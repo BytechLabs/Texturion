@@ -40,11 +40,15 @@ internal fun trashKindLabel(item: TrashItem, say: Say): String = when (item.kind
     TrashKind.CALL -> say("trash.kindCall", emptyMap())
     TrashKind.VOICEMAIL -> say("trash.kindVoicemail", emptyMap())
     TrashKind.CONTACT -> say("trash.kindContact", emptyMap())
+    TrashKind.FILE -> say("trash.kindFile", emptyMap())
     else -> item.kind
 }
 
-/** The customer, as a name when there is one and a number when there is not. */
+/** The file's name, or the customer: a name when there is one, a number when there is not. */
 internal fun trashWhoLabel(item: TrashItem, say: Say): String {
+    if (item.kind == TrashKind.FILE) {
+        return item.file?.file_name?.trim()?.takeIf { it.isNotEmpty() } ?: say("trash.kindFile", emptyMap())
+    }
     val name = when (item.kind) {
         TrashKind.CONVERSATION -> item.conversation?.contact_name
         TrashKind.MESSAGE -> item.message?.contact_name
@@ -96,6 +100,8 @@ internal fun trashDetailLabel(item: TrashItem, say: Say): String = when (item.ki
         ?.contact_phone
         ?.let(::formatPhone)
         .orEmpty()
+    TrashKind.FILE -> item.file?.contact_name?.trim()?.takeIf { it.isNotEmpty() }
+        ?: item.file?.contact_phone?.let(::formatPhone).orEmpty()
     else -> ""
 }
 
