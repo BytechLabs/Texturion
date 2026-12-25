@@ -59,6 +59,8 @@ export interface PlannerWeek {
     done: boolean;
     /** It has a visit today or later. One that is over puts the task back on the list to book. */
     booked: boolean;
+    /** It is booked again by itself each time it comes round. */
+    repeats: boolean;
     minutes: number | null;
     assignee_ids: string[];
     /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
@@ -202,7 +204,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       })),
     })),
     tasks: plan.tasks.map((task) => ({
-      id: task.id, title: task.title, done: task.done,
+      id: task.id, title: task.title, done: task.done, repeats: task.repeats ?? false,
       booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
       minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
@@ -249,7 +251,7 @@ export function savedWarning(saved: ReadonlySet<string>, weeks: PlannerWeek[]): 
 }
 
 /** The request that puts every changed booking back. */
-export function undoBookings(plan: StoredPlan, changes: BookingChange[]) {
+export function undoBookings(plan: Pick<StoredPlan, "blocks" | "timezone">, changes: Pick<BookingChange, "id">[]) {
   const before = new Map(plan.blocks.map((block) => [block.id, block]));
   return {
     save: changes.flatMap(({ id }) => {

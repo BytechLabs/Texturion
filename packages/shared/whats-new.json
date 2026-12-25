@@ -28,11 +28,11 @@
       "href": "/tasks/planner",
       "en": {
         "title": "A simpler Planner",
-        "body": "Pick a task, the people and the days, and it’s booked and on their list. When plans change, move one visit or the whole day. Anyone can put in their days off, and you see which visits are still booked."
+        "body": "Pick a task, the people and the days, and it’s booked. A repeating task books itself every time. When plans change, move one visit or the whole day. Anyone can put in their days off."
       },
       "fr": {
         "title": "Un planificateur plus simple",
-        "body": "Choisissez une tâche, les personnes et les jours : c’est planifié. Si les plans changent, déplacez une visite ou toute la journée. Chacun peut inscrire ses congés, et vous voyez les visites encore prévues."
+        "body": "Choisissez une tâche, les personnes et les jours : c’est planifié. Une tâche répétitive se planifie seule chaque fois. Si tout change, déplacez une visite ou la journée. Chacun peut inscrire ses congés."
       }
     },
     {

@@ -74,6 +74,8 @@ internal data class PlannerTask(
     val due: String? = null,
     val done: Boolean = false,
     val booked: Boolean = false,
+    /** It is booked again by itself each time it comes round. */
+    val repeats: Boolean = false,
     val minutes: Int? = null,
     val assignee_ids: List<String> = emptyList(),
     /** Null when there is no customer to text. */
@@ -105,6 +107,8 @@ internal data class BookingChange(
     val reminders: List<TaskReminder>? = null,
     /** Tasks whose customer is told about the visit. */
     val texts: List<String>? = null,
+    /** Do the same to the visits after this one, for a task that repeats. */
+    val later: Boolean? = null,
 )
 
 /** The customer who will be told they are booked, and when. */
@@ -120,6 +124,8 @@ internal data class SavedBookings(
     /** The text a customer will get because their visit changed. */
     val correction: BookingCorrection? = null,
     val text: VisitText? = null,
+    /** Every time the task repeats is now booked like this. */
+    val repeated: Boolean = false,
 )
 
 /** What came of saving days off, with the visits still booked on them. */
@@ -150,6 +156,7 @@ private data class SaveBookings(
     val assignees: List<TaskPeople>?,
     val reminders: List<TaskReminder>?,
     val texts: List<String>?,
+    val later: Boolean?,
 )
 
 /** One visit of a day being moved, where it lands. */
@@ -205,6 +212,8 @@ internal data class BookingChoice(
     val end: String,
     /** Whether the customer is told about the visit and reminded of it. Null when that wasn't offered. */
     val text: Boolean? = null,
+    /** Whether the visits after this one change too. */
+    val later: Boolean = false,
 )
 
 /** Reads and saves weeks. [task] is always among the tasks read, booked or not. */
@@ -220,7 +229,7 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         "/v1/planner/bookings",
         SaveBookings(
             monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees, change.reminders,
-            change.texts,
+            change.texts, change.later,
         ),
         companyId,
     )
@@ -395,6 +404,7 @@ internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: List<PlannerB
         spare.map { it.id },
         reminders = choice.text?.let { listOf(TaskReminder(choice.taskId, it)) },
         texts = choice.text?.let { on -> if (on) listOf(choice.taskId) else emptyList() },
+        later = choice.later.takeIf { it },
     )
 }
 

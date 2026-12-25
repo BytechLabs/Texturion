@@ -40,6 +40,8 @@ const saveRequest = range.extend({
   reminders: z.array(z.object({ task_id: id, on: z.boolean() })).max(200).default([]),
   /** Tasks whose customer is told about the visit booked here. */
   texts: z.array(id).max(200).default([]),
+  /** Do the same to the visits after this one, for a task that repeats. */
+  later: z.boolean().default(false),
 });
 
 /** The text telling a customer their visit changed. It waits 10 minutes, so it can be edited or stopped. */
@@ -56,6 +58,14 @@ interface SavedBookings {
   text?: { recipient: string | null; send_at: string } | null;
   /** Tasks whose customer would have been told, before this change. */
   stopped_texts?: string[];
+  /** Every time the task repeats is now booked like this. */
+  repeated?: boolean;
+  /** What that did to the ones already there. */
+  later?: {
+    tasks: { id: string; title: string; conversation_id: string | null; assignee_ids: string[] }[];
+    removed: Omit<StoredPlan["blocks"][number], "visit" | "address_confirmed">[];
+    added: string[];
+  };
 }
 
 const moveRequest = z.object({
@@ -83,18 +93,21 @@ const timeOffRequest = range.extend({
 }).refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) <= 365 * 86_400_000);
 const timeOffGone = range.extend({ undo: z.enum(["true", "false"]).default("false") });
 
+type SavedBlock = NonNullable<SavedBookings["later"]>["removed"][number];
+
+const asPlanned = (row: SavedBlock): StoredPlan["blocks"][number] => ({ ...row, visit: false, address_confirmed: false });
+
 /** Bookings a request names outside the days it asks for, so moving one keeps what it holds and Undo can put it back. */
-async function bookingsElsewhere(db: ReturnType<typeof getDb>, companyId: string, plan: StoredPlan, ids: string[]): Promise<StoredPlan["blocks"]> {
-  const here = new Set(plan.blocks.map((block) => block.id));
+async function bookingsElsewhere(db: ReturnType<typeof getDb>, companyId: string, blocks: StoredPlan["blocks"], ids: string[]): Promise<StoredPlan["blocks"]> {
+  const here = new Set(blocks.map((block) => block.id));
   const missing = [...new Set(ids)].filter((bookingId) => !here.has(bookingId));
   if (missing.length === 0) return [];
-  const rows = unwrap<Omit<StoredPlan["blocks"][number], "visit" | "address_confirmed">[]>(
+  const rows = unwrap<SavedBlock[]>(
     await db.from("task_schedule_blocks").select("id,task_id,assignee_id,starts_at,ends_at,locked")
       .eq("company_id", companyId).in("id", missing),
     "bookings in other weeks",
   );
-  const open = new Set(plan.tasks.map((task) => task.id));
-  return rows.filter((row) => open.has(row.task_id)).map((row) => ({ ...row, visit: false, address_confirmed: false }));
+  return rows.map((row) => asPlanned(row));
 }
 
 /** Runs once Undo can no longer be pressed. */
@@ -133,13 +146,17 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const planned = await readPlan(c, { ...body, task: body.task ?? body.save[0]?.task_id });
   const listed = new Set(planned.tasks.map((task) => task.id));
   // Only so many tasks are read with a week, so any other one named here is read by itself.
-  const others = await Promise.all([...new Set(body.save.map((entry) => entry.task_id))].filter((task) => !listed.has(task))
-    .map((task) => readPlan(c, { day: body.day, days: 1, task })));
-  const tasks = [...planned.tasks, ...others.flatMap((other) => other.tasks.filter((task) => !listed.has(task.id)))];
-  const elsewhere = await bookingsElsewhere(db, companyId, { ...planned, tasks },
+  const elsewhere = await bookingsElsewhere(db, companyId, planned.blocks,
     [...body.save.flatMap((entry) => entry.id ?? []), ...body.remove]);
-  const plan = { ...planned, tasks, blocks: [...planned.blocks, ...elsewhere] };
-  const known = new Set(plan.tasks.map((task) => task.id));
+  const named = new Set([...body.save, ...elsewhere].map((entry) => entry.task_id));
+  const others = await Promise.all([...named].filter((task) => !listed.has(task))
+    .map(async (task) => {
+      const other = await readPlan(c, { day: body.day, days: 1, task });
+      return other.tasks.filter((entry) => entry.id === task);
+    }));
+  const tasks = [...planned.tasks, ...others.flat()];
+  const known = new Set(tasks.map((task) => task.id));
+  const plan = { ...planned, tasks, blocks: [...planned.blocks, ...elsewhere.filter((block) => known.has(block.task_id))] };
   if (body.save.some((entry) => !known.has(entry.task_id))) throw refusal("not_found");
   const changes = bookingChanges(plan, body.save, body.remove);
   if (!changes) throw refusal("duration");
@@ -152,29 +169,34 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
       .in("task_id", taskIds).order("added_at")
       .then((result) => unwrap<{ task_id: string; user_id: string }[]>(result, "people on booked tasks")),
   ]);
-  const { outcome, correction, text, stopped_texts } = unwrap<SavedBookings>(await db.rpc("api_planner_save", {
-    p_company_id: companyId, p_actor_id: c.get("userId"), p_blocks: changes, p_crews: body.assignees,
-    p_reminders: body.reminders, p_texts: texts,
-  }), "save bookings");
+  const { outcome, correction, text, stopped_texts, repeated = false, later: after = { tasks: [], removed: [], added: [] } } =
+    unwrap<SavedBookings>(await db.rpc("api_planner_save_repeating", {
+      p_company_id: companyId, p_actor_id: c.get("userId"), p_blocks: changes, p_crews: body.assignees,
+      p_reminders: body.reminders, p_texts: texts, p_later: body.later,
+    }), "save bookings");
   if (Object.hasOwn(PUBLISH_ISSUES, outcome)) throw refusal(outcome as keyof typeof PUBLISH_ISSUES);
   if (outcome !== "ok") throw new Error("Unexpected booking outcome.");
 
   const booked = plan.tasks.filter((task) => taskIds.includes(task.id));
-  await Promise.all(booked.filter((task) => task.conversation_id).map((task) =>
+  const touched = [...booked, ...after.tasks];
+  await Promise.all(touched.filter((task) => task.conversation_id).map((task) =>
     syncRemindersAfterWrite(c, { companyId, userId: c.get("userId"), taskId: task.id })));
 
+  const now = Date.now();
+  const beforeToo = after.removed.flatMap((block) =>
+    block.assignee_id && Date.parse(block.ends_at) > now ? [{ ...block, assignee_id: block.assignee_id }] : []);
   await tellLater(c, "booking-alert", async () => {
     await tellBooked(env, db, {
-      companyId, actorId: c.get("userId"), timezone: plan.timezone, before, tasks: booked,
-      after: await upcomingBookings(db, companyId, taskIds),
+      companyId, actorId: c.get("userId"), timezone: plan.timezone, before: [...before, ...beforeToo], tasks: touched,
+      after: await upcomingBookings(db, companyId, touched.map((task) => task.id)),
     });
   });
 
   // Several customers at once were offered as one choice, so there is no single text to edit.
   const isOneTask = taskIds.length === 1;
   const shown = new Set(plan.days.map((day) => day.date));
-  const [later] = body.save.map((entry) => entry.date).filter((day) => !shown.has(day)).toSorted();
-  const [week, laterWeek] = await Promise.all([body, later && { ...body, day: later }]
+  const [farDay] = body.save.map((entry) => entry.date).filter((day) => !shown.has(day)).toSorted();
+  const [week, laterWeek] = await Promise.all([body, farDay && { ...body, day: farDay }]
     .map(async (days) => days ? [plannerWeek(await readPlan(c, days), Date.now())] : []));
   const saved = new Set(changes.map((change) => change.id));
   return c.json({
@@ -182,11 +204,17 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
     warning: savedWarning(saved, [...week, ...laterWeek]),
     correction: (isOneTask && correction) || null,
     text: (isOneTask && text) || null,
+    repeated,
     undo: {
-      ...undoBookings(plan, changes),
-      assignees: taskIds.map((task_id) => ({
-        task_id, assignee_ids: crews.filter((crew) => crew.task_id === task_id).map((crew) => crew.user_id),
-      })),
+      ...undoBookings({ ...plan, blocks: [...plan.blocks, ...after.removed.map((row) => asPlanned(row))] },
+        [...changes, ...after.removed, ...after.added.map((added) => ({ id: added }))]),
+      later: repeated,
+      assignees: [
+        ...taskIds.map((task_id) => ({
+          task_id, assignee_ids: crews.filter((crew) => crew.task_id === task_id).map((crew) => crew.user_id),
+        })),
+        ...after.tasks.map((task) => ({ task_id: task.id, assignee_ids: task.assignee_ids })),
+      ],
       reminders: booked.flatMap(({ id: task_id, customer_text }) => customer_text ? [{ task_id, on: customer_text.on }] : []),
       texts: stopped_texts ?? [],
     },

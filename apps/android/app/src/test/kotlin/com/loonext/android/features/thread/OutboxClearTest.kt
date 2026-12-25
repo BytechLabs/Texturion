@@ -1,11 +1,14 @@
 package com.loonext.android.features.thread
 
 import android.app.Application
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -29,7 +32,13 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class OutboxClearTest {
 
-    private fun store() = Outbox(ApplicationProvider.getApplicationContext())
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    // A file of its own: apps from earlier tests in the run still empty the shared one when their session ends.
+    private val saved by lazy { PreferenceDataStoreFactory.create { folder.root.resolve("outbox.preferences_pb") } }
+
+    private fun store() = Outbox(ApplicationProvider.getApplicationContext(), saved)
 
     private fun queued(localId: String) = QueuedSend(
         localId = localId,
@@ -42,8 +51,6 @@ class OutboxClearTest {
     @Test
     fun `clearing takes the messages and the photos with them`() = runTest {
         val outbox = store()
-        // Every test in the run shares the one store, so another may have left a text in it.
-        outbox.clear()
         val media = outbox.saveMedia(
             "k1",
             listOf(OutboxMediaBytes("image/jpeg", byteArrayOf(9, 8, 7))),

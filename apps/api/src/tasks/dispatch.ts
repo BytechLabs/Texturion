@@ -23,6 +23,8 @@ export interface DispatchTask {
   lng: number | null;
   updated_at: string;
   done: boolean;
+  /** There are more of it to come. */
+  repeats?: boolean;
   scheduled_count: number;
   /** When its last booking ends, on any day. */
   last_visit_ends?: string | null;

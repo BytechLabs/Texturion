@@ -252,6 +252,8 @@ const SUITES = [
   "quote_versions",
   "time_off",
   "note_edit",
+  // A repeating task books itself.
+  "repeating_visits",
 ];
 
 const args = process.argv.slice(2);

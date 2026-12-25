@@ -189,7 +189,12 @@ internal fun Planner(
         // The sheet about the customer's text would cover Undo until its time ran out.
         snapshotFlow { correction }.first { it == null }
         snackbar.currentSnackbarData?.dismiss()
-        val news = listOfNotNull(message, saved.warning?.let { "${warningText(it, locale)}." }, saved.text?.let { textNews(it, locale) })
+        val news = listOfNotNull(
+            message,
+            AppStrings.translate(locale, "contactsTasks.planEveryTime").takeIf { saved.repeated },
+            saved.warning?.let { "${warningText(it, locale)}." },
+            saved.text?.let { textNews(it, locale) },
+        )
         snackbar.showUndo(
             news.joinToString(" "),
             AppStrings.translate(locale, "thread.undo"),
@@ -220,11 +225,11 @@ internal fun Planner(
         }
     }
 
-    fun remove(bookings: List<PlannerBooking>) {
+    fun remove(bookings: List<PlannerBooking>, later: Boolean) {
         booking = null
         scope.launch {
             save(
-                BookingChange(remove = bookings.map { it.id }),
+                BookingChange(remove = bookings.map { it.id }, later = later.takeIf { it }),
                 AppStrings.translate(locale, "contactsTasks.planRemoved"),
             )
         }

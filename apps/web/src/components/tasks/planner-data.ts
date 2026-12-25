@@ -61,6 +61,8 @@ export interface PlannerTask {
   due: string | null;
   done: boolean;
   booked: boolean;
+  /** It is booked again by itself each time it comes round. */
+  repeats: boolean;
   minutes: number | null;
   assignee_ids: string[];
   /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
@@ -86,6 +88,8 @@ export interface BookingChange {
   reminders?: { task_id: string; on: boolean }[];
   /** Tasks whose customer is told about the visit. */
   texts?: string[];
+  /** Do the same to the visits after this one, for a task that repeats. */
+  later?: boolean;
 }
 
 interface SavedBookings {
@@ -95,6 +99,8 @@ interface SavedBookings {
   correction: BookingCorrection | null;
   /** Who will be told they are booked, and when. */
   text: { recipient: string | null; send_at: string } | null;
+  /** Every time the task repeats is now booked like this. */
+  repeated: boolean;
   undo: BookingChange;
 }
 
@@ -126,6 +132,8 @@ export interface BookingChoice {
   end: string;
   /** Whether the customer is told about the visit and reminded of it. Left out when that wasn't offered. */
   text?: boolean;
+  /** Whether the visits after this one change too. */
+  later?: boolean;
 }
 
 function minutesOf(time: string): number {
@@ -192,9 +200,10 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing: Pla
       return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
     });
   });
-  const { text } = choice;
+  const { text, later } = choice;
   return {
     save, remove: spare.map((booking) => booking.id),
+    ...(later && { later }),
     ...(text !== undefined && { reminders: [{ task_id: choice.taskId, on: text }], texts: text ? [choice.taskId] : [] }),
   };
 }
@@ -352,9 +361,9 @@ export function useSaveBookings(monday: string, task?: string) {
 
   function save(change: BookingChange, message: string) {
     mutation.mutate(change, {
-      onSuccess: ({ warning, text, undo }) => {
+      onSuccess: ({ warning, text, repeated, undo }) => {
         undoableToast({
-          message: [message, warning && `${warningText(warning, t)}.`, text && textNews(text, t)].filter(Boolean).join(" "),
+          message: [message, repeated && t("tasks.planEveryTime"), warning && `${warningText(warning, t)}.`, text && textNews(text, t)].filter(Boolean).join(" "),
           undoLabel: t("thread.undo"),
           onUndo: () => mutation.mutate(undo),
         });

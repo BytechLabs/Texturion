@@ -463,10 +463,14 @@ struct Planner: View {
         return text("contactsTasks.planBooked", ["who": namesInWords(names, locale: appLocale), "when": when])
     }
 
-    private func remove(_ bookings: [PlannerBooking]) {
+    private func remove(_ bookings: [PlannerBooking], later: Bool) {
         guard let week else { return }
         form = nil
-        save(BookingChange(remove: bookings.map(\.id)), in: week.days[0], message: text("contactsTasks.planRemoved"))
+        save(
+            BookingChange(remove: bookings.map(\.id), later: later ? true : nil),
+            in: week.days[0],
+            message: text("contactsTasks.planRemoved")
+        )
     }
 
     /// `day` is the Monday the change was made in. No message for an undo.
@@ -486,7 +490,8 @@ struct Planner: View {
                 correction = saved.correction
                 if let message {
                     let warning = saved.warning?.text(locale: appLocale).map { "\($0)." }
-                    let news = [message, warning, saved.text?.news(locale: appLocale)]
+                    let everyTime = saved.repeated == true ? text("contactsTasks.planEveryTime") : nil
+                    let news = [message, everyTime, warning, saved.text?.news(locale: appLocale)]
                     let undoable = Toast.undoable(
                         id: nextNotice(),
                         text: news.compactMap { $0 }.joined(separator: " "),

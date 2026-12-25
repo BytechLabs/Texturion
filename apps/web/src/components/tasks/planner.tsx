@@ -103,8 +103,8 @@ export function Planner() {
     save(changeFor(week, choice, [booking]), bookedMessage(assigneeIds, [day]));
   }
 
-  function remove(bookings: PlannerBooking[]) {
-    save({ save: [], remove: bookings.map((booking) => booking.id) }, t("tasks.planRemoved"));
+  function remove(bookings: PlannerBooking[], later: boolean) {
+    save({ save: [], remove: bookings.map((booking) => booking.id), ...(later && { later }) }, t("tasks.planRemoved"));
     setForm(null);
   }
 

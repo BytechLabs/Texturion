@@ -11435,3 +11435,15 @@ A payment request was only ever a card link. With cash in hand, somebody called 
 - **"Send a reminder" texts the customer again**, at most once a day, with a link that works. A business without cards sends the same text without a link.
 - **The payment form has a second way out: "Already paid".** Nothing is texted. A business without Stripe gets the same form as "Record a payment", with "They still owe it" beside "Paid".
 - Whoever can text customers can do all of this. The conversation keeps a line saying who did it.
+
+## D229 - a repeating task books itself (extends D153, amends D217)
+
+A task that repeats made its next occurrence with a due date and no visit. Somebody who cleans the same kitchen every Tuesday booked it again every week, and a week nobody did showed an empty day.
+
+- **Booking one books the ones after it**, with the same people, at the same time, as far from the day it falls on as this one is. The message that says "Booked" adds "Same every time it repeats." and one Undo takes all of them back. There is no setting and nothing to press.
+- Every occurrence made later comes booked the same way. A task that was already booked when it was made to repeat carries its visit along too. When the next one waits for this one to be done, its visit is on the day it falls due.
+- **Moving, changing or removing a visit is about that visit.** One week is different more often than all of them. "Change the later visits too" is in the form of a repeating task, off, and covers whatever is done there. Removing with it on stops the booking for good.
+- **Somebody who can't go is left out, and the visit stays.** That is a person who is off, already booked, outside their hours or gone, or anybody on a day the workspace is closed. When nobody is left, the visit keeps its time under "Nobody yet". A visit somebody booked outside those hours on purpose repeats there.
+- Whoever is going hears about it when it is booked, once. An occurrence made later tells nobody that day, because the alert before a visit (D219) and the daily summary do.
+- Customers hear about later visits only from the reminders the task already sends.
+- Giving this one and the later ones to somebody else (D153) gives them the later visits as well.

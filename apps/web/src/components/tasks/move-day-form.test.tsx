@@ -22,7 +22,7 @@ const week: PlannerWeek = {
   today: "2026-12-07", days: DAYS, more_tasks: false,
   people: ["Mia", "Sam"].map((name) => ({ id: name.toLowerCase(), name, hours: {}, own_hours: false, time_off: [], days: usual })),
   tasks: ["paint", "sink"].map((id) => ({
-    id, title: id, due: null, done: false, booked: true, minutes: null, assignee_ids: [], customer_text: null,
+    id, title: id, due: null, done: false, booked: true, repeats: false, minutes: null, assignee_ids: [], customer_text: null,
   })),
   bookings: [booked("b1", "paint", "sam"), booked("b2", "sink", "mia")],
 };

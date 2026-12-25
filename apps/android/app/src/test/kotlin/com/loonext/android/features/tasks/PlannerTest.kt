@@ -1,16 +1,20 @@
 package com.loonext.android.features.tasks
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,6 +27,7 @@ import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.theme.LoonextTheme
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -48,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private const val NEW_TASK =
     """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
@@ -97,6 +103,7 @@ class PlannerTest {
         texts = listOf("sink"),
     )
     @Volatile private var saveFails = false
+    @Volatile private var repeated = false
     @Volatile private var correction: BookingCorrection? = null
     private val undo = BookingChange(
         remove = listOf("undo-this"),
@@ -140,7 +147,7 @@ class PlannerTest {
                 if (saveFails) return MockResponse(code = 500, body = """{"error":"internal"}""")
                 val change = json.decodeFromString<BookingChange>(body)
                 week = week.applying(change)
-                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction)))
+                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction, repeated = repeated)))
             }
             "POST /v1/tasks" -> {
                 week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
@@ -191,6 +198,14 @@ class PlannerTest {
 
     private fun change(index: Int) = json.decodeFromString<BookingChange>(sent[index].second)
 
+    private fun shoot(name: String) {
+        compose.waitForIdle()
+        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+        file.outputStream().use {
+            compose.onNodeWithTag("planner-sheet").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
     @Test
     fun `a task to book opens with its person and books in one press, and Undo sends back what the server gave`() {
         show()
@@ -233,6 +248,30 @@ class PlannerTest {
         waitForSent(1)
         assertEquals(listOf("sam", "dana"), change(0).save.map { it.assignee_id })
         assertEquals("b1", change(0).save.first().id)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a repeating task says so once booked, and its later visits change only when asked`() {
+        week = week.copy(tasks = week.tasks.map { if (it.id == "sink") it.copy(repeats = true) else it })
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Add a day or person")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(null, change(0).later)
+
+        repeated = true
+        waitFor("Booked Sam for")
+        compose.onAllNodes(hasText("Inspect sink leak"))[0].performClick()
+        waitFor("Add a day or person")
+        compose.onNodeWithText("Change the later visits too").performScrollTo().performClick()
+        shoot("planner-later-visits")
+        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        waitForSent(2)
+        assertEquals(true, change(1).later)
+        waitFor("Same every time it repeats.")
     }
 
     @Test

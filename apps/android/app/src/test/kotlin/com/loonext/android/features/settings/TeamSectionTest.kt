@@ -210,7 +210,7 @@ class TeamSectionTest {
             sheet = sheet ?: shadowOf(compose.activity).nextStartedActivity
             sheet != null
         }
-        val sent = sheet?.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val sent = sheet?.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
         assertEquals("Join Plumbing on Loonext: $link", sent?.getStringExtra(Intent.EXTRA_TEXT))
         assertTrue(server.sent.first(), !server.sent.first().contains("email"))
 

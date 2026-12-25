@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from "../test/support";
 import type { TestAuth } from "../test/support";
+import { tellBooked } from "../tasks/booking-alerts";
 import { tellTimeOff } from "../tasks/time-off-alerts";
 import { plannerRoutes } from "./planner";
 
@@ -29,22 +30,22 @@ function planWith(customer_text: { customer: string; on: boolean } | null) {
   };
 }
 
-async function book(texts: string[], saved: object) {
+async function book(texts: string[], saved: object, asked?: object) {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
   sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith({ customer: "Ana", on: false }));
   sb.on("GET", "/rest/v1/task_assignees", () => []);
   sb.on("GET", "/rest/v1/conversations", () => [{ contact_phone_e164: "+14165550182", contacts: null }]);
-  sb.on("POST", "/rest/v1/rpc/api_planner_save", () => ({ outcome: "ok", correction: null, ...saved }));
+  sb.on("POST", "/rest/v1/rpc/api_planner_save_repeating", () => ({ outcome: "ok", correction: null, ...saved }));
   stubFetch(jwksRoute(auth), sb.route);
   const response = await apiRequest(app, env, await auth.token(), "/v1/planner/bookings", {
     method: "PUT", companyId: COMPANY_ID,
     body: {
-      day: "2027-01-07", days: 1, texts,
+      day: "2027-01-07", days: 1, texts, ...asked,
       save: [{ task_id: TASK_ID, assignee_id: MEMBER_ID, date: "2027-01-07", start: "09:00", end: "11:00" }],
     },
   });
-  return { sent: sb.find("POST", "/rest/v1/rpc/api_planner_save")[0].body, answer: await response.json() };
+  return { sent: sb.find("POST", "/rest/v1/rpc/api_planner_save_repeating")[0].body, answer: await response.json() };
 }
 
 describe("booking a visit", () => {
@@ -80,7 +81,7 @@ describe("booking a visit", () => {
     ]);
     sb.on("GET", "/rest/v1/task_assignees", () => []);
     sb.on("GET", "/rest/v1/conversations", () => []);
-    sb.on("POST", "/rest/v1/rpc/api_planner_save", () => ({ outcome: "ok" }));
+    sb.on("POST", "/rest/v1/rpc/api_planner_save_repeating", () => ({ outcome: "ok" }));
     stubFetch(jwksRoute(auth), sb.route);
     const response = await apiRequest(app, env, await auth.token(), "/v1/planner/bookings", {
       method: "PUT", companyId: COMPANY_ID,
@@ -89,11 +90,39 @@ describe("booking a visit", () => {
         save: [{ id, task_id: TASK_ID, assignee_id: MEMBER_ID, date: "2027-03-01", start: "09:00", end: "11:00" }],
       },
     });
-    expect(sb.find("POST", "/rest/v1/rpc/api_planner_save")[0].body).toMatchObject({ p_blocks: [{ id, locked: true }] });
+    expect(sb.find("POST", "/rest/v1/rpc/api_planner_save_repeating")[0].body).toMatchObject({ p_blocks: [{ id, locked: true }] });
     expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read").map(({ body }) => (body as { p_day: string }).p_day))
       .toEqual(["2027-01-07", "2027-01-07", "2027-03-01"]);
     await expect(response.json()).resolves.toMatchObject({
       warning: null, undo: { remove: [], save: [{ id, date: "2027-02-01", start: "09:00", end: "11:00" }] },
+    });
+  });
+
+  it("books the later ones of a repeating task too, tells those people, and can put it all back", async () => {
+    const LATER_ID = "77777777-0000-4000-8000-000000000002";
+    const [gone, added] = ["77777777-0000-4000-8000-0000000000c1", "77777777-0000-4000-8000-0000000000c2"];
+    vi.mocked(tellBooked).mockClear();
+    const { sent, answer } = await book([], {
+      repeated: true,
+      later: {
+        tasks: [{ id: LATER_ID, title: "Paint the hall", conversation_id: null, assignee_ids: [MEMBER_ID] }],
+        removed: [{
+          id: gone, task_id: LATER_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-14T19:00:00Z", ends_at: "2027-01-14T21:00:00Z", locked: false,
+        }],
+        added: [added],
+      },
+    }, { later: true });
+    expect(sent).toMatchObject({ p_later: true });
+    const [{ id }] = (sent as { p_blocks: { id: string }[] }).p_blocks;
+    expect(answer).toMatchObject({
+      repeated: true,
+      undo: {
+        later: true, remove: [id, added], save: [{ id: gone, task_id: LATER_ID, date: "2027-01-14", start: "14:00", end: "16:00" }],
+        assignees: [{ task_id: TASK_ID, assignee_ids: [] }, { task_id: LATER_ID, assignee_ids: [MEMBER_ID] }],
+      },
+    });
+    expect(vi.mocked(tellBooked).mock.calls[0][2]).toMatchObject({
+      before: [{ task_id: LATER_ID }], tasks: [{ id: TASK_ID }, { id: LATER_ID }],
     });
   });
 

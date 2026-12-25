@@ -233,6 +233,16 @@ final class PlannerDataTests: XCTestCase {
         }
     }
 
+    func testTheVisitsAfterThisOneChangeOnlyWhenAsked() throws {
+        var choice = choice("roof", ["ana"], ["2026-12-24"])
+        XCTAssertNil(makeWeek().change(for: choice).later)
+        choice.later = true
+        let request = BookingsRequest(day: "2026-12-21", task: nil, change: makeWeek().change(for: choice))
+        XCTAssertEqual(request.later, true)
+        let sent = try JSONDecoder().decode(BookingChange.self, from: JSONEncoder().encode(request))
+        XCTAssertEqual(sent.later, true)
+    }
+
     func testTheMessageSaysWhenTheTextGoes() throws {
         let now = try XCTUnwrap(parseWireTimestamp("2026-12-24T14:31:00Z"))
         func news(_ name: String?, _ at: String) -> String? {

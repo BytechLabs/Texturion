@@ -1,10 +1,12 @@
 package com.loonext.android.features.thread
 
 import android.content.Context
-import com.loonext.android.core.i18n.AppStrings
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.time.parseServerTime
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -191,9 +193,10 @@ interface Outbox {
 private val Context.outboxStore by preferencesDataStore(name = "outbox")
 
 @Suppress("FunctionName")
-fun Outbox(context: Context): Outbox = DataStoreOutbox(context)
+fun Outbox(context: Context, store: DataStore<Preferences> = context.outboxStore): Outbox =
+    DataStoreOutbox(context, store)
 
-private class DataStoreOutbox(private val context: Context) : Outbox {
+private class DataStoreOutbox(private val context: Context, private val store: DataStore<Preferences>) : Outbox {
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaWrites = Mutex()
 
@@ -208,7 +211,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
     private val key = stringPreferencesKey("queued")
 
     override val snapshots: Flow<List<QueuedSend>>
-        get() = context.outboxStore.data.map { prefs -> decode(prefs[key]) }
+        get() = store.data.map { prefs -> decode(prefs[key]) }
 
     override suspend fun all(): List<QueuedSend> = snapshots.first()
 
@@ -223,7 +226,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
     }
 
     override suspend fun put(send: QueuedSend) {
-        context.outboxStore.edit { prefs ->
+        store.edit { prefs ->
             val current = decode(prefs[key])
             val next = current.filterNot { it.localId == send.localId } + send
             prefs[key] = json.encodeToString(next)
@@ -235,7 +238,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
 
     override suspend fun replaceIfUnchanged(expected: QueuedSend, updated: QueuedSend): Boolean {
         var replaced = false
-        context.outboxStore.edit { prefs ->
+        store.edit { prefs ->
             val current = decode(prefs[key])
             if (expected in current) {
                 prefs[key] = json.encodeToString(current.map { if (it == expected) updated else it })
@@ -246,7 +249,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
     }
 
     override suspend fun remove(localId: String) {
-        context.outboxStore.edit { prefs ->
+        store.edit { prefs ->
             val current = prefs[key]
                 ?.let { runCatching { json.decodeFromString<List<QueuedSend>>(it) }.getOrNull() }
                 ?: return@edit
@@ -287,7 +290,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
         }
 
     override suspend fun clear() = mediaWrites.withLock {
-        context.outboxStore.edit { it.clear() }
+        store.edit { it.clear() }
         // The whole directory rather than a walk over the rows: a row that failed to
         // decode is a row `all()` cannot see, and its photos would survive a per-row
         // sweep. What must not remain is the bytes.
