@@ -11,7 +11,7 @@ const CATALOGUES = [
   "apps/ios/Loonext/Core/I18n",
 ];
 /** Search answers to the other words too, so somebody who types one still finds the page. */
-const SEARCH = /SettingsSearchIndex/;
+const SEARCH = "SettingsSearchIndex";
 
 /** The word that lost, and the one every client uses. "Courriels indésirables" is a mail app's folder. */
 const RETIRED: [RegExp, string][] = [
@@ -26,7 +26,7 @@ const RETIRED: [RegExp, string][] = [
 describe.each(RETIRED)("%s", (retired, chosen) => {
   it.each(CATALOGUES)(`is "${chosen}" in %s`, (folder) => {
     const lines = readdirSync(join(REPO, folder))
-      .filter((file) => /\.(?:ts|kt|swift)$/.test(file) && !file.includes(".test.") && !SEARCH.test(file))
+      .filter((file) => /\.(?:ts|kt|swift)$/.test(file) && !file.includes(".test.") && !file.includes(SEARCH))
       .flatMap((file) =>
         readFileSync(join(REPO, folder, file), "utf8")
           .split("\n")
