@@ -230,7 +230,7 @@ export function useTrash() {
     queryFn: ({ pageParam }) =>
       apiFetch<Page<TrashRow>>("/v1/trash", {
         companyId,
-        searchParams: { cursor: pageParam, limit: 50 },
+        searchParams: { cursor: pageParam, limit: 50, include: "files" },
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursorParam,

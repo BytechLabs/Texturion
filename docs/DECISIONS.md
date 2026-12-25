@@ -988,6 +988,10 @@ deliberately *parallel to but separate from* the existing `message_attachments` 
   (Worker-mediated, `sb_secret_` key, membership check, RLS defense-in-depth); D17/D19 shared by tasks.
   No metering (D5 meters outbound SMS only). Deleting a note/task soft-deletes its attachment rows and
   best-effort removes the objects on a sweep cron (never blocks the user action).
+- **Deleting one file:** the member who uploaded it, or anybody with `records.delete`. The file waits
+  in the Trash for 30 days, where it can be restored or deleted forever, and the deletion is in the
+  audit log. `GET /v1/trash` lists files only for `include=files`, so an older app never sees a kind
+  it cannot show.
 
 ## D20. Contacts — CSV export, vCard import, Web Contacts Picker progressive enhancement
 
@@ -999,7 +1003,7 @@ already exist, UNIQUE(company_id, phone_e164), D7).
 - **CSV export — `GET /v1/contacts/export`.** Streams a UTF-8 CSV (BOM for Excel) of the company's contacts
   with name, phone, tags, consent source and date, creation date, email, business name, address,
   notes, other phone numbers, primary phone opt-out, and custom fields. It respects the *current filter/search*
-  so "export what I'm looking at" works. Owner/admin or any member (read-only, same visibility as the list).
+  so "export what I'm looking at" works. It needs `contacts.bulk` (owner/admin), like import, and is rate limited.
   Round-trips with the import columns so export→edit→import is lossless. Excludes soft-deleted contacts.
   Exports page through contacts in creation order, up to 50,000 rows. A final notice identifies a capped export.
   CSV imports preserve stored details by default and report how many contacts kept existing values.
@@ -1395,16 +1399,18 @@ cost-protection mandate (cap-and-drop, alert BEFORE the cap, fail closed) govern
 
 Founder ruling (supersedes D30's enforcement posture and the #12 extra_storage module):
 
-- **Storage is free.** No storage caps, no storage meter, no extra-storage add-on. Uploads never
-  409, inbound MMS media is never dropped for space, and the usage page has no storage card. The
-  `claim_attachment_storage` RPC keeps its atomic row-insert/accounting role (the Worker passes an
-  unbounded budget); a later migration may drop its gate parameter.
-- **The backstop is alerting, not blocking.** The hourly usage-alerts cron's `storage_abuse` arm
+- **Storage is free.** No storage meter, no extra-storage add-on. Inbound MMS media is never dropped
+  for space, and the usage page has no storage card.
+- **A crew's own uploads have a ceiling by plan** (`PLAN_FILE_STORAGE_GB`): 100 GB on Starter and
+  400 GB on Pro, with files in the Trash included and one stored file counted once. It is far above
+  what an ordinary workspace keeps. `claim_attachment_storage` checks it as it inserts the row, and an
+  upload past it is refused with 402 `usage_cap_reached` and what to do about it.
+- **Below the ceiling, the backstop is alerting, not blocking.** The hourly usage-alerts cron's `storage_abuse` arm
   emails the customer (friendly, explicitly non-blocking copy) and alerts ops (Sentry, plus
   `OPS_ALERT_EMAIL` where one is configured — D139) when a company's total stored bytes crosses
   absolute tiers
   (25/50/100/200/400 GB), once per tier per period via the existing ledger. Human follow-up under
-  the fair-use policy replaces the old 409/cap-and-drop.
+  the fair-use policy comes well before the ceiling.
 - **`extra_storage` retired exactly like `mms` (D-#103 recipe):** removed from the catalog and
   every sales surface; its Stripe price joins `retiredModulePrices()` so the daily reconcile strips
   live line items with a prorated credit (KEEP `STRIPE_MODULE_EXTRA_STORAGE_PRICE_ID` set in prod);

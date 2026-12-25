@@ -51,7 +51,8 @@ internal fun TaskFiles(
     mutations: TaskMutations,
     companyId: String,
     nameOf: (String?) -> String?,
-    onDeleted: (() -> Unit)?,
+    onDeleted: () -> Unit,
+    canDeleteFile: (TaskAttachmentItem) -> Boolean,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -74,6 +75,7 @@ internal fun TaskFiles(
                 companyId,
                 onDeleted,
                 onError,
+                canDeleteFile = canDeleteFile,
                 contentPadding = PaddingValues(horizontal = TASK_SIDE),
                 modifier = Modifier.padding(bottom = 10.dp),
             )
@@ -101,6 +103,7 @@ internal fun AttachmentRow(
     onDeleted: (() -> Unit)?,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
+    canDeleteFile: (TaskAttachmentItem) -> Boolean = { true },
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     var deleting by remember { mutableStateOf<AttachmentSummary?>(null) }
@@ -112,7 +115,7 @@ internal fun AttachmentRow(
         items(items, key = { it.id }) { item ->
             val file = item.summary()
             // What a customer texted stays, as part of the conversation.
-            val canDelete = onDeleted != null && item.source != "mms"
+            val canDelete = onDeleted != null && item.source != "mms" && canDeleteFile(item)
             AttachmentCell(
                 file = file,
                 isPhoto = item.kind == "image",
@@ -237,4 +240,5 @@ private fun TaskAttachmentItem.summary() = AttachmentSummary(
     content_type = content_type ?: "application/octet-stream",
     size_bytes = size_bytes,
     file_name = file_name,
+    uploaded_by_user_id = uploaded_by_user_id,
 )

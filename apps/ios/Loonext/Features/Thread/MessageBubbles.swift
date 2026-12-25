@@ -19,6 +19,7 @@ struct MessageBubbleActions {
     var onAddFiles: (@MainActor (NoteFileSource) -> Void)? = nil
     /// Only a note's files can be deleted. What a customer sent or was sent stays.
     var onDeleteFile: (@MainActor (AttachmentSummary) -> Void)? = nil
+    var canDeleteFile: @MainActor (AttachmentSummary) -> Bool = { _ in true }
     var onSendAgain: (@MainActor () -> Void)? = nil
     var onCall: (@MainActor () -> Void)? = nil
 }
@@ -249,7 +250,7 @@ struct MessageBubble: View {
     }
 
     private func deleteAction(for attachment: AttachmentSummary) -> (@MainActor () -> Void)? {
-        guard note, let delete = actions.onDeleteFile else { return nil }
+        guard note, let delete = actions.onDeleteFile, actions.canDeleteFile(attachment) else { return nil }
         return { delete(attachment) }
     }
 

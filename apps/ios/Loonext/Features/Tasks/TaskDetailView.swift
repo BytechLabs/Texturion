@@ -262,7 +262,8 @@ struct TaskDetailView: View {
                 mutations: model.mutations,
                 companyId: companyId,
                 nameOf: { model.name(of: $0) },
-                onDelete: fileDeleter,
+                onDelete: { file in Task { await model.deleteFile(file.id) } },
+                canDelete: mayDeleteFile,
                 onError: { AppRouter.shared.say($0) }
             )
         }
@@ -272,10 +273,11 @@ struct TaskDetailView: View {
         TaskActivitySection(model: model, me: me, onOpenConversation: onOpenConversation)
     }
 
-    private var fileDeleter: (@MainActor (TaskAttachmentItem) -> Void)? {
+    private func mayDeleteFile(_ file: TaskAttachmentItem) -> Bool {
         let role = me.memberships.first { $0.company_id == companyId }?.role
-        guard MemberRole.has(role, Capability.conversationsNote) else { return nil }
-        return { file in Task { await model.deleteFile(file.id) } }
+        return RecordDeletion.canDeleteFile(
+            role: role, meUserId: me.user_id, uploadedBy: file.uploaded_by_user_id
+        )
     }
 
     private var sourceOpener: (@MainActor (TaskSourceLink) -> Void)? {

@@ -30,6 +30,7 @@ struct ContactSelectionBar: View {
     private var isBusy: Bool { isWorking || isExporting }
     private var single: Contact? { picked.count == 1 ? picked.first : nil }
     private var canTag: Bool { MemberRole.has(role, Capability.conversationsNote) }
+    private var canExport: Bool { MemberRole.has(role, Capability.contactsBulk) }
     private var canDelete: Bool { RecordDeletion.canDelete(role: role) }
     private var canMerge: Bool {
         picked.count == 2 && MemberRole.atLeast(role, required: MemberRole.admin)
@@ -40,9 +41,11 @@ struct ContactSelectionBar: View {
             topRow
             HStack(spacing: 8) {
                 if canTag, !tags.isEmpty { tagsMenu }
-                BulkActionButton(
-                    title: t("contactsTasks.exportCsv"), disabled: isBusy, action: onExport
-                )
+                if canExport {
+                    BulkActionButton(
+                        title: t("contactsTasks.exportCsv"), disabled: isBusy, action: onExport
+                    )
+                }
                 if picked.count < shownCount {
                     BulkActionButton(
                         title: t("contactsTasks.selectAllContacts", ["count": String(shownCount)]),

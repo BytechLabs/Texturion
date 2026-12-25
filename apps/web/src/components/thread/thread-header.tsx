@@ -108,12 +108,13 @@ export function ThreadHeader({
     heading.current.focus({ preventScroll: true });
   }, [conversation.id, focus]);
   const navigate = useNavigate();
+  const canOptIn = conversation.viewer_level === "text";
   const { actions, dialogs, setStatus, statusChoices, assignTo, bringBack, updating } =
     useConversationActions({
       conversation,
       optOut: conversation.opted_out === undefined
-        ? contact && { optedOut: contact.opted_out, source: contact.opt_out_source }
-        : { optedOut: conversation.opted_out, source: conversation.opt_out_source ?? null },
+        ? contact && { optedOut: contact.opted_out, source: contact.opt_out_source, canOptIn }
+        : { optedOut: conversation.opted_out, source: conversation.opt_out_source ?? null, canOptIn },
       onOpenGallery,
       onCatchUp,
       onDeleted: () => navigate(backHref, { replace: true }),

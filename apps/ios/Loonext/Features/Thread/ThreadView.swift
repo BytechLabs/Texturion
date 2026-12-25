@@ -1239,6 +1239,13 @@ private struct ThreadBody: View {
         if canWriteConversations {
             actions.onAddFiles = { addFiles(to: message, from: $0) }
             actions.onDeleteFile = { file in Task { await controller.deleteFile(file.id) } }
+            let role = me.memberships.first { $0.company_id == companyId }?.role
+            let meUserId = me.user_id
+            actions.canDeleteFile = {
+                RecordDeletion.canDeleteFile(
+                    role: role, meUserId: meUserId, uploadedBy: $0.uploaded_by_user_id
+                )
+            }
         }
         if allowFailureActions {
             actions.onSendAgain = { draftFailedText(message.body) }
@@ -2166,7 +2173,8 @@ private struct ConversationSheet: View {
                 optOut: controller.threadOptedOut.map {
                     OptOutState(
                         optedOut: $0,
-                        carrierEnforced: isCarrierEnforcedOptOut(controller.threadOptOutSource)
+                        carrierEnforced: isCarrierEnforcedOptOut(controller.threadOptOutSource),
+                        canOptIn: detail.viewer_level == "text"
                     )
                 },
                 viewer: RecordViewer(canWrite: canWrite, canDelete: onDeleteConversation != nil),

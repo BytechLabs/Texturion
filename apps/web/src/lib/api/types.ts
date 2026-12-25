@@ -1355,6 +1355,7 @@ export interface TaskCommentFile {
   content_type: string | null;
   size_bytes: number | null;
   created_at: string;
+  uploaded_by_user_id?: string | null;
 }
 
 /** What a history line says changed: a task_events.kind. */
@@ -1489,6 +1490,8 @@ export interface TaskAttachmentItem {
   note_id: string | null;
   work_phase: WorkPhase | null;
   added_by_user_id: string | null;
+  /** Who uploaded the file itself: they may delete it. Null for a customer's own media. */
+  uploaded_by_user_id?: string | null;
 }
 
 /** GET /v1/tasks/:id — the full detail (row + resolved profiles + source). */
@@ -1649,6 +1652,8 @@ export interface ContactDetail extends Contact {
     opt_out_source?: string | null;
   }[];
   opted_out: boolean;
+  /** False when this member may not allow texts again: they cannot text the customer. */
+  can_opt_in?: boolean;
   /**
    * Which kind of opt-out this is, because only some of them can be undone
    * from inside the app.
@@ -2292,7 +2297,7 @@ export type ChangePlanResult =
  * #12 plan-builder module ids (mirrors the API company_modules.module).
  * #97/#103: `mms` is RETIRED — pictures are included on every plan (each MMS
  * counts 3 texts from the allowance), so there is no Picture-messages add-on.
- * #121: `extra_storage` is RETIRED — storage is free with no caps or meter;
+ * #121: `extra_storage` is RETIRED — storage is free with no meter;
  * abusive storage use triggers a human conversation, never a block.
  * #134/D42: `voice` is RETIRED — calling is included on every plan; the
  * fair-use minutes and 1¢/min overage stay exactly as D36/D38 shipped them
@@ -2338,7 +2343,7 @@ export interface PlanModuleCard {
  * is moving the catalog to packages/shared and importing it from both apps;
  * until that lands, do NOT delete this constant. Values as of 2026-07-11:
  * regions_ca $5. (#103: mms retired — pictures included. #121: extra_storage
- * retired — storage is free, no caps. #134: voice retired — calling is
+ * retired — storage is free. #134: voice retired — calling is
  * included on every plan; concrete allowance figures live only in the
  * fair-use policy.)
  */
@@ -2882,6 +2887,7 @@ export interface Attachment {
   content_type: string | null;
   size_bytes: number | null;
   created_at: string;
+  uploaded_by_user_id?: string | null;
 }
 
 /**

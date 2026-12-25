@@ -45,6 +45,7 @@ export function ContactsBulkBar({
   selected,
   canEdit,
   canMerge,
+  canExport,
   onClear,
 }: {
   selected: ContactListItem[];
@@ -52,6 +53,8 @@ export function ContactsBulkBar({
   canEdit: boolean;
   /** Merging needs `settings.manage`, the same gate as the merge route. */
   canMerge: boolean;
+  /** Exporting needs `contacts.bulk`. */
+  canExport: boolean;
   onClear: () => void;
 }) {
   const t = useT();
@@ -135,27 +138,29 @@ export function ContactsBulkBar({
           changeTag(action === "add" ? "add_tag" : "remove_tag", tag.id, tag.name)
         }
       />
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={exportContacts.isPending}
-        onClick={() =>
-          exportContacts.mutate(
-            { q: "", ids },
-            {
-              onError: (cause) =>
-                toast.error(
-                  cause instanceof ApiError
-                    ? cause.message
-                    : t("contacts.exportFailed"),
-                ),
-            },
-          )
-        }
-      >
-        <Download className="size-3.5" strokeWidth={1.75} aria-hidden />
-        {t("contacts.bulkExport")}
-      </Button>
+      {canExport && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={exportContacts.isPending}
+          onClick={() =>
+            exportContacts.mutate(
+              { q: "", ids },
+              {
+                onError: (cause) =>
+                  toast.error(
+                    cause instanceof ApiError
+                      ? cause.message
+                      : t("contacts.exportFailed"),
+                  ),
+              },
+            )
+          }
+        >
+          <Download className="size-3.5" strokeWidth={1.75} aria-hidden />
+          {t("contacts.bulkExport")}
+        </Button>
+      )}
 
       {/* #713: both items are role-gated; with neither, the menu would open empty. */}
       {(canMerge || canDeleteRecords) && (

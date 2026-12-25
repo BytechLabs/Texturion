@@ -58,7 +58,7 @@ struct TrashRepository: Sendable {
     func list(companyId: String, cursor: String? = nil, limit: Int = 50) async throws -> Page<TrashRow> {
         try await api.get(
             "/v1/trash",
-            query: ["cursor": cursor, "limit": String(limit)],
+            query: ["cursor": cursor, "limit": String(limit), "include": "files"],
             companyId: companyId
         )
     }

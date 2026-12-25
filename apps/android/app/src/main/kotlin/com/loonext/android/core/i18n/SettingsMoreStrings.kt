@@ -1075,7 +1075,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.storageNotes" to "Files on notes",
         "settingsMore.storageVoicemail" to "Voicemail recordings",
         "settingsMore.storageOther" to "Other files",
-        "settingsMore.storedFree" to "{size} stored. Free on every plan, no caps.",
+        "settingsMore.storedFree" to "{size} stored. Free on every plan.",
         "settingsMore.details" to "Details",
         "settingsMore.detailsBlurb" to "The raw numbers, month by month, if you want them.",
         "settingsMore.hideNumbers" to "Hide the numbers",
@@ -2406,7 +2406,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.storageVoicemail" to "Enregistrements de boîte vocale",
         "settingsMore.storageOther" to "Autres fichiers",
         "settingsMore.storedFree" to
-            "{size} stockés. Gratuit sur tous les forfaits, sans plafond.",
+            "{size} stockés. Gratuit sur tous les forfaits.",
         "settingsMore.details" to "Détails",
         "settingsMore.detailsBlurb" to
             "Les chiffres bruts, mois par mois, si vous les voulez.",

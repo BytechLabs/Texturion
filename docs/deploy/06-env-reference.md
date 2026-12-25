@@ -125,6 +125,10 @@ Cloudflare account** — change it if it collides with another Worker's limiter.
 |---------|:--:|--------|----------|--------|
 | `SEND_RATE_LIMITER` | `"1001"` | `limit: 10` / `period: 10`s | `company_id` | The per-company outbound-send choke point (≡ the SPEC's 1 msg/s average with sub-10s bursts). `wrangler.jsonc:33-37`, `env.ts:83`. |
 | `VERIFY_RATE_LIMITER` | `"1002"` | `limit: 3` / `period: 60`s | target number | The keep-your-number ownership-verification endpoints (`routes/text-enablement.ts`): requesting a code makes Telnyx SMS/CALL the target number the company has not yet proven it owns, and the verify endpoint accepts code guesses — so both are bounded per target number (3/min caps call/SMS-bombing and code brute-force). `wrangler.jsonc:48-51`, `env.ts:93`. |
+| `ATTACHMENT_UPLOAD_MEMBER_RATE_LIMITER` | `"1301"` | `limit: 40` / `period: 60`s | workspace and member | Adding files to notes, comments and tasks. |
+| `ATTACHMENT_UPLOAD_RATE_LIMITER` | `"1302"` | `limit: 120` / `period: 60`s | workspace | The same, for the whole workspace. |
+| `CONTACT_EXPORT_MEMBER_RATE_LIMITER` | `"1303"` | `limit: 3` / `period: 60`s | workspace and member | `GET /v1/contacts/export`. |
+| `CONTACT_EXPORT_RATE_LIMITER` | `"1304"` | `limit: 6` / `period: 60`s | workspace | The same, for the whole workspace. |
 
 ---
 
