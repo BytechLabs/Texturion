@@ -180,7 +180,7 @@ internal fun ContactPanelSheet(
                     CopyablePhoneNumber(
                         number = detail.contact.phone_e164,
                         label = if (contact?.opted_out == true) {
-                            "${formatPhone(detail.contact.phone_e164)} · " +
+                            "${formatPhone(detail.contact.phone_e164)}, " +
                                 t("thread.optedOut")
                         } else {
                             formatPhone(detail.contact.phone_e164)
@@ -369,7 +369,7 @@ private fun PreferencesSection(
     } else {
         null
     }
-    val summary = listOfNotNull(languageLabel, sourceName).joinToString(" · ")
+    val summary = listOfNotNull(languageLabel, sourceName).joinToString(", ")
 
     fun chooseLanguage(next: String?) {
         saving = true

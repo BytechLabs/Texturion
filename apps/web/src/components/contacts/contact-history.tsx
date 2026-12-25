@@ -260,7 +260,7 @@ function FilesList({ conversationId }: { conversationId: string | null }) {
                   {fileLabel(item)}
                 </span>
                 <span className="block text-xs text-app-muted-2">
-                  {size ? `${size} · ` : ""}
+                  {size ? `${size}, ` : ""}
                   <Timestamp at={item.created_at} style="long" />
                 </span>
               </span>

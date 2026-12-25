@@ -240,7 +240,7 @@ enum ShellStrings {
             "shell.youUnread": "You, {count} unread notifications",
 
             // ── The You sheet ─────────────────────────────────────────────────
-            "shell.identityLine": "{name} · {role}",
+            "shell.identityLine": "{name}, {role}",
             "shell.theme": "Theme",
             "shell.notifications": "Notifications",
             "shell.settings": "Settings",
@@ -283,7 +283,7 @@ enum ShellStrings {
             "shell.updateBlockAction": "Update Loonext",
             "shell.updateVersion": "You are on {version}",
             "shell.updateUnknownVersion": "an unknown version",
-            "shell.updateMinimum": " · {version} or newer is required",
+            "shell.updateMinimum": ", {version} or newer is required",
 
             // ── Handing this phone to the next person (#330) ────────────────
             "shell.handOverAction": "Hand this phone to someone else",
@@ -709,7 +709,7 @@ enum ShellStrings {
             "shell.you": "Vous",
             "shell.youUnread": "Vous, {count} notifications non lues",
 
-            "shell.identityLine": "{name} · {role}",
+            "shell.identityLine": "{name}, {role}",
             "shell.theme": "Thème",
             "shell.notifications": "Notifications",
             "shell.settings": "Paramètres",
@@ -752,7 +752,7 @@ enum ShellStrings {
             "shell.updateBlockAction": "Mettre à jour Loonext",
             "shell.updateVersion": "Vous utilisez {version}",
             "shell.updateUnknownVersion": "une version inconnue",
-            "shell.updateMinimum": " · {version} ou plus récente est requise",
+            "shell.updateMinimum": ", {version} ou plus récente est requise",
 
             "shell.handOverAction": "Confier ce téléphone à quelqu'un d'autre",
             "shell.handOverTitle": "Confier ce téléphone ?",

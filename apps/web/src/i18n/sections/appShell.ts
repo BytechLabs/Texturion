@@ -270,7 +270,7 @@ export const appShellEn = {
     "need it.",
 
   // ── Settings › Signed-in devices ──────────────────────────────────────────
-  devicesTitle: "Signed-in devices",
+  devicesTitle: "Devices",
   devicesMineTitle: "Your devices",
   devicesMineLoading: "Loading your devices",
   devicesNoneSignedIn: "No devices to show.",
@@ -533,7 +533,7 @@ export const appShellEn = {
   templateCategoryPlaceholder: "Quoting",
   templateMessageLabel: "Message",
   templateMessagePlaceholder: "On our way. See you in about 20 minutes.",
-  templateSegmentCount: "{characters} characters · {segments} {unit} per send",
+  templateSegmentCount: "{characters} characters, {segments} {unit} per send",
   templateSegmentOne: "segment",
   templateSegmentMany: "segments",
   templateVariablesHeading: "Variables: tap to insert",
@@ -946,7 +946,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "travail. Demandez au propriétaire si vous en avez besoin.",
 
   // ── Paramètres › Appareils connectés ──────────────────────────────────────
-  devicesTitle: "Appareils connectés",
+  devicesTitle: "Appareils",
   devicesMineTitle: "Vos appareils",
   devicesMineLoading: "Chargement de vos appareils",
   devicesNoneSignedIn: "Aucun appareil à afficher.",
@@ -1214,7 +1214,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   templateCategoryPlaceholder: "Devis",
   templateMessageLabel: "Message",
   templateMessagePlaceholder: "En route. On arrive dans une vingtaine de minutes.",
-  templateSegmentCount: "{characters} caractères · {segments} {unit} par envoi",
+  templateSegmentCount: "{characters} caractères, {segments} {unit} par envoi",
   templateSegmentOne: "segment",
   templateSegmentMany: "segments",
   templateVariablesHeading: "Variables : touchez pour insérer",

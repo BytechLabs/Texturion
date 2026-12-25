@@ -844,7 +844,7 @@ private val CALLING_FR = mapOf(
  */
 private val HELD_EN = mapOf(
     "settings.heldThisNumber" to "This number",
-    "settings.heldBringBackPriced" to "Bring it back · {price}",
+    "settings.heldBringBackPriced" to "Bring it back for {price}",
     "settings.heldBringBack" to "Bring it back",
     "settings.heldBringBackTitle" to "Bring {number} back?",
     "settings.heldBringBackBody" to
@@ -857,7 +857,7 @@ private val HELD_EN = mapOf(
 
 private val HELD_FR = mapOf(
     "settings.heldThisNumber" to "Ce numéro",
-    "settings.heldBringBackPriced" to "Le réactiver · {price}",
+    "settings.heldBringBackPriced" to "Le réactiver pour {price}",
     "settings.heldBringBack" to "Le réactiver",
     "settings.heldBringBackTitle" to "Réactiver {number} ?",
     "settings.heldBringBackBody" to
@@ -1239,7 +1239,7 @@ private val BILLING_EN = mapOf(
 
     "settings.modulesTitle" to "Add-ons",
     "settings.modulesIntro" to "Optional extras billed with your plan.",
-    "settings.moduleRow" to "{name} · {price}/mo",
+    "settings.moduleRow" to "{name}, {price}/mo",
     "settings.moduleAddTitle" to "Add {name}?",
     "settings.moduleAddBody" to
         "{price}/mo is added to your plan. You're charged a prorated amount for the " +
@@ -1581,7 +1581,7 @@ private val BILLING_FR = mapOf(
 
     "settings.modulesTitle" to "Modules complémentaires",
     "settings.modulesIntro" to "Extras facultatifs facturés avec votre forfait.",
-    "settings.moduleRow" to "{name} · {price}/mois",
+    "settings.moduleRow" to "{name}, {price}/mois",
     "settings.moduleAddTitle" to "Ajouter {name} ?",
     "settings.moduleAddBody" to
         "{price}/mois s'ajoute à votre forfait. Vous êtes facturé aujourd'hui un " +

@@ -121,14 +121,14 @@ export function callOutcomeLabel(
 ): string {
   const outbound = call.direction === "outbound";
   const dur = call.forward_seconds > 0
-    ? ` · ${formatCallDuration(call.forward_seconds, t)}`
+    ? `, ${formatCallDuration(call.forward_seconds, t)}`
     : "";
   const actor = call.answered_by_name ?? null;
   // Where the call went explains a call nobody answered better than how it
   // ended: "After hours, nobody on call" over "The caller hung up".
   const reason =
     callRoutingReason(call.routing ?? null, t) ?? callEndReason(call.ended_reason, t);
-  const why = reason ? ` · ${reason}` : "";
+  const why = reason ? `. ${reason}` : "";
   switch (call.outcome) {
     case "missed": {
       return `${outbound ? t("misc.callNoAnswer") : t("misc.callMissed")}${why}`;

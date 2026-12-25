@@ -550,7 +550,7 @@ enum ContactsTasksStrings {
             "contactsTasks.andMore": "…and {count} more.",
             "contactsTasks.nothingWasImported": "Nothing was imported",
             "contactsTasks.noContactsAddedOrChanged":
-                " · no contacts were added or changed",
+                ", no contacts were added or changed",
             "contactsTasks.contactsExported": "Contacts exported.",
             "contactsTasks.tasksExported": "Tasks exported.",
             "contactsTasks.exportFailed": "The export didn't go through. Try again.",
@@ -698,7 +698,7 @@ enum ContactsTasksStrings {
                 "No calls yet. When customers call your number, they land here.",
             "contactsTasks.dialANumber": "Dial a number",
             "contactsTasks.readyToRing": "Ready to ring",
-            "contactsTasks.offlineRetry": "Offline · retry",
+            "contactsTasks.offlineRetry": "Offline. Tap to retry.",
             "contactsTasks.connecting": "Connecting…",
             "contactsTasks.ongoing": "Ongoing",
             "contactsTasks.decline": "Decline",
@@ -710,7 +710,7 @@ enum ContactsTasksStrings {
             "contactsTasks.phaseActive": "On a call",
             "contactsTasks.phaseOnHold": "On hold",
             "contactsTasks.phaseEnded": "Call ended",
-            "contactsTasks.timerOnHold": "{timer} · {count} on hold",
+            "contactsTasks.timerOnHold": "{timer}, {count} on hold",
             // The iOS Settings app, which is not where Android sends anybody —
             // hence a key of its own rather than Android's `micNeeded`.
             "contactsTasks.micNeededToAnswer":
@@ -1386,7 +1386,7 @@ enum ContactsTasksStrings {
             "contactsTasks.andMore": "…et {count} de plus.",
             "contactsTasks.nothingWasImported": "Rien n'a été importé",
             "contactsTasks.noContactsAddedOrChanged":
-                " · aucun client n'a été ajouté ni modifié",
+                ", aucun client n'a été ajouté ni modifié",
             "contactsTasks.contactsExported": "Clients exportés.",
             "contactsTasks.tasksExported": "Tâches exportées.",
             "contactsTasks.exportFailed": "L'exportation n'a pas abouti. Réessayez.",
@@ -1537,7 +1537,7 @@ enum ContactsTasksStrings {
                 + "les appels arrivent ici.",
             "contactsTasks.dialANumber": "Composer un numéro",
             "contactsTasks.readyToRing": "Prêt à sonner",
-            "contactsTasks.offlineRetry": "Hors ligne · réessayer",
+            "contactsTasks.offlineRetry": "Hors ligne. Touchez pour réessayer.",
             "contactsTasks.connecting": "Connexion…",
             "contactsTasks.ongoing": "En cours",
             "contactsTasks.decline": "Refuser",
@@ -1549,7 +1549,7 @@ enum ContactsTasksStrings {
             "contactsTasks.phaseActive": "En appel",
             "contactsTasks.phaseOnHold": "En attente",
             "contactsTasks.phaseEnded": "Appel terminé",
-            "contactsTasks.timerOnHold": "{timer} · {count} en attente",
+            "contactsTasks.timerOnHold": "{timer}, {count} en attente",
             "contactsTasks.micNeededToAnswer":
                 "Loonext a besoin du microphone pour répondre aux appels. "
                 + "Autorisez-le dans Réglages › Loonext.",

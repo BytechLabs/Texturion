@@ -106,8 +106,17 @@ enum BrandColor {
     /// `foregroundStyle` call sites. #320: the canvas value 0x777777 is 4.04:1
     /// on the canvas ground and 4.41:1 on paper, i.e. under AA on the two
     /// surfaces it is used on most. 0x666666 is the same hue one step down:
-    /// 5.15:1 worst case. Dark is unchanged (7.89:1 worst).
-    static let olive = adaptive(light: 0x666666, dark: 0xA3E635)
+    /// 5.15:1 worst case. Dark is a grey too (8.35:1): lime is a fill, never a
+    /// label or an icon (D100).
+    static let olive = adaptive(light: 0x666666, dark: 0xCACACA)
+
+    /// The accent as a shape: switches, sliders, progress bars, rings, bars,
+    /// small dots and the wordmark's second o. Never text or an icon.
+    static let accentMark = adaptive(light: 0x666666, dark: 0xA3E635)
+
+    /// The Done swipe. iOS draws its label in white on every theme, so the fill
+    /// under it is the same in both: 5.74:1.
+    static let swipeDone = Color(hex: 0x666666)
 
     /// Lime highlight fill (Answer button, selected states).
     static let lime = adaptive(light: 0x84CC16, dark: 0xA3E635)
