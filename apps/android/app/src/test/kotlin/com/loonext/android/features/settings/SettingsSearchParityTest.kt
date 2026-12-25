@@ -28,6 +28,7 @@ class SettingsSearchParityTest {
         val page: String? = null,
         val en: List<String>,
         val fr: List<String>,
+        val only: String? = null,
     )
 
     @Serializable
@@ -65,6 +66,7 @@ class SettingsSearchParityTest {
             assertEquals(shared.page, here.page)
             assertEquals("${shared.id} en", shared.en, here.en)
             assertEquals("${shared.id} fr", shared.fr, here.fr)
+            assertEquals("${shared.id} only", shared.only, here.only)
         }
     }
 
@@ -97,6 +99,25 @@ class SettingsSearchParityTest {
         assertTrue(searchPhoneSettings("leave", "en", "member").any { it.entry.anchor == "leave-workspace" })
         // An owner finds the workspace one.
         assertTrue(searchPhoneSettings("time zone", "en", "owner").any { it.entry.id == "workspace:time-zone" })
+    }
+
+    @Test
+    fun `the lock and mobile data are found, and what only the website has is not`() {
+        for (word in listOf("lock", "face id", "fingerprint")) {
+            assertTrue(word, searchPhoneSettings(word, "en", "member").any { it.entry.anchor == "app-lock" })
+        }
+        assertTrue(searchPhoneSettings("mobile data", "en", "member").any { it.entry.anchor == "mobile-data" })
+        assertTrue(searchPhoneSettings("keyboard shortcuts", "en", "owner").isEmpty())
+    }
+
+    /** Every setting only the phones have is on a row the search can scroll to. */
+    @Test
+    fun `a phone-only setting has its row`() {
+        val section = File("src/main/kotlin/com/loonext/android/features/settings/DevicesSection.kt")
+            .takeIf { it.exists() } ?: File("app/src/main/kotlin/com/loonext/android/features/settings/DevicesSection.kt")
+        for (entry in SETTINGS_INDEX.filter { it.only == "phone" }) {
+            assertTrue(entry.id, section.readText().contains("anchor = \"${entry.anchor}\""))
+        }
     }
 
     @Test

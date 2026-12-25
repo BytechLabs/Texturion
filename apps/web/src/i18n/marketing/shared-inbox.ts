@@ -257,7 +257,7 @@ export const sharedInboxFr: Translated<typeof sharedInboxEn> = {
   listQuoteSent: "Soumission envoyée",
   listGateSnippet: "Le code de la barrière est 4482, le chien est gentil",
   listDoneSnippet: "Vous : C'est terminé, vous pouvez faire fonctionner la laveuse.",
-  listAssignTo: "Attribuer à",
+  listAssignTo: "Assigner à",
   listFilterAll: "Tous",
   listDueTue: "mar.",
   listFilterOpen: "Ouvert",

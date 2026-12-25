@@ -57,7 +57,7 @@ fun WhileYouWait(
     // Only while the wait is genuinely on the carriers. A workspace we are
     // waiting ON gets nothing here — pointing it at setup work would point
     // away from the thing actually blocking it.
-    if (company == null || !isWaitingOnRegistration(brand, campaign)) return
+    if (company == null || company.needs_you != null || !isWaitingOnRegistration(brand, campaign)) return
 
     val progress = registrationProgress(brand, campaign, LocalAppLocale.current)
 

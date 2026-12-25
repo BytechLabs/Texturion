@@ -45,7 +45,7 @@ afterEach(cleanup);
 
 it.each([
   { locale: "en", name: "Conversation with Dana, urgent, unread, pinned, muted, assigned to Sam, spam, tagged Heating" },
-  { locale: "fr-CA", name: "Conversation avec Dana, urgente, non lue, épinglée, en sourdine, assignée à Sam, indésirable, étiquetée Heating" },
+  { locale: "fr-CA", name: "Conversation avec Dana, urgente, non lue, épinglée, en sourdine, assignée à Sam, pourriel, étiquetée Heating" },
 ])("announces the row's visible state in $locale", ({ locale, name }) => {
   render(
     <QueryClientProvider client={new QueryClient()}>

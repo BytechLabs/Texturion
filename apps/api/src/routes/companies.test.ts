@@ -659,6 +659,29 @@ describe("GET /v1/company", () => {
     expect(body.numbers.map((n) => n.id)).toEqual([VISIBLE]);
   });
 
+  it.each([
+    ["owner", { kind: "transfer_rejected", number: "+14165550111" }],
+    ["member", null],
+  ] as const)("tells the %s what their number waits on: %o", async (role, needsYou) => {
+    const sb = stubWithRole(role);
+    sb.on("GET", "/rest/v1/companies", () => [
+      { id: COMPANY_ID, country: "CA", us_texting_enabled: false, subscription_status: "active" },
+    ]);
+    sb.on("GET", "/rest/v1/phone_numbers", () => [
+      { id: "n", number_e164: null, source: "ported", status: "provisioning" },
+    ]);
+    sb.on("GET", "/rest/v1/messaging_registrations", () => []);
+    sb.on("GET", "/rest/v1/company_modules", () => []);
+    sb.on("POST", "/rest/v1/rpc/member_number_levels", () => []);
+    sb.on("GET", "/rest/v1/port_requests", () => [{ phone_e164: "+14165550111", status: "exception" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/company", { companyId: COMPANY_ID });
+    await expect(res.json()).resolves.toMatchObject({ needs_you: needsYou });
+    // Nobody else's phone asks for it.
+    expect(sb.find("GET", "/rest/v1/port_requests")).toHaveLength(needsYou ? 1 : 0);
+  });
+
   it("selects cancel_at_period_end (and only customer-safe columns) for the view", async () => {
     // #515: the caller is an OWNER here on purpose. The column is still
     // SELECTED for everybody — the redaction happens in the projection, not the

@@ -12,6 +12,7 @@ import {
 
 import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
+import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
 import {
   DropdownMenu,
@@ -29,9 +30,9 @@ import type { BulkSelection } from '@/lib/inbox/bulk-selection';
 /**
  * #275 — the selection bar over the inbox list.
  *
- * Appears only when something is selected, and replaces nothing: it sits above
- * the list so the rows stay where they were, because a bar that displaces the
- * list makes the row you just ticked jump out from under the pointer.
+ * Appears only when something is selected, and replaces nothing: the shared
+ * `SelectionBar` puts it at the foot of the list, because a bar that displaces
+ * the list makes the row you just ticked jump out from under the pointer.
  *
  * DESIGN NOTES, and the one that matters is the second.
  *
@@ -100,12 +101,7 @@ export function BulkBar({
     !loadedIds.every((id) => selection.ids.has(id));
 
   return (
-    <div
-      // aria-live so a screen reader hears the count change as rows are ticked —
-      // the bar is the only place the size of the selection is stated.
-      aria-live="polite"
-      className="flex flex-wrap items-center gap-2 border-b border-app-line bg-app-hover px-3.5 py-2.5"
-    >
+    <SelectionBar className="mx-2.5 mb-2">
       <Button
         type="button"
         variant="ghost"
@@ -230,6 +226,6 @@ export function BulkBar({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
+    </SelectionBar>
   );
 }
