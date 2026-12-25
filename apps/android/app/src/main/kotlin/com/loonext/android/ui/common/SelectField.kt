@@ -158,7 +158,8 @@ internal fun SelectTrigger(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text,
-                maxLines = 1,
+                // A second line, so large text in French is not cut off.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = fillWidth).copyPhoneNumberOnHold(copyValue, onClick),
             )

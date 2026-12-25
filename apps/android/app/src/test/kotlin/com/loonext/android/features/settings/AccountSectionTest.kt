@@ -33,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -60,7 +61,10 @@ class AccountSectionTest {
     }
 
     @After
-    fun tearDown() = runBlocking { server.graph.prefs.setUiLocale(null) }
+    fun tearDown() = runBlocking {
+        server.graph.prefs.setUiLocale(null)
+        server.graph.prefs.setTheme("system")
+    }
 
     private fun open(
         role: String = MemberRole.MEMBER,
@@ -147,6 +151,20 @@ class AccountSectionTest {
         waitFor("the language") { count("Français (Canada)") == 1 && count("Same as this phone") == 0 }
         assertEquals(listOf("""PATCH /v1/me {"locale":"fr-CA"}"""), server.sent.toList())
         assertEquals(MessageLocale.FR_CA, runBlocking { server.graph.prefs.uiLocale.first() })
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h800dp")
+    fun `in large text the theme is a list, so no choice is cut off`() {
+        RuntimeEnvironment.setFontScale(2f)
+        try {
+            open()
+            field("Theme: System").performScrollTo().performClick()
+            compose.onNodeWithText("Dark").performClick()
+            waitFor("the chosen theme") { buttons("Theme: Dark") == 1 }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+        }
     }
 
     @Test

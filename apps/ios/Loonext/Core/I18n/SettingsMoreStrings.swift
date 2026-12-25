@@ -1384,7 +1384,7 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
     "settingsMore.saveRecoveryCodes": "Save your recovery codes",
     "settingsMore.saveRecoveryCodesBody":
         "This is the only time you will see these. If you lose your phone, "
-        + "one of these codes is how you get back in — without them, getting "
+        + "one of these codes gets you back in. Without them, getting "
         + "back into your business number takes us weeks.",
     "settingsMore.savedThem": "I've saved them",
     "settingsMore.sixDigitCode": "Six-digit code",
@@ -1459,7 +1459,7 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.saveRecoveryCodes": "Enregistrez vos codes de récupération",
     "settingsMore.saveRecoveryCodesBody":
         "C'est la seule fois où vous les verrez. Si vous perdez votre "
-        + "téléphone, l'un de ces codes est votre moyen de revenir — sans "
+        + "téléphone, un de ces codes vous permet de revenir. Sans "
         + "eux, récupérer l'accès à votre ligne d'affaires nous prend des "
         + "semaines.",
     "settingsMore.savedThem": "Je les ai enregistrés",

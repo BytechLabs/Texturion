@@ -918,7 +918,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.saveRecoveryCodes" to "Save your recovery codes",
         "settingsMore.saveRecoveryCodesBody" to
             "This is the only time you will see these. If you lose your phone, one " +
-            "of these codes is how you get back in — without them, getting back into " +
+            "of these codes gets you back in. Without them, getting back into " +
             "your business number takes us weeks.",
         "settingsMore.savedThem" to "I've saved them",
         "settingsMore.twoFactorOn" to "Two-factor authentication is on.",
@@ -2203,7 +2203,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.saveRecoveryCodes" to "Enregistrez vos codes de récupération",
         "settingsMore.saveRecoveryCodesBody" to
             "C'est la seule fois où vous les verrez. Si vous perdez votre " +
-            "téléphone, l'un de ces codes est votre moyen de revenir — sans eux, " +
+            "téléphone, un de ces codes vous permet de revenir. Sans eux, " +
             "récupérer l'accès à votre ligne d'affaires nous prend des semaines.",
         "settingsMore.savedThem" to "Je les ai enregistrés",
         "settingsMore.twoFactorOn" to "L'authentification à deux facteurs est active.",

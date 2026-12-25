@@ -205,7 +205,7 @@ internal fun SettingRow(
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
@@ -229,7 +229,7 @@ internal fun ButtonFlow(modifier: Modifier = Modifier, content: @Composable () -
     FlowRow(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }
 

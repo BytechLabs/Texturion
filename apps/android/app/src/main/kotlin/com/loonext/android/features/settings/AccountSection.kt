@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -182,18 +183,34 @@ private fun ThemeSetting(scope: SettingsScope) {
     val theme by scope.graph.prefs.theme.collectAsState(initial = "system")
     val coroutines = rememberCoroutineScope()
 
-    LabelAndHint(t("account.theme"))
-    SegmentedControl(
-        segments = listOf(
-            Segment("system", t("account.themeSystem")),
-            Segment("light", t("account.themeLight")),
-            Segment("dark", t("account.themeDark")),
-        ),
-        selected = theme,
-        onSelect = { value -> coroutines.launch { scope.graph.prefs.setTheme(value) } },
-        fill = true,
-        labelPadding = 4.dp,
+    val themes = listOf(
+        "system" to t("account.themeSystem"),
+        "light" to t("account.themeLight"),
+        "dark" to t("account.themeDark"),
     )
+    fun choose(value: String) {
+        coroutines.launch { scope.graph.prefs.setTheme(value) }
+    }
+
+    LabelAndHint(t("account.theme"))
+    // Three words don't fit side by side in large text on a narrow phone.
+    if (LocalDensity.current.fontScale > 1.3f) {
+        SelectField(
+            options = themes.map { (value, label) -> SelectOption(value, label) },
+            selected = theme,
+            onSelect = ::choose,
+            label = t("account.theme"),
+            fillWidth = true,
+        )
+    } else {
+        SegmentedControl(
+            segments = themes.map { (value, label) -> Segment(value, label) },
+            selected = theme,
+            onSelect = ::choose,
+            fill = true,
+            labelPadding = 4.dp,
+        )
+    }
 }
 
 /** Only one form is open at a time, so there is only one filled button. */

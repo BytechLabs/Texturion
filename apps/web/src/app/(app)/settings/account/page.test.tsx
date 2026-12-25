@@ -161,7 +161,7 @@ describe("signing in", () => {
     open();
     await appears(() => button("Try again"));
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await appears(() => screen.queryByText("sam@example.test"));
+    await waitFor(() => expect(screen.queryByText("sam@example.test")).not.toBeNull());
   });
 });
 

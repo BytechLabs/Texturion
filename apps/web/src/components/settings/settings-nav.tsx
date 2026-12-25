@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Bell, Building2, ChevronRight, Clock, CreditCard, Gauge, HandCoins, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, PhoneMissed, Plug, ScrollText, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { Ban, Bell, Building2, ChevronRight, Clock, CreditCard, Gauge, HandCoins, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, PhoneMissed, Plug, ScrollText, UserRound, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Link from "next/link";
 import { usePathname } from "next/navigation";
