@@ -346,7 +346,7 @@ class AppGraph(
         val (title, body) = when (row.kind) {
             QueuedKind.TEXT -> "thread.outboxNotSent" to "thread.outboxNoticeBody"
             QueuedKind.NOTE -> "thread.outboxNoteNotSaved" to "thread.outboxNoteNoticeBody"
-            QueuedKind.DONE -> "thread.outboxTickNotSaved" to "thread.outboxTickNoticeBody"
+            QueuedKind.DONE, QueuedKind.CHECKLIST -> "thread.outboxTickNotSaved" to "thread.outboxTickNoticeBody"
         }
         runCatching {
             postPushNotification(app, PushContent(

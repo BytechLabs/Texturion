@@ -195,6 +195,8 @@ export const apiRefusalsEn = {
   contactImportInvalidCustomFields: "Custom fields must be a JSON object of text values.",
   contactImportTooManyOtherNumbers: "Row {row} exceeds {limit} other phone numbers.",
   noActiveSendingNumber: "There is no active number available to send from.",
+  checklistLineGone: "Somebody took that off the checklist.",
+  checklistFull: "A checklist can have up to 50 items.",
 } as const;
 
 export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
@@ -392,4 +394,6 @@ export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
   contactImportInvalidCustomFields: "Les champs personnalisés doivent être dans un objet JSON contenant des valeurs textuelles.",
   contactImportTooManyOtherNumbers: "La ligne {row} contient plus de {limit} autres numéros de téléphone.",
   noActiveSendingNumber: "Il n’y a aucun numéro actif pour envoyer ce texto.",
+  checklistLineGone: "Quelqu’un a retiré cet élément de la liste.",
+  checklistFull: "Une liste peut avoir jusqu’à 50 éléments.",
 };

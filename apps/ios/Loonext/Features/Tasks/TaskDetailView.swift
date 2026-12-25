@@ -21,6 +21,8 @@ struct TaskDetailView: View {
     @State private var linkRelation = TaskRelation.blockedBy
     /// Set when a note is posted, until the list has it and scrolls to it.
     @State private var isAwaitingPosted = false
+    /// The first line of a checklist is being written.
+    @State private var startsChecklist = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
@@ -139,6 +141,7 @@ struct TaskDetailView: View {
                             ReferenceChipRow(text: task.description).padding(.leading, 34)
                         }
                     }
+                    checklist(task)
                     if !task.isHidden { story(task) }
                 }
                 .padding(.horizontal, 18)
@@ -239,6 +242,7 @@ struct TaskDetailView: View {
             actions.openCustomer = { AppRouter.shared.openContactId = contactId }
         }
         guard !task.isHidden else { return actions }
+        if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         let booking = task.booking
         if booking != nil || !task.done {
@@ -256,6 +260,24 @@ struct TaskDetailView: View {
             actions.openConversation = { onOpenConversation(conversationId, nil) }
         }
         return actions
+    }
+
+    // MARK: - Checklist
+
+    private func hasChecklist(_ task: TaskDetail) -> Bool {
+        startsChecklist || !task.checklistLines.isEmpty
+    }
+
+    @ViewBuilder
+    private func checklist(_ task: TaskDetail) -> some View {
+        if hasChecklist(task) {
+            TaskChecklist(
+                lines: task.checklistLines,
+                isReadOnly: task.isHidden,
+                onChange: { model.changeChecklist($0) },
+                onRemove: { model.removeLine($0) }
+            )
+        }
     }
 
     // MARK: - Where it came from and what happened

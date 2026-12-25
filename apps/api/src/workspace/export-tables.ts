@@ -71,7 +71,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
       "assigned_user_id,created_by_user_id,priority,due_at,done_at,done_by_user_id," +
       "confirmed_at,confirmed_by,series_id,occurrence_no,occurrence_on,reminders_off," +
       "addr_street,addr_unit,addr_city,addr_state,addr_postal_code,addr_country," +
-      "creation_origin,created_at,updated_at,due_on,dispatch_estimate,dispatch_windows",
+      "creation_origin,created_at,updated_at,due_on,dispatch_estimate,dispatch_windows,checklist",
     liveOnly: true,
   },
   {
@@ -106,7 +106,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
       "id,contact_id,conversation_id,title,description,assigned_user_id,assignee_ids,priority," +
       "addr_street,addr_unit,addr_city,addr_state,addr_postal_code,addr_country," +
       "kind,every,unit,weekdays,month_day,nth,nth_weekday,anchor_on,due_time,time_zone," +
-      "ends_kind,ends_after,ends_on,paused,stopped_at,created_at,updated_at",
+      "ends_kind,ends_after,ends_on,paused,stopped_at,created_at,updated_at,checklist",
   },
   {
     table: "calls",

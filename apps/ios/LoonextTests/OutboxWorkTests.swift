@@ -134,6 +134,23 @@ final class OutboxWorkTests: XCTestCase {
         XCTAssertTrue(store.all().isEmpty)
     }
 
+    func testAChecklistChangedWithNoSignalGoesInOrderWhenThereIsOne() async throws {
+        await server.set { _, _ in .dropped }
+        let line = ChecklistLine(id: "l1", text: "Mop")
+        try await outbox.changeChecklist(companyId: "c1", taskId: "t1", change: ChecklistChange(add: [line]))
+        try await outbox.changeChecklist(companyId: "c1", taskId: "t1", change: ChecklistChange(id: "l1", done: true))
+        try await outbox.changeChecklist(companyId: "c1", taskId: "t1", change: ChecklistChange(remove: "l1"))
+        XCTAssertEqual(store.savedTicks(of: "u1").compactMap(\.checklist).count, 3)
+
+        await server.set { _, _ in .ok }
+        await outbox.flush(.checklist)
+        let sent = await server.seen
+        let list = "/v1/tasks/t1/checklist"
+        XCTAssertEqual(sent.map(\.path), [list, "\(list)/l1", "\(list)/l1"])
+        XCTAssertEqual(sent[1].body, #"{"done":true}"#)
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
     func testOnlyTheLastAnswerForATaskIsSent() async throws {
         await server.set { _, _ in .dropped }
         try await outbox.setTaskDone(companyId: "c1", taskId: "t1", messageId: nil, done: true)
@@ -203,6 +220,23 @@ final class OutboxWorkTests: XCTestCase {
         try FileManager.default.removeItem(at: XCTUnwrap(picked.first?.file))
         let row = try XCTUnwrap(store.all().first)
         XCTAssertEqual(store.readMedia(row.localId, try XCTUnwrap(row.media.first)), Data("site.jpg".utf8))
+    }
+
+    func testAChecklistInBothThemes() async throws {
+        let lines = [
+            ChecklistLine(id: "l1", text: "Shut off the water", done: true),
+            ChecklistLine(id: "l2", text: "Swap the valve under the kitchen sink and check it for drips"),
+            ChecklistLine(id: "l3", text: "Take the old one away"),
+        ]
+        try await keepPictures("a checklist on a task", height: 360) { _ in
+            VStack(alignment: .leading, spacing: 24) {
+                TaskChecklist(lines: lines, isReadOnly: false, onChange: { _ in }, onRemove: { _ in })
+                ChecklistProgress(lines: lines).font(.golos(13))
+                Spacer()
+            }
+            .padding(16)
+            .background(BrandColor.canvas)
+        }
     }
 
     func testWaitingNotesInBothThemes() async throws {

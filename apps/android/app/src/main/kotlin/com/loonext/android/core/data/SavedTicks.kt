@@ -1,5 +1,7 @@
 package com.loonext.android.core.data
 
+import com.loonext.android.core.model.ChecklistChange
+import com.loonext.android.core.model.ChecklistLine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -7,10 +9,18 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.intOrNull
 
-/** D224: a tick this phone has made and the server has not heard about. */
-data class SavedTick(val taskId: String?, val messageId: String?, val done: Boolean, val at: String)
+/** D224: a tick this phone has made and the server has not heard about. With [checklist], a change to that instead. */
+data class SavedTick(
+    val taskId: String?,
+    val messageId: String?,
+    val done: Boolean,
+    val at: String,
+    val checklist: ChecklistChange? = null,
+)
 
 /**
  * [body] with [ticks] in it. Everything the app reads goes through here, so a task stays ticked
@@ -20,10 +30,10 @@ internal fun showSavedTicks(body: String, query: Map<String, String?>, ticks: Li
     val here = ticks.filter { tick -> listOfNotNull(tick.taskId, tick.messageId).any { it in body } }
     if (here.isEmpty()) return body
     val json = runCatching { Json.parseToJsonElement(body) }.getOrNull() ?: return body
-    return Shown(here, query["status"]).element(json).toString()
+    return Shown(here.filter { it.checklist == null }, here.filter { it.checklist != null }, query["status"]).element(json).toString()
 }
 
-private class Shown(private val ticks: List<SavedTick>, private val status: String?) {
+private class Shown(private val ticks: List<SavedTick>, private val lists: List<SavedTick>, private val status: String?) {
     fun element(value: JsonElement): JsonElement = when (value) {
         is JsonArray -> JsonArray(value.filterNot(::leaves).map(::element))
         is JsonObject -> record(value)
@@ -52,6 +62,14 @@ private class Shown(private val ticks: List<SavedTick>, private val status: Stri
             } else {
                 fields["done_at"] = if (tick.done) JsonPrimitive(tick.at) else JsonNull
             }
+        }
+        val changes = lists.filter { it.taskId != null && it.taskId == value.text("id") }
+        val list = value["checklist"]
+        if (changes.isNotEmpty() && list != null) {
+            val lines = changes.fold(Json.decodeFromJsonElement<List<ChecklistLine>>(list)) { now, change ->
+                change.checklist?.applyTo(now) ?: now
+            }
+            fields["checklist"] = Json.encodeToJsonElement(lines)
         }
         return forYou(fields)
     }

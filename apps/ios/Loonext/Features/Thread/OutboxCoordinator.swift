@@ -25,6 +25,9 @@ final class OutboxCoordinator {
     private lazy var tickFlusher = flusher(agesOut: false) { [weak self] row in
         await self?.sendTick(row) ?? .unreachable("")
     }
+    private lazy var checklistFlusher = flusher(agesOut: false) { [weak self] row in
+        await self?.sendChecklist(row) ?? .unreachable("")
+    }
     private lazy var noteFlusher = flusher(agesOut: false) { [weak self] row in
         await self?.sendNote(row) ?? .unreachable("")
     }
@@ -46,7 +49,7 @@ final class OutboxCoordinator {
 
     /// What goes by itself once it is written. A tick is sent where it is made.
     var pendingIds: Set<String> {
-        Set(store.all().filter { !$0.blocked && $0.what != .done }.map(\.localId))
+        Set(store.all().filter { !$0.blocked && $0.what != .done && $0.what != .checklist }.map(\.localId))
     }
 
     /// Something was done with no signal, and is waiting for one.
@@ -69,6 +72,7 @@ final class OutboxCoordinator {
         case .text: textFlusher
         case .note: noteFlusher
         case .done: tickFlusher
+        case .checklist: checklistFlusher
         }
     }
 
@@ -153,15 +157,46 @@ final class OutboxCoordinator {
         row.done = done
         // Only the last answer counts.
         for old in store.all() where old.what == .done && isSameTask(old, row) { store.remove(old.localId) }
-        watched.insert(row.localId)
-        defer { watched.remove(row.localId) }
-        guard owner != nil, store.put(row) else {
+        guard try await sendNow(row) else {
             return try await tasks.setTaskDone(
                 companyId: companyId, taskId: taskId, messageId: messageId, done: done, expectedUserId: owner
             )
         }
-        await flush(.done)
+    }
+
+    /// D234: one change to a task's checklist, kept for later the way a tick is.
+    func changeChecklist(companyId: String, taskId: String, change: ChecklistChange) async throws {
+        let owner = sessionStore.current()?.userId
+        // Two changes in one second still go in order.
+        let clock = ISO8601DateFormatter()
+        clock.formatOptions.insert(.withFractionalSeconds)
+        var row = QueuedSend(
+            localId: UUID().uuidString,
+            companyId: companyId,
+            conversationId: "",
+            body: "",
+            createdAt: clock.string(from: Date()),
+            ownerUserId: owner
+        )
+        row.kind = .checklist
+        row.taskId = taskId
+        row.checklist = change
+        guard try await sendNow(row) else {
+            return try await tasks.changeChecklist(
+                companyId: companyId, taskId: taskId, change: change, expectedUserId: owner
+            )
+        }
+    }
+
+    /// Keeps a row, tries it, and throws what the server said if that was no. False when this
+    /// phone couldn't keep it.
+    private func sendNow(_ row: QueuedSend) async throws -> Bool {
+        watched.insert(row.localId)
+        defer { watched.remove(row.localId) }
+        guard row.ownerUserId != nil, store.put(row) else { return false }
+        await flush(row.what)
         if let refusal = refusals.removeValue(forKey: row.localId) { throw refusal }
+        return true
     }
 
     private func isSameTask(_ a: QueuedSend, _ b: QueuedSend) -> Bool {
@@ -169,7 +204,7 @@ final class OutboxCoordinator {
     }
 
     private func wasRefused(_ row: QueuedSend) {
-        if row.what == .done {
+        if row.what == .done || row.what == .checklist {
             store.remove(row.localId)
             if watched.contains(row.localId) { return }
         }
@@ -229,6 +264,19 @@ final class OutboxCoordinator {
                 messageId: row.messageId,
                 done: row.done == true,
                 expectedUserId: row.ownerUserId
+            )
+            return .sent
+        } catch {
+            if !isOutOfReach(error), watched.contains(row.localId) { refusals[row.localId] = error }
+            return outcome(of: error)
+        }
+    }
+
+    private func sendChecklist(_ row: QueuedSend) async -> SendOutcome {
+        guard let taskId = row.taskId, let change = row.checklist else { return .sent }
+        do {
+            try await tasks.changeChecklist(
+                companyId: row.companyId, taskId: taskId, change: change, expectedUserId: row.ownerUserId
             )
             return .sent
         } catch {
@@ -339,7 +387,7 @@ final class OutboxCoordinator {
         let words: (title: String, body: String) = switch row.what {
         case .text: ("thread.outboxNotSent", "thread.outboxNoticeBody")
         case .note: ("thread.outboxNoteNotSaved", "thread.outboxNoteNoticeBody")
-        case .done: ("thread.outboxTickNotSaved", "thread.outboxTickNoticeBody")
+        case .done, .checklist: ("thread.outboxTickNotSaved", "thread.outboxTickNoticeBody")
         }
         let locale = UiLocaleStore.shared.resolved
         let content = UNMutableNotificationContent()

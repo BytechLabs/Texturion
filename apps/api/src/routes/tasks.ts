@@ -499,7 +499,8 @@ export const TASK_COLUMNS =
   // dispatcher trust the weaker of the two.
   "reminders_off,confirmed_at,confirmed_by," +
   // #693: priority, and which repeat (if any) this task is an occurrence of.
-  "priority,series_id,occurrence_no";
+  // D234: what there is to do on it, line by line.
+  "priority,series_id,occurrence_no,checklist";
 
 /**
  * The task's effective done time as a PostgREST computed column

@@ -3,7 +3,7 @@ import Observation
 
 /// D224: what a row in the outbox is.
 enum QueuedKind: String, Codable, CaseIterable, Sendable {
-    case text, note, done
+    case text, note, done, checklist
 }
 
 /// An outgoing message is saved before contacting the server. A refusal blocks
@@ -53,6 +53,8 @@ struct QueuedSend: Codable, Equatable, Identifiable, Sendable {
     /// The message a task was made from. Its tick is kept on the message.
     var messageId: String? = nil
     var done: Bool? = nil
+    /// What changed on the task's checklist.
+    var checklist: ChecklistChange? = nil
     var mentionUserIds: [String]? = nil
     var workPhase: String? = nil
     /// The note is on the server. `media` is the files it still waits for.
@@ -205,8 +207,13 @@ final class Outbox {
     func savedTicks(of userId: String?) -> [SavedTick] {
         guard let userId else { return [] }
         return all()
-            .filter { $0.what == .done && !$0.blocked && $0.ownerUserId == userId }
-            .map { SavedTick(taskId: $0.taskId, messageId: $0.messageId, done: $0.done == true, at: $0.createdAt) }
+            .filter { ($0.what == .done || $0.what == .checklist) && !$0.blocked && $0.ownerUserId == userId }
+            .map {
+                SavedTick(
+                    taskId: $0.taskId, messageId: $0.messageId, done: $0.done == true,
+                    at: $0.createdAt, checklist: $0.checklist
+                )
+            }
     }
 
     /// Everything queued for one thread, oldest first (the timeline order).

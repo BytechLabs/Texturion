@@ -3,6 +3,7 @@ package com.loonext.android.features.thread
 import android.util.Base64
 import com.loonext.android.core.data.SavedTick
 import com.loonext.android.core.model.Attachment
+import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.OutboundMedia
@@ -45,6 +46,7 @@ class OutboxCoordinator(
         QueuedKind.TEXT to flusher(agesOut = true, onBlocked = notice, send = ::sendText),
         QueuedKind.DONE to flusher(agesOut = false, onBlocked = ::tickRefused, send = ::sendTick),
         QueuedKind.NOTE to flusher(agesOut = false, onBlocked = notice, send = ::sendNote),
+        QueuedKind.CHECKLIST to flusher(agesOut = false, onBlocked = ::tickRefused, send = ::sendChecklist),
     )
 
     /** Ticks somebody is still looking at. They are told on the screen, not by a notification. */
@@ -119,10 +121,29 @@ class OutboxCoordinator(
         )
         // Only the last answer counts.
         store.all().filter { it.kind == QueuedKind.DONE && sameTask(it, row) }.forEach { store.remove(it.localId) }
+        sendNow(row)
+    }
+
+    /** D234: one change to a task's checklist, kept for later the way a tick is. */
+    suspend fun changeChecklist(companyId: String, taskId: String, change: ChecklistChange) = sendNow(
+        QueuedSend(
+            localId = UUID.randomUUID().toString(),
+            companyId = companyId,
+            conversationId = "",
+            body = "",
+            createdAt = Instant.now().toString(),
+            ownerUserId = activeUserId(),
+            kind = QueuedKind.CHECKLIST,
+            taskId = taskId,
+            checklist = change,
+        ),
+    )
+
+    private suspend fun sendNow(row: QueuedSend) {
         watched += row.localId
         try {
             store.put(row)
-            flush(QueuedKind.DONE)
+            flush(row.kind)
             refusals.remove(row.localId)?.let { throw it }
         } finally {
             watched -= row.localId
@@ -133,8 +154,9 @@ class OutboxCoordinator(
     suspend fun savedTicks(): List<SavedTick> {
         val userId = activeUserId() ?: return emptyList()
         return store.all()
-            .filter { it.kind == QueuedKind.DONE && !it.blocked && it.ownerUserId == userId }
-            .map { SavedTick(it.taskId, it.messageId, it.done, it.createdAt) }
+            .filter { it.kind == QueuedKind.DONE || it.kind == QueuedKind.CHECKLIST }
+            .filter { !it.blocked && it.ownerUserId == userId }
+            .map { SavedTick(it.taskId, it.messageId, it.done, it.createdAt, it.checklist) }
     }
 
     private fun sameTask(a: QueuedSend, b: QueuedSend): Boolean =
@@ -175,6 +197,12 @@ class OutboxCoordinator(
         onRefused = { cause -> if (row.localId in watched) refusals[row.localId] = cause },
     ) {
         tasks.setTaskDone(row.companyId, row.taskId, row.messageId, row.done, expectedUserId = row.ownerUserId)
+    }
+
+    private suspend fun sendChecklist(row: QueuedSend): SendOutcome = attempt(
+        onRefused = { cause -> if (row.localId in watched) refusals[row.localId] = cause },
+    ) {
+        tasks.changeChecklist(row.companyId, requireNotNull(row.taskId), requireNotNull(row.checklist), row.ownerUserId)
     }
 
     /** The note first, then its files. What is already there is crossed off, so nothing goes twice. */

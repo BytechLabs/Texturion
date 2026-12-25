@@ -3,7 +3,7 @@ import type { Translated } from "../translated";
 
 export const whatsNewEn = {
   tasksOneListTitle: "One simple Tasks list",
-  tasksOneListBody: "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
+  tasksOneListBody: "Your tasks are in one list, soonest first. Search by customer or address, add one by typing “Fix Maria’s sink tomorrow 9am”, and give it a checklist. It replaces the board, calendar, map and saved views.",
   plannerOneWeekTitle: "A simpler Planner",
   plannerOneWeekBody: "Pick a task, the people and the days, and it’s booked. A repeating task books itself every time. When plans change, move one visit or the whole day. Anyone can put in their days off.",
   bookedVisitsReachCustomersTitle: "Customers hear about booked visits",
@@ -30,7 +30,7 @@ export const whatsNewEn = {
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
   tasksOneListTitle: "Une seule liste de tâches",
-  tasksOneListBody: "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
+  tasksOneListBody: "Vos tâches sont dans une seule liste, la plus proche en premier, qui remplace le tableau, le calendrier, la carte et les vues enregistrées. Cherchez par client ou adresse. Chaque tâche peut avoir sa liste de contrôle.",
   plannerOneWeekTitle: "Un planificateur plus simple",
   plannerOneWeekBody: "Choisissez une tâche, les personnes et les jours : c’est planifié. Une tâche répétitive se planifie seule chaque fois. Si tout change, déplacez une visite ou la journée. Chacun peut inscrire ses congés.",
   bookedVisitsReachCustomersTitle: "Vos clients sont avisés des visites",

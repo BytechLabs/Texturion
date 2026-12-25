@@ -4,6 +4,8 @@ import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.data.SavedTick
+import com.loonext.android.core.model.ChecklistChange
+import com.loonext.android.core.model.ChecklistLine
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.contacts.MultipartClient
@@ -127,6 +129,27 @@ class OutboxWorkTest {
         signal = true
         outbox.flush()
         assertEquals(listOf("""{"done":false}"""), requests.map { it.body })
+    }
+
+    @Test
+    fun `changes to a checklist wait for a signal and go in order`() = runTest {
+        signal = false
+        outbox.changeChecklist("c1", "t1", ChecklistChange(add = listOf(ChecklistLine("l1", "Mop")), at = 0))
+        outbox.changeChecklist("c1", "t1", ChecklistChange(id = "l1", done = true))
+        outbox.changeChecklist("c1", "t1", ChecklistChange(remove = "l2"))
+        assertEquals(3, outbox.savedTicks().mapNotNull { it.checklist }.size)
+
+        signal = true
+        outbox.flush()
+        assertEquals(
+            listOf(
+                """/v1/tasks/t1/checklist {"items":[{"id":"l1","text":"Mop"}],"at":0}""",
+                """/v1/tasks/t1/checklist/l1 {"done":true}""",
+                "/v1/tasks/t1/checklist/l2",
+            ),
+            requests.map { "${it.path} ${it.body}".trim() },
+        )
+        assertEquals(emptyList<SavedTick>(), outbox.savedTicks())
     }
 
     @Test

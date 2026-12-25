@@ -62,6 +62,7 @@ final class TaskDetailModel {
     @ObservationIgnored var isShown = false
     @ObservationIgnored private var waitingForScope: [Edit] = []
     @ObservationIgnored private var hasReadNotes = false
+    @ObservationIgnored private var checklistChanges = 0
 
     init(graph: AppGraph, companyId: String, taskId: String) {
         self.graph = graph
@@ -357,6 +358,39 @@ final class TaskDetailModel {
                 companyId: companyId, taskId: taskId, messageId: task.message_id, done: isDone
             )
         })
+    }
+
+    /// D234: shows at once and doesn't wait for the change before it, so a list can be ticked
+    /// off as fast as somebody presses. The phone keeps the order.
+    func changeChecklist(_ change: ChecklistChange) {
+        guard var task, !isDeleted else { return }
+        // A line removed while its words were being typed is not reworded as well.
+        if let id = change.id, !task.checklistLines.contains(where: { $0.id == id }) { return }
+        task.checklist = change.applied(to: task.checklistLines)
+        phase = .ready(task)
+        checklistChanges += 1
+        Task {
+            do {
+                try await graph.outbox.changeChecklist(companyId: companyId, taskId: taskId, change: change)
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+            // Reading it between two of them would take the second one off the screen.
+            checklistChanges -= 1
+            if checklistChanges == 0 { refresh() }
+        }
+    }
+
+    func removeLine(_ line: ChecklistLine) {
+        guard let at = task?.checklistLines.firstIndex(where: { $0.id == line.id }) else { return }
+        changeChecklist(ChecklistChange(remove: line.id))
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: text("contactsTasks.checklistRemoved"),
+            locale: UiLocaleStore.shared.resolved
+        ) {
+            self.changeChecklist(ChecklistChange(add: [line], at: at))
+        }
     }
 
     func toggleConfirmed() {

@@ -9,6 +9,8 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.BookingCorrection
+import com.loonext.android.core.model.ChecklistChange
+import com.loonext.android.core.model.ChecklistLine
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.JobPhotoShare
 import com.loonext.android.core.model.Task
@@ -71,6 +73,7 @@ internal class TaskEditor(
     var correction by mutableStateOf<BookingCorrection?>(null)
         private set
     private var deleting = false
+    private var checklistChanges = 0
 
     /** What the customer's photos are waiting on. */
     var photosWait by mutableStateOf<PhotosWait?>(null)
@@ -153,6 +156,42 @@ internal class TaskEditor(
         // A task made from a text is done when its message is.
         graph.outbox.setTaskDone(companyId, taskId, before.message_id, !before.done)
         refresh()
+    }
+
+    /**
+     * D234: shows at once and doesn't wait for the change before it, so a list can be ticked
+     * off as fast as somebody presses. The phone keeps the order.
+     */
+    fun changeChecklist(change: ChecklistChange) {
+        if (deleted) return
+        val shown = task.value ?: return
+        // A line removed while its words were being typed is not reworded as well.
+        if (change.id != null && shown.checklist.none { it.id == change.id }) return
+        error = null
+        task.value = shown.copy(checklist = change.applyTo(shown.checklist))
+        checklistChanges++
+        graph.appScope.launch(Dispatchers.Main.immediate) {
+            try {
+                graph.outbox.changeChecklist(companyId, taskId, change)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                failed(cause.userMessage(locale))
+            }
+            // Reading it between two of them would take the second one off the screen.
+            checklistChanges--
+            if (checklistChanges == 0) refresh()
+        }
+    }
+
+    fun removeLine(line: ChecklistLine) {
+        val at = task.value?.checklist?.indexOf(line)?.takeIf { it >= 0 } ?: return
+        changeChecklist(ChecklistChange(remove = line.id))
+        graph.taskNotices.tryEmit(
+            TaskNotice(AppStrings.translate(locale, "contactsTasks.checklistRemoved")) {
+                changeChecklist(ChecklistChange(add = listOf(line), at = at))
+            },
+        )
     }
 
     fun toggleConfirmed() = change(

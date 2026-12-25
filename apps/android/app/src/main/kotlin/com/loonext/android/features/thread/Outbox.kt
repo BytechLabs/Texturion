@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.time.parseServerTime
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -23,7 +24,7 @@ import kotlinx.serialization.json.Json
 
 /** D224: what a row in the outbox is. */
 @Serializable
-enum class QueuedKind { TEXT, NOTE, DONE }
+enum class QueuedKind { TEXT, NOTE, DONE, CHECKLIST }
 
 /**
  * An outgoing message is saved before contacting the server. A refusal blocks
@@ -79,6 +80,8 @@ data class QueuedSend(
     /** The message a task was made from. Its tick is kept on the message. */
     val messageId: String? = null,
     val done: Boolean = false,
+    /** What changed on the task's checklist. */
+    val checklist: ChecklistChange? = null,
     val mentionUserIds: List<String> = emptyList(),
     val workPhase: String? = null,
     /** The note is on the server. [media] is the files it still waits for. */

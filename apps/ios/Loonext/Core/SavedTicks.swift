@@ -1,11 +1,13 @@
 import Foundation
 
-/// D224: a tick this phone has made and the server has not heard about.
+/// D224: a tick this phone has made and the server has not heard about. With `checklist`, a
+/// change to that instead.
 struct SavedTick: Equatable, Sendable {
     let taskId: String?
     let messageId: String?
     let done: Bool
     let at: String
+    var checklist: ChecklistChange? = nil
 }
 
 /// `data` with `ticks` in it. Everything the app reads goes through here, so a task stays
@@ -19,7 +21,11 @@ func showingSavedTicks(_ data: Data, query: [String: String?], ticks: [SavedTick
     guard !here.isEmpty,
           let json = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed),
           let shown = try? JSONSerialization.data(
-              withJSONObject: TickedJson(ticks: here, status: query["status"] ?? nil).value(json),
+              withJSONObject: TickedJson(
+                  ticks: here.filter { $0.checklist == nil },
+                  lists: here.filter { $0.checklist != nil },
+                  status: query["status"] ?? nil
+              ).value(json),
               options: .fragmentsAllowed
           )
     else { return data }
@@ -28,6 +34,7 @@ func showingSavedTicks(_ data: Data, query: [String: String?], ticks: [SavedTick
 
 private struct TickedJson {
     let ticks: [SavedTick]
+    let lists: [SavedTick]
     let status: String?
 
     func value(_ json: Any) -> Any {
@@ -64,8 +71,20 @@ private struct TickedJson {
                 fields["done_at"] = at
             }
         }
+        changeChecklist(&fields)
         leaveOutOfMyDay(&fields)
         return fields
+    }
+
+    private func changeChecklist(_ fields: inout [String: Any]) {
+        let id = fields["id"] as? String
+        let changes = lists.filter { $0.taskId != nil && $0.taskId == id }.compactMap(\.checklist)
+        guard !changes.isEmpty, let list = fields["checklist"],
+              let data = try? JSONSerialization.data(withJSONObject: list, options: .fragmentsAllowed),
+              let lines = try? JSONDecoder().decode([ChecklistLine].self, from: data)
+        else { return }
+        let shown = changes.reduce(lines) { now, change in change.applied(to: now) }
+        fields["checklist"] = shown.map { ["id": $0.id, "text": $0.text, "done": $0.done] as [String: Any] }
     }
 
     /// What is left for me to do today, without what I have just done.

@@ -71,13 +71,48 @@ struct TaskItem: Codable, Sendable {
     var number: Int? = nil
     /// #722: What this member may do to the task now (complete, reopen, trash). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
+    /// D234: what there is to do on it, in order.
+    var checklist: [ChecklistLine]? = nil
 
+    var checklistLines: [ChecklistLine] { checklist ?? [] }
     var priorityValue: TaskPriority { TaskPriority.from(priority) }
     var labelList: [TaskLabel] { labels ?? [] }
     var repeatRule: TaskRepeatRule? { `repeat` }
 
     /// A task with no message owns its done state (D64).
     var isCallTask: Bool { message_id == nil }
+}
+
+/// One line of a task's checklist. The id is made on the phone, so sending a line twice adds it once.
+struct ChecklistLine: Codable, Equatable, Identifiable, Sendable {
+    let id: String
+    var text: String
+    var done = false
+}
+
+/// One change to a checklist: lines added, one reworded or ticked, or one removed.
+/// `at` puts a line back where it was. Making the same change twice is the same as once.
+struct ChecklistChange: Codable, Equatable, Sendable {
+    var add: [ChecklistLine]? = nil
+    var at: Int? = nil
+    var id: String? = nil
+    var text: String? = nil
+    var done: Bool? = nil
+    var remove: String? = nil
+
+    func applied(to lines: [ChecklistLine]) -> [ChecklistLine] {
+        if let remove { return lines.filter { $0.id != remove } }
+        var next = lines
+        if let add {
+            let new = add.filter { line in !lines.contains { $0.id == line.id } }
+            next.insert(contentsOf: new, at: min(at ?? lines.count, lines.count))
+            return next
+        }
+        guard let index = next.firstIndex(where: { $0.id == id }) else { return next }
+        if let text { next[index].text = text }
+        if let done { next[index].done = done }
+        return next
+    }
 }
 
 /// D64: `source` on every task row: a message or an answered call.
@@ -291,6 +326,9 @@ struct TaskDetail: Codable, Sendable {
     /// #689 D: whether the caller follows this task. Optional with a default so
     /// the memberwise init stays source-compatible; nil reads as not following.
     var subscribed: Bool? = nil
+    /// D234: what there is to do on it, in order.
+    var checklist: [ChecklistLine]? = nil
+    var checklistLines: [ChecklistLine] { checklist ?? [] }
 
     /// #693: how much it matters, the workspace labels it wears, the series it
     /// belongs to and the rule that makes the next one. All optional with

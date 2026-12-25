@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Flag
@@ -102,6 +103,8 @@ internal fun TaskFields(
     /** The task exists, so each change saves by itself. */
     saved: Boolean = false,
     done: Boolean = false,
+    /** Left out once there is a checklist, and before the task exists. */
+    onAddChecklist: (() -> Unit)? = null,
     /** When somebody is going, or the way to book it. */
     booking: (@Composable () -> Unit)? = null,
     /** The day somebody is going. It already says when, so a missing due date isn't asked for. */
@@ -244,6 +247,9 @@ internal fun TaskFields(
             Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (onAddChecklist != null) {
+                IconTextButton(Icons.Outlined.Checklist, t("contactsTasks.checklist"), onClick = onAddChecklist)
+            }
             if (due == null && bookedDay != null) {
                 IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.dueDate"), onClick = { pick(Picking.Due) })
             }
@@ -352,7 +358,7 @@ private fun CustomerRow(
 }
 
 @Composable
-private fun RowIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun RowIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(TASK_TOUCH)) {
         Icon(
             icon,

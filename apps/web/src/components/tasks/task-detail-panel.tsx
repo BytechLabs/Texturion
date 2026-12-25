@@ -50,6 +50,7 @@ import { buildTaskActions } from "./task-actions";
 import { ADDRESS_SOURCES, readAddress, taskAddressLine } from "./task-address";
 import { taskAssigneeIds } from "./task-assignees";
 import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskNumber } from "./task-atoms";
+import { TaskChecklist } from "./task-checklist";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { showBookingCorrection } from "./task-correction-toast";
 import { taskDeleteContent, taskDeleteSummary } from "./task-delete";
@@ -250,6 +251,10 @@ function TaskDetailLoaded({
     else runDelete(scope);
   };
 
+  /** The first line is being written. */
+  const [startsChecklist, setStartsChecklist] = useState(false);
+  const hasChecklist = startsChecklist || (task.checklist ?? []).length > 0;
+
   const [linking, setLinking] = useState<TaskRelation | null>(null);
   /** Chosen in the ⋯ menu, which has to close before the picker can have the focus. */
   const nextLink = useRef<TaskRelation | null>(null);
@@ -405,6 +410,7 @@ function TaskDetailLoaded({
             addressSource={sourceOfAddress(task, t)}
             notes={task.description}
             onNotes={(description) => save({ description }, "tasks.descriptionSaveFailed")}
+            onAddChecklist={noAccess || hasChecklist ? undefined : () => setStartsChecklist(true)}
             priority={task.priority}
             onPriority={(priority) => save({ priority })}
             labels={(task.labels ?? []).map((label) => ({ key: label.id, name: label.name }))}
@@ -429,6 +435,8 @@ function TaskDetailLoaded({
           />
           {!noAccess && <ReferenceChips text={task.description} className="pl-10" />}
         </div>
+
+        {hasChecklist && <TaskChecklist task={task} readOnly={noAccess} />}
 
         {!noAccess && (
           <>

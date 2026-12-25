@@ -11482,3 +11482,15 @@ Giving somebody one task told them. Choosing six tasks and giving them all to so
 
 - **Each person gets one alert that says how many tasks are new to them**, and it opens their tasks. A task they already had is not counted, and somebody with nothing new hears nothing.
 - It follows the same rules as the alert for one task: nobody is told about what they did themselves, and quiet hours and each person's own settings hold.
+
+## D234 - a task has a checklist
+
+What there was to do on a visit went into the notes, where nothing could be ticked off. The office could not see how far along somebody was without calling.
+
+- **"Checklist" is a small button on a task**, beside Priority and Repeat. It opens a line to write in. Enter adds the line and waits for the next one, and a pasted list becomes one line each. There is nothing to save.
+- A line can be ticked, reworded in place, or removed. Removing has Undo, which puts it back where it was.
+- Up to 50 lines of 200 letters.
+- **The lines belong to the repeat, and the ticks to the visit.** Every occurrence starts with the whole list, unticked. A line added, reworded or removed changes the open occurrences after this one too, without asking which.
+- An open task's row says "2 of 5 done". Ticking the last line doesn't finish the task: somebody may still have to talk to the customer.
+- Ticking a line tells nobody.
+- **It works with no signal on the phones**, like ticking a task off (D224). Changes are kept in order and sent later.

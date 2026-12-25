@@ -4,6 +4,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.ChecklistChange
+import com.loonext.android.core.model.ChecklistLine
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.job
@@ -13,6 +15,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -101,6 +105,7 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
             // Lou's reading of a text and the report on it are not changes to a task.
             if (path != "/v1/tasks/enrich") sent += "$route$query $body".trim()
             refusal?.let { return it }
+            if (path.startsWith("/v1/tasks/t1/checklist")) return changeChecklist(request.method, path.substringAfter("checklist").trim('/'), body)
             if (path == "/v1/tasks/t1" && request.method == "PATCH") change(Json.parseToJsonElement(body).jsonObject)
         }
         answers[route]?.let { return it }
@@ -112,6 +117,22 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
             read -> MockResponse(body = EMPTY_PAGE)
             else -> MockResponse(body = "{}")
         }
+    }
+
+    private fun changeChecklist(method: String, line: String, body: String): MockResponse {
+        val sent = if (body.isEmpty()) JsonObject(emptyMap()) else Json.parseToJsonElement(body).jsonObject
+        val lines = task["checklist"]?.let { Json.decodeFromJsonElement<List<ChecklistLine>>(it) }.orEmpty()
+        val change = when (method) {
+            "DELETE" -> ChecklistChange(remove = line)
+            "POST" -> ChecklistChange(
+                add = Json.decodeFromJsonElement<List<ChecklistLine>>(sent.getValue("items")),
+                at = sent["at"]?.let { Json.decodeFromJsonElement<Int>(it) },
+            )
+            else -> Json.decodeFromJsonElement<ChecklistChange>(sent).copy(id = line)
+        }
+        val list = Json.encodeToJsonElement(change.applyTo(lines))
+        task = JsonObject(task + ("checklist" to list))
+        return MockResponse(body = """{"checklist":$list}""")
     }
 
     private fun change(body: JsonObject) {

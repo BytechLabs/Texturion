@@ -247,6 +247,16 @@ struct TaskTagAdded: Decodable, Sendable {
     var labels: [TaskLabel]? = nil
 }
 
+private struct NewChecklistLines: Encodable, Sendable {
+    let items: [ChecklistLine]
+    let at: Int?
+}
+
+private struct ChecklistLineEdit: Encodable, Sendable {
+    let text: String?
+    let done: Bool?
+}
+
 // MARK: - Mutations
 
 struct TaskMutations: Sendable {
@@ -372,6 +382,26 @@ struct TaskMutations: Sendable {
             companyId: companyId,
             expectedUserId: expectedUserId
         )
+    }
+
+    /// D234: sends one change to a task's checklist. Screens call `OutboxCoordinator.changeChecklist`.
+    func changeChecklist(
+        companyId: String, taskId: String, change: ChecklistChange, expectedUserId: String?
+    ) async throws {
+        let list = "/v1/tasks/\(taskId)/checklist"
+        if let line = change.remove {
+            _ = try await api.raw("DELETE", "\(list)/\(line)", companyId: companyId, expectedUserId: expectedUserId)
+        } else if let lines = change.add {
+            let _: JSONValue = try await api.post(
+                list, body: NewChecklistLines(items: lines, at: change.at),
+                companyId: companyId, expectedUserId: expectedUserId
+            )
+        } else if let line = change.id {
+            let _: JSONValue = try await api.patch(
+                "\(list)/\(line)", body: ChecklistLineEdit(text: change.text, done: change.done),
+                companyId: companyId, expectedUserId: expectedUserId
+            )
+        }
     }
 
     /// Makes a task from a `taskCreateBody`. 409 = that text or call is a task already.

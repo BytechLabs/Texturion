@@ -15,11 +15,11 @@
       "href": "/tasks",
       "en": {
         "title": "One simple Tasks list",
-        "body": "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views."
+        "body": "Your tasks are in one list, soonest first. Search by customer or address, add one by typing “Fix Maria’s sink tomorrow 9am”, and give it a checklist. It replaces the board, calendar, map and saved views."
       },
       "fr": {
         "title": "Une seule liste de tâches",
-        "body": "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées."
+        "body": "Vos tâches sont dans une seule liste, la plus proche en premier, qui remplace le tableau, le calendrier, la carte et les vues enregistrées. Cherchez par client ou adresse. Chaque tâche peut avoir sa liste de contrôle."
       }
     },
     {

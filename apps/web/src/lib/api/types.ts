@@ -1185,6 +1185,13 @@ export interface PublishedWork {
   visit: boolean;
 }
 
+/** One line of a task's checklist. The id is made here, so sending a line twice adds it once. */
+export interface ChecklistLine {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
 export interface Task {
   id: string;
   company_id: string;
@@ -1209,6 +1216,8 @@ export interface Task {
   contact_id?: string | null;
   title: string;
   description: string;
+  /** D234: what there is to do on it, in order. Absent on an older cached row. */
+  checklist?: ChecklistLine[];
   /** The first assignee, kept for readers that want one person. */
   assigned_user_id: string | null;
   /** #689 C: everyone on the task, first assignee first. Absent on an older cached row. */

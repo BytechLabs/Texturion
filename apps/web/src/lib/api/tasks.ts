@@ -18,6 +18,7 @@ import type { RepeatRequest, TaskScope } from "@/components/tasks/task-planning"
 import type {
   AddressProvenance,
   BookingCorrection,
+  ChecklistLine,
   ChecklistTask,
   ConversationDetail,
   Me,
@@ -397,6 +398,55 @@ export function useLabelJobPhotos(taskId: string) {
       }),
     onMutate: ({ noteId, phase }) => show(noteId, phase),
     onError: (_error, { noteId, was }) => show(noteId, was),
+  });
+}
+
+export type ChecklistChange =
+  /** `at` puts a line back where it was. */
+  | { add: ChecklistLine[]; at?: number }
+  | { id: string; text: string }
+  | { id: string; done: boolean }
+  | { remove: string };
+
+export function changeChecklist(list: readonly ChecklistLine[], change: ChecklistChange): ChecklistLine[] {
+  if ("add" in change) return list.toSpliced(change.at ?? list.length, 0, ...change.add);
+  if ("remove" in change) return list.filter((line) => line.id !== change.remove);
+  return list.map((line) => (line.id === change.id ? { ...line, ...change } : line));
+}
+
+/** D234: one change to the task's checklist. It shows at once, and changes made quickly go out in order. */
+export function useChangeChecklist(taskId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  const patch = usePatchTaskDetail(taskId);
+  const mutationKey = ["task-checklist", companyId, taskId];
+  return useMutation({
+    mutationKey,
+    scope: { id: mutationKey.join(":") },
+    mutationFn: (change: ChecklistChange) => {
+      const path = `/v1/tasks/${taskId}/checklist`;
+      if ("add" in change) {
+        return apiFetch<{ checklist: ChecklistLine[] }>(path, {
+          method: "POST", companyId, body: { items: change.add, at: change.at },
+        });
+      }
+      if ("remove" in change) {
+        return apiFetch<{ checklist: ChecklistLine[] }>(`${path}/${change.remove}`, { method: "DELETE", companyId });
+      }
+      const { id, ...body } = change;
+      return apiFetch<{ checklist: ChecklistLine[] }>(`${path}/${id}`, { method: "PATCH", companyId, body });
+    },
+    onMutate: async (change) => {
+      await queryClient.cancelQueries({ queryKey: keys.tasks.detail(companyId, taskId), exact: true });
+      patch(({ checklist = [] }) => ({ checklist: changeChecklist(checklist, change) }));
+    },
+    onSettled: (answer) => {
+      // An answer from before the newest change would undo it on screen.
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
+      if (answer) patch(() => ({ checklist: answer.checklist }));
+      else void queryClient.invalidateQueries({ queryKey: keys.tasks.detail(companyId, taskId), exact: true });
+      void queryClient.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
+    },
   });
 }
 

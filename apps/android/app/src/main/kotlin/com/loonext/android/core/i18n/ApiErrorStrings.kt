@@ -365,6 +365,8 @@ object ApiErrorStrings : AppStrings.Section {
             "Row {row} exceeds {limit} other phone numbers.",
         "apiRefusals.noActiveSendingNumber" to
             "There is no active number available to send from.",
+        "apiRefusals.checklistLineGone" to "Somebody took that off the checklist.",
+        "apiRefusals.checklistFull" to "A checklist can have up to 50 items.",
         "apiErrors.unauthorized" to "You're signed out. Sign in again to carry on.",
         "apiErrors.forbidden" to "You don't have access to that.",
         "apiErrors.subscription_inactive" to "Your subscription isn't active.",
@@ -759,6 +761,8 @@ object ApiErrorStrings : AppStrings.Section {
             "La ligne {row} contient plus de {limit} autres numéros de téléphone.",
         "apiRefusals.noActiveSendingNumber" to
             "Il n’y a aucun numéro actif pour envoyer ce texto.",
+        "apiRefusals.checklistLineGone" to "Quelqu’un a retiré cet élément de la liste.",
+        "apiRefusals.checklistFull" to "Une liste peut avoir jusqu’à 50 éléments.",
         "apiErrors.unauthorized" to "Vous êtes déconnecté. Reconnectez-vous pour continuer.",
         "apiErrors.forbidden" to "Vous n'avez pas accès à cela.",
         "apiErrors.subscription_inactive" to "Votre abonnement n'est pas actif.",

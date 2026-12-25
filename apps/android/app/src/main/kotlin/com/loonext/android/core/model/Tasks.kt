@@ -26,6 +26,8 @@ data class Task(
     val contact_id: String? = null,
     val title: String,
     val description: String = "",
+    /** D234: what there is to do on it, in order. */
+    val checklist: List<ChecklistLine> = emptyList(),
     val assigned_user_id: String? = null,
     val due_at: String? = null,
     val due_on: String? = null,
@@ -99,6 +101,34 @@ data class Task(
     /** #722: what this member may do to the task now (complete, reopen, trash); null from an older API. */
     val allowed_actions: List<String>? = null,
 )
+
+/** One line of a task's checklist. The id is made on the phone, so sending a line twice adds it once. */
+@Serializable
+data class ChecklistLine(val id: String, val text: String, val done: Boolean = false)
+
+/**
+ * One change to a checklist: lines added, one reworded or ticked, or one removed.
+ * [at] puts a line back where it was. Making the same change twice is the same as once.
+ */
+@Serializable
+data class ChecklistChange(
+    val add: List<ChecklistLine>? = null,
+    val at: Int? = null,
+    val id: String? = null,
+    val text: String? = null,
+    val done: Boolean? = null,
+    val remove: String? = null,
+) {
+    fun applyTo(lines: List<ChecklistLine>): List<ChecklistLine> {
+        if (remove != null) return lines.filterNot { it.id == remove }
+        if (add != null) {
+            val new = add.filter { line -> lines.none { it.id == line.id } }
+            val place = (at ?: lines.size).coerceAtMost(lines.size)
+            return lines.take(place) + new + lines.drop(place)
+        }
+        return lines.map { if (it.id == id) it.copy(text = text ?: it.text, done = done ?: it.done) else it }
+    }
+}
 
 @Serializable
 data class PublishedWork(val id: String, val starts_at: String, val ends_at: String, val assignee_id: String, val visit: Boolean)
@@ -304,6 +334,8 @@ data class TaskDetail(
     val contact: TaskContact? = null,
     val title: String,
     val description: String = "",
+    /** D234: what there is to do on it, in order. */
+    val checklist: List<ChecklistLine> = emptyList(),
     val assigned_user_id: String? = null,
     val due_at: String? = null,
     val due_on: String? = null,

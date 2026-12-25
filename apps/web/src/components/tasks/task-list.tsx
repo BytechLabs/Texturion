@@ -18,7 +18,7 @@ import type { Task } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 import { useTaskRowActions } from "./task-actions";
-import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox } from "./task-atoms";
+import { TaskCalendarHold, TaskChecklistProgress, TaskConfirmation, TaskDoneCheckbox } from "./task-atoms";
 import { TaskBulkBar } from "./task-bulk-bar";
 import { EmptyTasks } from "./task-empty";
 import { taskCallerName } from "./task-format";
@@ -283,6 +283,7 @@ function TaskRowView({
           )}
           <div className="contents md:col-start-2 md:row-start-2 md:flex md:min-w-0 md:flex-wrap md:items-center md:gap-x-2.5 md:gap-y-1">
             {place && <span className="truncate">{place}</span>}
+            <TaskChecklistProgress task={task} />
             <PriorityMark priority={task.priority} />
             <RepeatMark repeat={task.repeat} />
             <LabelChips labels={task.labels} />

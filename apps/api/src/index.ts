@@ -145,6 +145,7 @@ import { dispatchRoutes } from "./routes/dispatch";
 import { plannerRoutes } from "./routes/planner";
 import { recordActivityRoutes } from "./routes/record-activity";
 import { taskActivityRoutes } from "./routes/task-activity";
+import { taskChecklistRoutes } from "./routes/task-checklist";
 import { taskReferenceRoutes } from "./routes/task-references";
 import {
   jobPhotoShareRoutes,
@@ -387,6 +388,7 @@ app.route("/v1", tasksRoutes); // D17 tasks + GET /v1/conversations/:id/tasks
 app.route("/v1", dispatchRoutes);
 app.route("/v1", plannerRoutes);
 app.route("/v1", taskActivityRoutes); // #689 E task history + comments
+app.route("/v1", taskChecklistRoutes); // D234 the task's checklist
 app.route("/v1", recordActivityRoutes); // #714 one activity timeline for every record
 app.route("/v1", taskReferenceRoutes); // #690 task links, linked tasks, reference chips
 app.route("/v1", jobPhotoShareRoutes); // #294 mint/revoke a job photo link

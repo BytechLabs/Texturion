@@ -250,6 +250,7 @@ private struct TaskListRow: View {
                     if !place.isEmpty {
                         Text(place).foregroundStyle(BrandColor.muted600)
                     }
+                    if !task.done, !task.checklistLines.isEmpty { ChecklistProgress(lines: task.checklistLines) }
                     TaskRowBadges(task: task)
                 }
                 .padding(.top, 3)

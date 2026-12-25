@@ -366,6 +366,8 @@ enum ApiErrorStrings {
                 "Row {row} exceeds {limit} other phone numbers.",
             "apiRefusals.noActiveSendingNumber":
                 "There is no active number available to send from.",
+            "apiRefusals.checklistLineGone": "Somebody took that off the checklist.",
+            "apiRefusals.checklistFull": "A checklist can have up to 50 items.",
             "apiErrors.unauthorized": "You're signed out. Sign in again to carry on.",
             "apiErrors.forbidden": "You don't have access to that.",
             "apiErrors.subscription_inactive": "Your subscription isn't active.",
@@ -761,6 +763,8 @@ enum ApiErrorStrings {
                 "La ligne {row} contient plus de {limit} autres numéros de téléphone.",
             "apiRefusals.noActiveSendingNumber":
                 "Il n’y a aucun numéro actif pour envoyer ce texto.",
+            "apiRefusals.checklistLineGone": "Quelqu’un a retiré cet élément de la liste.",
+            "apiRefusals.checklistFull": "Une liste peut avoir jusqu’à 50 éléments.",
             "apiErrors.unauthorized":
                 "Vous êtes déconnecté. Reconnectez-vous pour continuer.",
             "apiErrors.forbidden": "Vous n'avez pas accès à cela.",

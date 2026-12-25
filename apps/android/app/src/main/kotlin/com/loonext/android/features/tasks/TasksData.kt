@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import com.loonext.android.core.data.taskAddressJson
+import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.AttachmentUrl
 import com.loonext.android.core.model.BulkTasksResult
 import com.loonext.android.core.model.Member
@@ -15,6 +16,7 @@ import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.TaskLabel
 import com.loonext.android.core.model.TaskRepeat
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import com.loonext.android.core.net.ApiClient
@@ -22,6 +24,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import com.loonext.android.core.model.JobPhotoLink
@@ -303,6 +306,31 @@ class TaskMutations(private val api: ApiClient) {
             companyId = companyId,
             expectedUserId = expectedUserId,
         )
+    }
+
+    /** D234: sends one change to a task's checklist. Screens call OutboxCoordinator.changeChecklist. */
+    suspend fun changeChecklist(companyId: String, taskId: String, change: ChecklistChange, expectedUserId: String? = null) {
+        val path = "/v1/tasks/$taskId/checklist"
+        val (method, target, body) = when {
+            change.remove != null -> Triple("DELETE", "$path/${change.remove}", null)
+            change.add != null -> Triple(
+                "POST",
+                path,
+                buildJsonObject {
+                    put("items", Json.encodeToJsonElement(change.add))
+                    if (change.at != null) put("at", change.at)
+                },
+            )
+            else -> Triple(
+                "PATCH",
+                "$path/${change.id}",
+                buildJsonObject {
+                    if (change.text != null) put("text", change.text)
+                    if (change.done != null) put("done", change.done)
+                },
+            )
+        }
+        api.raw(method, target, body = body?.toString(), companyId = companyId, expectedUserId = expectedUserId)
     }
 
     /**

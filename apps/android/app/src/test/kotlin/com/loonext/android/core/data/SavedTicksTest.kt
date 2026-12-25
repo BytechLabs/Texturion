@@ -1,5 +1,7 @@
 package com.loonext.android.core.data
 
+import com.loonext.android.core.model.ChecklistChange
+import com.loonext.android.core.model.ChecklistLine
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -33,6 +35,24 @@ class SavedTicksTest {
         same(
             """{"id":"t1","done":true,"status":"done","message":{"id":"m1","done_at":"2026-12-25T10:00:00Z"}}""",
             showSavedTicks("""{"id":"t1","done":false,"status":"open","message":{"id":"m1","done_at":null}}""", emptyMap(), listOf(done)),
+        )
+    }
+
+    @Test
+    fun `changes to a checklist show in order, and one the server already has shows once`() {
+        fun change(change: ChecklistChange) = SavedTick("t1", null, false, "2026-12-25T10:00:00Z", change)
+        same(
+            """{"id":"t1","done":false,"checklist":[{"id":"l1","text":"Mop","done":true},{"id":"l3","text":"Lock up"}]}""",
+            showSavedTicks(
+                """{"id":"t1","done":false,"checklist":[{"id":"l1","text":"Mop","done":false},{"id":"l2","text":"Bins","done":true}]}""",
+                emptyMap(),
+                listOf(
+                    change(ChecklistChange(add = listOf(ChecklistLine("l1", "Mop"), ChecklistLine("l3", "Lock")))),
+                    change(ChecklistChange(id = "l1", done = true)),
+                    change(ChecklistChange(id = "l3", text = "Lock up")),
+                    change(ChecklistChange(remove = "l2")),
+                ),
+            ),
         )
     }
 

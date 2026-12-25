@@ -410,6 +410,9 @@ private fun TaskDetailContent(
         }
         wasWaiting = stillWaiting
     }
+    // The first line is being written.
+    var startsChecklist by remember { mutableStateOf(false) }
+    val hasChecklist = startsChecklist || task.checklist.isNotEmpty()
     val scroll = rememberScrollState()
     var showNewest by remember { mutableStateOf(false) }
     LaunchedEffect(notes.items) {
@@ -471,7 +474,11 @@ private fun TaskDetailContent(
                     workspaceZone = workspaceZone(me.company?.timezone),
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
+                    onAddChecklist = { startsChecklist = true }.takeUnless { noAccess || hasChecklist },
                 )
+            }
+            if (hasChecklist) {
+                TaskChecklist(task.checklist, readOnly = noAccess, editor = editor, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
             }
             if (!noAccess) {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -717,6 +724,7 @@ private fun TaskDetailFields(
     onPlan: (PlannerStart) -> Unit,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    onAddChecklist: (() -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
     val now = ZonedDateTime.now()
@@ -771,6 +779,7 @@ private fun TaskDetailFields(
         now = now,
         saved = true,
         done = task.done,
+        onAddChecklist = onAddChecklist,
         booking = if (noAccess || (task.done && bookedAt == null)) {
             null
         } else {

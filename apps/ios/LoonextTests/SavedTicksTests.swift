@@ -56,6 +56,30 @@ final class SavedTicksTests: XCTestCase {
         )
     }
 
+    func testAChecklistReadsAsItWasLeftAndTheTaskStaysOpen() throws {
+        let ticked = SavedTick(
+            taskId: "t1", messageId: nil, done: false, at: done.at, checklist: ChecklistChange(id: "l1", done: true)
+        )
+        XCTAssertEqual(
+            try shown(
+                #"{"data":[{"id":"t1","done":false,"checklist":[{"id":"l1","text":"Mop","done":false}]}]}"#,
+                status: "open",
+                ticked
+            ),
+            try value(#"{"data":[{"id":"t1","done":false,"checklist":[{"id":"l1","text":"Mop","done":true}]}]}"#)
+        )
+    }
+
+    func testALineComesBackWhereItWasAndIsNeverAddedTwice() {
+        let lines = ["a", "b", "c"].map { ChecklistLine(id: $0, text: $0) }
+        let without = ChecklistChange(remove: "b").applied(to: lines)
+        XCTAssertEqual(without.map(\.id), ["a", "c"])
+        let back = ChecklistChange(add: [lines[1]], at: 1)
+        XCTAssertEqual(back.applied(to: without), lines)
+        XCTAssertEqual(back.applied(to: lines), lines)
+        XCTAssertEqual(ChecklistChange(id: "c", text: "Bins").applied(to: lines).map(\.text), ["a", "b", "Bins"])
+    }
+
     func testAnAnswerThatSaysNothingAboutTheTaskIsLeftAlone() {
         let answer = Data(#"{"id":"t9","done":false}"#.utf8)
         XCTAssertEqual(showingSavedTicks(answer, query: [:], ticks: [done]), answer)
