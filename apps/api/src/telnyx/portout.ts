@@ -105,7 +105,7 @@ function customerCopy(
         `no longer sends or receives here. Your conversation history stays in ` +
         `your account and nothing has been deleted.\n\n` +
         `If you did not ask for this, contact us straight away and also ` +
-        `contact the provider the number moved to — a number moved without ` +
+        `contact the provider the number moved to. A number moved without ` +
         `permission needs to be dealt with by both.\n\n` +
         `${appOrigin}/settings/numbers\n\nLoonext`,
     };
@@ -115,8 +115,8 @@ function customerCopy(
     text:
       `Hi,\n\nWe have been told that ${phone} is being moved to another ` +
       `provider. Nothing has changed yet and the number still works here.\n\n` +
-      `If this is you, no action is needed and we are sorry to see you go — ` +
-      `reply and tell us what went wrong if you have a minute.\n\n` +
+      `If this is you, no action is needed and we are sorry to see you go. ` +
+      `Reply and tell us what went wrong if you have a minute.\n\n` +
       `IF THIS IS NOT YOU, act today. A phone number moved without permission ` +
       `is how a business gets impersonated, and once the move completes every ` +
       `text and call from your customers goes to whoever asked for it. Reply ` +

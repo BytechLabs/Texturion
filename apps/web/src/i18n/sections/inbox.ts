@@ -202,7 +202,7 @@ export const inboxEn = {
     "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
   startedMemberNoteLabel: "Leave a note for the crew",
   startedMemberNoteHint:
-    "Switch the composer to Note. Notes stay inside the app — the customer never sees them.",
+    "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
   startedMemberDoneLabel: "Mark something done",
   startedMemberDoneHint:
     "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
@@ -400,7 +400,7 @@ export const inboxEn = {
   leadSourcesTitle: "Where your customers come from",
   leadSourcesBreakdown: "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
   leadSourcesLeading:
-    "Most of the work you can account for came from {name} — {count} of {total}.",
+    "Most of the work you can account for came from {name}, {count} of {total}.",
   leadSourcesMore: "{count} more",
   leadSourcesNoneSetUp:
     "Add the places you advertise to see how many customers each one brings.",
@@ -477,14 +477,14 @@ export const inboxEn = {
   satisfactionGapNoneAnswered: "Nobody has answered yet. Most people do not, which is why one answer is worth reading rather than counting.",
   satisfactionMemberTooFew: "Too few answers to average yet",
   satisfactionGapNoneAsked: "No finished tasks have been asked about in this window. The question goes out a few hours after a task is marked done.",
-  satisfactionByMemberOff: "Per-person scores are off. In a small crew a bad week is noise, so this stays a coaching signal rather than a scoreboard — turn it on in Settings.",
+  satisfactionByMemberOff: "Per-person scores are off. In a small crew a bad week is noise, so this stays a coaching signal rather than a scoreboard. Turn it on in Settings.",
   satisfactionPoorOne: "1 task needed a call back",
   satisfactionPoorMany: "{count} tasks needed a call back",
   satisfactionOpenJob: "Open task",
   satisfactionLoadFailed: "Could not load your ratings.",
   satisfactionArcUp: "Up from {previous} in the prior {days} days",
   satisfactionArcDown: "Down from {previous} in the prior {days} days",
-  satisfactionGapTooFew: "{copy} — {answered} of {minimum}",
+  satisfactionGapTooFew: "{copy}, {answered} of {minimum}",
   satisfactionNoBaseline: "No comparison data for the prior {days} days",
   satisfactionSame: "About the same as the prior {days} days",
   satisfactionRingAria: "{score} out of 5, from {count} answers",
@@ -714,7 +714,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   startedMemberNoteLabel: "Laisser une note à l'équipe",
   startedMemberNoteHint:
     "Basculez le champ de rédaction en mode Note. Les notes restent dans " +
-    "l'application — le client ne les voit jamais.",
+    "l'application. Le client ne les voit jamais.",
   startedMemberDoneLabel: "Marquer quelque chose comme fait",
   startedMemberDoneHint:
     "Cochez un message une fois qu'il est réglé, pour que le reste de " +
@@ -920,7 +920,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   leadSourcesTitle: "D'où viennent vos clients",
   leadSourcesBreakdown: "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
   leadSourcesLeading:
-    "La majorité du travail que vous pouvez attribuer vient de {name} — " +
+    "La majorité du travail que vous pouvez attribuer vient de {name}, " +
     "{count} sur {total}.",
   leadSourcesMore: "{count} de plus",
   leadSourcesNoneSetUp:
@@ -991,14 +991,14 @@ export const inboxFr: Translated<typeof inboxEn> = {
   satisfactionGapNoneAnswered: "Personne n'a répondu encore. La plupart des gens ne répondent pas, c'est pourquoi une seule réponse vaut la peine d'être lue plutôt que comptée.",
   satisfactionMemberTooFew: "Trop peu de réponses pour faire une moyenne",
   satisfactionGapNoneAsked: "Aucune tâche terminée n'a fait l'objet d'une question durant cette période. La question part quelques heures après qu'une tâche est marquée comme faite.",
-  satisfactionByMemberOff: "Les scores par personne sont désactivés. Dans une petite équipe, une mauvaise semaine n'est que du bruit ; cela reste donc un signal d'accompagnement plutôt qu'un tableau de classement — activez-les dans les paramètres.",
+  satisfactionByMemberOff: "Les scores par personne sont désactivés. Dans une petite équipe, une mauvaise semaine n'est que du bruit ; cela reste donc un signal d'accompagnement plutôt qu'un tableau de classement. Activez-les dans les paramètres.",
   satisfactionPoorOne: "1 tâche a nécessité un rappel",
   satisfactionPoorMany: "{count} tâches ont nécessité un rappel",
   satisfactionOpenJob: "Ouvrir la tâche",
   satisfactionLoadFailed: "Impossible de charger vos évaluations.",
   satisfactionArcUp: "En hausse par rapport à {previous} au cours des {days} jours précédents",
   satisfactionArcDown: "En baisse par rapport à {previous} au cours des {days} jours précédents",
-  satisfactionGapTooFew: "{copy} — {answered} sur {minimum}",
+  satisfactionGapTooFew: "{copy}, {answered} sur {minimum}",
   satisfactionNoBaseline: "Aucune donnée de comparaison pour les {days} jours précédents",
   satisfactionSame: "À peu près comme les {days} jours précédents",
   satisfactionRingAria: "{score} sur 5, à partir de {count} réponses",

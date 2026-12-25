@@ -112,7 +112,7 @@ class OnCallSilenceTest {
         // Says what is actually lost — the pages reach nothing — and that nobody
         // else finds out, which is the part that makes it a customer problem.
         assertTrue(warning, warning.contains("go nowhere"))
-        assertTrue(warning, warning.contains("no one else is told"))
+        assertTrue(warning, warning.contains("No one else is told"))
         // And offers the way out rather than only the objection.
         assertTrue(warning, warning.contains("Hand the shift over"))
     }

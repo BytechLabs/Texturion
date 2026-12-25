@@ -571,7 +571,7 @@ class ThreadControllerTest {
         controller.cancelScheduled(scheduled.id)
         awaitUntil { controller.notice != null }
 
-        assertEquals("Annulé — ce texto ne partira pas.", controller.notice?.text)
+        assertEquals("Annulé. Ce texto ne partira pas.", controller.notice?.text)
         assertEquals("Annuler", controller.notice?.actionLabel)
         assertTrue(controller.scheduled.isEmpty())
     }

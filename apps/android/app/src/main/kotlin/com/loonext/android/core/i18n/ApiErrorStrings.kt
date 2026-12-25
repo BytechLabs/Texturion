@@ -202,7 +202,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.workspaceReopenOwnerOnly" to
             "Only the owner can reopen this workspace.",
         "apiRefusals.billingAccountRequired" to
-            "No billing account yet — complete checkout first.",
+            "No billing account yet. Complete checkout first.",
         "apiRefusals.billingDowngradeReleaseNumber" to
             "Release your extra phone number before downgrading to Starter.",
         "apiRefusals.billingNoSubscriptionToResume" to
@@ -212,11 +212,11 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.billingPlanNotPaused" to
             "Your plan isn't paused.",
         "apiRefusals.billingResubscribeToChange" to
-            "Your subscription is canceled — resubscribe to change plans.",
+            "Your subscription is canceled. Resubscribe to change plans.",
         "apiRefusals.billingStartBeforeRestoringNumber" to
-            "Start your subscription again first — then you can bring this number back.",
+            "Start your subscription again first. Then you can bring this number back.",
         "apiRefusals.billingSubscriptionRequired" to
-            "No subscription to change — complete checkout first.",
+            "No subscription to change. Complete checkout first.",
         "apiRefusals.extraNumberUnavailable" to
             "Extra numbers aren't available yet. Contact support.",
         "apiRefusals.idempotencyKeyRequired" to
@@ -232,7 +232,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.portResubmitNeedsFix" to
             "Only a port that needs a fix can be resubmitted.",
         "apiRefusals.portWirelessPinRequired" to
-            "This is a wireless number — the port-out PIN / passcode from your current carrier is required to transfer it.",
+            "This is a wireless number. The port-out PIN / passcode from your current carrier is required to transfer it.",
         "apiRefusals.scheduledPlanNumberLimit" to
             "Your scheduled plan has no room for another phone number.",
         "apiRefusals.soleProprietorNumberLimit" to
@@ -254,11 +254,11 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamOwnerRoleFixed" to
             "The owner role cannot be changed.",
         "apiRefusals.textEnablementResubmitLimit" to
-            "This order has been resubmitted too many times — cancel it and start again, or contact support.",
+            "This order has been resubmitted too many times. Cancel it and start again, or contact support.",
         "apiRefusals.textEnablementUnsupportedNumber" to
             "This number isn't a US or Canadian local number we can text-enable.",
         "apiRefusals.textEnablementVerificationLimit" to
-            "Too many verification attempts for this order — cancel it and start again, or contact support.",
+            "Too many verification attempts for this order. Cancel it and start again, or contact support.",
         "apiRefusals.textEnablementVerificationUnavailable" to
             "The hosted-messaging order hasn't been created yet; verification isn't available until it exists.",
         "apiRefusals.areaCodeCountryMismatch" to

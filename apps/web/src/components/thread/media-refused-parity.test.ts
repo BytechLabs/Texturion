@@ -73,18 +73,18 @@ const COPY: Record<string, string> = {
 const SENTENCES: readonly string[] = [
   "An attachment could not be downloaded. Ask the sender to resend it.",
   "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
-  "A file this customer sent was too big to save — ask them to send a smaller one",
-  "A file this customer sent arrived empty — ask them to send it again",
+  "A file this customer sent was too big to save. Ask them to send a smaller one",
+  "A file this customer sent arrived empty. Ask them to send it again",
   "A file this customer sent wasn't the kind of file it claimed to be, so it wasn't saved",
   "This message came with more files than we can save",
-  "A file this customer sent can't be shown here — ask them to send a photo or a PDF",
+  "A file this customer sent can't be shown here. Ask them to send a photo or a PDF",
   // Added by 08fb5697 ("look inside the files we hand between strangers") to
   // all three clients, and never to this roster. For however long that has
   // been true, two of the seven refusal reasons had no parity cover at all:
   // one client could have reworded either of these and nothing would have
   // said so. That silence is the reason for the completeness check below.
-  "A file this customer sent had something unsafe inside it, so it wasn't saved — ask them for a photo or a plain PDF",
-  "A file this customer sent couldn't be checked, so it wasn't saved — ask them to send it again",
+  "A file this customer sent had something unsafe inside it, so it wasn't saved. Ask them for a photo or a plain PDF",
+  "A file this customer sent couldn't be checked, so it wasn't saved. Ask them to send it again",
 ];
 
 describe("#317 refused-attachment copy is the same on every client", () => {

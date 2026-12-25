@@ -132,11 +132,11 @@
       "href": "/settings/team",
       "en": {
         "title": "Safer sign-in for you and your team",
-        "body": "Forgot your password? We email you a six-digit code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too."
+        "body": "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too."
       },
       "fr": {
         "title": "Une connexion plus sûre pour votre équipe",
-        "body": "Mot de passe oublié? Nous vous envoyons un code à six chiffres au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone."
+        "body": "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone."
       }
     },
     {
