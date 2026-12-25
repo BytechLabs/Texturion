@@ -39,7 +39,7 @@ interface MissedCallCopy {
 const EN: MissedCallCopy = {
   voicemailTitle: (contactName) => `Voicemail from ${contactName}`,
   voicemailBody: "Open the conversation to listen.",
-  voicemailDuration: (seconds) => `Voicemail · ${seconds} s`,
+  voicemailDuration: (seconds) => `Voicemail, ${seconds} s`,
   title: (contactName) => `Missed call from ${contactName}`,
   bodyTexted: "We texted them so they can book by reply.",
   bodyTextFailed: "Their text-back failed. Call them back.",
@@ -64,7 +64,7 @@ const EN: MissedCallCopy = {
 const FR_CA: MissedCallCopy = {
   voicemailTitle: (contactName) => `Message vocal de ${contactName}`,
   voicemailBody: "Ouvrez la conversation pour l’écouter.",
-  voicemailDuration: (seconds) => `Message vocal · ${seconds} s`,
+  voicemailDuration: (seconds) => `Message vocal, ${seconds} s`,
   title: (contactName) => `Appel manqué de ${contactName}`,
   bodyTexted:
     "Nous leur avons envoyé un texto pour qu'ils puissent réserver en répondant.",

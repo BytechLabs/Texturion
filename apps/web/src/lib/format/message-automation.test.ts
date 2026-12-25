@@ -16,7 +16,7 @@ describe("#725 which automation sent a text", () => {
 
   it("says a text was sent automatically even when it cannot say by what", () => {
     const t = makeTranslate("en");
-    expect(sentAutomaticallyLabel("away_reply", t)).toBe("Sent automatically · Away reply");
+    expect(sentAutomaticallyLabel("away_reply", t)).toBe("Sent automatically: Away reply");
     expect(sentAutomaticallyLabel(null, t)).toBe("Sent automatically");
     expect(sentAutomaticallyLabel("something_new", t)).toBe("Sent automatically");
   });
