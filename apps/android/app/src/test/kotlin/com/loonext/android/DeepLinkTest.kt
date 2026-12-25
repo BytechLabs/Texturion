@@ -304,13 +304,24 @@ class DeepLinkTest {
     private fun apiSource(relative: String): String =
         repoDir("apps/api/src/$relative").readText()
 
-    private fun webSettingsRoutes(): Set<String> =
-        repoDir("apps/web/src/app/(app)/settings")
+    /**
+     * The settings route folders, plus an old address the web still sends on to
+     * one of them. A redirect to anywhere else does not count.
+     */
+    private fun webSettingsRoutes(): Set<String> {
+        val folders = repoDir("apps/web/src/app/(app)/settings")
             .listFiles()
             .orEmpty()
             .filter { it.isDirectory }
             .map { it.name }
             .toSet()
+        val redirects = Regex(
+            "source: \"/settings/([a-z-]+)\",\\s*destination: \"/settings/([a-z-]+)\"",
+        ).findAll(repoDir("apps/web/next.config.ts").readText())
+            .filter { it.groupValues[2] in folders }
+            .map { it.groupValues[1] }
+        return folders + redirects
+    }
 
     private fun mainSource(relative: String): String {
         listOf(
