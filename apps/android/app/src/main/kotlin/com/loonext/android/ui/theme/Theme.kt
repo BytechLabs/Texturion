@@ -54,6 +54,10 @@ internal val LightColors = lightColorScheme(
     onError = BrandColor.Paper,
     errorContainer = BrandColor.DestructiveContainer,
     onErrorContainer = BrandColor.Destructive,
+    // The bar that says "Marked done. Undo". Material's own values are violet.
+    inverseSurface = BrandColor.Ink,
+    inverseOnSurface = BrandColor.Paper,
+    inversePrimary = BrandColor.Paper,
 )
 
 internal val DarkColors = darkColorScheme(
@@ -89,6 +93,9 @@ internal val DarkColors = darkColorScheme(
     // 4.12:1. Nothing caught it because nothing had ever read this table.
     errorContainer = BrandColor.DarkDestructiveContainer,
     onErrorContainer = BrandColor.DarkDestructive,
+    inverseSurface = BrandColor.DarkInk,
+    inverseOnSurface = BrandColor.Ink,
+    inversePrimary = BrandColor.Ink,
 )
 
 /** Card grammar from the canvas: cards 22, sheets/screens 30, chips pill. */
