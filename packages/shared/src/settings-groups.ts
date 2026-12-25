@@ -27,7 +27,7 @@ export const SETTINGS_GROUPS: readonly {
   // Members land on Notifications and bookkeepers on Usage, as they did
   // before the groups: the first section of a group is where its role lands.
   { id: "billing", sections: ["usage", "billing", "payments"] },
-  { id: "you", sections: ["notifications", "profile", "account", "devices"] },
+  { id: "you", sections: ["notifications", "account", "devices"] },
   { id: "developers", sections: ["webhooks", "apiKeys"] },
   { id: "support", sections: ["history", "help", "whatsNew"] },
 ];
