@@ -29,7 +29,7 @@ begin
     '7a000000-0000-4000-8000-0000000000c1', 'te-7a-1', '+14165557001', 'CA', 50);
   b := public.claim_text_enablement_slot(
     '7a000000-0000-4000-8000-0000000000c2', 'te-7a-2', '+14165557001', 'CA', 50);
-  if a->>'outcome' <> 'created' or b->>'outcome' <> 'created' then
+  if a->>'outcome' is distinct from 'created' or b->>'outcome' is distinct from 'created' then
     raise exception 'TE-1 FAILED: an open order held the number: % / %', a, b;
   end if;
   if a->'number'->>'number_e164' is not null then
@@ -50,13 +50,13 @@ begin
   exception when unique_violation then
     refused := true;
   end;
-  if not refused then
+  if refused is distinct from true then
     raise exception 'TE-1 FAILED: one number went live twice';
   end if;
 
   a := public.claim_text_enablement_slot(
     '7a000000-0000-4000-8000-0000000000c1', 'te-7a-3', '+14165557001', 'CA', 50);
-  if a->>'outcome' <> 'number_taken' then
+  if a->>'outcome' is distinct from 'number_taken' then
     raise exception 'TE-1 FAILED: a live number was offered again: %', a;
   end if;
   -- The activity log names the row by the number asked for until it is live.
@@ -77,13 +77,13 @@ begin
     r := public.claim_text_enablement_slot(
       '7a000000-0000-4000-8000-0000000000c1', 'te-7a-d' || i,
       '+1416555710' || i, 'CA', 50);
-    if r->>'outcome' <> 'created' then
+    if r->>'outcome' is distinct from 'created' then
       raise exception 'TE-2 FAILED: number % refused: %', i, r;
     end if;
   end loop;
   r := public.claim_text_enablement_slot(
     '7a000000-0000-4000-8000-0000000000c1', 'te-7a-d6', '+14165557106', 'CA', 50);
-  if r->>'outcome' <> 'daily_limit' then
+  if r->>'outcome' is distinct from 'daily_limit' then
     raise exception 'TE-2 FAILED: a sixth number in a day gave %', r;
   end if;
 
@@ -92,7 +92,7 @@ begin
    where company_id = '7a000000-0000-4000-8000-0000000000c1';
   r := public.claim_text_enablement_slot(
     '7a000000-0000-4000-8000-0000000000c1', 'te-7a-d7', '+14165557107', 'CA', 50);
-  if r->>'outcome' <> 'daily_limit' then
+  if r->>'outcome' is distinct from 'daily_limit' then
     raise exception 'TE-2 FAILED: cancelling reset the day: %', r;
   end if;
   raise notice 'TE-2 PASSED: a workspace asks for five numbers a day';
@@ -108,7 +108,7 @@ begin
   r := public.claim_text_enablement_slot(
     '7a000000-0000-4000-8000-0000000000c1', 'te-7a-l1', '+14165557201', 'CA', 50,
     5, 10, 5);
-  if r->>'outcome' <> 'lifetime_limit' then
+  if r->>'outcome' is distinct from 'lifetime_limit' then
     raise exception 'TE-3 FAILED: expected lifetime_limit, got %', r;
   end if;
 
@@ -118,7 +118,7 @@ begin
   r := public.claim_text_enablement_slot(
     '7a000000-0000-4000-8000-0000000000c1', 'te-7a-l2', '+14165557201', 'CA', 50,
     5, 10, 5);
-  if r->>'outcome' <> 'created' then
+  if r->>'outcome' is distinct from 'created' then
     raise exception 'TE-3 FAILED: a confirmed number still counted: %', r;
   end if;
   raise notice 'TE-3 PASSED: only unconfirmed numbers count for good';
@@ -285,7 +285,7 @@ begin
      now() - interval '2 days', 700);
   select * into r from public.api_outbound_calls_since(
     now() - interval '1 hour', '7a000000-0000-4000-8000-0000000000c1');
-  if r.company_calls <> 1 or r.company_seconds <> 90 then
+  if r.company_calls is distinct from 1 or r.company_seconds is distinct from 90 then
     raise exception 'TE-8 FAILED: workspace total was %', r;
   end if;
   if r.all_calls < 2 or r.all_seconds < 120 then
