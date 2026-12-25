@@ -223,6 +223,11 @@ private struct ThreadBody: View {
             me.memberships.first { $0.company_id == companyId }?.role != MemberRole.readOnly
     }
 
+    /// Opens the ask with what the quote says.
+    private func askForPayment(_ quote: Quote) {
+        paymentPrefill = PaymentPrefill(amountCents: quote.amount_cents, description: quote.description)
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             content
@@ -669,13 +674,7 @@ private struct ThreadBody: View {
                         ),
                         currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
                         onBook: { bookingTask = BookingTask(id: $0) },
-                        onAskForPayment: canCharge
-                            ? {
-                                paymentPrefill = PaymentPrefill(
-                                    amountCents: $0.amount_cents, description: $0.description
-                                )
-                            }
-                            : nil,
+                        onAskForPayment: canCharge ? { askForPayment($0) } : nil,
                         onSent: { controller.refreshAfterReconnect() }
                     )
                 }
