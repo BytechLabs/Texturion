@@ -121,20 +121,20 @@ begin
     'AAECAwQFBgcICQoLDA0ODxAREhM', 'AAECAwQFBgcICQoL', 'v1',
     'https://api.test/calendar/google/callback', '/settings', now() + interval '10 minutes'
   );
-  if public.api_take_calendar_oauth_state(v_c1, v_owner, 'google', repeat('a', 64))->>'outcome' <> 'invalid' then
+  if public.api_take_calendar_oauth_state(v_c1, v_owner, 'google', repeat('a', 64))->>'outcome' is distinct from 'invalid' then
     raise exception 'CF-3 FAILED: another member finished it';
   end if;
-  if public.api_take_calendar_oauth_state(v_c2, v_member, 'google', repeat('a', 64))->>'outcome' <> 'invalid' then
+  if public.api_take_calendar_oauth_state(v_c2, v_member, 'google', repeat('a', 64))->>'outcome' is distinct from 'invalid' then
     raise exception 'CF-3 FAILED: it was finished in another workspace';
   end if;
-  if public.api_take_calendar_oauth_state(v_c1, v_member, 'microsoft', repeat('a', 64))->>'outcome' <> 'invalid' then
+  if public.api_take_calendar_oauth_state(v_c1, v_member, 'microsoft', repeat('a', 64))->>'outcome' is distinct from 'invalid' then
     raise exception 'CF-3 FAILED: it was finished for another provider';
   end if;
   v := public.api_take_calendar_oauth_state(v_c1, v_member, 'google', repeat('a', 64));
-  if v->>'outcome' <> 'consumed' or (v->'state'->>'user_id')::uuid <> v_member then
+  if v->>'outcome' is distinct from 'consumed' or (v->'state'->>'user_id')::uuid is distinct from v_member then
     raise exception 'CF-3 FAILED: the member who started could not finish: %', v;
   end if;
-  if public.api_take_calendar_oauth_state(v_c1, v_member, 'google', repeat('a', 64))->>'outcome' <> 'invalid' then
+  if public.api_take_calendar_oauth_state(v_c1, v_member, 'google', repeat('a', 64))->>'outcome' is distinct from 'invalid' then
     raise exception 'CF-3 FAILED: it was finished twice';
   end if;
 
@@ -145,7 +145,7 @@ begin
   );
   update public.company_members set role = 'read_only'
    where company_id = v_c2 and user_id = v_member;
-  if public.api_take_calendar_oauth_state(v_c2, v_member, 'google', repeat('b', 64))->>'outcome' <> 'invalid' then
+  if public.api_take_calendar_oauth_state(v_c2, v_member, 'google', repeat('b', 64))->>'outcome' is distinct from 'invalid' then
     raise exception 'CF-3 FAILED: a member who may no longer edit tasks finished it';
   end if;
   delete from public.oauth_states where user_id = v_member;
@@ -162,7 +162,7 @@ declare
 begin
   update public.company_members set role = 'admin' where company_id = v_c1 and user_id = v_member;
   select * into v_conn from public.calendar_connections where company_id = v_c1 and user_id = v_member;
-  if v_conn.status <> 'active' then
+  if v_conn.status is distinct from 'active' then
     raise exception 'CF-4 FAILED: a role that still edits tasks ended the calendar';
   end if;
 
@@ -180,7 +180,7 @@ begin
   returning * into v_conn;
   if public.calendar_sync_mutation_lease_outcome(
        v_c1, v_conn.id, null, 'cf-worker', v_conn.pull_generation, null, null
-     ) <> 'current' then
+     ) is distinct from 'current' then
     raise exception 'CF-4 FAILED: a member who edits tasks was refused';
   end if;
   alter table public.company_members disable trigger user;
@@ -188,7 +188,7 @@ begin
   alter table public.company_members enable trigger user;
   if public.calendar_sync_mutation_lease_outcome(
        v_c1, v_conn.id, null, 'cf-worker', v_conn.pull_generation, null, null
-     ) <> 'disconnected' then
+     ) is distinct from 'disconnected' then
     raise exception 'CF-4 FAILED: a change was accepted for a read-only member';
   end if;
 

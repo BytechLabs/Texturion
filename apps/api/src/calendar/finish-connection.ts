@@ -220,8 +220,8 @@ async function dropProvisionalWebhook(input: {
  * Finish the connection this member started.
  *
  * The provider sends the browser back with a one-use state and a code. They only
- * count for the signed-in member who asked for them, in the workspace they asked
- * from, so nobody can finish a link another person began.
+ * count for the signed-in member who asked for them, and in the workspace they
+ * asked from.
  */
 export async function finishCalendarConnection(input: {
   env: Env;
